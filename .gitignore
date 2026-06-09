@@ -1,0 +1,13 @@
+node_modules
+dist
+logs
+.env
+*.local
+.DS_Store
+.vite
+
+# generated at runtime by settle.mjs (Redis is the source of truth)
+public/data/history/
+public/data/dates.json
+public/data/stats.json
+public/data/results-override.json
