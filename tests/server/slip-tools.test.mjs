@@ -145,7 +145,9 @@ describe('assistant tool loop', () => {
       .mockResolvedValueOnce(reply({ content: 'Built a 2-leg totals accumulator.' }))
     const log = vi.fn()
     const a = createAssistant({ apiKey: 'k', fetchImpl, log })
-    const out = await a.reply({ messages: [{ role: 'user', content: 'Two-leg totals acca, R50' }], slate: testSlate(), slip: { legs: [], stake: null } })
+    const onStep = vi.fn()
+    const out = await a.reply({ messages: [{ role: 'user', content: 'Two-leg totals acca, R50' }], slate: testSlate(), slip: { legs: [], stake: null }, onStep })
+    expect(onStep.mock.calls.map((c) => c[0])).toEqual([{ tool: 'build_accumulator', ok: true }, { tool: 'set_stake', ok: true }, { tool: 'get_accumulator', ok: false }])
 
     expect(out.reply).toBe('Built a 2-leg totals accumulator.')
     expect(out.actions).toEqual([{ tool: 'build_accumulator', ok: true }, { tool: 'set_stake', ok: true }, { tool: 'get_accumulator', ok: false }])

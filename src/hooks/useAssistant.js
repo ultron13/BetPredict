@@ -12,6 +12,9 @@ export function useAssistant({ getSlip, onSlip } = {}) {
   const [messages, setMessages] = useState([])
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
+  const [steps, setSteps] = useState([])
+  // The answer as it streams in: text of the latest model round only.
+  const [draft, setDraft] = useState({ round: -1, text: '' })
   const inflight = useRef(null)
   const slipIO = useRef({ getSlip, onSlip })
   useEffect(() => { slipIO.current = { getSlip, onSlip } }, [getSlip, onSlip])
@@ -23,12 +26,21 @@ export function useAssistant({ getSlip, onSlip } = {}) {
     if (inflight.current) return
     setMessages(history)
     setError(null)
+    setSteps([])
+    setDraft({ round: -1, text: '' })
     setPending(true)
     const ctrl = new AbortController()
     inflight.current = ctrl
     const timer = setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS)
     try {
-      const out = await askAssistant({ messages: history, date, focusId, slip: slipIO.current.getSlip?.(), signal: ctrl.signal })
+      const out = await askAssistant({
+        messages: history, date, focusId, slip: slipIO.current.getSlip?.(), signal: ctrl.signal,
+        onStep: (step) => { if (inflight.current === ctrl) setSteps((s) => [...s, step]) },
+        onDelta: ({ round, text }) => {
+          if (inflight.current !== ctrl) return
+          setDraft((d) => (round === d.round ? { round, text: d.text + text } : round > d.round ? { round, text } : d))
+        },
+      })
       if (out.slip) slipIO.current.onSlip?.(out.slip)
       setMessages([...history, { role: 'assistant', content: out.reply, truncated: out.truncated, slip: out.slip ?? null }])
     } catch (e) {
@@ -57,8 +69,10 @@ export function useAssistant({ getSlip, onSlip } = {}) {
     inflight.current = null
     setMessages([])
     setError(null)
+    setSteps([])
+    setDraft({ round: -1, text: '' })
     setPending(false)
   }, [])
 
-  return { messages, pending, error, send, retry, reset }
+  return { messages, pending, error, steps, draft: draft.text, send, retry, reset }
 }

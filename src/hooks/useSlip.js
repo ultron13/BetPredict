@@ -2,7 +2,7 @@
 // (localStorage). There are no accounts, so nothing leaves the device except the
 // current slip, which is sent to the assistant when the user asks it something.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { sanitizeSlip, MAX_LEGS, isValidOdds, isValidStake, CURRENCIES } from '../../shared/slip.mjs'
+import { sanitizeSlip, cleanResults, isValidCashOut, MAX_LEGS, isValidOdds, isValidStake, CURRENCIES } from '../../shared/slip.mjs'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadWithFallback, slateUrls } from '../lib/api.js'
 
@@ -14,16 +14,25 @@ const UNDO_DEPTH = 20
 export const SlipContext = createContext(null)
 export const useSlipContext = () => useContext(SlipContext)
 
-function read(key) {
+const parse = (text) => {
   try {
-    return JSON.parse(window.localStorage.getItem(key))
+    return JSON.parse(text)
   } catch {
     return null
   }
 }
+function read(key) {
+  try {
+    return parse(window.localStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+/** Store a value unless it is already stored as is (so tabs do not echo each other). */
 function write(key, value) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value))
+    const text = JSON.stringify(value)
+    if (window.localStorage.getItem(key) !== text) window.localStorage.setItem(key, text)
   } catch { /* storage full or blocked: the slip still works for this visit */ }
 }
 
@@ -37,11 +46,38 @@ function fromStorage(raw) {
 function savedFromStorage(raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, MAX_SAVED).flatMap((s) => {
     if (!s || typeof s.id !== 'string') return []
-    return [{ ...sanitizeSlip(s), id: s.id, name: cleanName(s.name) || 'Untitled', savedAt: typeof s.savedAt === 'string' ? s.savedAt : null }]
+    return [{
+      ...sanitizeSlip(s), id: s.id, name: cleanName(s.name) || 'Untitled', savedAt: typeof s.savedAt === 'string' ? s.savedAt : null,
+      placedAt: typeof s.placedAt === 'string' ? s.placedAt : null,
+      results: cleanResults(s.results, sanitizeSlip(s).legs),
+      cashOut: isValidCashOut(s.cashOut) ? s.cashOut : null,
+    }]
   })
 }
 
 export const EMPTY_SLIP = { legs: [], stake: null, currency: '', id: null, name: '' }
+
+export const BACKUP_APP = 'betpredict'
+export const BACKUP_VERSION = 1
+export const MAX_BACKUP_BYTES = 1_000_000
+
+/** A downloadable backup of the saved accumulators (including tracked bets). */
+export function backupJson(saved, now = new Date()) {
+  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), saved }, null, 2)
+}
+
+/**
+ * Read a backup file's text. Every entry is validated the same way as stored data;
+ * anything malformed is dropped. Throws an Error with a user-facing message.
+ */
+export function parseBackup(text) {
+  if (typeof text !== 'string' || text.length > MAX_BACKUP_BYTES) throw new Error('The file is too large to be a BetPredict backup.')
+  let data
+  try { data = JSON.parse(text.replace(/^\ufeff/, '')) } catch { throw new Error('The file is not valid JSON.') }
+  if (data?.app !== BACKUP_APP || !Array.isArray(data.saved)) throw new Error('The file is not a BetPredict backup.')
+  if (data.version !== BACKUP_VERSION) throw new Error(`Backup version ${data.version} is not supported.`)
+  return { entries: savedFromStorage(data.saved), skipped: Math.max(0, Math.min(data.saved.length, MAX_SAVED) - savedFromStorage(data.saved).length) }
+}
 
 /** State and actions for the slip. Provide the result through SlipContext. */
 export function useSlipState() {
@@ -54,6 +90,25 @@ export function useSlipState() {
 
   useEffect(() => write(SLIP_KEY, slip), [slip])
   useEffect(() => write(SAVED_KEY, saved), [saved])
+
+  // Another tab changed the slip or the saved list: take its version, so this tab
+  // never writes an older list back over it (a bet tracked there would be lost).
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return
+      if (e.key === SAVED_KEY || e.key === null) setSaved(savedFromStorage(e.key === null ? read(SAVED_KEY) : parse(e.newValue)))
+      if (e.key === SLIP_KEY || e.key === null) {
+        const next = fromStorage(e.key === null ? read(SLIP_KEY) : parse(e.newValue))
+        // This tab's undo steps predate the other tab's change.
+        history.current = []
+        setUndoCount(0)
+        slipRef.current = next
+        setSlip(next)
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   /** Replace the slip, remembering the previous one for Undo. */
   const commit = useCallback((next) => {
@@ -104,8 +159,13 @@ export function useSlipState() {
     if (!s.legs.length) return null
     const id = !asNew && s.id && saved.some((x) => x.id === s.id) ? s.id : newId()
     const name = cleanName(s.name) || `${s.legs.length}-selection accumulator`
-    const entry = { ...sanitizeSlip(s), id, name, savedAt: new Date().toISOString() }
-    setSaved((list) => [entry, ...list.filter((x) => x.id !== id)].slice(0, MAX_SAVED))
+    setSaved((list) => {
+      const prev = list.find((x) => x.id === id)
+      const clean = sanitizeSlip(s)
+      // Re-saving keeps the bet's settled leg results for legs it still has.
+      const entry = { ...clean, id, name, savedAt: new Date().toISOString(), placedAt: prev?.placedAt ?? null, results: cleanResults(prev?.results, clean.legs), cashOut: prev?.cashOut ?? null }
+      return [entry, ...list.filter((x) => x.id !== id)].slice(0, MAX_SAVED)
+    })
     setSlip({ ...s, id, name })
     return id
   }, [saved])
@@ -117,9 +177,56 @@ export function useSlipState() {
   const duplicate = useCallback((id) => {
     const s = saved.find((x) => x.id === id)
     if (!s) return
-    const copy = { ...s, id: newId(), name: `${s.name} (copy)`.slice(0, 60), savedAt: new Date().toISOString() }
+    const copy = { ...s, id: newId(), name: `${s.name} (copy)`.slice(0, 60), savedAt: new Date().toISOString(), placedAt: null, results: {}, cashOut: null }
     setSaved((list) => [copy, ...list].slice(0, MAX_SAVED))
   }, [saved])
+  /** Track a saved accumulator as a bet the user placed (or stop tracking it). */
+  const setPlaced = useCallback((id, placed) => {
+    setSaved((list) => list.map((x) => (x.id === id ? { ...x, placedAt: placed ? new Date().toISOString() : null } : x)))
+  }, [])
+  /**
+   * Save an accumulator straight to the saved list as a placed bet, without touching
+   * the slip being edited. Returns its id (null when it has no legs).
+   */
+  const track = useCallback((legs, name, { stake = null, currency = '' } = {}) => {
+    const clean = sanitizeSlip({ legs, stake, currency })
+    if (!clean.legs.length) return null
+    const id = newId()
+    const now = new Date().toISOString()
+    const entry = { ...clean, id, name: cleanName(name) || `${clean.legs.length}-selection accumulator`, savedAt: now, placedAt: now, results: {}, cashOut: null }
+    setSaved((list) => [entry, ...list].slice(0, MAX_SAVED))
+    return id
+  }, [])
+  /** Set the stake (and currency) of a saved accumulator; false when the stake is invalid. */
+  const setSavedStake = useCallback((id, stake, currency) => {
+    const value = Math.round(stake * 100) / 100
+    if (!isValidStake(value)) return false
+    const cur = CURRENCIES.includes(currency) ? currency : ''
+    setSaved((list) => list.map((x) => (x.id === id ? { ...x, stake: value, currency: cur } : x)))
+    return true
+  }, [])
+  /** Record what the bookmaker paid when a bet was cashed out (null clears it). */
+  const setCashOut = useCallback((id, amount) => {
+    const value = amount == null ? null : Math.round(amount * 100) / 100
+    if (value != null && !isValidCashOut(value)) return false
+    setSaved((list) => list.map((x) => (x.id === id ? { ...x, cashOut: value } : x)))
+    return true
+  }, [])
+  /** Store settled leg results on saved bets: `updates` maps id → results. */
+  const recordResults = useCallback((updates) => {
+    if (!updates?.size) return
+    setSaved((list) => list.map((x) => (updates.has(x.id) ? { ...x, results: cleanResults(updates.get(x.id), x.legs) } : x)))
+  }, [])
+  /** Merge restored entries: an entry with the same id is replaced; newest first; capped. */
+  const importSaved = useCallback((entries) => {
+    setSaved((list) => {
+      const incoming = new Map(entries.map((e) => [e.id, e]))
+      const kept = list.filter((x) => !incoming.has(x.id))
+      return [...incoming.values(), ...kept]
+        .sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? '')))
+        .slice(0, MAX_SAVED)
+    })
+  }, [])
   const removeSaved = useCallback((id) => {
     setSaved((list) => list.filter((x) => x.id !== id))
     setSlip((s) => (s.id === id ? { ...s, id: null } : s))
@@ -128,9 +235,9 @@ export function useSlipState() {
   return useMemo(() => ({
     slip, saved, canUndo: undoCount > 0,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
-    save, open, duplicate, removeSaved,
+    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake,
     has: (key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved])
+  }), [slip, saved, undoCount, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
 }
 
 const isSlateFor = (date) => (d) => d && Array.isArray(d.sports) && d.slateDate === date

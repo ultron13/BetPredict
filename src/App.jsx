@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator,
+  LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
 import { useAppData } from './hooks/useAppData.js'
+import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS } from './lib/matches.js'
 import { fmtDateLong, fmtAgo, localISODate } from './lib/format.js'
 import { SlateContext } from './components/predictions.jsx'
@@ -18,29 +19,37 @@ import Sources from './pages/Sources.jsx'
 import Health from './pages/Health.jsx'
 import Accumulators from './pages/Accumulators.jsx'
 import Builder from './pages/Builder.jsx'
+import Tracker from './pages/Tracker.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
+import { useTheme } from './hooks/useTheme.js'
 import { assistantStatus } from './lib/assistant.js'
 import AssistantPanel, { AssistantFocusContext } from './components/AssistantPanel.jsx'
+import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.jsx'
+import { SettledBanner } from './components/SettledBanner.jsx'
 
 export const ROUTES = [
-  { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview },
-  { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions },
-  { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports },
-  { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights },
-  { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators },
-  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder },
-  { path: '/results', label: 'Results & history', Icon: History, Page: Results },
-  { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics },
-  { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources },
-  { path: '/health', label: 'System health', Icon: Activity, Page: Health },
+  { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement" },
+  { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions, description: "Every match, source and market on the slate, with filters" },
+  { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record" },
+  { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ" },
+  { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections" },
+  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators" },
+  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores" },
+  { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record" },
+  { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
+  { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
+  { path: '/health', label: 'System health', Icon: Activity, Page: Health, description: "API, storage and ingestion status" },
 ]
 
 // Query params that survive moving between sections.
 const CARRY = ['date']
 
 function Sidebar({ path, go, open, onClose, features }) {
+  const ref = useRef(null)
+  // Open only on small screens (the menu button): keep keyboard focus in the drawer.
+  useFocusTrap(ref, open, onClose)
   return (
-    <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main navigation">
+    <aside ref={ref} className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main navigation">
       <div className="brand">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="brand-mark">
           <rect x="2" y="9" width="7" height="6" rx="1" /><rect x="10.5" y="9" width="3" height="6" rx="1" /><rect x="15" y="9" width="7" height="6" rx="1" />
@@ -85,9 +94,12 @@ export default function App() {
     return () => ctrl.abort()
   }, [])
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  usePaletteShortcut(setPaletteOpen)
   const [focus, setFocus] = useState(null)
   const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const slipApi = useSlipState()
+  const { theme, toggle: toggleTheme } = useTheme()
 
   const slate = data.slate.data
   const matches = useMemo(() => enrichSlate(slate, { todayISO: localISODate(), now: new Date() }), [slate])
@@ -115,6 +127,16 @@ export default function App() {
 
   const route = ROUTES.find((r) => r.path === path)
   const Page = route?.Page
+
+  const commands = useMemo(() => [
+    ...ROUTES.filter((r) => !r.requires || features[r.requires]).map((r) => ({
+      id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
+    })),
+    { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
+    { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
+    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
+  ], [features, path, theme, toggleTheme, data.refresh, go])
+  const openTeam = useCallback((team) => go('/predictions', { q: team }), [go])
 
   let body
   if (!route) {
@@ -162,7 +184,12 @@ export default function App() {
             <IconButton icon={Menu} label="Open menu" className="menu-btn" onClick={() => setMenuOpen(true)} />
             <div className="topbar-title">
               <h1>{route?.label ?? 'Not found'}</h1>
-              {slate && <p className="topbar-sub">{fmtDateLong(slate.slateDate)}</p>}
+              {(slate || route?.description) && (
+                <p className="topbar-sub">
+                  {slate && fmtDateLong(slate.slateDate)}
+                  {route?.description && <span className="topbar-desc">{slate ? ' · ' : ''}{route.description}</span>}
+                </p>
+              )}
             </div>
             <div className="topbar-status">
               {data.slate.status === 'loading' && slate && <span className="muted">Loading…</span>}
@@ -173,7 +200,13 @@ export default function App() {
                 </span>
               )}
               {slate && <span className="muted updated">Updated {fmtAgo(slate.generatedAt)}</span>}
-              <IconButton icon={RefreshCw} label="Refresh data" onClick={data.refresh} />
+              <button type="button" className="palette-trigger" onClick={() => setPaletteOpen(true)} aria-keyshortcuts="Control+K Meta+K">
+                <Search {...ICON} />
+                <span className="sr-only">Search pages, actions and teams</span>
+                <span className="palette-trigger-text" aria-hidden="true">Search</span> <kbd aria-hidden="true">Ctrl K</kbd>
+              </button>
+              <IconButton icon={RefreshCw} label="Refresh data" onClick={data.refresh} className="topbar-optional" />
+              <IconButton icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme} className="topbar-optional" />
               <a
                 href="/builder"
                 className={`slip-link ${path === '/builder' ? 'is-active' : ''}`}
@@ -187,7 +220,9 @@ export default function App() {
               )}
             </div>
           </header>
+          {slate && <SettledBanner slate={slate} go={go} />}
           <main id="main" className="content" tabIndex={-1}>{body}</main>
+          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
           <footer className="footer">
             <p>
               Gambling involves financial risk. Predictions are aggregated opinions, not guarantees, and past accuracy does not predict future

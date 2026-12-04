@@ -30,16 +30,19 @@ Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds
 basketball/cricket scores; `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
 `CORS_ORIGIN`, `RATE_LIMIT_PER_MIN` tune the API.
 
+Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme, refresh, open the assistant or find a team. Dark theme is the default; the sun/moon button in the top bar switches to light (remembered per browser).
+
 ## Sections
 
 | Section | What it shows |
 |---|---|
-| **Overview** | Slate KPIs (matches, predictions, external predictions, upcoming / awaiting / settled / pending), 31-day hit rate with sample size, accuracy by source and sport, provider sync status, expert-covered matches, recently settled results |
+| **Overview** | Slate KPIs (matches, predictions, external predictions, upcoming / awaiting / settled / pending), 31-day hit rate with sample size, quick actions, your tracked bets (P/L, ROI, latest win), today's BetPredict accumulator and the latest winner, strongest multi-source agreement (counts, not probabilities), accuracy by source and sport, provider sync status, expert-covered matches, recently settled results |
 | **Predictions** | Dense match ledger: kick-off & status, teams, home/draw/away probability strip (labelled *market-implied* or *model estimate*), top pick, expert agreement, sources. Each row expands into the full per-provider breakdown. Filters: sport, team search, status, source, prediction type, market, top-pick outcome, agreement, odds availability — all in the URL, so views can be bookmarked or shared |
 | **Sports** | Per-sport coverage and settled record |
 | **Expert insights** | Matches with an external match-result verdict; expert vote vs bookmaker market vs model, disagreements first |
 | **Accumulators** | BetPredict's own 6–30 selection accumulators built from the slate's expert and model predictions, with an AI summary, per-leg grades and a 31-day track record per size |
 | **Accumulator builder** | The user's own accumulator: add selections (from the picker, any match's prediction breakdown, a BetPredict accumulator or the assistant), change a leg's market, enter your bookmaker's price and a stake, see combined odds, returns and estimated chance, save / reopen / duplicate / delete, graded when matches settle |
+| **Bet tracker** | *My bets*: saved accumulators you mark as placed (**Save & track as placed** in the builder, **Track as placed** on a BetPredict accumulator, or the ticket button on a saved one; a bet tracked without a stake counts in the hit rate only until you add one with **Add stake** in the table), graded from final scores (each leg's result is stored on the bet once it settles, so bets older than the server's 31-day window stay graded), with won / lost / pending / void counts. A *reporting period* (all time, 7, 30 or 90 days, by time placed) narrows every figure, table, chart and export. If you cashed a bet out early, the banknote button records the amount received: the bet then counts as *cashed out* at that amount in profit / loss and ROI (not in the hit rate), hit rate with sample size, staked, returned, profit / loss and ROI (void legs count at 1.00). *Highlights* show your biggest win, the longest odds you landed, your best winning streak and your current run. A running profit / loss line charts settled, staked bets in the order placed. A *By size* table compares singles with 2–4, 5–9 and 10+ leg accumulators. **Print report** prints the tracker (or saves it as PDF) in a clean light layout. When tracked bets settle while you are away, a notice on your next visit says which won or lost. **Back up** downloads all saved accumulators (with their tracked-bet status) as JSON; **Restore** merges such a file back, so bets survive clearing the browser or move to another device. Click a column header to sort the bets table (missing values last). Open tabs stay in step: tracking or editing in one tab shows in the others at once and is never overwritten by them. Both tables export to CSV (the rows currently shown, in the order shown). *BetPredict accumulator history*: every daily BetPredict accumulator in the 31-day window, winners first, with leg-by-leg results |
 | **Results & history** | Daily won/lost chart across the retained window, per-day settled table with scores and settlement times |
 | **Performance** | Hit rate by provider / sport / market at **match level** (one headline pick per match) or **individual-prediction level**, plus a 7-day rolling trend. Every rate shows its sample size; small samples are flagged |
 | **Data sources** | Each provider's role, access method, supported sports, the latest run's integration status / errors, items on the slate, and whether data came live from Redis or from the static snapshot |
@@ -255,6 +258,57 @@ Not built (no data or infrastructure for them): user accounts and server-side sa
 admin console, new scraped sources, team form, injury or head-to-head data, Asian handicaps, and
 streaming replies.
 
+While the assistant works, the panel lists each step as it happens ("Searching selections on the slate", "Building your accumulator", with ✓ or ✕), streamed from the server; the answer then appears as the model writes it (text from a round that ended in tool calls is replaced by the next round's).
+
+## Prediction algorithms
+
+The full, cited research is in [docs/research/ALGORITHMS_RESEARCH.md](docs/research/ALGORITHMS_RESEARCH.md),
+with the working notes and runnable worked examples in `research_notes/`. The build backlog
+(`PROMPT.md`, items A1–A12) and the test vectors (`TEST.md` §3.11) come from it.
+
+### Where the code is today
+
+| Area | Current behaviour | Problem |
+|---|---|---|
+| Model probabilities (`modelPredict`) | Seeded pseudo-random strength, a fixed home bonus, a 7 % margin in `fairOdds` | Not based on data; it feeds `estimateProb`, accumulators and `autoBuild` |
+| Odds → probability (`eventToEntry`) | Proportional normalisation, rounded to 2 dp | Ignores the favourite–longshot bias; the least accurate method studied |
+| Source consensus | One vote per provider | Sources that copy each other or the market are double-counted |
+| Accuracy (`stats.mjs`) | won ÷ (won + lost), with sample size | No intervals; no proper scoring rules; no comparison with the market |
+| Accumulators (`slipSummary`) | Product of leg probabilities | Same-match legs treated as independent; compounded margin not shown |
+| Risk tiers | Minimum leg chance of 65 / 55 / 45 % | Not calibrated, and says nothing about the combined chance |
+
+### What the research recommends (in build order)
+
+1. **The market is the prior.** De-margin bookmaker odds with the **power** method (Shin is
+   also available) instead of proportional normalisation. In the 2017 Soccer Prediction
+   Challenge, bookmaker odds (RPS 0.2020) beat every submitted model. A model may move away from
+   the market only where it has measured skill.
+2. **Score forecasts properly:** log loss (primary), RPS for the ordered 1X2 outcome, and
+   Brier. Report skill against the market, Wilson intervals on every hit rate, and sample
+   sizes. Telling a 55 % source from a 50 % one takes about 600–800 settled picks.
+3. **Remove the seeded model.** Show "unavailable" until a real model exists.
+4. **Football: one Dixon–Coles score matrix**, P(home goals = i, away goals = j), prices every
+   market consistently: 1X2, double chance, draw no bet, totals on any line, BTTS, correct
+   score, team totals and Asian handicap. It can first be backed out of the market's 1X2 and
+   O/U 2.5 odds, then fitted on historical results (time-weighted maximum likelihood, in plain
+   JS).
+5. **Accumulators:** legs from the same match get a joint probability read off the matrix. In
+   the worked example, Home win + Over 2.5 is 0.296 jointly, not 0.242 multiplied. Show the
+   compounded bookmaker margin (5 legs at 5 % each is ≈ 22.6 %) and a "1 in N" chance.
+6. **Other sports:** Elo variants with sourced constants (World Football Elo, 538-style NBA and
+   NHL with margin-of-victory multipliers and season carryover), and Glicko-2 for tennis and
+   sparse schedules. Sports with no verified method stay "unavailable".
+7. **Combine sources as probabilities** with a log-odds pool, and discount sources that
+   correlate: five sources with correlation 0.6 are worth about 1.5 independent ones.
+8. **Validate with walk-forward backtests** against closing odds, recalibrating (Platt or beta;
+   isotonic only with ≥ 1,000 points) before any model probability is shown.
+
+Data for fitting comes from football-data.co.uk (results and closing odds; no published
+licence, so raw files stay private), openfootball (CC0), Cricsheet, nflverse and Retrosheet.
+The free Odds API tier has no history, so BetPredict should keep its own timestamped odds
+snapshots from now on. None of this changes the product's stance: probabilities are estimates,
+there is no staking advice, and Kelly is mentioned only as theory.
+
 ## How the pipeline works
 
 ```
@@ -298,7 +352,9 @@ Code layout:
   settlement). Needs `THE_ODDS_API_KEY`; reported as *Not configured* when unset.
 - **FootballWhispers / DailySports / JohnnyBet** — a static, hand-curated set for 2026-06-09
   only; it is never attached to later meetings of the same teams.
-- **BetPredict Model** — a deterministic heuristic (seeded per matchup + date). An opinion.
+- **BetPredict Model**: currently **a placeholder, not a data-driven model**. Its probabilities
+  come from a pseudo-random generator seeded per matchup and date, plus a fixed home bonus. It
+  is scheduled for removal (backlog A3); see *Prediction algorithms* below.
 
 Provenance rules (slate schema v2):
 
@@ -362,18 +418,51 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET /api/health` | Liveness + Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
 | `GET /api/slate?date=YYYY-MM-DD` | Slate for a date (defaults to the most recent). 400 on a malformed date |
 | `GET /api/dates` | Retained dates with won / lost / void / pending counts |
-| `GET /api/stats` | Accuracy: `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips) |
+| `GET /api/stats?days=` | Accuracy over the last `days` (7, 14 or 31; default 31; 400 otherwise): `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips) |
 | `GET /api/sports?date=` | Sport list + counts for a date |
+| `GET /api/accumulators/history?status=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise) |
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |
-| `POST /api/assistant` | `{ messages, date?, focusId?, slip? }` → a reply grounded in that slate; with tool calls the assistant may return a changed `slip` and the `actions` it took (`ASSISTANT_RATE_PER_MIN`, default 10; 64 KB body limit) |
+| `POST /api/assistant` | `{ messages, date?, focusId?, slip? }` → a reply grounded in that slate; with tool calls the assistant may return a changed `slip` and the `actions` it took (`ASSISTANT_RATE_PER_MIN`, default 10; 64 KB body limit). With `Accept: text/event-stream` the answer is Server-Sent Events: `delta` events (`{ round, text }`) as the model writes, a `step` event (`{ tool, ok }`) for each tool the assistant runs, then `done` (the same body as the JSON reply) or `error` (`{ error }`). Invalid requests still get JSON errors before any streaming |
 
 Unknown `/api/*` routes return JSON 404; failures return `500 {"error":"internal_error"}` and
-are logged as JSON lines. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),
+are logged as JSON lines. Built files: `/assets/*` (content-hashed) are cached for a year as immutable, `index.html` is revalidated (`no-cache`) so a deploy shows at once, and a missing asset is a 404, never the page. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),
 rate limiting (`RATE_LIMIT_PER_MIN`, default 120), request timeouts, graceful shutdown that
 closes Redis. The Redis client shares one connection, fails fast while disconnected and backs
 off reconnects.
 
 In dev, Vite proxies `/api` → `:3001`, so the same relative paths work in dev and prod.
+
+## Deploying to production
+
+One Node process serves both the API and the built site; Redis holds the data.
+
+```bash
+npm ci
+npm run build                  # dist/ (served by the API server)
+cp .env.example .env           # set OPENROUTER_API_KEY etc.; see the table below
+npm run redis                  # or point REDIS_URL at a managed Redis
+npm run update                 # first slate, then schedule it: bash scripts/setup-cron.sh
+NODE_ENV=production npm start  # http://<host>:3001 — run under systemd, pm2 or a container
+```
+
+| Setting | Default | Notes |
+|---|---|---|
+| `PORT` | 3001 | |
+| `REDIS_URL` | `redis://127.0.0.1:6379` | |
+| `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
+| `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
+| `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
+| `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
+| `THE_ODDS_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional) |
+
+Behind a reverse proxy (nginx, Caddy, a load balancer): terminate TLS there, set
+`TRUST_PROXY=1`, and make sure the proxy does not buffer `text/event-stream` responses (the
+server already sends `X-Accel-Buffering: no` for nginx), or the assistant's answer arrives all
+at once. `GET /api/health` is the health check: 200 when Redis answers, 503 otherwise (`HEAD` on a
+page answers 200 for simple uptime checks). Logs are JSON lines on stdout/stderr; `SIGTERM` drains connections and
+closes Redis. After a deploy, browsers fetch the new `index.html` straight away and old
+bundles stay cached until they are no longer referenced.
 
 ## Development
 

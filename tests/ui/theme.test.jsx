@@ -1,0 +1,78 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { render, screen, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useTheme, storedTheme, applyTheme, THEME_KEY } from '../../src/hooks/useTheme.js'
+
+function Toggle() {
+  const { theme, toggle } = useTheme()
+  return <button type="button" onClick={toggle}>{theme}</button>
+}
+
+afterEach(() => { window.localStorage.clear(); vi.restoreAllMocks() })
+
+describe('theme', () => {
+  it('defaults to dark, toggles, and remembers the choice', async () => {
+    render(<Toggle />)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await userEvent.click(screen.getByRole('button', { name: 'dark' }))
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('light')
+    expect(storedTheme()).toBe('light')
+    await userEvent.click(screen.getByRole('button', { name: 'light' }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+  it('follows a theme switched in another tab, ignoring other keys and bad values', () => {
+    render(<Toggle />)
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue: 'light' })) })
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(screen.getByRole('button', { name: 'light' })).toBeInTheDocument()
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue: 'neon' })) })
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: 'dark' })) })
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+  it('ignores unknown stored values and blocked storage', () => {
+    window.localStorage.setItem(THEME_KEY, 'neon')
+    expect(storedTheme()).toBe('dark')
+    applyTheme('neon')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    expect(storedTheme()).toBe('dark')
+    render(<Toggle />)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+})
+
+// WCAG AA: text tokens ≥ 4.5:1 on every surface, in both themes.
+const css = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8')
+function tokens(selector) {
+  const i = css.indexOf(`${selector} {`)
+  const block = css.slice(i, css.indexOf('\n}', i))
+  return Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]))
+}
+const lum = (h) => {
+  const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+
+describe('contrast', () => {
+  const light = tokens(':root')
+  const dark = { ...light, ...tokens(":root[data-theme='dark']") }
+  const TEXT = ['ink', 'ink-2', 'ink-3', 'link', 'won', 'lost', 'pending', 'void', 'k-expert', 'k-market', 'k-model']
+  for (const [name, t] of [['light', light], ['dark', dark]]) {
+    it(`${name} theme text tokens pass AA on every surface`, () => {
+      const fails = []
+      for (const fg of TEXT) for (const bg of ['surface', 'surface-2', 'canvas']) {
+        const r = ratio(t[fg], t[bg])
+        if (r < 4.5) fails.push(`${fg} on ${bg}: ${r.toFixed(2)}`)
+      }
+      expect(fails).toEqual([])
+    })
+  }
+  it('white text on the dark accent passes AA', () => {
+    expect(ratio('#ffffff', dark.accent)).toBeGreaterThanOrEqual(4.5)
+  })
+})

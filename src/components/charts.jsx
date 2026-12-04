@@ -171,3 +171,64 @@ export function RollingLine({ points, window }) {
     </figure>
   )
 }
+
+/**
+ * Cumulative profit / loss across settled bets (x = bet number, in the order placed).
+ * `format` renders money; the zero line is always shown.
+ */
+export function ProfitLine({ points, format }) {
+  const [hover, setHover] = useState(null)
+  if (points.length < 2) {
+    return <p className="muted chart-empty">At least two settled bets with a stake are needed for a running profit line.</p>
+  }
+  const values = points.map((p) => p.cumulative)
+  const hi = Math.max(0, ...values)
+  const lo = Math.min(0, ...values)
+  const span = hi - lo || 1
+  const y = (v) => ((hi - v) / span) * 100
+  // Start at 0 before the first bet, so the first step is visible.
+  const xs = (i) => ((i + 1) / points.length) * 100
+  const d = `M0,${y(0).toFixed(2)} ${points.map((p, i) => `L${xs(i).toFixed(2)},${y(p.cumulative).toFixed(2)}`).join(' ')}`
+  const ticks = [[y(hi), format(hi)], ...(hi !== 0 && lo !== 0 ? [[y(0), format(0)]] : []), [y(lo), format(lo)]]
+  const hp = hover != null ? points[hover] : null
+  const last = points[points.length - 1].cumulative
+  return (
+    <figure className="chart chart--profit">
+      <Plot
+        ticks={ticks}
+        xLabels={['Start', `Bet ${points.length}`]}
+        label={`Running profit / loss over ${points.length} settled bets, ending at ${format(last)}`}
+        onMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          if (!r.width) return
+          const rel = (e.clientX - r.left) / r.width
+          setHover(Math.max(0, Math.min(points.length - 1, Math.round(rel * points.length) - 1)))
+        }}
+        onLeave={() => setHover(null)}
+        overlay={hp && (
+          <>
+            <span className="crosshair" style={{ left: `${xs(hover)}%` }} aria-hidden="true" />
+            <span className="dot" style={{ left: `${xs(hover)}%`, top: `${y(hp.cumulative)}%` }} aria-hidden="true" />
+            <div className="chart-tip" role="status">
+              <strong>{hp.name}</strong> {hp.status} {format(hp.profit, true)} · total {format(hp.cumulative, true)}
+            </div>
+          </>
+        )}
+      >
+        <line x1="0" x2="100" y1={y(0)} y2={y(0)} className="zero" vectorEffect="non-scaling-stroke" />
+        <path d={d} className={`line ${last >= 0 ? 'line--pos' : 'line--neg'}`} vectorEffect="non-scaling-stroke" />
+      </Plot>
+      <details className="chart-table">
+        <summary>View as table</summary>
+        <table className="data-table">
+          <thead><tr><th scope="col">#</th><th scope="col">Bet</th><th scope="col">Result</th><th scope="col" className="ta-r">Profit / loss</th><th scope="col" className="ta-r">Running total</th></tr></thead>
+          <tbody>
+            {points.map((p, i) => (
+              <tr key={p.id}><td className="num">{i + 1}</td><td>{p.name}</td><td>{p.status}</td><td className="ta-r num">{format(p.profit, true)}</td><td className="ta-r num">{format(p.cumulative, true)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  )
+}

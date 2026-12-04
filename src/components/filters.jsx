@@ -32,11 +32,12 @@ export function DateNavigator({ dates, value, onChange }) {
               key={d.date}
               className={`daychip ${on ? 'is-on' : ''}`}
               aria-current={on ? 'date' : undefined}
-              aria-label={`${fmtDateShort(d.date)}${d.settled ? `, ${d.won} won ${d.lost} lost` : ''}`}
               onClick={() => onChange(d.date)}
             >
+              {/* Visible text is part of the name (WCAG 2.5.3); the rest is for screen readers. */}
               <span className="daychip-day">{i === 0 ? 'Latest' : fmtDateShort(d.date)}</span>
-              <span className="daychip-rec num">{d.settled ? `${d.won}–${d.lost}` : `${d.total ?? ''}`}</span>
+              <span className="sr-only">{`${i === 0 ? `, ${fmtDateShort(d.date)}` : ''}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}</span>
+              <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : `${d.total ?? ''}`}</span>
             </button>
           )
         })}

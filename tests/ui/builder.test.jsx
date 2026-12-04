@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { useLayoutEffect } from 'react'
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Builder, { money } from '../../src/pages/Builder.jsx'
 import { AccumulatorCard, accaToSlipLegs } from '../../src/pages/Accumulators.jsx'
@@ -53,6 +53,52 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('slip state', () => {
+  it('follows changes made in another tab instead of writing an older list back', async () => {
+    const s = testSlate()
+    renderWith(s, null)
+    const a = sel(s, 'm0', 'Match Result', 'Arsenal to win')
+    await waitFor(() => api.add(a))
+    await waitFor(() => expect(api.slip.legs).toHaveLength(1))
+    expect(api.canUndo).toBe(true)
+
+    // Another tab tracks a bet: it writes the saved list and fires a storage event here.
+    const other = [{ id: 'x1', name: 'From the other tab', legs: [], stake: 10, currency: 'R', savedAt: '2026-12-04T10:00:00Z', placedAt: '2026-12-04T10:00:00Z' }]
+    const text = JSON.stringify(other)
+    window.localStorage.setItem(SAVED_KEY, text)
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: SAVED_KEY, newValue: text, storageArea: window.localStorage })) })
+    await waitFor(() => expect(api.saved.map((x) => x.id)).toEqual(['x1']))
+
+    // A change in this tab must keep the other tab's bet.
+    api.setStake(5)
+    await waitFor(() => expect(api.slip.stake).toBe(5))
+    expect(JSON.parse(window.localStorage.getItem(SAVED_KEY)).map((x) => x.id)).toEqual(['x1'])
+
+    // The other tab clears its slip: this tab follows, and its undo steps are dropped.
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: SLIP_KEY, newValue: JSON.stringify({ legs: [] }), storageArea: window.localStorage })) })
+    await waitFor(() => expect(api.slip.legs).toHaveLength(0))
+    expect(api.canUndo).toBe(false)
+
+    // localStorage.clear() elsewhere (key null) resets both; unrelated keys and session storage are ignored.
+    window.localStorage.clear()
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: null, storageArea: window.localStorage })) })
+    await waitFor(() => expect(api.saved).toEqual([]))
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: SAVED_KEY, newValue: text, storageArea: window.sessionStorage })) })
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: '1', storageArea: window.localStorage })) })
+    expect(api.saved).toEqual([])
+  })
+
+  it('does not rewrite a value that is already stored', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    renderWith(testSlate(), null)
+    await waitFor(() => expect(api).toBeTruthy())
+    const writes = setItem.mock.calls.length
+    api.setName('') // same as before: no state change, no write
+    api.setStake(null)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(setItem.mock.calls.length).toBe(writes)
+    setItem.mockRestore()
+  })
+
   it('adds, toggles, replaces, prices, stakes and undoes', async () => {
     const s = testSlate()
     renderWith(s, null)
@@ -134,7 +180,7 @@ describe('slip state', () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([null, { id: 'a', legs: [], name: '', savedAt: 5 }, { legs: [] }]))
     renderWith(s, null)
     expect(api.slip).toMatchObject({ stake: 5, id: null, name: '' })
-    expect(api.saved).toEqual([{ legs: [], stake: null, currency: '', id: 'a', name: 'Untitled', savedAt: null }])
+    expect(api.saved).toEqual([{ legs: [], stake: null, currency: '', id: 'a', name: 'Untitled', savedAt: null, placedAt: null, results: {}, cashOut: null }])
   })
 
   it('survives corrupt or blocked storage', async () => {
@@ -157,8 +203,8 @@ describe('Builder page', () => {
     expect(screen.getByText(/Saved accumulators appear here/)).toBeInTheDocument()
     expect(screen.queryByText('Oldtown v Newtown')).toBeNull() // settled: not offered
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Arsenal v Arsenal Rovers: Match Result Arsenal to win' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Add Burnley v Burnley Rovers: Total Goals Over 2.5' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Add Arsenal v Arsenal Rovers: Match Result Arsenal to win, odds/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Add Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
     const slip = screen.getByRole('region', { name: 'Your accumulator' })
     expect(within(slip).getByText('2 of 30 selections')).toBeInTheDocument()
     expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
@@ -166,7 +212,7 @@ describe('Builder page', () => {
     expect(within(slip).getByText(/2 of 2 prices are model or estimated fair prices/)).toBeInTheDocument()
 
     // Remove via the picker toggle.
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Burnley v Burnley Rovers: Total Goals Over 2.5' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Remove Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
     expect(within(slip).getByText('1 of 30 selections')).toBeInTheDocument()
   })
 
@@ -305,6 +351,23 @@ describe('add to accumulator from a match', () => {
     expect(go).toHaveBeenCalledWith('/builder')
     await waitFor(() => expect(api.slip.legs).toHaveLength(6))
     expect(api.slip.name).toBe('BetPredict 6-selection')
+  })
+  it('tracks a BetPredict accumulator as placed in one click, leaving the slip alone', async () => {
+    const s = testSlate()
+    const go = vi.fn()
+    renderWith(s, <AccumulatorCard acca={s.accumulators[0]} slate={s} go={go} />)
+    await waitFor(() => expect(api).toBeTruthy())
+    await userEvent.click(screen.getByRole('button', { name: 'Track as placed' }))
+    await waitFor(() => expect(api.saved).toHaveLength(1))
+    expect(api.saved[0]).toMatchObject({ name: 'BetPredict 6-selection · Fri 4 Dec', stake: null, placedAt: expect.any(String) })
+    expect(api.saved[0].legs).toHaveLength(6)
+    expect(api.slip.legs).toEqual([]) // the slip being edited is untouched
+    expect(screen.queryByRole('button', { name: 'Track as placed' })).toBeNull()
+    expect(screen.getByText('Tracked')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'View in Bet tracker' }))
+    expect(go).toHaveBeenCalledWith('/tracker')
+    // Nothing to track: no legs, no entry.
+    expect(api.track([], 'x')).toBeNull()
   })
 })
 

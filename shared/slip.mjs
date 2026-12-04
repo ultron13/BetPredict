@@ -221,6 +221,32 @@ export function slipStatus(grades) {
   return grades.includes('won') ? 'won' : 'void'
 }
 
+const FINAL = new Set(['won', 'lost', 'void'])
+
+/**
+ * Keep only final leg results ({ legKey: won | lost | void }) for legs still on the slip.
+ * Results are stored on a tracked bet so it stays graded after its slates age out.
+ */
+export function cleanResults(results, legs) {
+  if (!results || typeof results !== 'object' || Array.isArray(results)) return {}
+  const keys = new Set((legs || []).map((l) => l.key))
+  return Object.fromEntries(Object.entries(results).filter(([k, v]) => keys.has(k) && FINAL.has(v)))
+}
+
+/**
+ * Leg grades from live slates, falling back to stored results where a slate is no
+ * longer available. Returns the grades and the results to store (null when unchanged).
+ */
+export function gradeWithStored(slip, slatesByDate) {
+  const stored = cleanResults(slip.results, slip.legs)
+  const live = gradeSlip(slip, slatesByDate).grades
+  const grades = (slip.legs || []).map((l, i) => (live[i] !== 'pending' ? live[i] : stored[l.key] ?? 'pending'))
+  const next = { ...stored }
+  ;(slip.legs || []).forEach((l, i) => { if (FINAL.has(grades[i])) next[l.key] = grades[i] })
+  const changed = Object.keys(next).length !== Object.keys(stored).length || Object.keys(next).some((k) => next[k] !== stored[k])
+  return { grades, results: changed ? next : null }
+}
+
 /** Grade every leg whose slate is available. `slatesByDate`: Map date → slate. */
 export function gradeSlip(slip, slatesByDate) {
   const grades = (slip.legs || []).map((l) => {
@@ -329,4 +355,137 @@ export function sanitizeSlip(raw) {
     stake: isValidStake(raw?.stake) ? raw.stake : null,
     currency: CURRENCIES.includes(raw?.currency) ? raw.currency : '',
   }
+}
+
+/**
+ * Settle a placed bet from its leg grades. Bookmaker convention: a void leg counts
+ * at 1.00, so the return is stake × the product of the winning legs' prices. A bet
+ * with no valid stake (or an unpriced winning leg) has no money figures.
+ * Returns { status, returns, profit } (money figures null while pending).
+ */
+export function settleSlip(slip, grades) {
+  const status = slipStatus(grades)
+  const stake = isValidStake(slip?.stake) ? slip.stake : null
+  if (stake == null || status === 'pending') return { status, returns: null, profit: null }
+  if (status === 'lost') return { status, returns: 0, profit: -stake }
+  let product = 1
+  for (let i = 0; i < grades.length; i++) {
+    if (grades[i] !== 'won') continue
+    const o = legOdds(slip.legs[i])
+    if (!isValidOdds(o)) return { status, returns: null, profit: null }
+    product *= o
+  }
+  const returns = r2(stake * product)
+  return { status, returns, profit: r2(returns - stake) }
+}
+
+/**
+ * Win highlights for tracked bets: the biggest win by profit, the longest odds that
+ * won, the best winning streak and the current run. Streaks follow the order placed
+ * and count won / lost bets only (void and cashed-out bets are skipped).
+ */
+export function betHighlights(bets) {
+  const won = bets.filter((b) => b.status === 'won')
+  const biggestWin = won.filter((b) => Number.isFinite(b.profit)).reduce((m, b) => (!m || b.profit > m.profit ? b : m), null)
+  const longestOdds = won.filter((b) => Number.isFinite(b.summary?.combinedOdds)).reduce((m, b) => (!m || b.summary.combinedOdds > m.summary.combinedOdds ? b : m), null)
+  const decided = bets.filter((b) => b.status === 'won' || b.status === 'lost')
+    .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
+  let best = 0
+  let run = 0
+  for (const b of decided) {
+    run = b.status === 'won' ? run + 1 : 0
+    best = Math.max(best, run)
+  }
+  let current = null
+  for (let i = decided.length - 1; i >= 0; i--) {
+    if (!current) current = { status: decided[i].status, length: 1 }
+    else if (decided[i].status === current.status) current.length++
+    else break
+  }
+  return { biggestWin, longestOdds, bestStreak: best, current }
+}
+
+/** Tracker reporting periods: days back from now (null = all time). */
+export const BET_PERIODS = [
+  { key: 'all', label: 'All time', days: null },
+  { key: '7', label: '7 days', days: 7 },
+  { key: '30', label: '30 days', days: 30 },
+  { key: '90', label: '90 days', days: 90 },
+]
+
+/** Bets placed within the last `days` days of `now` (all bets when days is null). */
+export function betsInPeriod(bets, days, now = Date.now()) {
+  if (days == null) return bets
+  const from = now - days * 86400000
+  return bets.filter((b) => { const t = Date.parse(b.placedAt); return Number.isFinite(t) && t >= from && t <= now + 60000 })
+}
+
+/** A cash-out amount (gross, what the bookmaker paid): a finite amount ≥ 0, 2 dp. */
+export function isValidCashOut(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1e9
+}
+
+/**
+ * Settle a tracked bet, honouring a recorded cash-out: the bet is then 'cashed', its
+ * return is the amount received, whatever the legs did. Needs a stake.
+ */
+export function settleTracked(slip, grades) {
+  if (isValidCashOut(slip?.cashOut) && isValidStake(slip?.stake)) {
+    const returns = r2(slip.cashOut)
+    return { status: 'cashed', returns, profit: r2(returns - slip.stake) }
+  }
+  return settleSlip(slip, grades)
+}
+
+/**
+ * Totals for a list of settled-or-pending bets ({ status, stake, returns, profit }).
+ * Hit rate = won / (won + lost); voids and pending are counted separately. Money
+ * totals use settled bets with a stake only, so ROI = profit / settled stake.
+ */
+export function trackerSummary(bets) {
+  const n = (s) => bets.filter((b) => b.status === s).length
+  // Cashed-out bets count in the money totals, not in the hit rate (neither won nor lost).
+  const settled = bets.filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && Number.isFinite(b.returns))
+  const staked = r2(settled.reduce((t, b) => t + b.stake, 0))
+  const returned = r2(settled.reduce((t, b) => t + b.returns, 0))
+  const won = n('won')
+  const lost = n('lost')
+  return {
+    bets: bets.length, won, lost, void: n('void'), pending: n('pending'), cashed: n('cashed'),
+    hitRate: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null,
+    settledWithStake: settled.length,
+    staked, returned, profit: r2(returned - staked),
+    roi: staked > 0 ? Math.round(((returned - staked) / staked) * 1000) / 10 : null,
+    bestWin: settled.filter((b) => b.status === 'won').reduce((m, b) => (b.profit > (m?.profit ?? -Infinity) ? b : m), null),
+  }
+}
+
+/**
+ * Running profit / loss over the user's settled bets that have a stake, in the
+ * order they were placed. Returns [{ id, name, status, profit, cumulative }].
+ */
+export function profitSeries(bets) {
+  let total = 0
+  return bets
+    .filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && Number.isFinite(b.profit))
+    .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
+    .map((b) => {
+      total = r2(total + b.profit)
+      return { id: b.id, name: b.name, status: b.status, profit: b.profit, cumulative: total }
+    })
+}
+
+export const SIZE_BANDS = [
+  { key: 'single', label: 'Singles', min: 1, max: 1 },
+  { key: '2-4', label: '2–4 legs', min: 2, max: 4 },
+  { key: '5-9', label: '5–9 legs', min: 5, max: 9 },
+  { key: '10+', label: '10+ legs', min: 10, max: Infinity },
+]
+
+/** Tracked bets grouped by number of legs, each band summarised like trackerSummary. Empty bands are left out. */
+export function summaryBySize(bets) {
+  return SIZE_BANDS.flatMap((band) => {
+    const inBand = bets.filter((b) => b.legs.length >= band.min && b.legs.length <= band.max)
+    return inBand.length ? [{ ...band, ...trackerSummary(inBand) }] : []
+  })
 }

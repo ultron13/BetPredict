@@ -29,9 +29,9 @@ export function fmtAgo(iso, now = Date.now()) {
 export const fmtProb = (p) => (Number.isFinite(p) ? `${Math.round(p * 100)}%` : '—')
 
 /** Accuracy already in percent (e.g. 61.5) → "61.5%". */
-export const fmtPct = (v) => (Number.isFinite(v) ? `${Number.isInteger(v) ? v : v.toFixed(1)}%` : '—')
+export const fmtPct = (v) => (Number.isFinite(v) ? `${v < 0 ? '−' : ''}${Number.isInteger(v) ? Math.abs(v) : Math.abs(v).toFixed(1)}%` : '—')
 
-export const fmtOdds = (o) => (Number.isFinite(o) ? o.toFixed(2) : '—')
+export const fmtOdds = (o) => (Number.isFinite(o) ? o.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—')
 
 export const fmtInt = (n) => (Number.isFinite(n) ? n.toLocaleString('en-GB') : '—')
 

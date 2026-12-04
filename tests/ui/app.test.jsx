@@ -40,7 +40,7 @@ function mockServer(mode = 'live', { stats = true } = {}) {
       if (mode !== 'live') return html()
       if (u.pathname === '/api/health') return json({ status: 'ok', redis: true })
       if (u.pathname === '/api/dates') return json(Object.values(SLATES).map(summariseSlate))
-      if (u.pathname === '/api/stats') return stats ? json(computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'))) : json({ error: 'x' }, 500)
+      if (u.pathname === '/api/stats') return stats ? json(computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'), { days: Number(u.searchParams.get('days')) || 31 })) : json({ error: 'x' }, 500)
       if (u.pathname === '/api/slate') {
         const d = u.searchParams.get('date') || '2026-12-04'
         return SLATES[d] ? json(SLATES[d]) : json({ error: 'not_found' }, 404)
@@ -95,6 +95,30 @@ describe('App — live API', () => {
       expect(window.location.pathname).toBe(path)
       await userEvent.click(within(nav()).getByRole('link', { name: 'Overview' }))
     }
+  })
+
+  it('command palette: jumps to a page, switches theme, and searches a team on the slate', async () => {
+    mockServer()
+    renderAt('/')
+    await screen.findByText('Hit rate, 31 days')
+    await userEvent.click(screen.getByRole('button', { name: /Search pages, actions and teams/ }))
+    await userEvent.keyboard('tracker{Enter}')
+    expect(window.location.pathname).toBe('/tracker')
+    expect(screen.getByRole('heading', { level: 1, name: 'Bet tracker' })).toBeInTheDocument()
+    expect(screen.getByText(/Your placed bets and BetPredict's winning accumulators/)).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    const before = document.documentElement.dataset.theme
+    await userEvent.keyboard('theme{Enter}')
+    expect(document.documentElement.dataset.theme).not.toBe(before)
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await userEvent.keyboard('wiga')
+    expect(screen.getByRole('option', { name: /Wigan/ })).toHaveTextContent('Bolton v Wigan')
+    await userEvent.keyboard('{Enter}')
+    expect(window.location.pathname).toBe('/predictions')
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('Wigan')
+    await waitCount('1 of')
   })
 
   it('overview empty states for a slate with no expert or settled matches', async () => {
@@ -245,6 +269,34 @@ describe('App — live API', () => {
     expect(window.location.search).toBe('')
   })
 
+  it('Performance switches period: 7 and 14 days come from the API; 31 uses the loaded stats', async () => {
+    const fetchSpy = mockServer()
+    renderAt('/analytics')
+    expect(await screen.findByText(/Window: last 31 days/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '7 days' }))
+    expect(window.location.search).toBe('?days=7')
+    expect(await screen.findByText(/Window: last 7 days/)).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([u]) => String(u) === '/api/stats?days=7')).toBe(true)
+    expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: '31 days' }))
+    expect(window.location.search).toBe('')
+    expect(screen.getByText(/Window: last 31 days/)).toBeInTheDocument()
+  })
+
+  it('Performance explains a short period when the API is unreachable for it', async () => {
+    const full = computeStats(Object.values(SLATES))
+    vi.stubGlobal('fetch', vi.fn(async (u) => {
+      const s = String(u)
+      if (s === '/api/stats') return json(full)
+      if (s.startsWith('/api/stats?')) throw new Error('offline')
+      return s.startsWith('/api/slate') ? json(latest) : html()
+    }))
+    renderAt('/analytics?days=14')
+    expect(await screen.findByText('The 14-day view needs the live API')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '31 days' }))
+    expect(await screen.findByRole('heading', { name: 'By provider' })).toBeInTheDocument()
+  })
+
   it('Performance handles stats without per-prediction grades, and no stats at all', async () => {
     const legacyStats = { ...computeStats(Object.values(SLATES)) }
     delete legacyStats.predictions
@@ -291,6 +343,24 @@ describe('App — live API', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     fireEvent.click(document.querySelector('.scrim'))
     expect(nav()).not.toHaveClass('is-open')
+  })
+
+  it('keeps keyboard focus in the open mobile menu and returns it on Escape', async () => {
+    mockServer()
+    renderAt('/')
+    await screen.findByText('Hit rate, 31 days')
+    const menuBtn = screen.getByRole('button', { name: 'Open menu' })
+    await userEvent.click(menuBtn)
+    const close = screen.getByRole('button', { name: 'Close menu' })
+    expect(close).toHaveFocus() // first control in the drawer
+    await userEvent.tab({ shift: true }) // wraps to the last control: the BeGambleAware link
+    expect(nav().contains(document.activeElement)).toBe(true)
+    expect(document.activeElement).toHaveTextContent('BeGambleAware.org')
+    await userEvent.tab()
+    expect(close).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(nav()).not.toHaveClass('is-open')
+    expect(menuBtn).toHaveFocus()
   })
 
   it('shows a not-found page for unknown routes', async () => {

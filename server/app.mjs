@@ -5,11 +5,14 @@
  *   GET /api/health        liveness + Redis connectivity (503 when Redis is down)
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
  *   GET /api/slate?date=   slate for a date (defaults to the most recent)
- *   GET /api/stats         accuracy aggregates (match level + prediction level)
+ *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
  *   GET /api/sports?date=  lightweight sport list + counts for a date
+ *   GET  /api/accumulators/history?status=  BetPredict accumulators in the retained window, graded
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
  *   POST /api/assistant    { messages, date?, focusId?, slip? } → grounded reply via OpenRouter;
- *                          the assistant may change the slip with tools and return it
+ *                          the assistant may change the slip with tools and return it.
+ *                          With Accept: text/event-stream: SSE "delta" (text as written) and "step"
+ *                          events, then "done" or "error"
  */
 import express from 'express'
 import helmet from 'helmet'
@@ -19,7 +22,8 @@ import rateLimit from 'express-rate-limit'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
-import { computeStats, summariseSlate } from '../scripts/lib/stats.mjs'
+import { computeStats, summariseSlate, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
+import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, AssistantError } from './assistant.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -37,8 +41,23 @@ export function parseDateParam(raw) {
 export const withTimeout = (p, ms, label = 'timeout') =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms).unref?.())])
 
+/**
+ * Express's `trust proxy` from the TRUST_PROXY setting. Off by default: trusting
+ * X-Forwarded-For without a proxy in front lets any client pick its own IP and
+ * so dodge the rate limits. Behind N proxies use N (usually 1); 'loopback' or a
+ * comma-separated list of addresses/CIDRs are also accepted.
+ */
+export function parseTrustProxy(value) {
+  const v = String(value ?? '').trim().toLowerCase()
+  if (!v || v === 'false' || v === '0' || v === 'off' || v === 'no') return false
+  if (v === 'true') return 1 // a single proxy hop, never "trust every hop"
+  if (/^\d+$/.test(v)) return Math.min(Number(v), 10)
+  return v.split(',').map((s) => s.trim()).filter(Boolean)
+}
+
 export function createApp({
   store = defaultStore,
+  trustProxy = false,
   distDir,
   corsOrigin = '*',
   cacheTtlMs = 15_000,
@@ -74,9 +93,11 @@ export function createApp({
 
   const app = express()
   app.disable('x-powered-by')
-  app.set('trust proxy', 1) // correct client IPs behind a proxy/LB
+  // Client IPs (rate limits, logs) come from X-Forwarded-For only behind a configured proxy.
+  app.set('trust proxy', trustProxy)
   app.use(helmet())
-  app.use(compression())
+  // Event streams must reach the client as they are written, so they are never compressed.
+  app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
   app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'OPTIONS'] }))
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false }))
 
@@ -113,9 +134,19 @@ export function createApp({
       .json(slate.sports.map((s) => ({ key: s.key, name: s.name, icon: s.icon, count: s.count })))
   }))
 
-  app.get('/api/stats', route(async (_req, res) => {
+  app.get('/api/stats', route(async (req, res) => {
+    const days = req.query.days === undefined ? RETAIN_DAYS : Number(req.query.days)
+    if (!STATS_PERIODS.includes(days)) return res.status(400).json({ error: 'invalid_days', message: `days must be one of ${STATS_PERIODS.join(', ')}` })
     const { slates } = await loadRetained()
-    res.set('Cache-Control', 'public, max-age=30').json(computeStats(slates))
+    res.set('Cache-Control', 'public, max-age=30').json(computeStats(slates, new Date(), { days }))
+  }))
+
+  const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
+  app.get('/api/accumulators/history', route(async (req, res) => {
+    const status = req.query.status
+    if (status !== undefined && !HISTORY_STATUS.has(status)) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
+    const { slates } = await loadRetained()
+    res.set('Cache-Control', 'public, max-age=30').json(accumulatorHistory(slates, { status }))
   }))
 
   app.get('/api/assistant', (_req, res) => {
@@ -139,8 +170,27 @@ export function createApp({
     const { dates, slates } = await loadRetained()
     const day = date ?? dates[0]
     const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
+    const args = { messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip }
+
+    // Accept: text/event-stream → Server-Sent Events: "delta" { round, text } as the model
+    // writes, a "step" per tool the assistant runs, then "done" with the same body as the
+    // JSON reply, or "error" with { error }.
+    if (String(req.get('accept') ?? '').includes('text/event-stream')) {
+      res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' })
+      res.flushHeaders()
+      const send = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
+      try {
+        const out = await assistant.reply({ ...args, onStep: (step) => send('step', step), onText: (delta) => send('delta', delta) })
+        send('done', { ...out, slateDate: slate?.slateDate ?? null })
+      } catch (e) {
+        if (!(e instanceof AssistantError)) log('error', 'request_failed', { path: req.path, error: e.message })
+        send('error', { error: e instanceof AssistantError ? e.code : 'assistant_unavailable' })
+      }
+      return res.end()
+    }
+
     try {
-      const out = await assistant.reply({ messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip })
+      const out = await assistant.reply(args)
       res.json({ ...out, slateDate: slate?.slateDate ?? null })
     } catch (e) {
       if (!(e instanceof AssistantError)) throw e
@@ -151,10 +201,18 @@ export function createApp({
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 
   if (distDir && existsSync(distDir)) {
+    // Vite names built files by content hash, so /assets can be cached for good;
+    // other files for an hour; index.html is revalidated so a deploy shows at once.
+    app.use('/assets', express.static(join(distDir, 'assets'), { maxAge: '1y', immutable: true, index: false }))
+    // A missing asset (an old bundle name after a deploy) is a 404, never index.html.
+    app.use('/assets', (_req, res) => res.status(404).type('text/plain').send('Not found'))
     app.use(express.static(distDir, { maxAge: '1h', index: false }))
     // SPA fallback for non-API GETs (Express 5 dropped the bare '*' route).
     app.use((req, res, next) => {
-      if (req.method === 'GET' && !req.path.startsWith('/api')) return res.sendFile(join(distDir, 'index.html'))
+      if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api')) {
+        res.set('Cache-Control', 'no-cache')
+        return res.sendFile(join(distDir, 'index.html'))
+      }
       next()
     })
   }

@@ -7,8 +7,9 @@ import { slateKpis } from '../lib/matches.js'
 import { toRows, recentlySettled } from '../lib/analytics.js'
 import { fmtInt, fmtPct, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
+import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 
-export default function Overview({ matches, slate, stats, sourcesMap, go }) {
+export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk }) {
   const k = slateKpis(matches)
   const o = stats?.overall
   const settledRecent = recentlySettled(matches, 6)
@@ -31,7 +32,13 @@ export default function Overview({ matches, slate, stats, sourcesMap, go }) {
         />
       </dl>
 
+      <QuickActions go={go} onAsk={onAsk} />
+
       <div className="overview-grid">
+        <YourBetsPanel slate={slate} go={go} />
+        <FeaturedAccaPanel slate={slate} go={go} />
+        <ConsensusPanel matches={matches} go={go} />
+
         <Panel
           title="Accuracy by source"
           meta="Headline picks graded over the retained window. Void and pending excluded."

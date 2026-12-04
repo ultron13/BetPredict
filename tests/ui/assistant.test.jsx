@@ -53,6 +53,12 @@ describe('assistant API client', () => {
 })
 
 describe('reply formatting', () => {
+  it('turns Markdown table rows into bullets and drops separator rows', () => {
+    expect(toBlocks('Your picks:\n| Match | Pick |\n|---|:---:|\n| Napoli v Lecce | Napoli |\n| | |')).toEqual([
+      { type: 'p', lines: ['Your picks:'] },
+      { type: 'ul', lines: ['Match · Pick', 'Napoli v Lecce · Napoli'] },
+    ])
+  })
   it('splits paragraphs and lists, dropping heading marks', () => {
     expect(toBlocks('## Summary\nLine two\n\n- a\n* b\n• c\n1. d\n2) e\n\nEnd')).toEqual([
       { type: 'p', lines: ['Summary', 'Line two'] },
@@ -82,6 +88,90 @@ describe('reply formatting', () => {
     expect(container.querySelector('cite.ai-cite')).toHaveTextContent('SM')
     expect(container.querySelector('br')).not.toBeNull()
     expect(container.querySelector('li em.ai-inference')).toHaveTextContent('Inference:')
+  })
+})
+
+// A streamed (SSE) response whose chunks are released one by one via push(); end() closes it.
+function sseResponse() {
+  const enc = new TextEncoder()
+  let ctrl
+  const body = new ReadableStream({ start(c) { ctrl = c } })
+  return {
+    res: { ok: true, status: 200, headers: { get: () => 'text/event-stream; charset=utf-8' }, body },
+    push: (text) => ctrl.enqueue(enc.encode(text)),
+    end: () => ctrl.close(),
+    fail: () => ctrl.error(new Error('reset')),
+  }
+}
+
+describe('streamed answers', () => {
+  it('asks for a stream, reports steps as they arrive (even split across chunks), and resolves on done', async () => {
+    const s = sseResponse()
+    const fn = stubFetch(async () => s.res)
+    const steps = []
+    const p = askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: (x) => steps.push(x) })
+    await waitFor(() => expect(fn).toHaveBeenCalled())
+    expect(fn.mock.calls[0][1].headers.Accept).toBe('text/event-stream, application/json')
+    s.push('event: step\ndata: {"tool":"find_selections","ok":true}\n\nevent: st')
+    s.push('ep\ndata: {"tool":"build_accumulator","ok":false}\n\nevent: step\ndata: {oops}\n\n')
+    s.push('event: done\ndata: {"reply":"Built it.","slip":{"legs":[]}}\n\n')
+    await expect(p).resolves.toEqual({ reply: 'Built it.', slip: { legs: [] } })
+    expect(steps).toEqual([{ tool: 'find_selections', ok: true }, { tool: 'build_accumulator', ok: false }])
+  })
+  it('rejects with the streamed error code, or when the stream ends or breaks without an answer', async () => {
+    let s = sseResponse()
+    stubFetch(async () => s.res)
+    let p = askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: () => {} })
+    s.push('event: error\ndata: {"error":"assistant_busy"}\n\n')
+    await expect(p).rejects.toMatchObject({ code: 'assistant_busy' })
+    s = sseResponse()
+    p = askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: () => {} })
+    s.push('event: error\ndata: \n\n')
+    await expect(p).rejects.toMatchObject({ code: 'assistant_unavailable' })
+    s = sseResponse()
+    p = askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: () => {} })
+    s.end()
+    await expect(p).rejects.toMatchObject({ code: 'assistant_unavailable' })
+    s = sseResponse()
+    p = askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: () => {} })
+    s.fail()
+    await expect(p).rejects.toMatchObject({ code: 'assistant_unavailable' })
+  })
+  it('shows the answer as it is written, dropping text from rounds that ended in tool calls', async () => {
+    const s = sseResponse()
+    stubFetch(async () => s.res)
+    const { container } = render(<AssistantPanel open onClose={() => {}} date="2026-12-04" model="m" />)
+    await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Who wins?{Enter}')
+    s.push('event: delta\ndata: {"round":0,"text":"Let me check."}\n\n')
+    await waitFor(() => expect(container.querySelector('.msg--streaming')).toHaveTextContent('Let me check.'))
+    expect(screen.getByText('Writing the answer…')).toBeInTheDocument()
+    expect(container.querySelector('.msg--streaming')).toHaveAttribute('aria-hidden', 'true')
+    s.push('event: step\ndata: {"tool":"find_selections","ok":true}\n\nevent: delta\ndata: {"round":1,"text":"Per [SportsMole], "}\n\n')
+    s.push('event: delta\ndata: {"round":1,"text":"Arsenal."}\n\nevent: delta\ndata: {"round":0,"text":"late"}\n\nevent: delta\ndata: {"round":2}\n\n')
+    await waitFor(() => expect(container.querySelector('.msg--streaming')).toHaveTextContent('Per SportsMole, Arsenal.'))
+    expect(container.querySelector('.msg--streaming')).not.toHaveTextContent('Let me check.')
+    s.push('event: done\ndata: {"reply":"Per [SportsMole], Arsenal."}\n\n')
+    await waitFor(() => expect(container.querySelector('.msg--streaming')).toBeNull())
+    expect(within(screen.getByRole('log')).getByText('SportsMole')).toBeInTheDocument()
+  })
+
+  it('the panel lists each step while the assistant works, then shows the answer', async () => {
+    const s = sseResponse()
+    stubFetch(async () => s.res)
+    render(<AssistantPanel open onClose={() => {}} date="2026-12-04" model="m" />)
+    await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Build me a double{Enter}')
+    expect(await screen.findByText('Checking the slate…')).toBeInTheDocument()
+    s.push('event: step\ndata: {"tool":"find_selections","ok":true}\n\n')
+    const steps = await screen.findByRole('list', { name: 'Steps so far' })
+    expect(screen.getByText('Working on it…')).toBeInTheDocument()
+    s.push('event: step\ndata: {"tool":"replace_selection","ok":false}\n\nevent: step\ndata: {"tool":"mystery","ok":true}\n\n')
+    await waitFor(() => expect(within(steps).getAllByRole('listitem')).toHaveLength(3))
+    expect(within(steps).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '✓ Searching selections on the slate', '✕ Replacing a selection (not possible)', '✓ Working',
+    ])
+    s.push('event: done\ndata: {"reply":"Here is your double."}\n\n')
+    expect(await screen.findByText('Here is your double.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Steps so far' })).toBeNull()
   })
 })
 

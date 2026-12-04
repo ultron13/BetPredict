@@ -1,0 +1,188 @@
+// Overview dashboard panels: quick actions, the user's tracked bets, today's featured
+// BetPredict accumulator (and the latest winner), and the strongest source agreement.
+// Everything comes from real data; each panel has an empty state.
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks, Trophy } from 'lucide-react'
+import { Panel, EmptyState, ICON } from './ui.jsx'
+import { ResultBadge } from './predictions.jsx'
+import { useSlipContext } from '../hooks/useSlip.js'
+import { useTrackedBets } from '../pages/Tracker.jsx'
+import { accaToSlipLegs } from '../pages/Accumulators.jsx'
+import { money } from '../pages/Builder.jsx'
+import { trackerSummary } from '../../shared/slip.mjs'
+import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
+import { fetchJson } from '../lib/api.js'
+import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
+import { SMALL_SAMPLE } from '../lib/analytics.js'
+
+const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
+
+export function QuickActions({ go, onAsk }) {
+  return (
+    <nav className="quick-actions" aria-label="Quick actions">
+      <button type="button" className="quick-action" onClick={() => go('/builder')}>
+        <Calculator {...ICON} /> <span><strong>Build an accumulator</strong><small>Pick selections, see odds and returns</small></span>
+      </button>
+      {onAsk && (
+        <button type="button" className="quick-action" onClick={onAsk}>
+          <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit a slip from chat</small></span>
+        </button>
+      )}
+      <button type="button" className="quick-action" onClick={() => go('/tracker')}>
+        <Ticket {...ICON} /> <span><strong>Track your bets</strong><small>Profit / loss, ROI and winners</small></span>
+      </button>
+      <button type="button" className="quick-action" onClick={() => go('/predictions')}>
+        <ListChecks {...ICON} /> <span><strong>Browse predictions</strong><small>Every match, source and market</small></span>
+      </button>
+    </nav>
+  )
+}
+
+function YourBetsBody({ slate, go }) {
+  const bets = useTrackedBets(slate)
+  const sum = trackerSummary(bets)
+  const currency = bets.find((b) => b.currency)?.currency ?? ''
+  const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
+  const lastWin = bets.find((b) => b.status === 'won')
+  if (!bets.length) {
+    return (
+      <EmptyState title="No tracked bets" action={<button type="button" className="btn" onClick={() => go('/builder')}>Open the builder</button>}>
+        Save an accumulator and mark it as placed to follow its result, profit and ROI here.
+      </EmptyState>
+    )
+  }
+  const settled = sum.won + sum.lost
+  return (
+    <>
+      <dl className="mini-figures">
+        <div>
+          <dt>Profit / loss</dt>
+          {mixed
+            ? <dd className="num">— <small className="muted">mixed currencies</small></dd>
+            : <dd className={`num ${sum.profit > 0 ? 'pos' : sum.profit < 0 ? 'neg' : ''}`}>{signed(sum.profit, currency)}</dd>}
+        </div>
+        <div><dt>ROI</dt><dd className="num">{sum.roi != null ? fmtPct(sum.roi) : '—'}</dd></div>
+        <div><dt>Hit rate</dt><dd className="num">{sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} <small className="muted">n = {settled}{settled < SMALL_SAMPLE ? ' · small' : ''}</small></dd></div>
+        <div><dt>Pending</dt><dd className="num">{sum.pending}</dd></div>
+      </dl>
+      <p className="dash-line">
+        {lastWin
+          ? <>Latest win: <strong>{lastWin.name}</strong>{lastWin.returns != null && <> · returned {money(lastWin.returns, lastWin.currency)}</>}</>
+          : <span className="muted">No tracked bet has won yet.</span>}
+      </p>
+    </>
+  )
+}
+
+/** The user's tracked bets. Renders nothing outside a slip provider. */
+export function YourBetsPanel({ slate, go }) {
+  const slip = useSlipContext()
+  if (!slip) return null
+  return (
+    <Panel
+      title="Your bets"
+      meta="Accumulators you track as placed, graded from final scores."
+      id="dash-bets"
+      actions={<button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>Open tracker <ArrowUpRight {...ICON} size={14} /></button>}
+    >
+      <YourBetsBody slate={slate} go={go} />
+    </Panel>
+  )
+}
+
+/** The latest winning BetPredict accumulator in the retained window (live API only). */
+function useLatestWinner() {
+  const [win, setWin] = useState(undefined)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    fetchJson('/api/accumulators/history?status=won', { signal: ctrl.signal })
+      .then((rows) => { if (!ctrl.signal.aborted) setWin(Array.isArray(rows) && rows.length ? rows[0] : null) })
+      .catch((e) => { if (e.name !== 'AbortError') setWin(null) })
+    return () => ctrl.abort()
+  }, [])
+  return win
+}
+
+export function FeaturedAccaPanel({ slate, go }) {
+  const slip = useSlipContext()
+  const winner = useLatestWinner()
+  const acca = (slate.accumulators || []).find((a) => a.status === 'built')
+  const grade = acca ? gradeAccumulator(acca, slate) : null
+  return (
+    <Panel
+      title="BetPredict accumulator"
+      meta={`The smallest accumulator built from the predictions for ${fmtDateShort(slate.slateDate)}.`}
+      id="dash-acca"
+      actions={<button type="button" className="btn btn--ghost" onClick={() => go('/accumulators')}>All sizes <ArrowUpRight {...ICON} size={14} /></button>}
+    >
+      {acca ? (
+        <>
+          <div className="dash-acca-head">
+            <strong>{acca.size} selections</strong>
+            <ResultBadge status={grade.status} />
+          </div>
+          <dl className="mini-figures">
+            <div><dt>Estimated chance</dt><dd className="num">{oneIn(acca.combinedProb)}</dd></div>
+            <div><dt>Fair odds</dt><dd className="num">{fmtOdds(acca.fairOdds)}</dd></div>
+            <div><dt>Expert + model agree</dt><dd className="num">{acca.agreeLegs} of {acca.size}</dd></div>
+            <div><dt>Legs won</dt><dd className="num">{grade.won} of {acca.size} <small className="muted">{grade.lost} lost · {grade.pending} pending</small></dd></div>
+          </dl>
+          {slip && (
+            <button type="button" className="btn" onClick={() => { slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`); go('/builder') }}>
+              <Calculator {...ICON} /> Open in builder
+            </button>
+          )}
+        </>
+      ) : (
+        <EmptyState title="No accumulator for this date">There were not enough qualifying selections, or this slate predates accumulators.</EmptyState>
+      )}
+      <p className="dash-line dash-line--icon">
+        <Trophy {...ICON} size={14} />
+        <span>
+          {winner === undefined && <span className="muted">Checking for recent winners…</span>}
+          {winner === null && <span className="muted">No BetPredict accumulator has won in the last 31 days yet.</span>}
+          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)} at fair odds {fmtOdds(winner.fairOdds)}{' '}
+            <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>See history</button></>}
+        </span>
+      </p>
+    </Panel>
+  )
+}
+
+/** Matches where the most expert sources agree on the result (≥ 2 sources). */
+export function strongestConsensus(matches, limit = 6) {
+  return matches
+    .filter((m) => m.consensus.n >= 2 && m.consensus.outcome)
+    .sort((a, b) => b.consensus.agreement - a.consensus.agreement || b.consensus.n - a.consensus.n || a.home.localeCompare(b.home))
+    .slice(0, limit)
+}
+
+export function ConsensusPanel({ matches, go }) {
+  const rows = strongestConsensus(matches)
+  const name = (m) => ({ home: m.home, away: m.away, draw: 'Draw' })[m.consensus.outcome]
+  return (
+    <Panel
+      title="Strongest source agreement"
+      meta="Matches where two or more expert sources back the same result."
+      id="dash-consensus"
+      actions={<button type="button" className="btn btn--ghost" onClick={() => go('/insights')}>Compare <ArrowUpRight {...ICON} size={14} /></button>}
+    >
+      {rows.length ? (
+        <ul className="compact-list">
+          {rows.map((m) => {
+            const c = m.consensus
+            return (
+              <li key={`${m.sportKey}:${m.id}`}>
+                <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
+                <span className="compact-meta"><strong>{name(m)}</strong> <span className="num">{c.counts[c.outcome]} of {c.n} sources ({Math.round(c.agreement * 100)}%)</span></span>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <EmptyState title="No multi-source agreement today">No match has two or more expert sources picking a result on this slate.</EmptyState>
+      )}
+      <p className="dash-note">Agreement between sources is not a probability: 3 of 3 sources agreeing does not mean a 100% chance.</p>
+    </Panel>
+  )
+}

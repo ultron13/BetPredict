@@ -1,20 +1,62 @@
+import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
-import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
+import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
 import { AccuracyBars, RollingLine } from '../components/charts.jsx'
 import { toRows, rollingAccuracy, SMALL_SAMPLE } from '../lib/analytics.js'
 import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
+import { fetchJson } from '../lib/api.js'
+
+export const PERIODS = [7, 14, 31]
+
+/** Stats for a shorter period come from the API; the full window is what the app already loaded. */
+function usePeriodStats(days, base) {
+  const [state, setState] = useState({ days: null, status: 'idle', stats: null })
+  const full = !base || days >= (base.windowDays ?? 31)
+  useEffect(() => {
+    if (full) return undefined
+    const ctrl = new AbortController()
+    fetchJson(`/api/stats?days=${days}`, { signal: ctrl.signal })
+      .then((s) => { if (!ctrl.signal.aborted) setState({ days, status: s?.overall ? 'ready' : 'error', stats: s?.overall ? s : null }) })
+      .catch((e) => { if (e.name !== 'AbortError') setState({ days, status: 'error', stats: null }) })
+    return () => ctrl.abort()
+  }, [days, full, base])
+  if (full) return { status: 'ready', stats: base }
+  return state.days === days ? state : { status: 'loading', stats: null }
+}
 
 const ROLL = 7
 
-export default function Analytics({ stats, sourcesMap, params, setParams }) {
+export default function Analytics({ stats: base, sourcesMap, params, setParams }) {
   const level = params.get('level') === 'prediction' ? 'prediction' : 'match'
-  if (!stats) {
+  const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 31
+  const period = usePeriodStats(days, base)
+  const stats = period.stats
+  if (!base) {
     return (
       <div className="page">
         <EmptyState title="No performance statistics available">
           Statistics come from the API or from <code>data/stats.json</code>, which the settlement run writes. Neither is available right now.
         </EmptyState>
+      </div>
+    )
+  }
+  const periodPicker = (
+    <div className="segmented" role="group" aria-label="Period">
+      {PERIODS.map((d) => (
+        <button key={d} type="button" aria-pressed={days === d} className={days === d ? 'is-on' : ''} onClick={() => setParams({ days: d === 31 ? null : String(d) })}>
+          {d} days
+        </button>
+      ))}
+    </div>
+  )
+  if (!stats) {
+    return (
+      <div className="page page--analytics">
+        <div className="toolbar">{periodPicker}</div>
+        {period.status === 'loading'
+          ? <LoadingSkeleton rows={5} label={`Loading the last ${days} days`} />
+          : <EmptyState title={`The ${days}-day view needs the live API`}>Shorter periods are computed by the BetPredict API, which is not reachable right now. The 31-day view still works.</EmptyState>}
       </div>
     )
   }
@@ -24,6 +66,7 @@ export default function Analytics({ stats, sourcesMap, params, setParams }) {
   return (
     <div className="page page--analytics">
       <div className="toolbar">
+        {periodPicker}
         <div className="segmented" role="group" aria-label="Accuracy level">
           <button type="button" aria-pressed={level === 'match'} className={level === 'match' ? 'is-on' : ''} onClick={() => setParams({ level: null })}>Match level</button>
           <button type="button" aria-pressed={level === 'prediction'} className={level === 'prediction' ? 'is-on' : ''} onClick={() => setParams({ level: 'prediction' })}>Individual predictions</button>

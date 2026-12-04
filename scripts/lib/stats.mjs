@@ -59,7 +59,45 @@ export function accumulatorStats(slates) {
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
 }
 
-export function computeStats(slates, now = new Date()) {
+/**
+ * Every BetPredict accumulator built in the retained window, newest first, each graded
+ * from its slate's ledger with per-leg results. `status` filters ('won', 'lost', …).
+ */
+export function accumulatorHistory(slates, { status } = {}) {
+  const out = []
+  const seen = new Set()
+  for (const slate of slates) {
+    if (seen.has(slate.slateDate)) continue
+    seen.add(slate.slateDate)
+    for (const a of slate.accumulators || []) {
+      if (a.status !== 'built') continue
+      const g = gradeAccumulator(a, slate)
+      if (status && g.status !== status) continue
+      out.push({
+        date: slate.slateDate, size: a.size, status: g.status,
+        combinedProb: a.combinedProb, fairOdds: a.fairOdds,
+        won: g.won, lost: g.lost, void: g.void, pending: g.pending,
+        legs: a.legs.map((l, i) => ({ sport: l.sport, home: l.home, away: l.away, market: l.market, pick: l.pick, prob: l.prob, result: g.legResults[i] })),
+      })
+    }
+  }
+  return out.sort((x, y) => y.date.localeCompare(x.date) || x.size - y.size)
+}
+
+export const STATS_PERIODS = [7, 14, RETAIN_DAYS]
+
+/** Slates within the last `days` days, counted back from the newest slate date (inclusive). */
+export function withinDays(slates, days) {
+  if (!days || days >= RETAIN_DAYS || !slates.length) return slates
+  const newest = slates.reduce((d, s) => (s.slateDate > d ? s.slateDate : d), '')
+  const from = new Date(`${newest}T00:00:00Z`)
+  from.setUTCDate(from.getUTCDate() - (days - 1))
+  const cutoff = from.toISOString().slice(0, 10)
+  return slates.filter((s) => s.slateDate >= cutoff)
+}
+
+export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS } = {}) {
+  const slates = withinDays(allSlates, days)
   const overall = blank()
   const bySource = {}
   const bySport = {}
@@ -111,7 +149,7 @@ export function computeStats(slates, now = new Date()) {
 
   return {
     updatedAt: now.toISOString(),
-    windowDays: RETAIN_DAYS,
+    windowDays: Math.min(days, RETAIN_DAYS),
     totalMatches,
     pending,
     overall: withAcc(overall),

@@ -1,14 +1,14 @@
 // BetPredict's own accumulators: legs chosen from the slate's expert and model
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
 import { useMemo, useState } from 'react'
-import { Copy, Check, Sparkles, Info, Calculator } from 'lucide-react'
+import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, gradeAccumulator, accaRisk, oneIn } from '../../shared/accumulators.mjs'
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
-import { fmtDateTime, fmtPct } from '../lib/format.js'
+import { fmtDateTime, fmtDateShort, fmtPct } from '../lib/format.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -68,10 +68,14 @@ export function accaToSlipLegs(acca, slate) {
 export function AccumulatorCard({ acca, slate, go }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
   const slip = useSlipContext()
+  const name = `BetPredict ${acca.size}-selection · ${fmtDateShort(slate.slateDate)}`
   const openInBuilder = () => {
     slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`)
     go?.('/builder')
   }
+  // Already tracked: a placed bet with exactly these selections.
+  const keys = useMemo(() => accaToSlipLegs(acca, slate).map((l) => l.key).sort().join('|'), [acca, slate])
+  const tracked = slip?.saved.some((s) => s.placedAt && s.legs.map((l) => l.key).sort().join('|') === keys)
   return (
     <article className="acca" aria-label={`${acca.size}-selection accumulator`}>
       <header className="acca-head">
@@ -101,6 +105,17 @@ export function AccumulatorCard({ acca, slate, go }) {
       <div className="acca-actions">
         <CopySelections acca={acca} />
         {slip && <button type="button" className="btn" onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
+        {slip && !tracked && (
+          <button type="button" className="btn" onClick={() => slip.track(accaToSlipLegs(acca, slate), name)}>
+            <Ticket {...ICON} /> Track as placed
+          </button>
+        )}
+        {slip && tracked && (
+          <span className="acca-tracked">
+            <Ticket {...ICON} size={14} /> Tracked
+            {go && <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>View in Bet tracker</button>}
+          </span>
+        )}
       </div>
 
       <div className="table-wrap">

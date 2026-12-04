@@ -5,7 +5,7 @@ import { createContext, useCallback, useEffect, useRef, useState } from 'react'
 import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2 } from 'lucide-react'
 import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
-import { toBlocks, toInline, errorText } from '../lib/assistant.js'
+import { toBlocks, toInline, errorText, stepText } from '../lib/assistant.js'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { slipSummary, legOdds } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -74,7 +74,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
     return s ? { legs: s.legs, stake: s.stake, currency: s.currency } : undefined
   }, [])
   const applySlip = slipApi?.applySlip
-  const { messages, pending, error, send, retry, reset } = useAssistant({ getSlip, onSlip: applySlip })
+  const { messages, pending, error, steps, draft: answerDraft, send, retry, reset } = useAssistant({ getSlip, onSlip: applySlip })
   const lastSlipAt = messages.findLastIndex((m) => m.slip)
   const [draft, setDraft] = useState('')
   const [tall, setTall] = useState(false)
@@ -157,7 +157,26 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
             {m.truncated && <p className="msg-note">The answer was cut short. Ask a narrower question for the rest.</p>}
           </div>
         ))}
-        {pending && <p className="msg msg--pending" role="status">Checking the slate…</p>}
+        {pending && (
+          <div className="msg msg--pending" role="status">
+            <p>{answerDraft ? 'Writing the answer…' : steps.length ? 'Working on it…' : 'Checking the slate…'}</p>
+            {steps.length > 0 && (
+              <ol className="assistant-steps" aria-label="Steps so far">
+                {steps.map((s, i) => (
+                  <li key={i} className={s.ok ? 'is-ok' : 'is-failed'}>
+                    <span aria-hidden="true">{s.ok ? '✓' : '✕'}</span> {stepText(s.tool)}{s.ok ? '' : ' (not possible)'}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+        {pending && answerDraft && (
+          // The streamed draft is visual only; the finished reply is announced once.
+          <div className="msg msg--assistant msg--streaming" aria-hidden="true">
+            <Reply text={answerDraft} />
+          </div>
+        )}
         {error && (
           <div className="msg msg--error" role="alert">
             <p>{errorText(error)}</p>

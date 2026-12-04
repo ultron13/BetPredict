@@ -2,13 +2,13 @@
 /**
  * Process entry for the BetPredict API (see server/app.mjs for the routes).
  * Env: PORT (3001), REDIS_URL, CORS_ORIGIN (comma-separated; default *),
- *      RATE_LIMIT_PER_MIN (120),
+ *      RATE_LIMIT_PER_MIN (120), TRUST_PROXY (off; 1 behind one reverse proxy),
  *      OPENROUTER_API_KEY, OPENROUTER_MODEL, APP_URL, ASSISTANT_RATE_PER_MIN (10).
  */
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { createApp } from './app.mjs'
+import { createApp, parseTrustProxy } from './app.mjs'
 import { assistantFromEnv } from './assistant.mjs'
 import { close as closeStore } from '../scripts/lib/store.mjs'
 
@@ -25,6 +25,7 @@ const app = createApp({
   distDir: join(ROOT, 'dist'),
   corsOrigin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : '*',
   rateLimitPerMin: Number(process.env.RATE_LIMIT_PER_MIN) || 120,
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 })
 
 const server = app.listen(PORT, () => console.log(`[api] listening on :${PORT}`))

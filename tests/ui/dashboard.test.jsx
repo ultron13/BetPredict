@@ -1,0 +1,160 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useLayoutEffect } from 'react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel, strongestConsensus } from '../../src/components/dashboard.jsx'
+import { SlateContext } from '../../src/components/predictions.jsx'
+import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
+import { buildAccumulators } from '../../shared/accumulators.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+const D = '2026-12-04'
+let api
+function Providers({ s, slip = true, children }) {
+  const value = useSlipState()
+  useLayoutEffect(() => { api = value })
+  return (
+    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+      <SlipContext.Provider value={slip ? value : null}>{children}</SlipContext.Provider>
+    </SlateContext.Provider>
+  )
+}
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+
+function accaSlate() {
+  const ms = Array.from({ length: 6 }, (_, i) => match({
+    id: `m${i}`, home: `Home${'abcdef'[i]}`, away: `Away${'abcdef'[i]}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+    tips: [tip('model', 'Match Result', `Home${'abcdef'[i]} to win`, { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 })],
+  }))
+  const s = slate(D, [{ key: 'football', name: 'Football', matches: ms }])
+  s.accumulators = buildAccumulators(s, { sizes: [6] })
+  return s
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(async () => json([])))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('QuickActions', () => {
+  it('opens each section, and the assistant only when it is available', async () => {
+    const go = vi.fn(); const onAsk = vi.fn()
+    const { rerender } = render(<QuickActions go={go} onAsk={onAsk} />)
+    for (const [name, path] of [[/Build an accumulator/, '/builder'], [/Track your bets/, '/tracker'], [/Browse predictions/, '/predictions']]) {
+      await userEvent.click(screen.getByRole('button', { name }))
+      expect(go).toHaveBeenLastCalledWith(path)
+    }
+    await userEvent.click(screen.getByRole('button', { name: /Ask the assistant/ }))
+    expect(onAsk).toHaveBeenCalled()
+    rerender(<QuickActions go={go} onAsk={null} />)
+    expect(screen.queryByRole('button', { name: /Ask the assistant/ })).toBeNull()
+  })
+})
+
+describe('YourBetsPanel', () => {
+  it('is empty with a way to start, and hidden without a slip provider', async () => {
+    const go = vi.fn(); const s = slate(D)
+    const { unmount } = render(<Providers s={s}><YourBetsPanel slate={s} go={go} /></Providers>)
+    expect(screen.getByText('No tracked bets')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Open the builder' }))
+    expect(go).toHaveBeenCalledWith('/builder')
+    await userEvent.click(screen.getByRole('button', { name: /Open tracker/ }))
+    expect(go).toHaveBeenCalledWith('/tracker')
+    unmount()
+    const { container } = render(<Providers s={s} slip={false}><YourBetsPanel slate={s} go={go} /></Providers>)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows profit, ROI, hit rate and the latest win', () => {
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'w', home: 'Arsenal', away: 'Chelsea', result: { status: 'won', score: '2-0' } }),
+      match({ id: 'p', home: 'Derby', away: 'Stoke' }),
+    ] }])
+    const leg = (id, h, a, odds) => ({ date: D, sport: 'football', matchId: id, home: h, away: a, market: 'Match Result', pick: `${h} to win`, odds, oddsKind: 'model-fair' })
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      { id: 'a', name: 'Sunday double', legs: [leg('w', 'Arsenal', 'Chelsea', 3)], stake: 50, currency: 'R', savedAt: 'x', placedAt: '2026-12-04T09:00:00Z' },
+      { id: 'b', name: 'Open', legs: [leg('p', 'Derby', 'Stoke', 2)], stake: 10, currency: 'R', savedAt: 'x', placedAt: '2026-12-04T10:00:00Z' },
+    ]))
+    render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
+    const panel = screen.getByRole('region', { name: 'Your bets' })
+    const dd = within(panel).getAllByRole('definition').map((d) => d.textContent)
+    expect(dd).toEqual(['+R100.00', '200%', '100% n = 1 · small', '1'])
+    expect(panel).toHaveTextContent('Latest win: Sunday double · returned R150.00')
+  })
+
+  it('does not add up profit across different currencies', () => {
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'w', home: 'Arsenal', away: 'Chelsea', result: { status: 'won', score: '2-0' } })] }])
+    const leg = { date: D, sport: 'football', matchId: 'w', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 2 }
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      { id: 'a', name: 'Rand', legs: [leg], stake: 50, currency: 'R', savedAt: 'x', placedAt: '2026-12-04T09:00:00Z' },
+      { id: 'b', name: 'Pound', legs: [leg], stake: 5, currency: '£', savedAt: 'x', placedAt: '2026-12-04T10:00:00Z' },
+    ]))
+    render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
+    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('— mixed currencies')
+  })
+})
+
+describe('FeaturedAccaPanel', () => {
+  it('shows today’s smallest accumulator, opens it in the builder, and the latest winner', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json([{ date: '2026-12-02', size: 6, status: 'won', fairOdds: 12.5 }])))
+    const go = vi.fn(); const s = accaSlate()
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={go} /></Providers>)
+    const panel = screen.getByRole('region', { name: 'BetPredict accumulator' })
+    expect(panel).toHaveTextContent('6 selections')
+    expect(panel).toHaveTextContent('0 of 6 0 lost · 6 pending')
+    expect(await within(panel).findByText(/Latest winner:/)).toHaveTextContent('6-selection')
+    await userEvent.click(within(panel).getByRole('button', { name: /Open in builder/ }))
+    expect(go).toHaveBeenCalledWith('/builder')
+    expect(api.slip.legs).toHaveLength(6)
+    expect(api.slip.name).toBe('BetPredict 6-selection')
+    await userEvent.click(within(panel).getByRole('button', { name: 'See history' }))
+    expect(go).toHaveBeenCalledWith('/tracker')
+    await userEvent.click(within(panel).getByRole('button', { name: /All sizes/ }))
+    expect(go).toHaveBeenCalledWith('/accumulators')
+  })
+
+  it('has empty states for no accumulator, no winner, and an unreachable API', async () => {
+    const s = slate(D)
+    const { unmount } = render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    expect(screen.getByText('No accumulator for this date')).toBeInTheDocument()
+    expect(screen.getByText('Checking for recent winners…')).toBeInTheDocument()
+    expect(await screen.findByText(/No BetPredict accumulator has won/)).toBeInTheDocument()
+    unmount()
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    expect(await screen.findByText(/No BetPredict accumulator has won/)).toBeInTheDocument()
+  })
+})
+
+describe('ConsensusPanel', () => {
+  const m = (id, home, away, counts, outcome) => {
+    const n = counts.home + counts.draw + counts.away
+    return { id, sportKey: 'football', home, away, consensus: { n, counts, outcome, agreement: outcome ? counts[outcome] / n : null } }
+  }
+  const matches = [
+    m('a', 'Leeds', 'Hull', { home: 2, draw: 1, away: 0 }, 'home'),
+    m('b', 'Derby', 'Stoke', { home: 0, draw: 0, away: 3 }, 'away'),
+    m('c', 'Bolton', 'Wigan', { home: 0, draw: 2, away: 0 }, 'draw'),
+    m('d', 'Split', 'Town', { home: 1, draw: 0, away: 1 }, null),
+    m('e', 'Solo', 'City', { home: 1, draw: 0, away: 0 }, 'home'),
+  ]
+  it('ranks by agreement then number of sources, and ignores single-source and split matches', () => {
+    expect(strongestConsensus(matches).map((x) => x.id)).toEqual(['b', 'c', 'a'])
+    expect(strongestConsensus(matches, 1).map((x) => x.id)).toEqual(['b'])
+  })
+  it('lists agreement as counts, says it is not a probability, and has an empty state', async () => {
+    const go = vi.fn()
+    const { unmount } = render(<ConsensusPanel matches={matches} go={go} />)
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(items[0]).toBe('Derby v StokeStoke 3 of 3 sources (100%)')
+    expect(items[1]).toContain('Draw 2 of 2 sources')
+    expect(items[2]).toContain('Leeds 2 of 3 sources (67%)')
+    expect(screen.getByText(/Agreement between sources is not a probability/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Compare/ }))
+    expect(go).toHaveBeenCalledWith('/insights')
+    unmount()
+    render(<ConsensusPanel matches={[]} go={go} />)
+    expect(screen.getByText('No multi-source agreement today')).toBeInTheDocument()
+  })
+})

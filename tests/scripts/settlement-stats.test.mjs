@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { lookup, gradeTips, settleMatch, settleSlate, pickHeadline } from '../../scripts/lib/settlement.mjs'
-import { computeStats, summariseSlate, withAcc } from '../../scripts/lib/stats.mjs'
+import { computeStats, summariseSlate, withAcc, withinDays } from '../../scripts/lib/stats.mjs'
 import { tip, match, slate, clone } from '../fixtures.mjs'
 
 const NOW = '2026-12-02T08:00:00.000Z'
@@ -113,5 +113,20 @@ describe('stats', () => {
     const before = clone(s)
     computeStats([s])
     expect(s).toEqual(before)
+  })
+})
+
+describe('stats periods', () => {
+  const at = (slateDate) => ({ slateDate, sports: [] })
+  const slates = ['2026-12-04', '2026-11-28', '2026-11-27', '2026-11-21', '2026-11-05'].map(at)
+  it('keeps the last N days counted back from the newest slate, inclusive', () => {
+    expect(withinDays(slates, 7).map((s) => s.slateDate)).toEqual(['2026-12-04', '2026-11-28'])
+    expect(withinDays(slates, 14).map((s) => s.slateDate)).toEqual(['2026-12-04', '2026-11-28', '2026-11-27', '2026-11-21'])
+    expect(withinDays(slates, 31)).toBe(slates)
+    expect(withinDays([], 7)).toEqual([])
+  })
+  it('computeStats reports the period it covers', () => {
+    expect(computeStats(slates, new Date(), { days: 7 })).toMatchObject({ windowDays: 7, daily: [{ date: '2026-11-28' }, { date: '2026-12-04' }] })
+    expect(computeStats(slates).windowDays).toBe(31)
   })
 })

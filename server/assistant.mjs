@@ -7,7 +7,7 @@
  * and the key are never logged; only status, latency and token counts are.
  */
 import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
-import { chat, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
+import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
 import { gradeAccumulator, oneIn } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
 import { TOOL_DEFS, runTool, slipView } from './slip-tools.mjs'
@@ -158,7 +158,7 @@ Rules:
 - Odds marked "model fair price" or "estimate" are not bookmaker prices; say so when you quote combined odds or returns. Combined odds assume the legs are independent. An accumulator loses if any leg loses.
 - Do not produce or guess bookmaker booking codes.
 - If the user seems to be chasing losses or in difficulty, encourage a break and point to BeGambleAware.org. Users must be 18+.
-- Be concise: short paragraphs or bullet points, plain language.`
+- Be concise: short paragraphs or bullet points, plain language. Do not use Markdown tables or headings; the chat shows plain paragraphs and bullet lists only.`
 
 /** Validate the client's conversation. Returns { messages } or { error }. */
 export function validateConversation(raw) {
@@ -197,7 +197,7 @@ export function createAssistant({
 } = {}) {
   const configured = Boolean(apiKey)
 
-  async function reply({ messages, slate, stats, focusId, slip }) {
+  async function reply({ messages, slate, stats, focusId, slip, onStep, onText }) {
     if (!configured) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
     const question = messages.at(-1).content
     const ctx = buildContext({ slate, stats, focusId, question })
@@ -210,10 +210,13 @@ export function createAssistant({
     let out
     try {
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-        out = await chat({
+        const req = {
           apiKey, model, maxTokens, timeoutMs, appUrl, fetchImpl, messages: convo,
           tools: TOOL_DEFS, toolChoice: round === MAX_TOOL_ROUNDS ? 'none' : undefined,
-        })
+        }
+        // Streaming callers get text as it is written, tagged with the round: text from
+        // a round that ends in tool calls is superseded by the next round's.
+        out = onText ? await chatStream({ ...req, onText: (text) => onText({ round, text }) }) : await chat(req)
         tokens += out.tokens ?? 0
         if (!out.toolCalls?.length || round === MAX_TOOL_ROUNDS) break
         convo.push({ role: 'assistant', content: out.text || '', tool_calls: out.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })) })
@@ -222,6 +225,7 @@ export function createAssistant({
           try { args = JSON.parse(c.arguments || '{}') } catch { /* reported to the model below */ }
           const result = args && typeof args === 'object' ? runTool(c.name, args, state) : { error: 'Tool arguments were not valid JSON.' }
           actions.push({ tool: c.name, ok: !result.error })
+          onStep?.({ tool: c.name, ok: !result.error })
           convo.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(result) })
         }
       }

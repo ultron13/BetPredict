@@ -1,0 +1,373 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useLayoutEffect } from 'react'
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Tracker, { sortBets } from '../../src/pages/Tracker.jsx'
+import Builder from '../../src/pages/Builder.jsx'
+import { SlateContext } from '../../src/components/predictions.jsx'
+import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
+import { slate, match, tip } from '../fixtures.mjs'
+
+const D = '2026-12-04'
+function testSlate() {
+  return slate(D, [{
+    key: 'football', name: 'Football', matches: [
+      match({ id: 'w', home: 'Arsenal', away: 'Chelsea', result: { status: 'won', score: '2-0' }, tips: [tip('model', 'Match Result', 'Arsenal to win', { prob: 0.6 })] }),
+      match({ id: 'l', home: 'Leeds', away: 'Hull', result: { status: 'lost', score: '0-1' }, tips: [tip('model', 'Match Result', 'Leeds to win', { prob: 0.6 })] }),
+      match({ id: 'p', home: 'Derby', away: 'Stoke', tips: [tip('model', 'Match Result', 'Derby to win', { prob: 0.6 })] }),
+    ],
+  }])
+}
+const leg = (matchId, home, away, odds) => ({ date: D, sport: 'football', matchId, home, away, market: 'Match Result', pick: `${home} to win`, odds, oddsKind: 'model-fair', prob: 0.6 })
+const saved = (id, name, legs, extra = {}) => ({ id, name, legs, stake: 100, currency: 'R', savedAt: '2026-12-04T08:00:00Z', placedAt: '2026-12-04T09:00:00Z', ...extra })
+
+let api
+function Providers({ s, children }) {
+  const value = useSlipState()
+  useLayoutEffect(() => { api = value })
+  return (
+    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+      <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
+    </SlateContext.Provider>
+  )
+}
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const HISTORY = [
+  { date: '2026-12-03', size: 6, status: 'won', combinedProb: 0.05, fairOdds: 20, won: 6, lost: 0, void: 0, pending: 0, legs: [{ home: 'A', away: 'B', market: 'Match Result', pick: 'A to win', prob: 0.6, result: 'won' }] },
+  { date: '2026-12-02', size: 8, status: 'lost', combinedProb: 0.01, fairOdds: 100, won: 5, lost: 1, void: 1, pending: 0, legs: [] },
+  { date: '2026-12-04', size: 6, status: 'pending', combinedProb: 0.05, fairOdds: 20, won: 0, lost: 0, void: 0, pending: 6, legs: [] },
+]
+
+beforeEach(() => {
+  window.localStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).startsWith('/api/accumulators/history') ? json(HISTORY) : json({}, 404))))
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('Bet tracker', () => {
+  it('prints the report from the toolbar', async () => {
+    const print = vi.fn(); window.print = print
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    expect(screen.getByText(/BetPredict bet tracker report · printed/)).toHaveClass('print-only')
+    await userEvent.click(screen.getByRole('button', { name: 'Print report' }))
+    expect(print).toHaveBeenCalled()
+  })
+
+  it('explains how to track a bet when there are none', async () => {
+    const go = vi.fn()
+    render(<Providers s={testSlate()}><Tracker slate={testSlate()} go={go} /></Providers>)
+    expect(screen.getByText('No tracked bets yet')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Open the builder' }))
+    expect(go).toHaveBeenCalledWith('/builder')
+  })
+
+  it('grades placed bets and totals profit, loss, hit rate and ROI', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)]),
+      saved('b', 'Loser', [leg('w', 'Arsenal', 'Chelsea', 2), leg('l', 'Leeds', 'Hull', 2)], { placedAt: '2026-12-04T10:00:00Z' }),
+      saved('c', 'Open', [leg('p', 'Derby', 'Stoke', 1.5)], { stake: null }),
+      saved('d', 'Not placed', [leg('w', 'Arsenal', 'Chelsea', 2)], { placedAt: null }),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    const figures = within(mine).getAllByRole('definition')
+    expect(figures.map((f) => f.textContent)).toEqual(expect.arrayContaining(['3', '50%', 'R200.00', '+R50.00', '25%']))
+    const table = within(mine).getByRole('table', { name: 'Tracked bets' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.cells[0].textContent)).toEqual(['Loser', 'Winner', 'Open'])
+    expect(rows[1]).toHaveTextContent('R250.00')
+    expect(rows[1]).toHaveTextContent('+R150.00')
+    expect(rows[0]).toHaveTextContent('−R100.00')
+    expect(rows[2]).toHaveTextContent('Add stake')
+    expect(within(mine).queryByText('Not placed')).toBeNull()
+    const sizes = within(mine).getByRole('table', { name: 'Tracked bets by number of legs' })
+    expect(within(sizes).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
+      'Singles21–0100% n = 1 · small+R150.00150%',
+      '2–4 legs10–10% n = 1 · small−R100.00−100%',
+    ])
+
+    URL.createObjectURL = vi.fn(() => 'blob:bets'); URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await userEvent.click(within(mine).getByRole('button', { name: 'Export CSV' }))
+    expect(click).toHaveBeenCalledTimes(1)
+    const blob = URL.createObjectURL.mock.calls[0][0]
+    const text = await blob.text()
+    expect(text).toContain('Loser')
+    expect(text).not.toContain('Not placed')
+    click.mockRestore()
+    await userEvent.click(within(mine).getByRole('button', { name: /^Won/ }))
+    expect(within(table).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)).toEqual(['Winner'])
+    await userEvent.click(within(mine).getByRole('button', { name: /^Void/ }))
+    expect(within(mine).getByText('No void bets.')).toBeInTheDocument()
+
+    // Running P/L in the order placed: Winner (+150 at 09:00) then Loser (−100 at 10:00).
+    await userEvent.click(within(within(mine).getByRole('group', { name: 'Filter tracked bets' })).getByRole('button', { name: /^All/ }))
+    const chart = within(mine).getByRole('img', { name: 'Running profit / loss over 2 settled bets, ending at +R50.00' })
+    const svg = chart
+    svg.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 100 })
+    fireEvent.mouseMove(svg, { clientX: 100 })
+    expect(within(mine).getByRole('status')).toHaveTextContent('Winner won +R150.00 · total +R150.00')
+    fireEvent.mouseLeave(svg)
+    expect(within(mine).queryByRole('status')).toBeNull()
+    const plRows = within(within(mine).getByText('View as table').closest('details')).getAllByRole('row').slice(1)
+    expect(plRows.map((r) => r.cells[4].textContent)).toEqual(['+R150.00', '+R50.00'])
+  })
+
+  it('keeps a bet graded after its slate ages out, by storing leg results', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5), leg('l', 'Leeds', 'Hull', 2)].map((l, i) => ({ ...l, pick: i ? 'Hull to win' : l.pick })))]))
+    const s = testSlate()
+    const { unmount } = render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    // Both legs settle on the current slate; their results are stored on the bet.
+    await waitFor(() => expect(Object.values(JSON.parse(window.localStorage.getItem(SAVED_KEY))[0].results)).toEqual(['won', 'won']))
+    unmount()
+
+    // 40 days later: the server no longer has that slate (404), only stored results remain.
+    const later = slate('2027-01-13', [{ key: 'football', name: 'Football', matches: [] }])
+    render(<Providers s={later}><Tracker slate={later} go={vi.fn()} /></Providers>)
+    const table = within(screen.getByRole('region', { name: 'My bets' })).getByRole('table', { name: 'Tracked bets' })
+    const row = within(table).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('Won')
+    expect(row).toHaveTextContent('R500.00') // 100 × 2.5 × 2
+  })
+
+  it('records, validates, edits and removes a cash-out', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('c', 'Open bet', [leg('p', 'Derby', 'Stoke', 3)])]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    const toggle = within(mine).getByRole('button', { name: 'Record a cash-out for Open bet' })
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const form = within(mine).getByRole('form', { name: 'Cash-out for Open bet' })
+    const input = within(form).getByLabelText('Amount received (R)')
+    expect(input).toHaveFocus()
+    await userEvent.type(input, 'abc')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save cash-out' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent('Enter the amount you received')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    await userEvent.clear(input)
+    await userEvent.type(input, '160,5{Enter}')
+
+    expect(within(mine).queryByRole('form')).toBeNull()
+    const row = within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('Cashed out')
+    expect(row).toHaveTextContent('R160.50')
+    expect(row).toHaveTextContent('+R60.50')
+    expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))[0].cashOut).toBe(160.5)
+    expect(within(mine).getByRole('button', { name: /Cashed out/ })).toBeInTheDocument() // filter appears
+
+    await userEvent.click(within(mine).getByRole('button', { name: 'Edit cash-out of Open bet' }))
+    expect(within(mine).getByLabelText('Amount received (R)')).toHaveValue('160.5')
+    await userEvent.click(within(mine).getByRole('button', { name: 'Remove cash-out' }))
+    expect(within(mine).getAllByRole('row')[1]).toHaveTextContent('Pending')
+
+    await userEvent.click(within(mine).getByRole('button', { name: 'Record a cash-out for Open bet' }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Cancel' }))
+    expect(within(mine).queryByRole('form')).toBeNull()
+  })
+
+  it('narrows the totals and table to a reporting period', async () => {
+    const ago = (d) => new Date(Date.now() - d * 86400000).toISOString()
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      saved('a', 'Recent win', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { placedAt: ago(1) }),
+      saved('b', 'Old loss', [leg('l', 'Leeds', 'Hull', 2)], { placedAt: ago(20) }),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    const periods = within(mine).getByRole('group', { name: 'Reporting period' })
+    const names = () => within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)
+    expect(names()).toEqual(['Recent win', 'Old loss'])
+    const pl = () => within(mine).getByText('Profit / loss', { selector: 'dt' }).nextElementSibling.textContent
+    expect(pl()).toBe('+R50.00') // +150 − 100
+
+    await userEvent.click(within(periods).getByRole('button', { name: '7 days' }))
+    expect(within(periods).getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+    expect(names()).toEqual(['Recent win'])
+    expect(within(mine).getByText('Bets placed in the last 7 days.')).toBeInTheDocument()
+    expect(pl()).toBe('+R150.00')
+  })
+
+  it('says when no bet falls in the chosen period', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('b', 'Old loss', [leg('l', 'Leeds', 'Hull', 2)], { placedAt: new Date(Date.now() - 20 * 86400000).toISOString() })]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    await userEvent.click(within(mine).getByRole('button', { name: '7 days' }))
+    expect(within(mine).getByText('No bets placed in the last 7 days')).toBeInTheDocument()
+    expect(within(mine).getByText('You have 1 tracked bet placed earlier.')).toBeInTheDocument()
+    await userEvent.click(within(mine).getByRole('button', { name: 'Show all time' }))
+    expect(within(mine).getByRole('table', { name: 'Tracked bets' })).toBeInTheDocument()
+  })
+
+  it('shows win highlights once a bet has settled', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      saved('a', 'Big one', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { placedAt: '2026-12-04T09:00:00Z' }),
+      saved('b', 'Small one', [leg('w', 'Arsenal', 'Chelsea', 1.5)], { placedAt: '2026-12-04T10:00:00Z' }),
+      saved('c', 'Miss', [leg('l', 'Leeds', 'Hull', 2)], { placedAt: '2026-12-04T11:00:00Z' }),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const hl = screen.getByRole('region', { name: 'Highlights' })
+    const value = (label) => within(hl).getByText(label).nextElementSibling.textContent
+    expect(value('Biggest win')).toBe('+R150.00 Big one')
+    expect(value('Longest odds landed')).toBe('2.50 Big one · 1 leg')
+    expect(value('Best winning streak')).toBe('2 wins')
+    expect(value('Current run')).toBe('1 loss')
+  })
+
+  it('sorts tracked bets by column, announcing the order', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { placedAt: '2026-12-04T09:00:00Z' }),
+      saved('b', 'Loser', [leg('w', 'Arsenal', 'Chelsea', 2), leg('l', 'Leeds', 'Hull', 2)], { placedAt: '2026-12-04T10:00:00Z' }),
+      saved('c', 'Open', [leg('p', 'Derby', 'Stoke', 1.5)], { stake: null, placedAt: '2026-12-04T08:00:00Z' }),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const table = within(screen.getByRole('region', { name: 'My bets' })).getByRole('table', { name: 'Tracked bets' })
+    const names = () => within(table).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)
+    const header = (name) => within(table).getByRole('button', { name }).closest('th')
+    expect(header('Placed')).toHaveAttribute('aria-sort', 'descending')
+    expect(names()).toEqual(['Loser', 'Winner', 'Open'])
+
+    await userEvent.click(within(table).getByRole('button', { name: 'Profit / loss' }))
+    expect(header('Profit / loss')).toHaveAttribute('aria-sort', 'descending')
+    expect(header('Placed')).toHaveAttribute('aria-sort', 'none')
+    expect(names()).toEqual(['Winner', 'Loser', 'Open']) // no stake: no profit, last
+    await userEvent.click(within(table).getByRole('button', { name: 'Profit / loss' }))
+    expect(header('Profit / loss')).toHaveAttribute('aria-sort', 'ascending')
+    expect(names()).toEqual(['Loser', 'Winner', 'Open']) // missing values stay last
+
+    await userEvent.click(within(table).getByRole('button', { name: 'Accumulator' }))
+    expect(header('Accumulator')).toHaveAttribute('aria-sort', 'ascending') // text starts A–Z
+    expect(names()).toEqual(['Loser', 'Open', 'Winner'])
+    await userEvent.click(within(table).getByRole('button', { name: 'Legs' }))
+    expect(names()).toEqual(['Loser', 'Winner', 'Open']) // 2 legs first; 1-leg tie: newest first
+  })
+
+  it('sortBets falls back to the placed time for an unknown column', () => {
+    const bets = [{ placedAt: '1', legs: [] }, { placedAt: '3', legs: [] }, { placedAt: '2', legs: [] }]
+    expect(sortBets(bets, 'nope', 'desc').map((b) => b.placedAt)).toEqual(['3', '2', '1'])
+    expect(sortBets(bets, 'placed', 'asc').map((b) => b.placedAt)).toEqual(['1', '2', '3'])
+    expect(sortBets([{ placedAt: null, legs: [] }, { placedAt: null, legs: [] }], 'placed', 'asc')).toHaveLength(2)
+  })
+
+  it('adds a stake to a bet tracked without one', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('t', 'BetPredict 6-selection', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { stake: null, currency: '' })]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    expect(within(mine).queryByRole('button', { name: /cash-out/ })).toBeNull() // needs a stake first
+    await userEvent.click(within(mine).getByRole('button', { name: /^Add stake ?to BetPredict 6-selection$/ }))
+    const form = within(mine).getByRole('form', { name: 'Stake for BetPredict 6-selection' })
+    const input = within(form).getByLabelText('Stake')
+    expect(input).toHaveFocus()
+    await userEvent.type(input, '0{Enter}')
+    expect(within(form).getByRole('alert')).toHaveTextContent('Enter a stake above 0 and up to 1,000,000.')
+    await userEvent.selectOptions(within(form).getByLabelText('Currency'), '£')
+    await userEvent.clear(input)
+    await userEvent.type(input, '25,50{Enter}')
+    expect(within(mine).queryByRole('form')).toBeNull()
+    const row = within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('£25.50')
+    expect(row).toHaveTextContent('£63.75') // won at 2.50
+    expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))[0]).toMatchObject({ stake: 25.5, currency: '£' })
+    // With a stake, a cash-out can now be recorded.
+    expect(within(mine).getByRole('button', { name: 'Record a cash-out for BetPredict 6-selection' })).toBeInTheDocument()
+  })
+
+  it('lists winning BetPredict accumulators first and can show all, with legs', async () => {
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
+    expect(within(hist).getByRole('status', { name: 'Loading accumulator history' })).toBeInTheDocument()
+    const table = await within(hist).findByRole('table', { name: 'BetPredict accumulator history' })
+    expect(within(hist).getByText(/1 of 2 settled accumulators won \(50%, n = 2\)/)).toBeInTheDocument()
+    expect(within(table).getAllByRole('row')).toHaveLength(2)
+    await userEvent.click(within(table).getByRole('button', { name: /Show legs of the 6-selection/ }))
+    expect(within(table).getByText(/A v B/)).toBeInTheDocument()
+    await userEvent.click(within(table).getByRole('button', { name: /Hide legs/ }))
+    URL.createObjectURL = vi.fn(() => 'blob:h'); URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await userEvent.click(within(hist).getByRole('button', { name: 'Export CSV' }))
+    expect(click).toHaveBeenCalledTimes(1)
+    click.mockRestore()
+    await userEvent.click(within(hist).getByRole('button', { name: /^All/ }))
+    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    await userEvent.click(within(hist).getByRole('button', { name: /^Void/ }))
+    expect(within(hist).getByText('No void accumulators in the retained window.')).toBeInTheDocument()
+  })
+
+  it('says when no accumulator has won, and when the API is unreachable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json([HISTORY[1]])))
+    const s = testSlate()
+    const { unmount } = render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    // Nothing has won, so every accumulator is listed by default.
+    expect(await screen.findByRole('table', { name: 'BetPredict accumulator history' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Won/ }))
+    expect(screen.getByText('No BetPredict accumulator has won in the retained window yet.')).toBeInTheDocument()
+    unmount()
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    expect(await screen.findByText(/needs the live BetPredict API/)).toBeInTheDocument()
+  })
+
+  it('tracks a saved accumulator as placed from the builder, and stops tracking it', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { placedAt: null })]))
+    const s = testSlate()
+    render(<Providers s={s}><Builder slate={s} /></Providers>)
+    const btn = screen.getByRole('button', { name: 'Track Winner as a placed bet' })
+    expect(btn).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(btn)
+    await waitFor(() => expect(api.saved[0].placedAt).toEqual(expect.any(String)))
+    // Saving changes keeps the placed flag; a duplicate is not placed.
+    api.open('a')
+    await waitFor(() => expect(api.slip.id).toBe('a'))
+    api.save()
+    await waitFor(() => expect(api.saved[0].savedAt).not.toBe('2026-12-04T08:00:00Z'))
+    expect(api.saved[0].placedAt).toEqual(expect.any(String))
+    api.duplicate('a')
+    await waitFor(() => expect(api.saved).toHaveLength(2))
+    expect(api.saved[0].placedAt).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop tracking Winner as a placed bet' }))
+    await waitFor(() => expect(api.saved.find((x) => x.id === 'a').placedAt).toBeNull())
+  })
+
+  it('saves and tracks the slip in one step from the builder', async () => {
+    const go = vi.fn()
+    const s = testSlate()
+    render(<Providers s={s}><Builder slate={s} go={go} /></Providers>)
+    await userEvent.click(screen.getByRole('button', { name: /^Add Derby v Stoke: Match Result Derby to win/ }))
+    const slip = screen.getByRole('region', { name: 'Your accumulator' })
+    await userEvent.click(within(slip).getByRole('button', { name: 'Save & track as placed' }))
+    await waitFor(() => expect(api.saved).toHaveLength(1))
+    expect(api.saved[0].placedAt).toEqual(expect.any(String))
+    expect(api.slip.id).toBe(api.saved[0].id)
+    expect(within(slip).getByText('Saved and tracked.')).toBeInTheDocument()
+    // Already tracked: the button gives way to a link to the tracker.
+    expect(within(slip).queryByRole('button', { name: 'Save & track as placed' })).toBeNull()
+    await userEvent.click(within(slip).getByRole('button', { name: 'View in Bet tracker' }))
+    expect(go).toHaveBeenCalledWith('/tracker')
+    // Plain saves of a tracked slip keep it tracked, and say so.
+    await userEvent.click(within(slip).getByRole('button', { name: /Save changes/ }))
+    expect(api.saved[0].placedAt).toEqual(expect.any(String))
+    expect(within(slip).getByRole('button', { name: 'Tracked as placed · view' })).toBeInTheDocument()
+  })
+})
+
+describe('ProfitLine', () => {
+  it('needs two settled bets, and draws below zero in the loss colour', async () => {
+    const { ProfitLine } = await import('../../src/components/charts.jsx')
+    const fmt = (n) => `${n}`
+    const { rerender, container } = render(<ProfitLine points={[{ id: 'a', name: 'A', status: 'won', profit: 5, cumulative: 5 }]} format={fmt} />)
+    expect(screen.getByText(/At least two settled bets/)).toBeInTheDocument()
+    rerender(<ProfitLine points={[{ id: 'a', name: 'A', status: 'lost', profit: -5, cumulative: -5 }, { id: 'b', name: 'B', status: 'lost', profit: -5, cumulative: -10 }]} format={fmt} />)
+    expect(container.querySelector('path.line')).toHaveClass('line--neg')
+    expect([...container.querySelectorAll('.plot-y span')].map((s) => s.textContent)).toEqual(['0', '-10'])
+    const svg = screen.getByRole('img')
+    fireEvent.mouseMove(svg, { clientX: 10 }) // zero-width in jsdom: ignored
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})

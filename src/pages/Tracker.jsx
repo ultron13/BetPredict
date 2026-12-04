@@ -1,0 +1,533 @@
+// Bet tracker: the user's placed accumulators (saved slips marked as placed), graded
+// from the settlement ledger, with profit/loss and ROI; and the history of BetPredict's
+// own daily accumulators, with the winners.
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton } from '../components/ui.jsx'
+import { ResultBadge } from '../components/predictions.jsx'
+import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
+import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, slipSummary, trackerSummary, profitSeries, summaryBySize } from '../../shared/slip.mjs'
+import { ProfitLine } from '../components/charts.jsx'
+import { oneIn } from '../../shared/accumulators.mjs'
+import { fetchJson } from '../lib/api.js'
+import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
+import { SMALL_SAMPLE } from '../lib/analytics.js'
+import { money } from './Builder.jsx'
+import { toCsv, downloadText } from '../lib/csv.js'
+
+const round2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null)
+
+export function betsCsv(bets) {
+  return toCsv(bets, [
+    ['Accumulator', (b) => b.name],
+    ['Placed', (b) => b.placedAt],
+    ['Legs', (b) => b.legs.length],
+    ['Legs won', (b) => b.grades.filter((g) => g === 'won').length],
+    ['Combined odds', (b) => round2(b.summary.combinedOdds)],
+    ['Currency', (b) => b.currency],
+    ['Stake', (b) => b.stake],
+    ['Status', (b) => b.status],
+    ['Return', (b) => b.returns],
+    ['Profit / loss', (b) => b.profit],
+    ['Selections', (b) => b.legs.map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick}`).join(' | ')],
+  ])
+}
+
+export function historyCsv(rows) {
+  return toCsv(rows, [
+    ['Date', (a) => a.date],
+    ['Size', (a) => a.size],
+    ['Status', (a) => a.status],
+    ['Fair odds', (a) => a.fairOdds],
+    ['Estimated chance', (a) => round2(a.combinedProb * 100)],
+    ['Won', (a) => a.won], ['Lost', (a) => a.lost], ['Void', (a) => a.void], ['Pending', (a) => a.pending],
+    ['Legs', (a) => a.legs.map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick} (${l.result})`).join(' | ')],
+  ])
+}
+
+/** Back up saved accumulators (with tracked bets) to a file, and restore them. */
+export function BackupControls() {
+  const { saved, importSaved } = useSlipContext()
+  const fileRef = useRef(null)
+  const [msg, setMsg] = useState(null)
+  const backup = () => {
+    downloadText(`betpredict-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson(saved), 'application/json')
+    setMsg({ ok: true, text: `Backed up ${saved.length} saved accumulator${saved.length === 1 ? '' : 's'}.` })
+  }
+  const restore = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const { entries, skipped } = parseBackup(await file.text())
+      importSaved(entries)
+      setMsg({ ok: true, text: `Restored ${entries.length} saved accumulator${entries.length === 1 ? '' : 's'}${skipped ? `; ${skipped} unreadable entr${skipped === 1 ? 'y' : 'ies'} skipped` : ''}.` })
+    } catch (err) {
+      setMsg({ ok: false, text: `Nothing restored: ${err.message}` })
+    }
+  }
+  return (
+    <div className="backup">
+      <button type="button" className="btn btn--ghost" onClick={backup} disabled={!saved.length}><Save {...ICON} size={14} /> Back up</button>
+      <button type="button" className="btn btn--ghost" onClick={() => fileRef.current?.click()}><Upload {...ICON} size={14} /> Restore</button>
+      <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-label="Backup file to restore" onChange={restore} />
+      {msg && <p className={`backup-msg ${msg.ok ? '' : 'is-error'}`} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>}
+    </div>
+  )
+}
+
+function ExportButton({ label, onClick }) {
+  return <button type="button" className="btn btn--ghost" onClick={onClick}><Download {...ICON} size={14} /> {label}</button>
+}
+
+/** Sortable columns of the My bets table: value getter and the first direction. */
+export const BET_SORTS = {
+  name: { label: 'Accumulator', get: (b) => b.name?.toLowerCase() ?? null, first: 'asc' },
+  placed: { label: 'Placed', get: (b) => b.placedAt ?? null, first: 'desc' },
+  legs: { label: 'Legs', get: (b) => b.legs.length, first: 'desc' },
+  odds: { label: 'Odds', get: (b) => b.summary?.combinedOdds ?? null, first: 'desc' },
+  stake: { label: 'Stake', get: (b) => b.stake ?? null, first: 'desc' },
+  returns: { label: 'Return', get: (b) => b.returns ?? null, first: 'desc' },
+  profit: { label: 'Profit / loss', get: (b) => b.profit ?? null, first: 'desc' },
+}
+
+/** Sort bets by a column; missing values always go last; ties keep the newest first. */
+export function sortBets(bets, key, dir) {
+  const get = BET_SORTS[key]?.get ?? BET_SORTS.placed.get
+  const sign = dir === 'asc' ? 1 : -1
+  return [...bets].sort((a, b) => {
+    const x = get(a)
+    const y = get(b)
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1
+    if (x < y) return -sign
+    if (x > y) return sign
+    return String(b.placedAt).localeCompare(String(a.placedAt))
+  })
+}
+
+/** A column header that sorts the table (announced through aria-sort). */
+function SortHeader({ col, sort, onSort, right }) {
+  const on = sort.key === col
+  const Icon = on ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
+  return (
+    <th scope="col" className={right ? 'ta-r' : undefined} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className={`sort-btn ${on ? 'is-on' : ''}`} onClick={() => onSort(col)}>
+        {BET_SORTS[col].label}<Icon {...ICON} size={13} aria-hidden="true" />
+      </button>
+    </th>
+  )
+}
+
+const FILTERS = [['all', 'All'], ['won', 'Won'], ['lost', 'Lost'], ['pending', 'Pending'], ['void', 'Void']]
+
+function Filter({ label, value, onChange, counts, extra = [] }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {[...FILTERS, ...extra].map(([v, l]) => (
+        <button key={v} type="button" aria-pressed={value === v} className={value === v ? 'is-on' : ''} onClick={() => onChange(v)}>
+          {l}{counts && <span className="seg-count num">{v === 'all' ? counts.all : counts[v] ?? 0}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const signed = (n, c) => (Number.isFinite(n) ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}` : '—')
+
+/** The user's placed bets, graded. */
+export function useTrackedBets(slate) {
+  const { saved, recordResults } = useSlipContext()
+  const placed = useMemo(() => saved.filter((s) => s.placedAt), [saved])
+  const slates = useSlates(placed.flatMap((s) => s.legs.map((l) => l.date)), slate)
+  const graded = useMemo(() => placed.map((s) => ({ s, ...gradeWithStored(s, slates) })), [placed, slates])
+  // Store each leg's final result once known: the server keeps 31 days of slates, so
+  // without this an older bet would drop back to pending and out of the totals.
+  useEffect(() => {
+    const updates = new Map(graded.filter((g) => g.results).map((g) => [g.s.id, g.results]))
+    if (updates.size) recordResults?.(updates)
+  }, [graded, recordResults])
+  return useMemo(() => graded.map(({ s, grades }) => {
+    const settled = settleTracked(s, grades)
+    return { ...s, ...settled, grades, summary: slipSummary(s), stake: s.stake }
+  }).sort((a, b) => b.placedAt.localeCompare(a.placedAt)), [graded])
+}
+
+function MyBets({ slate, go }) {
+  const allBets = useTrackedBets(slate)
+  const [period, setPeriod] = useState('all')
+  const days = BET_PERIODS.find((p) => p.key === period)?.days ?? null
+  const bets = useMemo(() => betsInPeriod(allBets, days), [allBets, days])
+  const [filter, setFilter] = useState('all')
+  const sum = trackerSummary(bets)
+  const currency = bets.find((b) => b.currency)?.currency ?? ''
+  const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
+  const [sort, setSort] = useState({ key: 'placed', dir: 'desc' })
+  const onSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: BET_SORTS[key].first }))
+  const rows = sortBets(filter === 'all' ? bets : bets.filter((b) => b.status === filter), sort.key, sort.dir)
+  const counts = { all: bets.length, won: sum.won, lost: sum.lost, pending: sum.pending, void: sum.void, cashed: sum.cashed }
+  const [editing, setEditing] = useState(null)
+
+  const periodPicker = (
+    <div className="segmented" role="group" aria-label="Reporting period">
+      {BET_PERIODS.map((p) => (
+        <button key={p.key} type="button" aria-pressed={period === p.key} className={period === p.key ? 'is-on' : ''} onClick={() => setPeriod(p.key)}>{p.label}</button>
+      ))}
+    </div>
+  )
+  if (!allBets.length) {
+    return (
+      <EmptyState
+        title="No tracked bets yet"
+        action={<button type="button" className="btn" onClick={() => go('/builder')}><Calculator {...ICON} /> Open the builder</button>}
+      >
+        Save an accumulator in the builder, then press the ticket button in “Saved accumulators” to track it as a bet you placed.
+        It is graded automatically as its matches finish.
+      </EmptyState>
+    )
+  }
+  const periodLabel = days == null ? 'All bets tracked in this browser.' : `Bets placed in the last ${days} days.`
+  if (!bets.length) {
+    return (
+      <>
+        <div className="toolbar">{periodPicker}<span className="muted">{periodLabel}</span></div>
+        <EmptyState title={`No bets placed in the last ${days} days`} action={<button type="button" className="btn" onClick={() => setPeriod('all')}>Show all time</button>}>
+          You have {allBets.length} tracked {allBets.length === 1 ? 'bet' : 'bets'} placed earlier.
+        </EmptyState>
+      </>
+    )
+  }
+  return (
+    <>
+      <div className="toolbar">{periodPicker}<span className="muted">{periodLabel}</span></div>
+      <dl className="figures">
+        <Figure label="Bets tracked" value={sum.bets} note={`${sum.pending} pending · ${sum.void} void${sum.cashed ? ` · ${sum.cashed} cashed out` : ''}`} />
+        <Figure label="Won" value={sum.won} note={`of ${sum.won + sum.lost} settled`} tone={sum.won ? 'won' : undefined} />
+        <Figure label="Hit rate" value={sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} note={`n = ${sum.won + sum.lost}${sum.won + sum.lost < SMALL_SAMPLE ? ' · small sample' : ''}`} />
+        <Figure label="Staked (settled)" value={money(sum.staked, currency)} note={`${sum.settledWithStake} bets with a stake`} />
+        <Figure label="Profit / loss" value={signed(sum.profit, currency)} tone={sum.profit > 0 ? 'won' : sum.profit < 0 ? 'lost' : undefined} note={`Returned ${money(sum.returned, currency)}`} />
+        <Figure label="ROI" value={sum.roi != null ? fmtPct(sum.roi) : '—'} note="Profit ÷ settled stake" />
+      </dl>
+      {mixed && <p className="acca-note">Your bets use more than one currency; the totals add the amounts as entered.</p>}
+      <Highlights bets={bets} mixed={mixed} />
+      <SizeBreakdown bets={bets} currency={mixed ? null : currency} />
+      {!mixed && (
+        <section aria-labelledby="pl-title" className="tracker-chart">
+          <h3 id="pl-title" className="subhead">Running profit / loss</h3>
+          <ProfitLine points={profitSeries(bets)} format={(n) => signed(n, currency)} />
+        </section>
+      )}
+      <div className="toolbar">
+        <Filter label="Filter tracked bets" value={filter} onChange={setFilter} counts={counts} extra={sum.cashed || filter === 'cashed' ? [['cashed', 'Cashed out']] : []} />
+        <ExportButton label="Export CSV" onClick={() => downloadText(`betpredict-bets-${new Date().toISOString().slice(0, 10)}.csv`, betsCsv(rows))} />
+      </div>
+      {rows.length === 0 ? (
+        <p className="muted">No {filter === 'cashed' ? 'cashed-out' : filter} bets.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <caption className="sr-only">Tracked bets</caption>
+            <thead>
+              <tr>
+                <SortHeader col="name" sort={sort} onSort={onSort} /><SortHeader col="placed" sort={sort} onSort={onSort} />
+                <SortHeader col="legs" sort={sort} onSort={onSort} right /><SortHeader col="odds" sort={sort} onSort={onSort} right />
+                <SortHeader col="stake" sort={sort} onSort={onSort} right /><th scope="col">Status</th>
+                <SortHeader col="returns" sort={sort} onSort={onSort} right /><SortHeader col="profit" sort={sort} onSort={onSort} right />
+                <th scope="col"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((b) => (
+                <Fragment key={b.id}>
+                <tr className={b.status === 'won' ? 'is-won' : ''}>
+                  <td className="strong">{b.name}</td>
+                  <td className="num">{fmtDateTime(b.placedAt)}</td>
+                  <td className="ta-r num">{b.grades.filter((g) => g === 'won').length}/{b.legs.length} won</td>
+                  <td className="ta-r num">{b.summary.combinedOdds != null ? fmtOdds(b.summary.combinedOdds) : '—'}</td>
+                  <td className="ta-r num">
+                    {b.stake != null ? money(b.stake, b.currency) : (
+                      <button
+                        type="button" className="btn btn--ghost" aria-expanded={editing === `stake:${b.id}`}
+                        onClick={() => setEditing(editing === `stake:${b.id}` ? null : `stake:${b.id}`)}
+                      >Add stake<span className="sr-only"> to {b.name}</span></button>
+                    )}
+                    {b.stake == null && <span className="print-only">No stake</span>}
+                  </td>
+                  <td><ResultBadge status={b.status} /></td>
+                  <td className="ta-r num">{b.returns != null ? money(b.returns, b.currency) : '—'}</td>
+                  <td className={`ta-r num ${b.profit > 0 ? 'pos' : b.profit < 0 ? 'neg' : ''}`}>{signed(b.profit, b.currency)}</td>
+                  <td className="ta-r">
+                    {b.stake != null && (
+                      <IconButton
+                        icon={Banknote}
+                        label={`${b.cashOut != null ? 'Edit cash-out of' : 'Record a cash-out for'} ${b.name}`}
+                        aria-expanded={editing === `cash:${b.id}`}
+                        onClick={() => setEditing(editing === `cash:${b.id}` ? null : `cash:${b.id}`)}
+                      />
+                    )}
+                  </td>
+                </tr>
+                {editing === `cash:${b.id}` && (
+                  <tr className="cashout-row">
+                    <td colSpan={9}><CashOutForm bet={b} onDone={() => setEditing(null)} /></td>
+                  </tr>
+                )}
+                {editing === `stake:${b.id}` && (
+                  <tr className="cashout-row">
+                    <td colSpan={9}><StakeForm bet={b} fallbackCurrency={currency} onDone={() => setEditing(null)} /></td>
+                  </tr>
+                )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="acca-note">
+        Returns use your own price for a leg when you entered one, otherwise the slate price, which may be a model or estimated fair price.
+        A void leg counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
+        Tracked bets stay in this browser.
+      </p>
+    </>
+  )
+}
+
+/** Win highlights: shown once a bet in the period has won or lost. */
+function Highlights({ bets, mixed }) {
+  const h = betHighlights(bets)
+  if (!h.current) return null
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+  return (
+    <section aria-labelledby="hl-title" className="tracker-chart">
+      <h3 id="hl-title" className="subhead">Highlights</h3>
+      <dl className="mini-figures highlights">
+        <div>
+          <dt>Biggest win</dt>
+          {h.biggestWin
+            ? <dd><span className="num pos">{mixed ? money(h.biggestWin.profit, h.biggestWin.currency) : signed(h.biggestWin.profit, h.biggestWin.currency)}</span> <small className="muted">{h.biggestWin.name}</small></dd>
+            : <dd className="muted">No win yet</dd>}
+        </div>
+        <div>
+          <dt>Longest odds landed</dt>
+          {h.longestOdds
+            ? <dd><span className="num">{fmtOdds(h.longestOdds.summary.combinedOdds)}</span> <small className="muted">{h.longestOdds.name} · {plural(h.longestOdds.legs.length, 'leg')}</small></dd>
+            : <dd className="muted">No win yet</dd>}
+        </div>
+        <div><dt>Best winning streak</dt><dd className="num">{plural(h.bestStreak, 'win')}</dd></div>
+        <div>
+          <dt>Current run</dt>
+          <dd className={`num ${h.current.status === 'won' ? 'pos' : 'neg'}`}>{h.current.status === 'won' ? plural(h.current.length, 'win') : plural(h.current.length, 'loss', 'losses')}</dd>
+        </div>
+      </dl>
+    </section>
+  )
+}
+
+/** Add the stake to a bet tracked without one (e.g. from the Accumulators page). */
+function StakeForm({ bet, fallbackCurrency, onDone }) {
+  const { setSavedStake } = useSlipContext()
+  const [value, setValue] = useState('')
+  const [cur, setCur] = useState(bet.currency || fallbackCurrency || '')
+  const [error, setError] = useState('')
+  const id = `stake-${bet.id}`
+  const submit = (e) => {
+    e.preventDefault()
+    const n = Number(value.replace(',', '.'))
+    if (!value.trim() || !setSavedStake(bet.id, n, cur)) { setError(`Enter a stake above 0 and up to ${MAX_STAKE.toLocaleString('en-GB')}.`); return }
+    onDone()
+  }
+  return (
+    <form className="cashout-form" onSubmit={submit} aria-label={`Stake for ${bet.name}`}>
+      <label htmlFor={`${id}-cur`}>Currency</label>
+      <select id={`${id}-cur`} value={cur} onChange={(e) => setCur(e.target.value)}>
+        {CURRENCIES.map((c) => <option key={c} value={c}>{c || 'No symbol'}</option>)}
+      </select>
+      <label htmlFor={id}>Stake</label>
+      <input
+        id={id} type="text" inputMode="decimal" autoComplete="off" value={value} autoFocus
+        onChange={(e) => { setValue(e.target.value); setError('') }}
+        aria-invalid={error ? 'true' : undefined} aria-describedby={`${id}-hint`}
+      />
+      <button type="submit" className="btn">Save stake</button>
+      <button type="button" className="btn btn--ghost" onClick={onDone}>Cancel</button>
+      <p id={`${id}-hint`} className={error ? 'form-error' : 'muted'} role={error ? 'alert' : undefined}>
+        {error || 'What you staked at your bookmaker. Returns and profit / loss then count this bet.'}
+      </p>
+    </form>
+  )
+}
+
+/** Record (or clear) what the bookmaker paid when the bet was cashed out early. */
+function CashOutForm({ bet, onDone }) {
+  const { setCashOut } = useSlipContext()
+  const [value, setValue] = useState(bet.cashOut != null ? String(bet.cashOut) : '')
+  const [error, setError] = useState('')
+  const id = `cashout-${bet.id}`
+  const submit = (e) => {
+    e.preventDefault()
+    const n = Number(value.replace(',', '.'))
+    if (value.trim() === '' || !Number.isFinite(n) || n < 0) { setError('Enter the amount you received, 0 or more.'); return }
+    setCashOut(bet.id, n)
+    onDone()
+  }
+  return (
+    <form className="cashout-form" onSubmit={submit} aria-label={`Cash-out for ${bet.name}`}>
+      <label htmlFor={id}>Amount received{bet.currency ? ` (${bet.currency})` : ''}</label>
+      <input
+        id={id} type="text" inputMode="decimal" autoComplete="off" value={value}
+        onChange={(e) => { setValue(e.target.value); setError('') }}
+        aria-invalid={error ? 'true' : undefined} aria-describedby={`${id}-hint`}
+        autoFocus
+      />
+      <button type="submit" className="btn">Save cash-out</button>
+      {bet.cashOut != null && <button type="button" className="btn" onClick={() => { setCashOut(bet.id, null); onDone() }}>Remove cash-out</button>}
+      <button type="button" className="btn btn--ghost" onClick={onDone}>Cancel</button>
+      <p id={`${id}-hint`} className={error ? 'form-error' : 'muted'} role={error ? 'alert' : undefined}>
+        {error || `Stake ${money(bet.stake, bet.currency)}. The bet then counts as cashed out at this amount, whatever its legs do.`}
+      </p>
+    </form>
+  )
+}
+
+/** How your bets do by size: singles vs short and long accumulators. Shown from two bands. */
+function SizeBreakdown({ bets, currency }) {
+  const rows = summaryBySize(bets)
+  if (rows.length < 2) return null
+  return (
+    <section aria-labelledby="size-title" className="tracker-chart">
+      <h3 id="size-title" className="subhead">By size</h3>
+      <div className="table-wrap">
+        <table className="data-table">
+          <caption className="sr-only">Tracked bets by number of legs</caption>
+          <thead>
+            <tr>
+              <th scope="col">Size</th><th scope="col" className="ta-r">Bets</th><th scope="col" className="ta-r">Won–lost</th>
+              <th scope="col" className="ta-r">Hit rate</th><th scope="col" className="ta-r">Profit / loss</th><th scope="col" className="ta-r">ROI</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const n = r.won + r.lost
+              return (
+                <tr key={r.key}>
+                  <th scope="row">{r.label}</th>
+                  <td className="ta-r num">{r.bets}</td>
+                  <td className="ta-r num">{r.won}–{r.lost}</td>
+                  <td className="ta-r num">{r.hitRate != null ? fmtPct(r.hitRate) : '—'} <small className="muted">n = {n}{n < SMALL_SAMPLE ? ' · small' : ''}</small></td>
+                  <td className={`ta-r num ${currency != null && r.profit > 0 ? 'pos' : currency != null && r.profit < 0 ? 'neg' : ''}`}>{currency != null ? signed(r.profit, currency) : '—'}</td>
+                  <td className="ta-r num">{currency != null && r.roi != null ? fmtPct(r.roi) : '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function HistoryRow({ a }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <tr className={a.status === 'won' ? 'is-won' : ''}>
+        <td className="num">{fmtDateShort(a.date)}</td>
+        <td className="num">{a.size} legs</td>
+        <td><ResultBadge status={a.status} /></td>
+        <td className="ta-r num">{fmtOdds(a.fairOdds)}</td>
+        <td className="num">{oneIn(a.combinedProb)}</td>
+        <td className="num">{a.won} won · {a.lost} lost{a.void ? ` · ${a.void} void` : ''}{a.pending ? ` · ${a.pending} pending` : ''}</td>
+        <td>
+          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`} aria-expanded={open} onClick={() => setOpen(!open)} />
+        </td>
+      </tr>
+      {open && (
+        <tr className="history-legs">
+          <td colSpan={7}>
+            <ol>
+              {a.legs.map((l, i) => (
+                <li key={i}>
+                  <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {l.pick} <span className="muted num">({fmtProb(l.prob)})</span></span>
+                  <ResultBadge status={l.result} />
+                </li>
+              ))}
+            </ol>
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
+
+function AccaHistory() {
+  const [state, setState] = useState({ status: 'loading', rows: [] })
+  // Winners first when there are any; otherwise everything.
+  const [chosen, setFilter] = useState(null)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    fetchJson('/api/accumulators/history', { signal: ctrl.signal })
+      .then((rows) => { if (!ctrl.signal.aborted) setState({ status: Array.isArray(rows) ? 'ready' : 'error', rows: Array.isArray(rows) ? rows : [] }) })
+      .catch((e) => { if (e.name !== 'AbortError') setState({ status: 'error', rows: [] }) })
+    return () => ctrl.abort()
+  }, [])
+
+  if (state.status === 'loading') return <LoadingSkeleton rows={4} label="Loading accumulator history" />
+  if (state.status === 'error') return <p className="muted panel-pad">Accumulator history needs the live BetPredict API, which is not reachable right now.</p>
+  const all = state.rows
+  const counts = { all: all.length, won: 0, lost: 0, pending: 0, void: 0 }
+  for (const a of all) counts[a.status]++
+  const settled = counts.won + counts.lost
+  const filter = chosen ?? (counts.won ? 'won' : 'all')
+  const rows = filter === 'all' ? all : all.filter((a) => a.status === filter)
+  return (
+    <>
+      <div className="toolbar">
+        <Filter label="Filter accumulator history" value={filter} onChange={setFilter} counts={counts} />
+        <ExportButton label="Export CSV" onClick={() => downloadText('betpredict-accumulator-history.csv', historyCsv(rows))} />
+        <p className="toolbar-note">
+          {counts.won} of {settled} settled accumulators won{settled ? ` (${fmtPct(Math.round((counts.won / settled) * 1000) / 10)}, n = ${settled})` : ''}.
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the retained window yet.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the retained window.`}</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <caption className="sr-only">BetPredict accumulator history</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date</th><th scope="col">Size</th><th scope="col">Status</th><th scope="col" className="ta-r">Fair odds</th>
+                <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
+              </tr>
+            </thead>
+            <tbody>{rows.map((a) => <HistoryRow key={`${a.date}|${a.size}`} a={a} />)}</tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default function Tracker({ slate, go }) {
+  return (
+    <div className="page page--tracker">
+      <div className="toolbar no-print">
+        <button type="button" className="btn btn--ghost" onClick={() => window.print()}><Printer {...ICON} size={14} /> Print report</button>
+        <p className="toolbar-note">Prints My bets and the accumulator history with the filters shown; choose “Save as PDF” to keep a copy.</p>
+      </div>
+      <p className="print-only print-head">BetPredict bet tracker report · printed {fmtDateTime(new Date().toISOString())}</p>
+      <Panel title={<><Ticket {...ICON} /> My bets</>} meta="Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up to keep them safe or move them to another device." id="mybets-title" actions={<BackupControls />}>
+        <MyBets slate={slate} go={go} />
+      </Panel>
+      <Panel title={<><Trophy {...ICON} /> BetPredict accumulator history</>} meta="Every daily BetPredict accumulator in the 31-day window, graded leg by leg." id="history-title">
+        <AccaHistory />
+      </Panel>
+      <p className="acca-notice">
+        <Info {...ICON} />
+        <span>
+          Past results do not predict future ones. An accumulator loses if any leg loses. 18+. Help at{' '}
+          <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+        </span>
+      </p>
+    </div>
+  )
+}

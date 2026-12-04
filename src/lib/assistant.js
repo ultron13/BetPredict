@@ -13,6 +13,20 @@ export const ERROR_TEXT = {
 
 export const errorText = (code) => ERROR_TEXT[code] ?? ERROR_TEXT.assistant_unavailable
 
+/** What the assistant is doing, for each tool it can run (shown while it works). */
+export const STEP_TEXT = {
+  find_selections: 'Searching selections on the slate',
+  get_match_options: 'Looking up a match',
+  build_accumulator: 'Building your accumulator',
+  add_selection: 'Adding a selection',
+  remove_selection: 'Removing a selection',
+  replace_selection: 'Replacing a selection',
+  set_stake: 'Setting the stake',
+  get_accumulator: 'Reading your accumulator',
+  clear_accumulator: 'Clearing your accumulator',
+}
+export const stepText = (tool) => STEP_TEXT[tool] ?? 'Working'
+
 /** Whether the server has an assistant configured. Never throws. */
 export async function assistantStatus({ signal } = {}) {
   try {
@@ -29,13 +43,13 @@ export async function assistantStatus({ signal } = {}) {
  * Ask a question. Sends only role + text for each turn, plus the user's current slip
  * so the assistant can change it. Resolves { reply, slip?, actions? } or rejects with err.code set.
  */
-export async function askAssistant({ messages, date, focusId, slip, signal }) {
+export async function askAssistant({ messages, date, focusId, slip, signal, onStep, onDelta }) {
   let res
   try {
     res = await fetch('/api/assistant', {
       method: 'POST',
       signal,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: onStep ? 'text/event-stream, application/json' : 'application/json' },
       body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}) }),
     })
   } catch (e) {
@@ -43,12 +57,48 @@ export async function askAssistant({ messages, date, focusId, slip, signal }) {
     throw Object.assign(new Error('offline'), { code: 'offline' })
   }
   const type = res.headers.get('content-type') || ''
+  if (res.ok && type.includes('text/event-stream') && res.body) return readStream(res.body, onStep, onDelta)
   const body = type.includes('json') ? await res.json().catch(() => null) : null
   if (!res.ok || !body?.reply) {
     const code = body?.error ?? (type.includes('json') ? 'assistant_unavailable' : 'offline')
     throw Object.assign(new Error(code), { code })
   }
   return body
+}
+
+const fail = (code) => Object.assign(new Error(code), { code })
+
+/** Parse Server-Sent Events: "delta" → onDelta, "step" → onStep; "done" resolves; "error" rejects. */
+async function readStream(stream, onStep, onDelta) {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let buf = ''
+  for (;;) {
+    let chunk
+    try {
+      chunk = await reader.read()
+    } catch (e) {
+      if (e.name === 'AbortError') throw e
+      throw fail('assistant_unavailable')
+    }
+    if (chunk.done) break
+    buf += decoder.decode(chunk.value, { stream: true })
+    let cut
+    while ((cut = buf.indexOf('\n\n')) !== -1) {
+      const block = buf.slice(0, cut)
+      buf = buf.slice(cut + 2)
+      const event = block.match(/^event: (.+)$/m)?.[1]
+      const raw = block.match(/^data: (.*)$/m)?.[1]
+      let data = null
+      try { data = raw ? JSON.parse(raw) : null } catch { /* ignore a malformed event */ }
+      if (event === 'delta' && typeof data?.text === 'string') onDelta?.(data)
+      else if (event === 'step' && data) onStep?.(data)
+      else if (event === 'done' && data?.reply) return data
+      else if (event === 'error') throw fail(data?.error ?? 'assistant_unavailable')
+    }
+  }
+  // The stream ended without an answer (connection dropped).
+  throw fail('assistant_unavailable')
 }
 
 /**
@@ -58,8 +108,13 @@ export async function askAssistant({ messages, date, focusId, slip, signal }) {
 export function toBlocks(text) {
   const blocks = []
   for (const raw of String(text).split('\n')) {
-    const line = raw.trim()
+    let line = raw.trim()
     if (!line) { blocks.push(null); continue }
+    // Markdown table rows become bullets ("a · b · c"); separator rows are dropped.
+    if (/^\|.*\|$/.test(line)) {
+      if (/^\|[\s:|-]+\|$/.test(line)) continue
+      line = `- ${line.slice(1, -1).split('|').map((c) => c.trim()).filter(Boolean).join(' · ')}`
+    }
     const bullet = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/)
     const last = blocks.at(-1)
     if (bullet) {

@@ -2,7 +2,7 @@
 // shared/predictions.mjs and src/lib/matches.js.
 import { createContext, useContext, useMemo } from 'react'
 import {
-  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check,
+  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote,
 } from 'lucide-react'
 import { ICON, ExternalAnchor } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
@@ -48,6 +48,7 @@ const STATUS_META = {
   awaiting: { Icon: Hourglass, label: 'Awaiting result' },
   scheduled: { Icon: CalendarClock, label: 'Time TBC' },
   pending: { Icon: Hourglass, label: 'Pending' },
+  cashed: { Icon: Banknote, label: 'Cashed out' },
 }
 
 export function ResultBadge({ status, score, compact = false }) {

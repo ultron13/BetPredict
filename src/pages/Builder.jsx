@@ -1,7 +1,7 @@
 // Accumulator builder: the user's own slip. Selections come from the slate (or
 // from the assistant); odds and returns are calculated here, never invented.
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles } from 'lucide-react'
+import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton } from '../components/ui.jsx'
 import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
@@ -99,14 +99,21 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
   )
 }
 
-function SlipPanel({ slate, slipApi, slates }) {
+function SlipPanel({ slate, slipApi, slates, go }) {
   const { slip } = slipApi
   const sum = slipSummary(slip)
   const { grades, status } = gradeSlip(slip, slates)
   const [msg, copy] = useCopy()
   const [saved, setSaved] = useState(false)
   const editing = slip.id && slipApi.saved.some((s) => s.id === slip.id)
-  const doSave = (asNew) => { slipApi.save({ asNew }); setSaved(true) }
+  const tracked = editing && slipApi.saved.find((s) => s.id === slip.id)?.placedAt
+  const [justTracked, setJustTracked] = useState(false)
+  const doSave = (asNew) => { slipApi.save({ asNew }); setSaved(true); setJustTracked(false) }
+  // One step from slip to tracked bet: save it, then mark it as placed.
+  const saveAndTrack = () => {
+    const id = slipApi.save({})
+    if (id) { slipApi.setPlaced(id, true); setSaved(true); setJustTracked(true) }
+  }
 
   return (
     <section className="panel slip" aria-labelledby="slip-title">
@@ -159,8 +166,20 @@ function SlipPanel({ slate, slipApi, slates }) {
               <input type="text" maxLength={60} placeholder={`${slip.legs.length}-selection accumulator`} value={slip.name} onChange={(e) => { slipApi.setName(e.target.value); setSaved(false) }} />
             </label>
             <button type="button" className="btn" onClick={() => doSave(false)}><Save {...ICON} /> {editing ? 'Save changes' : 'Save'}</button>
+            {!tracked && (
+              <button type="button" className="btn" onClick={saveAndTrack}>
+                <Ticket {...ICON} /> Save &amp; track as placed
+              </button>
+            )}
             {editing && <button type="button" className="btn btn--ghost" onClick={() => doSave(true)}>Save as new</button>}
-            <span role="status" className="acca-note">{saved && editing ? 'Saved' : ''}</span>
+            <span role="status" className="acca-note">
+              {justTracked && tracked ? 'Saved and tracked. ' : saved && editing ? 'Saved' : ''}
+            </span>
+            {tracked && go && (
+              <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>
+                {justTracked ? 'View in Bet tracker' : 'Tracked as placed · view'}
+              </button>
+            )}
           </div>
         </>
       )}
@@ -226,14 +245,16 @@ function Picker({ slate, slipApi }) {
                             type="button"
                             className={`pick-opt ${on ? 'is-on' : ''}`}
                             aria-pressed={on}
-                            aria-label={`${on ? 'Remove' : 'Add'} ${m.home} v ${m.away}: ${o.market} ${o.pick}`}
                             onClick={() => slipApi.toggle(o)}
                             disabled={!on && slipApi.slip.legs.length >= MAX_LEGS}
                           >
                             {on ? <Minus {...ICON} size={14} /> : <Plus {...ICON} size={14} />}
-                            <span className="pick-opt-label"><span className="muted">{o.market}</span> {o.pick}</span>
-                            <span className="pick-opt-fig num">{fmtOdds(o.odds)} · {fmtProb(o.prob)}</span>
-                            <span className="pick-opt-src">{o.backers.length ? o.backers.map((b) => <SourceBadge key={b} id={b} />) : <span className="muted">est.</span>}</span>
+                            <span className="pick-opt-label">
+                              <span className="sr-only">{on ? 'Remove' : 'Add'} {m.home} v {m.away}:</span>{' '}
+                              <span className="muted">{o.market}</span> {o.pick}
+                            </span>
+                            <span className="pick-opt-fig num"><span className="sr-only">, odds</span>{' '}{fmtOdds(o.odds)} · {fmtProb(o.prob)}</span>
+                            <span className="pick-opt-src" aria-hidden="true">{o.backers.length ? o.backers.map((b) => <SourceBadge key={b} id={b} />) : <span className="muted">est.</span>}</span>
                           </button>
                         </li>
                       )
@@ -278,6 +299,13 @@ function SavedList({ slipApi, slates }) {
                 <td className="ta-r num">{sum.stake != null ? `${money(sum.stake, s.currency)} → ${money(sum.returns, s.currency)}` : '—'}</td>
                 <td><ResultBadge status={status} /></td>
                 <td className="row-actions">
+                  <IconButton
+                    icon={Ticket}
+                    label={s.placedAt ? `Stop tracking ${s.name} as a placed bet` : `Track ${s.name} as a placed bet`}
+                    active={Boolean(s.placedAt)}
+                    aria-pressed={Boolean(s.placedAt)}
+                    onClick={() => slipApi.setPlaced(s.id, !s.placedAt)}
+                  />
                   <IconButton icon={FolderOpen} label={`Open ${s.name}`} onClick={() => slipApi.open(s.id)} />
                   <IconButton icon={CopyPlus} label={`Duplicate ${s.name}`} onClick={() => slipApi.duplicate(s.id)} />
                   <IconButton icon={Trash2} label={`Delete ${s.name}`} onClick={() => slipApi.removeSaved(s.id)} />
@@ -291,7 +319,7 @@ function SavedList({ slipApi, slates }) {
   )
 }
 
-export default function Builder({ slate, onAsk }) {
+export default function Builder({ slate, onAsk, go }) {
   const slipApi = useSlipContext()
   const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)
   const slates = useSlates(dates, slate)
@@ -304,7 +332,7 @@ export default function Builder({ slate, onAsk }) {
         {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
       </div>
       <div className="builder-grid">
-        <SlipPanel slate={slate} slipApi={slipApi} slates={slates} />
+        <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
         <Picker slate={slate} slipApi={slipApi} />
       </div>
       <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">

@@ -245,6 +245,23 @@ describe('assistant API routes', () => {
   const fake = (over = {}) => ({ configured: true, model: 'm', reply: vi.fn(async () => ({ reply: 'ok', model: 'm', matchIds: [], truncated: false })), ...over })
   const appWith = (assistant, opts = {}) => createApp({ store: store(opts.slates), assistant, log: () => {}, ...opts })
 
+  it('never calls the model for cross-origin "simple" requests that skip the CORS preflight', async () => {
+    // Browsers send text/plain, form and multipart POSTs from any site without a preflight;
+    // only JSON is parsed, so such a request must stop at validation and spend nothing.
+    const a = fake()
+    const app = appWith(a)
+    const body = JSON.stringify({ messages: [user('hi')] })
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']) {
+      const res = await request(app).post('/api/assistant').set('Origin', 'https://elsewhere.example').set('Content-Type', type).send(body)
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('invalid_request')
+    }
+    expect(a.reply).not.toHaveBeenCalled()
+    // And the preflight a JSON POST needs does not allow POST.
+    const pre = await request(app).options('/api/assistant').set('Origin', 'https://elsewhere.example').set('Access-Control-Request-Method', 'POST')
+    expect(pre.headers['access-control-allow-methods']).not.toMatch(/POST/)
+  })
+
   it('GET reports whether the assistant is configured', async () => {
     const on = await request(appWith(fake())).get('/api/assistant')
     expect(on.body).toEqual({ configured: true, model: 'm' })
@@ -287,6 +304,37 @@ describe('assistant API routes', () => {
     const b = await request(broken).post('/api/assistant').send({ messages: [user('hi')] })
     expect(b.status).toBe(500)
     expect(b.body).toEqual({ error: 'internal_error' })
+  })
+  it('POST streams tool steps then the reply as Server-Sent Events, uncompressed', async () => {
+    const a = fake({ reply: vi.fn(async ({ onStep }) => {
+      onStep({ tool: 'find_selections', ok: true })
+      onStep({ tool: 'build_accumulator', ok: false })
+      return { reply: 'Done.', model: 'm', matchIds: [], truncated: false, actions: [] }
+    }) })
+    const res = await request(appWith(a)).post('/api/assistant').set('Accept', 'text/event-stream').set('Accept-Encoding', 'gzip').send({ messages: [user('hi')] })
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(/^text\/event-stream/)
+    expect(res.headers['content-encoding']).toBeUndefined()
+    expect(res.text).toBe([
+      'event: step\ndata: {"tool":"find_selections","ok":true}\n\n',
+      'event: step\ndata: {"tool":"build_accumulator","ok":false}\n\n',
+      'event: done\ndata: {"reply":"Done.","model":"m","matchIds":[],"truncated":false,"actions":[],"slateDate":"2026-12-04"}\n\n',
+    ].join(''))
+  })
+  it('POST streams errors as an event, but rejects bad requests with JSON before streaming', async () => {
+    const log = vi.fn()
+    const busy = createApp({ store: store(), assistant: fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }), log })
+    const r = await request(busy).post('/api/assistant').set('Accept', 'text/event-stream').send({ messages: [user('hi')] })
+    expect(r.text).toBe('event: error\ndata: {"error":"assistant_busy"}\n\n')
+    const broken = createApp({ store: store(), assistant: fake({ reply: async () => { throw new Error('bug') } }), log })
+    const b = await request(broken).post('/api/assistant').set('Accept', 'text/event-stream').send({ messages: [user('hi')] })
+    expect(b.text).toBe('event: error\ndata: {"error":"assistant_unavailable"}\n\n')
+    expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ error: 'bug' }))
+    const bad = await request(appWith(fake())).post('/api/assistant').set('Accept', 'text/event-stream').send({ messages: [] })
+    expect(bad.status).toBe(400)
+    expect(bad.headers['content-type']).toMatch(/json/)
+    const off = await request(appWith(fake({ configured: false }))).post('/api/assistant').set('Accept', 'text/event-stream').send({ messages: [user('hi')] })
+    expect(off.status).toBe(503)
   })
   it('POST has its own tighter rate limit', async () => {
     const app = appWith(fake(), { assistantRatePerMin: 1 })

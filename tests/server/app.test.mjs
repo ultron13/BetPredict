@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createApp, parseDateParam, withTimeout } from '../../server/app.mjs'
+import { createApp, parseDateParam, withTimeout, parseTrustProxy } from '../../server/app.mjs'
 import { slate, match } from '../fixtures.mjs'
 
 function fakeStore(slates = {}, over = {}) {
@@ -92,6 +92,19 @@ describe('API', () => {
     expect(res.body.daily).toHaveLength(2)
   })
 
+  it('GET /api/stats?days= limits the window and rejects other periods', async () => {
+    const app = createApp({ store: fakeStore(data) })
+    const week = await request(app).get('/api/stats?days=7')
+    expect(week.status).toBe(200)
+    expect(week.body.windowDays).toBe(7)
+    for (const bad of ['3', 'abc', '31.5', '']) {
+      const res = await request(app).get(`/api/stats?days=${bad}`)
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('invalid_days')
+    }
+    expect((await request(app).get('/api/stats?days=31')).body.windowDays).toBe(31)
+  })
+
   it('falls back to per-slate reads when the store has no getSlates', async () => {
     const store = fakeStore(data)
     delete store.getSlates
@@ -145,6 +158,29 @@ describe('API', () => {
     expect((await request(app).get('/api/dates')).status).toBe(429)
   })
 
+  it('ignores a client-supplied X-Forwarded-For unless a proxy is configured', async () => {
+    const hit = (app, ip) => request(app).get('/api/dates').set('X-Forwarded-For', ip)
+    // Default: the header is not trusted, so made-up IPs cannot reset the limit.
+    const direct = createApp({ store: fakeStore(data), rateLimitPerMin: 2 })
+    await hit(direct, '10.0.0.1')
+    await hit(direct, '10.0.0.2')
+    expect((await hit(direct, '10.0.0.3')).status).toBe(429)
+    // Behind one proxy: the proxy's header identifies each client.
+    const proxied = createApp({ store: fakeStore(data), rateLimitPerMin: 2, trustProxy: 1 })
+    await hit(proxied, '10.0.0.1')
+    await hit(proxied, '10.0.0.1')
+    expect((await hit(proxied, '10.0.0.1')).status).toBe(429)
+    expect((await hit(proxied, '10.0.0.2')).status).toBe(200)
+  })
+
+  it('parses TRUST_PROXY safely', () => {
+    for (const off of [undefined, '', 'false', '0', 'off', 'no', ' FALSE ']) expect(parseTrustProxy(off)).toBe(false)
+    expect(parseTrustProxy('true')).toBe(1)
+    expect(parseTrustProxy('2')).toBe(2)
+    expect(parseTrustProxy('99')).toBe(10)
+    expect(parseTrustProxy('loopback, 10.0.0.0/8')).toEqual(['loopback', '10.0.0.0/8'])
+  })
+
   it('serves the SPA with a history fallback when dist exists', async () => {
     const dist = await mkdtemp(join(tmpdir(), 'dist-'))
     await writeFile(join(dist, 'index.html'), '<!doctype html><div id="root"></div>')
@@ -156,5 +192,39 @@ describe('API', () => {
     expect(deep.text).toContain('id="root"')
     expect((await request(app).post('/predictions')).status).toBe(404)
     expect((await request(createApp({ store: fakeStore(data), distDir: join(dist, 'missing') })).get('/x')).status).toBe(404)
+  })
+
+  it('caches hashed assets for good, revalidates index.html, and 404s missing assets', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'dist-'))
+    await mkdir(join(dist, 'assets'))
+    await writeFile(join(dist, 'index.html'), '<!doctype html><div id="root"></div>')
+    await writeFile(join(dist, 'assets', 'index-abc123.js'), 'console.log(1)')
+    await writeFile(join(dist, 'favicon.svg'), '<svg/>')
+    const app = createApp({ store: fakeStore(data), distDir: dist })
+    const asset = await request(app).get('/assets/index-abc123.js')
+    expect(asset.headers['cache-control']).toBe('public, max-age=31536000, immutable')
+    expect((await request(app).get('/favicon.svg')).headers['cache-control']).toBe('public, max-age=3600')
+    const page = await request(app).get('/tracker')
+    expect(page.headers['cache-control']).toBe('no-cache')
+    const head = await request(app).head('/tracker') // uptime monitors use HEAD
+    expect(head.status).toBe(200)
+    expect(head.headers['cache-control']).toBe('no-cache')
+    // A stale bundle name after a deploy must not get index.html served as JavaScript.
+    const stale = await request(app).get('/assets/index-old999.js')
+    expect(stale.status).toBe(404)
+    expect(stale.text).not.toContain('id="root"')
+  })
+
+  it('GET /api/accumulators/history lists graded BetPredict accumulators and validates status', async () => {
+    const withAcca = slate('2026-12-02', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', home: 'A', away: 'B', tips: [] })] }])
+    withAcca.accumulators = [{ id: 'acca-6', size: 1, status: 'built', combinedProb: 0.5, fairOdds: 2, legs: [{ sport: 'football', matchId: 'a', home: 'A', away: 'B', market: 'Match Result', pick: 'A to win', prob: 0.5 }] }]
+    const app = createApp({ store: fakeStore({ '2026-12-02': withAcca }), log: silent })
+    const res = await request(app).get('/api/accumulators/history')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual([expect.objectContaining({ date: '2026-12-02', size: 1, status: 'pending', pending: 1 })])
+    expect((await request(app).get('/api/accumulators/history?status=won')).body).toEqual([])
+    const bad = await request(app).get('/api/accumulators/history?status=banker')
+    expect(bad.status).toBe(400)
+    expect(bad.body.error).toBe('invalid_status')
   })
 })
