@@ -8,7 +8,7 @@ import AssistantPanel, { SlipCard } from '../../src/components/AssistantPanel.js
 import { SlateContext, PredictionBreakdown } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SLIP_KEY, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
-import { findSelection, DOUBLE_CHANCE } from '../../shared/slip.mjs'
+import { findSelection, slipSummary, DOUBLE_CHANCE } from '../../shared/slip.mjs'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
@@ -234,6 +234,14 @@ describe('Builder page', () => {
     const dc = api.slip.legs[1].odds
     await waitFor(() => expect(within(slip).getByText(money(Math.round(100 * 2 * dc * 100) / 100, 'R'))).toBeInTheDocument())
     expect(prices[0].closest('label')).toHaveClass('is-set')
+    // ALG-AC-06: the chance band, the prices' implied chance and the compounded margin (2 legs at 5 %).
+    const sum = slipSummary(api.slip)
+    const fig = (dt) => within(slip).getByText(dt, { selector: 'dt' }).nextElementSibling
+    expect(fig('Chance band')).toHaveTextContent(sum.riskBand)
+    expect(fig('Chance the prices imply')).toHaveTextContent(`${(sum.impliedChance * 100).toPrecision(2)}%`)
+    expect(fig('Bookmaker margin, compounded')).toHaveTextContent('9.8%')
+    expect(within(slip).getByText(/typical 5% per leg/)).toBeInTheDocument()
+    expect(slip).not.toHaveTextContent(/expected value|\bEV\b/i)
     // Half-typed input stays in the box but does not count as a price.
     fireEvent.change(prices[0], { target: { value: '' } })
     await waitFor(() => expect(api.slip.legs[0].userOdds).toBeNull())

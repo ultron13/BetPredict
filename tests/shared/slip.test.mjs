@@ -141,6 +141,49 @@ describe('slipSummary', () => {
     expect(s.warnings.map((w) => w.code)).toEqual(['estimated_prices'])
     expect(s.warnings[0].text).toMatch(/^1 of 2 prices/)
   })
+  it('A5 / ALG-AC-03: same-match legs take the joint chance from the score matrix, not a product', () => {
+    const goals = { lambda: 1.6, mu: 1.1, rho: -0.1 }
+    const home = leg({ matchId: 'g', market: 'Match Result', pick: 'Arsenal to win', home: 'Arsenal', away: 'Chelsea', prob: 0.4777, odds: 2, goals })
+    const over = leg({ matchId: 'g', market: 'Total Goals', pick: 'Over 2.5', home: 'Arsenal', away: 'Chelsea', prob: 0.5064, odds: 1.9, goals })
+    const other = leg({ matchId: 'h', prob: 0.5, odds: 2 })
+    const s = slipSummary({ legs: [home, over, other] })
+    expect(s.chance).toBeCloseTo(0.2960 * 0.5, 4) // joint within the match, independent across matches
+    expect(s.chanceMethod).toBe('joint')
+    expect(s.warnings.find((w) => w.code === 'same_match').text).toMatch(/jointly/)
+    // Double chance and BTTS legs map onto the matrix too.
+    const dc = leg({ matchId: 'g', market: 'Double Chance', pick: 'Arsenal or Draw', home: 'Arsenal', away: 'Chelsea', prob: 0.75, goals })
+    const btts = leg({ matchId: 'g', market: 'Both Teams To Score', pick: 'No', home: 'Arsenal', away: 'Chelsea', prob: 0.46, goals })
+    expect(slipSummary({ legs: [dc, btts] }).chance).toBeGreaterThan(0)
+    // Without a goal model for the match there is no honest joint chance: none is shown.
+    const bare = slipSummary({ legs: [{ ...home, goals: undefined }, { ...over, goals: undefined }, other] })
+    expect(bare.chance).toBeNull()
+    expect(bare.warnings.find((w) => w.code === 'same_match').text).toMatch(/no estimated chance/i)
+    // A leg the matrix cannot express (a whole line) also blocks the joint chance.
+    expect(slipSummary({ legs: [home, { ...over, pick: 'Over 2' }] }).chance).toBeNull()
+    // Different legs' goal snapshots must agree.
+    expect(slipSummary({ legs: [home, { ...over, goals: { ...goals, lambda: 1.2 } }] }).chance).toBeNull()
+  })
+  it('A5: legs carry and keep an admissible goal-rate snapshot', () => {
+    const m = match({ probsSource: 'market', goals: { model: 'dc', lambda: 1.6, mu: 1.1, rho: -0.1, totalsAssumed: false, sse: 0 }, tips: [tip('sm', 'Total Goals', 'Over 2.5')] })
+    const [o] = selectionOptions(m, 'football', D)
+    expect(o.goals).toEqual({ lambda: 1.6, mu: 1.1, rho: -0.1 })
+    expect(selectionOptions(match({ ...m, goals: { ...m.goals, totalsAssumed: true } }), 'football', D)[0].goals).toBeUndefined()
+    const clean = (goals) => sanitizeSlip({ legs: [{ ...leg(), goals }] }).legs[0].goals
+    expect(clean({ lambda: 1.6, mu: 1.1, rho: -0.1 })).toEqual({ lambda: 1.6, mu: 1.1, rho: -0.1 })
+    expect(clean({ lambda: 1.6, mu: 1.1 })).toEqual({ lambda: 1.6, mu: 1.1, rho: 0 })
+    for (const bad of [{ lambda: -1, mu: 1 }, { lambda: 1.6, mu: 1.1, rho: 5 }, { lambda: 99, mu: 1 }, 'x', { lambda: 1, mu: 1, rho: 'a' }]) expect(clean(bad)).toBeUndefined()
+  })
+  it('A5: implied chance, risk band, 1 in N and the compounded margin', () => {
+    const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 2, prob: 0.6 }), leg({ matchId: 'b', odds: 2, prob: 0.5 })] })
+    expect(s.chanceMethod).toBe('independent')
+    expect(s.impliedChance).toBeCloseTo(0.25, 12)
+    expect(s.riskBand).toBe('25–50 %')
+    expect(s.oneInN).toBe(3)
+    expect(s.compoundedMargin).toBeCloseTo(1 - 0.95 ** 2, 12) // at the stated 5 % per leg
+    expect(s.marginPerLeg).toBe(0.05)
+    const e = slipSummary({ legs: [leg({ matchId: 'a', odds: null, prob: null })] })
+    expect(e).toMatchObject({ impliedChance: null, riskBand: null, oneInN: null })
+  })
   it('rounds returns from the unrounded product', () => {
     const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 1.33 }), leg({ matchId: 'b', odds: 1.33 }), leg({ matchId: 'c', odds: 1.33 })], stake: 10 })
     expect(s.combinedOdds).toBe(2.35)

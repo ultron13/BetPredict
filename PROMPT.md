@@ -167,7 +167,7 @@ features on top of it.
   `shared/models/implied-goals.mjs`, which finds λ, μ and ρ from 1X2 + O/U 2.5 market
   probabilities. Request the `totals` market in `getOdds`. `estimateProb` then reads non-result
   markets from the matrix. → `ALG-DC-*`, `ALG-IG-*`
-- [ ] **A5 Same-match joint probability and honest acca risk.** In `slipSummary`, group legs by
+- [x] **A5 Same-match joint probability and honest acca risk.** In `slipSummary`, group legs by
   match and compute each group's **joint** probability from the matrix (no multiplying within a
   match). Add `compoundedMargin`, `impliedChance` and a "1 in N" figure. Replace `accaRisk` with
   combined-probability bands (≥ 50 %, 25–50 %, 10–25 %, 2–10 %, < 2 %). Add a Poisson-binomial

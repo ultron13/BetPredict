@@ -76,7 +76,7 @@ Keep the primary navigation short and task-oriented. Secondary reporting belongs
 |---|---|---|
 | **Today** | Give users a useful first screen in under ten seconds. | Local-date fixture agenda, live/upcoming states, top evidence-backed insights, availability notice and data freshness. |
 | **Discover** | Find a fixture or league quickly. | Search, sport/league/date filters, saved teams, odds-format switcher and clear empty states. |
-| **Accumulators** | Browse BetPredict's own multi-leg ideas, built from the day's predictions. | Leg count, estimated chance, fair odds, risk label, event start times, which sources back each leg and a full selection breakdown. |
+| **Accumulators** | Browse BetPredict's own multi-leg ideas, built from the day's predictions. | Leg count, estimated chance and its band (≥ 50 % … < 2 %), fair odds, event start times, which sources back each leg and a full selection breakdown. |
 | **Insights** | Understand agreement and disagreement. | Expert, market and model evidence shown side by side; source links and uncertainty. |
 | **Track record** | Decide whether a source deserves attention. | Settled results, sample size, hit rate, voids and historical context—not a single headline percentage. |
 | **More** | Keep advanced and operational views available without clutter. | Results history, data sources, performance detail and system health. |
@@ -231,9 +231,16 @@ assistant a question, and it is sent along so the assistant can change it.
   model price, because no bookmaker feed is configured. Users can therefore enter **their
   bookmaker's price** for each leg, and that price is used instead.
 - Combined odds = the product of the leg prices. Potential return = stake × combined odds,
-  rounded to 2 decimal places. Estimated chance = the product of the leg probabilities. The page
-  warns about same-match legs (they are linked, so the product overstates the price), legs with
-  no price, and model or estimated prices.
+  rounded to 2 decimal places. Estimated chance multiplies the chances of **different** matches;
+  legs from the **same** match are combined jointly on that match's Dixon–Coles score matrix
+  (e.g. Home win + Over 2.5 at λ 1.6 / μ 1.1 / ρ −0.1 is 29.6 %, not 0.4777 × 0.5064 = 24.2 %).
+  When a same-match group has no market goal model, no chance is shown rather than a wrong
+  product. The summary also gives the **chance band** (≥ 50 %, 25–50 %, 10–25 %, 2–10 %, < 2 %)
+  and "1 in N" (N = round(1 / p)), the chance the prices imply (Π 1/price, margin included), and
+  the bookmaker margin compounded over the legs, 1 − (1 − m)^N at a stated typical m = 5 % per
+  leg (`shared/acca-math.mjs`, which also has the Poisson-binomial `kOfN`). The page warns about
+  same-match legs (the combined odds still multiply their prices), legs with no price, and model
+  or estimated prices.
 - Legs are graded from the settlement ledger's final score: result, totals, BTTS and Double Chance.
   Saved accumulators fetch older slates when needed to grade their legs.
 

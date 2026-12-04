@@ -1,12 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 11) · commit see `git log -1` · tests 520/520 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 12) · commit see `git log -1` · tests 532/532 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A5** (next unticked backlog item in PROMPT.md §5).
+- Next: **B1 Persistence layer** (`scripts/lib/db.mjs`, schema version, migrations, in-memory
+  double; DB-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -86,7 +87,16 @@ task per iteration, tests first.
     lines (they can push). The builder prices a totals pick at the bookmaker Over/Under
     consensus when the line matches. Saved slips accept the new source. Double chance keeps
     summing the match probabilities (identical to the matrix up to the fit error).
-- [ ] A5 Same-match joint probability and honest acca risk
+- [x] A5 ✅ (iteration 12) Same-match joint probability and honest acca risk.
+  `shared/acca-math.mjs`: `compoundedMargin` (1 − (1 − m)^N, or the overround convention),
+  `impliedChance`, `kOfN` (Poisson-binomial), `RISK_BANDS` / `riskBand`, `oneInN`.
+  `jointProb` on the score matrix. Legs carry the match's market goal rates (`goals`, only when
+  totals were priced; validated in `sanitizeSlip`). `slipSummary` multiplies across matches but
+  computes same-match groups jointly on the matrix (Home + Over 2.5 = 0.2960, not 0.2419); with
+  no goal model for such a group it shows no chance rather than a wrong product. Adds
+  `chanceMethod`, `impliedChance`, `riskBand`, `oneInN`, `compoundedMargin` (stated 5 % per leg).
+  `accaRisk` (labels by leg count) removed: the Accumulators page shows the combined-probability
+  band; builder, assistant card and assistant tool show band, implied chance and margin.
 ### P0 Foundation
 - [ ] B1 Persistence layer
 - [ ] B2 Auth
@@ -131,6 +141,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 532/532, cov 98.64 %, build ok; e2e n/a; IDs ticked: ALG-AC-01..06
 - 2026-12-05 verify ✅ 520/520, cov 98.7 %, build ok; e2e n/a; A4 complete
 - 2026-12-05 verify ✅ 517/517, cov 98.71 %, build ok; e2e n/a; A4 slice 3a
 - 2026-12-05 verify ✅ 514/514, cov 98.71 %, build ok; e2e n/a; IDs ticked: ALG-IG-01..03

@@ -12,8 +12,13 @@
  *     bookmaker offers (`userOdds`), which then takes precedence;
  *   - combined odds = product of leg odds, which assumes independent legs.
  */
-import { isResultMarket, normName, settleTip, sourceKind } from './predictions.mjs'
-import { isGradable, estimateProb, marketGroup } from './accumulators.mjs'
+import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './predictions.mjs'
+import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
+import { scoreMatrix, jointProb, rhoBounds } from './models/score-matrix.mjs'
+import { compoundedMargin, impliedChance, riskBand, oneInN } from './acca-math.mjs'
+
+/** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
+export const TYPICAL_MARGIN = 0.05
 
 export const MAX_LEGS = 30
 export const MAX_STAKE = 1_000_000
@@ -96,6 +101,54 @@ function doubleChanceOptions(match) {
 }
 
 /**
+ * The match's market goal rates as a leg snapshot { lambda, mu, rho }, when the market
+ * priced the totals (so the matrix is market evidence) and the rates are admissible.
+ */
+export function goalRates(g) {
+  if (!g || typeof g !== 'object' || g.totalsAssumed === true) return null
+  const { lambda, mu } = g
+  const rho = g.rho ?? 0
+  if (![lambda, mu].every((x) => Number.isFinite(x) && x > 0 && x <= 10) || !Number.isFinite(rho)) return null
+  const [lo, hi] = rhoBounds(lambda, mu)
+  return rho >= lo && rho <= hi ? { lambda, mu, rho } : null
+}
+
+/** A slip leg as a score-matrix spec (result, double chance, BTTS, half-line totals), or null. */
+export function legSpec(l) {
+  if (l.market === DOUBLE_CHANCE) {
+    const o = dcOutcomes(l.pick, l.home, l.away)
+    if (!o) return null
+    return { market: 'dc', pick: !o.has('away') ? '1X' : !o.has('home') ? 'X2' : '12' }
+  }
+  if (isResultMarket(l.market)) {
+    const o = pickOutcome({ market: l.market, pick: l.pick }, l.home, l.away)
+    return o ? { market: '1x2', pick: o } : null
+  }
+  return goalSpec(l.market, l.pick)
+}
+
+const sameRates = (a, b) => a && b && a.lambda === b.lambda && a.mu === b.mu && a.rho === b.rho
+
+/**
+ * Chance that every leg of one match wins: the leg's own estimate for a single leg;
+ * for several, the joint probability over the match's score matrix (legs of one match
+ * are not independent, so their chances are never multiplied). Null when it cannot be
+ * computed honestly.
+ */
+function groupChance(group) {
+  if (group.length === 1) return Number.isFinite(group[0].prob) ? group[0].prob : null
+  const g = goalRates(group[0].goals)
+  if (!g || !group.every((l) => sameRates(goalRates(l.goals), g))) return null
+  const specs = group.map(legSpec)
+  if (specs.some((s) => !s)) return null
+  try {
+    return jointProb(scoreMatrix(g.lambda, g.mu, g.rho), specs)
+  } catch {
+    return null
+  }
+}
+
+/**
  * Every selection a user can put on a slip for one match: each gradable prediction
  * (one per distinct market + pick, with all providers backing it) and Double Chance.
  */
@@ -124,10 +177,11 @@ export function selectionOptions(match, sport, date) {
     }
   })
   opts.push(...doubleChanceOptions(match))
+  const goals = goalRates(match.goals)
   return opts.map((o) => {
     const leg = {
       ...o, date, sport, matchId: match.id, home: match.home, away: match.away,
-      kickoff: match.kickoff || null, group: slipGroup(o.market),
+      kickoff: match.kickoff || null, group: slipGroup(o.market), ...(goals ? { goals } : {}),
     }
     return { ...leg, key: selectionKey(leg) }
   })
@@ -183,15 +237,28 @@ export function slipSummary({ legs = [], stake = null } = {}) {
   const priced = prices.filter(isValidOdds).length
   const complete = legs.length > 0 && priced === legs.length
   const product = complete ? prices.reduce((p, o) => p * o, 1) : null
-  const chance = legs.length && legs.every((l) => Number.isFinite(l.prob)) ? legs.reduce((p, l) => p * l.prob, 1) : null
   const s = isValidStake(stake) ? stake : null
   const returns = product != null && s != null ? r2(s * product) : null
 
-  const seen = new Map()
-  for (const l of legs) seen.set(matchKey(l), (seen.get(matchKey(l)) || 0) + 1)
+  // Chance: independent across matches, joint within a match (A5).
+  const groups = new Map()
+  for (const l of legs) groups.set(matchKey(l), [...(groups.get(matchKey(l)) || []), l])
+  const multi = [...groups.values()].filter((g) => g.length > 1)
+  const groupChances = [...groups.values()].map(groupChance)
+  const chance = legs.length && groupChances.every((c) => c != null) ? groupChances.reduce((p, c) => p * c, 1) : null
+
   const warnings = []
-  const repeats = [...seen.values()].filter((n) => n > 1).length
-  if (repeats) warnings.push({ code: 'same_match', text: `${repeats} match${repeats > 1 ? 'es have' : ' has'} more than one leg. Legs from the same match are linked, so the combined odds overstate the real price.` })
+  const repeats = multi.length
+  if (repeats) {
+    const head = `${repeats} match${repeats > 1 ? 'es have' : ' has'} more than one leg. Legs from the same match are linked, so the combined odds overstate the real price`
+    const allJoint = multi.every((g) => groupChance(g) != null)
+    warnings.push({
+      code: 'same_match',
+      text: allJoint
+        ? `${head}; their chance is computed jointly from the match's score matrix.`
+        : `${head}, and without a goal model for ${repeats > 1 ? 'those matches' : 'that match'} there is no estimated chance.`,
+    })
+  }
   if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. Enter your bookmaker's price to see combined odds.` })
   const estimated = legs.filter((l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind)).length
   if (estimated) warnings.push({ code: 'estimated_prices', text: `${estimated} of ${legs.length} prices are model or estimated fair prices, not bookmaker odds. Enter your bookmaker's prices for an accurate return.` })
@@ -203,6 +270,12 @@ export function slipSummary({ legs = [], stake = null } = {}) {
     returns,
     profit: returns != null ? r2(returns - s) : null,
     chance,
+    chanceMethod: chance == null ? null : repeats ? 'joint' : 'independent',
+    impliedChance: complete ? impliedChance(prices) : null,
+    riskBand: riskBand(chance)?.label ?? null,
+    oneInN: oneInN(chance),
+    marginPerLeg: TYPICAL_MARGIN,
+    compoundedMargin: legs.length ? compoundedMargin(TYPICAL_MARGIN, legs.length) : null,
     userPriced: legs.filter((l) => isValidOdds(l.userOdds)).length,
     warnings,
   }
@@ -357,6 +430,8 @@ export function sanitizeSlip(raw) {
       oddsKind: ['bookmaker', 'quoted', 'model-fair', 'estimate'].includes(l.oddsKind) ? l.oddsKind : null,
       userOdds: isValidOdds(l.userOdds) ? l.userOdds : null,
     }
+    const goals = goalRates(l.goals)
+    if (goals) leg.goals = goals
     return [{ ...leg, key: selectionKey(leg) }]
   })
   return {

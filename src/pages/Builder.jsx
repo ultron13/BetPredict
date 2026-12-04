@@ -151,6 +151,9 @@ function SlipPanel({ slate, slipApi, slates, go }) {
             <div><dt>Potential return</dt><dd className="num">{money(sum.returns, slip.currency)}</dd></div>
             <div><dt>Potential profit</dt><dd className="num">{money(sum.profit, slip.currency)}</dd></div>
             <div><dt>Estimated chance</dt><dd className="num">{sum.chance != null ? `${(sum.chance * 100).toPrecision(2)}% (${oneIn(sum.chance)})` : '—'}</dd></div>
+            <div><dt>Chance band</dt><dd>{sum.riskBand ?? '—'}</dd></div>
+            <div><dt>Chance the prices imply</dt><dd className="num">{sum.impliedChance != null ? `${(sum.impliedChance * 100).toPrecision(2)}%` : '—'}</dd></div>
+            <div><dt>Bookmaker margin, compounded</dt><dd className="num">{sum.compoundedMargin != null ? `${(sum.compoundedMargin * 100).toFixed(1)}%` : '—'}</dd></div>
             <div><dt>Status</dt><dd><ResultBadge status={status} /></dd></div>
           </dl>
 
@@ -188,6 +191,8 @@ function SlipPanel({ slate, slipApi, slates, go }) {
         <span>
           Combined odds multiply the legs' prices and assume the legs are independent; legs from the same match are linked.
           Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return.
+          The prices' implied chance includes the bookmaker's margin. The compounded margin assumes a typical {Math.round(sum.marginPerLeg * 100)}% per leg,
+          compounded as 1 − (1 − m)<sup>N</sup>: the share of a fair price the bookmaker keeps grows with every leg.
           Estimated chance is not a guarantee. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
         </span>
       </p>

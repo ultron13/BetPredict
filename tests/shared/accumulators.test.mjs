@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   ACCA_SIZES, MIN_LEG_PROB, marketGroup, probFromLabel, isGradable, estimateProb, legCandidates, buildAccumulators,
-  gradeLeg, gradeAccumulator, accaRisk, oneIn,
+  gradeLeg, gradeAccumulator, oneIn,
 } from '../../shared/accumulators.mjs'
 import { summariseAccumulators, accaPrompt } from '../../scripts/lib/acca-ai.mjs'
 import { accumulatorStats } from '../../scripts/lib/stats.mjs'
@@ -207,9 +207,6 @@ describe('grading', () => {
 
 describe('labels', () => {
   it('describes risk and odds in plain words', () => {
-    expect(accaRisk(6)).toBe('Higher variance')
-    expect(accaRisk(10)).toBe('High variance')
-    expect(accaRisk(30)).toBe('Very high variance')
     expect(oneIn(0.25)).toBe('about 1 in 4')
     expect(oneIn(1 / 4567)).toBe('about 1 in 4,600')
     expect(oneIn(0)).toBe('—')

@@ -2,7 +2,8 @@
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, gradeAccumulator, accaRisk, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
+import { riskBand } from '../../shared/acca-math.mjs'
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
@@ -81,7 +82,7 @@ export function AccumulatorCard({ acca, slate, go }) {
       <header className="acca-head">
         <div>
           <h2 className="acca-title">{acca.size}-selection accumulator</h2>
-          <p className="acca-sub">{accaRisk(acca.size)} · every leg must win</p>
+          <p className="acca-sub">{acca.legacy || !(acca.combinedProb > 0) ? 'Chance band not available' : `Estimated chance ${riskBand(acca.combinedProb).label}`} · every leg must win</p>
         </div>
         <div className="acca-status">
           <ResultBadge status={grade.status} />

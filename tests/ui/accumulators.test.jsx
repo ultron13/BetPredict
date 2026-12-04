@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { buildAccumulators, oneIn } from '../../shared/accumulators.mjs'
+import { riskBand } from '../../shared/acca-math.mjs'
 import { accumulatorStats } from '../../scripts/lib/stats.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -37,6 +38,7 @@ describe('Accumulators page', () => {
     expect(within(card).getByText('Six legs with one expert agreement.')).toBeInTheDocument()
     expect(within(card).getByText(/test-model/)).toBeInTheDocument()
     expect(within(card).getByText(chanceText(s.accumulators[0].combinedProb))).toBeInTheDocument()
+    expect(within(card).getByText(`Estimated chance ${riskBand(s.accumulators[0].combinedProb).label} · every leg must win`)).toBeInTheDocument()
     // Expert-backed and expert + model agree: one leg each.
     expect(within(card).getAllByText('1 of 6', { selector: 'dd' })).toHaveLength(2)
     const rows = within(card).getAllByRole('row').slice(1)
@@ -61,6 +63,7 @@ describe('Accumulators page', () => {
     const card = screen.getByRole('article', { name: '6-selection accumulator' })
     expect(within(card).getByRole('note')).toHaveTextContent(/retired placeholder model/)
     expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
+    expect(within(card).getByText('Chance band not available · every leg must win')).toBeInTheDocument()
     expect(within(card).queryByText(chanceText(s.accumulators[0].combinedProb))).toBeNull()
     expect(within(card).queryByText('Six legs with one expert agreement.')).toBeNull()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull() // no per-leg chances

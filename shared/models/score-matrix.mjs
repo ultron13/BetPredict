@@ -175,6 +175,31 @@ export function marketProb(m, spec) {
   return win + lose > 0 ? win / (win + lose) : 0
 }
 
+/**
+ * Probability that every spec wins on the same match: Σ P(i, j) over the scores where
+ * all of them win. Use it for legs from one match, which are not independent (backlog
+ * A5). Specs that can push or half-win (whole and quarter lines, DNB) are refused: a
+ * joint "win" is not defined for them.
+ */
+export function jointProb(m, specs) {
+  const settlers = specs.map(settler)
+  let total = 0
+  for (let i = 0; i <= m.N; i++) {
+    for (let j = 0; j <= m.N; j++) {
+      const q = m.p[i][j]
+      if (!q) continue
+      let all = true
+      for (const s of settlers) {
+        const r = s(i, j)
+        if (r.win !== 1 && r.lose !== 1) throw new RangeError('jointProb needs markets that win or lose outright (no push or half results)')
+        if (r.win !== 1) { all = false; break }
+      }
+      if (all) total += q
+    }
+  }
+  return total
+}
+
 /** The `k` most likely correct scores, as [score, probability] pairs. */
 export function topScores(m, k = 5) {
   return m.p.flatMap((row, i) => row.map((q, j) => [`${i}-${j}`, q])).sort((a, b) => b[1] - a[1]).slice(0, k)

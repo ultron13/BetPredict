@@ -84,18 +84,25 @@ export function estimateProb(match, market, pick) {
  * alone is not market evidence), and only for half lines (a whole line can push, so it
  * has no single win chance). Otherwise null.
  */
-function goalsProb(goals, market, pick) {
-  if (!goals || goals.totalsAssumed !== false) return null
+/** A BTTS or half-line totals pick as a score-matrix spec, or null. */
+export function goalSpec(market, pick) {
   const p = String(pick).toLowerCase()
-  let spec = null
   if (/both teams/i.test(market)) {
-    if (/\byes\b/.test(p)) spec = { market: 'btts', pick: 'yes' }
-    else if (/\bno\b/.test(p)) spec = { market: 'btts', pick: 'no' }
-  } else if (/total|over\/under/i.test(market) && !/team goals/i.test(market)) {
+    if (/\byes\b/.test(p)) return { market: 'btts', pick: 'yes' }
+    if (/\bno\b/.test(p)) return { market: 'btts', pick: 'no' }
+    return null
+  }
+  if (/total|over\/under/i.test(market) && !/team goals/i.test(market)) {
     const line = Number(lineOf(p))
     const side = /\bover\b/.test(p) ? 'over' : /\bunder\b/.test(p) ? 'under' : null
-    if (side && Number.isFinite(line) && line % 1 === 0.5) spec = { market: 'totals', pick: side, line }
+    if (side && Number.isFinite(line) && line % 1 === 0.5) return { market: 'totals', pick: side, line }
   }
+  return null
+}
+
+function goalsProb(goals, market, pick) {
+  if (!goals || goals.totalsAssumed !== false) return null
+  const spec = goalSpec(market, pick)
   if (!spec) return null
   try {
     return marketProb(scoreMatrix(goals.lambda, goals.mu, goals.rho ?? 0), spec)
@@ -206,7 +213,6 @@ export function gradeAccumulator(acca, slate) {
 }
 
 /** Plain-language risk label for a selection count. */
-export const accaRisk = (size) => (size >= 16 ? 'Very high variance' : size >= 10 ? 'High variance' : 'Higher variance')
 
 /** "about 1 in 4,500" for a probability. */
 export function oneIn(p) {

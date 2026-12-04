@@ -52,7 +52,7 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder }) {
           <p className="chat-slip-sum num">
             Odds {sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}
             {sum.returns != null && <> · {money(sum.stake, slip.currency)} returns {money(sum.returns, slip.currency)}</>}
-            {sum.chance != null && <> · {oneIn(sum.chance)}</>}
+            {sum.chance != null && <> · {oneIn(sum.chance)} ({sum.riskBand})</>}
           </p>
           {sum.warnings.some((w) => w.code === 'estimated_prices') && <p className="chat-slip-note">Prices are model or estimated fair prices, not bookmaker odds.</p>}
         </>

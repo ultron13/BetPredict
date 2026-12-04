@@ -277,12 +277,12 @@ reproduce every number below.
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] ALG-AC-01 ★ | Compounded margin (1 − m)^N, m = 5 % | 5 legs 22.62 %; 6 legs 26.49 %; 10 legs 40.13 %; 30 legs 78.54 % |
-| [ ] ALG-AC-02 | Overround convention 1 − 1.05^−5 | 21.65 % (the UI states which convention it uses) |
-| [ ] ALG-AC-03 ★ | Same-match legs "Home win" and "Over 2.5" with the λ 1.6 / μ 1.1 / ρ −0.1 matrix | joint = Σ P(i,j) over i > j and i + j ≥ 3 = **0.2960**, not the independent product 0.4777 × 0.5064 = 0.2419; the slip uses the joint value |
-| [ ] ALG-AC-04 | `kOfN` Poisson-binomial on five legs of 0.85 | P(all 5) = 0.4437; distribution sums to 1 |
-| [ ] ALG-AC-05 ★ | Risk band labels | combined probability 0.30 gives "25–50 %"; 0.015 gives "< 2 %"; "1 in N" = round(1/p) |
-| [ ] ALG-AC-06 | Builder and assistant show the compounded margin and "1 in N" | rendered; no EV-based ranking wording |
+| [x] ALG-AC-01 ★ | Compounded margin (1 − m)^N, m = 5 % | 5 legs 22.62 %; 6 legs 26.49 %; 10 legs 40.13 %; 30 legs 78.54 % |
+| [x] ALG-AC-02 | Overround convention 1 − 1.05^−5 | 21.65 % (the UI states which convention it uses) |
+| [x] ALG-AC-03 ★ | Same-match legs "Home win" and "Over 2.5" with the λ 1.6 / μ 1.1 / ρ −0.1 matrix | joint = Σ P(i,j) over i > j and i + j ≥ 3 = **0.2960**, not the independent product 0.4777 × 0.5064 = 0.2419; the slip uses the joint value |
+| [x] ALG-AC-04 | `kOfN` Poisson-binomial on five legs of 0.85 | P(all 5) = 0.4437; distribution sums to 1 |
+| [x] ALG-AC-05 ★ | Risk band labels | combined probability 0.30 gives "25–50 %"; 0.015 gives "< 2 %"; "1 in N" = round(1/p) |
+| [x] ALG-AC-06 | Builder and assistant show the compounded margin and "1 in N" | rendered; no EV-based ranking wording |
 
 **Data, fitting, backtest, calibration, aggregation and ratings (A6–A11).**
 
