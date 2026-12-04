@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 2) · commit see `git log -1` · tests 449/449 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 3) · commit see `git log -1` · tests 454/454 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A2 slice 2**: `stats.mjs` gives every rate `ci` (Wilson) and `n`, flags samples
-  under 20, and the Performance page shows the intervals (ALG-CI-07, TRK-02).
+- Next: **A2 slice 3**: settlement stores each prediction's probability vector, `createdAt` and
+  odds snapshot; `stats.mjs` emits log loss, RPS, Brier and skill vs market (proper scores).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -25,8 +25,12 @@ task per iteration, tests first.
     exact one-sided binomial test, `betaShrink`, Benjamini–Hochberg, Diebold–Mariano with the HLN
     correction, `sampleSizeOneProportion`; dependency-free special functions (Lanczos ln Γ,
     incomplete beta and gamma, normal CDF / quantile, Student t CDF).
-  - [ ] Slice 2 `stats.mjs` emits `{accuracy, ci, n}` with small-sample flags; Performance shows
-    intervals (ALG-CI-07)
+  - [x] Slice 2: ALG-CI-07 ✅ (iteration 3). `withAcc` gives every rate `n`, unrounded `rate`,
+    95 % Wilson `ci` and `small` (n < 20, `SMALL_SAMPLE` now in `shared/metrics.mjs`, shared with
+    the UI). Performance: an interval whisker on every accuracy bar, the range beside each rate,
+    the interval in the hit-rate tiles (Performance, Overview, Results), the rolling table, and a
+    footnote saying a range that includes 50 % cannot tell skill from a coin flip. Older snapshots
+    without `ci` get Wilson computed in the browser (`ciPct`). Live API checked after restart.
   - [ ] Slice 3 settlement stores each prediction's probability vector, `createdAt` and odds
     snapshot; `stats.mjs` emits log loss, RPS, Brier and skill vs market
 - [ ] A3 Retire the seeded model
@@ -64,6 +68,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 454/454, cov 98.68 %, build ok; e2e n/a; IDs ticked: ALG-CI-07 (TRK-02 partly: intervals and n shown; the tracker's own hit rates get intervals with TRK work)
 - 2026-12-05 verify ✅ 449/449, cov 98.65 %, build ok; e2e n/a; IDs ticked: ALG-SC-01..05, ALG-CI-01..06
 - 2026-12-05 verify ✅ 424/424, cov 98.93 %, build ok; e2e n/a; IDs ticked: ALG-DM-01..08
 

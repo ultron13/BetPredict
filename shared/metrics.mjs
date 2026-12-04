@@ -15,6 +15,9 @@
 // beta (modified Lentz), the series / continued fraction for the incomplete gamma, and
 // Acklam's normal quantile refined by one Halley step.
 
+/** Rates from fewer graded picks than this are flagged as a small sample everywhere. */
+export const SMALL_SAMPLE = 20
+
 // ---------------------------------------------------------------------------
 // Validation
 

@@ -1,4 +1,5 @@
 // Derivations over the stats payload. Sample sizes always travel with percentages.
+import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 
 /** Rolling hit rate over `window` days, from per-day won/lost counts (oldest first). */
 export function rollingAccuracy(daily = [], window = 7) {
@@ -6,7 +7,8 @@ export function rollingAccuracy(daily = [], window = 7) {
     const span = daily.slice(Math.max(0, i - window + 1), i + 1)
     const won = span.reduce((a, x) => a + (x.won || 0), 0)
     const lost = span.reduce((a, x) => a + (x.lost || 0), 0)
-    return { date: d.date, won, lost, settled: won + lost, accuracy: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null }
+    const n = won + lost
+    return { date: d.date, won, lost, settled: n, n, accuracy: n ? Math.round((won / n) * 1000) / 10 : null, ci: n ? wilson(won, n) : null }
   })
 }
 
@@ -17,8 +19,25 @@ export function toRows(obj = {}, labelOf = (k) => k) {
     .sort((a, b) => (b.settled || 0) - (a.settled || 0) || String(a.label).localeCompare(String(b.label)))
 }
 
-/** Rows below this many settled picks are flagged as a small sample. */
-export const SMALL_SAMPLE = 20
+/** Rows below this many settled picks are flagged as a small sample (shared with the server). */
+export { SMALL_SAMPLE }
+
+/**
+ * The 95 % interval of a rate row as whole percentages, e.g. [46, 72]. Uses the row's own
+ * `ci` when the server sent one (older snapshots did not), else computes Wilson from won/lost.
+ */
+export function ciPct(row) {
+  if (!row) return null
+  const n = (row.won || 0) + (row.lost || 0)
+  const ci = row.ci ?? (n ? wilson(row.won || 0, n) : null)
+  return ci ? [Math.round(ci[0] * 100), Math.round(ci[1] * 100)] : null
+}
+
+/** "95 % CI 46–72 %" for a rate row, or '' without graded picks. */
+export const ciText = (row) => {
+  const c = ciPct(row)
+  return c ? `95% CI ${c[0]}–${c[1]}%` : ''
+}
 
 /** Most recently settled matches across the given enriched matches. */
 export function recentlySettled(matches, limit = 8) {

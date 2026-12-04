@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
 import { AccuracyBars, RollingLine } from '../components/charts.jsx'
-import { toRows, rollingAccuracy, SMALL_SAMPLE } from '../lib/analytics.js'
+import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE } from '../lib/analytics.js'
 import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { fetchJson } from '../lib/api.js'
@@ -83,7 +83,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
       ) : (
         <>
           <dl className="figures">
-            <Figure label="Hit rate" value={block.overall.settled ? fmtPct(block.overall.accuracy) : '—'} note={`n = ${fmtInt(block.overall.settled)} graded`} tone="lead" />
+            <Figure label="Hit rate" value={block.overall.settled ? fmtPct(block.overall.accuracy) : '—'} note={`n = ${fmtInt(block.overall.settled)} graded${block.overall.settled ? ` · ${ciText(block.overall)}` : ''}`} tone="lead" />
             <Figure label="Won" value={fmtInt(block.overall.won)} tone="won" />
             <Figure label="Lost" value={fmtInt(block.overall.lost)} tone="lost" />
             <Figure label="Void" value={fmtInt(block.overall.void)} note="Excluded from hit rate" />
@@ -110,7 +110,9 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
       )}
 
       <p className="disclaimer-inline">
-        <Info {...ICON} size={14} /> Hit rate = won ÷ (won + lost). Rows marked “small n” have fewer than {SMALL_SAMPLE} graded picks.
+        <Info {...ICON} size={14} /> Hit rate = won ÷ (won + lost). The range after each rate (and the thin line over each bar) is its 95% Wilson
+        interval: the hit rates the record is consistent with. A range that includes 50% cannot tell skill from a coin flip; telling a 55% source
+        from a 50% one takes about 600 graded picks. Rows marked “small n” have fewer than {SMALL_SAMPLE} graded picks.
         Past accuracy does not predict future results. Window: last {stats.windowDays} days, computed {fmtDateTime(stats.updatedAt)}.
       </p>
     </div>

@@ -5,7 +5,7 @@ import {
 import {
   matchStatus, enrichSlate, filterMatches, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
 } from '../../src/lib/matches.js'
-import { rollingAccuracy, toRows, recentlySettled } from '../../src/lib/analytics.js'
+import { rollingAccuracy, toRows, recentlySettled, ciPct, ciText } from '../../src/lib/analytics.js'
 import { fetchJson, loadWithFallback, loadHealth, slateUrls, HttpError } from '../../src/lib/api.js'
 import { linkLabel, sportMeta } from '../../src/lib/catalog.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
@@ -159,6 +159,16 @@ describe('analytics', () => {
     expect(r.map((x) => x.accuracy)).toEqual([50, 75, 100])
     expect(rollingAccuracy([{ date: '1' }])[0].accuracy).toBeNull()
     expect(rollingAccuracy()).toEqual([])
+    expect(r[1]).toMatchObject({ n: 4, ci: [expect.any(Number), expect.any(Number)] })
+    expect(rollingAccuracy([{ date: '1' }])[0].ci).toBeNull()
+  })
+  it('gives a rate row its 95 % interval in whole percent, computing Wilson when the server sent none', () => {
+    expect(ciPct({ won: 30, lost: 20 })).toEqual([46, 72])
+    expect(ciPct({ won: 30, lost: 20, ci: [0.5, 0.7] })).toEqual([50, 70])
+    expect(ciPct({ won: 0, lost: 0 })).toBeNull()
+    expect(ciPct(null)).toBeNull()
+    expect(ciText({ won: 30, lost: 20 })).toBe('95% CI 46–72%')
+    expect(ciText({})).toBe('')
   })
   it('sorts rows by sample size then label', () => {
     expect(toRows({ b: { settled: 2 }, a: { settled: 2 }, c: { settled: 9 }, d: {} }).map((r) => r.key)).toEqual(['c', 'a', 'b', 'd'])

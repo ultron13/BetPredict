@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { lookup, gradeTips, settleMatch, settleSlate, pickHeadline } from '../../scripts/lib/settlement.mjs'
 import { computeStats, summariseSlate, withAcc, withinDays } from '../../scripts/lib/stats.mjs'
+import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 import { tip, match, slate, clone } from '../fixtures.mjs'
 
 const NOW = '2026-12-02T08:00:00.000Z'
@@ -89,13 +90,13 @@ describe('stats', () => {
 
     expect(st.totalMatches).toBe(6) // duplicate "a" counted once
     expect(st.pending).toBe(1)
-    expect(st.overall).toEqual({ won: 2, lost: 1, void: 1, settled: 3, accuracy: 66.7 })
+    expect(st.overall).toMatchObject({ won: 2, lost: 1, void: 1, settled: 3, accuracy: 66.7 })
     expect(st.bySource.sm).toMatchObject({ won: 1, lost: 1, void: 1 })
     expect(st.bySource.unknown).toMatchObject({ won: 1 })
     expect(st.byMarket.Unknown.won).toBe(1)
     expect(st.bySport.tennis.accuracy).toBe(100)
     // prediction level: duplicate identical sm tip counted once → sm won 1; model: lost (a) + lost, void (b)
-    expect(st.predictions.overall).toEqual({ won: 1, lost: 2, void: 1, settled: 3, accuracy: 33.3 })
+    expect(st.predictions.overall).toMatchObject({ won: 1, lost: 2, void: 1, settled: 3, accuracy: 33.3 })
     expect(st.predictions.bySource.model).toMatchObject({ lost: 2, void: 1 })
     expect(st.daily.map((d) => d.date)).toEqual(['2026-11-30', '2026-12-01'])
     expect(st.daily[1]).toMatchObject({ won: 2, lost: 1, pending: 1 })
@@ -103,8 +104,48 @@ describe('stats', () => {
     expect(st.windowDays).toBe(31)
   })
 
+  it('ALG-CI-07: every rate carries n, the unrounded rate, a 95 % Wilson interval and a small-sample flag', () => {
+    const s1 = slate('2026-12-01', [
+      { key: 'football', matches: [settled('a', 'won', { tipResults: ['won'] }), settled('b', 'lost', { tipResults: ['lost'] }), settled('c', 'void'), match({ id: 'p' })] },
+    ])
+    const st = computeStats([s1], new Date(NOW))
+    const rates = [
+      st.overall, ...Object.values(st.bySource), ...Object.values(st.bySport), ...Object.values(st.byMarket),
+      st.predictions.overall, ...Object.values(st.predictions.bySource), ...Object.values(st.predictions.byMarket),
+      ...Object.values(st.predictions.bySport), ...st.daily,
+    ]
+    expect(rates.length).toBeGreaterThan(5)
+    for (const r of rates) {
+      expect(r.n).toBe(r.won + r.lost) // voids and pending never enter n
+      expect(r.small).toBe(r.n < SMALL_SAMPLE)
+      if (r.n) {
+        expect(r.rate).toBe(r.won / r.n)
+        expect(r.ci).toEqual(wilson(r.won, r.n))
+        expect(r.ci[0]).toBeLessThanOrEqual(r.rate)
+        expect(r.ci[1]).toBeGreaterThanOrEqual(r.rate)
+      } else {
+        expect(r).toMatchObject({ rate: null, ci: null })
+      }
+    }
+    expect(st.overall).toMatchObject({ won: 1, lost: 1, void: 1, n: 2, small: true })
+  })
+
+  it('30 of 50 is reported with the interval that shows it is consistent with a coin flip', () => {
+    const r = withAcc({ won: 30, lost: 20, void: 4 })
+    expect(r).toMatchObject({ n: 50, settled: 50, accuracy: 60, rate: 0.6, small: false })
+    expect(r.ci[0]).toBeCloseTo(0.4618, 4)
+    expect(r.ci[1]).toBeCloseTo(0.7239, 4)
+    expect(r.ci[0]).toBeLessThan(0.5)
+  })
+
+  it('accumulator records carry intervals at accumulator and leg level', () => {
+    const a = withAcc({ won: 0, lost: 3, void: 0 })
+    expect(a.ci[0]).toBe(0)
+    expect(a.ci[1]).toBeGreaterThan(0.5) // 0 of 3 rules out very little
+  })
+
   it('reports null accuracy when nothing is graded', () => {
-    expect(withAcc({ won: 0, lost: 0, void: 2 })).toMatchObject({ settled: 0, accuracy: null })
+    expect(withAcc({ won: 0, lost: 0, void: 2 })).toMatchObject({ settled: 0, accuracy: null, n: 0, rate: null, ci: null, small: true })
     expect(computeStats([]).overall.accuracy).toBeNull()
   })
 

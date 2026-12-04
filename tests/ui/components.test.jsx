@@ -54,7 +54,10 @@ describe('ui primitives', () => {
       <Figure label="L" value="1" note="n" tone="won" />
       <AccuracyText row={{ settled: 4, accuracy: 75 }} />
       <AccuracyText row={{ settled: 0 }} />
+      <AccuracyText row={{ won: 30, lost: 20, settled: 50, accuracy: 60 }} />
     </>)
+    expect(screen.getByText('n = 4')).toBeInTheDocument() // no won/lost, so no interval and no dangling separator
+    expect(screen.getByText('n = 50 · 95% CI 46–72%')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'T' })).toBeInTheDocument()
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent('(2 attempts)')
     await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
@@ -275,6 +278,19 @@ describe('charts', () => {
     expect(screen.getByRole('row', { name: /Alpha/ })).toHaveTextContent('small n')
     expect(screen.getByRole('row', { name: /Alpha/ })).toHaveTextContent('1 void')
     expect(screen.getByRole('row', { name: /Beta/ })).not.toHaveTextContent('small n')
+    // 95 % Wilson intervals: 3 of 4 → 30–95 %; 30 of 40 → 60–86 %
+    expect(screen.getByRole('row', { name: /Alpha/ })).toHaveTextContent('30–95%')
+    expect(screen.getByRole('row', { name: /Beta/ })).toHaveTextContent('60–86%')
+    expect(screen.getByRole('row', { name: /Beta/ }).title).toMatch(/95% interval 60–86%/)
+  })
+  it('AccuracyBars prefers the server interval and draws it as a whisker on the bar', () => {
+    const { container } = render(<AccuracyBars caption="c" rows={[
+      { key: 'a', label: 'Alpha', won: 3, lost: 1, void: 0, settled: 4, accuracy: 75, ci: [0.1, 0.9] },
+    ]} />)
+    expect(screen.getByRole('row', { name: /Alpha/ })).toHaveTextContent('10–90%')
+    const w = container.querySelector('.accbars-ci')
+    expect(w.style.left).toBe('10%')
+    expect(w.style.width).toBe('80%')
   })
   it('AccuracyBars empty state', () => {
     render(<AccuracyBars rows={[]} caption="c" />)

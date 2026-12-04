@@ -4,6 +4,7 @@ import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
 import { slateKpis, SETTLED } from '../lib/matches.js'
 import { fmtDateLong, fmtDateTime, fmtPct } from '../lib/format.js'
+import { ciText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
 
 export default function Results({ matches, slate, stats, dates, date, setDate }) {
@@ -26,7 +27,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
           <Figure label="Lost" value={k.lost} tone="lost" />
           <Figure label="Void" value={k.void} note="Market not gradable from the score" />
           <Figure label="Pending" value={k.pending} note="No final score yet" />
-          <Figure label="Hit rate" value={k.accuracy != null ? fmtPct(k.accuracy) : '—'} note={k.won + k.lost ? `n = ${k.won + k.lost}` : 'No graded picks'} />
+          <Figure label="Hit rate" value={k.accuracy != null ? fmtPct(k.accuracy) : '—'} note={k.won + k.lost ? `n = ${k.won + k.lost} · ${ciText(k)}` : 'No graded picks'} />
         </dl>
         {settled.length ? (
           <div className="table-scroll">

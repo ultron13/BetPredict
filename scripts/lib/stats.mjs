@@ -7,12 +7,28 @@
 //    de-duplicated per match/source/market/pick so repeated tips count once.
 // Accuracy = won / (won + lost). Void grades and pending matches are excluded and
 // reported separately so the sample size is always visible.
+//
+// Every rate carries its evidence: `n` (= won + lost), `rate` (unrounded proportion),
+// `ci` (95 % Wilson interval, proportions) and `small` (n < SMALL_SAMPLE). `accuracy`
+// (percent, 1 dp) and `settled` (= n) are kept for display and older clients.
 import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
+import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
-const acc = (o) => (o.won + o.lost ? Math.round((o.won / (o.won + o.lost)) * 1000) / 10 : null)
-export const withAcc = (o) => ({ ...o, settled: o.won + o.lost, accuracy: acc(o) })
+export function withAcc(o) {
+  const n = o.won + o.lost
+  const rate = n ? o.won / n : null
+  return {
+    ...o,
+    settled: n,
+    accuracy: n ? Math.round(rate * 1000) / 10 : null,
+    n,
+    rate,
+    ci: n ? wilson(o.won, n) : null,
+    small: n < SMALL_SAMPLE,
+  }
+}
 const finalise = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, withAcc(v)]))
 const GRADES = new Set(['won', 'lost', 'void'])
 

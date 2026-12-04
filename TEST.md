@@ -238,7 +238,7 @@ reproduce every number below.
 | [x] ALG-CI-04 | One-sided binomial test, P(X ≥ 30 \| 50, 0.5) | 0.101 (±0.001) |
 | [x] ALG-CI-05 | `betaShrink`, μ = 0.5: 7/10 at κ = 50 and κ = 200; 60/100 at κ = 200 | 0.5333, 0.5095; 0.5333 |
 | [x] ALG-CI-06 | Benjamini–Hochberg on a known p-value list | rejections match the textbook example |
-| [ ] ALG-CI-07 ★ | `stats.mjs` output | every rate has `ci` and `n`; samples under 20 are flagged; voids and pending are excluded |
+| [x] ALG-CI-07 ★ | `stats.mjs` output | every rate has `ci` and `n`; samples under 20 are flagged; voids and pending are excluded |
 
 **Model integrity (A3).**
 

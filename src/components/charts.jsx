@@ -2,10 +2,11 @@
 // table view for every chart. Text never wears a series colour.
 import { useState } from 'react'
 import { fmtDayMonth } from '../lib/format.js'
-import { SMALL_SAMPLE } from '../lib/analytics.js'
+import { SMALL_SAMPLE, ciPct } from '../lib/analytics.js'
 
 /**
- * Horizontal accuracy bars on a fixed 0–100% scale with sample size per row.
+ * Horizontal accuracy bars on a fixed 0–100% scale with sample size per row. A thin
+ * whisker marks each rate's 95% Wilson interval, so a wide range reads as weak evidence.
  * It is a real table, so it is also its own table view.
  */
 export function AccuracyBars({ rows, caption, empty = 'No settled predictions in this window yet.' }) {
@@ -15,25 +16,32 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
     <table className="accbars">
       <caption className="sr-only">{caption}</caption>
       <thead className="sr-only">
-        <tr><th scope="col">Group</th><th scope="col">Hit rate</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Void</th></tr>
+        <tr><th scope="col">Group</th><th scope="col">Hit rate</th><th scope="col">Won–lost and 95% interval</th></tr>
       </thead>
       <tbody>
-        {shown.map((r) => (
-          <tr key={r.key} title={`${r.label}: ${r.won} won, ${r.lost} lost, ${r.void} void`}>
+        {shown.map((r) => {
+          const ci = ciPct(r)
+          return (
+          <tr key={r.key} title={`${r.label}: ${r.won} won, ${r.lost} lost, ${r.void} void${ci ? `; 95% interval ${ci[0]}–${ci[1]}%` : ''}`}>
             <th scope="row" className="accbars-label">{r.label}</th>
             <td className="accbars-bar">
               <div className="accbars-barwrap">
-                <span className="accbars-track"><span className="accbars-fill" style={{ width: `${r.accuracy ?? 0}%` }} /></span>
+                <span className="accbars-track">
+                  <span className="accbars-fill" style={{ width: `${r.accuracy ?? 0}%` }} />
+                  {ci && <span className="accbars-ci" style={{ left: `${ci[0]}%`, width: `${ci[1] - ci[0]}%` }} aria-hidden="true" />}
+                </span>
                 <span className="accbars-value num">{r.accuracy}%</span>
               </div>
             </td>
             <td className="accbars-n num">
               {r.won}–{r.lost}
               {r.void > 0 && <span className="muted"> · {r.void} void</span>}
+              {ci && <span className="accbars-ci-text"> · {ci[0]}–{ci[1]}%</span>}
               {r.settled < SMALL_SAMPLE && <span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span>}
             </td>
           </tr>
-        ))}
+          )
+        })}
       </tbody>
     </table>
   )
@@ -160,10 +168,10 @@ export function RollingLine({ points, window }) {
       <details className="chart-table">
         <summary>View as table</summary>
         <table className="data-table">
-          <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">{window}-day hit rate</th><th scope="col" className="ta-r">Settled</th></tr></thead>
+          <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">{window}-day hit rate</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">Settled</th></tr></thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{p.settled}</td></tr>
+              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ciPct(p) ? `${ciPct(p)[0]}–${ciPct(p)[1]}%` : '—'}</td><td className="ta-r num">{p.settled}</td></tr>
             ))}
           </tbody>
         </table>

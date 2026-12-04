@@ -433,8 +433,13 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .accbars-barwrap { display: flex; align-items: center; gap: 8px; }
 .accbars-track { position: relative; flex: 1; height: 8px; background: var(--line-soft); border-radius: 2px; }
 .accbars-fill { position: absolute; inset: 0 auto 0 0; background: var(--navy-700); border-radius: 2px; }
+.accbars-ci { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--ink); opacity: .55; }
+.accbars-ci::before, .accbars-ci::after { content: ''; position: absolute; top: -4px; width: 1.5px; height: 10px; background: inherit; }
+.accbars-ci::before { left: 0; }
+.accbars-ci::after { right: 0; }
+.accbars-ci-text { color: var(--ink-2); }
 .accbars-value { width: 48px; text-align: right; font-weight: 600; }
-.accbars-n { width: 132px; text-align: right; white-space: nowrap; padding-left: 12px; font-size: 12px; color: var(--ink-2); }
+.accbars-n { width: 176px; text-align: right; white-space: nowrap; padding-left: 12px; font-size: 12px; color: var(--ink-2); }
 .small-sample { margin-left: 6px; padding: 0 4px; border-radius: 3px; background: var(--pending-bg); color: var(--pending); font-weight: 600; font-size: 11px; }
 .chart { margin: 0; display: grid; gap: 8px; }
 .plot { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 180px auto; column-gap: 8px; }
