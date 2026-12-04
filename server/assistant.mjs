@@ -8,7 +8,7 @@
  */
 import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
 import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
-import { gradeAccumulator, oneIn } from '../shared/accumulators.mjs'
+import { gradeAccumulator, oneIn, probFromLabel } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
 import { TOOL_DEFS, runTool, slipView } from './slip-tools.mjs'
 
@@ -71,7 +71,7 @@ export function describeAccumulators(slate) {
     lines.push(`${a.size}-selection: estimated chance ${(a.combinedProb * 100).toPrecision(2)}% (${oneIn(a.combinedProb)}), fair odds ${a.fairOdds}, status ${g.status} (${g.won} won, ${g.lost} lost, ${g.pending} pending)`)
     a.legs.forEach((l, i) => {
       const who = l.backers.map((s) => `[${sourceName(s, slate.sources)}]`).join(' ')
-      lines.push(`  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${Math.round(l.prob * 100)}% ${l.probFrom} estimate, backed by ${who}, leg ${g.legResults[i]}`)
+      lines.push(`  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate, backed by ${who}, leg ${g.legResults[i]}`)
     })
   }
   return lines.join('\n')

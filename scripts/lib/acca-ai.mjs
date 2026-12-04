@@ -1,7 +1,7 @@
 // AI-written summaries for the day's accumulators. The model only describes the
 // legs it is given; it never chooses, adds or removes a selection.
 import { chat } from './openrouter.mjs'
-import { oneIn } from '../../shared/accumulators.mjs'
+import { oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 
 const PROMPT = `You write a short, neutral summary of a sports accumulator for BetPredict.
 Use only the legs listed. In 2-3 sentences: say how many legs are backed by both an expert source and the BetPredict Model, name the market mix, and name the one or two weakest legs (lowest estimated probability).
@@ -9,7 +9,7 @@ State the estimated chance exactly as given. Never call anything certain, safe, 
 
 export function accaPrompt(acca, sources = {}) {
   const name = (s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
-  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Math.round(l.prob * 100)}% ${l.probFrom} estimate; backed by ${l.backers.map(name).join(' and ')}`)
+  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate; backed by ${l.backers.map(name).join(' and ')}`)
   return `${acca.size}-selection accumulator. Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).\nLegs:\n${legs.join('\n')}`
 }
 

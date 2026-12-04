@@ -371,7 +371,9 @@ Code layout:
   (power method) into `match.totals`, and the Dixon–Coles goal rates that reproduce 1X2 and
   Over 2.5 are stored as `match.goals` (`lambda`, `mu`, `rho`, fit error `sse`, `fitted`;
   `totalsAssumed: true` when no book priced the totals). Needs `THE_ODDS_API_KEY`; reported as
-  *Not configured* when unset.
+  *Not configured* when unset. Builder, accumulator and assistant chances for totals (half lines)
+  and both-teams-to-score then come from that goal model's score matrix (labelled *market goal
+  model*), and a totals pick at the priced line carries the bookmaker Over/Under price.
 - **FootballWhispers / DailySports / JohnnyBet** — a static, hand-curated set for 2026-06-09
   only; it is never attached to later meetings of the same teams.
 - **BetPredict Model**: **unavailable**. The earlier placeholder drew its probabilities from a

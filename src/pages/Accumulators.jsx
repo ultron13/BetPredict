@@ -2,7 +2,7 @@
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, gradeAccumulator, accaRisk, oneIn } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, gradeAccumulator, accaRisk, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
@@ -152,7 +152,7 @@ export function AccumulatorCard({ acca, slate, go }) {
                       return <><span className="acca-backers">{backers.map((b) => <SourceBadge key={b} id={b} />)}</span><span className="acca-tier">{tier}</span></>
                     })()}
                   </td>
-                  <td className="ta-r num">{acca.legacy ? <span className="muted">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{l.probFrom}</span></>}</td>
+                  <td className="ta-r num">{acca.legacy ? <span className="muted">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{probFromLabel(l.probFrom)}</span></>}</td>
                   <td><ResultBadge status={grade.legResults[i]} /></td>
                 </tr>
               )

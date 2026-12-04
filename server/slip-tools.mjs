@@ -10,6 +10,7 @@ import {
   CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_MIN_PROB, matchKey,
 } from '../shared/slip.mjs'
 import { normName } from '../shared/predictions.mjs'
+import { probFromLabel } from '../shared/accumulators.mjs'
 
 const MARKETS = Object.keys(MARKET_FILTERS)
 const fn = (name, description, properties = {}, required = []) => ({
@@ -71,7 +72,7 @@ export function selectionView(o, sources) {
     market: o.market,
     pick: o.pick,
     estimated_chance: pct(o.prob),
-    chance_from: o.probFrom,
+    chance_from: o.probFrom ? probFromLabel(o.probFrom) : null,
     odds: o.odds,
     odds_kind: PRICE[o.oddsKind] ?? 'none',
     backed_by: o.backers.length ? o.backers.map((b) => nameOf(b, sources)) : ['derived from the probability strip'],

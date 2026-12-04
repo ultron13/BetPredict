@@ -42,6 +42,23 @@ describe('validation helpers', () => {
 })
 
 describe('selectionOptions', () => {
+  it('A4: totals picks take the bookmaker Over/Under price and the goal-model chance', () => {
+    const m = match({
+      probsSource: 'market',
+      totals: { line: 2.5, over: 1.9, under: 1.95, probs: { over: 0.506, under: 0.494 }, method: 'power', bookmakers: 3 },
+      goals: { model: 'dc', lambda: 1.6, mu: 1.1, rho: -0.1, totalsAssumed: false },
+      tips: [
+        tip('sm', 'Total Goals', 'Over 2.5'), tip('sk', 'Total Goals', 'Under 3.5', { odds: 1.4, oddsKind: 'quoted' }),
+        tip('sm', 'Both Teams To Score', 'Yes'),
+      ],
+    })
+    const by = Object.fromEntries(selectionOptions(m, 'football', D).map((o) => [`${o.market}|${o.pick}`, o]))
+    expect(by['Total Goals|Over 2.5']).toMatchObject({ odds: 1.9, oddsKind: 'bookmaker', probFrom: 'market-goals' })
+    expect(by['Total Goals|Over 2.5'].prob).toBeCloseTo(0.5064, 4)
+    expect(by['Total Goals|Under 3.5']).toMatchObject({ odds: 1.4, oddsKind: 'quoted' }) // no bookmaker price at that line
+    expect(by['Both Teams To Score|Yes']).toMatchObject({ oddsKind: 'estimate', probFrom: 'market-goals' })
+    expect(sanitizeSlip({ id: 's', name: 'n', createdAt: 1, legs: [{ ...by['Total Goals|Over 2.5'] }] }).legs[0].probFrom).toBe('market-goals')
+  })
   it('lists each gradable pick once with its backers, best price and estimate', () => {
     const m = match({
       probsSource: 'market',

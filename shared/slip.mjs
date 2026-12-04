@@ -55,6 +55,15 @@ function bestPrice(match, market, pick) {
     if (!isValidOdds(t.odds) || !PRICE_RANK[t.oddsKind]) continue
     if (!best || PRICE_RANK[t.oddsKind] > PRICE_RANK[best.kind]) best = { odds: t.odds, kind: t.oddsKind }
   }
+  // The bookmaker Over/Under consensus (match.totals, A4) prices a totals pick at its line.
+  const tot = match.totals
+  if (tot && /total|over\/under/i.test(market) && !/team goals/i.test(market)) {
+    const p = String(pick).toLowerCase()
+    const line = Number(p.match(/(\d+(?:\.\d+)?)/)?.[1])
+    const side = /\bover\b/.test(p) ? 'over' : /\bunder\b/.test(p) ? 'under' : null
+    const odds = side && line === tot.line ? tot[side] : null
+    if (isValidOdds(odds) && (!best || PRICE_RANK.bookmaker > PRICE_RANK[best.kind])) best = { odds, kind: 'bookmaker' }
+  }
   return best
 }
 
@@ -343,7 +352,7 @@ export function sanitizeSlip(raw) {
       backers: Array.isArray(l.backers) ? l.backers.filter((b) => typeof b === 'string').slice(0, 10).map((b) => b.slice(0, 40)) : [],
       tier: ['agree', 'expert', 'model', 'derived'].includes(l.tier) ? l.tier : 'model',
       prob: num(l.prob) != null && l.prob > 0 && l.prob < 1 ? l.prob : null,
-      probFrom: ['market', 'model'].includes(l.probFrom) ? l.probFrom : null,
+      probFrom: ['market', 'model', 'market-goals'].includes(l.probFrom) ? l.probFrom : null,
       odds: isValidOdds(l.odds) ? l.odds : null,
       oddsKind: ['bookmaker', 'quoted', 'model-fair', 'estimate'].includes(l.oddsKind) ? l.oddsKind : null,
       userOdds: isValidOdds(l.userOdds) ? l.userOdds : null,

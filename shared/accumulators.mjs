@@ -13,9 +13,13 @@
  * there is no separate accumulator settlement.
  */
 import { isResultMarket, pickOutcome, sourceKind } from './predictions.mjs'
+import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 
 export const ACCA_SIZES = [6, 8, 10, 13, 16, 20, 25, 30]
 export const MIN_LEG_PROB = 0.5
+/** Where a leg's probability came from, in words. */
+export const PROB_FROM_LABEL = { market: 'market', model: 'model', 'market-goals': 'market goal model' }
+export const probFromLabel = (from) => PROB_FROM_LABEL[from] ?? from ?? ''
 const TIER = { agree: 3, expert: 2, model: 1 }
 
 /** Market group used for the "mixture of markets" rule. */
@@ -63,12 +67,41 @@ export function estimateProb(match, market, pick) {
     const p = o && match.probs?.[o]
     return Number.isFinite(p) && p > 0 ? { prob: p, from: match.probsSource === 'market' ? 'market' : 'model' } : null
   }
+  const fromGoals = goalsProb(match.goals, market, pick)
+  if (fromGoals != null) return { prob: fromGoals, from: 'market-goals' }
   for (const t of match.tips || []) {
     if (t.source !== 'model' || t.market !== market || !Number.isFinite(t.prob)) continue
     if (sameSide(t.pick, pick)) return { prob: t.prob, from: 'model' }
     if (oppositeSide(t.pick, pick)) return { prob: Math.round((1 - t.prob) * 100) / 100, from: 'model' }
   }
   return null
+}
+
+/**
+ * Win probability of a totals or BTTS pick from the match's market goal model: the
+ * Dixon–Coles score matrix whose rates reproduce the de-margined 1X2 and Over 2.5
+ * prices (A4). Only when the totals were actually priced (a goal level assumed from 1X2
+ * alone is not market evidence), and only for half lines (a whole line can push, so it
+ * has no single win chance). Otherwise null.
+ */
+function goalsProb(goals, market, pick) {
+  if (!goals || goals.totalsAssumed !== false) return null
+  const p = String(pick).toLowerCase()
+  let spec = null
+  if (/both teams/i.test(market)) {
+    if (/\byes\b/.test(p)) spec = { market: 'btts', pick: 'yes' }
+    else if (/\bno\b/.test(p)) spec = { market: 'btts', pick: 'no' }
+  } else if (/total|over\/under/i.test(market) && !/team goals/i.test(market)) {
+    const line = Number(lineOf(p))
+    const side = /\bover\b/.test(p) ? 'over' : /\bunder\b/.test(p) ? 'under' : null
+    if (side && Number.isFinite(line) && line % 1 === 0.5) spec = { market: 'totals', pick: side, line }
+  }
+  if (!spec) return null
+  try {
+    return marketProb(scoreMatrix(goals.lambda, goals.mu, goals.rho ?? 0), spec)
+  } catch {
+    return null // malformed rates: no estimate rather than a wrong one
+  }
 }
 
 /** Every eligible leg for one match, one per distinct (market, pick). */

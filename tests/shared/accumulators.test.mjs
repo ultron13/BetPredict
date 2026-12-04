@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  ACCA_SIZES, MIN_LEG_PROB, marketGroup, isGradable, estimateProb, legCandidates, buildAccumulators,
+  ACCA_SIZES, MIN_LEG_PROB, marketGroup, probFromLabel, isGradable, estimateProb, legCandidates, buildAccumulators,
   gradeLeg, gradeAccumulator, accaRisk, oneIn,
 } from '../../shared/accumulators.mjs'
 import { summariseAccumulators, accaPrompt } from '../../scripts/lib/acca-ai.mjs'
@@ -45,6 +45,13 @@ describe('market helpers', () => {
   })
 })
 
+it('labels where a probability came from', () => {
+  expect(probFromLabel('market-goals')).toBe('market goal model')
+  expect(probFromLabel('market')).toBe('market')
+  expect(probFromLabel('other')).toBe('other')
+  expect(probFromLabel(null)).toBe('')
+})
+
 describe('estimateProb', () => {
   const m = match({
     probsSource: 'market',
@@ -65,6 +72,28 @@ describe('estimateProb', () => {
     expect(estimateProb(m, 'Both Teams To Score', 'No')).toEqual({ prob: 0.45, from: 'model' })
     expect(estimateProb(m, 'Total Goals', 'Under 3.5')).toBeNull()
     expect(estimateProb(m, 'Corners', 'Over 9.5')).toBeNull()
+  })
+  it('A4: with market goal rates, totals and BTTS come from the Dixon–Coles score matrix', () => {
+    // λ 1.6, μ 1.1, ρ −0.1: the research vector (ALG-DC-04/05): Over 2.5 0.5064, BTTS 0.5443.
+    const g = match({ probsSource: 'market', goals: { model: 'dc', lambda: 1.6, mu: 1.1, rho: -0.1, totalsAssumed: false }, tips: [tip('model', 'Total Goals', 'Over 2.5', { prob: 0.9 })] })
+    const over = estimateProb(g, 'Total Goals', 'Over 2.5')
+    expect(over.from).toBe('market-goals') // ahead of the model's own number
+    expect(over.prob).toBeCloseTo(0.5064, 4)
+    expect(estimateProb(g, 'Total Goals', 'under 2.5').prob).toBeCloseTo(0.4936, 4)
+    expect(estimateProb(g, 'Both Teams To Score', 'Yes').prob).toBeCloseTo(0.5443, 4)
+    expect(estimateProb(g, 'Both Teams To Score', 'No').prob).toBeCloseTo(0.4557, 4)
+    const o35 = estimateProb(g, 'Total Goals', 'Over 3.5') // any half line works
+    expect(o35.from).toBe('market-goals')
+    expect(o35.prob).toBeGreaterThan(0.2)
+    expect(o35.prob).toBeLessThan(over.prob)
+    expect(estimateProb(g, 'Over/Under', 'Over 2')).toBeNull() // a whole line can push: not a single win chance
+    expect(estimateProb(g, 'Corners', 'Over 9.5')).toBeNull()
+    // A goal level assumed from 1X2 alone (no totals priced) is not presented as market-derived.
+    const a = match({ probsSource: 'market', goals: { model: 'dc', lambda: 1.6, mu: 1.1, rho: 0, totalsAssumed: true }, tips: [] })
+    expect(estimateProb(a, 'Total Goals', 'Over 2.5')).toBeNull()
+    expect(estimateProb(a, 'Both Teams To Score', 'Yes')).toBeNull()
+    // Malformed goal rates are ignored, never thrown.
+    expect(estimateProb(match({ goals: { lambda: -1, mu: 1, rho: 0 }, tips: [] }), 'Total Goals', 'Over 2.5')).toBeNull()
   })
   it('handles a model "No" pick and its "Yes" complement', () => {
     const n = match({ tips: [tip('model', 'Both Teams To Score', 'No', { prob: 0.52 })] })

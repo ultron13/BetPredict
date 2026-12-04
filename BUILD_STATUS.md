@@ -1,13 +1,12 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 10) · commit see `git log -1` · tests 517/517 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 11) · commit see `git log -1` · tests 520/520 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A4 slice 3b**: `estimateProb` (builder, accumulators, assistant) reads BTTS, totals and
-  double chance from the match's score matrix (`match.goals`), labelled as matrix-derived.
+- Next: **A5** (next unticked backlog item in PROMPT.md §5).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -64,7 +63,7 @@ task per iteration, tests first.
     results. Live check: today's stored slate → 264 matches unavailable, 2 market; 662 model tips
     retired with no numbers; 8 accumulators legacy; page checked in the browser.
     Tests: the shared fixture's model now stands in for a fitted model (`modelVersion: 'test'`).
-- [ ] A4 Score-matrix module: 3 slices
+- [x] A4 Score-matrix module ✅ (iterations 8–11)
   - [x] Slice 1 ✅ (iteration 8): ALG-DC-01..12. `shared/models/score-matrix.mjs`: `poissonPmf`,
     `dcTau`, `rhoBounds`, `scoreMatrix(λ, μ, ρ, N)` (throws outside the admissible ρ range;
     reports `truncatedMass`, renormalises cells), `marketOutcome` (stake-weighted win / push /
@@ -81,7 +80,12 @@ task per iteration, tests first.
     priced both sides, de-margins it (power) into `totals`, and stores the implied Dixon–Coles
     `goals`; `buildSportMatches` orients them (reversed listing swaps λ/μ). Not run live: it
     spends quota, and no key is configured in `.env`.
-  - [ ] Slice 3b: `estimateProb` reads non-result markets from the matrix
+  - [x] Slice 3b ✅ (iteration 11): `estimateProb` reads totals (half lines) and BTTS from the
+    market goal model's score matrix (`probFrom: 'market-goals'`, shown as "market goal model"),
+    ahead of a model tip; never when the goal level was assumed from 1X2 alone, never for whole
+    lines (they can push). The builder prices a totals pick at the bookmaker Over/Under
+    consensus when the line matches. Saved slips accept the new source. Double chance keeps
+    summing the match probabilities (identical to the matrix up to the fit error).
 - [ ] A5 Same-match joint probability and honest acca risk
 ### P0 Foundation
 - [ ] B1 Persistence layer
@@ -127,6 +131,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 520/520, cov 98.7 %, build ok; e2e n/a; A4 complete
 - 2026-12-05 verify ✅ 517/517, cov 98.71 %, build ok; e2e n/a; A4 slice 3a
 - 2026-12-05 verify ✅ 514/514, cov 98.71 %, build ok; e2e n/a; IDs ticked: ALG-IG-01..03
 - 2026-12-05 verify ✅ 508/508, cov 98.77 %, build ok; e2e n/a; IDs ticked: ALG-DC-01..12
