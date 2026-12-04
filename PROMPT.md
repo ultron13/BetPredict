@@ -181,7 +181,7 @@ features on top of it.
   session cookie, login rate limit, input validation, CSRF header check; `requireUser` and
   `requireAdmin` middleware; `npm run create-admin`. UI: sign in and register, account menu.
   → `AUTH-*`, `SEC-*`
-- [ ] **B3 Age gate and RG.** A first-visit 18+ confirmation (stored), an RG page with
+- [x] **B3 Age gate and RG.** A first-visit 18+ confirmation (stored), an RG page with
   region-neutral helplines, and a footer link on every page. → `UI-RG-*`
 
 ### P1: Accumulators as a real, persisted feature

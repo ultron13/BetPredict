@@ -8,6 +8,7 @@ import { toRows, recentlySettled, ciText } from '../lib/analytics.js'
 import { fmtInt, fmtPct, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
+import { RgNotice } from '../components/rg.jsx'
 
 export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk }) {
   const k = slateKpis(matches)
@@ -100,6 +101,7 @@ export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk 
           )}
         </Panel>
       </div>
+      <RgNotice go={go} />
     </div>
   )
 }

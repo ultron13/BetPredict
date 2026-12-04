@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 14) · commit see `git log -1` · tests 583/583 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 15) · commit see `git log -1` · tests 590/590 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B3 Age gate and RG** (first-visit 18+ confirmation, RG page with helplines, footer
-  link on every page; UI-RG-*).
+- Next: **B4 Saved accumulators API** (owner-scoped CRUD `/api/accumulators`, duplicate,
+  categories; builder saves to the server when signed in and imports local items; ACC-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -113,7 +113,12 @@ task per iteration, tests first.
   hidden when the API is unreachable). The assistant client sends the CSRF header. Live check:
   account created, menu shown, signed out in the browser; test account deleted. SEC-06 waits for
   server-saved names (B4).
-- [ ] B3 Age gate and RG
+- [x] B3 Age gate and RG ✅ (iteration 15): `AgeGated` / `AgeGate` (first-visit 18+, remembered,
+  under-18 path, support page always reachable, gate re-shown when navigating on unconfirmed),
+  `/responsible-gambling` page (standalone: renders without a slate), `RgNotice` / `RgLink` on the
+  dashboard, Predictions, Accumulators (also when empty), builder, assistant; footer and sidebar
+  link on every page. Bug found in the browser and fixed: from the support page the sidebar let an
+  unconfirmed visitor into the app.
 ### P1
 - [ ] B4 Saved accumulators API · [ ] B5 Compare accumulators
 - [ ] B6 Missing assistant tools · [ ] B7 Conversation persistence
@@ -154,6 +159,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 590/590, cov 98.66 %, build ok; browser: gate → support page ✅; IDs
+  ticked: UI-RG-01, UI-RG-02
 - 2026-12-05 verify ✅ 583/583, cov 98.69 %, build ok; browser: register → account menu → sign
   out ✅; IDs ticked: AUTH-01..08, SEC-01..05
 - 2026-12-05 verify ✅ 561/561, cov 98.7 %, build ok; live Redis smoke of db.mjs ✅ (user,

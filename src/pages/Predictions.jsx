@@ -4,8 +4,9 @@ import { MatchList } from '../components/MatchRow.jsx'
 import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
 import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS } from '../lib/matches.js'
+import { RgNotice } from '../components/rg.jsx'
 
-export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap }) {
+export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go }) {
   // The input updates immediately; the (cheap but wide) list filter follows deferred.
   const deferred = useDeferredValue(filters)
   const facets = useMemo(() => filterFacets(matches), [matches])
@@ -41,6 +42,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
           Try another sport or day, or clear the search and filters.
         </EmptyState>
       )}
+      <RgNotice go={go}>Predictions are opinions and estimates, not guarantees.</RgNotice>
     </div>
   )
 }

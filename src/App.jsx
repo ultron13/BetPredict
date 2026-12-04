@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot,
+  LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
 import { useAppData } from './hooks/useAppData.js'
@@ -20,6 +20,9 @@ import Health from './pages/Health.jsx'
 import Accumulators from './pages/Accumulators.jsx'
 import Builder from './pages/Builder.jsx'
 import Tracker from './pages/Tracker.jsx'
+import ResponsibleGambling from './pages/ResponsibleGambling.jsx'
+import { RgLink, RG_PATH } from './components/rg.jsx'
+import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
 import { useTheme } from './hooks/useTheme.js'
 import { assistantStatus } from './lib/assistant.js'
@@ -41,6 +44,7 @@ export const ROUTES = [
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
   { path: '/health', label: 'System health', Icon: Activity, Page: Health, description: "API, storage and ingestion status" },
+  { path: RG_PATH, label: 'Responsible gambling', Icon: LifeBuoy, Page: ResponsibleGambling, description: 'Staying in control, warning signs and free support', standalone: true },
 ]
 
 // Query params that survive moving between sections.
@@ -75,7 +79,7 @@ function Sidebar({ path, go, open, onClose, features }) {
           ))}
         </ul>
       </nav>
-      <p className="sidebar-foot">18+ · Predictions are opinions, not guarantees. <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a></p>
+      <p className="sidebar-foot">18+ · Predictions are opinions, not guarantees. <RgLink go={(p) => { go(p); onClose() }}>Get support</RgLink></p>
     </aside>
   )
 }
@@ -102,6 +106,7 @@ export default function App() {
   const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const slipApi = useSlipState()
   const authApi = useAuthState()
+  const age = useContext(AgeContext)
   const { theme, toggle: toggleTheme } = useTheme()
 
   const slate = data.slate.data
@@ -141,9 +146,15 @@ export default function App() {
   ], [features, path, theme, toggleTheme, data.refresh, go])
   const openTeam = useCallback((team) => go('/predictions', { q: team }), [go])
 
+  // Arrived on the support page without confirming age, then navigated on: gate again.
+  if (age && !age.confirmed && !route?.standalone) return <AgeGate onConfirm={age.confirm} />
+
   let body
   if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
+  } else if (route.standalone) {
+    // Pages that need no slate (support information) render even while data loads or fails.
+    body = <Page go={go} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
   } else if (!slate) {
@@ -231,8 +242,8 @@ export default function App() {
           <footer className="footer">
             <p>
               Gambling involves financial risk. Predictions are aggregated opinions, not guarantees, and past accuracy does not predict future
-              results. Bookmaker probabilities are market prices, not expert views; model picks come from a transparent algorithm. 18+. Help at{' '}
-              <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+              results. Bookmaker probabilities are market prices, not expert views; model picks come from a transparent algorithm. 18+.{' '}
+              <RgLink go={go}>Responsible gambling and free support</RgLink>.
             </p>
           </footer>
         </div>

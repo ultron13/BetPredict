@@ -10,6 +10,7 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { slipSummary, legOdds } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fmtOdds, fmtProb } from '../lib/format.js'
+import { RgLink } from './rg.jsx'
 
 /** Setter MatchRow calls when a match is expanded, so the assistant knows the focus. */
 export const AssistantFocusContext = createContext(null)
@@ -121,7 +122,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
 
       <p className="assistant-disclaimer">
         AI answers drawn from BetPredict's data{model ? ` (${model})` : ''}. It can be wrong, cannot guarantee any result and does not give betting
-        instructions. 18+.
+        instructions. 18+. <RgLink>Responsible gambling</RgLink>.
       </p>
 
       {focus && (

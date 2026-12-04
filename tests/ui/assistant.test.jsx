@@ -193,6 +193,8 @@ describe('AssistantPanel', () => {
   it('shows the disclaimer, focus and suggestions, and closes on Escape', async () => {
     const { onClose, onClearFocus } = renderPanel({ focus })
     expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent('(test-model)')
+    expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent('18+') // UI-RG-02
+    expect(screen.getByRole('link', { name: 'Responsible gambling' })).toHaveAttribute('href', '/responsible-gambling')
     expect(input()).toHaveFocus()
     expect(screen.getByText('Arsenal v Chelsea')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Summarise the predictions for Arsenal v Chelsea' })).toBeInTheDocument()

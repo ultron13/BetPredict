@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
+import { RgNotice } from '../components/rg.jsx'
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
@@ -204,9 +205,12 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
 
   if (!accas.length) {
     return (
-      <EmptyState title="No accumulators for this date">
-        Accumulators are built by the daily update from that day's expert and model predictions. Slates from before this feature have none.
-      </EmptyState>
+      <div className="page">
+        <EmptyState title="No accumulators for this date">
+          Accumulators are built by the daily update from that day's expert and model predictions. Slates from before this feature have none.
+        </EmptyState>
+        <RgNotice go={go} />
+      </div>
     )
   }
 

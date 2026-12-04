@@ -505,6 +505,18 @@ off reconnects.
 
 In dev, Vite proxies `/api` → `:3001`, so the same relative paths work in dev and prod.
 
+### Age gate and responsible gambling
+
+- On a first visit an **18+ gate** blocks the app until the visitor confirms they are 18 or older
+  (remembered in this browser, `bp.age18`); "I am under 18" keeps it blocked and points to help.
+- **Responsible gambling** (`/responsible-gambling`, in the sidebar and linked from the footer of
+  every page, the sidebar and the gate) explains what BetPredict is and is not, how to stay in
+  control, warning signs, and free support: Gambling Therapy and Gamblers Anonymous (anywhere),
+  plus South Africa, the UK, the US and Australia. It is reachable without confirming age;
+  navigating on from it shows the gate again.
+- An 18+ notice with a link to that page appears on the dashboard, Predictions, Accumulators, the
+  builder and the assistant.
+
 ### Accounts and security
 
 Browsing, the builder and the assistant work without an account. Accounts (`server/auth.mjs`):

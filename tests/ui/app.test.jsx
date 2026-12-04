@@ -353,9 +353,9 @@ describe('App — live API', () => {
     await userEvent.click(menuBtn)
     const close = screen.getByRole('button', { name: 'Close menu' })
     expect(close).toHaveFocus() // first control in the drawer
-    await userEvent.tab({ shift: true }) // wraps to the last control: the BeGambleAware link
+    await userEvent.tab({ shift: true }) // wraps to the last control: the support link
     expect(nav().contains(document.activeElement)).toBe(true)
-    expect(document.activeElement).toHaveTextContent('BeGambleAware.org')
+    expect(document.activeElement).toHaveTextContent('Get support')
     await userEvent.tab()
     expect(close).toHaveFocus()
     await userEvent.keyboard('{Escape}')
@@ -415,3 +415,30 @@ describe('App — degraded modes', () => {
     expect(await screen.findByText('Hit rate, 31 days')).toBeInTheDocument()
   })
 })
+
+describe('responsible gambling (B3)', () => {
+  it('UI-RG-02 the RG notice is on the dashboard, Predictions, Accumulators and the Builder; the footer links to support', async () => {
+    mockServer()
+    for (const path of ['/', '/predictions', '/accumulators', '/builder']) {
+      const { unmount } = renderAt(path)
+      const main = await screen.findByRole('main')
+      await waitFor(() => expect(main).toHaveTextContent(/18\+/))
+      expect(within(main).getAllByRole('link', { name: /Responsible gambling|BeGambleAware|support/i }).length).toBeGreaterThan(0)
+      const foot = screen.getByRole('contentinfo')
+      expect(within(foot).getByRole('link', { name: 'Responsible gambling and free support' })).toHaveAttribute('href', '/responsible-gambling')
+      unmount()
+    }
+  })
+  it('the support page opens from the footer, needs no slate, and lists help', async () => {
+    mockServer('down')
+    renderAt('/predictions')
+    await screen.findByRole('heading', { level: 1, name: 'Predictions' })
+    await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Responsible gambling and free support' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Responsible gambling' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/responsible-gambling')
+    expect(screen.getByRole('link', { name: 'Gambling Therapy' })).toHaveAttribute('href', 'https://www.gamblingtherapy.org')
+    expect(screen.getByText(/0800 006 008/)).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading predictions' })).toBeNull() // shown even with no data
+  })
+})
+
