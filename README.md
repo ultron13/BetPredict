@@ -341,6 +341,8 @@ Code layout:
 - `shared/models/score-matrix.mjs` — Dixon–Coles score matrix and the settlement of every football
   market on it (1X2, double chance, DNB, Asian handicap and totals on whole / half / quarter lines,
   team totals, BTTS, correct score) as win / push / lose with fair odds.
+- `shared/models/implied-goals.mjs` — the Dixon–Coles goal rates (λ, μ, ρ) implied by margin-free
+  1X2 and Over 2.5 probabilities (Levenberg–Marquardt; ρ = 0 and `totalsAssumed` without totals).
 - `shared/metrics.mjs` — proper scoring rules (log loss, RPS, Brier, skill score), binomial intervals
   (Wilson, Jeffreys, Clopper–Pearson), exact binomial test, shrinkage, Benjamini–Hochberg and
   Diebold–Mariano (HLN-corrected).

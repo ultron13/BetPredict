@@ -1,13 +1,14 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 8) · commit see `git log -1` · tests 508/508 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 9) · commit see `git log -1` · tests 514/514 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A4 slice 2**: `shared/models/implied-goals.mjs` — solve λ, μ, ρ from de-margined 1X2
-  and O/U 2.5 market probabilities (ALG-IG-01..03).
+- Next: **A4 slice 3**: request the `totals` market from The Odds API, keep the de-margined O/U 2.5
+  probability, attach implied goals to priced football matches, and let `estimateProb` read
+  non-result markets (BTTS, totals, double chance) from the matrix.
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -70,7 +71,11 @@ task per iteration, tests first.
     reports `truncatedMass`, renormalises cells), `marketOutcome` (stake-weighted win / push /
     lose and fair odds for 1X2, double chance, DNB, Asian handicap, totals, team totals on whole,
     half and quarter lines, BTTS, correct score), `marketProb` (win ÷ settled), `topScores`.
-  - [ ] Slice 2: implied goals from market probabilities (ALG-IG-*)
+  - [x] Slice 2 ✅ (iteration 9): ALG-IG-01..03. `shared/models/implied-goals.mjs` `impliedGoals`:
+    Levenberg–Marquardt (log λ, log μ, ρ projected into its admissible range; central-difference
+    Jacobian). Research targets → λ 1.7202, μ 0.9803, ρ −0.0894, SSE 3e-11 in 4 iterations
+    (research grid: 1.72 / 0.98 / −0.09); Poisson λ 1.699, μ 0.977, SSE 5.53e-4. Without totals
+    ρ = 0 and `totalsAssumed: true`. Recovers known (λ, μ, ρ) to 4 dp.
   - [ ] Slice 3: request the `totals` market in `getOdds`; `estimateProb` reads non-result markets
     from the matrix
 - [ ] A5 Same-match joint probability and honest acca risk
@@ -118,6 +123,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 514/514, cov 98.71 %, build ok; e2e n/a; IDs ticked: ALG-IG-01..03
 - 2026-12-05 verify ✅ 508/508, cov 98.77 %, build ok; e2e n/a; IDs ticked: ALG-DC-01..12
 - 2026-12-05 verify ✅ 488/488, cov 98.75 %, build ok; e2e n/a; A3 complete
 - 2026-12-05 verify ✅ 479/479, cov 98.74 %, build ok; e2e n/a; IDs ticked: ALG-INT-01..03

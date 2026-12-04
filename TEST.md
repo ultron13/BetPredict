@@ -269,9 +269,9 @@ reproduce every number below.
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] ALG-IG-01 ★ | Targets 1X2 0.53744 / 0.25842 / 0.20415 and p(Over 2.5) 0.5065, DC fit | λ = 1.72 ± 0.02; μ = 0.98 ± 0.02; ρ = −0.09 ± 0.02; SSE < 1e-6 |
-| [ ] ALG-IG-02 | Same targets, independent Poisson | λ = 1.700 ± 0.02; μ = 0.975 ± 0.02; SSE ≈ 5.5e-4 (worse than DC) |
-| [ ] ALG-IG-03 | Only 1X2 known (no totals) | still solves; flags `totalsAssumed: true` |
+| [x] ALG-IG-01 ★ | Targets 1X2 0.53744 / 0.25842 / 0.20415 and p(Over 2.5) 0.5065, DC fit | λ = 1.72 ± 0.02; μ = 0.98 ± 0.02; ρ = −0.09 ± 0.02; SSE < 1e-6 |
+| [x] ALG-IG-02 | Same targets, independent Poisson | λ = 1.700 ± 0.02; μ = 0.975 ± 0.02; SSE ≈ 5.5e-4 (worse than DC) |
+| [x] ALG-IG-03 | Only 1X2 known (no totals) | still solves; flags `totalsAssumed: true` |
 
 **Accumulators (A5 and A12, `tests/shared/acca-math.test.mjs`, `tests/shared/slip.test.mjs`).**
 
