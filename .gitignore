@@ -11,3 +11,7 @@ public/data/history/
 public/data/dates.json
 public/data/stats.json
 public/data/results-override.json
+
+# test & tooling output
+coverage
+.playwright-mcp

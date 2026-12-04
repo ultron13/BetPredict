@@ -1,0 +1,97 @@
+import { memo, useId, useState } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
+import {
+  SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
+} from './predictions.jsx'
+import { sportMeta, linkLabel } from '../lib/catalog.js'
+
+/**
+ * One match in the ledger: kick-off/status, teams, probability strip, top pick,
+ * agreement and sources. Expands in place into the full prediction breakdown.
+ */
+function MatchRowImpl({ match: m, showSport = false, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen)
+  const panelId = useId()
+  const { Icon } = sportMeta(m.sportKey)
+  const h = m.headline
+  const settled = ['won', 'lost', 'void'].includes(m.status)
+
+  return (
+    <article className={`match ${open ? 'is-open' : ''} match--${m.status}`} aria-label={`${m.home} vs ${m.away}`}>
+      <div className="match-main">
+        <div className="match-when">
+          <span className="num match-time">{m.kickoff}</span>
+          <ResultBadge status={m.status} score={settled ? m.result.score : undefined} />
+        </div>
+
+        <div className="match-teams">
+          <span className="match-sport">
+            <Icon {...ICON} size={13} />
+            {showSport ? m.sportName : (m.league || m.sportName)}
+          </span>
+          <span className="team team--home">{m.home}</span>
+          <span className="team team--away">{m.away}</span>
+        </div>
+
+        <div className="match-prob">
+          <ProbabilityBar probs={m.probs} source={m.probsSource} draws={m.draws} home={m.home} away={m.away} />
+        </div>
+
+        <div className="match-pick">
+          {h ? (
+            <>
+              <span className="pick-market">{h.market}{settled && ' · graded'}</span>
+              <span className="pick-value">{h.pick}</span>
+              <span className="pick-meta">
+                <SourceBadge id={h.source} />
+                <OddsDisplay odds={h.odds} kind={h.oddsKind} />
+              </span>
+            </>
+          ) : (
+            <span className="muted">No prediction</span>
+          )}
+        </div>
+
+        <div className="match-signals">
+          <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
+          <span className="src-list" aria-label={`${m.sources.length} sources`}>
+            {m.sources.map((s) => <SourceBadge key={s} id={s} />)}
+          </span>
+        </div>
+
+        <div className="match-actions">
+          <ExternalAnchor href={m.link} label={`Open on ${linkLabel(m.link)}`} />
+          <IconButton
+            icon={open ? ChevronUp : ChevronDown}
+            label={open ? 'Hide predictions' : `Show all ${m.tips.length} predictions`}
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((v) => !v)}
+          />
+        </div>
+      </div>
+      {open && (
+        <div id={panelId} className="match-detail">
+          <PredictionBreakdown match={m} />
+        </div>
+      )}
+    </article>
+  )
+}
+
+export const MatchRow = memo(MatchRowImpl)
+
+/** The ledger list. Rows are memoised; filtering only re-renders changed rows. */
+export function MatchList({ matches, showSport }) {
+  return (
+    <div className="ledger" role="list">
+      <div className="ledger-head" aria-hidden="true">
+        <span>Kick-off</span><span>Match</span><span>Win probability</span><span>Top pick</span><span>Agreement · sources</span><span />
+      </div>
+      {matches.map((m) => (
+        <div role="listitem" key={`${m.sportKey}:${m.id}`}><MatchRow match={m} showSport={showSport} /></div>
+      ))}
+    </div>
+  )
+}

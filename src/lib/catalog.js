@@ -1,0 +1,78 @@
+// Static, code-derived descriptions of sports and providers. Status and counts are
+// never stored here — they come from each slate's ingest report and its tips.
+import {
+  Goal, Basketball, TennisBall, IceHockey, Baseball, FootballHelmet, CircleDot, Hand, Volleyball,
+} from 'lucide-react'
+
+export const SPORT_META = {
+  football: { name: 'Football', Icon: Goal, draws: true },
+  basketball: { name: 'Basketball', Icon: Basketball, draws: false },
+  tennis: { name: 'Tennis', Icon: TennisBall, draws: false },
+  'ice-hockey': { name: 'Ice Hockey', Icon: IceHockey, draws: true },
+  baseball: { name: 'Baseball', Icon: Baseball, draws: false },
+  'american-football': { name: 'American Football', Icon: FootballHelmet, draws: false },
+  cricket: { name: 'Cricket', Icon: CircleDot, draws: false },
+  handball: { name: 'Handball', Icon: Hand, draws: true },
+  volleyball: { name: 'Volleyball', Icon: Volleyball, draws: false },
+}
+export const SPORT_ORDER = Object.keys(SPORT_META)
+export const sportMeta = (key) => SPORT_META[key] ?? { name: key, Icon: CircleDot, draws: false }
+
+export const KIND_LABEL = {
+  expert: 'Expert',
+  market: 'Bookmaker market',
+  model: 'BetPredict Model',
+  fixtures: 'Fixtures',
+}
+
+/**
+ * Provider registry. `reportKey` is the id under slate.ingest.providers;
+ * `tipSources` are the tip `source` ids the provider contributes.
+ */
+export const PROVIDERS = [
+  {
+    id: 'bettingexpert', name: 'bettingexpert', url: 'https://www.bettingexpert.com', kind: 'fixtures',
+    method: 'Scraped (HTML)', sports: 'All nine sports', supplies: 'Fixtures, kick-off times, match links',
+    reportKey: 'bettingexpert', tipSources: [],
+  },
+  {
+    id: 'sm', name: 'SportsMole', url: 'https://www.sportsmole.co.uk', kind: 'expert',
+    method: 'Scraped (HTML)', sports: 'Football', supplies: 'Scoreline verdicts → result, score, goals, BTTS',
+    reportKey: 'sm', tipSources: ['sm'],
+  },
+  {
+    id: 'sk', name: 'Sportskeeda', url: 'https://www.sportskeeda.com', kind: 'expert',
+    method: 'Scraped (HTML)', sports: 'Football, Basketball, Cricket', supplies: 'Scorelines, stated tips, quoted moneylines',
+    reportKey: 'sk', tipSources: ['sk'],
+  },
+  {
+    id: 'oddsapi', name: 'The Odds API', url: 'https://the-odds-api.com', kind: 'market',
+    method: 'REST API (key)', sports: 'Basketball, Cricket', supplies: 'Bookmaker consensus odds, final scores',
+    reportKey: 'oddsapi', tipSources: ['oddsapi'],
+  },
+  {
+    id: 'curated', name: 'FootballWhispers · DailySports · JohnnyBet', url: 'https://footballwhispers.com', kind: 'expert',
+    method: 'Curated (static)', sports: 'Football', supplies: 'Hand-collected expert tips for one date',
+    reportKey: 'curated', tipSources: ['fw', 'ds', 'jb'],
+  },
+  {
+    id: 'model', name: 'BetPredict Model', url: '', kind: 'model',
+    method: 'Generated in pipeline', sports: 'All nine sports', supplies: 'Algorithmic pick + fair odds for every match',
+    reportKey: 'model', tipSources: ['model'],
+  },
+]
+
+/** Friendly label for an external match link based on its host. */
+export function linkLabel(url = '') {
+  if (url.includes('bettingexpert')) return 'bettingexpert'
+  if (url.includes('sportsmole')) return 'SportsMole'
+  if (url.includes('sportskeeda')) return 'Sportskeeda'
+  if (url.includes('the-odds-api')) return 'The Odds API'
+  return 'Source'
+}
+
+export const ODDS_KIND_LABEL = {
+  bookmaker: 'Bookmaker average',
+  quoted: 'Quoted by source',
+  'model-fair': 'Model fair price',
+}

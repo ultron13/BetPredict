@@ -1,0 +1,250 @@
+// Prediction presentation components. Pure: everything is computed upstream in
+// shared/predictions.mjs and src/lib/matches.js.
+import { createContext, useContext } from 'react'
+import {
+  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale,
+} from 'lucide-react'
+import { ICON, ExternalAnchor } from './ui.jsx'
+import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
+import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
+import { OUTCOME_LABEL, sourceKind } from '../../shared/predictions.mjs'
+
+/** Slate-wide context: source registry, track records, retrieval time. */
+export const SlateContext = createContext({ sources: {}, trackRecord: {}, generatedAt: null })
+export const useSlateContext = () => useContext(SlateContext)
+
+const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
+
+export function SourceBadge({ id, withName = false }) {
+  const { sources } = useSlateContext()
+  const s = sources[id] || { short: id?.slice(0, 2).toUpperCase() || '?', name: id, color: '#8a94a6' }
+  const kind = sourceKind(id)
+  return (
+    <span className={`src-badge src-badge--${kind}`} title={`${s.name} — ${KIND_LABEL[kind]}`}>
+      <span className="src-swatch" style={{ background: s.color }} aria-hidden="true" />
+      <span className="src-short">{withName ? s.name : s.short}</span>
+      {!withName && <span className="sr-only">{s.name}</span>}
+    </span>
+  )
+}
+
+export function KindTag({ kind }) {
+  const Icon = KIND_ICON[kind] || User
+  return (
+    <span className={`kind-tag kind-tag--${kind}`}>
+      <Icon {...ICON} size={13} />
+      {KIND_LABEL[kind] || kind}
+    </span>
+  )
+}
+
+const STATUS_META = {
+  won: { Icon: CircleCheck, label: 'Won' },
+  lost: { Icon: CircleX, label: 'Lost' },
+  void: { Icon: CircleMinus, label: 'Void' },
+  upcoming: { Icon: Clock, label: 'Upcoming' },
+  awaiting: { Icon: Hourglass, label: 'Awaiting result' },
+  scheduled: { Icon: CalendarClock, label: 'Time TBC' },
+}
+
+export function ResultBadge({ status, score, compact = false }) {
+  const meta = STATUS_META[status] || STATUS_META.awaiting
+  return (
+    <span className={`result-badge result-badge--${status}`}>
+      <meta.Icon {...ICON} size={14} />
+      <span className={compact ? 'sr-only' : undefined}>{meta.label}</span>
+      {score && <span className="num result-score">{score}</span>}
+    </span>
+  )
+}
+
+/** Per-tip grade from the settlement ledger. */
+export function GradeBadge({ grade }) {
+  if (!grade) return <span className="muted">—</span>
+  return <ResultBadge status={grade} />
+}
+
+export function ProbabilityBar({ probs, source, draws, home, away, compact = false }) {
+  if (!probs) return <span className="muted prob-none">No probability</span>
+  const showDraw = draws && probs.draw > 0
+  const segs = [
+    ['home', probs.home, home],
+    ...(showDraw ? [['draw', probs.draw, 'Draw']] : []),
+    ['away', probs.away, away],
+  ]
+  const label = source === 'market' ? 'Market-implied' : 'Model estimate'
+  const desc = segs.map(([, p, n]) => `${n} ${fmtProb(p)}`).join(', ')
+  return (
+    <div className={`probbar ${compact ? 'probbar--compact' : ''}`}>
+      <div className="probbar-track" role="img" aria-label={`${label}: ${desc}`}>
+        {segs.map(([k, p]) => (
+          <span key={k} className={`probbar-seg probbar-seg--${k}`} style={{ flexGrow: Math.max(p, 0.001) }} />
+        ))}
+      </div>
+      <div className="probbar-legend" aria-hidden="true">
+        {segs.map(([k, p]) => (
+          <span key={k} className={`probbar-val probbar-val--${k}`}>{fmtProb(p)}</span>
+        ))}
+      </div>
+      {!compact && <span className={`prob-source prob-source--${source}`}>{label}</span>}
+    </div>
+  )
+}
+
+export function OddsDisplay({ odds, kind }) {
+  if (!Number.isFinite(odds)) return <span className="odds odds--none" title="No odds published by this source">—</span>
+  return (
+    <span className={`odds odds--${kind}`} title={ODDS_KIND_LABEL[kind] || 'Odds'}>
+      <span className="num">{fmtOdds(odds)}</span>
+      {kind === 'model-fair' && <span className="odds-kind">fair</span>}
+    </span>
+  )
+}
+
+const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
+
+/** Compact agreement indicator. Never counts the model or market as an expert vote. */
+export function ConsensusIndicator({ consensus: c, home, away }) {
+  let body
+  if (c.status === 'none') {
+    body = <span className="cons cons--none">No external verdict</span>
+  } else if (c.status === 'split') {
+    body = (
+      <span className="cons cons--split">
+        <Split {...ICON} size={14} /> Experts split {c.counts.home}–{c.counts.draw ? `${c.counts.draw}–` : ''}{c.counts.away}
+      </span>
+    )
+  } else {
+    const max = c.counts[c.outcome]
+    body = (
+      <span className={`cons cons--${c.status}`}>
+        <Users {...ICON} size={14} />
+        <span className="num">{max}/{c.n}</span> {outcomeName(c.outcome, home, away)}
+      </span>
+    )
+  }
+  return (
+    <span className="cons-wrap">
+      {body}
+      {c.marketDisagrees && <span className="cons-flag" title="Bookmaker favourite differs from the expert consensus"><Landmark {...ICON} size={13} />Market differs</span>}
+      {c.modelDisagrees && <span className="cons-flag" title="BetPredict Model backs a different outcome"><Bot {...ICON} size={13} />Model differs</span>}
+    </span>
+  )
+}
+
+/** Side-by-side comparison of expert votes, the market and the model. */
+export function SignalComparison({ match }) {
+  const { consensus: c, home, away, probs, probsSource } = match
+  const pct = (k) => (c.n ? Math.round((c.counts[k] / c.n) * 100) : 0)
+  const outcomes = match.draws ? ['home', 'draw', 'away'] : ['home', 'away']
+  return (
+    <div className="signals">
+      <div className="signal">
+        <h4 className="signal-title"><Users {...ICON} size={14} /> Expert consensus</h4>
+        {c.n ? (
+          <table className="mini-table">
+            <tbody>
+              {outcomes.map((k) => (
+                <tr key={k} className={c.outcome === k ? 'is-lead' : ''}>
+                  <th scope="row">{outcomeName(k, home, away)}</th>
+                  <td className="num">{c.counts[k]} of {c.n}</td>
+                  <td className="num">{pct(k)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted">No expert gave a match-result verdict.</p>
+        )}
+        {c.conflicted.length > 0 && <p className="note">A source published conflicting result tips; its first tip is counted.</p>}
+      </div>
+      <div className="signal">
+        <h4 className="signal-title"><Landmark {...ICON} size={14} /> Bookmaker market</h4>
+        {probsSource === 'market' ? (
+          <>
+            <p>Favourite: <strong>{outcomeName(c.market, home, away)}</strong></p>
+            <ProbabilityBar probs={probs} source="market" draws={match.draws} home={home} away={away} compact />
+            <p className="note">Implied by prices, margin removed. Not an expert opinion.</p>
+          </>
+        ) : (
+          <p className="muted">No bookmaker prices for this match.</p>
+        )}
+      </div>
+      <div className="signal">
+        <h4 className="signal-title"><Bot {...ICON} size={14} /> BetPredict Model</h4>
+        {c.model ? (
+          <>
+            <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>
+            {probsSource === 'model' && <ProbabilityBar probs={probs} source="model" draws={match.draws} home={home} away={away} compact />}
+          </>
+        ) : (
+          <p className="muted">No model result pick.</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function tipLink(tip, match, sources) {
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return null } }
+  const src = sources[tip.source]
+  if (src?.url && match.link && host(match.link) === host(src.url)) return { href: match.link, label: `Open this match on ${src.name}` }
+  if (src?.url) return { href: src.url, label: `Open ${src.name}` }
+  return null
+}
+
+/** Every prediction for a match, grouped by provenance. */
+export function PredictionBreakdown({ match }) {
+  const { sources, trackRecord, generatedAt } = useSlateContext()
+  const grades = match.result?.tipResults
+  const order = { expert: 0, market: 1, model: 2 }
+  const rows = match.tips
+    .map((t, i) => ({ t, i, kind: sourceKind(t.source) }))
+    .sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || a.i - b.i)
+  return (
+    <div className="breakdown">
+      <SignalComparison match={match} />
+      <div className="table-scroll">
+        <table className="data-table breakdown-table">
+          <caption className="sr-only">All predictions for {match.home} vs {match.away}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Provider</th>
+              <th scope="col">Type</th>
+              <th scope="col">Market</th>
+              <th scope="col">Pick</th>
+              <th scope="col" className="ta-r">Odds</th>
+              <th scope="col" className="ta-r">Confidence</th>
+              <th scope="col">Track record</th>
+              <th scope="col">Result</th>
+              <th scope="col"><span className="sr-only">Source link</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ t, i, kind }) => {
+              const tr = trackRecord[t.source]
+              const link = tipLink(t, match, sources)
+              return (
+                <tr key={i}>
+                  <td><SourceBadge id={t.source} withName /></td>
+                  <td><KindTag kind={kind} /></td>
+                  <td>{t.market}</td>
+                  <td className="strong">{t.pick}{t.note && <span className="tip-note">{t.note}</span>}</td>
+                  <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
+                  <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
+                  <td className="num">{tr?.settled ? `${tr.accuracy}% (n = ${tr.settled})` : <span className="muted">No sample</span>}</td>
+                  <td><GradeBadge grade={grades?.[i]} /></td>
+                  <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="breakdown-foot">
+        <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).
+        Odds marked “fair” are the model’s own price, not a bookmaker’s. Track record is the provider’s settled hit rate over the retained window.
+      </p>
+    </div>
+  )
+}

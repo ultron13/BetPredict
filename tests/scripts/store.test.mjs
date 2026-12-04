@@ -1,0 +1,101 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+// In-memory stand-in for the node-redis client: just the commands the store uses.
+const state = vi.hoisted(() => ({ kv: new Map(), zset: new Map(), created: 0, failConnect: false, opts: null }))
+
+vi.mock('redis', () => ({
+  createClient: (opts) => {
+    state.created++
+    state.opts = opts
+    const c = {
+      isOpen: false,
+      on: vi.fn(),
+      async connect() {
+        await new Promise((r) => setTimeout(r, 5))
+        if (state.failConnect) throw new Error('ECONNREFUSED')
+        c.isOpen = true
+      },
+      async quit() { c.isOpen = false },
+      async ping() { return 'PONG' },
+      async set(k, v, o) { state.kv.set(k, { v, ex: o?.EX }) },
+      async get(k) { return state.kv.get(k)?.v ?? null },
+      async mGet(keys) { return keys.map((k) => state.kv.get(k)?.v ?? null) },
+      async zAdd(k, items) { const z = state.zset.get(k) || new Map(); for (const i of items) z.set(i.value, i.score); state.zset.set(k, z) },
+      async zRange(k, _a, _b, o) {
+        const entries = [...(state.zset.get(k) || new Map())].sort((x, y) => x[1] - y[1]).map(([v]) => v)
+        return o?.REV ? entries.reverse() : entries
+      },
+      async zRemRangeByScore(k, min, max) { const z = state.zset.get(k); if (z) for (const [v, s] of z) if (s >= min && s <= max) z.delete(v) },
+    }
+    return c
+  },
+}))
+
+const store = await import('../../scripts/lib/store.mjs')
+
+beforeEach(async () => {
+  await store.close()
+  state.kv.clear()
+  state.zset.clear()
+  state.created = 0
+  state.failConnect = false
+})
+
+describe('store', () => {
+  it('shares one in-flight connection between concurrent callers', async () => {
+    const [a, b] = await Promise.all([store.getClient(), store.getClient()])
+    expect(a).toBe(b)
+    expect(state.created).toBe(1)
+    expect(await store.getClient()).toBe(a)
+    expect(state.opts.disableOfflineQueue).toBe(true)
+  })
+
+  it('backs off reconnects and eventually gives up', () => {
+    return store.getClient().then(() => {
+      const strat = state.opts.socket.reconnectStrategy
+      expect(strat(1)).toBe(200)
+      expect(strat(100)).toBeInstanceOf(Error)
+      expect(strat(20)).toBe(3000)
+    })
+  })
+
+  it('surfaces connection failures and retries on the next call', async () => {
+    state.failConnect = true
+    await expect(store.getClient()).rejects.toThrow('ECONNREFUSED')
+    state.failConnect = false
+    await expect(store.getClient()).resolves.toBeTruthy()
+    expect(state.created).toBe(2)
+  })
+
+  it('saves slates with the 31-day TTL and indexes them by day', async () => {
+    const today = new Date().toISOString().slice(0, 10)
+    await store.saveSlate(today, { slateDate: today })
+    expect(state.kv.get(`slate:${today}`).ex).toBe(31 * 86400)
+    expect(await store.getSlate(today)).toEqual({ slateDate: today })
+    expect(await store.getSlate('2000-01-01')).toBeNull()
+    expect(await store.listDates()).toEqual([today])
+  })
+
+  it('lists newest first, limits and prunes outside the retention window', async () => {
+    const c = await store.getClient()
+    await c.zAdd(store.INDEX, ['2026-10-01', '2026-11-20', '2026-12-01'].map((d) => ({ value: d, score: store.epochDay(d) })))
+    expect(await store.listDates()).toEqual(['2026-12-01', '2026-11-20', '2026-10-01'])
+    expect(await store.listDates(1)).toEqual(['2026-12-01'])
+    await store.pruneOld('2026-12-01')
+    expect(await store.listDates()).toEqual(['2026-12-01', '2026-11-20'])
+  })
+
+  it('fetches several slates in one call, skipping expired ones', async () => {
+    await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }))
+    expect(await store.getSlates(['2026-12-01', '2026-11-01'])).toEqual([{ d: 1 }])
+    expect(await store.getSlates([])).toEqual([])
+  })
+
+  it('pings and closes cleanly', async () => {
+    expect(await store.ping()).toBe(true)
+    await store.close()
+    await store.close()
+    expect(store.RETAIN_DAYS).toBe(31)
+    expect(store.TTL_SECONDS).toBe(2678400)
+  })
+})

@@ -7,6 +7,13 @@
 const BASE = 'https://api.the-odds-api.com/v4'
 export const apiKey = () => process.env.THE_ODDS_API_KEY || null
 
+// Failures are recorded (not thrown) so ingestion continues; the fetcher reads them
+// into the slate's integration report. The API key is never logged or recorded.
+let errors = []
+export const takeErrors = () => { const e = errors; errors = []; return e }
+let lastRemaining = null
+export const requestsRemaining = () => lastRemaining
+
 async function call(path, params = {}) {
   const key = apiKey()
   if (!key) return null
@@ -16,11 +23,15 @@ async function call(path, params = {}) {
   try {
     const res = await fetch(`${BASE}${path}?${qs}`, { signal: ctrl.signal })
     const remaining = res.headers.get('x-requests-remaining')
-    if (remaining != null) console.log(`[odds-api] ${path} — ${remaining} requests left`)
-    if (!res.ok) throw new Error(`HTTP ${res.status} ${await res.text()}`)
+    if (remaining != null) {
+      lastRemaining = Number(remaining)
+      console.log(`[odds-api] ${path} — ${remaining} requests left`)
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 120)}`)
     return await res.json()
   } catch (e) {
     console.warn(`[odds-api] ${path} failed: ${e.message}`)
+    errors.push(`${path}: ${e.message}`)
     return null
   } finally {
     clearTimeout(t)
@@ -85,12 +96,18 @@ export function eventToEntry(event) {
 
   const fav = names.filter((n) => n !== drawName).sort((a, b) => avg[a] - avg[b])[0]
   const market = drawName ? 'Match Result' : 'Moneyline'
-  const tips = [
-    { source: 'oddsapi', market, pick: `${fav} to win`, odds: round2(avg[fav]), confidence: 4 },
-  ]
-  if (drawName && probs.draw > Math.max(probs.home, probs.away)) {
-    tips[0] = { source: 'oddsapi', market, pick: 'Draw', odds: round2(avg[drawName]), confidence: 3 }
-  }
+  // Market favourite at the consensus price. Confidence is not invented: the implied
+  // probability (probs, probsSource 'market') is the market's own measure.
+  const drawFav = drawName && probs.draw > Math.max(probs.home, probs.away)
+  const tips = [{
+    source: 'oddsapi',
+    market,
+    pick: drawFav ? 'Draw' : `${fav} to win`,
+    odds: round2(avg[drawFav ? drawName : fav]),
+    oddsKind: 'bookmaker',
+    confidence: null,
+    bookmakers: (event.bookmakers || []).length,
+  }]
 
   return {
     home,
@@ -99,5 +116,6 @@ export function eventToEntry(event) {
     kickoff: event.commence_time ? hhmm(event.commence_time) : 'TBD',
     tips,
     probs,
+    probsSource: 'market',
   }
 }

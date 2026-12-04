@@ -1,0 +1,347 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import App from '../../src/App.jsx'
+import { computeStats, summariseSlate } from '../../scripts/lib/stats.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+// ---------- data ----------
+const settledWon = match({
+  id: 'won', home: 'Bolton', away: 'Wigan', kickoff: '12:00',
+  tips: [tip('sm', 'Match Result', 'Bolton to win'), tip('model', 'Match Result', 'Wigan to win', { odds: 2.1, oddsKind: 'model-fair', confidence: 3 })],
+  result: { status: 'won', score: '2-0', tip: { source: 'sm', market: 'Match Result', pick: 'Bolton to win' }, tipResults: ['won', 'lost'], settledAt: '2026-12-04T22:00:00Z' },
+})
+const split = match({ id: 'split', home: 'Leeds', away: 'Hull', kickoff: '13:00', tips: [tip('sm', 'Match Result', 'Leeds to win'), tip('sk', 'Match Result', 'Hull to win'), tip('model', 'Match Result', 'Leeds to win')] })
+const latest = slate('2026-12-04', [
+  { key: 'football', name: 'Football', count: 3, matches: [match(), settledWon, split] },
+  { key: 'basketball', name: 'Basketball', count: 1, matches: [match({ id: 'nba', home: 'Celtics', away: 'Knicks', probsSource: 'market', tips: [tip('oddsapi', 'Moneyline', 'Celtics to win', { odds: 1.5, oddsKind: 'bookmaker' })] })] },
+], {
+  ingest: {
+    finishedAt: '2026-12-04T06:01:00Z',
+    providers: {
+      bettingexpert: { status: 'ok', count: 4, at: '2026-12-04T06:00:30Z' },
+      sm: { status: 'error', count: 0, error: 'HTTP 503', at: '2026-12-04T06:00:10Z' },
+      oddsapi: { status: 'skipped', count: 0, error: 'THE_ODDS_API_KEY not configured' },
+      curated: { status: 'inactive', note: 'Curated tips apply to 2026-06-09 only' },
+    },
+  },
+})
+const older = slate('2026-12-03', [{ key: 'football', name: 'Football', count: 1, matches: [match({ id: 'old', home: 'Derby', away: 'Stoke', result: { status: 'lost', score: '0-1', tip: { source: 'model', market: 'Match Result', pick: 'Derby to win' }, settledAt: '2026-12-03T22:00:00Z' } })] }])
+const SLATES = { '2026-12-04': latest, '2026-12-03': older }
+
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const html = () => ({ ok: true, status: 200, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html') } })
+
+function mockServer(mode = 'live', { stats = true } = {}) {
+  const fn = vi.fn(async (url) => {
+    const u = new URL(url, 'http://localhost')
+    if (mode === 'down') throw new Error('offline')
+    if (u.pathname.startsWith('/api/')) {
+      if (mode !== 'live') return html()
+      if (u.pathname === '/api/health') return json({ status: 'ok', redis: true })
+      if (u.pathname === '/api/dates') return json(Object.values(SLATES).map(summariseSlate))
+      if (u.pathname === '/api/stats') return stats ? json(computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'))) : json({ error: 'x' }, 500)
+      if (u.pathname === '/api/slate') {
+        const d = u.searchParams.get('date') || '2026-12-04'
+        return SLATES[d] ? json(SLATES[d]) : json({ error: 'not_found' }, 404)
+      }
+    }
+    if (u.pathname === '/data/predictions.json') return json(latest)
+    if (u.pathname === '/data/history/2026-12-03.json') return json(older)
+    return json({ error: 'missing' }, 404)
+  })
+  vi.stubGlobal('fetch', fn)
+  return fn
+}
+
+function renderAt(path) {
+  window.history.replaceState(null, '', path)
+  return render(<App />)
+}
+const nav = () => screen.getByRole('complementary', { name: 'Main navigation' })
+const count = () => document.querySelector('.result-count')?.textContent ?? ''
+const waitCount = (text) => waitFor(() => expect(count()).toContain(text))
+
+beforeEach(() => { window.scrollTo = vi.fn(); Element.prototype.scrollIntoView = vi.fn() })
+afterEach(() => vi.unstubAllGlobals())
+
+describe('App — live API', () => {
+  it('loads the overview from the API with real figures and provider status', async () => {
+    mockServer()
+    renderAt('/')
+    expect(screen.getByRole('status', { name: 'Loading predictions' })).toBeInTheDocument()
+    expect(await screen.findByText('Hit rate, 31 days')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByText('Live')).toBeInTheDocument()
+    const figs = screen.getAllByRole('definition')
+    expect(figs.some((d) => d.textContent === '4')).toBe(true) // matches
+    const hit = screen.getByText('Hit rate, 31 days').closest('.figure')
+    await waitFor(() => expect(hit).toHaveTextContent('50%')) // 1 won, 1 lost in window
+    expect(hit).toHaveTextContent('1 of 2 graded headline picks')
+    const sync = screen.getByRole('heading', { name: 'Provider sync' }).closest('section')
+    expect(within(sync).getByText('Failed')).toBeInTheDocument()
+    expect(within(sync).getByText('Not configured')).toBeInTheDocument()
+    expect(within(sync).getAllByText('Not reported').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Experts split 1–1/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Recently settled' }).closest('section')).toHaveTextContent('Bolton v Wigan')
+  })
+
+  it('overview panel actions open their sections', async () => {
+    mockServer()
+    renderAt('/')
+    await screen.findByText('Hit rate, 31 days')
+    for (const [name, path] of [['Full analysis', '/analytics'], ['Details', '/sources'], ['Compare all', '/insights']]) {
+      await userEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
+      expect(window.location.pathname).toBe(path)
+      await userEvent.click(within(nav()).getByRole('link', { name: 'Overview' }))
+    }
+  })
+
+  it('overview empty states for a slate with no expert or settled matches', async () => {
+    const plain = slate('2026-12-04')
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(plain) : html())))
+    renderAt('/')
+    expect(await screen.findByText('No expert verdicts on this slate')).toBeInTheDocument()
+    expect(screen.getByText('Nothing settled on this slate yet')).toBeInTheDocument()
+    expect(screen.getAllByText('No settled predictions in this window yet.')).toHaveLength(2)
+  })
+
+  it('navigates every section from the sidebar, keeping the date', async () => {
+    mockServer()
+    renderAt('/?date=2026-12-03')
+    await screen.findByText('Hit rate, 31 days')
+    for (const [label, path] of [['Predictions', '/predictions'], ['Sports', '/sports'], ['Expert insights', '/insights'], ['Results & history', '/results'], ['Performance', '/analytics'], ['Data sources', '/sources'], ['System health', '/health'], ['Overview', '/']]) {
+      await userEvent.click(within(nav()).getByRole('link', { name: label }))
+      expect(window.location.pathname).toBe(path)
+      expect(window.location.search).toBe('?date=2026-12-03')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(label)
+    }
+    expect(within(nav()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    window.history.back()
+    await waitFor(() => expect(window.location.pathname).toBe('/health'))
+  })
+
+  it('filters predictions through the URL and shows clear empty states', async () => {
+    mockServer()
+    renderAt('/predictions')
+    await waitCount('Showing 4 of 4 matches')
+    await userEvent.click(screen.getByRole('tab', { name: /Basketball/ }))
+    expect(window.location.search).toBe('?sport=basketball')
+    await waitCount('Showing 1 of 1 matches')
+    await userEvent.click(screen.getByRole('tab', { name: /All sports/ }))
+    expect(window.location.search).toBe('')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } })
+    expect(await screen.findByText('No team matches “zzz”')).toBeInTheDocument()
+    expect(window.location.search).toBe('?q=zzz')
+    await userEvent.click(screen.getByRole('button', { name: /Reset filters/ }))
+    await waitCount('Showing 4 of 4')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Match status' }), { target: { value: 'upcoming' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Match status' }), { target: { value: 'all' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Source agreement' }), { target: { value: 'disagree' } })
+    await waitCount('Showing 2 of 4')
+    expect(window.location.search).toBe('?agreement=disagree')
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'leeds' } })
+    await waitCount('Showing 1 of 4')
+    await userEvent.click(screen.getByRole('button', { name: /Show all 3 predictions/ }))
+    expect(screen.getByRole('table', { name: /All predictions for Leeds vs Hull/ })).toBeInTheDocument()
+  })
+
+  it('restores a bookmarked filtered view', async () => {
+    mockServer()
+    renderAt('/predictions?sport=football&status=won')
+    await waitCount('Showing 1 of 3 matches')
+    expect(screen.getByRole('combobox', { name: 'Match status' })).toHaveValue('won')
+  })
+
+  it('moves through history days, caching slates already loaded', async () => {
+    const fetchFn = mockServer()
+    renderAt('/predictions')
+    await waitCount('Showing 4')
+    await userEvent.click(await screen.findByRole('button', { name: 'Previous day' }))
+    await waitCount('Showing 1 of 1')
+    expect(window.location.search).toBe('?date=2026-12-03')
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    await waitCount('Showing 4')
+    expect(window.location.search).toBe('')
+    const slateCalls = () => fetchFn.mock.calls.filter(([u]) => String(u).startsWith('/api/slate')).length
+    const before = slateCalls()
+    await userEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+    await waitCount('Showing 1 of 1')
+    expect(slateCalls()).toBe(before) // served from cache
+  })
+
+  it('refresh refetches everything', async () => {
+    const fetchFn = mockServer()
+    renderAt('/')
+    await screen.findByText('Hit rate, 31 days')
+    const n = fetchFn.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh data' }))
+    await waitFor(() => expect(fetchFn.mock.calls.length).toBeGreaterThan(n + 3))
+  })
+
+  it('Sports table links into filtered predictions', async () => {
+    mockServer()
+    renderAt('/sports')
+    const row = (await screen.findByRole('row', { name: /Football/ }))
+    expect(row).toHaveTextContent('50%')
+    expect(row).toHaveTextContent('1–0')
+    await userEvent.click(screen.getByRole('button', { name: 'View Basketball predictions' }))
+    expect(window.location.pathname).toBe('/predictions')
+    expect(window.location.search).toBe('?sport=basketball')
+  })
+
+  it('Expert insights compares providers and isolates disagreements', async () => {
+    mockServer()
+    renderAt('/insights')
+    // Leeds–Hull: experts split. Bolton–Wigan: one expert, but the model backs the other side.
+    const toggle = await screen.findByRole('button', { name: /Disagreements \(2\)/ })
+    expect(screen.getByRole('button', { name: /All \(2\)/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('Bolton') // both disagree → kick-off order
+    await userEvent.click(toggle)
+    expect(window.location.search).toBe('?only=disagree')
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: /All \(2\)/ }))
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('Expert insights empty states', async () => {
+    mockServer()
+    renderAt('/insights?date=2026-12-03')
+    expect(await screen.findByText('No expert verdicts on this day')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Disagreements/ }))
+    expect(screen.getByText('No disagreements on this day')).toBeInTheDocument()
+  })
+
+  it('Results shows the daily chart, day figures and settled table', async () => {
+    mockServer()
+    renderAt('/results')
+    expect(await screen.findByRole('img', { name: 'Won and lost matches per day' })).toBeInTheDocument()
+    const table = screen.getByRole('row', { name: /Bolton v Wigan/ })
+    expect(table).toHaveTextContent('2-0')
+    expect(table).toHaveTextContent('SportsMole')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+    expect(await screen.findByRole('row', { name: /Derby v Stoke/ })).toBeInTheDocument()
+  })
+
+  it('Results empty state for a day with nothing settled', async () => {
+    const empty = slate('2026-12-04')
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(empty) : String(u).startsWith('/api/dates') ? json([summariseSlate(empty)]) : html())))
+    renderAt('/results')
+    expect(await screen.findByText('No settled matches for this day')).toBeInTheDocument()
+    expect(screen.getByText(/1 match is still pending/)).toBeInTheDocument()
+  })
+
+  it('Performance switches between match and prediction level', async () => {
+    mockServer()
+    renderAt('/analytics')
+    expect(await screen.findByRole('heading', { name: 'By provider' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '7-day rolling hit rate' })).toBeInTheDocument()
+    expect(screen.getByText(/One graded headline pick per match/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Individual predictions' }))
+    expect(window.location.search).toBe('?level=prediction')
+    expect(screen.getByText(/Every tip graded/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '7-day rolling hit rate' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Match level' }))
+    expect(window.location.search).toBe('')
+  })
+
+  it('Performance handles stats without per-prediction grades, and no stats at all', async () => {
+    const legacyStats = { ...computeStats(Object.values(SLATES)) }
+    delete legacyStats.predictions
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u) === '/api/stats' ? json(legacyStats) : String(u).startsWith('/api/slate') ? json(latest) : html())))
+    const { unmount } = renderAt('/analytics?level=prediction')
+    expect(await screen.findByText('No per-prediction grades yet')).toBeInTheDocument()
+    unmount()
+    mockServer('static')
+    renderAt('/analytics')
+    expect(await screen.findByText('No performance statistics available')).toBeInTheDocument()
+  })
+
+  it('Data sources shows the integration report and serving mode', async () => {
+    mockServer()
+    renderAt('/sources')
+    const sm = await screen.findByRole('row', { name: /SportsMole/ })
+    expect(sm).toHaveTextContent('Failed')
+    expect(sm).toHaveTextContent('HTTP 503')
+    const oa = screen.getByRole('row', { name: /The Odds API/ })
+    expect(oa).toHaveTextContent('Not configured')
+    expect(within(oa).getAllByRole('cell').at(-1)).toHaveTextContent('—')
+    expect(screen.getByRole('row', { name: /FootballWhispers/ })).toHaveTextContent('2026-06-09 only')
+    expect(screen.getByText(/Live API, read from Redis/)).toBeInTheDocument()
+  })
+
+  it('System health reports service checks', async () => {
+    mockServer()
+    renderAt('/health?date=2026-12-03') // a slate built more than a day before now
+    expect(await screen.findByText('Connected (PING ok)')).toBeInTheDocument()
+    expect(screen.getByText('Served live from Redis')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/older than one daily cycle/)).toBeInTheDocument())
+    expect(screen.getByText('2 days retained (limit 31)')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Re-check/ }))
+  })
+
+  it('opens and closes the mobile menu', async () => {
+    mockServer()
+    renderAt('/')
+    await screen.findByText('Hit rate, 31 days')
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    expect(nav()).toHaveClass('is-open')
+    await userEvent.click(screen.getByRole('button', { name: 'Close menu' }))
+    expect(nav()).not.toHaveClass('is-open')
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.click(document.querySelector('.scrim'))
+    expect(nav()).not.toHaveClass('is-open')
+  })
+
+  it('shows a not-found page for unknown routes', async () => {
+    mockServer()
+    renderAt('/nope')
+    expect(await screen.findByText("This page doesn't exist")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Go to overview' }))
+    expect(window.location.pathname).toBe('/')
+  })
+})
+
+describe('App — degraded modes', () => {
+  it('falls back to static snapshots and says so', async () => {
+    mockServer('static')
+    renderAt('/health')
+    expect(await screen.findByText('Snapshot')).toBeInTheDocument()
+    expect(screen.getByText('Served from the static snapshot')).toBeInTheDocument()
+    expect(screen.getByText(/Not reachable/)).toBeInTheDocument()
+    expect(screen.getByText('Unknown — API not reachable')).toBeInTheDocument()
+    expect(screen.getByText(/settlement snapshots not found/)).toBeInTheDocument()
+    expect(screen.getByText('No history index available')).toBeInTheDocument()
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Data sources' }))
+    expect(screen.getByText(/Static JSON snapshot/)).toBeInTheDocument()
+  })
+
+  it('loads a history day from its static file', async () => {
+    mockServer('static')
+    renderAt('/predictions?date=2026-12-03')
+    await waitCount('Showing 1 of 1')
+  })
+
+  it('labels legacy slates without an integration report', async () => {
+    const legacy = { ...latest }
+    delete legacy.ingest
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(legacy) : html())))
+    renderAt('/sources')
+    expect(await screen.findByText(/predates integration reports/)).toBeInTheDocument()
+  })
+
+  it('reports Redis down when the API says so', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u) === '/api/health' ? json({ status: 'degraded', redis: false }, 503) : String(u).startsWith('/data/predictions') ? json(latest) : html())))
+    renderAt('/health')
+    expect(await screen.findByText('API reports Redis is down')).toBeInTheDocument()
+  })
+
+  it('shows an actionable error when no data source responds, and retries', async () => {
+    mockServer('down')
+    renderAt('/')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Data could not be loaded')
+    mockServer()
+    await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
+    expect(await screen.findByText('Hit rate, 31 days')).toBeInTheDocument()
+  })
+})

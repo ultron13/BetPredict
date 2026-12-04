@@ -1,0 +1,40 @@
+// Formatting helpers. Pure; locale fixed to en-GB for consistent dates.
+
+const noon = (iso) => new Date(`${iso}T12:00:00`)
+
+export const fmtDateLong = (iso) =>
+  iso ? noon(iso).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '—'
+
+export const fmtDateShort = (iso) =>
+  iso ? noon(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '—'
+
+export const fmtDayMonth = (iso) => (iso ? noon(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—')
+
+export const fmtDateTime = (iso) =>
+  iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+
+/** "3 min ago" / "5 h ago" / "2 d ago" relative to `now`. */
+export function fmtAgo(iso, now = Date.now()) {
+  if (!iso) return '—'
+  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
+  if (s < 60) return 'just now'
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 48) return `${h} h ago`
+  return `${Math.round(h / 24)} d ago`
+}
+
+/** Probability 0..1 → "62%". */
+export const fmtProb = (p) => (Number.isFinite(p) ? `${Math.round(p * 100)}%` : '—')
+
+/** Accuracy already in percent (e.g. 61.5) → "61.5%". */
+export const fmtPct = (v) => (Number.isFinite(v) ? `${Number.isInteger(v) ? v : v.toFixed(1)}%` : '—')
+
+export const fmtOdds = (o) => (Number.isFinite(o) ? o.toFixed(2) : '—')
+
+export const fmtInt = (n) => (Number.isFinite(n) ? n.toLocaleString('en-GB') : '—')
+
+/** Local calendar date as YYYY-MM-DD. */
+export const localISODate = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

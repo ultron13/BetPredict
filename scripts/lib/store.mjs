@@ -1,25 +1,43 @@
 // Redis-backed store for daily prediction slates and their settlement results.
 // Retention: each slate is kept for ~31 days (TTL); a sorted index lets us list
-// and prune the rolling one-month window.
+// and prune the rolling one-month window. Redis is the source of truth.
 
 import { createClient } from 'redis'
 
-const RETAIN_DAYS = 31
-const TTL_SECONDS = RETAIN_DAYS * 24 * 60 * 60
-const REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:6379'
+export const RETAIN_DAYS = 31
+export const TTL_SECONDS = RETAIN_DAYS * 24 * 60 * 60
+const redisUrl = () => process.env.REDIS_URL || 'redis://127.0.0.1:6379'
 
-const KEY = (date) => `slate:${date}`
-const INDEX = 'slate:index'
+export const KEY = (date) => `slate:${date}`
+export const INDEX = 'slate:index'
 
-const epochDay = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
+export const epochDay = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
 
 let client
+let connecting
+
+/**
+ * Shared connection. Concurrent callers share one in-flight connect (no duplicate
+ * clients). Commands fail fast while disconnected (no offline queue) so health
+ * checks and requests return errors instead of hanging.
+ */
 export async function getClient() {
   if (client?.isOpen) return client
-  client = createClient({ url: REDIS_URL })
-  client.on('error', (e) => console.error('[redis]', e.message))
-  await client.connect()
-  return client
+  if (connecting) return connecting
+  const c = createClient({
+    url: redisUrl(),
+    disableOfflineQueue: true,
+    socket: {
+      connectTimeout: 5000,
+      reconnectStrategy: (retries) => (retries > 20 ? new Error('redis: giving up reconnecting') : Math.min(retries * 200, 3000)),
+    },
+  })
+  c.on('error', (e) => console.error('[redis]', e.message))
+  connecting = c
+    .connect()
+    .then(() => { client = c; return c })
+    .finally(() => { connecting = undefined })
+  return connecting
 }
 
 export async function saveSlate(date, payload) {
@@ -35,6 +53,14 @@ export async function getSlate(date) {
   return raw ? JSON.parse(raw) : null
 }
 
+/** Fetch several slates in one round-trip; missing (expired) ones are skipped. */
+export async function getSlates(dates) {
+  if (!dates.length) return []
+  const c = await getClient()
+  const raws = await c.mGet(dates.map(KEY))
+  return raws.filter(Boolean).map((r) => JSON.parse(r))
+}
+
 // Most-recent dates first, limited to the retention window.
 export async function listDates(limit = RETAIN_DAYS) {
   const c = await getClient()
@@ -43,14 +69,18 @@ export async function listDates(limit = RETAIN_DAYS) {
 }
 
 // Drop index entries older than the retention window (TTL already expires the data).
-export async function pruneOld() {
+export async function pruneOld(today = new Date().toISOString().slice(0, 10)) {
   const c = await getClient()
-  const cutoff = epochDay(new Date().toISOString().slice(0, 10)) - RETAIN_DAYS
+  const cutoff = epochDay(today) - RETAIN_DAYS
   await c.zRemRangeByScore(INDEX, 0, cutoff)
+}
+
+export async function ping() {
+  const c = await getClient()
+  return (await c.ping()) === 'PONG'
 }
 
 export async function close() {
   if (client?.isOpen) await client.quit()
+  client = undefined
 }
-
-export { RETAIN_DAYS }

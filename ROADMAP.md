@@ -92,7 +92,7 @@ Gambling content is heavily regulated and varies by country/US-state.
 - **Editorial layer**: written previews to complement data (SEO + engagement).
 
 ## 7. Engineering hygiene
-- **Tests**: unit (settlement logic ✅ has ad-hoc tests — formalize with Vitest), API
+- **Tests**: ✅ Vitest unit + API + component tests with an 85% coverage gate (done). Still to do: API
   integration tests, E2E (Playwright), scraper contract tests against fixture snapshots.
 - **CI/CD**: lint + typecheck + test on PR, preview deploys, automated rollouts/rollbacks.
 - **TypeScript** across frontend + scripts + API for safety at scale.

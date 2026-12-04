@@ -1,0 +1,227 @@
+// Pure prediction logic shared by the pipeline (Node), the API and the React app.
+// One implementation of "which tip is the headline", "which outcome does a tip back",
+// how a tip is graded and how provider consensus is formed — so the UI always shows
+// exactly what settlement graded.
+
+/** How each source id contributes. Never treat bookmaker prices as expert opinion. */
+export const SOURCE_KINDS = {
+  model: 'model',          // BetPredict Model — deterministic algorithm
+  oddsapi: 'market',       // bookmaker consensus prices (The Odds API)
+  bettingexpert: 'fixtures',
+  sm: 'expert',
+  sk: 'expert',
+  fw: 'expert',
+  ds: 'expert',
+  jb: 'expert',
+}
+export const sourceKind = (id) => SOURCE_KINDS[id] ?? 'expert'
+
+const RESULT_MARKET = /result|moneyline|winner/i
+export const isResultMarket = (market = '') => RESULT_MARKET.test(market)
+
+export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
+
+/**
+ * Which outcome a result-market tip backs: 'home' | 'draw' | 'away' | null.
+ * When both names appear (e.g. "Al Ahli" inside "Al Ahli Jeddah") the longer wins.
+ */
+export function pickOutcome(tip, home, away) {
+  if (!tip || !isResultMarket(tip.market)) return null
+  const p = normName(tip.pick)
+  if (/draw/.test(String(tip.pick).toLowerCase())) return 'draw'
+  const h = normName(home)
+  const a = normName(away)
+  const hitH = h && p.includes(h)
+  const hitA = a && p.includes(a)
+  if (hitH && hitA) return h.length >= a.length ? 'home' : 'away'
+  if (hitH) return 'home'
+  if (hitA) return 'away'
+  return null
+}
+
+/**
+ * Headline tip = what a match card leads with and what settlement grades.
+ * Order: real sources before the model; result markets before side markets;
+ * then the order the source published them in. Confidence only breaks ties
+ * between model tips (the only tips whose confidence is calculated).
+ */
+export function pickHeadline(tips = []) {
+  if (!tips.length) return undefined
+  return tips
+    .map((t, i) => ({ t, i }))
+    .sort((x, y) => {
+      const mx = x.t.source === 'model' ? 1 : 0
+      const my = y.t.source === 'model' ? 1 : 0
+      if (mx !== my) return mx - my
+      const rx = isResultMarket(x.t.market) ? 0 : 1
+      const ry = isResultMarket(y.t.market) ? 0 : 1
+      if (rx !== ry) return rx - ry
+      if (mx === 1) {
+        const c = (y.t.confidence ?? 0) - (x.t.confidence ?? 0)
+        if (c) return c
+      }
+      return x.i - y.i
+    })[0].t
+}
+
+/**
+ * Grade one tip against a final score: 'won' | 'lost' | 'void'.
+ * 'void' = a market a scoreline cannot settle (handicaps, scorers, unnamed lines).
+ */
+export function settleTip(tip, hg, ag, home, away) {
+  if (hg == null || ag == null || !tip) return 'void'
+  const m = String(tip.market || '').toLowerCase()
+  const p = String(tip.pick || '').toLowerCase()
+  const total = hg + ag
+
+  if (isResultMarket(m)) {
+    const o = pickOutcome(tip, home, away)
+    if (!o) return 'void'
+    const actual = hg > ag ? 'home' : ag > hg ? 'away' : 'draw'
+    return o === actual ? 'won' : 'lost'
+  }
+  if (/correct score/.test(m)) {
+    const mm = p.match(/(\d+)\D+(\d+)/)
+    if (!mm) return 'void'
+    return +mm[1] === hg && +mm[2] === ag ? 'won' : 'lost'
+  }
+  if (/both teams/.test(m)) {
+    const yes = hg > 0 && ag > 0
+    if (/\byes\b/.test(p)) return yes ? 'won' : 'lost'
+    if (/\bno\b/.test(p)) return !yes ? 'won' : 'lost'
+    return 'void'
+  }
+  if (/total|goals|points|over\/under/.test(m)) {
+    // Team-specific lines ("Hungary Over 2.5") need per-team scores we may not have.
+    if (/team goals/.test(m)) return 'void'
+    const mm = p.match(/(\d+(?:\.\d+)?)/)
+    if (!mm) return 'void'
+    const line = +mm[1]
+    if (p.includes('over')) return total > line ? 'won' : total === line ? 'void' : 'lost'
+    if (p.includes('under')) return total < line ? 'won' : total === line ? 'void' : 'lost'
+    return 'void'
+  }
+  return 'void'
+}
+
+// ---------------------------------------------------------------------------
+// Provenance normalisation
+// ---------------------------------------------------------------------------
+// Slates written before schema v2 carried placeholder odds/confidence for scraped
+// tips (the pipeline filled in constants such as 1.72 / 7.5 / 1.83). Those numbers
+// were never published by the source, so we drop them instead of showing them.
+
+/** Odds provenance for a legacy tip that has no `oddsKind`. */
+function legacyOddsKind(tip) {
+  if (tip.source === 'model') return 'model-fair'
+  if (tip.source === 'oddsapi') return 'bookmaker'
+  if (tip.source === 'sk' && /moneyline/i.test(tip.market)) return 'quoted'
+  if (['fw', 'ds', 'jb'].includes(tip.source)) return 'quoted'
+  return null
+}
+
+export function normalizeTip(tip) {
+  const oddsKind = 'oddsKind' in tip ? tip.oddsKind : legacyOddsKind(tip)
+  const odds = oddsKind && Number.isFinite(tip.odds) ? tip.odds : null
+  const confidence = tip.source === 'model' && Number.isFinite(tip.confidence) ? tip.confidence : null
+  return { ...tip, kind: sourceKind(tip.source), odds, oddsKind: odds == null ? null : oddsKind, confidence }
+}
+
+/**
+ * Legacy repair: a scraped scoreline used the source's home/away order even when the
+ * fixture listed the teams the other way round. If the same source's Match Result
+ * contradicts its Correct Score orientation, flip the scoreline.
+ */
+function repairScoreOrientation(tips, home, away) {
+  const resultBySource = {}
+  for (const t of tips) {
+    if (isResultMarket(t.market) && !(t.source in resultBySource)) resultBySource[t.source] = pickOutcome(t, home, away)
+  }
+  return tips.map((t) => {
+    if (!/correct score/i.test(t.market)) return t
+    const mm = String(t.pick).match(/^(\d+)-(\d+)$/)
+    const o = resultBySource[t.source]
+    if (!mm || !o || o === 'draw') return t
+    const [a, b] = [+mm[1], +mm[2]]
+    const scoreSays = a > b ? 'home' : b > a ? 'away' : 'draw'
+    return scoreSays !== 'draw' && scoreSays !== o ? { ...t, pick: `${b}-${a}` } : t
+  })
+}
+
+/** Where `match.probs` came from: bookmaker market prices or the model. */
+export function probsSourceOf(match) {
+  if (match.probsSource) return match.probsSource
+  if (!match.probs) return null
+  if (match.tips?.some((t) => t.source === 'oddsapi')) return 'market'
+  const independent = match.link && !String(match.link).includes('bettingexpert')
+  if (independent && match.tips?.some((t) => t.source === 'sk' && /moneyline/i.test(t.market))) return 'market'
+  return 'model'
+}
+
+export function normalizeMatch(match) {
+  const tips = repairScoreOrientation((match.tips || []).map(normalizeTip), match.home, match.away)
+  const league = match.league && match.league !== 'Live fixture' ? match.league : null
+  return { ...match, league, tips, probsSource: probsSourceOf(match) }
+}
+
+export function normalizeSlate(slate) {
+  if (!slate) return slate
+  return { ...slate, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
+}
+
+// ---------------------------------------------------------------------------
+// Consensus
+// ---------------------------------------------------------------------------
+
+/**
+ * Compare providers on the match-result market. One vote per provider (its first
+ * result tip); tips we can't map to an outcome are ignored, never guessed.
+ * Expert consensus excludes the bookmaker market and the model, which are reported
+ * alongside it as separate signals.
+ */
+export function buildConsensus(match) {
+  const votes = new Map()
+  const conflicted = new Set()
+  for (const t of match.tips || []) {
+    const o = pickOutcome(t, match.home, match.away)
+    if (!o) continue
+    if (!votes.has(t.source)) votes.set(t.source, { source: t.source, outcome: o, tip: t })
+    else if (votes.get(t.source).outcome !== o) conflicted.add(t.source)
+  }
+  const experts = [...votes.values()].filter((v) => sourceKind(v.source) === 'expert')
+  const counts = { home: 0, draw: 0, away: 0 }
+  for (const v of experts) counts[v.outcome]++
+  const n = experts.length
+  const max = Math.max(counts.home, counts.draw, counts.away)
+  const leaders = Object.keys(counts).filter((k) => counts[k] === max && max > 0)
+  const outcome = leaders.length === 1 ? leaders[0] : null
+
+  let status = 'none'
+  if (n === 1) status = 'single'
+  else if (n > 1) status = !outcome ? 'split' : max === n ? 'unanimous' : 'majority'
+
+  const marketVote = votes.get('oddsapi')?.outcome ?? null
+  let market = marketVote
+  if (!market && probsSourceOf(match) === 'market' && match.probs) {
+    const p = match.probs
+    market = p.home >= p.away && p.home >= (p.draw || 0) ? 'home' : p.away >= (p.draw || 0) ? 'away' : 'draw'
+  }
+  const model = votes.get('model')?.outcome ?? null
+  const reference = outcome ?? market
+
+  return {
+    experts,
+    counts,
+    n,
+    outcome,
+    status,
+    agreement: n ? max / n : null,
+    market,
+    model,
+    conflicted: [...conflicted],
+    modelDisagrees: Boolean(model && reference && model !== reference),
+    marketDisagrees: Boolean(market && outcome && market !== outcome),
+  }
+}
+
+export const OUTCOME_LABEL = { home: 'Home', draw: 'Draw', away: 'Away' }

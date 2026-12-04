@@ -1,0 +1,46 @@
+import { useDeferredValue, useMemo } from 'react'
+import { RotateCcw } from 'lucide-react'
+import { MatchList } from '../components/MatchRow.jsx'
+import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
+import { EmptyState, ICON } from '../components/ui.jsx'
+import { filterMatches, filterFacets, FILTER_DEFAULTS } from '../lib/matches.js'
+
+export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap }) {
+  // The input updates immediately; the (cheap but wide) list filter follows deferred.
+  const deferred = useDeferredValue(filters)
+  const facets = useMemo(() => filterFacets(matches), [matches])
+  const counts = useMemo(() => {
+    const c = {}
+    for (const m of matches) c[m.sportKey] = (c[m.sportKey] || 0) + 1
+    return c
+  }, [matches])
+  const visible = useMemo(() => filterMatches(matches, deferred), [matches, deferred])
+  const reset = () => setFilters(Object.fromEntries(Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport').map((k) => [k, FILTER_DEFAULTS[k]])))
+  const inSport = filters.sport === 'all' ? matches.length : counts[filters.sport] || 0
+
+  return (
+    <div className="page page--predictions">
+      <div className="toolbar">
+        <DateNavigator dates={dates} value={date} onChange={setDate} />
+      </div>
+      <SportSelector counts={counts} value={filters.sport} onChange={(sport) => setFilters({ sport })} />
+      <div className="toolbar toolbar--filters">
+        <SearchBar value={filters.q} onChange={(q) => setFilters({ q })} />
+        <FilterPanel filters={filters} facets={facets} sourceNames={sourcesMap} onChange={setFilters} onReset={reset} />
+      </div>
+      <p className="result-count" aria-live="polite">
+        Showing <strong className="num">{visible.length}</strong> of <span className="num">{inSport}</span> matches
+      </p>
+      {visible.length ? (
+        <MatchList matches={visible} showSport={filters.sport === 'all'} />
+      ) : (
+        <EmptyState
+          title={filters.q ? `No team matches “${filters.q}”` : 'No matches fit these filters'}
+          action={<button type="button" className="btn" onClick={reset}><RotateCcw {...ICON} size={14} /> Reset filters</button>}
+        >
+          Try another sport or day, or clear the search and filters.
+        </EmptyState>
+      )}
+    </div>
+  )
+}

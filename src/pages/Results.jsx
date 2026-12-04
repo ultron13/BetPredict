@@ -1,0 +1,68 @@
+import { Panel, Figure, EmptyState } from '../components/ui.jsx'
+import { DateNavigator } from '../components/filters.jsx'
+import { DailyRecordChart } from '../components/charts.jsx'
+import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
+import { slateKpis, SETTLED } from '../lib/matches.js'
+import { fmtDateLong, fmtDateTime, fmtPct } from '../lib/format.js'
+import { sportMeta } from '../lib/catalog.js'
+
+export default function Results({ matches, slate, stats, dates, date, setDate }) {
+  const k = slateKpis(matches)
+  const settled = matches.filter((m) => SETTLED.has(m.status))
+  // Daily series oldest → newest. stats.daily is preferred; the dates index is the fallback.
+  const daily = stats?.daily?.length ? stats.daily : [...dates].reverse()
+
+  return (
+    <div className="page page--results">
+      <Panel title="Settled record per day" meta={`Headline picks across the ${stats?.windowDays ?? 31}-day window. Pending and void matches are not counted as wins or losses.`}>
+        <DailyRecordChart daily={daily} />
+      </Panel>
+
+      <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
+
+      <Panel title={fmtDateLong(slate.slateDate)} meta="Match-level grading of each match's headline pick.">
+        <dl className="figures figures--inline">
+          <Figure label="Won" value={k.won} tone="won" />
+          <Figure label="Lost" value={k.lost} tone="lost" />
+          <Figure label="Void" value={k.void} note="Market not gradable from the score" />
+          <Figure label="Pending" value={k.pending} note="No final score yet" />
+          <Figure label="Hit rate" value={k.accuracy != null ? fmtPct(k.accuracy) : '—'} note={k.won + k.lost ? `n = ${k.won + k.lost}` : 'No graded picks'} />
+        </dl>
+        {settled.length ? (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Match</th>
+                  <th scope="col">Sport</th>
+                  <th scope="col">Graded pick</th>
+                  <th scope="col">Source</th>
+                  <th scope="col" className="ta-r">Score</th>
+                  <th scope="col">Result</th>
+                  <th scope="col">Settled</th>
+                </tr>
+              </thead>
+              <tbody>
+                {settled.map((m) => (
+                  <tr key={`${m.sportKey}:${m.id}`}>
+                    <th scope="row" className="strong">{m.home} <span className="muted">v</span> {m.away}</th>
+                    <td>{sportMeta(m.sportKey).name}</td>
+                    <td><span className="muted">{m.result.tip.market}:</span> {m.result.tip.pick}</td>
+                    <td><SourceBadge id={m.result.tip.source} withName /></td>
+                    <td className="ta-r num">{m.result.score}</td>
+                    <td><ResultBadge status={m.status} /></td>
+                    <td className="num">{fmtDateTime(m.result.settledAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState title="No settled matches for this day">
+            Results appear after the daily settlement run finds final scores. {k.pending} match{k.pending === 1 ? ' is' : 'es are'} still pending.
+          </EmptyState>
+        )}
+      </Panel>
+    </div>
+  )
+}

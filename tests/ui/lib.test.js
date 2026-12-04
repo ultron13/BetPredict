@@ -1,0 +1,222 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import {
+  fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtOdds, fmtInt, localISODate,
+} from '../../src/lib/format.js'
+import {
+  matchStatus, enrichSlate, filterMatches, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
+} from '../../src/lib/matches.js'
+import { rollingAccuracy, toRows, recentlySettled } from '../../src/lib/analytics.js'
+import { fetchJson, loadWithFallback, loadHealth, slateUrls, HttpError } from '../../src/lib/api.js'
+import { linkLabel, sportMeta } from '../../src/lib/catalog.js'
+import { normalizeSlate } from '../../shared/predictions.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('format', () => {
+  it('formats dates and times', () => {
+    expect(fmtDateLong('2026-12-04')).toBe('Friday, 4 December 2026')
+    expect(fmtDateShort('2026-12-04')).toBe('Fri 4 Dec')
+    expect(fmtDayMonth('2026-12-04')).toBe('4 Dec')
+    expect(fmtDateTime('2026-12-04T10:05:00')).toMatch(/4 Dec.*10:05/)
+    for (const f of [fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime]) expect(f(null)).toBe('—')
+    expect(localISODate(new Date(2026, 0, 5))).toBe('2026-01-05')
+    expect(localISODate()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+  it('formats relative times', () => {
+    const now = Date.parse('2026-12-04T12:00:00Z')
+    expect(fmtAgo(null)).toBe('—')
+    expect(fmtAgo('2026-12-04T11:59:30Z', now)).toBe('just now')
+    expect(fmtAgo('2026-12-04T11:50:00Z', now)).toBe('10 min ago')
+    expect(fmtAgo('2026-12-04T07:00:00Z', now)).toBe('5 h ago')
+    expect(fmtAgo('2026-12-01T12:00:00Z', now)).toBe('3 d ago')
+    expect(fmtAgo('2026-12-05T12:00:00Z', now)).toBe('just now')
+    expect(fmtAgo(new Date().toISOString())).toBe('just now')
+  })
+  it('formats numbers', () => {
+    expect(fmtProb(0.617)).toBe('62%')
+    expect(fmtProb(undefined)).toBe('—')
+    expect(fmtPct(61.5)).toBe('61.5%')
+    expect(fmtPct(60)).toBe('60%')
+    expect(fmtPct(null)).toBe('—')
+    expect(fmtOdds(2)).toBe('2.00')
+    expect(fmtOdds(null)).toBe('—')
+    expect(fmtInt(12345)).toBe('12,345')
+    expect(fmtInt(undefined)).toBe('—')
+  })
+})
+
+describe('catalog', () => {
+  it('labels links and sports', () => {
+    expect(linkLabel('https://www.bettingexpert.com/x')).toBe('bettingexpert')
+    expect(linkLabel('https://www.sportsmole.co.uk/x')).toBe('SportsMole')
+    expect(linkLabel('https://www.sportskeeda.com/x')).toBe('Sportskeeda')
+    expect(linkLabel('https://the-odds-api.com')).toBe('The Odds API')
+    expect(linkLabel('https://other')).toBe('Source')
+    expect(linkLabel()).toBe('Source')
+    expect(sportMeta('curling').name).toBe('curling')
+    expect(sportMeta('football').draws).toBe(true)
+  })
+})
+
+describe('matchStatus', () => {
+  const now = new Date(2026, 11, 4, 15, 0)
+  it('prefers the ledger result', () => {
+    expect(matchStatus({ result: { status: 'won' } }, '2026-12-04', now, '2026-12-04')).toBe('won')
+  })
+  it('derives upcoming / awaiting / scheduled from the listed kick-off', () => {
+    expect(matchStatus({ kickoff: '16:00' }, '2026-12-04', now, '2026-12-04')).toBe('upcoming')
+    expect(matchStatus({ kickoff: '14:00' }, '2026-12-04', now, '2026-12-04')).toBe('awaiting')
+    expect(matchStatus({ kickoff: 'TBD' }, '2026-12-04', now, '2026-12-04')).toBe('scheduled')
+    expect(matchStatus({}, '2026-12-04', now, '2026-12-04')).toBe('scheduled')
+    expect(matchStatus({ kickoff: '16:00' }, '2026-12-03', now, '2026-12-04')).toBe('awaiting')
+    expect(matchStatus({ kickoff: '16:00' }, '2026-12-05', now, '2026-12-04')).toBe('upcoming')
+    expect(matchStatus({ kickoff: '16:00' }, '2026-12-04', now)).toBe('awaiting')
+  })
+})
+
+function enriched() {
+  const s = normalizeSlate(slate('2026-12-04', [
+    {
+      key: 'football', matches: [
+        match({ id: 'a', kickoff: '18:00' }),
+        match({ id: 'b', home: 'Leeds', away: 'Hull', kickoff: '12:00', tips: [tip('sm', 'Match Result', 'Hull to win'), tip('sk', 'Match Result', 'Leeds to win'), tip('model', 'Match Result', 'Leeds to win', { odds: 2, oddsKind: 'model-fair' })] }),
+        match({ id: 'c', home: 'Bolton', away: 'Wigan', kickoff: 'TBD', result: { status: 'won', score: '1-0', tip: { source: 'sm', market: 'Match Result', pick: 'Bolton to win' } }, tips: [tip('sm', 'Match Result', 'Bolton to win')] }),
+        match({ id: 'e', home: 'Stoke', away: 'Derby', kickoff: '11:00', result: { status: 'lost', score: '0-1', tip: { source: 'x', market: 'Gone', pick: 'Gone' } }, tips: [] }),
+      ],
+    },
+    { key: 'basketball', matches: [match({ id: 'd', home: 'Celtics', away: 'Knicks', kickoff: '01:00', probsSource: 'market', tips: [tip('oddsapi', 'Moneyline', 'Celtics to win', { odds: 1.5, oddsKind: 'bookmaker' })] })] },
+  ]))
+  return enrichSlate(s, { now: new Date(2026, 11, 4, 15, 0), todayISO: '2026-12-04' })
+}
+
+describe('enrichSlate', () => {
+  it('precomputes headline, consensus, sources and status, sorted by kick-off', () => {
+    const ms = enriched()
+    expect(ms.map((m) => m.id)).toEqual(['d', 'e', 'b', 'a', 'c'])
+    const b = ms.find((m) => m.id === 'b')
+    expect(b).toMatchObject({ status: 'awaiting', hasExpert: true, hasExternal: true, headlineOutcome: 'away', sportName: 'Football', draws: true })
+    expect(b.consensus.status).toBe('split')
+    expect(ms.find((m) => m.id === 'c').headline.pick).toBe('Bolton to win')
+    expect(ms.find((m) => m.id === 'e').headline).toEqual({ source: 'x', market: 'Gone', pick: 'Gone' })
+    expect(ms.find((m) => m.id === 'a').status).toBe('upcoming')
+    expect(ms.find((m) => m.id === 'd')).toMatchObject({ hasMarket: true, hasOdds: true, hasExpert: false })
+    expect(enrichSlate(null)).toEqual([])
+    expect(enrichSlate({ slateDate: 'x' })).toEqual([])
+    expect(enrichSlate({ slateDate: 'x', sports: [{ key: 'f' }] })).toEqual([])
+  })
+})
+
+describe('filters', () => {
+  const ms = enriched()
+  const f = (over) => filterMatches(ms, { ...FILTER_DEFAULTS, ...over }).map((m) => m.id).sort()
+
+  it('filters by sport, team search and status', () => {
+    expect(f({ sport: 'basketball' })).toEqual(['d'])
+    expect(f({ q: '  hull ' })).toEqual(['b'])
+    expect(f({ status: 'settled' })).toEqual(['c', 'e'])
+    expect(f({ status: 'won' })).toEqual(['c'])
+    expect(f({ status: 'upcoming' })).toEqual(['a'])
+  })
+  it('filters by source, type, outcome, market, agreement and odds', () => {
+    expect(f({ source: 'oddsapi' })).toEqual(['d'])
+    expect(f({ type: 'expert' })).toEqual(['b', 'c'])
+    expect(f({ type: 'market' })).toEqual(['d'])
+    expect(f({ type: 'model' })).toEqual(['a', 'e'])
+    expect(f({ outcome: 'home' })).toEqual(['a', 'c', 'd'])
+    expect(f({ market: 'Total Goals' })).toEqual(['a'])
+    expect(f({ agreement: 'agree' })).toEqual(['c'])
+    expect(f({ agreement: 'disagree' })).toEqual(['b'])
+    expect(f({ agreement: 'none' })).toEqual(['a', 'd', 'e'])
+    expect(f({ odds: 'with' })).toEqual(['d'])
+    expect(f({ odds: 'without' })).toEqual(['a', 'b', 'c', 'e'])
+  })
+  it('reads filters from the URL and counts active ones', () => {
+    const fl = filtersFromParams(new URLSearchParams('sport=tennis&status=won&q=&odds=with'))
+    expect(fl).toMatchObject({ sport: 'tennis', status: 'won', q: '', odds: 'with' })
+    expect(activeFilterCount(fl)).toBe(2)
+  })
+  it('lists facets and detects disagreement', () => {
+    expect(filterFacets(ms)).toEqual({ markets: ['Match Result', 'Moneyline', 'Total Goals'], sources: ['model', 'oddsapi', 'sk', 'sm'] })
+    expect(disagrees({ status: 'unanimous', modelDisagrees: true })).toBe(true)
+    expect(disagrees({ status: 'single' })).toBe(false)
+  })
+  it('computes slate KPIs from the matches', () => {
+    const k = slateKpis(ms)
+    expect(k).toMatchObject({ matches: 5, won: 1, lost: 1, void: 0, settled: 2, upcoming: 1, awaiting: 2, pending: 3, accuracy: 50, expertMatches: 2 })
+    expect(k.external).toBe(4)
+    expect(slateKpis([]).accuracy).toBeNull()
+  })
+})
+
+describe('analytics', () => {
+  it('computes rolling accuracy over a window', () => {
+    const r = rollingAccuracy([{ date: '1', won: 1, lost: 1 }, { date: '2', won: 2, lost: 0 }, { date: '3' }], 2)
+    expect(r.map((x) => x.accuracy)).toEqual([50, 75, 100])
+    expect(rollingAccuracy([{ date: '1' }])[0].accuracy).toBeNull()
+    expect(rollingAccuracy()).toEqual([])
+  })
+  it('sorts rows by sample size then label', () => {
+    expect(toRows({ b: { settled: 2 }, a: { settled: 2 }, c: { settled: 9 }, d: {} }).map((r) => r.key)).toEqual(['c', 'a', 'b', 'd'])
+    expect(toRows(undefined)).toEqual([])
+    expect(toRows({ x: { settled: 1 } }, (k) => k.toUpperCase())[0].label).toBe('X')
+  })
+  it('lists recently settled matches', () => {
+    const ms = [
+      { result: { settledAt: '2026-12-02' } }, { result: { settledAt: '2026-12-03' } }, { result: {} }, {},
+    ]
+    expect(recentlySettled(ms, 1)).toEqual([ms[1]])
+  })
+})
+
+describe('api', () => {
+  const res = (body, { status = 200, type = 'application/json' } = {}) => ({
+    ok: status < 400, status, headers: { get: () => type }, json: async () => body,
+  })
+
+  it('fetchJson rejects errors and non-JSON (SPA HTML) responses', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u) => (u === '/a' ? res({ x: 1 }) : u === '/html' ? res('', { type: 'text/html' }) : res(null, { status: 503 }))))
+    expect(await fetchJson('/a')).toEqual({ x: 1 })
+    await expect(fetchJson('/html')).rejects.toThrow('Not JSON')
+    await expect(fetchJson('/b')).rejects.toBeInstanceOf(HttpError)
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) })))
+    await expect(fetchJson('/c')).rejects.toThrow('Not JSON')
+  })
+
+  it('loadWithFallback tries live then static and validates payloads', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u) => (u === '/api/x' ? res({ ok: 1 }) : res({ s: 1 }))))
+    expect(await loadWithFallback('/api/x', ['/s'])).toEqual({ data: { ok: 1 }, origin: 'live' })
+    expect(await loadWithFallback('/api/x', ['/s'], { accept: (d) => 's' in d })).toEqual({ data: { s: 1 }, origin: 'static' })
+    vi.stubGlobal('fetch', vi.fn(async (u) => (u === '/api/x' ? res(null, { status: 500 }) : res({ s: 1 }))))
+    expect((await loadWithFallback('/api/x', ['/s'])).origin).toBe('static')
+    const err = await loadWithFallback('/api/x', ['/s'], { accept: () => false }).catch((e) => e)
+    expect(err.message).toBe('No data source responded')
+    expect(err.details).toHaveLength(2)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    await expect(loadWithFallback('/api/x', ['/s'])).rejects.toThrow('No data source responded')
+  })
+
+  it('loadWithFallback propagates aborts', async () => {
+    const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw abort }))
+    await expect(loadWithFallback('/api/x', ['/s'])).rejects.toBe(abort)
+    vi.stubGlobal('fetch', vi.fn(async (u) => { if (u === '/api/x') throw new Error('x'); throw abort }))
+    await expect(loadWithFallback('/api/x', ['/s'])).rejects.toBe(abort)
+  })
+
+  it('builds slate URLs', () => {
+    expect(slateUrls()).toEqual({ api: '/api/slate', statics: ['/data/predictions.json'] })
+    expect(slateUrls('2026-12-01').statics[0]).toBe('/data/history/2026-12-01.json')
+  })
+
+  it('loadHealth never throws', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 503, headers: { get: () => 'application/json' }, json: async () => ({ redis: false }) })))
+    expect(await loadHealth()).toMatchObject({ reachable: true, httpStatus: 503, redis: false })
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, headers: { get: () => 'text/html' } })))
+    expect((await loadHealth()).reachable).toBe(false)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('down') }))
+    expect((await loadHealth()).reachable).toBe(false)
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, headers: { get: () => null } })))
+    expect((await loadHealth()).reachable).toBe(false)
+  })
+})

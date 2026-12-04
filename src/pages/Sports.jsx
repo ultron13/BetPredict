@@ -1,0 +1,57 @@
+import { ArrowUpRight } from 'lucide-react'
+import { Panel, AccuracyText, ICON } from '../components/ui.jsx'
+import { SPORT_ORDER, sportMeta } from '../lib/catalog.js'
+import { slateKpis } from '../lib/matches.js'
+import { fmtInt } from '../lib/format.js'
+
+export default function Sports({ matches, stats, go }) {
+  const bySport = {}
+  for (const m of matches) (bySport[m.sportKey] ??= []).push(m)
+  const keys = SPORT_ORDER.filter((k) => bySport[k]).concat(Object.keys(bySport).filter((k) => !SPORT_ORDER.includes(k)))
+
+  return (
+    <div className="page page--sports">
+      <Panel title="Coverage by sport" meta="Today's slate per sport, with each sport's settled record over the retained window.">
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Sport</th>
+                <th scope="col" className="ta-r">Matches</th>
+                <th scope="col" className="ta-r">Predictions</th>
+                <th scope="col" className="ta-r">With expert verdict</th>
+                <th scope="col" className="ta-r">Market-priced</th>
+                <th scope="col" className="ta-r">Settled today</th>
+                <th scope="col">Hit rate (window)</th>
+                <th scope="col"><span className="sr-only">Open</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {keys.map((k) => {
+                const ms = bySport[k]
+                const kp = slateKpis(ms)
+                const { Icon, name } = sportMeta(k)
+                return (
+                  <tr key={k}>
+                    <th scope="row" className="strong"><span className="with-icon"><Icon {...ICON} /> {name}</span></th>
+                    <td className="ta-r num">{fmtInt(kp.matches)}</td>
+                    <td className="ta-r num">{fmtInt(kp.predictions)}</td>
+                    <td className="ta-r num">{fmtInt(kp.expertMatches)}</td>
+                    <td className="ta-r num">{fmtInt(ms.filter((m) => m.probsSource === 'market').length)}</td>
+                    <td className="ta-r num">{kp.settled ? `${kp.won}–${kp.lost}${kp.void ? ` (${kp.void} void)` : ''}` : '—'}</td>
+                    <td><AccuracyText row={stats?.bySport?.[k]} /></td>
+                    <td>
+                      <button type="button" className="btn btn--ghost" onClick={() => go('/predictions', { sport: k })} aria-label={`View ${name} predictions`}>
+                        View <ArrowUpRight {...ICON} size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </div>
+  )
+}

@@ -1,0 +1,169 @@
+// Turns a normalised slate into a flat list of "view matches" with everything the UI
+// needs precomputed once per slate (headline, consensus, status), plus filtering.
+import { pickHeadline, buildConsensus, pickOutcome, sourceKind } from '../../shared/predictions.mjs'
+import { sportMeta } from './catalog.js'
+
+/**
+ * Match status:
+ *  - won / lost / void: graded by settlement (ledger result)
+ *  - upcoming: current-day slate, listed kick-off not yet reached
+ *  - awaiting: kick-off passed (or past slate) without a settled result
+ *  - scheduled: current-day slate, kick-off time not published (TBD)
+ */
+export function matchStatus(m, slateDate, now = new Date(), todayISO) {
+  if (m.result?.status) return m.result.status
+  if (!todayISO || slateDate < todayISO) return 'awaiting'
+  if (slateDate > todayISO) return 'upcoming'
+  const mm = /^(\d{1,2}):(\d{2})$/.exec(m.kickoff || '')
+  if (!mm) return 'scheduled'
+  const mins = +mm[1] * 60 + +mm[2]
+  return mins > now.getHours() * 60 + now.getMinutes() ? 'upcoming' : 'awaiting'
+}
+
+export const SETTLED = new Set(['won', 'lost', 'void'])
+
+export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
+  if (!slate) return []
+  const out = []
+  for (const sport of slate.sports || []) {
+    for (const m of sport.matches || []) {
+      const headline = m.result?.tip
+        ? m.tips.find((t) => t.source === m.result.tip.source && t.market === m.result.tip.market && t.pick === m.result.tip.pick) ?? m.result.tip
+        : pickHeadline(m.tips)
+      const consensus = buildConsensus(m)
+      const sources = [...new Set(m.tips.map((t) => t.source))]
+      out.push({
+        ...m,
+        sportKey: sport.key,
+        sportName: sportMeta(sport.key).name || sport.name,
+        draws: sportMeta(sport.key).draws,
+        headline,
+        headlineOutcome: headline ? pickOutcome(headline, m.home, m.away) : null,
+        consensus,
+        sources,
+        hasExternal: m.tips.some((t) => sourceKind(t.source) !== 'model'),
+        hasExpert: m.tips.some((t) => sourceKind(t.source) === 'expert'),
+        hasMarket: m.tips.some((t) => sourceKind(t.source) === 'market') || m.probsSource === 'market',
+        hasOdds: m.tips.some((t) => Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
+        status: matchStatus(m, slate.slateDate, now, todayISO),
+      })
+    }
+  }
+  return out.sort((a, b) => kickoffKey(a.kickoff) - kickoffKey(b.kickoff) || a.home.localeCompare(b.home))
+}
+
+const kickoffKey = (k) => {
+  const mm = /^(\d{1,2}):(\d{2})$/.exec(k || '')
+  return mm ? +mm[1] * 60 + +mm[2] : 24 * 60
+}
+
+// ---------------------------------------------------------------------------
+// Filters (serialised to the URL; defaults are omitted)
+// ---------------------------------------------------------------------------
+export const FILTER_DEFAULTS = {
+  sport: 'all',
+  q: '',
+  status: 'all',
+  source: 'all',
+  type: 'all',
+  outcome: 'all',
+  market: 'all',
+  agreement: 'all',
+  odds: 'all',
+}
+
+export const STATUS_OPTIONS = [
+  ['all', 'Any status'],
+  ['upcoming', 'Upcoming'],
+  ['awaiting', 'Awaiting result'],
+  ['settled', 'Settled (any)'],
+  ['won', 'Won'],
+  ['lost', 'Lost'],
+  ['void', 'Void'],
+]
+export const TYPE_OPTIONS = [
+  ['all', 'Any prediction type'],
+  ['expert', 'Has expert verdict'],
+  ['market', 'Has bookmaker market'],
+  ['model', 'Model only'],
+]
+export const OUTCOME_OPTIONS = [
+  ['all', 'Any top pick'],
+  ['home', 'Home win'],
+  ['draw', 'Draw'],
+  ['away', 'Away win'],
+]
+export const AGREEMENT_OPTIONS = [
+  ['all', 'Any agreement'],
+  ['agree', 'Sources agree'],
+  ['disagree', 'Sources disagree'],
+  ['none', 'No external verdict'],
+]
+export const ODDS_OPTIONS = [
+  ['all', 'Odds: any'],
+  ['with', 'Has published odds'],
+  ['without', 'No published odds'],
+]
+
+export const disagrees = (c) => Boolean(c.status === 'split' || c.status === 'majority' || c.modelDisagrees || c.marketDisagrees)
+
+export function filtersFromParams(params) {
+  const f = { ...FILTER_DEFAULTS }
+  for (const k of Object.keys(FILTER_DEFAULTS)) {
+    const v = params.get(k)
+    if (v != null && v !== '') f[k] = v
+  }
+  return f
+}
+
+export function activeFilterCount(f) {
+  return Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport' && k !== 'q' && f[k] !== FILTER_DEFAULTS[k]).length
+}
+
+export function filterMatches(matches, f) {
+  const q = f.q.trim().toLowerCase()
+  return matches.filter((m) => {
+    if (f.sport !== 'all' && m.sportKey !== f.sport) return false
+    if (q && !`${m.home} ${m.away}`.toLowerCase().includes(q)) return false
+    if (f.status === 'settled' ? !SETTLED.has(m.status) : f.status !== 'all' && m.status !== f.status) return false
+    if (f.source !== 'all' && !m.sources.includes(f.source)) return false
+    if (f.type === 'expert' && !m.hasExpert) return false
+    if (f.type === 'market' && !m.hasMarket) return false
+    if (f.type === 'model' && m.hasExternal) return false
+    if (f.outcome !== 'all' && m.headlineOutcome !== f.outcome) return false
+    if (f.market !== 'all' && !m.tips.some((t) => t.market === f.market)) return false
+    if (f.agreement === 'agree' && !(m.consensus.n > 0 && !disagrees(m.consensus))) return false
+    if (f.agreement === 'disagree' && !disagrees(m.consensus)) return false
+    if (f.agreement === 'none' && m.consensus.n > 0) return false
+    if (f.odds === 'with' && !m.hasOdds) return false
+    if (f.odds === 'without' && m.hasOdds) return false
+    return true
+  })
+}
+
+/** Distinct values present in the slate, for filter dropdowns. */
+export function filterFacets(matches) {
+  const markets = new Set()
+  const sources = new Set()
+  for (const m of matches) {
+    for (const t of m.tips) { markets.add(t.market); sources.add(t.source) }
+  }
+  return { markets: [...markets].sort(), sources: [...sources].sort() }
+}
+
+/** Overview KPIs, all derived from the slate in view. */
+export function slateKpis(matches) {
+  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0 }
+  for (const m of matches) {
+    k.predictions += m.tips.length
+    k.external += m.tips.filter((t) => sourceKind(t.source) !== 'model').length
+    if (m.hasExpert) k.expertMatches++
+    if (m.status === 'upcoming' || m.status === 'scheduled') k.upcoming++
+    else if (m.status === 'awaiting') k.awaiting++
+    else k[m.status]++
+  }
+  k.settled = k.won + k.lost + k.void
+  k.pending = k.upcoming + k.awaiting
+  k.accuracy = k.won + k.lost ? Math.round((k.won / (k.won + k.lost)) * 1000) / 10 : null
+  return k
+}

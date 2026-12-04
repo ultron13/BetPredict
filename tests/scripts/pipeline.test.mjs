@@ -1,0 +1,283 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { mkdtemp, readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  buildSlate, buildSportMatches, mergeFootballExtras, addOddsEntry, orientTips, CURATED_DATE, SOURCES, SCHEMA_VERSION,
+} from '../../scripts/lib/slate.mjs'
+import { tipsFromProvider, SPORTS } from '../../scripts/lib/providers.mjs'
+import * as odds from '../../scripts/lib/odds-api.mjs'
+import { collectResults, materialise, createResultsMap } from '../../scripts/lib/results.mjs'
+import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle } from './net.mjs'
+import { match, slate, tip } from '../fixtures.mjs'
+
+const football = SPORTS.find((s) => s.key === 'football')
+const quiet = () => { vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}) }
+
+beforeEach(() => { delete process.env.THE_ODDS_API_KEY; delete process.env.THESPORTSDB_KEY })
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('slate assembly', () => {
+  const fix = (slug, home, away) => ({ slug, home, away, kickoff: '15:00', link: `https://www.bettingexpert.com/football/${slug}` })
+
+  it('flips correct scores for reversed matches and keeps market probabilities', () => {
+    const extras = new Map([['chelsea|arsenal', {
+      home: 'Chelsea', away: 'Arsenal', link: 'x',
+      tips: [tip('sm', 'Match Result', 'Chelsea to win'), tip('sm', 'Correct Score', '2-0'), tip('sm', 'Correct Score', 'n/a')],
+      probs: { home: 0.7, draw: 0.1, away: 0.2 },
+    }]])
+    const [m] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
+    expect(m.tips.find((t) => t.market === 'Correct Score').pick).toBe('0-2')
+    expect(m.probs).toEqual({ home: 0.2, draw: 0.1, away: 0.7 })
+    expect(m).toMatchObject({ probsSource: 'market', hasExpert: true, league: null })
+  })
+
+  it('uses model probabilities when no market prices exist, and adds unlisted extras as fixtures', () => {
+    const extras = new Map([
+      ['arsenal|chelsea', { home: 'Arsenal', away: 'Chelsea', link: 'x', tips: [tip('sm', 'Match Result', 'Arsenal to win')] }],
+      ['leeds|hull', { home: 'Leeds', away: 'Hull', link: 'https://www.sportsmole.co.uk/a', tips: [tip('oddsapi', 'Moneyline', 'Leeds to win')], probs: { home: 0.6, draw: 0, away: 0.4 } }],
+      ['empty|none', { home: 'E', away: 'N', tips: [] }],
+      ['bolton|wigan', { home: 'Bolton', away: 'Wigan', kickoff: '19:45', link: 'y', tips: [tip('sm', 'Draw', 'Draw')] }],
+    ])
+    const ms = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
+    expect(ms).toHaveLength(3)
+    expect(ms[0]).toMatchObject({ probsSource: 'model', hasExpert: true })
+    expect(ms[1]).toMatchObject({ id: 'leeds-vs-hull', probsSource: 'market', hasExpert: false, kickoff: 'TBD' })
+    expect(ms[2]).toMatchObject({ id: 'bolton-vs-wigan', kickoff: '19:45', probsSource: 'model' })
+    expect(buildSportMatches(football, [fix('a-vs-b', 'A', 'B')], undefined, 'd')[0].hasExpert).toBe(false)
+  })
+
+  it('orients only parseable correct scores', () => {
+    expect(orientTips([tip('sm', 'Correct Score', '3-1'), tip('sm', 'Total', 'Over')]).map((t) => t.pick)).toEqual(['1-3', 'Over'])
+  })
+
+  it('applies curated tips only on their own date', () => {
+    const sm = new Map([['armenia|moldova', { source: 'sm', hg: 1, ag: 1, home: 'Armenia', away: 'Moldova', link: 'l' }]])
+    const sk = new Map([['armenia|moldova', { source: 'sk', hg: null, ag: null, extra: [{ market: 'Tip', pick: 'x' }], home: 'Armenia', away: 'Moldova', link: 'l2' }]])
+    const on = mergeFootballExtras([sm, sk], tipsFromProvider, CURATED_DATE)
+    const off = mergeFootballExtras([sm, sk], tipsFromProvider, '2026-12-04')
+    const srcs = (m) => [...new Set(m.get('armenia|moldova').tips.map((t) => t.source))]
+    expect(srcs(on)).toEqual(['sm', 'sk', 'fw', 'ds'])
+    expect(srcs(off)).toEqual(['sm', 'sk'])
+    expect(on.get('armenia|moldova').tips.find((t) => t.source === 'fw')).toMatchObject({ oddsKind: 'quoted', confidence: null })
+  })
+
+  it('folds bookmaker odds into existing or new extras', () => {
+    const target = new Map([['a|b', { home: 'A', away: 'B', tips: [tip('sk', 'Moneyline', 'A to win')], kickoff: 'TBD' }]])
+    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '20:00', tips: [tip('oddsapi', 'Moneyline', 'B to win')], probs: { home: 0.4, draw: 0, away: 0.6 } })
+    expect(target.get('a|b')).toMatchObject({ kickoff: '20:00', probsSource: 'market' })
+    expect(target.get('a|b').tips[0].source).toBe('oddsapi')
+    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '21:00', tips: [] })
+    expect(target.get('a|b').kickoff).toBe('20:00')
+    addOddsEntry(target, { home: 'C', away: 'D', tips: [] })
+    expect(target.has('c|d')).toBe(true)
+  })
+
+  it('builds the payload with totals, schema version and an integration report', () => {
+    const now = new Date('2026-12-04T06:00:00Z')
+    const p = buildSlate({
+      dateISO: '2026-12-04',
+      now,
+      fixturesBySport: { football: [fix('a-vs-b', 'A', 'B')], tennis: [], basketball: { error: 'x' } },
+      extras: {},
+      providers: { bettingexpert: { status: 'ok', count: 1 } },
+    })
+    expect(p.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(p.sports.map((s) => s.key)).toEqual(['football'])
+    expect(p.totals).toEqual({ sports: 1, matches: 1, tips: 3 })
+    expect(p.sources).toBe(SOURCES)
+    expect(p.ingest.providers.model).toMatchObject({ status: 'ok', count: 3 })
+    expect(p.ingest.startedAt).toBe(now.toISOString())
+  })
+})
+
+describe('odds-api client', () => {
+  const event = (bk) => ({ home_team: 'Celtics', away_team: 'Knicks', commence_time: '2026-12-04T19:30:00Z', bookmakers: bk })
+  const book = (prices) => ({ markets: [{ key: 'h2h', outcomes: Object.entries(prices).map(([name, price]) => ({ name, price })) }] })
+
+  it('averages prices across bookmakers into a market favourite', () => {
+    const e = odds.eventToEntry(event([book({ Celtics: 1.5, Knicks: 2.8 }), book({ Celtics: 1.7, Knicks: 2.4 }), { markets: [] }]))
+    expect(e.tips[0]).toMatchObject({ source: 'oddsapi', market: 'Moneyline', pick: 'Celtics to win', odds: 1.6, oddsKind: 'bookmaker', confidence: null, bookmakers: 3 })
+    expect(e.probsSource).toBe('market')
+    expect(e.probs.home + e.probs.away).toBeCloseTo(1, 1)
+    expect(e.kickoff).toMatch(/^\d{2}:\d{2}$/)
+  })
+  it('handles three-way markets and favourite draws', () => {
+    const e = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 4, B: 4, Draw: 2 })] })
+    expect(e.tips[0]).toMatchObject({ market: 'Match Result', pick: 'Draw', odds: 2 })
+    expect(e.kickoff).toBe('TBD')
+    expect(odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 2 })] })).toBeNull()
+    expect(odds.eventToEntry({ home_team: 'A', away_team: 'B' })).toBeNull()
+  })
+  it('no-ops without a key', async () => {
+    const f = stubNetwork([])
+    expect(odds.apiKey()).toBeNull()
+    expect(await odds.listActiveSports()).toEqual([])
+    expect(f).not.toHaveBeenCalled()
+  })
+  it('calls the API with the key, tracks quota and records failures without leaking the key', async () => {
+    quiet()
+    process.env.THE_ODDS_API_KEY = 'secret-key'
+    stubNetwork([
+      ['https://api.the-odds-api.com/v4/sports?', { status: 200, body: [{ key: 'basketball_nba', group: 'Basketball', active: true }, { key: 'soccer_epl', group: 'Soccer', active: true }, { key: 'cricket_x', group: 'Cricket', active: false }], headers: { 'x-requests-remaining': '42' } }],
+      ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [event([])]],
+      ['https://api.the-odds-api.com/v4/sports/basketball_nba/scores', { status: 401, body: 'bad key' }],
+    ])
+    expect(await odds.listActiveSports()).toEqual(['basketball_nba'])
+    expect(odds.requestsRemaining()).toBe(42)
+    expect(await odds.getOdds('basketball_nba')).toHaveLength(1)
+    expect(await odds.getScores('basketball_nba')).toBeNull()
+    const errs = odds.takeErrors()
+    expect(errs).toHaveLength(1)
+    expect(errs[0]).toMatch(/HTTP 401/)
+    expect(errs[0]).not.toMatch(/secret-key/)
+    expect(odds.takeErrors()).toEqual([])
+  })
+})
+
+describe('results collection', () => {
+  it('ignores missing and non-numeric scores', () => {
+    const { map, put } = createResultsMap()
+    put('A', 'B', null, 1); put('A', 'B', '', 1); put('A', 'B', 'x', 1); put('A', 'B', '2', '1')
+    expect([...map.values()]).toEqual([{ hg: 2, ag: 1 }])
+  })
+
+  it('merges odds-api scores, overrides and TheSportsDB (test key by default)', async () => {
+    quiet()
+    process.env.THE_ODDS_API_KEY = 'k'
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    await writeFile(join(dir, 'results-override.json'), JSON.stringify({ 'Leeds|Hull': '3-0', bad: 'x' }))
+    const f = stubNetwork([
+      ['https://api.the-odds-api.com/v4/sports?', [{ key: 'basketball_nba', group: 'Basketball', active: true }]],
+      ['https://api.the-odds-api.com/v4/sports/basketball_nba/scores', [
+        { completed: true, home_team: 'Celtics', away_team: 'Knicks', scores: [{ name: 'Celtics', score: '110' }, { name: 'Knicks', score: '101' }] },
+        { completed: false, home_team: 'X', away_team: 'Y' },
+      ]],
+      [/eventsday\.php\?d=2026-12-01/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '2', intAwayScore: '1' }, { strHomeTeam: 'Q', strAwayTeam: 'R', intHomeScore: null, intAwayScore: null }] }],
+      [/eventsday\.php\?d=2026-12-02/, { events: null }],
+      [/eventsday\.php\?d=2026-12-03/, { status: 403, body: 'disabled' }],
+    ])
+    const { results, report } = await collectResults(['2026-12-01', '2026-12-02', '2026-12-03'], { dataDir: dir })
+    expect(results.get('celtics|knicks')).toEqual({ hg: 110, ag: 101 })
+    expect(results.get('leeds|hull')).toEqual({ hg: 3, ag: 0 })
+    expect(results.get('arsenal|chelsea')).toEqual({ hg: 2, ag: 1 })
+    expect(report).toMatchObject({ oddsapi: 1, overrides: 1, thesportsdb: 1 })
+    expect(report.errors[0]).toMatch(/thesportsdb 2026-12-03: HTTP 403/)
+    expect(f.mock.calls.some(([u]) => String(u).includes('/json/123/'))).toBe(true)
+  }, 15000)
+
+  it('uses a configured TheSportsDB key and reports a broken overrides file', async () => {
+    quiet()
+    process.env.THESPORTSDB_KEY = 'premium'
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    await writeFile(join(dir, 'results-override.json'), '{not json')
+    const f = stubNetwork([[/eventsday/, { events: [] }]])
+    const { report } = await collectResults(['2026-12-01'], { dataDir: dir })
+    expect(report.errors[0]).toMatch(/^overrides:/)
+    expect(String(f.mock.calls[0][0])).toContain('/json/premium/')
+    expect((await collectResults([], {})).results.size).toBe(0)
+  })
+
+  it('materialises snapshots and prunes files outside the window', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    await mkdir(join(dir, 'history'), { recursive: true })
+    await writeFile(join(dir, 'history', '2026-10-01.json'), '{}')
+    const s1 = slate('2026-12-02', [{ key: 'football', matches: [match({ result: { status: 'won', score: '1-0', tip: { source: 'model', market: 'Match Result' } } })] }])
+    const s2 = slate('2026-12-01')
+    const index = await materialise([s2, s1], ['2026-12-02', '2026-12-01'], dir)
+    expect(index.map((d) => d.date)).toEqual(['2026-12-02', '2026-12-01'])
+    expect((await readdir(join(dir, 'history'))).sort()).toEqual(['2026-12-01.json', '2026-12-02.json'])
+    expect(JSON.parse(await readFile(join(dir, 'predictions.json'), 'utf8')).slateDate).toBe('2026-12-02')
+    expect(JSON.parse(await readFile(join(dir, 'stats.json'), 'utf8')).overall.won).toBe(1)
+    expect(JSON.parse(await readFile(join(dir, 'dates.json'), 'utf8'))[0]).toMatchObject({ date: '2026-12-02', won: 1 })
+  })
+})
+
+describe('fetch-predictions run (mocked providers)', () => {
+  it('builds, writes and saves a slate with an honest integration report', async () => {
+    quiet()
+    const { run, fetchAllFixtures, addOddsApi } = await import('../../scripts/fetch-predictions.mjs')
+    stubNetwork([
+      [/sportsmole\.co\.uk\/football\/premier-league/, sportsMoleArticle('Arsenal', 2, 0, 'Chelsea')],
+      ['https://www.sportsmole.co.uk/football/preview/', sportsMoleIndex([['arsenal', 'chelsea']])],
+      ['https://www.sportskeeda.com/football', ''],
+      ['https://www.sportskeeda.com/basketball', ''],
+      ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea']])],
+      ['https://www.bettingexpert.com/basketball', bettingexpertHtml('basketball', [['celtics-vs-knicks', '01:00', 'Celtics', 'Knicks']])],
+      ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
+    ])
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    const save = vi.fn()
+    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save })
+    expect(save).toHaveBeenCalledWith('2026-12-04', p)
+    expect(JSON.parse(await readFile(join(dir, 'p.json'), 'utf8')).totals).toEqual(p.totals)
+    expect(p.sports.map((s) => s.key)).toEqual(['football', 'basketball'])
+    const ars = p.sports[0].matches[0]
+    expect(ars.tips[0]).toMatchObject({ source: 'sm', pick: 'Arsenal to win', odds: null })
+    expect(p.ingest.providers).toMatchObject({
+      bettingexpert: { status: 'ok', count: 2 },
+      sm: { status: 'ok', count: 1 },
+      sk: { status: 'error' },
+      oddsapi: { status: 'skipped' },
+      curated: { status: 'inactive' },
+    })
+
+    // Redis down: the slate is still written; the failure is logged, not fatal.
+    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')) })).resolves.toBeTruthy()
+
+    // All bettingexpert sports failing → error; some failing → partial.
+    stubNetwork([['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['a-vs-b', '1:00', 'A', 'B']])]])
+    expect((await fetchAllFixtures()).report.status).toBe('partial')
+    stubNetwork([])
+    expect((await fetchAllFixtures()).report.status).toBe('error')
+
+    // Odds API configured: counts events, reports failures.
+    process.env.THE_ODDS_API_KEY = 'k'
+    stubNetwork([
+      ['https://api.the-odds-api.com/v4/sports?', [{ key: 'basketball_nba', group: 'Basketball', active: true }, { key: 'cricket_ipl', group: 'Cricket', active: true }]],
+      ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D' }]],
+    ])
+    const extras = { basketball: new Map(), cricket: new Map() }
+    expect(await addOddsApi(extras)).toMatchObject({ status: 'ok', count: 1 })
+    stubNetwork([['https://api.the-odds-api.com/v4/sports?', { status: 500, body: 'x' }]])
+    expect(await addOddsApi(extras)).toMatchObject({ status: 'error' })
+  }, 60000)
+})
+
+describe('settle run', () => {
+  it('settles, saves changed slates, materialises and always closes the store', async () => {
+    quiet()
+    const { run } = await import('../../scripts/settle.mjs')
+    stubNetwork([[/eventsday\.php\?d=2026-12-02/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '1', intAwayScore: '0' }] }]])
+    const slates = { '2026-12-02': slate('2026-12-02'), '2026-12-01': slate('2026-12-01', [{ key: 'football', matches: [match({ home: 'X', away: 'Y' })] }]) }
+    const store = {
+      getClient: vi.fn(),
+      listDates: vi.fn(async () => ['2026-12-02', '2026-12-01', '2026-11-30']),
+      getSlate: vi.fn(async (d) => slates[d] ?? null),
+      saveSlate: vi.fn(),
+      closeStore: vi.fn(),
+    }
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    expect(await run({ dataDir: dir, store })).toEqual({ settled: 1, backfilled: 0, days: 2 })
+    expect(store.saveSlate).toHaveBeenCalledTimes(1)
+    expect(store.saveSlate.mock.calls[0][1].sports[0].matches[0].result.status).toBe('won')
+    expect(store.closeStore).toHaveBeenCalled()
+
+    const empty = { ...store, listDates: async () => [], closeStore: vi.fn() }
+    expect(await run({ dataDir: dir, store: empty })).toEqual({ settled: 0, backfilled: 0, days: 0 })
+    expect(empty.closeStore).toHaveBeenCalled()
+
+    const broken = { ...store, listDates: async () => { throw new Error('redis down') }, closeStore: vi.fn() }
+    await expect(run({ dataDir: dir, store: broken })).rejects.toThrow('redis down')
+    expect(broken.closeStore).toHaveBeenCalled()
+  }, 15000)
+
+  it('logs result-source errors', async () => {
+    quiet()
+    const { run } = await import('../../scripts/settle.mjs')
+    stubNetwork([[/eventsday/, { status: 403, body: 'no' }]])
+    const store = { getClient: vi.fn(), listDates: async () => ['2026-12-01'], getSlate: async () => slate('2026-12-01'), saveSlate: vi.fn(), closeStore: vi.fn() }
+    await run({ dataDir: await mkdtemp(join(tmpdir(), 'bp-')), store })
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/result-source error/))
+  }, 15000)
+})

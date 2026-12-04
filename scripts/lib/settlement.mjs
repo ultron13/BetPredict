@@ -1,49 +1,61 @@
-// Pure helpers for grading predictions against final scores.
+// Grading predictions against final scores. The pure grading rules live in
+// shared/predictions.mjs so the frontend and the pipeline can never disagree.
+import { pickHeadline, settleTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
 
-// Headline tip = what the card shows and what we mark won/lost.
-// Mirrors the frontend: prefer a real source over the model, then highest confidence.
-export const pickHeadline = (tips) =>
-  [...tips].sort(
-    (a, b) => (a.source === 'model') - (b.source === 'model') || b.confidence - a.confidence,
-  )[0]
+export { pickHeadline, settleTip }
 
-const has = (text, name) => text.includes(name.toLowerCase())
+/** Look up a final score, tolerating reversed home/away ordering between sources. */
+export function lookup(results, home, away) {
+  const a = results.get(`${normName(home)}|${normName(away)}`)
+  if (a) return { hg: a.hg, ag: a.ag }
+  const b = results.get(`${normName(away)}|${normName(home)}`)
+  if (b) return { hg: b.ag, ag: b.hg } // reversed: swap
+  return null
+}
 
-// Grade a single tip given the final score. Returns 'won' | 'lost' | 'void'
-// ('void' = market we can't settle from a scoreline, e.g. anytime scorer/handicap).
-export function settleTip(tip, hg, ag, home, away) {
-  if (hg == null || ag == null) return 'void'
-  const m = tip.market.toLowerCase()
-  const p = tip.pick.toLowerCase()
-  const total = hg + ag
-  const homeWin = hg > ag
-  const awayWin = ag > hg
-  const draw = hg === ag
+/** Grade every tip of a match (aligned with match.tips by index). */
+export function gradeTips(match, hg, ag) {
+  return normalizeMatch(match).tips.map((t) => settleTip(t, hg, ag, match.home, match.away))
+}
 
-  if (/result|moneyline|winner/.test(m)) {
-    if (p.includes('draw')) return draw ? 'won' : 'lost'
-    if (has(p, home)) return homeWin ? 'won' : 'lost'
-    if (has(p, away)) return awayWin ? 'won' : 'lost'
-    return 'void'
+/**
+ * Settle one match in place. Returns true if the match changed.
+ * - Pending match with a known score → headline graded + every tip graded.
+ * - Already-settled match missing per-tip grades (pre-v2 ledger) → backfill the
+ *   per-tip grades from the stored score; the headline result is never rewritten.
+ */
+export function settleMatch(match, score, now = new Date().toISOString()) {
+  if (match.result) {
+    if (match.result.tipResults) return false
+    const mm = String(match.result.score || '').match(/^(\d+)-(\d+)$/)
+    if (!mm) return false
+    match.result.tipResults = gradeTips(match, +mm[1], +mm[2])
+    return true
   }
-  if (/correct score/.test(m)) {
-    const mm = p.match(/(\d+)\D+(\d+)/)
-    if (!mm) return 'void'
-    return +mm[1] === hg && +mm[2] === ag ? 'won' : 'lost'
+  if (!score) return false
+  const headline = pickHeadline(normalizeMatch(match).tips)
+  if (!headline) return false
+  match.result = {
+    status: settleTip(headline, score.hg, score.ag, match.home, match.away), // won | lost | void
+    score: `${score.hg}-${score.ag}`,
+    tip: { source: headline.source, market: headline.market, pick: headline.pick },
+    tipResults: gradeTips(match, score.hg, score.ag),
+    settledAt: now,
   }
-  if (/total|goals|points|over\/under/.test(m)) {
-    const mm = p.match(/(\d+(?:\.\d+)?)/)
-    if (!mm) return 'void'
-    const line = +mm[1]
-    if (p.includes('over')) return total > line ? 'won' : 'lost'
-    if (p.includes('under')) return total < line ? 'won' : 'lost'
-    return 'void'
+  return true
+}
+
+/** Settle every match in a slate. Returns { settled, backfilled } counts. */
+export function settleSlate(slate, results, now) {
+  let settled = 0
+  let backfilled = 0
+  for (const sport of slate.sports) {
+    for (const m of sport.matches) {
+      const wasSettled = Boolean(m.result)
+      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away), now)) continue
+      if (wasSettled) backfilled++
+      else settled++
+    }
   }
-  if (/both teams/.test(m)) {
-    const yes = hg > 0 && ag > 0
-    if (p.includes('yes')) return yes ? 'won' : 'lost'
-    if (p.includes('no')) return !yes ? 'won' : 'lost'
-    return 'void'
-  }
-  return 'void'
+  return { settled, backfilled }
 }

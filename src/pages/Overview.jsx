@@ -1,0 +1,98 @@
+import { ArrowUpRight } from 'lucide-react'
+import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
+import { AccuracyBars } from '../components/charts.jsx'
+import { ResultBadge, SourceBadge, ConsensusIndicator } from '../components/predictions.jsx'
+import { ProviderStatus, providerRows } from './Sources.jsx'
+import { slateKpis } from '../lib/matches.js'
+import { toRows, recentlySettled } from '../lib/analytics.js'
+import { fmtInt, fmtPct, fmtDateTime } from '../lib/format.js'
+import { sportMeta } from '../lib/catalog.js'
+
+export default function Overview({ matches, slate, stats, sourcesMap, go }) {
+  const k = slateKpis(matches)
+  const o = stats?.overall
+  const settledRecent = recentlySettled(matches, 6)
+  const expertMatches = matches.filter((m) => m.consensus.n > 0).slice(0, 8)
+  const providers = providerRows(slate, matches)
+
+  return (
+    <div className="page page--overview">
+      <dl className="figures">
+        <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sports on this slate`} />
+        <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
+        <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaiting)} awaiting a result`} />
+        <Figure label="Settled" value={fmtInt(k.settled)} note={`${k.won} won · ${k.lost} lost · ${k.void} void`} />
+        <Figure label="Pending" value={fmtInt(k.pending)} note="Upcoming + awaiting result" />
+        <Figure
+          label={`Hit rate, ${stats?.windowDays ?? 31} days`}
+          value={o?.settled ? fmtPct(o.accuracy) : '—'}
+          note={o?.settled ? `${o.won} of ${o.settled} graded headline picks` : 'No settled sample yet'}
+          tone="lead"
+        />
+      </dl>
+
+      <div className="overview-grid">
+        <Panel
+          title="Accuracy by source"
+          meta="Headline picks graded over the retained window. Void and pending excluded."
+          className="span-2"
+          actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Full analysis <ArrowUpRight {...ICON} size={14} /></button>}
+        >
+          <AccuracyBars rows={toRows(stats?.bySource, (key) => sourcesMap[key]?.name || key)} caption="Hit rate by source" />
+        </Panel>
+
+        <Panel title="Provider sync" meta={`Integration report for ${slate.slateDate}`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
+          <ul className="sync-list">
+            {providers.map((p) => (
+              <li key={p.id}>
+                <span className="sync-name">{p.name}</span>
+                <ProviderStatus status={p.status} />
+                <span className="num muted">{p.items != null ? fmtInt(p.items) : '—'}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel title="Accuracy by sport" meta="Headline picks, retained window.">
+          <AccuracyBars rows={toRows(stats?.bySport, (key) => sportMeta(key).name)} caption="Hit rate by sport" />
+        </Panel>
+
+        <Panel title="Where experts weigh in" meta={`${fmtInt(matches.filter((m) => m.consensus.n > 0).length)} matches with an external match-result verdict`}
+          actions={<button type="button" className="btn btn--ghost" onClick={() => go('/insights')}>Compare all</button>}
+        >
+          {expertMatches.length ? (
+            <ul className="compact-list">
+              {expertMatches.map((m) => (
+                <li key={`${m.sportKey}:${m.id}`}>
+                  <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
+                  <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No expert verdicts on this slate">Only the model has picks for these matches.</EmptyState>
+          )}
+        </Panel>
+
+        <Panel title="Recently settled" meta="Latest results written to the ledger for this slate">
+          {settledRecent.length ? (
+            <ul className="compact-list">
+              {settledRecent.map((m) => (
+                <li key={`${m.sportKey}:${m.id}`}>
+                  <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
+                  <span className="compact-meta">
+                    <SourceBadge id={m.result.tip.source} />
+                    <ResultBadge status={m.status} score={m.result.score} />
+                    <span className="muted">{fmtDateTime(m.result.settledAt)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="Nothing settled on this slate yet">Results are graded by the daily settlement run once final scores are published.</EmptyState>
+          )}
+        </Panel>
+      </div>
+    </div>
+  )
+}

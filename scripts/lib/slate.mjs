@@ -1,0 +1,177 @@
+// Pure slate assembly: fixtures + scraped extras + model → the payload stored in
+// Redis and served to the frontend. No I/O here, so it is fully unit-testable.
+import { normName as norm } from '../../shared/predictions.mjs'
+import { BASE, SPORTS, modelPredict } from './providers.mjs'
+
+export const SCHEMA_VERSION = 2
+
+export const SOURCES = {
+  bettingexpert: { name: 'bettingexpert', short: 'BE', color: '#00c389', url: BASE },
+  oddsapi: { name: 'The Odds API', short: 'OA', color: '#0aa6ff', url: 'https://the-odds-api.com' },
+  sm: { name: 'SportsMole', short: 'SM', color: '#e8462a', url: 'https://www.sportsmole.co.uk' },
+  sk: { name: 'Sportskeeda', short: 'SK', color: '#13a05a', url: 'https://www.sportskeeda.com' },
+  model: { name: 'BetPredict Model', short: 'AI', color: '#7c5cff', url: '' },
+  fw: { name: 'FootballWhispers', short: 'FW', color: '#e23744', url: 'https://footballwhispers.com' },
+  ds: { name: 'DailySports', short: 'DS', color: '#2f6df6', url: 'https://dailysports.net' },
+  jb: { name: 'JohnnyBet', short: 'JB', color: '#f5a623', url: 'https://www.johnnybet.com' },
+}
+
+// ---------- curated expert football tips (gathered 09 Jun 2026) ----------
+// These were published for that day's fixtures only. They are applied on that date
+// alone, so a future meeting of the same teams never inherits stale tips.
+export const CURATED_DATE = '2026-06-09'
+const q = (t) => ({ oddsKind: 'quoted', confidence: null, ...t })
+export const EXPERT_FOOTBALL = {
+  [`${norm('Armenia')}|${norm('Moldova')}`]: [
+    q({ source: 'fw', market: 'Both Teams To Score', pick: 'Yes', odds: 2.07, note: 'Meetings between these teams have often produced goals at both ends.' }),
+    q({ source: 'ds', market: 'Both Teams To Score', pick: 'Yes', odds: 2.05 }),
+    q({ source: 'fw', market: 'Correct Score', pick: '1-1', odds: 6.5 }),
+  ],
+  [`${norm('Belarus')}|${norm('Burkina Faso')}`]: [
+    q({ source: 'fw', market: 'First Goal', pick: 'Belarus to score first', odds: 1.95, note: 'Belarus drew first blood in each of their last three games.' }),
+    q({ source: 'ds', market: 'Total Goals', pick: 'Over 2.0', odds: 1.85 }),
+  ],
+  [`${norm('Hungary')}|${norm('Kazakhstan')}`]: [
+    q({ source: 'fw', market: 'Match Result', pick: 'Hungary to win', odds: 1.4, note: 'Hungary are unbeaten in 2026, winning two of their last three matches.' }),
+    q({ source: 'ds', market: 'Team Goals', pick: 'Hungary Over 2.5', odds: 2.2 }),
+  ],
+  [`${norm('San Marino')}|${norm('Azerbaijan')}`]: [
+    q({ source: 'fw', market: 'Handicap', pick: 'Azerbaijan -1.5', odds: 1.65, note: 'Bet of the Day. San Marino lost recent games 7-1 and 10-0.' }),
+    q({ source: 'jb', market: 'Match Result', pick: 'Azerbaijan to win', odds: 1.25 }),
+  ],
+  [`${norm('Peru')}|${norm('Spain')}`]: [
+    q({ source: 'fw', market: 'Match Result', pick: 'Spain to win', odds: 1.55, note: 'Spain have won the first half in six of their last nine internationals.' }),
+  ],
+}
+
+/** Flip "a-b" correct-score picks when a source listed the teams the other way round. */
+export function orientTips(tips) {
+  return tips.map((t) => {
+    if (!/correct score/i.test(t.market)) return t
+    const mm = String(t.pick).match(/^(\d+)-(\d+)$/)
+    return mm ? { ...t, pick: `${mm[2]}-${mm[1]}` } : t
+  })
+}
+
+/** Merge per-source scraped maps into one extras map keyed "home|away". */
+export function mergeFootballExtras(maps, tipsFromProvider, dateISO) {
+  const out = new Map()
+  for (const m of maps) {
+    for (const [key, e] of m) {
+      if (!out.has(key)) out.set(key, { home: e.home, away: e.away, link: e.link, tips: [] })
+      out.get(key).tips.push(...tipsFromProvider(e, e.home, e.away))
+    }
+  }
+  if (dateISO === CURATED_DATE) {
+    for (const [key, tips] of Object.entries(EXPERT_FOOTBALL)) {
+      if (out.has(key)) out.get(key).tips.push(...tips)
+    }
+  }
+  return out
+}
+
+/** Fold an odds-api entry into an extras map (bookmaker consensus leads). */
+export function addOddsEntry(target, entry) {
+  const key = `${norm(entry.home)}|${norm(entry.away)}`
+  if (target.has(key)) {
+    const ex = target.get(key)
+    ex.tips = [...entry.tips, ...ex.tips]
+    ex.probs = entry.probs || ex.probs
+    ex.probsSource = entry.probs ? 'market' : ex.probsSource
+    if (!ex.kickoff || ex.kickoff === 'TBD') ex.kickoff = entry.kickoff
+  } else {
+    target.set(key, entry)
+  }
+}
+
+/** Build one sport's matches from its fixtures and scraped extras. */
+export function buildSportMatches(sport, fixtures, sportExtras, dateISO) {
+  const matchedKeys = new Set()
+  const liveExtra = (home, away) => {
+    if (!sportExtras) return null
+    const a = `${norm(home)}|${norm(away)}`
+    const b = `${norm(away)}|${norm(home)}`
+    if (sportExtras.has(a)) { matchedKeys.add(a); return { ex: sportExtras.get(a), reversed: false } }
+    if (sportExtras.has(b)) { matchedKeys.add(b); return { ex: sportExtras.get(b), reversed: true } }
+    return null
+  }
+  const marketProbs = (ex, reversed) => {
+    if (!ex.probs) return null
+    return reversed ? { home: ex.probs.away, draw: ex.probs.draw, away: ex.probs.home } : ex.probs
+  }
+
+  const matches = fixtures.map((fix) => {
+    const model = modelPredict(fix, sport, dateISO)
+    const hit = liveExtra(fix.home, fix.away)
+    const expertTips = hit ? (hit.reversed ? orientTips(hit.ex.tips) : hit.ex.tips) : []
+    const mp = hit && marketProbs(hit.ex, hit.reversed)
+    return {
+      id: fix.slug,
+      sport: sport.key,
+      league: null,
+      home: fix.home,
+      away: fix.away,
+      kickoff: fix.kickoff,
+      link: fix.link,
+      probs: mp || model.probs,
+      probsSource: mp ? 'market' : 'model',
+      hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
+      tips: [...expertTips, ...model.tips],
+    }
+  })
+
+  // Matches a scraped source covered that bettingexpert didn't list are added as
+  // their own fixtures so those sources' predictions always appear.
+  if (sportExtras) {
+    for (const [key, ex] of sportExtras) {
+      if (matchedKeys.has(key) || !ex.tips.length) continue
+      const kickoff = ex.kickoff || 'TBD'
+      const fix = { slug: key.replace('|', '-vs-'), home: ex.home, away: ex.away, kickoff, link: ex.link }
+      const model = modelPredict(fix, sport, dateISO)
+      matches.push({
+        id: fix.slug, sport: sport.key, league: null,
+        home: ex.home, away: ex.away, kickoff, link: ex.link,
+        probs: ex.probs || model.probs,
+        probsSource: ex.probs ? 'market' : 'model',
+        hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
+        tips: [...ex.tips, ...model.tips],
+      })
+    }
+  }
+  return matches
+}
+
+/**
+ * Assemble the full payload.
+ * @param fixturesBySport { [sportKey]: fixture[] | { error } }
+ * @param extras { [sportKey]: Map }
+ * @param providers integration report entries keyed by provider id
+ */
+export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date() }) {
+  const sportsOut = []
+  for (const sport of SPORTS) {
+    const fixtures = fixturesBySport[sport.key]
+    if (!Array.isArray(fixtures) || !fixtures.length) continue
+    const matches = buildSportMatches(sport, fixtures, extras[sport.key], dateISO)
+    sportsOut.push({ key: sport.key, name: sport.name, icon: sport.icon, count: matches.length, matches })
+  }
+  const totalMatches = sportsOut.reduce((s, x) => s + x.matches.length, 0)
+  const totalTips = sportsOut.reduce((s, x) => s + x.matches.reduce((a, m) => a + m.tips.length, 0), 0)
+  const tipsBySource = {}
+  for (const s of sportsOut) for (const m of s.matches) for (const t of m.tips) tipsBySource[t.source] = (tipsBySource[t.source] || 0) + 1
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt: now.toISOString(),
+    slateDate: dateISO,
+    totals: { sports: sportsOut.length, matches: totalMatches, tips: totalTips },
+    sources: SOURCES,
+    ingest: {
+      startedAt: startedAt ?? now.toISOString(),
+      finishedAt: now.toISOString(),
+      providers: { ...providers, model: { status: 'ok', count: tipsBySource.model || 0, at: now.toISOString() } },
+      tipsBySource,
+    },
+    sports: sportsOut,
+  }
+}

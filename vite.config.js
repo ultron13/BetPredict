@@ -11,4 +11,35 @@ export default defineConfig({
       '/api': { target: 'http://localhost:3001', changeOrigin: true },
     },
   },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'node',
+          environment: 'node',
+          env: { HTTP_BACKOFF_MS: '1' },
+          include: ['tests/{shared,scripts,server}/**/*.test.{js,mjs}'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'ui',
+          environment: 'jsdom',
+          include: ['tests/ui/**/*.test.{js,jsx}'],
+          setupFiles: ['tests/ui/setup.js'],
+        },
+      },
+    ],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx}', 'shared/**/*.mjs', 'server/**/*.mjs', 'scripts/**/*.mjs'],
+      // Process bootstraps only: they wire modules together and are exercised by the
+      // production verification run (server start, pipeline run), not unit tests.
+      exclude: ['src/main.jsx', 'server/index.mjs', 'tests/**'],
+      reporter: ['text', 'json-summary', 'html'],
+      thresholds: { statements: 85, branches: 85, functions: 85, lines: 85 },
+    },
+  },
 })

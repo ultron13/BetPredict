@@ -1,0 +1,173 @@
+// Hand-built SVG/HTML charts: thin marks, recessive axes, hover readouts and a
+// table view for every chart. Text never wears a series colour.
+import { useState } from 'react'
+import { fmtDayMonth } from '../lib/format.js'
+import { SMALL_SAMPLE } from '../lib/analytics.js'
+
+/**
+ * Horizontal accuracy bars on a fixed 0–100% scale with sample size per row.
+ * It is a real table, so it is also its own table view.
+ */
+export function AccuracyBars({ rows, caption, empty = 'No settled predictions in this window yet.' }) {
+  const shown = rows.filter((r) => r.settled > 0)
+  if (!shown.length) return <p className="muted chart-empty">{empty}</p>
+  return (
+    <table className="accbars">
+      <caption className="sr-only">{caption}</caption>
+      <thead className="sr-only">
+        <tr><th scope="col">Group</th><th scope="col">Hit rate</th><th scope="col">Won</th><th scope="col">Lost</th><th scope="col">Void</th></tr>
+      </thead>
+      <tbody>
+        {shown.map((r) => (
+          <tr key={r.key} title={`${r.label}: ${r.won} won, ${r.lost} lost, ${r.void} void`}>
+            <th scope="row" className="accbars-label">{r.label}</th>
+            <td className="accbars-bar">
+              <div className="accbars-barwrap">
+                <span className="accbars-track"><span className="accbars-fill" style={{ width: `${r.accuracy ?? 0}%` }} /></span>
+                <span className="accbars-value num">{r.accuracy}%</span>
+              </div>
+            </td>
+            <td className="accbars-n num">
+              {r.won}–{r.lost}
+              {r.void > 0 && <span className="muted"> · {r.void} void</span>}
+              {r.settled < SMALL_SAMPLE && <span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+// Plot geometry in a 0–100 coordinate space. The SVG stretches to its container
+// (preserveAspectRatio="none", non-scaling strokes); text and dots are HTML so they
+// stay a constant size at every width.
+const pctY = (v, max) => 100 - (v / max) * 100
+
+function Plot({ ticks, xLabels, label, onMove, onLeave, children, overlay }) {
+  return (
+    <div className="plot">
+      <div className="plot-y" aria-hidden="true">
+        {ticks.map(([v, text]) => <span key={v} style={{ top: `${v}%` }}>{text}</span>)}
+      </div>
+      <div className="plot-area">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={label} onMouseMove={onMove} onMouseLeave={onLeave}>
+          {ticks.map(([v]) => <line key={v} x1="0" x2="100" y1={v} y2={v} className="grid" vectorEffect="non-scaling-stroke" />)}
+          {children}
+        </svg>
+        {overlay}
+      </div>
+      <div className="plot-x" aria-hidden="true">{xLabels.map((t, i) => <span key={i}>{t}</span>)}</div>
+    </div>
+  )
+}
+
+/** Daily settled record: stacked won / lost columns, one per retained day. */
+export function DailyRecordChart({ daily }) {
+  const [hover, setHover] = useState(null)
+  const days = daily.filter(Boolean)
+  if (!days.some((d) => d.won + d.lost > 0)) return <p className="muted chart-empty">No settled matches in the retained window yet.</p>
+  const max = Math.max(...days.map((d) => d.won + d.lost), 1)
+  const slot = 100 / days.length
+  const bw = Math.min(slot * 0.6, 4)
+  const mid = Math.ceil(max / 2)
+  const ticks = [...new Set([0, mid, max])].map((t) => [pctY(t, max), t])
+  const hd = hover != null ? days[hover] : null
+  return (
+    <figure className="chart">
+      <div className="chart-legend" aria-hidden="true">
+        <span><i className="sw sw--won" /> Won</span><span><i className="sw sw--lost" /> Lost</span>
+      </div>
+      <Plot
+        ticks={ticks}
+        xLabels={[fmtDayMonth(days[0].date), fmtDayMonth(days[days.length - 1].date)]}
+        label="Won and lost matches per day"
+        onLeave={() => setHover(null)}
+        overlay={hd && (
+          <div className="chart-tip" role="status">
+            <strong>{fmtDayMonth(hd.date)}</strong> {hd.won} won · {hd.lost} lost{hd.void ? ` · ${hd.void} void` : ''}
+            {hd.won + hd.lost > 0 && <> · {Math.round((hd.won / (hd.won + hd.lost)) * 100)}%</>}
+          </div>
+        )}
+      >
+        {days.map((d, i) => {
+          const x = i * slot + (slot - bw) / 2
+          const wonTop = pctY(d.won, max)
+          const lostTop = pctY(d.won + d.lost, max)
+          return (
+            <g key={d.date} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} aria-label={`${fmtDayMonth(d.date)}: ${d.won} won, ${d.lost} lost`}>
+              <rect x={i * slot} y="0" width={slot} height="100" fill="transparent" />
+              {d.won > 0 && <rect x={x} y={wonTop} width={bw} height={100 - wonTop} className="bar--won" />}
+              {d.lost > 0 && <rect x={x} y={lostTop} width={bw} height={Math.max(wonTop - lostTop - 1, 0.5)} className="bar--lost" />}
+            </g>
+          )
+        })}
+      </Plot>
+      <details className="chart-table">
+        <summary>View as table</summary>
+        <table className="data-table">
+          <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th><th scope="col" className="ta-r">Void</th><th scope="col" className="ta-r">Pending</th></tr></thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.date}><td>{fmtDayMonth(d.date)}</td><td className="ta-r num">{d.won}</td><td className="ta-r num">{d.lost}</td><td className="ta-r num">{d.void ?? 0}</td><td className="ta-r num">{d.pending ?? 0}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  )
+}
+
+/** Rolling hit-rate line on a fixed 0–100% axis; days without settled picks break the line. */
+export function RollingLine({ points, window }) {
+  const [hover, setHover] = useState(null)
+  if (points.filter((p) => p.accuracy != null).length < 2) {
+    return <p className="muted chart-empty">At least two days with settled matches are needed for a trend.</p>
+  }
+  const x = (i) => (i / (points.length - 1)) * 100
+  const y = (v) => pctY(v, 100)
+  let d = ''
+  points.forEach((p, i) => {
+    if (p.accuracy == null) return
+    const prev = points[i - 1]
+    d += `${!prev || prev.accuracy == null ? 'M' : 'L'}${x(i).toFixed(2)},${y(p.accuracy).toFixed(2)} `
+  })
+  const hp = hover != null ? points[hover] : null
+  return (
+    <figure className="chart">
+      <Plot
+        ticks={[[0, '100%'], [50, '50%'], [100, '0%']]}
+        xLabels={[fmtDayMonth(points[0].date), fmtDayMonth(points[points.length - 1].date)]}
+        label={`${window}-day rolling hit rate`}
+        onMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          const rel = (e.clientX - r.left) / r.width
+          setHover(Math.max(0, Math.min(points.length - 1, Math.round(rel * (points.length - 1)))))
+        }}
+        onLeave={() => setHover(null)}
+        overlay={hp && (
+          <>
+            <span className="crosshair" style={{ left: `${x(hover)}%` }} aria-hidden="true" />
+            {hp.accuracy != null && <span className="dot" style={{ left: `${x(hover)}%`, top: `${y(hp.accuracy)}%` }} aria-hidden="true" />}
+            <div className="chart-tip" role="status">
+              <strong>{fmtDayMonth(hp.date)}</strong> {hp.accuracy != null ? `${hp.accuracy}% over ${hp.settled} settled` : 'No settled matches'}
+            </div>
+          </>
+        )}
+      >
+        <path d={d} className="line" vectorEffect="non-scaling-stroke" />
+      </Plot>
+      <details className="chart-table">
+        <summary>View as table</summary>
+        <table className="data-table">
+          <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">{window}-day hit rate</th><th scope="col" className="ta-r">Settled</th></tr></thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{p.settled}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  )
+}

@@ -1,0 +1,229 @@
+import { describe, it, expect } from 'vitest'
+import {
+  pickOutcome, pickHeadline, settleTip, normalizeTip, normalizeMatch, normalizeSlate, probsSourceOf,
+  buildConsensus, sourceKind, isResultMarket, normName,
+} from '../../shared/predictions.mjs'
+import { tip, match, slate } from '../fixtures.mjs'
+
+describe('sourceKind / helpers', () => {
+  it('classifies sources and never treats the market as an expert', () => {
+    expect(sourceKind('model')).toBe('model')
+    expect(sourceKind('oddsapi')).toBe('market')
+    expect(sourceKind('sm')).toBe('expert')
+    expect(sourceKind('unknown-new-source')).toBe('expert')
+  })
+  it('recognises result markets', () => {
+    expect(isResultMarket('Match Result')).toBe(true)
+    expect(isResultMarket('Moneyline')).toBe(true)
+    expect(isResultMarket('Match Winner')).toBe(true)
+    expect(isResultMarket('Total Goals')).toBe(false)
+    expect(isResultMarket()).toBe(false)
+  })
+  it('normalises names to letters only', () => {
+    expect(normName("St. Mirren F.C.")).toBe('stmirrenfc')
+    expect(normName(null)).toBe('')
+  })
+})
+
+describe('pickOutcome', () => {
+  it('maps picks to home / draw / away', () => {
+    expect(pickOutcome(tip('sm', 'Match Result', 'Arsenal to win'), 'Arsenal', 'Chelsea')).toBe('home')
+    expect(pickOutcome(tip('sm', 'Match Result', 'Chelsea to win'), 'Arsenal', 'Chelsea')).toBe('away')
+    expect(pickOutcome(tip('sm', 'Match Result', 'Draw'), 'Arsenal', 'Chelsea')).toBe('draw')
+  })
+  it('returns null for non-result markets and unknown names', () => {
+    expect(pickOutcome(tip('sm', 'Total Goals', 'Over 2.5'), 'Arsenal', 'Chelsea')).toBeNull()
+    expect(pickOutcome(tip('sm', 'Match Result', 'Spurs to win'), 'Arsenal', 'Chelsea')).toBeNull()
+    expect(pickOutcome(null, 'a', 'b')).toBeNull()
+  })
+  it('prefers the longer name when one team name contains the other', () => {
+    expect(pickOutcome(tip('sk', 'Moneyline', 'Al Ahli Jeddah to win'), 'Al Ahli', 'Al Ahli Jeddah')).toBe('away')
+    expect(pickOutcome(tip('sk', 'Moneyline', 'Al Ahli Jeddah to win'), 'Al Ahli Jeddah', 'Al Ahli')).toBe('home')
+  })
+})
+
+describe('pickHeadline', () => {
+  it('prefers real sources over the model, result markets first, then publish order', () => {
+    const tips = [
+      tip('model', 'Match Result', 'Arsenal to win', { confidence: 5 }),
+      tip('sm', 'Correct Score', '2-1'),
+      tip('sm', 'Match Result', 'Arsenal to win'),
+    ]
+    expect(pickHeadline(tips)).toBe(tips[2])
+  })
+  it('keeps publish order between non-result external tips', () => {
+    const tips = [tip('sk', 'Total Goals', 'Over 2.5'), tip('sk', 'Correct Score', '2-1')]
+    expect(pickHeadline(tips)).toBe(tips[0])
+  })
+  it('ranks model tips by result market then confidence', () => {
+    const tips = [
+      tip('model', 'Both Teams To Score', 'Yes', { confidence: 5 }),
+      tip('model', 'Match Result', 'Arsenal to win', { confidence: 2 }),
+      tip('model', 'Match Result', 'Draw', { confidence: 3 }),
+    ]
+    expect(pickHeadline(tips)).toBe(tips[2])
+  })
+  it('handles empty and missing confidence', () => {
+    expect(pickHeadline([])).toBeUndefined()
+    expect(pickHeadline()).toBeUndefined()
+    const tips = [tip('model', 'Total', 'Over'), tip('model', 'Total', 'Under', { confidence: 1 })]
+    expect(pickHeadline(tips)).toBe(tips[1])
+  })
+})
+
+describe('settleTip', () => {
+  const H = 'Arsenal'
+  const A = 'Chelsea'
+  const g = (market, pick, hg, ag) => settleTip(tip('sm', market, pick), hg, ag, H, A)
+
+  it('grades result markets', () => {
+    expect(g('Match Result', 'Arsenal to win', 2, 1)).toBe('won')
+    expect(g('Match Result', 'Arsenal to win', 1, 1)).toBe('lost')
+    expect(g('Moneyline', 'Chelsea to win', 0, 3)).toBe('won')
+    expect(g('Match Result', 'Draw', 1, 1)).toBe('won')
+    expect(g('Match Result', 'Draw', 2, 1)).toBe('lost')
+    expect(g('Match Result', 'Someone to win', 2, 1)).toBe('void')
+  })
+  it('grades correct score', () => {
+    expect(g('Correct Score', '2-1', 2, 1)).toBe('won')
+    expect(g('Correct Score', '2-1', 1, 2)).toBe('lost')
+    expect(g('Correct Score', 'any', 1, 2)).toBe('void')
+  })
+  it('grades totals, with a push on whole lines', () => {
+    expect(g('Total Goals', 'Over 2.5', 2, 1)).toBe('won')
+    expect(g('Total Goals', 'Under 2.5', 2, 1)).toBe('lost')
+    expect(g('Total Goals', 'Over 2.0', 1, 1)).toBe('void')
+    expect(g('Total Goals', 'Under 2.0', 1, 1)).toBe('void')
+    expect(g('Total Points', 'Under 210.5', 100, 100)).toBe('won')
+    expect(g('Total Goals', 'Over (line)', 2, 1)).toBe('void')
+    expect(g('Total Goals', '2.5', 2, 1)).toBe('void')
+    expect(g('Total Goals', 'Over 1.5', 1, 0)).toBe('lost')
+    expect(g('Total Goals', 'Under 1.5', 0, 0)).toBe('won')
+  })
+  it('never grades team-specific goal lines from the total', () => {
+    expect(g('Team Goals', 'Hungary Over 2.5', 3, 0)).toBe('void')
+  })
+  it('grades both teams to score', () => {
+    expect(g('Both Teams To Score', 'Yes', 1, 1)).toBe('won')
+    expect(g('Both Teams To Score', 'Yes', 1, 0)).toBe('lost')
+    expect(g('Both Teams To Score', 'No', 1, 0)).toBe('won')
+    expect(g('Both Teams To Score', 'No', 2, 2)).toBe('lost')
+    expect(g('Both Teams To Score', 'Maybe', 2, 2)).toBe('void')
+  })
+  it('voids ungradable markets and missing scores', () => {
+    expect(g('Handicap', 'Azerbaijan -1.5', 0, 3)).toBe('void')
+    expect(g('Match Result', 'Arsenal to win', null, 1)).toBe('void')
+    expect(settleTip(null, 1, 1, H, A)).toBe('void')
+    expect(settleTip({ source: 'x' }, 1, 0, H, A)).toBe('void')
+  })
+})
+
+describe('normalizeTip (provenance)', () => {
+  it('drops placeholder odds/confidence from legacy scraped tips', () => {
+    const t = normalizeTip({ source: 'sm', market: 'Match Result', pick: 'Arsenal to win', odds: 1.72, confidence: 5 })
+    expect(t).toMatchObject({ odds: null, oddsKind: null, confidence: null, kind: 'expert' })
+  })
+  it('keeps odds whose provenance is known', () => {
+    expect(normalizeTip({ source: 'oddsapi', market: 'Moneyline', pick: 'x', odds: 1.5, confidence: 4 })).toMatchObject({ odds: 1.5, oddsKind: 'bookmaker', confidence: null, kind: 'market' })
+    expect(normalizeTip({ source: 'sk', market: 'Moneyline', pick: 'x', odds: 1.6 })).toMatchObject({ odds: 1.6, oddsKind: 'quoted' })
+    expect(normalizeTip({ source: 'sk', market: 'Total', pick: 'x', odds: 1.83 })).toMatchObject({ odds: null })
+    expect(normalizeTip({ source: 'fw', market: 'BTTS', pick: 'Yes', odds: 2.07, confidence: 4 })).toMatchObject({ odds: 2.07, oddsKind: 'quoted', confidence: null })
+    expect(normalizeTip({ source: 'model', market: 'Match Result', pick: 'x', odds: 1.9, confidence: 3 })).toMatchObject({ odds: 1.9, oddsKind: 'model-fair', confidence: 3 })
+  })
+  it('trusts explicit v2 provenance', () => {
+    expect(normalizeTip({ source: 'sm', market: 'M', pick: 'p', odds: 2, oddsKind: 'quoted' })).toMatchObject({ odds: 2, oddsKind: 'quoted' })
+    expect(normalizeTip({ source: 'sm', market: 'M', pick: 'p', odds: null, oddsKind: 'quoted' })).toMatchObject({ odds: null, oddsKind: null })
+  })
+})
+
+describe('normalizeMatch', () => {
+  it('flips a legacy correct score that contradicts the same source’s result pick', () => {
+    const m = normalizeMatch(match({
+      home: 'Senegal', away: 'Saudi Arabia',
+      tips: [tip('sm', 'Match Result', 'Senegal to win'), tip('sm', 'Correct Score', '0-2')],
+    }))
+    expect(m.tips[1].pick).toBe('2-0')
+  })
+  it('leaves consistent, drawn and unparseable scores alone', () => {
+    const m = normalizeMatch(match({
+      tips: [
+        tip('sm', 'Match Result', 'Arsenal to win'), tip('sm', 'Correct Score', '2-0'),
+        tip('sk', 'Match Result', 'Draw'), tip('sk', 'Correct Score', '1-1'),
+        tip('fw', 'Correct Score', '1-0'), tip('ds', 'Match Result', 'Arsenal to win'), tip('ds', 'Correct Score', 'n/a'),
+        tip('jb', 'Match Result', 'Chelsea to win'), tip('jb', 'Correct Score', '1-1'),
+      ],
+    }))
+    expect(m.tips.map((t) => t.pick)).toEqual(['Arsenal to win', '2-0', 'Draw', '1-1', '1-0', 'Arsenal to win', 'n/a', 'Chelsea to win', '1-1'])
+  })
+  it('hides the legacy "Live fixture" placeholder league', () => {
+    expect(normalizeMatch(match({ league: 'Live fixture' })).league).toBeNull()
+    expect(normalizeMatch(match({ league: 'Premier League' })).league).toBe('Premier League')
+    expect(normalizeMatch({ home: 'a', away: 'b' }).tips).toEqual([])
+  })
+})
+
+describe('probsSourceOf', () => {
+  it('uses explicit provenance first', () => {
+    expect(probsSourceOf({ probsSource: 'market', probs: {} })).toBe('market')
+    expect(probsSourceOf({ tips: [] })).toBeNull()
+  })
+  it('infers market prices for legacy slates', () => {
+    expect(probsSourceOf({ probs: {}, tips: [tip('oddsapi', 'Moneyline', 'x')] })).toBe('market')
+    expect(probsSourceOf({ probs: {}, link: 'https://www.sportskeeda.com/x', tips: [tip('sk', 'Moneyline', 'x')] })).toBe('market')
+    expect(probsSourceOf({ probs: {}, link: 'https://www.bettingexpert.com/x', tips: [tip('sk', 'Moneyline', 'x')] })).toBe('model')
+    expect(probsSourceOf({ probs: {} })).toBe('model')
+  })
+})
+
+describe('normalizeSlate', () => {
+  it('normalises every match and passes through null', () => {
+    expect(normalizeSlate(null)).toBeNull()
+    const s = normalizeSlate(slate())
+    expect(s.sports[0].matches[0].tips[0].kind).toBe('model')
+    expect(normalizeSlate({ slateDate: 'x' }).sports).toEqual([])
+  })
+})
+
+describe('buildConsensus', () => {
+  const T = (src, pick) => tip(src, 'Match Result', pick)
+  it('reports no consensus when only the model has a view', () => {
+    const c = buildConsensus(match())
+    expect(c).toMatchObject({ status: 'none', n: 0, outcome: null, model: 'home', agreement: null, modelDisagrees: false })
+  })
+  it('counts one vote per provider and ignores repeats', () => {
+    const c = buildConsensus(match({ tips: [T('sm', 'Arsenal to win'), T('sm', 'Arsenal to win'), T('sk', 'Arsenal to win')] }))
+    expect(c).toMatchObject({ status: 'unanimous', n: 2, outcome: 'home', agreement: 1 })
+    expect(c.counts).toEqual({ home: 2, draw: 0, away: 0 })
+  })
+  it('flags a provider that published conflicting result tips', () => {
+    const c = buildConsensus(match({ tips: [T('sm', 'Arsenal to win'), T('sm', 'Chelsea to win')] }))
+    expect(c.conflicted).toEqual(['sm'])
+    expect(c.counts.home).toBe(1)
+  })
+  it('detects splits and majorities', () => {
+    expect(buildConsensus(match({ tips: [T('sm', 'Arsenal to win'), T('sk', 'Chelsea to win')] })).status).toBe('split')
+    const maj = buildConsensus(match({ tips: [T('sm', 'Arsenal to win'), T('sk', 'Arsenal to win'), T('fw', 'Draw')] }))
+    expect(maj).toMatchObject({ status: 'majority', outcome: 'home' })
+    expect(maj.agreement).toBeCloseTo(2 / 3)
+    expect(buildConsensus(match({ tips: [T('sm', 'Draw')] })).status).toBe('single')
+  })
+  it('keeps market and model outside the expert vote and flags disagreement', () => {
+    const c = buildConsensus(match({
+      tips: [T('sm', 'Chelsea to win'), tip('oddsapi', 'Moneyline', 'Arsenal to win'), T('model', 'Arsenal to win')],
+    }))
+    expect(c).toMatchObject({ n: 1, outcome: 'away', market: 'home', model: 'home', marketDisagrees: true, modelDisagrees: true })
+  })
+  it('derives the market favourite from market-implied probabilities', () => {
+    const base = { tips: [T('sm', 'Arsenal to win')], probsSource: 'market' }
+    expect(buildConsensus(match({ ...base, probs: { home: 0.6, draw: 0.1, away: 0.3 } })).market).toBe('home')
+    expect(buildConsensus(match({ ...base, probs: { home: 0.2, draw: 0.1, away: 0.7 } })).market).toBe('away')
+    expect(buildConsensus(match({ ...base, probs: { home: 0.3, draw: 0.4, away: 0.3 } })).market).toBe('draw')
+    expect(buildConsensus(match({ ...base, probs: { home: 0.3, away: 0.7 } })).market).toBe('away')
+    expect(buildConsensus(match({ ...base, probsSource: 'model' })).market).toBeNull()
+  })
+  it('compares the model to the market when there is no expert view', () => {
+    const c = buildConsensus(match({ tips: [tip('oddsapi', 'Moneyline', 'Chelsea to win'), T('model', 'Arsenal to win')] }))
+    expect(c.modelDisagrees).toBe(true)
+    expect(buildConsensus({ home: 'a', away: 'b' }).status).toBe('none')
+  })
+})
