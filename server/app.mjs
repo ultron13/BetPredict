@@ -7,6 +7,9 @@
  *   GET /api/slate?date=   slate for a date (defaults to the most recent)
  *   GET /api/stats         accuracy aggregates (match level + prediction level)
  *   GET /api/sports?date=  lightweight sport list + counts for a date
+ *   GET  /api/assistant    whether the AI assistant is configured (and which model)
+ *   POST /api/assistant    { messages, date?, focusId?, slip? } → grounded reply via OpenRouter;
+ *                          the assistant may change the slip with tools and return it
  */
 import express from 'express'
 import helmet from 'helmet'
@@ -17,6 +20,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlate } from '../scripts/lib/stats.mjs'
+import { createAssistant, validateConversation, AssistantError } from './assistant.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -40,6 +44,8 @@ export function createApp({
   cacheTtlMs = 15_000,
   rateLimitPerMin = 120,
   healthTimeoutMs = 2000,
+  assistant = createAssistant(),
+  assistantRatePerMin = 10,
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
   // Tiny in-process cache so bursts of traffic don't re-read Redis.
@@ -112,6 +118,36 @@ export function createApp({
     res.set('Cache-Control', 'public, max-age=30').json(computeStats(slates))
   }))
 
+  app.get('/api/assistant', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ configured: assistant.configured, model: assistant.configured ? assistant.model : null })
+  })
+
+  // Model calls are slow and metered: a tighter per-IP limit and a small JSON body.
+  const assistantLimit = rateLimit({
+    windowMs: 60_000, limit: assistantRatePerMin, standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many questions. Wait a minute and try again.' }),
+  })
+  app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const { messages, error } = validateConversation(req.body?.messages)
+    if (error) return res.status(400).json({ error: 'invalid_request', message: error })
+    const { date, error: dateError } = parseDateParam(req.body?.date ?? undefined)
+    if (dateError) return res.status(400).json({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
+    const focusId = typeof req.body?.focusId === 'string' && req.body.focusId.length <= 200 ? req.body.focusId : undefined
+    if (!assistant.configured) return res.status(503).json({ error: 'assistant_not_configured' })
+
+    const { dates, slates } = await loadRetained()
+    const day = date ?? dates[0]
+    const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
+    try {
+      const out = await assistant.reply({ messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip })
+      res.json({ ...out, slateDate: slate?.slateDate ?? null })
+    } catch (e) {
+      if (!(e instanceof AssistantError)) throw e
+      res.status(e.status).json({ error: e.code })
+    }
+  }))
+
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 
   if (distDir && existsSync(distDir)) {
@@ -125,6 +161,8 @@ export function createApp({
 
   // Central error handler: log the detail, return a stable shape.
   app.use((err, req, res, _next) => {
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_request', message: 'body must be valid JSON' })
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' })
     log('error', 'request_failed', { path: req.path, error: err.message })
     res.status(500).json({ error: 'internal_error' })
   })

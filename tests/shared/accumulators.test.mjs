@@ -1,0 +1,228 @@
+import { describe, it, expect, vi } from 'vitest'
+import {
+  ACCA_SIZES, MIN_LEG_PROB, marketGroup, isGradable, estimateProb, legCandidates, buildAccumulators,
+  gradeLeg, gradeAccumulator, accaRisk, oneIn,
+} from '../../shared/accumulators.mjs'
+import { summariseAccumulators, accaPrompt } from '../../scripts/lib/acca-ai.mjs'
+import { accumulatorStats } from '../../scripts/lib/stats.mjs'
+import { tip, match, slate } from '../fixtures.mjs'
+
+/** n football matches, each with a model result tip (60%) and a model Over 2.5 tip (prob given). */
+function manyMatches(n, { overProb = 0.6, expertOn = () => false } = {}) {
+  return Array.from({ length: n }, (_, i) => {
+    const home = `Home${i}`
+    const tips = [
+      tip('model', 'Match Result', `${home} to win`, { prob: 0.6 }),
+      tip('model', 'Total Goals', 'Over 2.5', { prob: overProb }),
+    ]
+    if (expertOn(i)) tips.push(tip('sm', 'Match Result', `${home} to win`))
+    return match({ id: `m${i}`, home, away: `Away${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 }, tips })
+  })
+}
+const slateOf = (matches, extra) => slate('2026-12-04', [{ key: 'football', name: 'Football', matches }], extra)
+
+describe('market helpers', () => {
+  it('groups markets for the mixture rule', () => {
+    expect(marketGroup('Match Result')).toBe('Result')
+    expect(marketGroup('Both Teams To Score')).toBe('Both teams to score')
+    expect(marketGroup('Total Goals')).toBe('Totals')
+    expect(marketGroup('Over/Under')).toBe('Totals')
+    expect(marketGroup('Handicap')).toBe('Handicap')
+    expect(marketGroup()).toBe('')
+  })
+  it('accepts only picks a final score can settle', () => {
+    const g = (m, p) => isGradable(tip('sm', m, p), 'Arsenal', 'Chelsea')
+    expect(g('Match Result', 'Arsenal to win')).toBe(true)
+    expect(g('Match Result', 'Somebody else')).toBe(false)
+    expect(g('Both Teams To Score', 'Yes')).toBe(true)
+    expect(g('Both Teams To Score', 'Maybe')).toBe(false)
+    expect(g('Total Goals', 'Over 2.5')).toBe(true)
+    expect(g('Total Points', 'Over (line)')).toBe(false)
+    expect(g('Correct Score', '2-1')).toBe(false)
+    expect(g('Team Goals', 'Arsenal over 1.5')).toBe(false)
+    expect(g('Handicap', 'Arsenal -1')).toBe(false)
+    expect(isGradable({}, 'A', 'B')).toBe(false)
+  })
+})
+
+describe('estimateProb', () => {
+  const m = match({
+    probsSource: 'market',
+    tips: [
+      tip('model', 'Total Goals', 'Over 2.5', { prob: 0.64 }),
+      tip('model', 'Both Teams To Score', 'Yes', { prob: 0.55 }),
+      tip('sm', 'Total Goals', 'Over 2.5'),
+    ],
+  })
+  it('uses the probability strip for result markets, labelled by its source', () => {
+    expect(estimateProb(m, 'Match Result', 'Arsenal to win')).toEqual({ prob: 0.5, from: 'market' })
+    expect(estimateProb(match(), 'Match Result', 'Draw')).toEqual({ prob: 0.25, from: 'model' })
+    expect(estimateProb(match({ probs: null }), 'Match Result', 'Arsenal to win')).toBeNull()
+  })
+  it("uses the model's own estimate, or its complement for the other side", () => {
+    expect(estimateProb(m, 'Total Goals', 'Over 2.5')).toEqual({ prob: 0.64, from: 'model' })
+    expect(estimateProb(m, 'Total Goals', 'Under 2.5')).toEqual({ prob: 0.36, from: 'model' })
+    expect(estimateProb(m, 'Both Teams To Score', 'No')).toEqual({ prob: 0.45, from: 'model' })
+    expect(estimateProb(m, 'Total Goals', 'Under 3.5')).toBeNull()
+    expect(estimateProb(m, 'Corners', 'Over 9.5')).toBeNull()
+  })
+  it('handles a model "No" pick and its "Yes" complement', () => {
+    const n = match({ tips: [tip('model', 'Both Teams To Score', 'No', { prob: 0.52 })] })
+    expect(estimateProb(n, 'Both Teams To Score', 'Yes')).toEqual({ prob: 0.48, from: 'model' })
+  })
+})
+
+describe('legCandidates', () => {
+  it('merges backers per pick, tiers them and drops weak or ungradable picks', () => {
+    const m = match({
+      tips: [
+        tip('model', 'Match Result', 'Arsenal to win', { prob: 0.5 }),
+        tip('sm', 'Match Result', 'Arsenal to win'),
+        tip('sm', 'Match Result', 'Arsenal to win'), // same provider twice → one backer
+        tip('sk', 'Total Goals', 'Over 2.5'),
+        tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 }),
+        tip('sk', 'Both Teams To Score', 'Yes'), // no estimate → dropped
+        tip('model', 'Match Result', 'Draw', { prob: 0.25 }), // below MIN_LEG_PROB → dropped
+        tip('sm', 'Correct Score', '2-1'), // ungradable → dropped
+      ],
+    })
+    const legs = legCandidates(m, 'football')
+    expect(legs.map((l) => [l.market, l.pick, l.backers, l.tier, l.prob])).toEqual([
+      ['Match Result', 'Arsenal to win', ['model', 'sm'], 'agree', 0.5],
+      ['Total Goals', 'Over 2.5', ['sk', 'model'], 'agree', 0.7],
+    ])
+    expect(legs[0]).toMatchObject({ matchId: 'arsenal-vs-chelsea', sport: 'football', group: 'Result', probFrom: 'model', kickoff: '15:00' })
+    expect(MIN_LEG_PROB).toBe(0.5)
+  })
+  it('labels expert-only and model-only legs', () => {
+    const m = match({ tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('model', 'Total Goals', 'Under 2.5', { prob: 0.6 })], kickoff: undefined, link: undefined })
+    expect(legCandidates(m, 'football').map((l) => [l.tier, l.kickoff, l.link])).toEqual([['expert', null, null], ['model', null, null]])
+    expect(legCandidates({ ...m, tips: undefined }, 'football')).toEqual([])
+  })
+})
+
+describe('buildAccumulators', () => {
+  it('builds one leg per match, mixes markets and prefers expert agreement', () => {
+    const s = slateOf(manyMatches(8, { overProb: 0.9, expertOn: (i) => i === 7 }))
+    const [six, eight, ten] = buildAccumulators(s, { sizes: [6, 8, 10] })
+    expect(six.status).toBe('built')
+    expect(new Set(six.legs.map((l) => l.matchId)).size).toBe(6)
+    // Expert + model agreement ranks first even though Over 2.5 has a higher probability.
+    expect(six.legs[0]).toMatchObject({ matchId: 'm7', tier: 'agree', market: 'Match Result' })
+    // No group takes more than half the legs.
+    expect(six.markets).toEqual({ Result: 3, Totals: 3 })
+    expect(six.expertLegs).toBe(1)
+    expect(six.agreeLegs).toBe(1)
+    expect(six.combinedProb).toBeCloseTo(0.6 ** 3 * 0.9 ** 3, 10)
+    expect(six.fairOdds).toBe(Math.round((1 / six.combinedProb) * 100) / 100)
+    expect(eight.status).toBe('built')
+    expect(ten).toEqual({ id: 'acca-10', size: 10, status: 'insufficient', qualifying: 8, legs: [] })
+  })
+  it('skips settled matches and reports how many matches qualify', () => {
+    const ms = manyMatches(7)
+    ms[0].result = { status: 'won' }
+    const out = buildAccumulators(slateOf(ms))
+    expect(out.map((a) => a.size)).toEqual(ACCA_SIZES)
+    expect(out[0].status).toBe('built')
+    expect(out[1]).toMatchObject({ status: 'insufficient', qualifying: 6 })
+  })
+  it('counts as insufficient when the market cap, not the match count, blocks a size', () => {
+    // Only result legs qualify (totals at 40%), so a 6-leg accumulator can hold 3 at most.
+    const [six] = buildAccumulators(slateOf(manyMatches(6, { overProb: 0.4 })), { sizes: [6] })
+    expect(six).toMatchObject({ status: 'insufficient', qualifying: 3 })
+  })
+})
+
+describe('grading', () => {
+  const built = () => {
+    const ms = manyMatches(6)
+    const s = slateOf(ms)
+    const [acca] = buildAccumulators(s, { sizes: [6] })
+    return { s, ms, acca }
+  }
+  const settle = (m, grades) => { m.result = { status: 'settled', tipResults: grades } }
+
+  it('is pending until every leg settles, and grades legs from the ledger', () => {
+    const { s, ms, acca } = built()
+    expect(gradeAccumulator(acca, s)).toMatchObject({ status: 'pending', pending: 6 })
+    ms.forEach((m) => settle(m, ['won', 'won']))
+    expect(gradeAccumulator(acca, s)).toMatchObject({ status: 'won', won: 6, lost: 0 })
+  })
+  it('is lost when any leg loses, even with others pending', () => {
+    const { s, ms, acca } = built()
+    settle(ms.find((m) => m.id === acca.legs[0].matchId), ['lost', 'lost'])
+    expect(gradeAccumulator(acca, s)).toMatchObject({ status: 'lost', lost: 1, pending: 5 })
+  })
+  it('is void when every leg is void, and treats unknown grades as pending', () => {
+    const { s, ms, acca } = built()
+    ms.forEach((m) => settle(m, ['void', 'void']))
+    expect(gradeAccumulator(acca, s).status).toBe('void')
+    const byId = new Map([['football|x', { result: { tipResults: ['weird'] }, tips: [tip('model', 'A', 'B')] }]])
+    expect(gradeLeg({ sport: 'football', matchId: 'x', market: 'A', pick: 'B' }, byId)).toBe('pending')
+    expect(gradeLeg({ sport: 'football', matchId: 'x', market: 'Z', pick: 'B' }, byId)).toBe('pending')
+    expect(gradeLeg({ sport: 'football', matchId: 'nope' }, byId)).toBe('pending')
+  })
+  it('aggregates a per-size record across slates, counting each date once', () => {
+    const { s, ms, acca } = built()
+    ms.forEach((m) => settle(m, ['won', 'won']))
+    const other = slateOf(manyMatches(6))
+    other.slateDate = '2026-12-03'
+    other.accumulators = buildAccumulators(other, { sizes: [6, 8] })
+    s.accumulators = [acca, { id: 'acca-8', size: 8, status: 'insufficient', legs: [] }]
+    const rows = accumulatorStats([s, s, other, { slateDate: '2026-12-02', sports: [] }])
+    expect(Object.keys(rows)).toEqual(['6'])
+    expect(rows[6]).toMatchObject({ built: 2, won: 1, lost: 0, pending: 1, settled: 1, accuracy: 100 })
+    expect(rows[6].legs).toMatchObject({ won: 6, lost: 0, settled: 6 })
+  })
+})
+
+describe('labels', () => {
+  it('describes risk and odds in plain words', () => {
+    expect(accaRisk(6)).toBe('Higher variance')
+    expect(accaRisk(10)).toBe('High variance')
+    expect(accaRisk(30)).toBe('Very high variance')
+    expect(oneIn(0.25)).toBe('about 1 in 4')
+    expect(oneIn(1 / 4567)).toBe('about 1 in 4,600')
+    expect(oneIn(0)).toBe('—')
+  })
+})
+
+describe('AI summaries', () => {
+  const accas = () => buildAccumulators(slateOf(manyMatches(8, { expertOn: (i) => i < 2 })), { sizes: [6, 8, 10] })
+
+  it('skips without a key and never calls the model', async () => {
+    const chatImpl = vi.fn()
+    expect(await summariseAccumulators(accas(), { apiKey: '', chatImpl })).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })
+    expect(chatImpl).not.toHaveBeenCalled()
+  })
+  it('summarises built accumulators only, one at a time, and reports partial failures', async () => {
+    const list = accas()
+    const chatImpl = vi.fn()
+      .mockResolvedValueOnce({ text: 'Six legs.', model: 'm1' })
+      .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'empty' }))
+    const log = vi.fn()
+    const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', sources: slate().sources, chatImpl, log })
+    expect(chatImpl).toHaveBeenCalledTimes(2)
+    expect(list[0].ai).toEqual({ summary: 'Six legs.', model: 'm1' })
+    expect(list[1].ai).toBeNull()
+    expect(list[2].ai).toBeUndefined()
+    expect(report).toEqual({ status: 'partial', count: 1, model: 'm', error: '8: empty' })
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('1/2'))
+    const [{ messages }] = chatImpl.mock.calls[0]
+    expect(messages[0].content).toMatch(/Never call anything certain/)
+    expect(messages[1].content).toContain('6-selection accumulator')
+  })
+  it('reports ok and error outcomes', async () => {
+    expect(await summariseAccumulators(accas(), { apiKey: 'k', model: 'm', chatImpl: async () => ({ text: 't', model: 'm' }) }))
+      .toEqual({ status: 'ok', count: 2, model: 'm' })
+    expect((await summariseAccumulators(accas(), { apiKey: 'k', model: 'm', chatImpl: async () => { throw new Error('down') } })).status).toBe('error')
+  })
+  it('writes a prompt that names the sources and the stated chance', () => {
+    const [six] = accas()
+    const p = accaPrompt(six, slate().sources)
+    expect(p).toContain(oneIn(six.combinedProb))
+    expect(p).toContain('backed by BetPredict Model and SportsMole')
+    expect(accaPrompt(six)).toContain('backed by BetPredict Model and sm')
+    expect(p.split('\n').filter((l) => /^\d+\. /.test(l))).toHaveLength(6)
+  })
+})

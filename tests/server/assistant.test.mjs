@@ -1,0 +1,298 @@
+import { describe, it, expect, vi } from 'vitest'
+import request from 'supertest'
+import { chat, OpenRouterError, OPENROUTER_URL, DEFAULT_MODEL } from '../../scripts/lib/openrouter.mjs'
+import {
+  describeMatch, describeAccumulators, words, mentionedMatches, buildContext, validateConversation,
+  createAssistant, assistantFromEnv, AssistantError, SYSTEM_PROMPT, MAX_TURNS, MAX_CHARS, MAX_CONTEXT_CHARS,
+} from '../../server/assistant.mjs'
+import { createApp } from '../../server/app.mjs'
+import { buildAccumulators } from '../../shared/accumulators.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+const okBody = (over = {}) => ({ model: 'served-model', usage: { total_tokens: 42 }, choices: [{ message: { content: '  An answer.  ' }, finish_reason: 'stop' }], ...over })
+const response = (body, { ok = true, status = 200, json = true } = {}) => ({ ok, status, json: json ? async () => body : async () => { throw new SyntaxError('html') } })
+const user = (content) => ({ role: 'user', content })
+
+describe('OpenRouter client', () => {
+  it('posts the conversation with the key and returns the trimmed answer', async () => {
+    const fetchImpl = vi.fn(async () => response(okBody()))
+    const out = await chat({ apiKey: 'k', messages: [user('hi')], appUrl: 'https://bp.test', fetchImpl })
+    expect(out).toEqual({ text: 'An answer.', model: 'served-model', tokens: 42, truncated: false, toolCalls: [] })
+    const [url, init] = fetchImpl.mock.calls[0]
+    expect(url).toBe(OPENROUTER_URL)
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer k', 'HTTP-Referer': 'https://bp.test', 'X-Title': 'BetPredict' })
+    const body = JSON.parse(init.body)
+    expect(body).toMatchObject({ model: DEFAULT_MODEL, max_tokens: 2500, messages: [user('hi')], reasoning: { exclude: true } })
+  })
+  it('omits the referer without an app URL and flags truncated answers', async () => {
+    const fetchImpl = vi.fn(async () => response({ choices: [{ message: { content: 'cut' }, finish_reason: 'length' }] }))
+    const out = await chat({ apiKey: 'k', model: 'm', messages: [], fetchImpl })
+    expect(out).toEqual({ text: 'cut', model: 'm', tokens: null, truncated: true, toolCalls: [] })
+    expect(fetchImpl.mock.calls[0][1].headers).not.toHaveProperty('HTTP-Referer')
+  })
+  const fails = async (fetchImpl, opts = {}) => {
+    try { await chat({ apiKey: 'k', messages: [], fetchImpl, ...opts }) } catch (e) { return e }
+    throw new Error('expected a failure')
+  }
+  it('maps transport failures to timeout or network', async () => {
+    const abort = await fails(() => Promise.reject(Object.assign(new Error('a'), { name: 'AbortError' })))
+    expect(abort).toBeInstanceOf(OpenRouterError)
+    expect(abort.code).toBe('timeout')
+    expect((await fails(() => Promise.reject(new Error('dns')))).code).toBe('network')
+  })
+  it('aborts a request that exceeds the timeout', async () => {
+    const hang = (_u, { signal }) => new Promise((_r, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('a'), { name: 'AbortError' }))))
+    expect((await fails(hang, { timeoutMs: 5 })).code).toBe('timeout')
+  })
+  it('maps HTTP and in-body errors, and empty answers', async () => {
+    expect(await fails(async () => response({}, { ok: false, status: 429 }))).toMatchObject({ code: 'rate_limited', status: 429 })
+    expect(await fails(async () => response(null, { ok: false, status: 502, json: false }))).toMatchObject({ code: 'upstream', status: 502 })
+    expect(await fails(async () => response({ error: { code: 429 } }))).toMatchObject({ code: 'rate_limited' })
+    expect(await fails(async () => response({ error: { code: 500 } }))).toMatchObject({ code: 'upstream', status: 500 })
+    expect(await fails(async () => response({ choices: [{ message: { content: '   ' }, finish_reason: 'length' }] }))).toMatchObject({ code: 'empty', finish: 'length' })
+    expect(await fails(async () => response({}))).toMatchObject({ code: 'empty', finish: null })
+  })
+})
+
+// ---------- grounding ----------
+const sources = slate().sources
+const expertMatch = match({
+  id: 'ars-che',
+  probsSource: 'market',
+  tips: [
+    tip('sm', 'Match Result', 'Chelsea to win', { odds: 2.4, oddsKind: 'quoted' }),
+    tip('oddsapi', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'bookmaker' }),
+    tip('model', 'Match Result', 'Arsenal to win', { odds: 1.8, oddsKind: 'model-fair', confidence: 4 }),
+    tip('sk', 'Total Goals', 'Over 2.5'),
+    tip('newsrc', 'Total Goals', 'Over 2.5', { odds: 1.7 }),
+  ],
+})
+
+describe('describeMatch', () => {
+  it('labels every source, price kind and probability origin', () => {
+    const text = describeMatch({ ...expertMatch, sportName: 'Football' }, sources)
+    expect(text).toContain('[ars-che] Football · Arsenal v Chelsea · kick-off 15:00')
+    expect(text).toContain('market-implied (bookmaker prices, margin removed): home 50%, draw 25%, away 25%')
+    expect(text).toContain('[SportsMole] (expert) Match Result: Chelsea to win @2.40 quoted by the source')
+    expect(text).toContain('[The Odds API] (bookmaker market) Match Result: Arsenal to win @1.90 bookmaker average')
+    expect(text).toContain('[BetPredict Model] (BetPredict Model algorithm) Match Result: Arsenal to win @1.80 model fair price, model confidence 4/5')
+    expect(text).toContain('[Sportskeeda] (expert) Total Goals: Over 2.5 no price published')
+    expect(text).toContain('[newsrc] (expert) Total Goals: Over 2.5 @1.70')
+    expect(text).toMatch(/Expert agreement on the result: .*Chelsea win \(1 of 1 providers\).*market favours another outcome.*model disagrees/)
+  })
+  it('covers model-only, two-way, unlisted and settled matches', () => {
+    const m = match({ kickoff: null, probs: { home: 0.6, draw: null, away: 0.4 }, result: { score: '2-1', status: 'won' } })
+    const text = describeMatch({ ...m, sportName: 'Basketball' }, undefined)
+    expect(text).toContain('kick-off time not listed')
+    expect(text).toContain('model estimate: home 60%, away 40%')
+    expect(text).toContain('No external expert result prediction for this match.')
+    expect(text).toContain('[BetPredict Model]')
+    expect(text).toContain('Settled: final score 2-1; headline pick won')
+    expect(describeMatch({ ...match({ probs: null, tips: undefined }), sportName: 'X' })).not.toContain('Probabilities')
+  })
+})
+
+describe('describeAccumulators', () => {
+  it('lists each built accumulator with its legs and grades', () => {
+    const ms = Array.from({ length: 6 }, (_, i) => match({ id: `m${i}`, home: `H${i}`, away: `A${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 }, tips: [tip('model', 'Match Result', `H${i} to win`, { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 })] }))
+    const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])
+    s.accumulators = buildAccumulators(s, { sizes: [6, 8] })
+    const text = describeAccumulators(s)
+    expect(text).toMatch(/6-selection: estimated chance [\d.]+% \(about 1 in \d+\), fair odds [\d.]+, status pending \(0 won, 0 lost, 6 pending\)/)
+    expect(text).toContain('backed by [BetPredict Model], leg pending')
+    expect(text).not.toContain('8-selection')
+    expect(describeAccumulators(slate())).toBe('BetPredict accumulators: none were built for this slate.')
+  })
+})
+
+describe('mentionedMatches', () => {
+  const ms = [
+    match({ id: 'a', home: 'Manchester United', away: 'Atlético Madrid' }),
+    match({ id: 'b', home: 'Real Betis', away: 'Leeds' }),
+    match({ id: 'c', home: 'AC', away: 'Roma' }),
+  ]
+  const ids = (q) => mentionedMatches(ms, q).map((m) => m.id)
+  it('normalises accents and punctuation', () => {
+    expect(words('Atlético, Madrid!')).toBe('atletico madrid')
+    expect(words(null)).toBe('')
+  })
+  it('finds full names and distinctive first words only', () => {
+    expect(ids('What about atletico madrid?')).toEqual(['a'])
+    expect(ids('manchester tonight')).toEqual(['a'])
+    expect(ids('real tonight')).toEqual([])
+    expect(ids('Leeds odds')).toEqual(['b'])
+    expect(ids('ac')).toEqual([])
+    expect(ids('roma')).toEqual(['c'])
+    expect(ids('')).toEqual([])
+  })
+})
+
+describe('buildContext', () => {
+  const modelOnly = match({ id: 'quiet', home: 'Bolton', away: 'Wigan', kickoff: '18:00' })
+  const s = slate('2026-12-04', [
+    { key: 'football', name: 'Football', count: 2, matches: [expertMatch, modelOnly] },
+    { key: 'basketball', name: 'Basketball', matches: [match({ id: 'late', home: 'Celtics', away: 'Knicks', kickoff: '01:00', tips: [tip('sk', 'Moneyline', 'Celtics to win')] })] },
+  ], { totals: { matches: 3 } })
+  const stats = { predictions: { bySource: { sm: { settled: 10, accuracy: 60, won: 6, lost: 4, void: 1 }, sk: { settled: 0 } } } }
+
+  it('says when there is no slate', () => {
+    expect(buildContext({ slate: null })).toEqual({ text: 'No prediction slate is available right now.', matchIds: [] })
+  })
+  it('defaults to expert-covered matches sorted by kick-off, with totals and track record', () => {
+    const { text, matchIds } = buildContext({ slate: s, stats, question: 'what is good today' })
+    expect(matchIds).toEqual(['late', 'ars-che'])
+    expect(text).toContain('Slate date: 2026-12-04')
+    expect(text).toContain('Totals: 3 matches across Football 2, Basketball 1.')
+    expect(text).toContain('[SportsMole] 60% hit rate over 10 settled predictions (6 won, 4 lost, 1 void)')
+    expect(text).not.toContain('Sportskeeda] 0')
+    expect(text).not.toContain('looking at match')
+  })
+  it('puts the focused match first, then matches named in the question', () => {
+    const { text, matchIds } = buildContext({ slate: s, stats: { bySource: { sm: { settled: 2, accuracy: 50, won: 1, lost: 1 } } }, focusId: 'quiet', question: 'compare with Celtics' })
+    expect(matchIds).toEqual(['quiet', 'late'])
+    expect(text).toContain('The user is looking at match [quiet].')
+    expect(text).toContain('(1 won, 1 lost)')
+  })
+  it('handles a slate with no expert coverage, no stats, and accumulator questions', () => {
+    const bare = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [modelOnly] }])
+    delete bare.totals
+    const { text, matchIds } = buildContext({ slate: bare, focusId: 'missing', question: 'build me an acca' })
+    expect(matchIds).toEqual([])
+    expect(text).toContain('Totals: 1 matches across Football 1.')
+    expect(text).toContain('No settled predictions in the 31-day window yet')
+    expect(text).toContain('No matches with external expert predictions on this slate.')
+    expect(text).toContain('BetPredict accumulators: none were built')
+  })
+  it('stops adding matches at the context limit', () => {
+    const many = Array.from({ length: 40 }, (_, i) => match({ id: `x${i}`, home: `Home${i}`, away: `Away${i}`, tips: Array.from({ length: 12 }, () => tip('sm', 'Match Result', `Home${i} to win — ${'a long note '.repeat(5)}`)) }))
+    const { text, matchIds } = buildContext({ slate: slate('2026-12-04', [{ key: 'football', name: 'Football', matches: many }]), question: '' })
+    expect(text).toContain('(more matches omitted for length)')
+    expect(text.length).toBeLessThanOrEqual(MAX_CONTEXT_CHARS + 50)
+    expect(matchIds.length).toBeLessThan(40)
+  })
+})
+
+describe('validateConversation', () => {
+  it('accepts a trimmed conversation ending with the user, keeping the last turns', () => {
+    const long = Array.from({ length: MAX_TURNS + 3 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: ` q${i} ` }))
+    long.push(user('last'))
+    const { messages } = validateConversation(long)
+    expect(messages).toHaveLength(MAX_TURNS)
+    expect(messages.at(-1)).toEqual(user('last'))
+    expect(messages[0].content).not.toMatch(/^\s/)
+  })
+  it('rejects malformed conversations', () => {
+    expect(validateConversation(undefined).error).toMatch(/non-empty array/)
+    expect(validateConversation([]).error).toMatch(/non-empty array/)
+    expect(validateConversation([null]).error).toMatch(/role/)
+    expect(validateConversation([{ role: 'system', content: 'x' }]).error).toMatch(/role/)
+    expect(validateConversation([{ role: 'user', content: '  ' }]).error).toMatch(/text content/)
+    expect(validateConversation([{ role: 'user', content: 5 }]).error).toMatch(/text content/)
+    expect(validateConversation([user('x'.repeat(MAX_CHARS + 1))]).error).toMatch(/2000 characters/)
+    expect(validateConversation([user('a'), { role: 'assistant', content: 'b' }]).error).toMatch(/last message/)
+  })
+})
+
+describe('createAssistant', () => {
+  const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [expertMatch] }])
+
+  it('is unconfigured without a key', async () => {
+    const a = createAssistant()
+    expect(a.configured).toBe(false)
+    await expect(a.reply({ messages: [user('hi')] })).rejects.toMatchObject({ code: 'assistant_not_configured', status: 503 })
+  })
+  it('grounds the system prompt in the slate and logs metadata only', async () => {
+    const fetchImpl = vi.fn(async () => response(okBody()))
+    const log = vi.fn()
+    const a = createAssistant({ apiKey: 'secret-key', model: 'm', fetchImpl, log })
+    const out = await a.reply({ messages: [user('What about Arsenal?')], slate: s, stats: {}, focusId: undefined })
+    expect(out).toEqual({ reply: 'An answer.', model: 'served-model', matchIds: ['ars-che'], truncated: false, actions: [] })
+    const sent = JSON.parse(fetchImpl.mock.calls[0][1].body).messages
+    expect(sent[0].role).toBe('system')
+    expect(sent[0].content.startsWith(SYSTEM_PROMPT)).toBe(true)
+    expect(sent[0].content).toContain('DATA:\nSlate date: 2026-12-04')
+    expect(sent[1]).toEqual(user('What about Arsenal?'))
+    expect(log).toHaveBeenCalledWith('info', 'assistant_reply', expect.objectContaining({ model: 'served-model', tokens: 42, matches: 1 }))
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret-key|Arsenal/)
+  })
+  it('maps upstream failures to API errors', async () => {
+    const failWith = (code) => createAssistant({ apiKey: 'k', fetchImpl: async () => { throw Object.assign(new Error(code), { name: code === 'timeout' ? 'AbortError' : 'Error' }) } })
+    await expect(failWith('timeout').reply({ messages: [user('q')], slate: s })).rejects.toMatchObject({ code: 'assistant_timeout', status: 504 })
+    await expect(failWith('network').reply({ messages: [user('q')], slate: s })).rejects.toMatchObject({ code: 'assistant_unavailable', status: 502 })
+    const busy = createAssistant({ apiKey: 'k', fetchImpl: async () => response({}, { ok: false, status: 429 }) })
+    const err = await busy.reply({ messages: [user('q')], slate: s }).catch((e) => e)
+    expect(err).toBeInstanceOf(AssistantError)
+    expect(err).toMatchObject({ code: 'assistant_busy', status: 429, message: 'assistant_busy' })
+  })
+  it('lets programming errors through', async () => {
+    const a = createAssistant({ apiKey: 'k', fetchImpl: async () => response(okBody()) })
+    await expect(a.reply({ messages: [user('q')], slate: { sports: null } })).rejects.toBeInstanceOf(TypeError)
+  })
+  it('reads its configuration from the environment', () => {
+    expect(assistantFromEnv({})).toMatchObject({ configured: false, model: DEFAULT_MODEL })
+    expect(assistantFromEnv({ OPENROUTER_API_KEY: 'k', OPENROUTER_MODEL: 'x/y', APP_URL: 'https://a' })).toMatchObject({ configured: true, model: 'x/y' })
+  })
+})
+
+describe('assistant API routes', () => {
+  const day = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [expertMatch] }])
+  const store = (slates = { '2026-12-04': day }) => ({
+    listDates: async () => Object.keys(slates).sort().reverse(),
+    getSlate: async (d) => slates[d] ?? null,
+    getSlates: async (ds) => ds.map((d) => slates[d]).filter(Boolean),
+    ping: async () => true,
+  })
+  const fake = (over = {}) => ({ configured: true, model: 'm', reply: vi.fn(async () => ({ reply: 'ok', model: 'm', matchIds: [], truncated: false })), ...over })
+  const appWith = (assistant, opts = {}) => createApp({ store: store(opts.slates), assistant, log: () => {}, ...opts })
+
+  it('GET reports whether the assistant is configured', async () => {
+    const on = await request(appWith(fake())).get('/api/assistant')
+    expect(on.body).toEqual({ configured: true, model: 'm' })
+    expect(on.headers['cache-control']).toBe('no-store')
+    const off = await request(appWith(fake({ configured: false }))).get('/api/assistant')
+    expect(off.body).toEqual({ configured: false, model: null })
+  })
+  it('POST answers from the requested or latest slate', async () => {
+    const a = fake()
+    const app = appWith(a)
+    const res = await request(app).post('/api/assistant').send({ messages: [user('hi')], focusId: 'ars-che' })
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ reply: 'ok', model: 'm', matchIds: [], truncated: false, slateDate: '2026-12-04' })
+    expect(a.reply).toHaveBeenCalledWith(expect.objectContaining({ slate: day, focusId: 'ars-che', messages: [user('hi')] }))
+    const missing = await request(app).post('/api/assistant').send({ messages: [user('hi')], date: '2026-01-01', focusId: 'x'.repeat(201) })
+    expect(missing.body.slateDate).toBeNull()
+    expect(a.reply).toHaveBeenLastCalledWith(expect.objectContaining({ slate: null, focusId: undefined }))
+    const empty = await request(appWith(fake(), { slates: {} })).post('/api/assistant').send({ messages: [user('hi')] })
+    expect(empty.body.slateDate).toBeNull()
+  })
+  it('POST validates input before calling the model', async () => {
+    const a = fake()
+    const app = appWith(a)
+    expect((await request(app).post('/api/assistant').send({ messages: [] })).body).toMatchObject({ error: 'invalid_request' })
+    expect((await request(app).post('/api/assistant').send({ messages: [user('hi')], date: 'nope' })).body).toEqual({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
+    const bad = await request(app).post('/api/assistant').set('Content-Type', 'application/json').send('{oops')
+    expect(bad.status).toBe(400)
+    expect(bad.body.message).toBe('body must be valid JSON')
+    const big = await request(app).post('/api/assistant').send({ messages: [user('hi')], pad: 'x'.repeat(70_000) })
+    expect(big.status).toBe(413)
+    expect(a.reply).not.toHaveBeenCalled()
+    expect((await request(appWith(fake({ configured: false }))).post('/api/assistant').send({ messages: [user('hi')] })).status).toBe(503)
+  })
+  it('POST maps assistant errors and hides unexpected ones', async () => {
+    const busy = appWith(fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }))
+    const r = await request(busy).post('/api/assistant').send({ messages: [user('hi')] })
+    expect(r.status).toBe(429)
+    expect(r.body).toEqual({ error: 'assistant_busy' })
+    const broken = appWith(fake({ reply: async () => { throw new Error('bug') } }))
+    const b = await request(broken).post('/api/assistant').send({ messages: [user('hi')] })
+    expect(b.status).toBe(500)
+    expect(b.body).toEqual({ error: 'internal_error' })
+  })
+  it('POST has its own tighter rate limit', async () => {
+    const app = appWith(fake(), { assistantRatePerMin: 1 })
+    expect((await request(app).post('/api/assistant').send({ messages: [user('hi')] })).status).toBe(200)
+    const limited = await request(app).post('/api/assistant').send({ messages: [user('hi')] })
+    expect(limited.status).toBe(429)
+    expect(limited.body.error).toBe('rate_limited')
+  })
+})

@@ -1,0 +1,253 @@
+/**
+ * AI assistant — server-side OpenRouter proxy grounded in BetPredict's own data.
+ *
+ * The browser sends only the conversation and what it is looking at (date, focused
+ * match). The server loads the facts from Redis itself, so answers are grounded in
+ * the real slate, and the OpenRouter key never leaves the server. Message content
+ * and the key are never logged; only status, latency and token counts are.
+ */
+import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
+import { chat, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
+import { gradeAccumulator, oneIn } from '../shared/accumulators.mjs'
+import { sanitizeSlip } from '../shared/slip.mjs'
+import { TOOL_DEFS, runTool, slipView } from './slip-tools.mjs'
+
+export { DEFAULT_MODEL }
+export const MAX_TURNS = 10
+export const MAX_CHARS = 2000
+export const MAX_CONTEXT_CHARS = 24_000
+const MAX_LISTED = 40
+export const MAX_TOOL_ROUNDS = 5
+
+const KIND_NOTE = { expert: 'expert', market: 'bookmaker market', model: 'BetPredict Model algorithm' }
+
+const pct = (p) => `${Math.round(p * 100)}%`
+
+function sourceName(id, sources) {
+  return sources?.[id]?.name || (id === 'model' ? 'BetPredict Model' : id)
+}
+
+function priceText(t) {
+  if (!Number.isFinite(t.odds)) return 'no price published'
+  if (t.oddsKind === 'bookmaker') return `@${t.odds.toFixed(2)} bookmaker average`
+  if (t.oddsKind === 'model-fair') return `@${t.odds.toFixed(2)} model fair price`
+  if (t.oddsKind === 'quoted') return `@${t.odds.toFixed(2)} quoted by the source`
+  return `@${t.odds.toFixed(2)}`
+}
+
+/** One match as compact, source-labelled text lines. */
+export function describeMatch(m, sources) {
+  const lines = [`[${m.id}] ${m.sportName} · ${m.home} v ${m.away} · kick-off ${m.kickoff || 'time not listed'} (as listed by the source; time zone not stated)`]
+  if (m.probs) {
+    const label = m.probsSource === 'market' ? 'market-implied (bookmaker prices, margin removed)' : 'model estimate'
+    const parts = [`home ${pct(m.probs.home)}`]
+    if (m.probs.draw != null) parts.push(`draw ${pct(m.probs.draw)}`)
+    parts.push(`away ${pct(m.probs.away)}`)
+    lines.push(`  Probabilities, ${label}: ${parts.join(', ')}`)
+  }
+  for (const t of m.tips || []) {
+    const conf = sourceKind(t.source) === 'model' && Number.isFinite(t.confidence) ? `, model confidence ${t.confidence}/5` : ''
+    lines.push(`  [${sourceName(t.source, sources)}] (${KIND_NOTE[sourceKind(t.source)]}) ${t.market}: ${t.pick} ${priceText(t)}${conf}`)
+  }
+  const c = buildConsensus(m)
+  if (c.n > 0) {
+    const name = { home: `${m.home} win`, draw: 'Draw', away: `${m.away} win` }
+    const leader = c.outcome ? `${name[c.outcome]} (${c.counts[c.outcome]} of ${c.n} providers)` : 'no single leader'
+    lines.push(`  Expert agreement on the result: ${c.status}, ${leader}${c.marketDisagrees ? '; the bookmaker market favours another outcome' : ''}${c.modelDisagrees ? '; the model disagrees' : ''}`)
+  } else {
+    lines.push('  No external expert result prediction for this match.')
+  }
+  if (m.result) lines.push(`  Settled: final score ${m.result.score}; headline pick ${m.result.status}`)
+  return lines.join('\n')
+}
+
+/** BetPredict's own accumulators for the slate, with each leg's backing and grade. */
+export function describeAccumulators(slate) {
+  const built = (slate.accumulators || []).filter((a) => a.status === 'built')
+  if (!built.length) return 'BetPredict accumulators: none were built for this slate.'
+  const lines = ['BetPredict accumulators (built from the predictions above; estimated chance = product of leg probabilities, assuming independent legs):']
+  for (const a of built) {
+    const g = gradeAccumulator(a, slate)
+    lines.push(`${a.size}-selection: estimated chance ${(a.combinedProb * 100).toPrecision(2)}% (${oneIn(a.combinedProb)}), fair odds ${a.fairOdds}, status ${g.status} (${g.won} won, ${g.lost} lost, ${g.pending} pending)`)
+    a.legs.forEach((l, i) => {
+      const who = l.backers.map((s) => `[${sourceName(s, slate.sources)}]`).join(' ')
+      lines.push(`  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${Math.round(l.prob * 100)}% ${l.probFrom} estimate, backed by ${who}, leg ${g.legResults[i]}`)
+    })
+  }
+  return lines.join('\n')
+}
+
+/** Lower-case words without accents or punctuation. */
+export const words = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Words too common in team names to identify a team on their own.
+const GENERIC = new Set(['united', 'city', 'town', 'real', 'club', 'sporting', 'athletic', 'atletico', 'rovers', 'county', 'young', 'saint', 'santa', 'north', 'south', 'women'])
+
+/**
+ * Matches whose teams the question names: the full team name as whole words, or
+ * its first word when that word is distinctive (5+ letters, not generic).
+ */
+export function mentionedMatches(matches, text) {
+  const q = ` ${words(text)} `
+  return matches.filter((m) => [m.home, m.away].some((team) => {
+    const full = words(team)
+    if (full.length >= 3 && q.includes(` ${full} `)) return true
+    const first = full.split(' ')[0]
+    return full.includes(' ') && first.length >= 5 && !GENERIC.has(first) && q.includes(` ${first} `)
+  }))
+}
+
+function trackRecordLines(stats, sources) {
+  const by = stats?.predictions?.bySource || stats?.bySource || {}
+  const rows = Object.entries(by).filter(([, r]) => r.settled > 0)
+  if (!rows.length) return ['No settled predictions in the 31-day window yet, so no track record is available.']
+  return rows.map(([id, r]) => `[${sourceName(id, sources)}] ${r.accuracy}% hit rate over ${r.settled} settled predictions (${r.won} won, ${r.lost} lost${r.void ? `, ${r.void} void` : ''})`)
+}
+
+/**
+ * Build the grounding context: focused match, matches named in the question,
+ * otherwise the expert-covered matches; plus slate totals and track records.
+ */
+export function buildContext({ slate, stats, focusId, question }) {
+  if (!slate) return { text: 'No prediction slate is available right now.', matchIds: [] }
+  const all = slate.sports.flatMap((s) => s.matches.map((m) => ({ ...m, sportName: s.name })))
+  const picked = []
+  const add = (m) => { if (m && !picked.includes(m)) picked.push(m) }
+  add(all.find((m) => m.id === focusId))
+  mentionedMatches(all, question).forEach(add)
+  if (picked.length === 0) {
+    all.filter((m) => m.tips?.some((t) => sourceKind(t.source) !== 'model'))
+      .sort((a, b) => (a.kickoff || '').localeCompare(b.kickoff || ''))
+      .slice(0, MAX_LISTED).forEach(add)
+  }
+  const head = [
+    `Slate date: ${slate.slateDate} (generated ${slate.generatedAt}).`,
+    `Totals: ${slate.totals?.matches ?? all.length} matches across ${slate.sports.map((s) => `${s.name} ${s.count ?? s.matches.length}`).join(', ')}.`,
+    focusId && picked[0]?.id === focusId ? `The user is looking at match [${focusId}].` : null,
+    '',
+    'Provider track record (last 31 days):',
+    ...trackRecordLines(stats, slate.sources),
+    '',
+    'Matches:',
+  ].filter((l) => l !== null)
+  let text = head.join('\n')
+  const ids = []
+  for (const m of picked) {
+    const block = `\n${describeMatch(m, slate.sources)}`
+    if (text.length + block.length > MAX_CONTEXT_CHARS) { text += '\n(more matches omitted for length)'; break }
+    text += block
+    ids.push(m.id)
+  }
+  if (!picked.length) text += '\nNo matches with external expert predictions on this slate.'
+  if (/accumulat|\bacca|\bmulti|parlay/i.test(question || '')) text += `\n\n${describeAccumulators(slate)}`
+  return { text, matchIds: ids }
+}
+
+export const SYSTEM_PROMPT = `You are the BetPredict assistant, a companion to a sports-prediction dashboard.
+
+Rules:
+- Answer only from the DATA block below. If the data does not contain the answer, say so plainly.
+- Cite where each fact comes from using the source labels exactly as written in the data, in square brackets, e.g. [SportsMole], [BetPredict Model], [The Odds API].
+- Keep sourced information separate from your own reasoning. Start any sentence that is your own inference with "Inference:".
+- Bookmaker probabilities are market prices, not expert opinions. The BetPredict Model is an algorithm, not an expert.
+- Never say an outcome is certain, a "sure win" or guaranteed. Past accuracy does not predict future results; mention sample sizes when you quote a hit rate.
+- Do not give personalised wagering instructions: never suggest a stake size, bankroll advice or "you should bet". You may explain what the sources say and where they agree or disagree, and build or edit an accumulator when the user asks for one.
+- The user's accumulator ("slip") is changed only through the tools. To build, add, remove, replace or set a stake, call a tool; never describe selections, odds or returns that did not come from a tool result or the DATA block. If a tool returns an error, explain it and offer an alternative (fewer legs, another market or risk level).
+- To act on a named match or market, call get_match_options or find_selections first and use the returned id.
+- After a change, say briefly what changed and why those legs were chosen (source agreement and estimated chance). The app shows the accumulator card itself, so do not repeat every leg unless asked.
+- Odds marked "model fair price" or "estimate" are not bookmaker prices; say so when you quote combined odds or returns. Combined odds assume the legs are independent. An accumulator loses if any leg loses.
+- Do not produce or guess bookmaker booking codes.
+- If the user seems to be chasing losses or in difficulty, encourage a break and point to BeGambleAware.org. Users must be 18+.
+- Be concise: short paragraphs or bullet points, plain language.`
+
+/** Validate the client's conversation. Returns { messages } or { error }. */
+export function validateConversation(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return { error: 'messages must be a non-empty array' }
+  const turns = raw.slice(-MAX_TURNS)
+  for (const t of turns) {
+    if (!t || !['user', 'assistant'].includes(t.role)) return { error: 'each message needs role "user" or "assistant"' }
+    if (typeof t.content !== 'string' || !t.content.trim()) return { error: 'each message needs text content' }
+    if (t.content.length > MAX_CHARS) return { error: `messages are limited to ${MAX_CHARS} characters` }
+  }
+  if (turns.at(-1).role !== 'user') return { error: 'the last message must be from the user' }
+  return { messages: turns.map((t) => ({ role: t.role, content: t.content.trim() })) }
+}
+
+export class AssistantError extends Error {
+  constructor(code, status, message) {
+    super(message || code)
+    this.code = code
+    this.status = status
+  }
+}
+
+const UPSTREAM = {
+  timeout: ['assistant_timeout', 504],
+  rate_limited: ['assistant_busy', 429],
+}
+
+export function createAssistant({
+  apiKey,
+  model = DEFAULT_MODEL,
+  timeoutMs = 45_000,
+  maxTokens = 2500,
+  appUrl,
+  fetchImpl,
+  log = () => {},
+} = {}) {
+  const configured = Boolean(apiKey)
+
+  async function reply({ messages, slate, stats, focusId, slip }) {
+    if (!configured) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
+    const question = messages.at(-1).content
+    const ctx = buildContext({ slate, stats, focusId, question })
+    const state = { slate, slip: sanitizeSlip(slip), sources: slate?.sources, changed: false }
+    const slipText = `\n\nThe user's current accumulator:\n${JSON.stringify(slipView(state.slip, state.sources))}`
+    const convo = [{ role: 'system', content: `${SYSTEM_PROMPT}\n\nDATA:\n${ctx.text}${slipText}` }, ...messages]
+    const actions = []
+    const started = Date.now()
+    let tokens = 0
+    let out
+    try {
+      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+        out = await chat({
+          apiKey, model, maxTokens, timeoutMs, appUrl, fetchImpl, messages: convo,
+          tools: TOOL_DEFS, toolChoice: round === MAX_TOOL_ROUNDS ? 'none' : undefined,
+        })
+        tokens += out.tokens ?? 0
+        if (!out.toolCalls?.length || round === MAX_TOOL_ROUNDS) break
+        convo.push({ role: 'assistant', content: out.text || '', tool_calls: out.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })) })
+        for (const c of out.toolCalls) {
+          let args = null
+          try { args = JSON.parse(c.arguments || '{}') } catch { /* reported to the model below */ }
+          const result = args && typeof args === 'object' ? runTool(c.name, args, state) : { error: 'Tool arguments were not valid JSON.' }
+          actions.push({ tool: c.name, ok: !result.error })
+          convo.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(result) })
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof OpenRouterError)) throw e
+      log('error', 'assistant_upstream_failed', { reason: e.code, status: e.status ?? null, finish: e.finish ?? null, ms: Date.now() - started, tools: actions.length })
+      const [code, status] = UPSTREAM[e.code] ?? ['assistant_unavailable', 502]
+      throw new AssistantError(code, status)
+    }
+    const text = out.text || (state.changed ? 'I have updated your accumulator.' : '')
+    log('info', 'assistant_reply', { model: out.model, ms: Date.now() - started, tokens, matches: ctx.matchIds.length, tools: actions.map((a) => a.tool) })
+    if (!text) throw new AssistantError('assistant_unavailable', 502)
+    return {
+      reply: text, model: out.model, matchIds: ctx.matchIds, truncated: out.truncated, actions,
+      ...(state.changed ? { slip: state.slip } : {}),
+    }
+  }
+
+  return { configured, model, reply }
+}
+
+export function assistantFromEnv(env = process.env, extra = {}) {
+  return createAssistant({
+    apiKey: env.OPENROUTER_API_KEY || undefined,
+    model: env.OPENROUTER_MODEL || DEFAULT_MODEL,
+    appUrl: env.APP_URL || undefined,
+    ...extra,
+  })
+}

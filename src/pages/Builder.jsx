@@ -1,0 +1,315 @@
+// Accumulator builder: the user's own slip. Selections come from the slate (or
+// from the assistant); odds and returns are calculated here, never invented.
+import { useDeferredValue, useMemo, useState } from 'react'
+import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles } from 'lucide-react'
+import { Panel, EmptyState, ICON, IconButton } from '../components/ui.jsx'
+import { SearchBar, Select } from '../components/filters.jsx'
+import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
+import { useSlipContext, useSlates } from '../hooks/useSlip.js'
+import {
+  selectionOptions, slipSummary, gradeSlip, slipText, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
+} from '../../shared/slip.mjs'
+import { oneIn } from '../../shared/accumulators.mjs'
+import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
+import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort } from '../lib/format.js'
+
+const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', derived: 'From probability strip' }
+const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['double_chance', 'Double chance'], ['btts', 'Both teams to score'], ['totals', 'Totals']]
+const CHANCE_OPTIONS = [['0', 'Any chance'], ['0.5', '50%+'], ['0.6', '60%+'], ['0.7', '70%+']]
+const PAGE = 20
+
+export const money = (n, currency = '') => (Number.isFinite(n) ? `${currency}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
+
+function useCopy() {
+  const [msg, setMsg] = useState('')
+  const copy = async (text) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
+      await navigator.clipboard.writeText(text)
+      setMsg('Copied')
+    } catch {
+      setMsg('Copy is not available here')
+    }
+  }
+  return [msg, copy]
+}
+
+/** Number input that keeps what the user types and reports valid numbers only. */
+function NumberField({ label, value, onCommit, min, max, step = '0.01', placeholder, className = '' }) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [prev, setPrev] = useState(value)
+  if (prev !== value) { setPrev(value); setDraft(value ?? '') }
+  return (
+    <label className={`numfield ${className}`}>
+      <span className="numfield-label">{label}</span>
+      <input
+        type="number" inputMode="decimal" min={min} max={max} step={step} placeholder={placeholder} value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          const n = e.target.value === '' ? null : Number(e.target.value)
+          onCommit(Number.isFinite(n) ? n : null)
+        }}
+      />
+    </label>
+  )
+}
+
+function LegRow({ leg, index, grade, slate, slipApi }) {
+  const { Icon, name } = sportMeta(leg.sport)
+  // Other selections on the same match, when that match is on the loaded slate and open.
+  const alternatives = useMemo(() => {
+    if (slate?.slateDate !== leg.date) return []
+    const m = slate.sports.find((s) => s.key === leg.sport)?.matches.find((x) => x.id === leg.matchId)
+    return m && !m.result ? selectionOptions(m, leg.sport, leg.date) : []
+  }, [slate, leg])
+  const own = isValidOdds(leg.userOdds)
+  return (
+    <li className="leg">
+      <div className="leg-main">
+        <span className="leg-n num" aria-hidden="true">{index + 1}</span>
+        <div className="leg-match">
+          <p className="leg-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> {leg.home} v {leg.away}</p>
+          <p className="leg-meta">{fmtDateShort(leg.date)} · {leg.kickoff || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
+        </div>
+        <ResultBadge status={grade} />
+        <IconButton icon={Trash2} label={`Remove ${leg.home} v ${leg.away}`} onClick={() => slipApi.remove(leg.key)} />
+      </div>
+      <div className="leg-fields">
+        {alternatives.length > 1 ? (
+          <Select
+            label={`Selection for ${leg.home} v ${leg.away}`}
+            value={leg.key}
+            options={alternatives.map((o) => [o.key, `${o.market}: ${o.pick}`])}
+            onChange={(k) => slipApi.replace(leg.key, alternatives.find((o) => o.key === k))}
+          />
+        ) : (
+          <p className="leg-pick"><span className="muted">{leg.market}:</span> <strong>{leg.pick}</strong></p>
+        )}
+        <span className="leg-figure"><span className="muted">Slate price</span> <OddsDisplay odds={leg.odds} kind={leg.oddsKind} /></span>
+        <span className="leg-figure"><span className="muted">Est. chance</span> <span className="num">{fmtProb(leg.prob)}</span></span>
+        <NumberField
+          label="Your price"
+          className={own ? 'is-set' : ''}
+          value={leg.userOdds}
+          min="1.01" max="1000" placeholder="Optional"
+          onCommit={(v) => slipApi.setUserOdds(leg.key, v)}
+        />
+      </div>
+    </li>
+  )
+}
+
+function SlipPanel({ slate, slipApi, slates }) {
+  const { slip } = slipApi
+  const sum = slipSummary(slip)
+  const { grades, status } = gradeSlip(slip, slates)
+  const [msg, copy] = useCopy()
+  const [saved, setSaved] = useState(false)
+  const editing = slip.id && slipApi.saved.some((s) => s.id === slip.id)
+  const doSave = (asNew) => { slipApi.save({ asNew }); setSaved(true) }
+
+  return (
+    <section className="panel slip" aria-labelledby="slip-title">
+      <header className="panel-head">
+        <div>
+          <h2 id="slip-title" className="panel-title">Your accumulator</h2>
+          <p className="panel-meta">{slip.legs.length} of {MAX_LEGS} selections{editing ? ` · editing “${slip.name}”` : ''}</p>
+        </div>
+        <div className="panel-actions">
+          <IconButton icon={Undo2} label="Undo last change" onClick={slipApi.undo} disabled={!slipApi.canUndo} />
+          <IconButton icon={msg === 'Copied' ? Check : Copy} label="Copy selections" onClick={() => copy(slipText(slip, slip))} disabled={!slip.legs.length} />
+          <IconButton icon={Trash2} label="Clear accumulator" onClick={slipApi.clear} disabled={!slip.legs.length} />
+        </div>
+      </header>
+      <span className="sr-only" role="status" aria-live="polite">{msg}</span>
+      {msg && msg !== 'Copied' && <p className="acca-note">{msg}</p>}
+
+      {slip.legs.length === 0 ? (
+        <EmptyState title="No selections yet">
+          Add selections from the list, from any match's predictions, or ask the assistant to build one.
+        </EmptyState>
+      ) : (
+        <>
+          <ol className="legs" aria-label="Selections">
+            {slip.legs.map((l, i) => <LegRow key={l.key} leg={l} index={i} grade={grades[i]} slate={slate} slipApi={slipApi} />)}
+          </ol>
+
+          <div className="stake-row">
+            <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'No symbol'])} onChange={slipApi.setCurrency} />
+            <NumberField label="Stake" value={slip.stake} min="0.01" max={String(MAX_STAKE)} placeholder="Enter a stake" onCommit={slipApi.setStake} />
+          </div>
+
+          <dl className="acca-figures slip-figures">
+            <div><dt>Combined odds</dt><dd className="num">{sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}</dd></div>
+            <div><dt>Potential return</dt><dd className="num">{money(sum.returns, slip.currency)}</dd></div>
+            <div><dt>Potential profit</dt><dd className="num">{money(sum.profit, slip.currency)}</dd></div>
+            <div><dt>Estimated chance</dt><dd className="num">{sum.chance != null ? `${(sum.chance * 100).toPrecision(2)}% (${oneIn(sum.chance)})` : '—'}</dd></div>
+            <div><dt>Status</dt><dd><ResultBadge status={status} /></dd></div>
+          </dl>
+
+          {sum.warnings.length > 0 && (
+            <ul className="slip-warnings">
+              {sum.warnings.map((w) => <li key={w.code}><Info {...ICON} size={14} /> {w.text}</li>)}
+            </ul>
+          )}
+
+          <div className="save-row">
+            <label className="namefield">
+              <span className="sr-only">Accumulator name</span>
+              <input type="text" maxLength={60} placeholder={`${slip.legs.length}-selection accumulator`} value={slip.name} onChange={(e) => { slipApi.setName(e.target.value); setSaved(false) }} />
+            </label>
+            <button type="button" className="btn" onClick={() => doSave(false)}><Save {...ICON} /> {editing ? 'Save changes' : 'Save'}</button>
+            {editing && <button type="button" className="btn btn--ghost" onClick={() => doSave(true)}>Save as new</button>}
+            <span role="status" className="acca-note">{saved && editing ? 'Saved' : ''}</span>
+          </div>
+        </>
+      )}
+      <p className="acca-notice slip-notice">
+        <Info {...ICON} />
+        <span>
+          Combined odds multiply the legs' prices and assume the legs are independent; legs from the same match are linked.
+          Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return.
+          Estimated chance is not a guarantee. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+        </span>
+      </p>
+    </section>
+  )
+}
+
+function Picker({ slate, slipApi }) {
+  const [sport, setSport] = useState('all')
+  const [market, setMarket] = useState('any')
+  const [minProb, setMinProb] = useState('0')
+  const [q, setQ] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const query = useDeferredValue(q.trim().toLowerCase())
+
+  const rows = useMemo(() => {
+    const group = MARKET_FILTERS[market]
+    const min = Number(minProb)
+    return slate.sports
+      .filter((s) => sport === 'all' || s.key === sport)
+      .flatMap((s) => s.matches.filter((m) => !m.result).map((m) => ({ m, sport: s.key })))
+      .filter(({ m }) => !query || `${m.home} ${m.away}`.toLowerCase().includes(query))
+      .map(({ m, sport: sk }) => ({
+        m, sport: sk,
+        options: selectionOptions(m, sk, slate.slateDate).filter((o) => (!group || o.group === group) && (!min || o.prob >= min)),
+      }))
+      .filter((r) => r.options.length)
+  }, [slate, sport, market, minProb, query])
+
+  const sports = SPORT_ORDER.filter((k) => slate.sports.some((s) => s.key === k))
+  return (
+    <Panel title="Add selections" meta={`Open matches on the ${fmtDateShort(slate.slateDate)} slate`} id="picker-title" className="picker">
+      <div className="toolbar picker-filters">
+        <SearchBar value={q} onChange={(v) => { setQ(v); setLimit(PAGE) }} />
+        <Select label="Sport" value={sport} options={[['all', 'All sports'], ...sports.map((k) => [k, sportMeta(k).name])]} onChange={(v) => { setSport(v); setLimit(PAGE) }} />
+        <Select label="Market" value={market} options={MARKET_OPTIONS} onChange={(v) => { setMarket(v); setLimit(PAGE) }} />
+        <Select label="Minimum estimated chance" value={minProb} options={CHANCE_OPTIONS} onChange={(v) => { setMinProb(v); setLimit(PAGE) }} />
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title="No selections match">Try another sport, market or a lower minimum chance.</EmptyState>
+      ) : (
+        <>
+          <ul className="pick-list">
+            {rows.slice(0, limit).map(({ m, sport: sk, options }) => {
+              const { Icon, name } = sportMeta(sk)
+              return (
+                <li key={`${sk}|${m.id}`} className="pick-match">
+                  <p className="pick-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> <strong>{m.home} v {m.away}</strong> <span className="muted">{m.kickoff || 'TBC'}</span></p>
+                  <ul className="pick-options">
+                    {options.map((o) => {
+                      const on = slipApi.has(o.key)
+                      return (
+                        <li key={o.key}>
+                          <button
+                            type="button"
+                            className={`pick-opt ${on ? 'is-on' : ''}`}
+                            aria-pressed={on}
+                            aria-label={`${on ? 'Remove' : 'Add'} ${m.home} v ${m.away}: ${o.market} ${o.pick}`}
+                            onClick={() => slipApi.toggle(o)}
+                            disabled={!on && slipApi.slip.legs.length >= MAX_LEGS}
+                          >
+                            {on ? <Minus {...ICON} size={14} /> : <Plus {...ICON} size={14} />}
+                            <span className="pick-opt-label"><span className="muted">{o.market}</span> {o.pick}</span>
+                            <span className="pick-opt-fig num">{fmtOdds(o.odds)} · {fmtProb(o.prob)}</span>
+                            <span className="pick-opt-src">{o.backers.length ? o.backers.map((b) => <SourceBadge key={b} id={b} />) : <span className="muted">est.</span>}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </li>
+              )
+            })}
+          </ul>
+          {rows.length > limit && (
+            <button type="button" className="btn" onClick={() => setLimit((n) => n + PAGE)}>Show more matches ({rows.length - limit} more)</button>
+          )}
+        </>
+      )}
+    </Panel>
+  )
+}
+
+function SavedList({ slipApi, slates }) {
+  const { saved } = slipApi
+  if (!saved.length) return <p className="muted panel-pad">Saved accumulators appear here. They are kept in this browser only.</p>
+  return (
+    <div className="table-wrap">
+      <table className="data-table">
+        <caption className="sr-only">Saved accumulators</caption>
+        <thead>
+          <tr>
+            <th scope="col">Name</th><th scope="col">Saved</th><th scope="col" className="ta-r">Legs</th><th scope="col" className="ta-r">Odds</th>
+            <th scope="col" className="ta-r">Stake → return</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {saved.map((s) => {
+            const sum = slipSummary(s)
+            const { status } = gradeSlip(s, slates)
+            return (
+              <tr key={s.id} className={s.id === slipApi.slip.id ? 'is-current' : ''}>
+                <td className="strong">{s.name}</td>
+                <td className="num">{s.savedAt ? fmtDateTime(s.savedAt) : '—'}</td>
+                <td className="ta-r num">{sum.legs}</td>
+                <td className="ta-r num">{sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}</td>
+                <td className="ta-r num">{sum.stake != null ? `${money(sum.stake, s.currency)} → ${money(sum.returns, s.currency)}` : '—'}</td>
+                <td><ResultBadge status={status} /></td>
+                <td className="row-actions">
+                  <IconButton icon={FolderOpen} label={`Open ${s.name}`} onClick={() => slipApi.open(s.id)} />
+                  <IconButton icon={CopyPlus} label={`Duplicate ${s.name}`} onClick={() => slipApi.duplicate(s.id)} />
+                  <IconButton icon={Trash2} label={`Delete ${s.name}`} onClick={() => slipApi.removeSaved(s.id)} />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default function Builder({ slate, onAsk }) {
+  const slipApi = useSlipContext()
+  const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)
+  const slates = useSlates(dates, slate)
+  return (
+    <div className="page">
+      <div className="toolbar">
+        <p className="toolbar-note">
+          Build your own accumulator from the slate's predictions. Selections, odds and saved accumulators stay in this browser.
+        </p>
+        {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
+      </div>
+      <div className="builder-grid">
+        <SlipPanel slate={slate} slipApi={slipApi} slates={slates} />
+        <Picker slate={slate} slipApi={slipApi} />
+      </div>
+      <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">
+        <SavedList slipApi={slipApi} slates={slates} />
+      </Panel>
+    </div>
+  )
+}

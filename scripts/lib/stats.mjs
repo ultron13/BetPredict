@@ -8,6 +8,7 @@
 // Accuracy = won / (won + lost). Void grades and pending matches are excluded and
 // reported separately so the sample size is always visible.
 import { RETAIN_DAYS } from './store.mjs'
+import { gradeAccumulator } from '../../shared/accumulators.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
 const acc = (o) => (o.won + o.lost ? Math.round((o.won / (o.won + o.lost)) * 1000) / 10 : null)
@@ -31,6 +32,31 @@ export function summariseSlate(slate) {
     void: voided,
     pending: ms.filter((m) => !m.result).length,
   }
+}
+
+/**
+ * Accumulator record per size, graded from each slate's ledger. An accumulator is
+ * won only when every non-void leg won; legs are also counted individually.
+ */
+export function accumulatorStats(slates) {
+  const out = {}
+  const seen = new Set()
+  for (const slate of slates) {
+    if (seen.has(slate.slateDate)) continue
+    seen.add(slate.slateDate)
+    for (const a of slate.accumulators || []) {
+      if (a.status !== 'built') continue
+      const row = (out[a.size] ??= { built: 0, ...blank(), pending: 0, legs: blank() })
+      const g = gradeAccumulator(a, slate)
+      row.built++
+      if (g.status === 'pending') row.pending++
+      else row[g.status]++
+      row.legs.won += g.won
+      row.legs.lost += g.lost
+      row.legs.void += g.void
+    }
+  }
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
 }
 
 export function computeStats(slates, now = new Date()) {
@@ -99,5 +125,6 @@ export function computeStats(slates, now = new Date()) {
       bySport: finalise(pred.bySport),
     },
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
+    accumulators: accumulatorStats(slates),
   }
 }

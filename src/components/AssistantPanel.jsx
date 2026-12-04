@@ -1,0 +1,189 @@
+// The AI assistant: a companion panel beside the board (a resizable bottom sheet
+// on small screens). It answers about the slate on screen, and about the match
+// the user last expanded.
+import { createContext, useCallback, useEffect, useRef, useState } from 'react'
+import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2 } from 'lucide-react'
+import { IconButton, ICON } from './ui.jsx'
+import { useAssistant } from '../hooks/useAssistant.js'
+import { toBlocks, toInline, errorText } from '../lib/assistant.js'
+import { useSlipContext } from '../hooks/useSlip.js'
+import { slipSummary, legOdds } from '../../shared/slip.mjs'
+import { oneIn } from '../../shared/accumulators.mjs'
+import { fmtOdds, fmtProb } from '../lib/format.js'
+
+/** Setter MatchRow calls when a match is expanded, so the assistant knows the focus. */
+export const AssistantFocusContext = createContext(null)
+
+function Inline({ line }) {
+  return toInline(line).map((tok, i) => {
+    if (tok.t === 'strong') return <strong key={i}>{tok.v}</strong>
+    if (tok.t === 'cite') return <cite key={i} className="ai-cite">{tok.v}</cite>
+    if (tok.t === 'inference') return <em key={i} className="ai-inference">Inference:</em>
+    return <span key={i}>{tok.v}</span>
+  })
+}
+
+export function Reply({ text }) {
+  return toBlocks(text).map((b, i) =>
+    b.type === 'ul'
+      ? <ul key={i}>{b.lines.map((l, j) => <li key={j}><Inline line={l} /></li>)}</ul>
+      : <p key={i}>{b.lines.map((l, j) => <span key={j}>{j > 0 && <br />}<Inline line={l} /></span>)}</p>,
+  )
+}
+
+const money = (n, c) => `${c || ''}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/** The accumulator the assistant produced, as it was after that reply. */
+export function SlipCard({ slip, latest, onUndo, onOpenBuilder }) {
+  const sum = slipSummary(slip)
+  return (
+    <section className="chat-slip" aria-label="Accumulator from the assistant">
+      <p className="chat-slip-head"><Calculator {...ICON} size={14} /> <strong>{sum.legs}-selection accumulator</strong></p>
+      {sum.legs > 0 ? (
+        <>
+          <ol className="chat-slip-legs">
+            {slip.legs.map((l) => (
+              <li key={l.key}>
+                <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {l.pick}</span>
+                <span className="num">{fmtOdds(legOdds(l))} · {fmtProb(l.prob)}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="chat-slip-sum num">
+            Odds {sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}
+            {sum.returns != null && <> · {money(sum.stake, slip.currency)} returns {money(sum.returns, slip.currency)}</>}
+            {sum.chance != null && <> · {oneIn(sum.chance)}</>}
+          </p>
+          {sum.warnings.some((w) => w.code === 'estimated_prices') && <p className="chat-slip-note">Prices are model or estimated fair prices, not bookmaker odds.</p>}
+        </>
+      ) : <p className="muted">The accumulator is empty.</p>}
+      <div className="chat-slip-actions">
+        {onOpenBuilder && <button type="button" className="btn" onClick={onOpenBuilder}><Calculator {...ICON} size={14} /> Open builder</button>}
+        {latest && onUndo && <button type="button" className="btn btn--ghost" onClick={onUndo}><Undo2 {...ICON} size={14} /> Undo this change</button>}
+      </div>
+    </section>
+  )
+}
+
+export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder }) {
+  const slipApi = useSlipContext()
+  const slipRef = useRef(slipApi?.slip)
+  useEffect(() => { slipRef.current = slipApi?.slip }, [slipApi?.slip])
+  const getSlip = useCallback(() => {
+    const s = slipRef.current
+    return s ? { legs: s.legs, stake: s.stake, currency: s.currency } : undefined
+  }, [])
+  const applySlip = slipApi?.applySlip
+  const { messages, pending, error, send, retry, reset } = useAssistant({ getSlip, onSlip: applySlip })
+  const lastSlipAt = messages.findLastIndex((m) => m.slip)
+  const [draft, setDraft] = useState('')
+  const [tall, setTall] = useState(false)
+  const inputRef = useRef(null)
+  const logRef = useRef(null)
+  const opts = { date, focusId: focus?.id }
+
+  useEffect(() => { if (open) inputRef.current?.focus() }, [open])
+  useEffect(() => {
+    const el = logRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [messages, pending, error])
+
+  if (!open) return null
+
+  const submit = (text = draft) => {
+    if (!text.trim() || pending) return
+    send(text, opts)
+    setDraft('')
+  }
+  const suggestions = [
+    focus && `Summarise the predictions for ${focus.home} v ${focus.away}`,
+    slipApi && 'Build a conservative 5-leg football accumulator',
+    slipApi?.slip.legs.length > 0 && 'Remove the weakest selection from my accumulator',
+    'Where do the expert sources disagree today?',
+    'Which source has the best track record, and over how many picks?',
+  ].filter(Boolean)
+
+  return (
+    <aside
+      className={`assistant ${tall ? 'is-tall' : ''}`}
+      aria-label="AI assistant"
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
+    >
+      <header className="assistant-head">
+        <Sparkles {...ICON} />
+        <h2>Assistant</h2>
+        <div className="assistant-tools">
+          {messages.length > 0 && <IconButton icon={RotateCcw} label="New conversation" onClick={reset} />}
+          <IconButton icon={tall ? Minimize2 : Maximize2} label={tall ? 'Shrink panel' : 'Expand panel'} className="assistant-size" onClick={() => setTall((t) => !t)} />
+          <IconButton icon={X} label="Close assistant" onClick={onClose} />
+        </div>
+      </header>
+
+      <p className="assistant-disclaimer">
+        AI answers drawn from BetPredict's data{model ? ` (${model})` : ''}. It can be wrong, cannot guarantee any result and does not give betting
+        instructions. 18+.
+      </p>
+
+      {focus && (
+        <p className="assistant-focus">
+          <span>Asking about <strong>{focus.home} v {focus.away}</strong></span>
+          <IconButton icon={X} label="Stop asking about this match" onClick={onClearFocus} />
+        </p>
+      )}
+
+      <div className="assistant-log" ref={logRef} role="log" aria-live="polite" aria-busy={pending}>
+        {messages.length === 0 && (
+          <div className="assistant-empty">
+            <p>Ask about today's fixtures, where sources agree or disagree, or a provider's track record.</p>
+            <ul className="assistant-suggest">
+              {suggestions.map((s) => (
+                <li key={s}><button type="button" className="btn btn--ghost" onClick={() => submit(s)}>{s}</button></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {messages.map((m, i) => (
+          <div key={i} className={`msg msg--${m.role}`}>
+            <span className="sr-only">{m.role === 'user' ? 'You:' : 'Assistant:'}</span>
+            {m.role === 'user' ? <p>{m.content}</p> : <Reply text={m.content} />}
+            {m.slip && (
+              <SlipCard
+                slip={m.slip}
+                latest={i === lastSlipAt && slipApi?.canUndo}
+                onUndo={slipApi?.undo}
+                onOpenBuilder={onOpenBuilder}
+              />
+            )}
+            {m.truncated && <p className="msg-note">The answer was cut short. Ask a narrower question for the rest.</p>}
+          </div>
+        ))}
+        {pending && <p className="msg msg--pending" role="status">Checking the slate…</p>}
+        {error && (
+          <div className="msg msg--error" role="alert">
+            <p>{errorText(error)}</p>
+            {messages.at(-1)?.role === 'user' && error !== 'assistant_not_configured' && (
+              <button type="button" className="btn" onClick={() => retry(opts)}>Try again</button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <form className="assistant-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
+        <label htmlFor="assistant-input" className="sr-only">Ask the assistant</label>
+        <textarea
+          id="assistant-input"
+          ref={inputRef}
+          rows={2}
+          maxLength={2000}
+          value={draft}
+          placeholder="Ask about this slate…"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }}
+        />
+        <button type="submit" className="icon-btn assistant-send" aria-label="Send question" data-tip="Send" disabled={pending || !draft.trim()}>
+          <Send {...ICON} />
+        </button>
+      </form>
+    </aside>
+  )
+}

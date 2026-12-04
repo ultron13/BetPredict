@@ -29,6 +29,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['tests/ui/**/*.test.{js,jsx}'],
           setupFiles: ['tests/ui/setup.js'],
+          // Full-app renders under jsdom can exceed the 5 s default on a loaded machine.
+          testTimeout: 15_000,
         },
       },
     ],

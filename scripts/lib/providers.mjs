@@ -109,11 +109,14 @@ export function modelPredict(fix, sport, dateISO) {
   const conf = Math.min(5, Math.max(2, Math.round(favProb * 6)))
   const tip = (t) => ({ source: 'model', oddsKind: 'model-fair', ...t })
 
+  // `prob` is the model's own estimate for the pick (fair odds add a ~7% margin).
+  const resultProb = Math.max(favProb, sport.draws ? pDraw : favProb)
   const tips = [
     tip({
       market: 'Match Result',
       pick: sport.draws && pDraw > favProb ? 'Draw' : `${fav} to win`,
-      odds: fairOdds(Math.max(favProb, sport.draws ? pDraw : favProb)),
+      prob: round2(resultProb),
+      odds: fairOdds(resultProb),
       confidence: conf,
       note: 'Model pick from home advantage and seeded form rating.',
     }),
@@ -121,18 +124,22 @@ export function modelPredict(fix, sport, dateISO) {
 
   if (['football', 'ice-hockey', 'handball'].includes(sport.key)) {
     const over = goalsy > 0.45
+    const pTotal = over ? 0.5 + goalsy * 0.2 : 0.5 + (1 - goalsy) * 0.2
     tips.push(tip({
       market: 'Total Goals',
       pick: over ? 'Over 2.5' : 'Under 2.5',
-      odds: fairOdds(over ? 0.5 + goalsy * 0.2 : 0.5 + (1 - goalsy) * 0.2),
+      prob: round2(pTotal),
+      odds: fairOdds(pTotal),
       confidence: Math.min(4, Math.max(2, Math.round(2 + goalsy * 2))),
     }))
     if (sport.draws) {
       const btts = (pHome > 0.3 && pAway > 0.3) || goalsy > 0.55
-      tips.push(tip({ market: 'Both Teams To Score', pick: btts ? 'Yes' : 'No', odds: fairOdds(btts ? 0.55 : 0.52), confidence: 3 }))
+      const pBtts = btts ? 0.55 : 0.52
+      tips.push(tip({ market: 'Both Teams To Score', pick: btts ? 'Yes' : 'No', prob: pBtts, odds: fairOdds(pBtts), confidence: 3 }))
     }
   } else {
-    tips.push(tip({ market: 'Total Points', pick: goalsy > 0.5 ? 'Over (line)' : 'Under (line)', odds: fairOdds(0.52), confidence: 3 }))
+    // No points line is known for these sports, so this tip cannot be graded (void).
+    tips.push(tip({ market: 'Total Points', pick: goalsy > 0.5 ? 'Over (line)' : 'Under (line)', prob: 0.52, odds: fairOdds(0.52), confidence: 3 }))
   }
 
   return { probs: { home: round2(pHome), draw: round2(pDraw), away: round2(pAway) }, tips }

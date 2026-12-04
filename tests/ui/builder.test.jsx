@@ -1,0 +1,357 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { useLayoutEffect } from 'react'
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Builder, { money } from '../../src/pages/Builder.jsx'
+import { AccumulatorCard, accaToSlipLegs } from '../../src/pages/Accumulators.jsx'
+import AssistantPanel, { SlipCard } from '../../src/components/AssistantPanel.jsx'
+import { SlateContext, PredictionBreakdown } from '../../src/components/predictions.jsx'
+import { SlipContext, useSlipState, SLIP_KEY, SAVED_KEY } from '../../src/hooks/useSlip.js'
+import { buildAccumulators } from '../../shared/accumulators.mjs'
+import { findSelection, DOUBLE_CHANCE } from '../../shared/slip.mjs'
+import { enrichSlate } from '../../src/lib/matches.js'
+import { normalizeSlate } from '../../shared/predictions.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+const D = '2026-12-04'
+const NAMES = ['Arsenal', 'Burnley', 'Chelsea', 'Derby', 'Everton', 'Fulham', 'Watford', 'Hull']
+function testSlate() {
+  const ms = NAMES.map((home, i) => match({
+    id: `m${i}`, home, away: `${home} Rovers`, kickoff: `1${i}:00`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+    tips: [
+      tip('model', 'Match Result', `${home} to win`, { prob: 0.6, odds: 1.6, oddsKind: 'model-fair' }),
+      tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7, odds: 1.4, oddsKind: 'model-fair' }),
+      ...(i === 0 ? [tip('sm', 'Match Result', 'Arsenal to win')] : []),
+    ],
+  }))
+  ms.push(match({ id: 'done', home: 'Oldtown', away: 'Newtown', result: { status: 'won', score: '2-0', tipResults: ['won', 'won'] } }))
+  const s = slate(D, [{ key: 'football', name: 'Football', matches: ms }, { key: 'basketball', name: 'Basketball', matches: [match({ id: 'nba', home: 'Celtics', away: 'Knicks', probs: { home: 0.65, draw: null, away: 0.35 }, tips: [tip('model', 'Moneyline', 'Celtics to win', { prob: 0.65, odds: 1.5, oddsKind: 'model-fair' })] })] }])
+  s.accumulators = buildAccumulators(s, { sizes: [6] })
+  return s
+}
+const sel = (s, m, market, pick) => findSelection(s, `${D}|football|${m}|${market}|${pick}`)
+
+// The test reads the live slip API after each commit.
+let api
+function Providers({ s, children }) {
+  const value = useSlipState()
+  useLayoutEffect(() => { api = value })
+  return (
+    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+      <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
+    </SlateContext.Provider>
+  )
+}
+const renderWith = (s, ui) => render(<Providers s={s}>{ui}</Providers>)
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+
+beforeEach(() => {
+  window.localStorage.clear()
+  // Slates for other dates are fetched to grade saved slips: answer "not found".
+  vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'not_found' }, 404)))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('slip state', () => {
+  it('adds, toggles, replaces, prices, stakes and undoes', async () => {
+    const s = testSlate()
+    renderWith(s, null)
+    const a = sel(s, 'm0', 'Match Result', 'Arsenal to win')
+    const b = sel(s, 'm1', 'Total Goals', 'Over 2.5')
+    await waitFor(() => api.add(a))
+    await waitFor(() => expect(api.slip.legs).toHaveLength(1))
+    api.add(a) // duplicate ignored
+    api.toggle(b)
+    await waitFor(() => expect(api.slip.legs.map((l) => l.matchId)).toEqual(['m0', 'm1']))
+    expect(api.has(b.key)).toBe(true)
+    api.toggle(b)
+    await waitFor(() => expect(api.slip.legs).toHaveLength(1))
+    api.replace(a.key, sel(s, 'm0', 'Total Goals', 'Over 2.5'))
+    await waitFor(() => expect(api.slip.legs[0].market).toBe('Total Goals'))
+    api.setUserOdds(api.slip.legs[0].key, 1.55)
+    api.setStake(20)
+    api.setCurrency('R')
+    api.setName('  My acca  ')
+    await waitFor(() => expect(api.slip).toMatchObject({ stake: 20, currency: 'R' }))
+    expect(api.slip.legs[0].userOdds).toBe(1.55)
+    api.setUserOdds(api.slip.legs[0].key, 0.2)
+    api.setStake(-1)
+    api.setCurrency('¥')
+    await waitFor(() => expect(api.slip).toMatchObject({ stake: null, currency: '' }))
+    expect(api.slip.legs[0].userOdds).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem(SLIP_KEY)).legs).toHaveLength(1)
+
+    api.undo()
+    await waitFor(() => expect(api.slip.legs[0].market).toBe('Match Result'))
+    api.clear()
+    await waitFor(() => expect(api.slip.legs).toEqual([]))
+    api.undo()
+    await waitFor(() => expect(api.slip.legs).toHaveLength(1))
+    while (api.canUndo) { api.undo(); await waitFor(() => {}) }
+    api.undo() // nothing left: no-op
+    expect(api.canUndo).toBe(false)
+  })
+
+  it('saves, updates, opens, duplicates and deletes saved accumulators', async () => {
+    const s = testSlate()
+    renderWith(s, null)
+    expect(api.save()).toBeNull() // empty slip
+    api.loadLegs([sel(s, 'm0', 'Match Result', 'Arsenal to win')], 'Weekend')
+    await waitFor(() => expect(api.slip.name).toBe('Weekend'))
+    let id
+    await waitFor(() => { id = api.save() })
+    await waitFor(() => expect(api.saved).toHaveLength(1))
+    expect(api.saved[0]).toMatchObject({ id, name: 'Weekend' })
+    expect(api.slip.id).toBe(id)
+
+    api.add(sel(s, 'm1', 'Total Goals', 'Over 2.5'))
+    await waitFor(() => expect(api.slip.legs).toHaveLength(2))
+    api.save()
+    await waitFor(() => expect(api.saved[0].legs).toHaveLength(2))
+    expect(api.saved).toHaveLength(1)
+    api.setName('')
+    await waitFor(() => expect(api.slip.name).toBe(''))
+    api.save({ asNew: true })
+    await waitFor(() => expect(api.saved).toHaveLength(2))
+    expect(api.saved[0].name).toBe('2-selection accumulator')
+
+    api.duplicate(id)
+    await waitFor(() => expect(api.saved).toHaveLength(3))
+    expect(api.saved[0].name).toBe('Weekend (copy)')
+    api.clear()
+    api.open(id)
+    await waitFor(() => expect(api.slip.id).toBe(id))
+    api.removeSaved(id)
+    await waitFor(() => expect(api.slip.id).toBeNull())
+    api.open('missing')
+    api.duplicate('missing')
+    expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))).toHaveLength(2)
+  })
+
+  it('restores from storage, ignoring broken entries', () => {
+    const s = testSlate()
+    window.localStorage.setItem(SLIP_KEY, JSON.stringify({ legs: [sel(s, 'm0', 'Match Result', 'Arsenal to win')], stake: 5, id: 3, name: 7 }))
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([null, { id: 'a', legs: [], name: '', savedAt: 5 }, { legs: [] }]))
+    renderWith(s, null)
+    expect(api.slip).toMatchObject({ stake: 5, id: null, name: '' })
+    expect(api.saved).toEqual([{ legs: [], stake: null, currency: '', id: 'a', name: 'Untitled', savedAt: null }])
+  })
+
+  it('survives corrupt or blocked storage', async () => {
+    window.localStorage.setItem(SLIP_KEY, '{not json')
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota') })
+    const s = testSlate()
+    renderWith(s, null)
+    expect(api.slip.legs).toEqual([])
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    await waitFor(() => expect(api.slip.legs).toHaveLength(1))
+    setItem.mockRestore()
+  })
+})
+
+describe('Builder page', () => {
+  it('starts empty and adds selections from the picker', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} onAsk={vi.fn()} />)
+    expect(screen.getByText('No selections yet')).toBeInTheDocument()
+    expect(screen.getByText(/Saved accumulators appear here/)).toBeInTheDocument()
+    expect(screen.queryByText('Oldtown v Newtown')).toBeNull() // settled: not offered
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add Arsenal v Arsenal Rovers: Match Result Arsenal to win' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add Burnley v Burnley Rovers: Total Goals Over 2.5' }))
+    const slip = screen.getByRole('region', { name: 'Your accumulator' })
+    expect(within(slip).getByText('2 of 30 selections')).toBeInTheDocument()
+    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(slip).getByText('2.24')).toBeInTheDocument() // 1.6 × 1.4
+    expect(within(slip).getByText(/2 of 2 prices are model or estimated fair prices/)).toBeInTheDocument()
+
+    // Remove via the picker toggle.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Burnley v Burnley Rovers: Total Goals Over 2.5' }))
+    expect(within(slip).getByText('1 of 30 selections')).toBeInTheDocument()
+  })
+
+  it('changes a leg’s market, takes the user’s price and stake, and calculates returns', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    api.add(sel(s, 'm1', 'Match Result', 'Burnley to win'))
+    const slip = await screen.findByRole('region', { name: 'Your accumulator' })
+    await waitFor(() => expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2))
+
+    fireEvent.change(within(slip).getByRole('combobox', { name: 'Selection for Burnley v Burnley Rovers' }), { target: { value: `${D}|football|m1|${DOUBLE_CHANCE}|Burnley or Draw` } })
+    await waitFor(() => expect(api.slip.legs[1].market).toBe(DOUBLE_CHANCE))
+
+    const prices = within(slip).getAllByLabelText('Your price')
+    fireEvent.change(prices[0], { target: { value: '2' } })
+    fireEvent.change(within(slip).getByLabelText('Stake'), { target: { value: '100' } })
+    fireEvent.change(within(slip).getByRole('combobox', { name: 'Currency' }), { target: { value: 'R' } })
+    const dc = api.slip.legs[1].odds
+    await waitFor(() => expect(within(slip).getByText(money(Math.round(100 * 2 * dc * 100) / 100, 'R'))).toBeInTheDocument())
+    expect(prices[0].closest('label')).toHaveClass('is-set')
+    // Half-typed input stays in the box but does not count as a price.
+    fireEvent.change(prices[0], { target: { value: '' } })
+    await waitFor(() => expect(api.slip.legs[0].userOdds).toBeNull())
+
+    await userEvent.click(within(slip).getByRole('button', { name: 'Remove Arsenal v Arsenal Rovers' }))
+    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(within(slip).getByRole('button', { name: 'Undo last change' }))
+    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('filters the picker and pages long lists', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    const picker = screen.getByRole('region', { name: 'Add selections' })
+    fireEvent.change(within(picker).getByRole('combobox', { name: 'Sport' }), { target: { value: 'basketball' } })
+    expect(await within(picker).findByText('Celtics v Knicks')).toBeInTheDocument()
+    fireEvent.change(within(picker).getByRole('combobox', { name: 'Minimum estimated chance' }), { target: { value: '0.7' } })
+    expect(await within(picker).findByText('No selections match')).toBeInTheDocument()
+    fireEvent.change(within(picker).getByRole('combobox', { name: 'Sport' }), { target: { value: 'all' } })
+    fireEvent.change(within(picker).getByRole('combobox', { name: 'Market' }), { target: { value: 'double_chance' } })
+    fireEvent.change(within(picker).getByRole('combobox', { name: 'Minimum estimated chance' }), { target: { value: '0' } })
+    await waitFor(() => expect(within(picker).getAllByRole('button', { name: /Double Chance/ })).toHaveLength(24))
+    await userEvent.type(within(picker).getByRole('searchbox'), 'everton')
+    await waitFor(() => expect(within(picker).getAllByRole('button', { name: /^Add Everton/ })).toHaveLength(3))
+  })
+
+  it('shows more matches on request', async () => {
+    const s = testSlate()
+    const many = Array.from({ length: 25 }, (_, i) => match({ id: `x${i}`, home: `Club${String.fromCharCode(65 + i)}`, away: 'Visitors', tips: [tip('model', 'Match Result', `Club${String.fromCharCode(65 + i)} to win`, { prob: 0.6 })] }))
+    s.sports[0].matches.push(...many)
+    renderWith(s, <Builder slate={s} />)
+    const more = screen.getByRole('button', { name: /Show more matches/ })
+    await userEvent.click(more)
+    expect(screen.queryByRole('button', { name: /Show more matches/ })).toBeNull()
+  })
+
+  it('saves, copies, lists and reopens accumulators, and offers the assistant', async () => {
+    const s = testSlate()
+    const onAsk = vi.fn()
+    renderWith(s, <Builder slate={s} onAsk={onAsk} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Build with the assistant' }))
+    expect(onAsk).toHaveBeenCalled()
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    const slip = await screen.findByRole('region', { name: 'Your accumulator' })
+    await userEvent.type(within(slip).getByRole('textbox', { name: 'Accumulator name' }), 'Saturday')
+    await userEvent.click(within(slip).getByRole('button', { name: 'Save' }))
+    const saved = screen.getByRole('table', { name: 'Saved accumulators' })
+    expect(within(saved).getByText('Saturday')).toBeInTheDocument()
+    expect(within(slip).getByText(/editing “Saturday”/)).toBeInTheDocument()
+    await userEvent.click(within(slip).getByRole('button', { name: 'Save changes' }))
+    expect(within(slip).getByText('Saved')).toBeInTheDocument()
+    await userEvent.click(within(slip).getByRole('button', { name: 'Save as new' }))
+    expect(within(saved).getAllByRole('row')).toHaveLength(3)
+
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(within(slip).getByRole('button', { name: 'Copy selections' }))
+    expect(writeText.mock.calls[0][0]).toContain('1. Arsenal v Arsenal Rovers: Match Result — Arsenal to win @ 1.60')
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    await userEvent.click(within(slip).getByRole('button', { name: 'Copy selections' }))
+    expect(within(slip).getByText('Copy is not available here', { selector: 'p' })).toBeInTheDocument()
+
+    await userEvent.click(within(slip).getByRole('button', { name: 'Clear accumulator' }))
+    expect(within(slip).getByText('No selections yet')).toBeInTheDocument()
+    await userEvent.click(within(saved).getAllByRole('button', { name: 'Open Saturday' })[0])
+    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(within(saved).getAllByRole('button', { name: 'Duplicate Saturday' })[0])
+    expect(within(saved).getByText('Saturday (copy)')).toBeInTheDocument()
+    await userEvent.click(within(saved).getByRole('button', { name: 'Delete Saturday (copy)' }))
+    expect(within(saved).queryByText('Saturday (copy)')).toBeNull()
+  })
+
+  it('grades saved legs from the slate they came from', async () => {
+    const s = testSlate()
+    const old = slate('2026-12-01', [{ key: 'football', name: 'Football', matches: [match({ id: 'p', result: { status: 'won', score: '3-0' } })] }])
+    const fetchFn = vi.fn(async (url) => (String(url).includes('2026-12-01') ? json(old) : json({}, 404)))
+    vi.stubGlobal('fetch', fetchFn)
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: 'o', name: 'Old one', savedAt: '2026-12-01T10:00:00Z', stake: 10, legs: [{ date: '2026-12-01', sport: 'football', matchId: 'p', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 1.5, oddsKind: 'model-fair' }] }]))
+    renderWith(s, <Builder slate={s} />)
+    const saved = screen.getByRole('table', { name: 'Saved accumulators' })
+    expect(await within(saved).findByText('Won')).toBeInTheDocument()
+    expect(within(saved).getByText('£10.00 → £15.00'.replace(/£/g, ''))).toBeInTheDocument()
+    expect(fetchFn.mock.calls[0][0]).toBe('/api/slate?date=2026-12-01')
+  })
+})
+
+describe('add to accumulator from a match', () => {
+  it('toggles a prediction into the slip from the breakdown', async () => {
+    const s = testSlate()
+    const m = enrichSlate(normalizeSlate(s), { todayISO: D, now: new Date(2026, 11, 4, 9) }).find((x) => x.id === 'm0')
+    renderWith(s, <PredictionBreakdown match={m} />)
+    // Both providers' rows for the same pick toggle the same selection.
+    const [add] = screen.getAllByRole('button', { name: 'Add to accumulator: Arsenal v Arsenal Rovers, Match Result Arsenal to win' })
+    expect(screen.getAllByRole('button', { name: /accumulator: Arsenal v Arsenal Rovers, Match Result/ })).toHaveLength(2)
+    await userEvent.click(add)
+    expect(api.slip.legs[0].backers).toEqual(['model', 'sm'])
+    const remove = screen.getAllByRole('button', { name: 'Remove from accumulator: Arsenal v Arsenal Rovers, Match Result Arsenal to win' })
+    expect(remove[0]).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(remove[0])
+    expect(api.slip.legs).toEqual([])
+  })
+  it('offers nothing for settled matches or without a slip', () => {
+    const s = testSlate()
+    const all = enrichSlate(normalizeSlate(s), { todayISO: D, now: new Date(2026, 11, 4, 9) })
+    renderWith(s, <PredictionBreakdown match={all.find((x) => x.id === 'done')} />)
+    expect(screen.queryByRole('button', { name: /accumulator/ })).toBeNull()
+  })
+  it('opens a BetPredict accumulator in the builder', async () => {
+    const s = testSlate()
+    const go = vi.fn()
+    renderWith(s, <AccumulatorCard acca={s.accumulators[0]} slate={s} go={go} />)
+    expect(accaToSlipLegs(s.accumulators[0], s)).toHaveLength(6)
+    expect(accaToSlipLegs({ legs: [{ ...s.accumulators[0].legs[0], matchId: 'gone' }] }, s)).toEqual([])
+    await userEvent.click(screen.getByRole('button', { name: 'Open in builder' }))
+    expect(go).toHaveBeenCalledWith('/builder')
+    await waitFor(() => expect(api.slip.legs).toHaveLength(6))
+    expect(api.slip.name).toBe('BetPredict 6-selection')
+  })
+})
+
+describe('assistant and the slip', () => {
+  it('shows the accumulator card with returns, estimate note and actions', async () => {
+    const s = testSlate()
+    const legs = [sel(s, 'm0', 'Match Result', 'Arsenal to win'), sel(s, 'm1', 'Total Goals', 'Over 2.5')]
+    const onUndo = vi.fn()
+    const onOpen = vi.fn()
+    render(<SlipCard slip={{ legs, stake: 50, currency: 'R' }} latest onUndo={onUndo} onOpenBuilder={onOpen} />)
+    const card = screen.getByRole('region', { name: 'Accumulator from the assistant' })
+    expect(card).toHaveTextContent('2-selection accumulator')
+    expect(card).toHaveTextContent('Odds 2.24 · R50.00 returns R112.00')
+    expect(card).toHaveTextContent('not bookmaker odds')
+    await userEvent.click(screen.getByRole('button', { name: 'Open builder' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Undo this change' }))
+    expect(onOpen).toHaveBeenCalled()
+    expect(onUndo).toHaveBeenCalled()
+  })
+  it('shows an emptied accumulator without actions it cannot take', () => {
+    render(<SlipCard slip={{ legs: [], stake: null }} latest={false} />)
+    expect(screen.getByText('The accumulator is empty.')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('sends the slip, applies the returned one, and can undo it', async () => {
+    const s = testSlate()
+    const built = [sel(s, 'm2', 'Total Goals', 'Over 2.5'), sel(s, 'm3', 'Total Goals', 'Over 2.5')]
+    const fetchFn = vi.fn(async () => json({ reply: 'Built a 2-leg totals accumulator.', slip: { legs: built, stake: 10, currency: 'R' }, actions: [{ tool: 'build_accumulator', ok: true }] }))
+    vi.stubGlobal('fetch', fetchFn)
+    const onOpenBuilder = vi.fn()
+    renderWith(s, <AssistantPanel open onClose={vi.fn()} date={D} onOpenBuilder={onOpenBuilder} />)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    await waitFor(() => expect(api.slip.legs).toHaveLength(1))
+
+    expect(screen.getByRole('button', { name: 'Remove the weakest selection from my accumulator' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Build a conservative 5-leg football accumulator' }))
+    expect(await screen.findByText('Built a 2-leg totals accumulator.')).toBeInTheDocument()
+    const body = JSON.parse(fetchFn.mock.calls[0][1].body)
+    expect(body.slip.legs.map((l) => l.matchId)).toEqual(['m0'])
+    expect(Object.keys(body.slip)).toEqual(['legs', 'stake', 'currency'])
+    expect(api.slip.legs.map((l) => l.matchId)).toEqual(['m2', 'm3'])
+    expect(api.slip.stake).toBe(10)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open builder' }))
+    expect(onOpenBuilder).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo this change' }))
+    await waitFor(() => expect(api.slip.legs.map((l) => l.matchId)).toEqual(['m0']))
+  })
+})

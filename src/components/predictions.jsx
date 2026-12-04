@@ -1,16 +1,18 @@
 // Prediction presentation components. Pure: everything is computed upstream in
 // shared/predictions.mjs and src/lib/matches.js.
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useMemo } from 'react'
 import {
-  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale,
+  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check,
 } from 'lucide-react'
 import { ICON, ExternalAnchor } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
 import { OUTCOME_LABEL, sourceKind } from '../../shared/predictions.mjs'
+import { selectionOptions } from '../../shared/slip.mjs'
+import { useSlipContext } from '../hooks/useSlip.js'
 
 /** Slate-wide context: source registry, track records, retrieval time. */
-export const SlateContext = createContext({ sources: {}, trackRecord: {}, generatedAt: null })
+export const SlateContext = createContext({ sources: {}, trackRecord: {}, generatedAt: null, slateDate: null })
 export const useSlateContext = () => useContext(SlateContext)
 
 const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
@@ -45,6 +47,7 @@ const STATUS_META = {
   upcoming: { Icon: Clock, label: 'Upcoming' },
   awaiting: { Icon: Hourglass, label: 'Awaiting result' },
   scheduled: { Icon: CalendarClock, label: 'Time TBC' },
+  pending: { Icon: Hourglass, label: 'Pending' },
 }
 
 export function ResultBadge({ status, score, compact = false }) {
@@ -96,7 +99,7 @@ export function OddsDisplay({ odds, kind }) {
   return (
     <span className={`odds odds--${kind}`} title={ODDS_KIND_LABEL[kind] || 'Odds'}>
       <span className="num">{fmtOdds(odds)}</span>
-      {kind === 'model-fair' && <span className="odds-kind">fair</span>}
+      {(kind === 'model-fair' || kind === 'estimate') && <span className="odds-kind">{kind === 'estimate' ? 'est.' : 'fair'}</span>}
     </span>
   )
 }
@@ -194,9 +197,33 @@ function tipLink(tip, match, sources) {
 }
 
 /** Every prediction for a match, grouped by provenance. */
+/** Add / remove one prediction on the user's accumulator. Renders nothing without a slip. */
+function SlipToggle({ option, match }) {
+  const slip = useSlipContext()
+  if (!slip || !option) return null
+  const on = slip.has(option.key)
+  return (
+    <button
+      type="button"
+      className={`slip-toggle ${on ? 'is-on' : ''}`}
+      aria-pressed={on}
+      aria-label={`${on ? 'Remove from' : 'Add to'} accumulator: ${match.home} v ${match.away}, ${option.market} ${option.pick}`}
+      onClick={() => slip.toggle(option)}
+    >
+      {on ? <Check {...ICON} size={14} /> : <Plus {...ICON} size={14} />}
+      <span aria-hidden="true">{on ? 'In slip' : 'Slip'}</span>
+    </button>
+  )
+}
+
 export function PredictionBreakdown({ match }) {
-  const { sources, trackRecord, generatedAt } = useSlateContext()
+  const { sources, trackRecord, generatedAt, slateDate } = useSlateContext()
   const grades = match.result?.tipResults
+  // Selections this match offers the slip (open matches only), by market + pick.
+  const options = useMemo(() => {
+    if (match.result || !slateDate || !match.sportKey) return new Map()
+    return new Map(selectionOptions(match, match.sportKey, slateDate).map((o) => [`${o.market}|${o.pick}`, o]))
+  }, [match, slateDate])
   const order = { expert: 0, market: 1, model: 2 }
   const rows = match.tips
     .map((t, i) => ({ t, i, kind: sourceKind(t.source) }))
@@ -218,6 +245,7 @@ export function PredictionBreakdown({ match }) {
               <th scope="col">Track record</th>
               <th scope="col">Result</th>
               <th scope="col"><span className="sr-only">Source link</span></th>
+              {options.size > 0 && <th scope="col"><span className="sr-only">Accumulator</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -235,6 +263,7 @@ export function PredictionBreakdown({ match }) {
                   <td className="num">{tr?.settled ? `${tr.accuracy}% (n = ${tr.settled})` : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
                   <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
+                  {options.size > 0 && <td><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}
                 </tr>
               )
             })}

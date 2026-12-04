@@ -1,0 +1,332 @@
+/**
+ * The accumulator builder ("slip"): the user's own selections, odds and returns.
+ *
+ * Used by the React builder and by the assistant's server-side tools, so a slip
+ * built in chat and one built by hand are the same object with the same maths.
+ *
+ * Honesty rules:
+ *   - every leg is a real prediction on a slate, or Double Chance derived from the
+ *     match's probability strip (labelled as an estimate);
+ *   - each leg carries where its price came from (`oddsKind`). Most slate prices are
+ *     the model's fair price, not a bookmaker's, so users can enter the price their
+ *     bookmaker offers (`userOdds`), which then takes precedence;
+ *   - combined odds = product of leg odds, which assumes independent legs.
+ */
+import { isResultMarket, normName, settleTip, sourceKind } from './predictions.mjs'
+import { isGradable, estimateProb, marketGroup } from './accumulators.mjs'
+
+export const MAX_LEGS = 30
+export const MAX_STAKE = 1_000_000
+export const MIN_ODDS = 1.01
+export const MAX_ODDS = 1000
+export const CURRENCIES = ['', 'R', '£', '$', '€', '₦', 'KSh']
+export const DOUBLE_CHANCE = 'Double Chance'
+
+/** Risk presets: the lowest estimated chance a leg may have. */
+export const RISK_MIN_PROB = { conservative: 0.65, balanced: 0.55, bold: 0.45 }
+
+/** Market filters accepted by the builder and the assistant. */
+export const MARKET_FILTERS = {
+  any: null,
+  result: 'Result',
+  double_chance: DOUBLE_CHANCE,
+  btts: 'Both teams to score',
+  totals: 'Totals',
+}
+
+const r2 = (n) => Math.round(n * 100) / 100
+const TIER = { agree: 3, expert: 2, model: 1, derived: 1 }
+const PRICE_RANK = { bookmaker: 3, quoted: 2, 'model-fair': 1 }
+
+export const isValidOdds = (o) => Number.isFinite(o) && o >= MIN_ODDS && o <= MAX_ODDS
+export const isValidStake = (s) => Number.isFinite(s) && s > 0 && s <= MAX_STAKE
+
+export const selectionKey = (s) => [s.date, s.sport, s.matchId, s.market, s.pick].join('|')
+export const matchKey = (l) => `${l.date}|${l.sport}|${l.matchId}`
+
+/** Group a market for filtering (adds Double Chance to the accumulator groups). */
+export const slipGroup = (market) => (market === DOUBLE_CHANCE ? DOUBLE_CHANCE : marketGroup(market))
+
+/** The best price published for this pick on the slate: bookmaker > quoted > model fair. */
+function bestPrice(match, market, pick) {
+  let best = null
+  for (const t of match.tips || []) {
+    if (t.market !== market || String(t.pick).trim().toLowerCase() !== String(pick).trim().toLowerCase()) continue
+    if (!isValidOdds(t.odds) || !PRICE_RANK[t.oddsKind]) continue
+    if (!best || PRICE_RANK[t.oddsKind] > PRICE_RANK[best.kind]) best = { odds: t.odds, kind: t.oddsKind }
+  }
+  return best
+}
+
+/** Which outcomes a Double Chance pick covers ("Arsenal or Draw" → home, draw). */
+function dcOutcomes(pick, home, away) {
+  const p = String(pick).toLowerCase()
+  const parts = p.split(/\s+or\s+/)
+  const out = new Set()
+  for (const part of parts) {
+    const n = normName(part)
+    if (part.trim() === 'draw') out.add('draw')
+    else if (n && n === normName(home)) out.add('home')
+    else if (n && n === normName(away)) out.add('away')
+  }
+  return out.size === 2 ? out : null
+}
+
+function doubleChanceOptions(match) {
+  const p = match.probs
+  if (!p || ![p.home, p.draw, p.away].every((x) => Number.isFinite(x) && x > 0)) return []
+  const from = match.probsSource === 'market' ? 'market' : 'model'
+  return [
+    [`${match.home} or Draw`, p.home + p.draw],
+    [`Draw or ${match.away}`, p.draw + p.away],
+    [`${match.home} or ${match.away}`, p.home + p.away],
+  ].map(([pick, prob]) => {
+    const pr = r2(Math.min(prob, 0.99))
+    return { market: DOUBLE_CHANCE, pick, backers: [], tier: 'derived', prob: pr, probFrom: from, odds: r2(1 / pr), oddsKind: 'estimate' }
+  })
+}
+
+/**
+ * Every selection a user can put on a slip for one match: each gradable prediction
+ * (one per distinct market + pick, with all providers backing it) and Double Chance.
+ */
+export function selectionOptions(match, sport, date) {
+  const byPick = new Map()
+  for (const t of match.tips || []) {
+    if (!isGradable(t, match.home, match.away)) continue
+    // One option per pick however a source capitalises it ("over 2.5" = "Over 2.5").
+    const k = `${t.market}|${String(t.pick).trim().toLowerCase()}`
+    const e = byPick.get(k) || { market: t.market, pick: String(t.pick).trim(), backers: [] }
+    if (!e.backers.includes(t.source)) e.backers.push(t.source)
+    byPick.set(k, e)
+  }
+  const opts = [...byPick.values()].map((e) => {
+    const est = estimateProb(match, e.market, e.pick)
+    const price = bestPrice(match, e.market, e.pick)
+    const expert = e.backers.some((s) => sourceKind(s) === 'expert')
+    const model = e.backers.includes('model')
+    let odds = price?.odds ?? null
+    let oddsKind = price?.kind ?? null
+    if (odds == null && est) { odds = r2(1 / est.prob); oddsKind = 'estimate' }
+    return {
+      market: e.market, pick: e.pick, backers: e.backers,
+      tier: expert && model ? 'agree' : expert ? 'expert' : 'model',
+      prob: est?.prob ?? null, probFrom: est?.from ?? null, odds, oddsKind,
+    }
+  })
+  opts.push(...doubleChanceOptions(match))
+  return opts.map((o) => {
+    const leg = {
+      ...o, date, sport, matchId: match.id, home: match.home, away: match.away,
+      kickoff: match.kickoff || null, group: slipGroup(o.market),
+    }
+    return { ...leg, key: selectionKey(leg) }
+  })
+}
+
+/** Matches still open for selection (not settled). */
+const openMatches = (slate) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result).map((m) => ({ m, sport: s.key })))
+
+/** Find one selection on a slate by its key. */
+export function findSelection(slate, key) {
+  if (!slate || typeof key !== 'string') return null
+  const [date, sport, matchId] = key.split('|')
+  if (date !== slate.slateDate) return null
+  const m = slate.sports.find((s) => s.key === sport)?.matches.find((x) => x.id === matchId)
+  return m ? selectionOptions(m, sport, date).find((o) => o.key === key) ?? null : null
+}
+
+/**
+ * Selections that match the filters, best first: expert + model agreement, then
+ * expert only, then model / derived, then estimated chance.
+ *   { sport, market (MARKET_FILTERS key), team, minProb, agreement ('any'|'expert'|'agree'), minOdds, maxOdds }
+ */
+export function findSelections(slate, f = {}) {
+  const group = MARKET_FILTERS[f.market ?? 'any']
+  const team = normName(f.team)
+  const out = []
+  for (const { m, sport } of openMatches(slate)) {
+    if (f.sport && sport !== f.sport) continue
+    if (team && !normName(m.home).includes(team) && !normName(m.away).includes(team)) continue
+    for (const o of selectionOptions(m, sport, slate.slateDate)) {
+      if (group && o.group !== group) continue
+      if (f.minProb != null && !(o.prob >= f.minProb)) continue
+      if (f.agreement === 'agree' && o.tier !== 'agree') continue
+      if (f.agreement === 'expert' && !['agree', 'expert'].includes(o.tier)) continue
+      if (f.minOdds != null && !(o.odds >= f.minOdds)) continue
+      if (f.maxOdds != null && !(o.odds <= f.maxOdds)) continue
+      out.push(o)
+    }
+  }
+  return out.sort(rankSelections)
+}
+
+export function rankSelections(a, b) {
+  return TIER[b.tier] - TIER[a.tier] || (b.prob ?? 0) - (a.prob ?? 0) || a.key.localeCompare(b.key)
+}
+
+/** Effective price for a leg: the user's own price when set, otherwise the slate's. */
+export const legOdds = (l) => (isValidOdds(l.userOdds) ? l.userOdds : l.odds)
+
+/** Combined odds, returns, estimated chance and warnings for a slip. */
+export function slipSummary({ legs = [], stake = null } = {}) {
+  const prices = legs.map(legOdds)
+  const priced = prices.filter(isValidOdds).length
+  const complete = legs.length > 0 && priced === legs.length
+  const product = complete ? prices.reduce((p, o) => p * o, 1) : null
+  const chance = legs.length && legs.every((l) => Number.isFinite(l.prob)) ? legs.reduce((p, l) => p * l.prob, 1) : null
+  const s = isValidStake(stake) ? stake : null
+  const returns = product != null && s != null ? r2(s * product) : null
+
+  const seen = new Map()
+  for (const l of legs) seen.set(matchKey(l), (seen.get(matchKey(l)) || 0) + 1)
+  const warnings = []
+  const repeats = [...seen.values()].filter((n) => n > 1).length
+  if (repeats) warnings.push({ code: 'same_match', text: `${repeats} match${repeats > 1 ? 'es have' : ' has'} more than one leg. Legs from the same match are linked, so the combined odds overstate the real price.` })
+  if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. Enter your bookmaker's price to see combined odds.` })
+  const estimated = legs.filter((l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind)).length
+  if (estimated) warnings.push({ code: 'estimated_prices', text: `${estimated} of ${legs.length} prices are model or estimated fair prices, not bookmaker odds. Enter your bookmaker's prices for an accurate return.` })
+
+  return {
+    legs: legs.length,
+    combinedOdds: product != null ? r2(product) : null,
+    stake: s,
+    returns,
+    profit: returns != null ? r2(returns - s) : null,
+    chance,
+    userPriced: legs.filter((l) => isValidOdds(l.userOdds)).length,
+    warnings,
+  }
+}
+
+/** Grade one leg against a match from the ledger: 'won' | 'lost' | 'void' | 'pending'. */
+export function gradeSlipLeg(leg, match) {
+  if (!match?.result) return 'pending'
+  const mm = String(match.result.score || '').match(/^(\d+)-(\d+)$/)
+  if (!mm) return match.result.status === 'void' ? 'void' : 'pending'
+  const hg = +mm[1]
+  const ag = +mm[2]
+  if (leg.market === DOUBLE_CHANCE) {
+    const outs = dcOutcomes(leg.pick, match.home, match.away)
+    if (!outs) return 'void'
+    return outs.has(hg > ag ? 'home' : ag > hg ? 'away' : 'draw') ? 'won' : 'lost'
+  }
+  return settleTip(leg, hg, ag, match.home, match.away)
+}
+
+/** Slip status from its leg grades: lost if any leg lost; won when settled with a win. */
+export function slipStatus(grades) {
+  if (grades.includes('lost')) return 'lost'
+  if (grades.length === 0 || grades.includes('pending')) return 'pending'
+  return grades.includes('won') ? 'won' : 'void'
+}
+
+/** Grade every leg whose slate is available. `slatesByDate`: Map date → slate. */
+export function gradeSlip(slip, slatesByDate) {
+  const grades = (slip.legs || []).map((l) => {
+    const s = slatesByDate.get(l.date)
+    const m = s?.sports.find((x) => x.key === l.sport)?.matches.find((x) => x.id === l.matchId)
+    return gradeSlipLeg(l, m)
+  })
+  return { status: slipStatus(grades), grades }
+}
+
+/**
+ * Build a slip from a slate by fixed rules (used by the assistant's tool):
+ * one leg per match, filters as in findSelections, risk preset → minimum chance,
+ * mixed markets when no market is requested, then nudged into an odds window.
+ * Returns { legs } or { legs: [], error, available }.
+ */
+export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds, ...filters } = {}) {
+  const n = Math.max(1, Math.min(MAX_LEGS, Math.round(size) || 0))
+  const minProb = filters.minProb ?? RISK_MIN_PROB[risk] ?? RISK_MIN_PROB.balanced
+  const pool = findSelections(slate, { ...filters, minProb }).filter((o) => isValidOdds(o.odds))
+  const cap = (filters.market ?? 'any') === 'any' && n > 1 ? Math.ceil(n / 2) : n
+
+  const picked = []
+  const used = new Set()
+  const groups = {}
+  for (const o of pool) {
+    if (picked.length === n) break
+    if (used.has(matchKey(o)) || (groups[o.group] || 0) >= cap) continue
+    used.add(matchKey(o))
+    groups[o.group] = (groups[o.group] || 0) + 1
+    picked.push(o)
+  }
+  const available = new Set(pool.map(matchKey)).size
+  if (picked.length < n) {
+    return { legs: [], available, error: `Only ${picked.length} matches have a selection that fits (estimated chance at least ${Math.round(minProb * 100)}%${filters.market && filters.market !== 'any' ? `, market ${filters.market}` : ''}${filters.sport ? `, sport ${filters.sport}` : ''}).` }
+  }
+
+  // Nudge into the odds window: swap one leg at a time for an unused selection
+  // from another match that moves the combined odds toward the window.
+  const total = () => picked.reduce((p, l) => p * l.odds, 1)
+  const inWindow = (t) => (minTotalOdds == null || t >= minTotalOdds) && (maxTotalOdds == null || t <= maxTotalOdds)
+  for (let step = 0; step < 60 && !inWindow(total()); step++) {
+    const t = total()
+    const wantUp = minTotalOdds != null && t < minTotalOdds
+    const dist = (x) => (wantUp ? Math.max(0, minTotalOdds - x) : Math.max(0, x - maxTotalOdds))
+    let best = null
+    for (let i = 0; i < picked.length; i++) {
+      const others = new Set(picked.filter((_, j) => j !== i).map(matchKey))
+      for (const o of pool) {
+        if (others.has(matchKey(o)) || o.key === picked[i].key) continue
+        if (wantUp ? o.odds <= picked[i].odds : o.odds >= picked[i].odds) continue
+        const nt = (t / picked[i].odds) * o.odds
+        if (!best || dist(nt) < best.d) best = { i, o, d: dist(nt) }
+      }
+    }
+    if (!best || best.d >= dist(t)) break
+    picked[best.i] = best.o
+  }
+  const t = total()
+  if (!inWindow(t)) {
+    return { legs: [], available, error: `No ${n}-leg combination found with combined odds ${minTotalOdds ?? '…'}–${maxTotalOdds ?? '…'}; the closest was ${r2(t)}.` }
+  }
+  return { legs: picked }
+}
+
+/** Plain-text slip for the clipboard. */
+export function slipText(slip, { currency = '' } = {}) {
+  const sum = slipSummary(slip)
+  const head = `BetPredict accumulator — ${sum.legs} selection${sum.legs === 1 ? '' : 's'}${sum.combinedOdds ? `, combined odds ${sum.combinedOdds.toFixed(2)}` : ''}`
+  const legs = (slip.legs || []).map((l, i) => {
+    const o = legOdds(l)
+    return `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}${isValidOdds(o) ? ` @ ${o.toFixed(2)}` : ''}`
+  })
+  const money = sum.returns != null ? [`Stake ${currency}${sum.stake} → potential return ${currency}${sum.returns.toFixed(2)}`] : []
+  return [head, ...legs, ...money].join('\n')
+}
+
+/** Is this a result-type selection (for labelling)? */
+export const isResultLeg = (l) => isResultMarket(l.market) || l.market === DOUBLE_CHANCE
+
+/**
+ * Clean a slip received from a browser or storage: known fields only, bounded
+ * strings and numbers. Unknown legs are kept (they belong to the user) but cannot
+ * gain fields the server did not set.
+ */
+export function sanitizeSlip(raw) {
+  const str = (v, n = 120) => (typeof v === 'string' ? v.slice(0, n) : null)
+  const num = (v) => (Number.isFinite(v) ? v : null)
+  const legs = (Array.isArray(raw?.legs) ? raw.legs : []).slice(0, MAX_LEGS).flatMap((l) => {
+    if (!l || typeof l !== 'object' || !str(l.matchId) || !str(l.market) || !str(l.pick)) return []
+    const leg = {
+      date: str(l.date, 10), sport: str(l.sport, 40), matchId: str(l.matchId, 200), home: str(l.home), away: str(l.away),
+      kickoff: str(l.kickoff, 20), market: str(l.market, 60), pick: str(l.pick), group: str(l.group, 40),
+      backers: Array.isArray(l.backers) ? l.backers.filter((b) => typeof b === 'string').slice(0, 10).map((b) => b.slice(0, 40)) : [],
+      tier: ['agree', 'expert', 'model', 'derived'].includes(l.tier) ? l.tier : 'model',
+      prob: num(l.prob) != null && l.prob > 0 && l.prob < 1 ? l.prob : null,
+      probFrom: ['market', 'model'].includes(l.probFrom) ? l.probFrom : null,
+      odds: isValidOdds(l.odds) ? l.odds : null,
+      oddsKind: ['bookmaker', 'quoted', 'model-fair', 'estimate'].includes(l.oddsKind) ? l.oddsKind : null,
+      userOdds: isValidOdds(l.userOdds) ? l.userOdds : null,
+    }
+    return [{ ...leg, key: selectionKey(leg) }]
+  })
+  return {
+    legs,
+    stake: isValidStake(raw?.stake) ? raw.stake : null,
+    currency: CURRENCIES.includes(raw?.currency) ? raw.currency : '',
+  }
+}

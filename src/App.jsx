@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X,
+  LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
 import { useAppData } from './hooks/useAppData.js'
@@ -16,12 +16,19 @@ import Results from './pages/Results.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Sources from './pages/Sources.jsx'
 import Health from './pages/Health.jsx'
+import Accumulators from './pages/Accumulators.jsx'
+import Builder from './pages/Builder.jsx'
+import { SlipContext, useSlipState } from './hooks/useSlip.js'
+import { assistantStatus } from './lib/assistant.js'
+import AssistantPanel, { AssistantFocusContext } from './components/AssistantPanel.jsx'
 
 export const ROUTES = [
   { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview },
   { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports },
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights },
+  { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators },
+  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder },
   { path: '/results', label: 'Results & history', Icon: History, Page: Results },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources },
@@ -31,7 +38,7 @@ export const ROUTES = [
 // Query params that survive moving between sections.
 const CARRY = ['date']
 
-function Sidebar({ path, go, open, onClose }) {
+function Sidebar({ path, go, open, onClose, features }) {
   return (
     <aside className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main navigation">
       <div className="brand">
@@ -43,7 +50,7 @@ function Sidebar({ path, go, open, onClose }) {
       </div>
       <nav>
         <ul className="nav">
-          {ROUTES.map(({ path: p, label, Icon }) => (
+          {ROUTES.filter((r) => !r.requires || features[r.requires]).map(({ path: p, label, Icon }) => (
             <li key={p}>
               <a
                 href={p}
@@ -68,6 +75,19 @@ export default function App() {
   const date = params.get('date') || undefined
   const data = useAppData(date)
   const [menuOpen, setMenuOpen] = useState(false)
+  // Optional sections appear only when the server says they are backed by real data.
+  const [features, setFeatures] = useState({ assistant: null })
+  useEffect(() => {
+    const ctrl = new AbortController()
+    assistantStatus({ signal: ctrl.signal }).then((ai) => {
+      if (!ctrl.signal.aborted) setFeatures({ assistant: ai.configured ? ai : null })
+    })
+    return () => ctrl.abort()
+  }, [])
+  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [focus, setFocus] = useState(null)
+  const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
+  const slipApi = useSlipState()
 
   const slate = data.slate.data
   const matches = useMemo(() => enrichSlate(slate, { todayISO: localISODate(), now: new Date() }), [slate])
@@ -76,7 +96,7 @@ export default function App() {
     const p = data.stats?.predictions?.bySource
     return p && Object.keys(p).length ? p : data.stats?.bySource || {}
   }, [data.stats])
-  const ctx = useMemo(() => ({ sources: sourcesMap, trackRecord, generatedAt: slate?.generatedAt }), [sourcesMap, trackRecord, slate?.generatedAt])
+  const ctx = useMemo(() => ({ sources: sourcesMap, trackRecord, generatedAt: slate?.generatedAt, slateDate: slate?.slateDate }), [sourcesMap, trackRecord, slate?.generatedAt, slate?.slateDate])
 
   // Dates for the navigator: the retained index, or just this slate if no index.
   const dates = useMemo(() => {
@@ -124,15 +144,18 @@ export default function App() {
         origins={data.origins}
         retainedDates={data.dates}
         onRefresh={data.refresh}
+        onAsk={features.assistant ? () => setAssistantOpen(true) : null}
       />
     )
   }
 
   return (
     <SlateContext.Provider value={ctx}>
+    <SlipContext.Provider value={slipApi}>
+    <AssistantFocusContext.Provider value={features.assistant ? focusMatch : null}>
       <a href="#main" className="skip-link">Skip to content</a>
-      <div className="shell">
-        <Sidebar path={path} go={go} open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div className={`shell ${assistantOpen ? 'has-assistant' : ''}`}>
+        <Sidebar path={path} go={go} open={menuOpen} onClose={() => setMenuOpen(false)} features={features} />
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <div className="workspace">
           <header className="topbar">
@@ -151,6 +174,17 @@ export default function App() {
               )}
               {slate && <span className="muted updated">Updated {fmtAgo(slate.generatedAt)}</span>}
               <IconButton icon={RefreshCw} label="Refresh data" onClick={data.refresh} />
+              <a
+                href="/builder"
+                className={`slip-link ${path === '/builder' ? 'is-active' : ''}`}
+                onClick={(e) => { e.preventDefault(); go('/builder') }}
+                aria-label={`Accumulator builder, ${slipApi.slip.legs.length} selection${slipApi.slip.legs.length === 1 ? '' : 's'}`}
+              >
+                <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
+              </a>
+              {features.assistant && (
+                <IconButton icon={Sparkles} label={assistantOpen ? 'Close assistant' : 'Ask the assistant'} active={assistantOpen} aria-expanded={assistantOpen} onClick={() => setAssistantOpen((o) => !o)} />
+              )}
             </div>
           </header>
           <main id="main" className="content" tabIndex={-1}>{body}</main>
@@ -162,7 +196,20 @@ export default function App() {
             </p>
           </footer>
         </div>
+        {features.assistant && (
+          <AssistantPanel
+            open={assistantOpen}
+            onClose={() => setAssistantOpen(false)}
+            date={currentDate}
+            focus={focus}
+            onClearFocus={() => setFocus(null)}
+            model={features.assistant.model}
+            onOpenBuilder={() => go('/builder')}
+          />
+        )}
       </div>
+    </AssistantFocusContext.Provider>
+    </SlipContext.Provider>
     </SlateContext.Provider>
   )
 }

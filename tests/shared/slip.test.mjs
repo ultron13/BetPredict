@@ -1,0 +1,245 @@
+import { describe, it, expect } from 'vitest'
+import {
+  selectionOptions, findSelection, findSelections, slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, autoBuild,
+  slipText, sanitizeSlip, selectionKey, slipGroup, isValidOdds, isValidStake, rankSelections, isResultLeg,
+  DOUBLE_CHANCE, MAX_LEGS, RISK_MIN_PROB,
+} from '../../shared/slip.mjs'
+import { tip, match, slate } from '../fixtures.mjs'
+
+const D = '2026-12-04'
+/** n open football matches: model result 60%, model Over 2.5 (prob), optional expert backing. */
+function matches(n, { overProb = 0.7, expertOn = () => false, resultProb = 0.6 } = {}) {
+  return Array.from({ length: n }, (_, i) => match({
+    id: `m${i}`, home: `Home${i}`, away: `Away${i}`, kickoff: `1${i % 10}:00`,
+    probs: { home: resultProb, draw: 0.2, away: Math.round((0.8 - resultProb) * 100) / 100 },
+    tips: [
+      tip('model', 'Match Result', `Home${i} to win`, { prob: resultProb, odds: 1.6, oddsKind: 'model-fair' }),
+      tip('model', 'Total Goals', 'Over 2.5', { prob: overProb, odds: 1.4, oddsKind: 'model-fair' }),
+      ...(expertOn(i) ? [tip('sm', 'Match Result', `Home${i} to win`)] : []),
+    ],
+  }))
+}
+const slateOf = (ms, sports = null) => slate(D, sports ?? [{ key: 'football', name: 'Football', matches: ms }])
+const leg = (over = {}) => ({ date: D, sport: 'football', matchId: 'm', home: 'A', away: 'B', market: 'Match Result', pick: 'A to win', odds: 2, oddsKind: 'model-fair', prob: 0.5, backers: ['model'], tier: 'model', ...over })
+
+describe('validation helpers', () => {
+  it('bounds odds and stakes', () => {
+    expect(isValidOdds(1.01)).toBe(true)
+    expect(isValidOdds(1)).toBe(false)
+    expect(isValidOdds(1001)).toBe(false)
+    expect(isValidOdds(NaN)).toBe(false)
+    expect(isValidStake(500)).toBe(true)
+    expect(isValidStake(0)).toBe(false)
+    expect(isValidStake(2_000_000)).toBe(false)
+  })
+  it('groups Double Chance separately and labels result legs', () => {
+    expect(slipGroup(DOUBLE_CHANCE)).toBe(DOUBLE_CHANCE)
+    expect(slipGroup('Total Goals')).toBe('Totals')
+    expect(isResultLeg({ market: DOUBLE_CHANCE })).toBe(true)
+    expect(isResultLeg({ market: 'Moneyline' })).toBe(true)
+    expect(isResultLeg({ market: 'Total Goals' })).toBe(false)
+  })
+})
+
+describe('selectionOptions', () => {
+  it('lists each gradable pick once with its backers, best price and estimate', () => {
+    const m = match({
+      probsSource: 'market',
+      tips: [
+        tip('sm', 'Match Result', 'Arsenal to win'),
+        tip('model', 'Match Result', 'Arsenal to win', { prob: 0.5, odds: 1.8, oddsKind: 'model-fair' }),
+        tip('oddsapi', 'Match Result', 'Arsenal to win', { odds: 1.95, oddsKind: 'bookmaker' }),
+        tip('model', 'Total Goals', 'Over 2.5', { prob: 0.6, odds: 1.5, oddsKind: 'model-fair' }),
+        tip('sk', 'Total Goals', ' over 2.5', { odds: 1.7, oddsKind: 'quoted' }),
+        tip('sm', 'Both Teams To Score', 'Yes'),
+        tip('sm', 'Correct Score', '2-1'),
+      ],
+    })
+    const opts = selectionOptions(m, 'football', D)
+    const by = Object.fromEntries(opts.map((o) => [`${o.market}|${o.pick}`, o]))
+    expect(by['Match Result|Arsenal to win']).toMatchObject({ backers: ['sm', 'model', 'oddsapi'], tier: 'agree', odds: 1.95, oddsKind: 'bookmaker', prob: 0.5, probFrom: 'market', group: 'Result' })
+    // One option however the pick is capitalised; the quoted 1.7 beats the model's fair price.
+    expect(by['Total Goals|Over 2.5']).toMatchObject({ odds: 1.7, oddsKind: 'quoted', tier: 'agree', backers: ['model', 'sk'] })
+    expect(by['Total Goals|over 2.5']).toBeUndefined()
+    expect(by['Both Teams To Score|Yes']).toMatchObject({ prob: null, odds: null, oddsKind: null, tier: 'expert' })
+    expect(by['Correct Score|2-1']).toBeUndefined()
+    expect(by[`${DOUBLE_CHANCE}|Arsenal or Draw`]).toMatchObject({ prob: 0.75, odds: 1.33, oddsKind: 'estimate', tier: 'derived', probFrom: 'market', backers: [] })
+    expect(by[`${DOUBLE_CHANCE}|Draw or Chelsea`].prob).toBe(0.5)
+    expect(by[`${DOUBLE_CHANCE}|Arsenal or Chelsea`].prob).toBe(0.75)
+    expect(by['Match Result|Arsenal to win'].key).toBe(`${D}|football|arsenal-vs-chelsea|Match Result|Arsenal to win`)
+  })
+  it('derives a price from the estimate when none is published, and skips Double Chance without a draw', () => {
+    const m = match({ probs: { home: 0.7, draw: null, away: 0.3 }, tips: [tip('model', 'Moneyline', 'Arsenal to win')], kickoff: undefined })
+    const opts = selectionOptions(m, 'basketball', D)
+    expect(opts).toHaveLength(1)
+    expect(opts[0]).toMatchObject({ odds: 1.43, oddsKind: 'estimate', prob: 0.7, probFrom: 'model', kickoff: null })
+    expect(selectionOptions(match({ probs: null, tips: undefined }), 'football', D)).toEqual([])
+  })
+})
+
+describe('finding selections', () => {
+  const s = slateOf(matches(4, { expertOn: (i) => i === 2 }), null)
+  it('finds a selection by key on the right slate only', () => {
+    const key = `${D}|football|m1|Total Goals|Over 2.5`
+    expect(findSelection(s, key)).toMatchObject({ home: 'Home1', pick: 'Over 2.5' })
+    expect(findSelection(s, key.replace(D, '2026-12-03'))).toBeNull()
+    expect(findSelection(s, `${D}|football|nope|Total Goals|Over 2.5`)).toBeNull()
+    expect(findSelection(s, `${D}|football|m1|Total Goals|Over 9.5`)).toBeNull()
+    expect(findSelection(null, key)).toBeNull()
+    expect(findSelection(s, 42)).toBeNull()
+  })
+  it('filters by sport, team, market, chance, agreement and odds, best first', () => {
+    expect(findSelections(s)[0]).toMatchObject({ matchId: 'm2', tier: 'agree' })
+    expect(findSelections(s, { sport: 'basketball' })).toEqual([])
+    const named = slateOf([...matches(2), match({ id: 'ars', home: 'Arsenal', away: 'Everton', tips: [tip('model', 'Match Result', 'Arsenal to win', { prob: 0.6 })] })])
+    expect(new Set(findSelections(named, { team: 'everton' }).map((o) => o.matchId))).toEqual(new Set(['ars']))
+    expect(findSelections(s, { market: 'totals' }).every((o) => o.group === 'Totals')).toBe(true)
+    expect(findSelections(s, { market: 'double_chance' })).toHaveLength(12)
+    expect(findSelections(s, { minProb: 0.75 }).every((o) => o.prob >= 0.75)).toBe(true)
+    expect(findSelections(s, { agreement: 'agree' }).map((o) => o.matchId)).toEqual(['m2'])
+    expect(findSelections(s, { agreement: 'expert' }).map((o) => o.matchId)).toEqual(['m2'])
+    expect(findSelections(s, { minOdds: 1.5, maxOdds: 1.7 }).every((o) => o.odds >= 1.5 && o.odds <= 1.7)).toBe(true)
+  })
+  it('never offers settled matches', () => {
+    const ms = matches(2)
+    ms[0].result = { status: 'won', score: '1-0' }
+    expect(new Set(findSelections(slateOf(ms)).map((o) => o.matchId))).toEqual(new Set(['m1']))
+  })
+  it('ranks ties by key so results are stable', () => {
+    const a = { tier: 'model', prob: 0.5, key: 'a' }
+    const b = { tier: 'model', prob: 0.5, key: 'b' }
+    expect([b, a].sort(rankSelections)).toEqual([a, b])
+    expect(rankSelections({ tier: 'model', prob: null, key: 'a' }, { tier: 'model', prob: null, key: 'a' })).toBe(0)
+  })
+})
+
+describe('slipSummary', () => {
+  it('multiplies odds, prefers the user price, and calculates returns', () => {
+    const legs = [leg({ matchId: 'a', odds: 2 }), leg({ matchId: 'b', odds: 1.5, userOdds: 1.6, prob: 0.6 })]
+    const s = slipSummary({ legs, stake: 500 })
+    expect(legOdds(legs[1])).toBe(1.6)
+    expect(legOdds(leg({ userOdds: 0.5 }))).toBe(2)
+    expect(s).toMatchObject({ legs: 2, combinedOdds: 3.2, stake: 500, returns: 1600, profit: 1100, userPriced: 1 })
+    expect(s.chance).toBeCloseTo(0.3, 10)
+    expect(s.warnings.map((w) => w.code)).toEqual(['estimated_prices'])
+    expect(s.warnings[0].text).toMatch(/^1 of 2 prices/)
+  })
+  it('rounds returns from the unrounded product', () => {
+    const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 1.33 }), leg({ matchId: 'b', odds: 1.33 }), leg({ matchId: 'c', odds: 1.33 })], stake: 10 })
+    expect(s.combinedOdds).toBe(2.35)
+    expect(s.returns).toBe(23.53)
+  })
+  it('warns about unpriced legs and same-match legs, and has no return without a valid stake', () => {
+    const s = slipSummary({ legs: [leg({ odds: null, oddsKind: null }), leg({ pick: 'Draw', oddsKind: 'bookmaker', prob: null })], stake: -1 })
+    expect(s).toMatchObject({ combinedOdds: null, returns: null, profit: null, stake: null, chance: null })
+    expect(s.warnings.map((w) => w.code)).toEqual(['same_match', 'unpriced'])
+    expect(s.warnings[0].text).toMatch(/^1 match has/)
+    expect(slipSummary().legs).toBe(0)
+    const two = slipSummary({ legs: [leg(), leg({ pick: 'x' }), leg({ matchId: 'n' }), leg({ matchId: 'n', pick: 'y' }), leg({ matchId: 'z', odds: null }), leg({ matchId: 'q', odds: null })] })
+    expect(two.warnings[0].text).toMatch(/^2 matches have/)
+    expect(two.warnings[1].text).toMatch(/^2 legs have/)
+  })
+})
+
+describe('grading', () => {
+  const m = (score, over = {}) => ({ home: 'A', away: 'B', result: { status: 'settled', score }, ...over })
+  it('grades result, totals, BTTS and Double Chance legs from the score', () => {
+    expect(gradeSlipLeg(leg(), m('2-1'))).toBe('won')
+    expect(gradeSlipLeg(leg(), m('0-1'))).toBe('lost')
+    expect(gradeSlipLeg(leg({ market: 'Total Goals', pick: 'Over 2.5' }), m('2-1'))).toBe('won')
+    expect(gradeSlipLeg(leg({ market: 'Both Teams To Score', pick: 'No' }), m('2-1'))).toBe('lost')
+    expect(gradeSlipLeg(leg({ market: DOUBLE_CHANCE, pick: 'A or Draw' }), m('1-1'))).toBe('won')
+    expect(gradeSlipLeg(leg({ market: DOUBLE_CHANCE, pick: 'Draw or B' }), m('2-0'))).toBe('lost')
+    expect(gradeSlipLeg(leg({ market: DOUBLE_CHANCE, pick: 'A or B' }), m('0-3'))).toBe('won')
+    expect(gradeSlipLeg(leg({ market: DOUBLE_CHANCE, pick: 'A or C' }), m('0-3'))).toBe('void')
+  })
+  it('is pending without a result or score, and void for a void match', () => {
+    expect(gradeSlipLeg(leg(), undefined)).toBe('pending')
+    expect(gradeSlipLeg(leg(), { home: 'A', away: 'B' })).toBe('pending')
+    expect(gradeSlipLeg(leg(), m(undefined, { result: { status: 'void' } }))).toBe('void')
+    expect(gradeSlipLeg(leg(), m('postponed'))).toBe('pending')
+  })
+  it('combines leg grades into a slip status', () => {
+    expect(slipStatus([])).toBe('pending')
+    expect(slipStatus(['won', 'pending'])).toBe('pending')
+    expect(slipStatus(['won', 'lost', 'pending'])).toBe('lost')
+    expect(slipStatus(['won', 'void'])).toBe('won')
+    expect(slipStatus(['void', 'void'])).toBe('void')
+  })
+  it('grades a slip against the slates it was built from', () => {
+    const ms = matches(2)
+    ms[0].result = { status: 'won', score: '2-0' }
+    const s = slateOf(ms)
+    const legs = [findSelection(s, `${D}|football|m0|Match Result|Home0 to win`), leg({ date: '2026-01-01' })]
+    expect(gradeSlip({ legs }, new Map([[D, s]]))).toEqual({ status: 'pending', grades: ['won', 'pending'] })
+    expect(gradeSlip({}, new Map())).toEqual({ status: 'pending', grades: [] })
+  })
+})
+
+describe('autoBuild', () => {
+  it('builds one leg per match, mixing markets, at the risk level', () => {
+    const s = slateOf(matches(10, { expertOn: (i) => i < 2 }))
+    const { legs } = autoBuild(s, { legs: 4, risk: 'balanced' })
+    expect(legs).toHaveLength(4)
+    expect(new Set(legs.map((l) => l.matchId)).size).toBe(4)
+    expect(legs.slice(0, 2).every((l) => l.tier === 'agree')).toBe(true)
+    const groups = legs.reduce((g, l) => ({ ...g, [l.group]: (g[l.group] || 0) + 1 }), {})
+    expect(Math.max(...Object.values(groups))).toBeLessThanOrEqual(2)
+    expect(legs.every((l) => l.prob >= RISK_MIN_PROB.balanced)).toBe(true)
+  })
+  it('honours a market filter without the mixing cap, and clamps the size', () => {
+    const s = slateOf(matches(3))
+    expect(autoBuild(s, { legs: 3, market: 'totals' }).legs.every((l) => l.group === 'Totals')).toBe(true)
+    expect(autoBuild(s, { legs: 0, market: 'totals' }).legs).toHaveLength(1)
+    expect(autoBuild(s, { legs: 99 }).error).toMatch(/^Only \d+ matches/)
+  })
+  it('explains when not enough matches qualify', () => {
+    const out = autoBuild(slateOf(matches(3)), { legs: 5, risk: 'conservative', market: 'result', sport: 'football' })
+    expect(out.legs).toEqual([])
+    expect(out.available).toBe(0)
+    expect(out.error).toBe('Only 0 matches have a selection that fits (estimated chance at least 65%, market result, sport football).')
+  })
+  it('swaps legs to reach an odds window, or says how close it got', () => {
+    // Each match offers Over 2.5 @1.4 (70%) and the result @1.6 (60%); DC @ ~1.25.
+    const s = slateOf(matches(6))
+    const low = autoBuild(s, { legs: 3, risk: 'bold', market: 'any', maxTotalOdds: 2.2 })
+    expect(low.error).toBeUndefined()
+    expect(low.legs.reduce((p, l) => p * l.odds, 1)).toBeLessThanOrEqual(2.2)
+    const high = autoBuild(s, { legs: 3, risk: 'bold', minTotalOdds: 4 })
+    expect(high.legs.reduce((p, l) => p * l.odds, 1)).toBeGreaterThanOrEqual(4)
+    const impossible = autoBuild(s, { legs: 2, risk: 'bold', minTotalOdds: 100 })
+    expect(impossible.error).toMatch(/^No 2-leg combination found with combined odds 100–…; the closest was [\d.]+\.$/)
+    expect(autoBuild(s, { legs: 2, maxTotalOdds: 1.01 }).error).toMatch(/…–1.01/)
+  })
+})
+
+describe('slipText and sanitizeSlip', () => {
+  it('writes a plain-text slip with prices and returns', () => {
+    const text = slipText({ legs: [leg({ userOdds: 2.5 }), leg({ matchId: 'x', odds: null })], stake: 10 }, { currency: 'R' })
+    expect(text).toBe('BetPredict accumulator — 2 selections\n1. A v B: Match Result — A to win @ 2.50\n2. A v B: Match Result — A to win')
+    expect(slipText({ legs: [leg()], stake: 10 }, { currency: 'R' })).toBe('BetPredict accumulator — 1 selection, combined odds 2.00\n1. A v B: Match Result — A to win @ 2.00\nStake R10 → potential return R20.00')
+    expect(slipText({ legs: [leg()] })).not.toContain('Stake')
+  })
+  it('keeps known fields with bounded values only', () => {
+    const raw = {
+      stake: 50, currency: 'R', extra: 'x',
+      legs: [
+        { ...leg({ userOdds: 3, prob: 0.4, probFrom: 'market', backers: ['sm', 5], tier: 'agree' }), injected: true },
+        { ...leg({ matchId: 'y'.repeat(300), odds: 0.5, oddsKind: 'made-up', prob: 1.5, tier: 'nope', probFrom: 'x', userOdds: 'a' }), backers: 'sm' },
+        null, { market: 'x' }, 'junk',
+      ],
+    }
+    const out = sanitizeSlip(raw)
+    expect(out.stake).toBe(50)
+    expect(out.currency).toBe('R')
+    expect(out).not.toHaveProperty('extra')
+    expect(out.legs).toHaveLength(2)
+    expect(out.legs[0]).not.toHaveProperty('injected')
+    expect(out.legs[0]).toMatchObject({ userOdds: 3, prob: 0.4, probFrom: 'market', backers: ['sm'], tier: 'agree', key: selectionKey(out.legs[0]) })
+    expect(out.legs[1]).toMatchObject({ odds: null, oddsKind: null, prob: null, tier: 'model', probFrom: null, userOdds: null, backers: [] })
+    expect(out.legs[1].matchId).toHaveLength(200)
+    expect(sanitizeSlip({ legs: Array.from({ length: 40 }, (_, i) => leg({ matchId: `m${i}` })), stake: 0, currency: '¥' })).toMatchObject({ stake: null, currency: '' })
+    expect(sanitizeSlip({ legs: Array.from({ length: 40 }, (_, i) => leg({ matchId: `m${i}` })) }).legs).toHaveLength(MAX_LEGS)
+    expect(sanitizeSlip(undefined)).toEqual({ legs: [], stake: null, currency: '' })
+  })
+})

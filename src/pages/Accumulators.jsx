@@ -1,0 +1,234 @@
+// BetPredict's own accumulators: legs chosen from the slate's expert and model
+// predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
+import { useMemo, useState } from 'react'
+import { Copy, Check, Sparkles, Info, Calculator } from 'lucide-react'
+import { ACCA_SIZES, gradeAccumulator, accaRisk, oneIn } from '../../shared/accumulators.mjs'
+import { findSelection, selectionKey } from '../../shared/slip.mjs'
+import { useSlipContext } from '../hooks/useSlip.js'
+import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
+import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
+import { sportMeta } from '../lib/catalog.js'
+import { fmtDateTime, fmtPct } from '../lib/format.js'
+import { SMALL_SAMPLE } from '../lib/analytics.js'
+
+const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
+
+export const chanceText = (p) => {
+  const pct = p * 100
+  return `${pct >= 1 ? pct.toFixed(1) : pct.toPrecision(2)}% (${oneIn(p)})`
+}
+
+/** Plain-text list of the selections, for pasting into a betting slip or a note. */
+export function selectionsText(acca) {
+  return [
+    `BetPredict ${acca.size}-selection accumulator — estimated chance ${oneIn(acca.combinedProb)}`,
+    ...acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
+  ].join('\n')
+}
+
+function CopySelections({ acca }) {
+  const [msg, setMsg] = useState('')
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
+      await navigator.clipboard.writeText(selectionsText(acca))
+      setMsg('Selections copied')
+    } catch {
+      setMsg('Copy is not available here')
+    }
+  }
+  const done = msg === 'Selections copied'
+  return (
+    <>
+      <button type="button" className="btn" onClick={copy}>
+        {done ? <Check {...ICON} /> : <Copy {...ICON} />} {done ? 'Copied' : 'Copy selections'}
+      </button>
+      <span className="sr-only" role="status" aria-live="polite">{msg}</span>
+      {msg && !done && <span className="acca-note">{msg}</span>}
+    </>
+  )
+}
+
+function MarketMix({ markets }) {
+  return (
+    <ul className="acca-mix" aria-label="Market mix">
+      {Object.entries(markets).map(([g, n]) => <li key={g}>{g} <span className="num">×{n}</span></li>)}
+    </ul>
+  )
+}
+
+/** The accumulator's legs as slip selections (with their slate prices). */
+export function accaToSlipLegs(acca, slate) {
+  return acca.legs.flatMap((l) => {
+    const o = findSelection(slate, selectionKey({ ...l, date: slate.slateDate }))
+    return o ? [o] : []
+  })
+}
+
+export function AccumulatorCard({ acca, slate, go }) {
+  const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
+  const slip = useSlipContext()
+  const openInBuilder = () => {
+    slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`)
+    go?.('/builder')
+  }
+  return (
+    <article className="acca" aria-label={`${acca.size}-selection accumulator`}>
+      <header className="acca-head">
+        <div>
+          <h2 className="acca-title">{acca.size}-selection accumulator</h2>
+          <p className="acca-sub">{accaRisk(acca.size)} · every leg must win</p>
+        </div>
+        <div className="acca-status">
+          <ResultBadge status={grade.status} />
+          <span className="acca-progress num">{grade.won} won · {grade.lost} lost{grade.void ? ` · ${grade.void} void` : ''} · {grade.pending} pending</span>
+        </div>
+      </header>
+
+      <dl className="acca-figures">
+        <div><dt>Estimated chance</dt><dd className="num">{chanceText(acca.combinedProb)}</dd></div>
+        <div><dt>Fair odds</dt><dd className="num">{acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 })}</dd></div>
+        <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
+        <div><dt>Expert and model agree</dt><dd className="num">{acca.agreeLegs} of {acca.size}</dd></div>
+      </dl>
+      <MarketMix markets={acca.markets} />
+
+      <section className="acca-ai" aria-label="AI summary">
+        <p className="acca-ai-label"><Sparkles {...ICON} size={14} /> AI summary{acca.ai?.model ? ` · ${acca.ai.model}` : ''}</p>
+        {acca.ai?.summary ? <p>{acca.ai.summary}</p> : <p className="muted">No AI summary was generated for this accumulator.</p>}
+      </section>
+
+      <div className="acca-actions">
+        <CopySelections acca={acca} />
+        {slip && <button type="button" className="btn" onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
+      </div>
+
+      <div className="table-wrap">
+        <table className="data-table acca-legs">
+          <caption className="sr-only">Selections in the {acca.size}-selection accumulator</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="ta-r">#</th><th scope="col">Match</th><th scope="col">Kick-off</th><th scope="col">Selection</th>
+              <th scope="col">Backed by</th><th scope="col" className="ta-r">Est. chance</th><th scope="col">Leg</th>
+            </tr>
+          </thead>
+          <tbody>
+            {acca.legs.map((l, i) => {
+              const { Icon, name } = sportMeta(l.sport)
+              return (
+                <tr key={`${l.sport}|${l.matchId}`}>
+                  <td className="ta-r num muted">{i + 1}</td>
+                  <td><span className="acca-sport"><Icon {...ICON} size={14} /><span className="sr-only">{name}</span></span> {l.home} v {l.away}</td>
+                  <td className="num">{l.kickoff || 'TBC'}</td>
+                  <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
+                  <td>
+                    <span className="acca-backers">{l.backers.map((b) => <SourceBadge key={b} id={b} />)}</span>
+                    <span className="acca-tier">{TIER_LABEL[l.tier]}</span>
+                  </td>
+                  <td className="ta-r num">{Math.round(l.prob * 100)}% <span className="muted">{l.probFrom}</span></td>
+                  <td><ResultBadge status={grade.legResults[i]} /></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  )
+}
+
+function TrackRecord({ rows }) {
+  const sizes = ACCA_SIZES.filter((s) => rows?.[s])
+  if (!sizes.length) return <p className="muted panel-pad">No accumulators have been graded in the 31-day window yet.</p>
+  return (
+    <div className="table-wrap">
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Size</th><th scope="col" className="ta-r">Built</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
+            <th scope="col" className="ta-r">Pending</th><th scope="col">Accumulator hit rate</th><th scope="col">Leg hit rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sizes.map((s) => {
+            const r = rows[s]
+            return (
+              <tr key={s}>
+                <td>{s} legs</td>
+                <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
+                <td>{r.settled ? <AccuracyText row={r} /> : <span className="muted">Not settled yet</span>}</td>
+                <td>{r.legs.settled ? <>{fmtPct(r.legs.accuracy)} <span className="muted">n = {r.legs.settled}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default function Accumulators({ slate, stats, params, setParams, go }) {
+  const accas = slate.accumulators || []
+  const asked = Number(params.get('size'))
+  const size = ACCA_SIZES.includes(asked) ? asked : ACCA_SIZES[0]
+  const acca = accas.find((a) => a.size === size)
+  const meta = slate.accumulatorsMeta
+
+  if (!accas.length) {
+    return (
+      <EmptyState title="No accumulators for this date">
+        Accumulators are built by the daily update from that day's expert and model predictions. Slates from before this feature have none.
+      </EmptyState>
+    )
+  }
+
+  return (
+    <div className="page">
+      <div className="toolbar">
+        <div className="segmented acca-sizes" role="group" aria-label="Accumulator size">
+          {ACCA_SIZES.map((s) => {
+            const a = accas.find((x) => x.size === s)
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-label={`${s} selections`}
+                aria-pressed={s === size}
+                className={s === size ? 'is-on' : ''}
+                disabled={!a}
+                onClick={() => setParams({ size: s === ACCA_SIZES[0] ? null : String(s) })}
+              >
+                {s}
+              </button>
+            )
+          })}
+        </div>
+        <p className="toolbar-note">
+          Built {meta?.builtAt ? fmtDateTime(meta.builtAt) : 'with the daily update'} from expert and model predictions; one leg per match, mixed markets.
+        </p>
+      </div>
+
+      {acca?.status === 'built' ? (
+        <AccumulatorCard acca={acca} slate={slate} go={go} />
+      ) : (
+        <EmptyState title={`Not enough selections for ${size} legs`}>
+          {`Only ${acca?.qualifying ?? 0} matches had a selection that qualifies (gradable, estimated at 50% or better) on this date.`}
+        </EmptyState>
+      )}
+
+      <Panel title="Track record" meta="Accumulators graded from the settlement ledger over the last 31 days." id="acca-record">
+        <TrackRecord rows={stats?.accumulators} />
+      </Panel>
+
+      <p className="acca-notice">
+        <Info {...ICON} />
+        <span>
+          How this works: legs are picked by fixed rules from the predictions on this slate, ranked by expert and model agreement and then by estimated
+          probability. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
+          come from those estimates and are not bookmaker prices. An accumulator loses if any leg loses, so more legs means a much lower chance. Past
+          results do not predict future ones. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+        </span>
+      </p>
+    </div>
+  )
+}

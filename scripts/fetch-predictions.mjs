@@ -28,6 +28,9 @@ import {
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, CURATED_DATE } from './lib/slate.mjs'
+import { buildAccumulators } from '../shared/accumulators.mjs'
+import { summariseAccumulators } from './lib/acca-ai.mjs'
+import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -81,7 +84,10 @@ export async function addOddsApi(extras) {
   return providerReport(added, errs.length && !added ? errs.join('; ') : null)
 }
 
-export async function run({ dateISO = todayISO(), out = OUT, save = saveSlate } = {}) {
+export async function run({
+  dateISO = todayISO(), out = OUT, save = saveSlate,
+  aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
+} = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
 
@@ -121,6 +127,14 @@ export async function run({ dateISO = todayISO(), out = OUT, save = saveSlate } 
       curated: { status: dateISO === CURATED_DATE ? 'ok' : 'inactive', count: 0, at: startedAt, note: `Curated tips apply to ${CURATED_DATE} only` },
     },
   })
+
+  // BetPredict's own accumulators: deterministic selection from the slate, then an
+  // AI-written summary of each (the AI never picks legs).
+  payload.accumulators = buildAccumulators(payload)
+  const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log })
+  payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport }
+  const built = payload.accumulators.filter((a) => a.status === 'built').map((a) => a.size)
+  console.log(`[fetch] accumulators built: ${built.join(', ') || 'none'}`)
 
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, JSON.stringify(payload, null, 2))

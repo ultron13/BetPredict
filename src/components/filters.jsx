@@ -79,7 +79,7 @@ export function SearchBar({ value, onChange, placeholder = 'Search teams' }) {
   )
 }
 
-function Select({ label, value, options, onChange }) {
+export function Select({ label, value, options, onChange }) {
   return (
     <label className="select">
       <span className="sr-only">{label}</span>

@@ -1,0 +1,105 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
+import { SlateContext } from '../../src/components/predictions.jsx'
+import { buildAccumulators, oneIn } from '../../shared/accumulators.mjs'
+import { accumulatorStats } from '../../scripts/lib/stats.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+function testSlate() {
+  const matches = Array.from({ length: 8 }, (_, i) => match({
+    id: `m${i}`, home: `Home${i}`, away: `Away${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+    tips: [tip('model', 'Match Result', `Home${i} to win`, { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 }), ...(i === 0 ? [tip('sm', 'Match Result', 'Home0 to win')] : [])],
+  }))
+  const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches }])
+  s.accumulators = buildAccumulators(s)
+  s.accumulators[0].ai = { summary: 'Six legs with one expert agreement.', model: 'test-model' }
+  s.accumulatorsMeta = { builtAt: '2026-12-04T06:00:00Z', ai: { status: 'partial', count: 1 } }
+  return s
+}
+
+function renderPage(s, { size, stats } = {}) {
+  const params = new URLSearchParams(size ? { size: String(size) } : {})
+  const setParams = vi.fn()
+  const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
+  render(<SlateContext.Provider value={ctx}><Accumulators slate={s} stats={stats} params={params} setParams={setParams} /></SlateContext.Provider>)
+  return setParams
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Accumulators page', () => {
+  it('shows the 6-selection accumulator by default with its figures, AI summary and legs', async () => {
+    const s = testSlate()
+    const setParams = renderPage(s)
+    const card = screen.getByRole('article', { name: '6-selection accumulator' })
+    expect(within(card).getByText('Six legs with one expert agreement.')).toBeInTheDocument()
+    expect(within(card).getByText(/test-model/)).toBeInTheDocument()
+    expect(within(card).getByText(chanceText(s.accumulators[0].combinedProb))).toBeInTheDocument()
+    // Expert-backed and expert + model agree: one leg each.
+    expect(within(card).getAllByText('1 of 6', { selector: 'dd' })).toHaveLength(2)
+    const rows = within(card).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(6)
+    expect(within(rows[0]).getByText('Expert + model agree')).toBeInTheDocument()
+    expect(within(card).getByRole('list', { name: 'Market mix' })).toHaveTextContent('Result ×3')
+
+    // Size buttons: 6 is pressed; an unfilled size stays selectable so its reason can be read.
+    expect(screen.getByRole('button', { name: '6 selections' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '10 selections' })).not.toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: '8 selections' }))
+    expect(setParams).toHaveBeenCalledWith({ size: '8' })
+    await userEvent.click(screen.getByRole('button', { name: '6 selections' }))
+    expect(setParams).toHaveBeenCalledWith({ size: null })
+    expect(screen.getByText(/BeGambleAware/)).toBeInTheDocument()
+  })
+
+  it('explains a size the slate could not fill', () => {
+    renderPage(testSlate(), { size: 13 })
+    expect(screen.getByText('Not enough selections for 13 legs')).toBeInTheDocument()
+    expect(screen.getByText(/Only 8 matches had a selection/)).toBeInTheDocument()
+  })
+
+  it('shows the AI fallback and the track record', () => {
+    const s = testSlate()
+    const stats = { accumulators: accumulatorStats([s]) }
+    renderPage(s, { size: 8, stats })
+    expect(screen.getByText('No AI summary was generated for this accumulator.')).toBeInTheDocument()
+    const record = screen.getByRole('region', { name: 'Track record' })
+    expect(within(record).getByText('6 legs')).toBeInTheDocument()
+    expect(within(record).getAllByText('Not settled yet')).toHaveLength(2)
+  })
+
+  it('says when no accumulator has been graded yet', () => {
+    renderPage(testSlate(), { stats: {} })
+    expect(screen.getByText(/No accumulators have been graded/)).toBeInTheDocument()
+  })
+
+  it('renders an empty state for slates without accumulators', () => {
+    renderPage(slate())
+    expect(screen.getByText('No accumulators for this date')).toBeInTheDocument()
+  })
+
+  it('copies a plain-text list of selections', async () => {
+    const s = testSlate()
+    const writeText = vi.fn(async () => {})
+    renderPage(s)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Copy selections' }))
+    expect(writeText).toHaveBeenCalledWith(selectionsText(s.accumulators[0]))
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    expect(selectionsText(s.accumulators[0]).split('\n')[0]).toContain(oneIn(s.accumulators[0].combinedProb))
+  })
+
+  it('says when copying is not available', async () => {
+    renderPage(testSlate())
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Copy selections' }))
+    expect(screen.getAllByText('Copy is not available here').length).toBeGreaterThan(0)
+  })
+
+  it('formats tiny chances with significant figures', () => {
+    expect(chanceText(0.25)).toBe('25.0% (about 1 in 4)')
+    expect(chanceText(0.0012)).toBe('0.12% (about 1 in 830)')
+  })
+})

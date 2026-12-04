@@ -2,12 +2,14 @@
 /**
  * Process entry for the BetPredict API (see server/app.mjs for the routes).
  * Env: PORT (3001), REDIS_URL, CORS_ORIGIN (comma-separated; default *),
- *      RATE_LIMIT_PER_MIN (120).
+ *      RATE_LIMIT_PER_MIN (120),
+ *      OPENROUTER_API_KEY, OPENROUTER_MODEL, APP_URL, ASSISTANT_RATE_PER_MIN (10).
  */
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { createApp } from './app.mjs'
+import { assistantFromEnv } from './assistant.mjs'
 import { close as closeStore } from '../scripts/lib/store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -15,7 +17,11 @@ const ENV_FILE = join(ROOT, '.env')
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 
 const PORT = Number(process.env.PORT) || 3001
+const log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }))
 const app = createApp({
+  log,
+  assistant: assistantFromEnv(process.env, { log }),
+  assistantRatePerMin: Number(process.env.ASSISTANT_RATE_PER_MIN) || 10,
   distDir: join(ROOT, 'dist'),
   corsOrigin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : '*',
   rateLimitPerMin: Number(process.env.RATE_LIMIT_PER_MIN) || 120,

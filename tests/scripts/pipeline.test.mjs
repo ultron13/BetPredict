@@ -208,7 +208,10 @@ describe('fetch-predictions run (mocked providers)', () => {
     ])
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
     const save = vi.fn()
-    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save })
+    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save, aiKey: '' })
+    // Two fixtures cannot fill even a 6-selection accumulator; without a key no AI runs.
+    expect(p.accumulators.map((a) => [a.size, a.status])[0]).toEqual([6, 'insufficient'])
+    expect(p.accumulatorsMeta.ai).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })
     expect(save).toHaveBeenCalledWith('2026-12-04', p)
     expect(JSON.parse(await readFile(join(dir, 'p.json'), 'utf8')).totals).toEqual(p.totals)
     expect(p.sports.map((s) => s.key)).toEqual(['football', 'basketball'])
@@ -223,7 +226,9 @@ describe('fetch-predictions run (mocked providers)', () => {
     })
 
     // Redis down: the slate is still written; the failure is logged, not fatal.
-    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')) })).resolves.toBeTruthy()
+    const summarise = vi.fn(async () => ({ status: 'ok', count: 0, model: 'm' }))
+    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')), aiKey: 'k', aiModel: 'm', summarise })).resolves.toBeTruthy()
+    expect(summarise).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ apiKey: 'k', model: 'm' }))
 
     // All bettingexpert sports failing → error; some failing → partial.
     stubNetwork([['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['a-vs-b', '1:00', 'A', 'B']])]])

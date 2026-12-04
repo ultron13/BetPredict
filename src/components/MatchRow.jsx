@@ -1,10 +1,11 @@
-import { memo, useId, useState } from 'react'
+import { memo, useContext, useId, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
 } from './predictions.jsx'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
+import { AssistantFocusContext } from './AssistantPanel.jsx'
 
 /**
  * One match in the ledger: kick-off/status, teams, probability strip, top pick,
@@ -12,6 +13,7 @@ import { sportMeta, linkLabel } from '../lib/catalog.js'
  */
 function MatchRowImpl({ match: m, showSport = false, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen)
+  const setFocus = useContext(AssistantFocusContext)
   const panelId = useId()
   const { Icon } = sportMeta(m.sportKey)
   const h = m.headline
@@ -67,7 +69,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false }) {
             label={open ? 'Hide predictions' : `Show all ${m.tips.length} predictions`}
             aria-expanded={open}
             aria-controls={panelId}
-            onClick={() => setOpen((v) => !v)}
+            onClick={() => { if (!open) setFocus?.(m); setOpen(!open) }}
           />
         </div>
       </div>

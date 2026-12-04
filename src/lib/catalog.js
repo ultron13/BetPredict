@@ -75,4 +75,5 @@ export const ODDS_KIND_LABEL = {
   bookmaker: 'Bookmaker average',
   quoted: 'Quoted by source',
   'model-fair': 'Model fair price',
+  estimate: 'Estimate: 1 ÷ estimated chance, not a bookmaker price',
 }
