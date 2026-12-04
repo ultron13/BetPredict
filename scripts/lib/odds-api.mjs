@@ -5,6 +5,7 @@
 // rest of the pipeline keeps working.
 
 import { demargin } from '../../shared/odds.mjs'
+import { impliedGoals } from '../../shared/models/implied-goals.mjs'
 
 const BASE = 'https://api.the-odds-api.com/v4'
 export const apiKey = () => process.env.THE_ODDS_API_KEY || null
@@ -47,8 +48,21 @@ export async function listActiveSports(groups = ['Basketball', 'Cricket']) {
   return all.filter((s) => s.active && groups.includes(s.group)).map((s) => s.key)
 }
 
-export const getOdds = (sportKey) =>
-  call(`/sports/${sportKey}/odds`, { regions: 'us,uk', markets: 'h2h', oddsFormat: 'decimal' })
+export const getOdds = (sportKey, { markets = 'h2h', regions = 'us,uk' } = {}) =>
+  call(`/sports/${sportKey}/odds`, { regions, markets, oddsFormat: 'decimal' })
+
+// Football leagues to price. Each request costs (markets × regions) credits, so the
+// default is the five biggest leagues with 1X2 + totals from UK books: 2 credits each,
+// 10 per fetch. ODDS_API_FOOTBALL_LEAGUES overrides it (comma-separated keys from
+// /v4/sports, or "none").
+export const DEFAULT_FOOTBALL_LEAGUES = ['soccer_epl', 'soccer_spain_la_liga', 'soccer_italy_serie_a', 'soccer_germany_bundesliga', 'soccer_france_ligue_one']
+export function footballLeagues() {
+  const raw = process.env.ODDS_API_FOOTBALL_LEAGUES
+  if (raw == null || raw.trim() === '') return DEFAULT_FOOTBALL_LEAGUES
+  if (raw.trim().toLowerCase() === 'none') return []
+  return raw.split(',').map((s) => s.trim()).filter(Boolean)
+}
+export const FOOTBALL_ODDS = { markets: 'h2h,totals', regions: 'uk' }
 
 export const getScores = (sportKey, daysFrom = 3) =>
   call(`/sports/${sportKey}/scores`, { daysFrom: String(daysFrom) })
@@ -77,6 +91,26 @@ function consensusH2H(event) {
   const avg = {}
   for (const [name, { sum, n }] of Object.entries(tally)) if (n) avg[name] = sum / n
   return { avg, books, latest }
+}
+
+// The Over/Under consensus at one line: average each side's price over the bookmakers
+// that priced both sides at that line.
+const TOTALS_LINE = 2.5
+function consensusTotals(event, line = TOTALS_LINE) {
+  let over = 0
+  let under = 0
+  let books = 0
+  for (const bk of event.bookmakers || []) {
+    const mkt = (bk.markets || []).find((m) => m.key === 'totals')
+    const at = (name) => (mkt?.outcomes || []).find((o) => o.name === name && o.point === line)?.price
+    const o = at('Over')
+    const u = at('Under')
+    if (!(o > 1 && u > 1)) continue
+    over += o
+    under += u
+    books += 1
+  }
+  return books ? { line, over: over / books, under: under / books, books } : null
 }
 
 const hhmm = (iso) =>
@@ -124,10 +158,31 @@ export function eventToEntry(event, { now = new Date() } = {}) {
     bookmakers: books,
   }]
 
+  // Football: the Over/Under 2.5 market and the Dixon–Coles goal rates that reproduce
+  // both markets (shared/models/implied-goals.mjs). Without totals the goal level is
+  // assumed from 1X2 alone and flagged so.
+  let totals
+  let goals
+  if (drawName) {
+    const t = consensusTotals(event)
+    if (t) {
+      const tm = demargin([t.over, t.under])
+      totals = { line: t.line, over: round2(t.over), under: round2(t.under), probs: { over: tm.probs[0], under: tm.probs[1] }, method: tm.method, booksum: tm.booksum, bookmakers: t.books }
+    }
+    try {
+      const g = impliedGoals({ ...probs, ...(totals ? { over25: totals.probs.over } : {}) })
+      goals = { model: g.model, lambda: g.lambda, mu: g.mu, rho: g.rho, sse: g.sse, totalsAssumed: g.totalsAssumed, fitted: g.fitted }
+    } catch {
+      goals = undefined // probabilities the solver rejects: no goal model rather than a wrong one
+    }
+  }
+
   return {
     home,
     away,
     link: 'https://the-odds-api.com',
+    ...(totals ? { totals } : {}),
+    ...(goals ? { goals } : {}),
     kickoff: event.commence_time ? hhmm(event.commence_time) : 'TBD',
     tips,
     probs,

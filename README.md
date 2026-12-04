@@ -26,8 +26,9 @@ Open http://localhost:5173. The top bar shows **Live** when data comes from the 
 down or Redis holds no slates yet — run `npm run update`). Re-run `npm run update` later in the
 day to settle finished matches; `bash scripts/setup-cron.sh` schedules it daily.
 
-Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds and
-basketball/cricket scores; `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
+Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds (football,
+basketball, cricket) and basketball/cricket scores, `ODDS_API_FOOTBALL_LEAGUES` picks the
+football leagues it prices; `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
 `CORS_ORIGIN`, `RATE_LIMIT_PER_MIN` tune the API.
 
 Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme, refresh, open the assistant or find a team. Dark theme is the default; the sun/moon button in the top bar switches to light (remembered per browser).
@@ -364,7 +365,13 @@ Code layout:
 - **Sportskeeda** — football scorelines + stated `Tip N` lines; basketball/cricket quoted
   moneylines (→ market-implied probabilities), stated tips or a stated favourite.
 - **The Odds API** — bookmaker consensus prices for basketball & cricket (and final scores for
-  settlement). Needs `THE_ODDS_API_KEY`; reported as *Not configured* when unset.
+  settlement), and for football in the leagues listed in `ODDS_API_FOOTBALL_LEAGUES` (default:
+  the top five European leagues; 2 credits per league per fetch). Football requests 1X2 and
+  Over/Under: the 2.5 line is averaged over the books that priced both sides and de-margined
+  (power method) into `match.totals`, and the Dixon–Coles goal rates that reproduce 1X2 and
+  Over 2.5 are stored as `match.goals` (`lambda`, `mu`, `rho`, fit error `sse`, `fitted`;
+  `totalsAssumed: true` when no book priced the totals). Needs `THE_ODDS_API_KEY`; reported as
+  *Not configured* when unset.
 - **FootballWhispers / DailySports / JohnnyBet** — a static, hand-curated set for 2026-06-09
   only; it is never attached to later meetings of the same teams.
 - **BetPredict Model**: **unavailable**. The earlier placeholder drew its probabilities from a

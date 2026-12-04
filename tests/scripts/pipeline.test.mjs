@@ -34,6 +34,24 @@ describe('slate assembly', () => {
     expect(m).toMatchObject({ probsSource: 'market', hasExpert: true, league: null })
   })
 
+  it('carries totals and implied goals, swapping λ and μ when the fixture is reversed (A4)', () => {
+    const goals = { model: 'dc', lambda: 1.7, mu: 1.0, rho: -0.09, sse: 1e-11, totalsAssumed: false, fitted: { home: 0.53, draw: 0.26, away: 0.21, over25: 0.5 } }
+    const totals = { line: 2.5, over: 1.9, under: 1.95, probs: { over: 0.506, under: 0.494 }, method: 'power', bookmakers: 3 }
+    const entry = (home, away) => ({ home, away, link: 'x', tips: [tip('oddsapi', 'Match Result', `${home} to win`)], probs: { home: 0.53, draw: 0.26, away: 0.21 }, market: { method: 'power' }, totals, goals })
+    const [same] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], new Map([['arsenal|chelsea', entry('Arsenal', 'Chelsea')]]), 'd')
+    expect(same).toMatchObject({ totals, goals: { lambda: 1.7, mu: 1.0, fitted: { home: 0.53, away: 0.21 } } })
+    const [rev] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], new Map([['chelsea|arsenal', entry('Chelsea', 'Arsenal')]]), 'd')
+    expect(rev.goals).toMatchObject({ lambda: 1.0, mu: 1.7, rho: -0.09, fitted: { home: 0.21, draw: 0.26, away: 0.53, over25: 0.5 } })
+    expect(rev.totals).toEqual(totals) // a total does not depend on which side is home
+    // Without market probabilities there is no market goal model.
+    const [none] = buildSportMatches(football, [fix('a-vs-b', 'A', 'B')], new Map([['a|b', { ...entry('A', 'B'), probs: null }]]), 'd')
+    expect(none.goals).toBeUndefined()
+    expect(none.totals).toBeUndefined()
+    // An odds-only fixture (not listed by bettingexpert) keeps them too.
+    const [extra] = buildSportMatches(football, [], new Map([['a|b', entry('A', 'B')]]), 'd')
+    expect(extra).toMatchObject({ totals, goals: { lambda: 1.7 } })
+  })
+
   it('uses model probabilities when no market prices exist, and adds unlisted extras as fixtures', () => {
     const extras = new Map([
       ['arsenal|chelsea', { home: 'Arsenal', away: 'Chelsea', link: 'x', tips: [tip('sm', 'Match Result', 'Arsenal to win')] }],
@@ -76,7 +94,8 @@ describe('slate assembly', () => {
     addOddsEntry(target, { home: 'A', away: 'B', kickoff: '20:00', tips: [tip('oddsapi', 'Moneyline', 'B to win')], probs: { home: 0.4, draw: 0, away: 0.6 }, market: { method: 'power' } })
     expect(target.get('a|b')).toMatchObject({ kickoff: '20:00', probsSource: 'market', market: { method: 'power' } })
     expect(target.get('a|b').tips[0].source).toBe('oddsapi')
-    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '21:00', tips: [] })
+    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '21:00', tips: [], totals: { line: 2.5 }, goals: { lambda: 1 } })
+    expect(target.get('a|b')).toMatchObject({ totals: { line: 2.5 }, goals: { lambda: 1 }, market: { method: 'power' } })
     expect(target.get('a|b').kickoff).toBe('20:00')
     addOddsEntry(target, { home: 'C', away: 'D', tips: [] })
     expect(target.has('c|d')).toBe(true)
@@ -166,6 +185,43 @@ describe('odds-api client', () => {
     expect(e.market.commenceAt).toBeUndefined()
     expect(odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 2 })] })).toBeNull()
     expect(odds.eventToEntry({ home_team: 'A', away_team: 'B' })).toBeNull()
+  })
+  it('football: averages Over/Under 2.5, de-margins it and solves the implied goal rates (A4)', () => {
+    const fb = (h2h, totals) => ({ markets: [
+      { key: 'h2h', outcomes: Object.entries(h2h).map(([name, price]) => ({ name, price })) },
+      ...(totals ? [{ key: 'totals', outcomes: totals.map(([name, point, price]) => ({ name, point, price })) }] : []),
+    ] })
+    const ev = (bks) => ({ home_team: 'Arsenal', away_team: 'Chelsea', commence_time: '2026-12-05T15:00:00Z', bookmakers: bks })
+    const h2h = { Arsenal: 1.8, Chelsea: 4.5, Draw: 3.7 }
+    const e = odds.eventToEntry(ev([
+      fb(h2h, [['Over', 2.5, 1.9], ['Under', 2.5, 1.95], ['Over', 3.5, 3.1], ['Under', 3.5, 1.35]]),
+      fb(h2h, [['Over', 2.5, 1.9], ['Under', 2.5, 1.95]]),
+      fb(h2h), // priced 1X2 only: does not count towards the totals consensus
+    ]))
+    expect(e.totals).toMatchObject({ line: 2.5, method: 'power', bookmakers: 2, over: 1.9, under: 1.95 })
+    expect(e.totals.probs.over + e.totals.probs.under).toBeCloseTo(1, 12)
+    expect(e.totals.probs.over).toBeGreaterThan(0.5) // the shorter price
+    expect(e.goals).toMatchObject({ model: 'dc', totalsAssumed: false })
+    expect(e.goals.lambda).toBeGreaterThan(e.goals.mu) // home is the favourite
+    expect(e.goals.sse).toBeLessThan(1e-8) // reproduces the market it came from
+    expect(e.goals.fitted.over25).toBeCloseTo(e.totals.probs.over, 4)
+    // 1X2 only: the goal level is assumed, and said so.
+    const g = odds.eventToEntry(ev([fb(h2h)])).goals
+    expect(g).toMatchObject({ totalsAssumed: true, rho: 0 })
+    expect(odds.eventToEntry(ev([fb(h2h)])).totals).toBeUndefined()
+    // Two-way sports have no goal model.
+    expect(odds.eventToEntry(event([book({ Celtics: 1.5, Knicks: 2.8 })])).goals).toBeUndefined()
+    // A one-sided totals book is not a market.
+    expect(odds.eventToEntry(ev([fb(h2h, [['Over', 2.5, 1.9]])])).totals).toBeUndefined()
+  })
+  it('football leagues come from ODDS_API_FOOTBALL_LEAGUES, with a small default to protect the quota', () => {
+    delete process.env.ODDS_API_FOOTBALL_LEAGUES
+    expect(odds.footballLeagues()).toEqual(odds.DEFAULT_FOOTBALL_LEAGUES)
+    process.env.ODDS_API_FOOTBALL_LEAGUES = ' soccer_epl , soccer_uefa_champs_league,'
+    expect(odds.footballLeagues()).toEqual(['soccer_epl', 'soccer_uefa_champs_league'])
+    process.env.ODDS_API_FOOTBALL_LEAGUES = 'none'
+    expect(odds.footballLeagues()).toEqual([])
+    delete process.env.ODDS_API_FOOTBALL_LEAGUES
   })
   it('no-ops without a key', async () => {
     const f = stubNetwork([])
@@ -311,11 +367,21 @@ describe('fetch-predictions run (mocked providers)', () => {
     // Odds API configured: counts events, reports failures.
     process.env.THE_ODDS_API_KEY = 'k'
     stubNetwork([
-      ['https://api.the-odds-api.com/v4/sports?', [{ key: 'basketball_nba', group: 'Basketball', active: true }, { key: 'cricket_ipl', group: 'Cricket', active: true }]],
+      ['https://api.the-odds-api.com/v4/sports?', [
+        { key: 'basketball_nba', group: 'Basketball', active: true }, { key: 'cricket_ipl', group: 'Cricket', active: true },
+        { key: 'soccer_epl', group: 'Soccer', active: true }, { key: 'soccer_korea_kleague1', group: 'Soccer', active: true }, // not configured: never requested
+      ]],
+      [/\/sports\/soccer_epl\/odds\?(?=.*markets=h2h%2Ctotals)(?=.*regions=uk&)/, [{ home_team: 'Arsenal', away_team: 'Chelsea', bookmakers: [{ markets: [
+        { key: 'h2h', outcomes: [{ name: 'Arsenal', price: 1.8 }, { name: 'Chelsea', price: 4.5 }, { name: 'Draw', price: 3.7 }] },
+        { key: 'totals', outcomes: [{ name: 'Over', point: 2.5, price: 1.9 }, { name: 'Under', point: 2.5, price: 1.95 }] },
+      ] }] }]],
       ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D' }]],
     ])
-    const extras = { basketball: new Map(), cricket: new Map() }
-    expect(await addOddsApi(extras)).toMatchObject({ status: 'ok', count: 1 })
+    const extras = { football: new Map(), basketball: new Map(), cricket: new Map() }
+    const fetchFn = globalThis.fetch
+    expect(await addOddsApi(extras)).toMatchObject({ status: 'ok', count: 2 })
+    expect(extras.football.get('arsenal|chelsea')).toMatchObject({ totals: { line: 2.5 }, goals: { model: 'dc' } })
+    expect(fetchFn.mock.calls.some(([u]) => String(u).includes('kleague'))).toBe(false)
     stubNetwork([['https://api.the-odds-api.com/v4/sports?', { status: 500, body: 'x' }]])
     expect(await addOddsApi(extras)).toMatchObject({ status: 'error' })
   }, 60000)

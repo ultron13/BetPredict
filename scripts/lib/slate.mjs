@@ -80,6 +80,8 @@ export function addOddsEntry(target, entry) {
     ex.probs = entry.probs || ex.probs
     ex.probsSource = entry.probs ? 'market' : ex.probsSource
     if (entry.market) ex.market = entry.market
+    if (entry.totals) ex.totals = entry.totals
+    if (entry.goals) ex.goals = entry.goals
     if (!ex.kickoff || ex.kickoff === 'TBD') ex.kickoff = entry.kickoff
   } else {
     target.set(key, entry)
@@ -102,6 +104,21 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     return reversed ? { home: ex.probs.away, draw: ex.probs.draw, away: ex.probs.home } : ex.probs
   }
 
+  // The market's goal model, oriented to the fixture (a reversed listing swaps λ and μ
+  // and the home / away probabilities). Totals do not depend on which side is home.
+  const goalFields = (ex, reversed) => {
+    if (!ex.probs) return {}
+    const out = {}
+    if (ex.totals) out.totals = ex.totals
+    if (ex.goals) {
+      const g = ex.goals
+      out.goals = reversed
+        ? { ...g, lambda: g.mu, mu: g.lambda, fitted: g.fitted && { ...g.fitted, home: g.fitted.away, away: g.fitted.home } }
+        : g
+    }
+    return out
+  }
+
   const matches = fixtures.map((fix) => {
     const model = modelPredict(fix, sport, dateISO)
     const hit = liveExtra(fix.home, fix.away)
@@ -118,6 +135,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       probs: mp || model.probs || null,
       probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
       ...(mp && hit.ex.market ? { market: hit.ex.market } : {}),
+      ...(mp ? goalFields(hit.ex, hit.reversed) : {}),
       forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? hit.ex.market : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
       tips: [...expertTips, ...model.tips],
@@ -138,6 +156,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
         probs: ex.probs || model.probs || null,
         probsSource: ex.probs ? 'market' : model.probs ? 'model' : 'unavailable',
         ...(ex.probs && ex.market ? { market: ex.market } : {}),
+        ...goalFields(ex, false),
         forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: ex.probs, market: ex.market, modelProbs: model.probs }),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
         tips: [...ex.tips, ...model.tips],

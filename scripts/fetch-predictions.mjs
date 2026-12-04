@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { saveSlate, getSlate, close as closeStore } from './lib/store.mjs'
-import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors } from './lib/odds-api.mjs'
+import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors, footballLeagues, FOOTBALL_ODDS } from './lib/odds-api.mjs'
 import { getHtml } from './lib/http.mjs'
 import {
   BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport,
@@ -64,16 +64,20 @@ export async function fetchAllFixtures() {
 /** Layer bookmaker odds into the basketball/cricket extras maps. */
 export async function addOddsApi(extras) {
   if (!apiKey()) {
-    console.log('[fetch] THE_ODDS_API_KEY not set — skipping odds-api (basketball/cricket)')
+    console.log('[fetch] THE_ODDS_API_KEY not set — skipping odds-api (football/basketball/cricket)')
     return { status: 'skipped', count: 0, error: 'THE_ODDS_API_KEY not configured', at: new Date().toISOString() }
   }
   takeErrors()
-  const active = await listActiveSports(['Basketball', 'Cricket'])
-  console.log(`[fetch] odds-api active sports: ${active.join(', ') || 'none'}`)
+  const active = await listActiveSports(['Basketball', 'Cricket', 'Soccer'])
+  const leagues = new Set(footballLeagues())
+  // Football: only the configured leagues (each costs quota), with totals for the goal model.
+  const wanted = active.filter((k) => !k.startsWith('soccer') || leagues.has(k))
+  console.log(`[fetch] odds-api sports: ${wanted.join(', ') || 'none'}`)
   let added = 0
-  for (const sportKey of active) {
-    const ourKey = sportKey.startsWith('basketball') ? 'basketball' : 'cricket'
-    for (const ev of (await getOdds(sportKey)) || []) {
+  for (const sportKey of wanted) {
+    const ourKey = sportKey.startsWith('soccer') ? 'football' : sportKey.startsWith('basketball') ? 'basketball' : 'cricket'
+    const opts = ourKey === 'football' ? FOOTBALL_ODDS : undefined
+    for (const ev of (await getOdds(sportKey, opts)) || []) {
       const entry = eventToEntry(ev)
       if (!entry) continue
       addOddsEntry(extras[ourKey], entry)
