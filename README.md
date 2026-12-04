@@ -332,6 +332,9 @@ Code layout:
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
 - `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
+- `shared/metrics.mjs` — proper scoring rules (log loss, RPS, Brier, skill score), binomial intervals
+  (Wilson, Jeffreys, Clopper–Pearson), exact binomial test, shrinkage, Benjamini–Hochberg and
+  Diebold–Mariano (HLN-corrected).
 - `scripts/lib/` — HTTP (timeouts/retries/pool), providers (parsers + scrapers), slate assembly,
   Odds API client, results collection, settlement, stats, Redis store, OpenRouter client and
   accumulator AI summaries.

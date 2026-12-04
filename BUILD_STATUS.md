@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 1) · commit see `git log -1` · tests 424/424 · coverage 98.9 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 2) · commit see `git log -1` · tests 449/449 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A2 Proper scores and intervals** (`shared/metrics.mjs`; `stats.mjs` emits `ci`, `n`,
-  log loss, RPS, Brier), because accuracy figures today have no intervals and no proper score.
+- Next: **A2 slice 2**: `stats.mjs` gives every rate `ci` (Wilson) and `n`, flags samples
+  under 20, and the Performance page shows the intervals (ALG-CI-07, TRK-02).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -19,7 +19,16 @@ task per iteration, tests first.
   - Shin's closed form (flagged "verify" in the research) checked two ways: it reproduces the
     research vector (z = 0.027923) and, on every two-way book tested, equals the additive closed
     form, which is the known two-outcome identity. It is the formula used by the `implied` R package.
-- [ ] A2 Proper scores and intervals
+- [ ] A2 Proper scores and intervals: split into 3 slices
+  - [x] Slice 1 `shared/metrics.mjs`: ALG-SC-01..05, ALG-CI-01..06 ✅ (iteration 2). RPS, Brier
+    (sum form), log loss, ignorance, `meanScore`, `skillScore`; Wilson, Jeffreys, Clopper–Pearson,
+    exact one-sided binomial test, `betaShrink`, Benjamini–Hochberg, Diebold–Mariano with the HLN
+    correction, `sampleSizeOneProportion`; dependency-free special functions (Lanczos ln Γ,
+    incomplete beta and gamma, normal CDF / quantile, Student t CDF).
+  - [ ] Slice 2 `stats.mjs` emits `{accuracy, ci, n}` with small-sample flags; Performance shows
+    intervals (ALG-CI-07)
+  - [ ] Slice 3 settlement stores each prediction's probability vector, `createdAt` and odds
+    snapshot; `stats.mjs` emits log loss, RPS, Brier and skill vs market
 - [ ] A3 Retire the seeded model
 - [ ] A4 Score-matrix module
 - [ ] A5 Same-match joint probability and honest acca risk
@@ -47,8 +56,15 @@ task per iteration, tests first.
   (3 instead of 2 in the test fixture) → now counts only books that priced the market.
 - (fixed, iteration 1) `npm run lint` failed on `research_notes/` worked-example scripts →
   excluded from lint (reference notes, not app code).
+- (noted, iteration 2) The research gives "616" picks to tell 55 % from 50 % (one-sided, 80 %
+  power); the unrounded value is 616.16, and a sample size is rounded up, so the code returns 617
+  (616.16 with `round: false`). Two-sided 782.53 → 783 agrees.
+- (noted, iteration 2) Probability vectors are accepted within 1e-4 of summing to 1 (the
+  research's own 5-dp vectors sum to 1.00001). Legacy slates rounded to 2 dp must be
+  renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 449/449, cov 98.65 %, build ok; e2e n/a; IDs ticked: ALG-SC-01..05, ALG-CI-01..06
 - 2026-12-05 verify ✅ 424/424, cov 98.93 %, build ok; e2e n/a; IDs ticked: ALG-DM-01..08
 
 ## Manual checks

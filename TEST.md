@@ -227,17 +227,17 @@ reproduce every number below.
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] ALG-SC-01 ★ | Forecast (0.5, 0.3, 0.2), outcome Draw | RPS 0.145; Brier 0.78 (sum form); log loss 1.204 nats; ignorance 1.737 bits |
-| [ ] ALG-SC-02 | Uniform (1/3, 1/3, 1/3), Draw | RPS 0.1111 |
-| [ ] ALG-SC-03 | Power probabilities (0.53744, 0.25842, 0.20415) | RPS 0.1278 (H), 0.1653 (D), 0.4611 (A) |
-| [ ] ALG-SC-04 ★ | `skillScore(model, market)` = 1 − S_model / S_market | 0 when the forecasts are equal; < 0 when the model is worse |
-| [ ] ALG-SC-05 | Diebold–Mariano on identical score series | statistic 0, p = 1; a known shifted series gives a significant result |
-| [ ] ALG-CI-01 ★ | Wilson 30/50 | [0.4618, 0.7239] |
-| [ ] ALG-CI-02 | Clopper–Pearson 30/50 | [0.4518, 0.7359] |
-| [ ] ALG-CI-03 | Jeffreys 30/50 | [0.4617, 0.7270] |
-| [ ] ALG-CI-04 | One-sided binomial test, P(X ≥ 30 \| 50, 0.5) | 0.101 (±0.001) |
-| [ ] ALG-CI-05 | `betaShrink`, μ = 0.5: 7/10 at κ = 50 and κ = 200; 60/100 at κ = 200 | 0.5333, 0.5095; 0.5333 |
-| [ ] ALG-CI-06 | Benjamini–Hochberg on a known p-value list | rejections match the textbook example |
+| [x] ALG-SC-01 ★ | Forecast (0.5, 0.3, 0.2), outcome Draw | RPS 0.145; Brier 0.78 (sum form); log loss 1.204 nats; ignorance 1.737 bits |
+| [x] ALG-SC-02 | Uniform (1/3, 1/3, 1/3), Draw | RPS 0.1111 |
+| [x] ALG-SC-03 | Power probabilities (0.53744, 0.25842, 0.20415) | RPS 0.1278 (H), 0.1653 (D), 0.4611 (A) |
+| [x] ALG-SC-04 ★ | `skillScore(model, market)` = 1 − S_model / S_market | 0 when the forecasts are equal; < 0 when the model is worse |
+| [x] ALG-SC-05 | Diebold–Mariano on identical score series | statistic 0, p = 1; a known shifted series gives a significant result |
+| [x] ALG-CI-01 ★ | Wilson 30/50 | [0.4618, 0.7239] |
+| [x] ALG-CI-02 | Clopper–Pearson 30/50 | [0.4518, 0.7359] |
+| [x] ALG-CI-03 | Jeffreys 30/50 | [0.4617, 0.7270] |
+| [x] ALG-CI-04 | One-sided binomial test, P(X ≥ 30 \| 50, 0.5) | 0.101 (±0.001) |
+| [x] ALG-CI-05 | `betaShrink`, μ = 0.5: 7/10 at κ = 50 and κ = 200; 60/100 at κ = 200 | 0.5333, 0.5095; 0.5333 |
+| [x] ALG-CI-06 | Benjamini–Hochberg on a known p-value list | rejections match the textbook example |
 | [ ] ALG-CI-07 ★ | `stats.mjs` output | every rate has `ci` and `n`; samples under 20 are flagged; voids and pending are excluded |
 
 **Model integrity (A3).**
