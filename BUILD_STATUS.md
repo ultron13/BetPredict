@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 12) · commit see `git log -1` · tests 532/532 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 13) · commit see `git log -1` · tests 561/561 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B1 Persistence layer** (`scripts/lib/db.mjs`, schema version, migrations, in-memory
-  double; DB-*).
+- Next: **B2 Auth** (register / login / logout / me, scrypt, session cookie, CSRF header,
+  `requireUser` / `requireAdmin`, `npm run create-admin`, sign-in UI; AUTH-*, SEC-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -98,7 +98,13 @@ task per iteration, tests first.
   `accaRisk` (labels by leg count) removed: the Accumulators page shows the combined-probability
   band; builder, assistant card and assistant tool show band, implied chance and margin.
 ### P0 Foundation
-- [ ] B1 Persistence layer
+- [x] B1 Persistence layer ✅ (iteration 13): `scripts/lib/db.mjs` (`createDb` over a kv
+  interface; `redisKv`, `memoryKv`): users (case-insensitive unique email via SET NX), sessions
+  (32-byte tokens, SHA-256 stored, TTL, revoke one / all), owner-scoped saved accumulators
+  (sanitised like browser slips), conversations (capped at 100 messages, slip state), jobs
+  (recent 200, failures 500), validated settings with defaults; corrupt JSON logged and skipped;
+  deleting a user cascades. `scripts/migrate.mjs` (numbered, idempotent; `npm run migrate`).
+  Contract suite runs on both adapters (the Redis one over a node-redis lookalike).
 - [ ] B2 Auth
 - [ ] B3 Age gate and RG
 ### P1
@@ -141,6 +147,9 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 561/561, cov 98.7 %, build ok; live Redis smoke of db.mjs ✅ (user,
+  session, unique email, accumulator, job, settings; cleaned up); `npm run migrate` 0 → 1, rerun
+  "up to date"; IDs ticked: DB-01..08
 - 2026-12-05 verify ✅ 532/532, cov 98.64 %, build ok; e2e n/a; IDs ticked: ALG-AC-01..06
 - 2026-12-05 verify ✅ 520/520, cov 98.7 %, build ok; e2e n/a; A4 complete
 - 2026-12-05 verify ✅ 517/517, cov 98.71 %, build ok; e2e n/a; A4 slice 3a

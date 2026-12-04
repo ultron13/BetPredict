@@ -1,0 +1,401 @@
+// Persistence layer for user-facing entities (backlog B1). Redis stays the system of
+// record (PROMPT.md §3); this module adds typed helpers for users, sessions, saved
+// accumulators, assistant conversations, jobs and settings over a small key-value
+// interface, so the same code runs on Redis (`redisKv`) and on the in-memory double
+// (`memoryKv`) that tests use.
+//
+// Key schema (version in `schema:version`, raised by scripts/migrate.mjs):
+//   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, createdAt, updatedAt }
+//   user:email:{email}        user id (unique index, claimed with SET NX)
+//   users:index               zset createdAt → user id
+//   session:{sha256(token)}   JSON { userId, createdAt, expiresAt }, Redis TTL = session life
+//   user:{id}:sessions        zset expiresAt → session hash
+//   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, createdAt, updatedAt }
+//   user:{id}:accas           zset updatedAt → accumulator id
+//   conv:{id}                 JSON conversation { id, ownerId, messages[], slip, createdAt, updatedAt }
+//   user:{id}:convs           zset updatedAt → conversation id
+//   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
+//   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
+//   settings                  JSON object of validated settings (defaults fill the gaps)
+//
+// Session tokens are 32 random bytes; only their SHA-256 is stored, so a copy of the
+// database does not hold usable sessions. Corrupt JSON is logged and skipped.
+import { randomBytes, randomUUID, createHash } from 'node:crypto'
+import { sanitizeSlip } from '../../shared/slip.mjs'
+
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+export const MAX_MESSAGES = 100
+export const JOB_KEEP = 200
+export const FAILURE_KEEP = 500
+export const ROLES = ['user', 'admin']
+export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
+
+/** Validated application settings and their defaults. */
+export const SETTINGS = {
+  'assistant.enabled': { type: 'boolean', default: true },
+  'assistant.model': { type: 'string', default: '', max: 100 },
+  'sources.disabled': { type: 'string[]', default: [] },
+  'accumulators.minLegProb': { type: 'number', default: 0.5, min: 0, max: 1 },
+}
+
+export class DbError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.code = code
+  }
+}
+const invalid = (m) => new DbError('invalid', m)
+const notFound = (m) => new DbError('not_found', m)
+
+export const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex')
+const normEmail = (e) => String(e ?? '').trim().toLowerCase()
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+// ---------------------------------------------------------------------------
+// Key-value adapters
+
+/**
+ * In-memory double with Redis semantics for the commands used: strings with TTL
+ * (expiry read from the clock, so fake timers work) and sorted sets.
+ */
+export function memoryKv() {
+  const strings = new Map() // key -> { v, exp }
+  const zsets = new Map() // key -> Map(member -> score)
+  const live = (k) => {
+    const e = strings.get(k)
+    if (e && e.exp != null && Date.now() >= e.exp) { strings.delete(k); return null }
+    return e ?? null
+  }
+  const desc = (z) => [...z.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+  const range = (arr, start, stop) => arr.slice(start, stop < 0 ? arr.length + stop + 1 : stop + 1)
+  return {
+    async get(k) { return live(k)?.v ?? null },
+    async set(k, v, { ttlSec } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    async setNX(k, v, { ttlSec } = {}) {
+      if (live(k)) return false
+      strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null })
+      return true
+    },
+    async del(k) { const had = live(k) != null || zsets.has(k); strings.delete(k); zsets.delete(k); return had ? 1 : 0 },
+    async zAdd(k, score, member) { if (!zsets.has(k)) zsets.set(k, new Map()); zsets.get(k).set(member, score) },
+    async zRem(k, member) { return zsets.get(k)?.delete(member) ? 1 : 0 },
+    async zRangeRev(k, start, stop) { const z = zsets.get(k); return z ? range(desc(z), start, stop).map(([m]) => m) : [] },
+    async zCard(k) { return zsets.get(k)?.size ?? 0 },
+  }
+}
+
+/** Adapter over a node-redis v4 client. */
+export function redisKv(c) {
+  return {
+    get: (k) => c.get(k),
+    set: (k, v, { ttlSec } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
+    setNX: async (k, v, { ttlSec } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
+    del: (k) => c.del(k),
+    zAdd: (k, score, member) => c.zAdd(k, [{ score, value: member }]),
+    zRem: (k, member) => c.zRem(k, member),
+    zRangeRev: (k, start, stop) => c.zRange(k, start, stop, { REV: true }),
+    zCard: (k) => c.zCard(k),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Settings validation
+
+function validSetting(def, v) {
+  switch (def.type) {
+    case 'boolean': return typeof v === 'boolean'
+    case 'string': return typeof v === 'string' && v.length <= def.max
+    case 'string[]': return Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === 'string' && x.length <= 60)
+    case 'number': return Number.isFinite(v) && v >= def.min && v <= def.max
+    /* c8 ignore next */
+    default: return false
+  }
+}
+export const defaultSettings = () => Object.fromEntries(Object.entries(SETTINGS).map(([k, d]) => [k, structuredClone(d.default)]))
+
+// ---------------------------------------------------------------------------
+
+/**
+ * Typed helpers over a kv adapter. Options: `log` ({ warn }), `jobKeep` (jobs kept in
+ * the recent index), `failureKeep` (failed jobs kept in the failure index).
+ */
+export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = FAILURE_KEEP } = {}) {
+  const now = () => new Date().toISOString()
+
+  async function readJson(key) {
+    const raw = await kv.get(key)
+    if (raw == null) return null
+    try {
+      return JSON.parse(raw)
+    } catch {
+      log.warn(`[db] corrupt JSON in ${key}; skipped`)
+      return null
+    }
+  }
+  const writeJson = (key, value, opts) => kv.set(key, JSON.stringify(value), opts)
+
+  /** Records listed by an index, newest first; vanished or corrupt ones are skipped. */
+  async function listBy(index, prefix, limit = 100) {
+    const ids = await kv.zRangeRev(index, 0, limit - 1)
+    const out = []
+    for (const id of ids) {
+      const v = await readJson(`${prefix}${id}`)
+      if (v) out.push(v)
+    }
+    return out
+  }
+
+  // ---- schema
+  async function schemaVersion() {
+    const v = Number(await kv.get('schema:version'))
+    return Number.isInteger(v) && v > 0 ? v : 0
+  }
+
+  // ---- users
+  async function getUser(id) {
+    return id ? readJson(`user:${id}`) : null
+  }
+  async function getUserByEmail(email) {
+    const id = await kv.get(`user:email:${normEmail(email)}`)
+    return id ? getUser(id) : null
+  }
+  async function createUser({ email, passwordHash, role = 'user' } = {}) {
+    const e = normEmail(email)
+    if (!EMAIL.test(e) || e.length > 254) throw invalid('a valid email address is required')
+    if (typeof passwordHash !== 'string' || !passwordHash) throw invalid('a password hash is required')
+    if (!ROLES.includes(role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
+    const id = randomUUID()
+    if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
+    const t = now()
+    const user = { id, email: e, passwordHash, role, createdAt: t, updatedAt: t }
+    await writeJson(`user:${id}`, user)
+    await kv.zAdd('users:index', Date.parse(t), id)
+    return user
+  }
+  async function updateUser(id, patch = {}) {
+    const user = await getUser(id)
+    if (!user) return null
+    if ('id' in patch && patch.id !== id) throw invalid('a user id cannot change')
+    const next = { ...user }
+    if (patch.role !== undefined) {
+      if (!ROLES.includes(patch.role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
+      next.role = patch.role
+    }
+    if (patch.passwordHash !== undefined) {
+      if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')
+      next.passwordHash = patch.passwordHash
+    }
+    if (patch.email !== undefined && normEmail(patch.email) !== user.email) {
+      const e = normEmail(patch.email)
+      if (!EMAIL.test(e)) throw invalid('a valid email address is required')
+      if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
+      await kv.del(`user:email:${user.email}`)
+      next.email = e
+    }
+    next.updatedAt = now()
+    await writeJson(`user:${id}`, next)
+    return next
+  }
+  async function listUsers(limit = 500) {
+    return (await listBy('users:index', 'user:', limit)).sort((a, b) => a.email.localeCompare(b.email))
+  }
+  async function deleteUser(id) {
+    const user = await getUser(id)
+    if (!user) return false
+    await revokeUserSessions(id)
+    for (const aid of await kv.zRangeRev(`user:${id}:accas`, 0, -1)) await kv.del(`acca:${aid}`)
+    for (const cid of await kv.zRangeRev(`user:${id}:convs`, 0, -1)) await kv.del(`conv:${cid}`)
+    await kv.del(`user:${id}:accas`)
+    await kv.del(`user:${id}:convs`)
+    await kv.del(`user:email:${user.email}`)
+    await kv.zRem('users:index', id)
+    await kv.del(`user:${id}`)
+    return true
+  }
+
+  // ---- sessions
+  async function createSession(userId, { ttlSec = SESSION_TTL_SECONDS } = {}) {
+    if (!(await getUser(userId))) throw notFound('no such user')
+    const token = randomBytes(32).toString('base64url')
+    const h = hashToken(token)
+    const expiresAt = new Date(Date.now() + ttlSec * 1000).toISOString()
+    await writeJson(`session:${h}`, { userId, createdAt: now(), expiresAt }, { ttlSec })
+    await kv.zAdd(`user:${userId}:sessions`, Date.parse(expiresAt), h)
+    return { token, expiresAt }
+  }
+  async function getSession(token) {
+    if (typeof token !== 'string' || !token) return null
+    const s = await readJson(`session:${hashToken(token)}`)
+    if (!s || Date.parse(s.expiresAt) <= Date.now()) return null
+    return s
+  }
+  async function revokeSession(token) {
+    if (typeof token !== 'string' || !token) return false
+    const h = hashToken(token)
+    const s = await readJson(`session:${h}`)
+    if (s) await kv.zRem(`user:${s.userId}:sessions`, h)
+    return (await kv.del(`session:${h}`)) > 0
+  }
+  async function revokeUserSessions(userId) {
+    let n = 0
+    for (const h of await kv.zRangeRev(`user:${userId}:sessions`, 0, -1)) n += (await kv.del(`session:${h}`)) > 0 ? 1 : 0
+    await kv.del(`user:${userId}:sessions`)
+    return n
+  }
+
+  // ---- saved accumulators (owner-scoped)
+  const accaFields = (raw) => {
+    const clean = sanitizeSlip(raw)
+    return {
+      name: typeof raw?.name === 'string' ? raw.name.slice(0, 60) : '',
+      legs: clean.legs,
+      stake: clean.stake,
+      currency: clean.currency,
+      placedAt: typeof raw?.placedAt === 'string' && Number.isFinite(Date.parse(raw.placedAt)) ? raw.placedAt : null,
+    }
+  }
+  async function getAccumulator(ownerId, id) {
+    const a = await readJson(`acca:${id}`)
+    return a && a.ownerId === ownerId ? a : null
+  }
+  async function saveAccumulator(ownerId, slip) {
+    if (!(await getUser(ownerId))) throw notFound('no such user')
+    const t = now()
+    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), createdAt: t, updatedAt: t }
+    await writeJson(`acca:${acca.id}`, acca)
+    await kv.zAdd(`user:${ownerId}:accas`, Date.parse(t), acca.id)
+    return acca
+  }
+  async function updateAccumulator(ownerId, id, patch = {}) {
+    const a = await getAccumulator(ownerId, id)
+    if (!a) return null
+    const next = { ...a, ...accaFields({ ...a, ...patch }), id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: now() }
+    await writeJson(`acca:${id}`, next)
+    await kv.zAdd(`user:${ownerId}:accas`, Date.parse(next.updatedAt), id)
+    return next
+  }
+  async function deleteAccumulator(ownerId, id) {
+    if (!(await getAccumulator(ownerId, id))) return false
+    await kv.del(`acca:${id}`)
+    await kv.zRem(`user:${ownerId}:accas`, id)
+    return true
+  }
+  const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
+
+  // ---- conversations (owner-scoped)
+  async function createConversation(ownerId) {
+    if (!(await getUser(ownerId))) throw notFound('no such user')
+    const t = now()
+    const c = { id: randomUUID(), ownerId, messages: [], slip: null, createdAt: t, updatedAt: t }
+    await writeJson(`conv:${c.id}`, c)
+    await kv.zAdd(`user:${ownerId}:convs`, Date.parse(t), c.id)
+    return c
+  }
+  async function getConversation(ownerId, id) {
+    const c = await readJson(`conv:${id}`)
+    return c && c.ownerId === ownerId ? c : null
+  }
+  async function appendMessages(ownerId, id, messages, { slip } = {}) {
+    const c = await getConversation(ownerId, id)
+    if (!c) return null
+    for (const m of messages) {
+      if (!m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string') throw invalid('messages need role user|assistant and text content')
+    }
+    const added = messages.map((m) => ({ role: m.role, content: m.content.slice(0, 8000), at: now() }))
+    const next = { ...c, messages: [...c.messages, ...added].slice(-MAX_MESSAGES), updatedAt: now() }
+    if (slip !== undefined) next.slip = slip == null ? null : sanitizeSlip(slip)
+    await writeJson(`conv:${id}`, next)
+    await kv.zAdd(`user:${ownerId}:convs`, Date.parse(next.updatedAt), id)
+    return next
+  }
+  const listConversations = (ownerId, limit = 50) => listBy(`user:${ownerId}:convs`, 'conv:', limit)
+  async function deleteConversation(ownerId, id) {
+    if (!(await getConversation(ownerId, id))) return false
+    await kv.del(`conv:${id}`)
+    await kv.zRem(`user:${ownerId}:convs`, id)
+    return true
+  }
+
+  // ---- jobs
+  async function trimJobs() {
+    const extra = (await kv.zCard('jobs:index')) - jobKeep
+    if (extra <= 0) return
+    for (const id of await kv.zRangeRev('jobs:index', jobKeep, -1)) {
+      const j = await readJson(`job:${id}`)
+      if (!j || j.status !== 'error') await kv.del(`job:${id}`) // failures live on in jobs:failures
+      await kv.zRem('jobs:index', id)
+    }
+  }
+  async function createJob(type, meta = {}) {
+    if (typeof type !== 'string' || !type || type.length > 40) throw invalid('a job type is required')
+    const t = now()
+    const job = { id: randomUUID(), type, status: 'running', meta, error: null, startedAt: t, finishedAt: null, durationMs: null }
+    await writeJson(`job:${job.id}`, job)
+    await kv.zAdd('jobs:index', Date.parse(t), job.id)
+    await trimJobs()
+    return job
+  }
+  const getJob = (id) => readJson(`job:${id}`)
+  async function finishJob(id, { status, error = null, meta = {} } = {}) {
+    if (!JOB_STATUSES.includes(status)) throw invalid(`status must be one of ${JOB_STATUSES.join(', ')}`)
+    const j = await getJob(id)
+    if (!j) return null
+    const t = now()
+    const next = { ...j, status, error: error == null ? null : String(error).slice(0, 500), meta: { ...j.meta, ...meta }, finishedAt: t, durationMs: Date.parse(t) - Date.parse(j.startedAt) }
+    await writeJson(`job:${id}`, next)
+    if (status === 'error') {
+      await kv.zAdd('jobs:failures', Date.parse(j.startedAt), id)
+      if ((await kv.zCard('jobs:failures')) > failureKeep) {
+        const recent = new Set(await kv.zRangeRev('jobs:index', 0, -1))
+        for (const old of await kv.zRangeRev('jobs:failures', failureKeep, -1)) {
+          if (!recent.has(old)) await kv.del(`job:${old}`) // still listed among recent jobs: keep it
+          await kv.zRem('jobs:failures', old)
+        }
+      }
+    }
+    return next
+  }
+  const listJobs = (limit = 50, { failures = false } = {}) => listBy(failures ? 'jobs:failures' : 'jobs:index', 'job:', limit)
+
+  // ---- settings
+  async function getSettings() {
+    const stored = (await readJson('settings')) || {}
+    const out = defaultSettings()
+    for (const [k, def] of Object.entries(SETTINGS)) if (k in stored && validSetting(def, stored[k])) out[k] = stored[k]
+    return out
+  }
+  async function getSetting(key) {
+    if (!SETTINGS[key]) throw invalid(`unknown setting ${key}`)
+    return (await getSettings())[key]
+  }
+  async function setSetting(key, value) {
+    const def = SETTINGS[key]
+    if (!def) throw invalid(`unknown setting ${key}`)
+    if (!validSetting(def, value)) throw invalid(`${key} must be a ${def.type}`)
+    const next = { ...(await getSettings()), [key]: value }
+    await writeJson('settings', next)
+    return next
+  }
+
+  return {
+    schemaVersion,
+    getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser,
+    createSession, getSession, revokeSession, revokeUserSessions,
+    getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
+    createConversation, getConversation, appendMessages, listConversations, deleteConversation,
+    createJob, getJob, finishJob, listJobs,
+    getSettings, getSetting, setSetting,
+  }
+}
+
+/* c8 ignore start: needs a live Redis (checked by the smoke run in BUILD_STATUS) */
+let shared
+/** The application database over the shared Redis connection (scripts/lib/store.mjs). */
+export async function getDb() {
+  if (!shared) {
+    const { getClient } = await import('./store.mjs')
+    shared = createDb(redisKv(await getClient()))
+  }
+  return shared
+}
+/* c8 ignore stop */

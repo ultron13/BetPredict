@@ -433,11 +433,33 @@ missing per-tip grades are backfilled from their stored score.
   a premium key).
 - **Manual backfill**: `public/data/results-override.json` like `{ "Home Team|Away Team": "2-1" }`.
 
+## Application data (Redis key schema)
+
+`scripts/lib/db.mjs` holds users, sessions, saved accumulators, assistant conversations, jobs
+and settings in the same Redis, under a versioned key schema. It runs on a small key-value
+interface: `redisKv` over node-redis in production and `memoryKv`, an in-memory double with the
+same semantics (TTL included), in tests. One contract suite runs against both.
+
+| Key | Holds |
+|---|---|
+| `schema:version` | last applied migration (`npm run migrate`, `scripts/migrate.mjs`) |
+| `user:{id}`, `user:email:{email}`, `users:index` | user (email stored lower-case and unique, password hash, role `user`/`admin`) |
+| `session:{sha256(token)}`, `user:{id}:sessions` | session with a Redis TTL (30 days); only the token's hash is stored |
+| `acca:{id}`, `user:{id}:accas` | saved accumulator, owner-scoped, sanitised like a browser slip |
+| `conv:{id}`, `user:{id}:convs` | assistant conversation (last 100 messages) and its slip |
+| `job:{id}`, `jobs:index`, `jobs:failures` | job runs: the latest 200 kept, failures kept up to 500 |
+| `settings` | validated settings (`assistant.enabled`, `assistant.model`, `sources.disabled`, `accumulators.minLegProb`); defaults fill gaps |
+
+Corrupt JSON is logged and skipped, never fatal. Deleting a user removes their sessions,
+accumulators and conversations. Migrations are numbered and idempotent: running
+`npm run migrate` twice changes nothing the second time.
+
 ## Setup & daily automation
 
 ```bash
 npm install
 npm run redis                  # start the Redis container (Docker, persistent volume)
+npm run migrate                # bring the Redis key schema up to date (idempotent)
 cp .env.example .env           # THE_ODDS_API_KEY, THESPORTSDB_KEY, REDIS_URL (all optional)
 
 npm run update                 # one full cycle: fetch → settle → materialise

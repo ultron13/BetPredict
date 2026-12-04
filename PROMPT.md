@@ -174,7 +174,7 @@ features on top of it.
   `kOfN` to `shared/acca-math.mjs`. → `ALG-AC-*`
 
 ### P0: Foundation for user features
-- [ ] **B1 Persistence layer.** `scripts/lib/db.mjs` (typed helpers over Redis: users,
+- [x] **B1 Persistence layer.** `scripts/lib/db.mjs` (typed helpers over Redis: users,
   sessions, accumulators, conversations, jobs, settings), `schema:version`,
   `scripts/migrate.mjs`, in-memory double for tests. → `DB-*`
 - [ ] **B2 Auth.** `POST /api/auth/{register,login,logout}`, `GET /api/auth/me`; scrypt hashing,

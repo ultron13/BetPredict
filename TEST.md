@@ -81,14 +81,14 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 
 | ID | Case |
 |---|---|
-| [ ] DB-01 ★ | Create, read, update and delete a user; email unique (case-insensitive) |
-| [ ] DB-02 ★ | Sessions: create with a TTL, look up, revoke; an expired session returns null |
-| [ ] DB-03 ★ | Saved accumulators are owner-scoped: list returns only the owner's; get by id across owners returns null |
-| [ ] DB-04 | Conversations: append messages in order; cap on stored messages; the slip is kept as state |
-| [ ] DB-05 | Jobs: create, update status, list the latest N, keep failures |
-| [ ] DB-06 | Settings: get with defaults, set, validate types |
-| [ ] DB-07 ★ | `migrate.mjs` is idempotent: running it twice leaves the same state; `schema:version` goes up |
-| [ ] DB-08 | Corrupt JSON in a key is logged and skipped, without crashing a list |
+| [x] DB-01 ★ | Create, read, update and delete a user; email unique (case-insensitive) |
+| [x] DB-02 ★ | Sessions: create with a TTL, look up, revoke; an expired session returns null |
+| [x] DB-03 ★ | Saved accumulators are owner-scoped: list returns only the owner's; get by id across owners returns null |
+| [x] DB-04 | Conversations: append messages in order; cap on stored messages; the slip is kept as state |
+| [x] DB-05 | Jobs: create, update status, list the latest N, keep failures |
+| [x] DB-06 | Settings: get with defaults, set, validate types |
+| [x] DB-07 ★ | `migrate.mjs` is idempotent: running it twice leaves the same state; `schema:version` goes up |
+| [x] DB-08 | Corrupt JSON in a key is logged and skipped, without crashing a list |
 
 ### 3.4 Auth and security: B2 (`tests/server/auth.test.mjs`, `tests/server/security.test.mjs`)
 
