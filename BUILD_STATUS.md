@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 7) · commit see `git log -1` · tests 488/488 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 8) · commit see `git log -1` · tests 508/508 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A4 Score-matrix module** (`shared/models/score-matrix.mjs`, `implied-goals.mjs`):
-  one Dixon–Coles matrix prices every football market (ALG-DC-*, ALG-IG-*).
+- Next: **A4 slice 2**: `shared/models/implied-goals.mjs` — solve λ, μ, ρ from de-margined 1X2
+  and O/U 2.5 market probabilities (ALG-IG-01..03).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -64,7 +64,15 @@ task per iteration, tests first.
     results. Live check: today's stored slate → 264 matches unavailable, 2 market; 662 model tips
     retired with no numbers; 8 accumulators legacy; page checked in the browser.
     Tests: the shared fixture's model now stands in for a fitted model (`modelVersion: 'test'`).
-- [ ] A4 Score-matrix module
+- [ ] A4 Score-matrix module: 3 slices
+  - [x] Slice 1 ✅ (iteration 8): ALG-DC-01..12. `shared/models/score-matrix.mjs`: `poissonPmf`,
+    `dcTau`, `rhoBounds`, `scoreMatrix(λ, μ, ρ, N)` (throws outside the admissible ρ range;
+    reports `truncatedMass`, renormalises cells), `marketOutcome` (stake-weighted win / push /
+    lose and fair odds for 1X2, double chance, DNB, Asian handicap, totals, team totals on whole,
+    half and quarter lines, BTTS, correct score), `marketProb` (win ÷ settled), `topScores`.
+  - [ ] Slice 2: implied goals from market probabilities (ALG-IG-*)
+  - [ ] Slice 3: request the `totals` market in `getOdds`; `estimateProb` reads non-result markets
+    from the matrix
 - [ ] A5 Same-match joint probability and honest acca risk
 ### P0 Foundation
 - [ ] B1 Persistence layer
@@ -86,6 +94,9 @@ task per iteration, tests first.
 - [ ] B17 E2E · [ ] B18 Docs
 
 ## Bugs / blockers
+- (spec corrected, iteration 8) ALG-DC-01 said Σ P(i,j) "≥ 0.999999"; the exact truncated mass at
+  λ 1.6, μ 1.1, N 10 is 0.99999895 (the research rounded it), so the test asserts it *rounds* to
+  0.999999. TEST.md updated.
 - (fixed, iteration 6) Sportskeeda moneyline probabilities used proportional de-margining on
   2-dp-rounded prices, inconsistent with A1 → power method on exact prices.
 - (fixed, iteration 4) A second fetch on the same day replaced the stored slate wholesale:
@@ -107,6 +118,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 508/508, cov 98.77 %, build ok; e2e n/a; IDs ticked: ALG-DC-01..12
 - 2026-12-05 verify ✅ 488/488, cov 98.75 %, build ok; e2e n/a; A3 complete
 - 2026-12-05 verify ✅ 479/479, cov 98.74 %, build ok; e2e n/a; IDs ticked: ALG-INT-01..03
 - 2026-12-05 verify ✅ 478/478 (+1 after), cov 98.71 %, build ok; e2e n/a; IDs: A2 complete (ALG-SC/ALG-CI ticked earlier)

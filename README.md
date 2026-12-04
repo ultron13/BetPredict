@@ -338,6 +338,9 @@ Code layout:
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
 - `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
+- `shared/models/score-matrix.mjs` — Dixon–Coles score matrix and the settlement of every football
+  market on it (1X2, double chance, DNB, Asian handicap and totals on whole / half / quarter lines,
+  team totals, BTTS, correct score) as win / push / lose with fair odds.
 - `shared/metrics.mjs` — proper scoring rules (log loss, RPS, Brier, skill score), binomial intervals
   (Wilson, Jeffreys, Clopper–Pearson), exact binomial test, shrinkage, Benjamini–Hochberg and
   Diebold–Mariano (HLN-corrected).

@@ -1,0 +1,181 @@
+// Dixon–Coles score matrix: one probability grid that prices every football market
+// consistently (backlog A4). See docs/research/ALGORITHMS_RESEARCH.md, "One Dixon–Coles
+// score matrix should price every football market".
+//
+// P(i, j) = τ(i, j) · Pois(i; λ) · Pois(j; μ) for home goals i and away goals j, with the
+// Dixon & Coles (1997) low-score correction
+//   τ(0,0) = 1 − λμρ, τ(0,1) = 1 + λρ, τ(1,0) = 1 + μρ, τ(1,1) = 1 − ρ, otherwise 1,
+// valid for max(−1/λ, −1/μ) ≤ ρ ≤ min(1/(λμ), 1). τ adds zero net mass and leaves both
+// marginals Poisson, so totals and team totals do not depend on ρ.
+//
+// The grid is truncated at N goals a side; `truncatedMass` reports how much of the
+// distribution the grid holds and the cells are renormalised to sum to 1.
+//
+// Every market is settled as stake fractions { win, push, lose } that sum to 1. Lines are
+// multiples of 0.25: whole lines can push, half lines cannot, quarter lines split the
+// stake into the two neighbouring half-stakes. Fair odds = (1 − push) / win.
+
+/** Poisson probability mass P(K = k) for rate `lambda`. */
+export function poissonPmf(k, lambda) {
+  if (!Number.isInteger(k) || k < 0) return 0
+  let p = Math.exp(-lambda)
+  for (let i = 1; i <= k; i++) p *= lambda / i
+  return p
+}
+
+/** Dixon–Coles low-score correction factor. */
+export function dcTau(i, j, lambda, mu, rho) {
+  if (i === 0 && j === 0) return 1 - lambda * mu * rho
+  if (i === 0 && j === 1) return 1 + lambda * rho
+  if (i === 1 && j === 0) return 1 + mu * rho
+  if (i === 1 && j === 1) return 1 - rho
+  return 1
+}
+
+/** The admissible range of ρ for rates λ and μ: every τ stays non-negative. */
+export function rhoBounds(lambda, mu) {
+  return [Math.max(-1 / lambda, -1 / mu), Math.min(1 / (lambda * mu), 1)]
+}
+
+const isRate = (x) => typeof x === 'number' && Number.isFinite(x) && x > 0
+
+/**
+ * Build the matrix. Throws RangeError for non-positive rates, N < 3, or ρ outside its
+ * admissible range (it is not clamped: a fitted ρ outside the range is a fitting bug).
+ */
+export function scoreMatrix(lambda, mu, rho = 0, N = 10) {
+  if (!isRate(lambda) || !isRate(mu)) throw new RangeError(`goal rates must be positive: λ=${lambda}, μ=${mu}`)
+  if (!Number.isInteger(N) || N < 3) throw new RangeError(`grid size must be an integer ≥ 3, got ${N}`)
+  const [lo, hi] = rhoBounds(lambda, mu)
+  if (!(rho >= lo && rho <= hi)) throw new RangeError(`ρ = ${rho} is outside [${lo}, ${hi}] for λ=${lambda}, μ=${mu}`)
+  const ph = Array.from({ length: N + 1 }, (_, i) => poissonPmf(i, lambda))
+  const pa = Array.from({ length: N + 1 }, (_, j) => poissonPmf(j, mu))
+  const raw = ph.map((x, i) => pa.map((y, j) => dcTau(i, j, lambda, mu, rho) * x * y))
+  const mass = raw.flat().reduce((a, b) => a + b, 0)
+  return { lambda, mu, rho, N, truncatedMass: mass, p: raw.map((row) => row.map((x) => x / mass)) }
+}
+
+// ---------------------------------------------------------------------------
+// Settlement
+
+const WIN = { win: 1, push: 0, lose: 0 }
+const LOSE = { win: 0, push: 0, lose: 1 }
+const PUSH = { win: 0, push: 1, lose: 0 }
+
+/** Settle an amount already adjusted by its line: above 0 wins, 0 pushes, below 0 loses. */
+const bySign = (x) => (x > 0 ? WIN : x < 0 ? LOSE : PUSH)
+
+function checkLine(line) {
+  if (typeof line !== 'number' || !Number.isFinite(line) || !Number.isInteger(line * 4)) {
+    throw new RangeError(`a line must be a multiple of 0.25, got ${line}`)
+  }
+}
+
+/**
+ * Settlement of a line market for one score, given the side's margin before the line
+ * (`margin(i, j)`) and the line added to it. Quarter lines average two half-stakes.
+ */
+function lineSettler(margin, line) {
+  checkLine(line)
+  if (Number.isInteger(line * 2)) return (i, j) => bySign(margin(i, j) + line)
+  const a = line - 0.25
+  const b = line + 0.25
+  return (i, j) => {
+    const x = bySign(margin(i, j) + a)
+    const y = bySign(margin(i, j) + b)
+    return { win: (x.win + y.win) / 2, push: (x.push + y.push) / 2, lose: (x.lose + y.lose) / 2 }
+  }
+}
+
+const when = (cond) => (i, j) => (cond(i, j) ? WIN : LOSE)
+
+const ONE_X_TWO = {
+  home: when((i, j) => i > j),
+  draw: when((i, j) => i === j),
+  away: when((i, j) => i < j),
+}
+const DOUBLE = {
+  '1X': when((i, j) => i >= j),
+  X2: when((i, j) => i <= j),
+  12: when((i, j) => i !== j),
+}
+
+function settler({ market, pick, line, team }) {
+  const bad = () => { throw new RangeError(`unknown pick "${pick}" for market "${market}"`) }
+  switch (market) {
+    case '1x2': return ONE_X_TWO[pick] ?? bad()
+    case 'dc': return DOUBLE[pick] ?? bad()
+    case 'btts':
+      if (pick === 'yes') return when((i, j) => i > 0 && j > 0)
+      if (pick === 'no') return when((i, j) => i === 0 || j === 0)
+      return bad()
+    case 'cs': {
+      const m = String(pick).match(/^(\d+)-(\d+)$/)
+      if (!m) return bad()
+      const [h, a] = [+m[1], +m[2]]
+      return when((i, j) => i === h && j === a)
+    }
+    case 'dnb':
+      if (pick === 'home') return lineSettler((i, j) => i - j, 0)
+      if (pick === 'away') return lineSettler((i, j) => j - i, 0)
+      return bad()
+    case 'ah':
+      // `line` is the handicap given to the picked side (home −1 means home must win by 2+).
+      if (pick === 'home') return lineSettler((i, j) => i - j, line)
+      if (pick === 'away') return lineSettler((i, j) => j - i, line)
+      return bad()
+    case 'totals':
+      if (pick === 'over') return lineSettler((i, j) => i + j, -line)
+      if (pick === 'under') return lineSettler((i, j) => -(i + j), line)
+      return bad()
+    case 'teamTotal': {
+      const goals = team === 'home' ? (i) => i : team === 'away' ? (i, j) => j : null
+      if (!goals) throw new RangeError(`teamTotal needs team "home" or "away", got ${team}`)
+      if (pick === 'over') return lineSettler((i, j) => goals(i, j), -line)
+      if (pick === 'under') return lineSettler((i, j) => -goals(i, j), line)
+      return bad()
+    }
+    default:
+      throw new RangeError(`unknown market "${market}"`)
+  }
+}
+
+/**
+ * Settle a market over the matrix: stake fractions { win, push, lose } (summing to 1)
+ * and the fair decimal odds (1 − push) / win (null when the bet cannot win).
+ * Specs: { market: '1x2', pick: 'home'|'draw'|'away' } · { market: 'dc', pick: '1X'|'X2'|'12' }
+ * · { market: 'dnb', pick } · { market: 'ah', pick: 'home'|'away', line }
+ * · { market: 'totals', pick: 'over'|'under', line } · { market: 'teamTotal', team, pick, line }
+ * · { market: 'btts', pick: 'yes'|'no' } · { market: 'cs', pick: 'i-j' }
+ */
+export function marketOutcome(m, spec) {
+  const settle = settler(spec)
+  let win = 0
+  let push = 0
+  let lose = 0
+  for (let i = 0; i <= m.N; i++) {
+    for (let j = 0; j <= m.N; j++) {
+      const q = m.p[i][j]
+      if (!q) continue
+      const s = settle(i, j)
+      win += q * s.win
+      push += q * s.push
+      lose += q * s.lose
+    }
+  }
+  return { win, push, lose, fairOdds: win > 0 ? (1 - push) / win : null }
+}
+
+/**
+ * Probability that the bet wins, given that it is settled (pushes refund the stake and
+ * are left out): win / (win + lose). Equals P(win) for markets that cannot push.
+ */
+export function marketProb(m, spec) {
+  const { win, lose } = marketOutcome(m, spec)
+  return win + lose > 0 ? win / (win + lose) : 0
+}
+
+/** The `k` most likely correct scores, as [score, probability] pairs. */
+export function topScores(m, k = 5) {
+  return m.p.flatMap((row, i) => row.map((q, j) => [`${i}-${j}`, q])).sort((a, b) => b[1] - a[1]).slice(0, k)
+}

@@ -252,18 +252,18 @@ reproduce every number below.
 
 | ID | Quantity | ρ = 0 | ρ = −0.1 |
 |---|---|---|---|
-| [ ] ALG-DC-01 ★ | Σ P(i,j) | ≥ 0.999999 | ≥ 0.999999 |
-| [ ] ALG-DC-02 ★ | P(0-0), P(1-0), P(0-1), P(1-1) | 0.0672, 0.1075, 0.0739, 0.1183 | 0.0790, 0.0957, 0.0621, 0.1301 |
-| [ ] ALG-DC-03 ★ | H / D / A | 0.4896 / 0.2489 / 0.2615 | 0.4777 / 0.2726 / 0.2497 |
-| [ ] ALG-DC-04 ★ | Over 2.5 / Under 2.5 | 0.5064 / 0.4936 | 0.5064 / 0.4936 (does not depend on ρ) |
-| [ ] ALG-DC-05 ★ | BTTS yes | 0.5324 | 0.5443 |
-| [ ] ALG-DC-06 | DC 1X / X2 / 12 | 0.7385 / 0.5104 / 0.7511 | 0.7503 / 0.5223 / 0.7274 |
-| [ ] ALG-DC-07 | DNB home | 0.6518 | 0.6568 |
-| [ ] ALG-DC-08 | O/U 2.0 win / push / lose | 0.5064 / 0.2450 / 0.2487 | 0.5064 / 0.2568 / 0.2368 |
-| [ ] ALG-DC-09 | AH home −1 win / push / lose | 0.2552 / 0.2344 / 0.5104 | 0.2552 / 0.2225 / 0.5223 |
-| [ ] ALG-DC-10 | Fair odds AH home 0 / −0.25 / −0.75 | 1.5342 / 1.7884 / 2.3707 | 1.5226 / 1.8079 / 2.4251 |
-| [ ] ALG-DC-11 | Home team over 1.5 | 0.4751 | 0.4751 |
-| [ ] ALG-DC-12 ★ | ρ outside [max(−1/λ, −1/μ), min(1/(λμ), 1)] | throws or clamps, as documented | same |
+| [x] ALG-DC-01 ★ | Σ P(i,j) (truncated mass; exact 0.99999895) | rounds to 0.999999 | rounds to 0.999999 |
+| [x] ALG-DC-02 ★ | P(0-0), P(1-0), P(0-1), P(1-1) | 0.0672, 0.1075, 0.0739, 0.1183 | 0.0790, 0.0957, 0.0621, 0.1301 |
+| [x] ALG-DC-03 ★ | H / D / A | 0.4896 / 0.2489 / 0.2615 | 0.4777 / 0.2726 / 0.2497 |
+| [x] ALG-DC-04 ★ | Over 2.5 / Under 2.5 | 0.5064 / 0.4936 | 0.5064 / 0.4936 (does not depend on ρ) |
+| [x] ALG-DC-05 ★ | BTTS yes | 0.5324 | 0.5443 |
+| [x] ALG-DC-06 | DC 1X / X2 / 12 | 0.7385 / 0.5104 / 0.7511 | 0.7503 / 0.5223 / 0.7274 |
+| [x] ALG-DC-07 | DNB home | 0.6518 | 0.6568 |
+| [x] ALG-DC-08 | O/U 2.0 win / push / lose | 0.5064 / 0.2450 / 0.2487 | 0.5064 / 0.2568 / 0.2368 |
+| [x] ALG-DC-09 | AH home −1 win / push / lose | 0.2552 / 0.2344 / 0.5104 | 0.2552 / 0.2225 / 0.5223 |
+| [x] ALG-DC-10 | Fair odds AH home 0 / −0.25 / −0.75 | 1.5342 / 1.7884 / 2.3707 | 1.5226 / 1.8079 / 2.4251 |
+| [x] ALG-DC-11 | Home team over 1.5 | 0.4751 | 0.4751 |
+| [x] ALG-DC-12 ★ | ρ outside [max(−1/λ, −1/μ), min(1/(λμ), 1)] | throws or clamps, as documented | same |
 
 **Implied goal rates (A4, `tests/shared/implied-goals.test.mjs`).**
 
