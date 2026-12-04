@@ -5,7 +5,7 @@
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
 export const SOURCE_KINDS = {
-  model: 'model',          // BetPredict Model — deterministic algorithm
+  model: 'model',          // BetPredict Model (unavailable until a fitted model exists)
   oddsapi: 'market',       // bookmaker consensus prices (The Odds API)
   bettingexpert: 'fixtures',
   sm: 'expert',

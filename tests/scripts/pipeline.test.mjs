@@ -43,11 +43,17 @@ describe('slate assembly', () => {
     ])
     const ms = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
     expect(ms).toHaveLength(3)
-    expect(ms[0]).toMatchObject({ probsSource: 'model', hasExpert: true })
+    expect(ms[0]).toMatchObject({ probsSource: 'unavailable', hasExpert: true })
     expect(ms[0].market).toBeUndefined() // no market record without market probabilities
     expect(ms[1]).toMatchObject({ id: 'leeds-vs-hull', probsSource: 'market', hasExpert: false, kickoff: 'TBD', market: { method: 'power' } })
-    expect(ms[2]).toMatchObject({ id: 'bolton-vs-wigan', kickoff: '19:45', probsSource: 'model' })
+    expect(ms[2]).toMatchObject({ id: 'bolton-vs-wigan', kickoff: '19:45', probsSource: 'unavailable' })
     expect(buildSportMatches(football, [fix('a-vs-b', 'A', 'B')], undefined, 'd')[0].hasExpert).toBe(false)
+  })
+
+  it('ALG-INT-01: a match with no market and no fitted model has no probabilities and no model tips', () => {
+    const [m] = buildSportMatches(football, [fix('a-vs-b', 'A', 'B')], new Map([['a|b', { home: 'A', away: 'B', link: 'x', tips: [tip('sm', 'Match Result', 'A to win')] }]]), '2026-12-04', 'T')
+    expect(m).toMatchObject({ probs: null, probsSource: 'unavailable', forecasts: {} })
+    expect(m.tips.map((t) => t.source)).toEqual(['sm'])
   })
 
   it('orients only parseable correct scores', () => {
@@ -87,9 +93,9 @@ describe('slate assembly', () => {
     })
     expect(p.schemaVersion).toBe(SCHEMA_VERSION)
     expect(p.sports.map((s) => s.key)).toEqual(['football'])
-    expect(p.totals).toEqual({ sports: 1, matches: 1, tips: 3 })
+    expect(p.totals).toEqual({ sports: 1, matches: 1, tips: 0 })
     expect(p.sources).toBe(SOURCES)
-    expect(p.ingest.providers.model).toMatchObject({ status: 'ok', count: 3 })
+    expect(p.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/no fitted model/i) })
     expect(p.ingest.startedAt).toBe(now.toISOString())
   })
 })
@@ -271,9 +277,9 @@ describe('fetch-predictions run (mocked providers)', () => {
     expect(p.sports.map((s) => s.key)).toEqual(['football', 'basketball'])
     const ars = p.sports[0].matches[0]
     expect(ars.tips[0]).toMatchObject({ source: 'sm', pick: 'Arsenal to win', odds: null })
-    // The model's vector is frozen with the run's start time (no market without odds).
-    expect(ars.forecasts).toEqual({ model: { probs: expect.any(Array), createdAt: p.ingest.startedAt } })
-    expect(ars.forecasts.model.probs).toHaveLength(3)
+    // No bookmaker odds and no fitted model: nothing to freeze, and nothing invented.
+    expect(ars.forecasts).toEqual({})
+    expect(ars).toMatchObject({ probs: null, probsSource: 'unavailable' })
     expect(p.ingest.providers).toMatchObject({
       bettingexpert: { status: 'ok', count: 2 },
       sm: { status: 'ok', count: 1 },
@@ -290,10 +296,11 @@ describe('fetch-predictions run (mocked providers)', () => {
     // A later run the same day keeps the published accumulators and does not ask the AI again.
     summarise.mockClear()
     const published = { ...structuredClone(p), accumulators: [{ size: 6, status: 'built', legs: [] }], accumulatorsMeta: { builtAt: 'morning' } }
+    published.sports[0].matches[0].forecasts = { market: { probs: [0.5, 0.3, 0.2], createdAt: 'morning' } }
     const later = await run({ dateISO: '2026-12-04', out: join(dir, 'p3.json'), save, load: async () => published, aiKey: 'k', aiModel: 'm', summarise })
     expect(summarise).not.toHaveBeenCalled()
     expect(later.accumulatorsMeta).toEqual({ builtAt: 'morning' })
-    expect(later.sports[0].matches[0].forecasts.model.createdAt).toBe(p.ingest.startedAt) // the first run's forecast
+    expect(later.sports[0].matches[0].forecasts.market.createdAt).toBe('morning') // the first run's forecast
 
     // All bettingexpert sports failing → error; some failing → partial.
     stubNetwork([['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['a-vs-b', '1:00', 'A', 'B']])]])

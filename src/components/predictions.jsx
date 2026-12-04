@@ -69,7 +69,7 @@ export function GradeBadge({ grade }) {
 }
 
 export function ProbabilityBar({ probs, source, draws, home, away, compact = false }) {
-  if (!probs) return <span className="muted prob-none">No probability</span>
+  if (!probs) return <span className="muted prob-none"><span>Model unavailable</span> · no bookmaker prices</span>
   const showDraw = draws && probs.draw > 0
   const segs = [
     ['home', probs.home, home],
@@ -182,7 +182,7 @@ export function SignalComparison({ match }) {
             {probsSource === 'model' && <ProbabilityBar probs={probs} source="model" draws={match.draws} home={home} away={away} compact />}
           </>
         ) : (
-          <p className="muted">No model result pick.</p>
+          <p className="muted">Model unavailable: no fitted model yet.</p>
         )}
       </div>
     </div>

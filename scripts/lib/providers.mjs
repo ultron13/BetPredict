@@ -8,6 +8,7 @@
 // 'model-fair'.
 import { getHtml, pool } from './http.mjs'
 import { normName as norm } from '../../shared/predictions.mjs'
+import { demargin } from '../../shared/odds.mjs'
 
 export const BASE = 'https://www.bettingexpert.com'
 export const MAX_PER_SPORT = 30
@@ -68,81 +69,17 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   return out
 }
 
-// ---------- transparent prediction model ----------
-// Deterministic so a given matchup yields the same pick all day (no flicker on reload).
-export function hashSeed(str) {
-  let h = 1779033703 ^ str.length
-  for (let i = 0; i < str.length; i++) {
-    h = Math.imul(h ^ str.charCodeAt(i), 3432918353)
-    h = (h << 13) | (h >>> 19)
-  }
-  return () => {
-    h = Math.imul(h ^ (h >>> 16), 2246822507)
-    h = Math.imul(h ^ (h >>> 13), 3266489909)
-    return ((h ^= h >>> 16) >>> 0) / 4294967296
-  }
-}
+// ---------- BetPredict Model ----------
+// The earlier placeholder drew its probabilities from a hash of the fixture and date, so
+// they carried no information (backlog A3, docs/research/ALGORITHMS_RESEARCH.md). Until a
+// fitted model exists (A4 implied goals, A7 Dixon–Coles, A11 ratings) the model is
+// unavailable: it publishes no probabilities and no tips, and the UI says so. The
+// signature stays so a real model can be dispatched here by sport.
+export const MODEL_UNAVAILABLE_REASON = 'No fitted model yet: BetPredict publishes no model probabilities until one is validated.'
 
-export const fairOdds = (p) => round2(Math.max(1.05, (1 / Math.min(0.97, Math.max(0.03, p))) * 0.93)) // ~7% margin
-
+// eslint-disable-next-line no-unused-vars
 export function modelPredict(fix, sport, dateISO) {
-  const rnd = hashSeed(`${fix.slug}|${dateISO}`)
-  const homeEdge = sport.draws ? 0.12 : 0.06 // home advantage
-  const strength = rnd() - 0.5 + homeEdge // + favours home
-  const goalsy = rnd() // expected goal/score environment
-
-  let pHome, pDraw, pAway
-  if (sport.draws) {
-    pDraw = 0.2 + rnd() * 0.12
-    const rest = 1 - pDraw
-    const split = 1 / (1 + Math.exp(-strength * 4))
-    pHome = rest * split
-    pAway = rest * (1 - split)
-  } else {
-    pDraw = 0
-    pHome = 1 / (1 + Math.exp(-strength * 4))
-    pAway = 1 - pHome
-  }
-
-  const fav = pHome >= pAway ? fix.home : fix.away
-  const favProb = Math.max(pHome, pAway)
-  const conf = Math.min(5, Math.max(2, Math.round(favProb * 6)))
-  const tip = (t) => ({ source: 'model', oddsKind: 'model-fair', ...t })
-
-  // `prob` is the model's own estimate for the pick (fair odds add a ~7% margin).
-  const resultProb = Math.max(favProb, sport.draws ? pDraw : favProb)
-  const tips = [
-    tip({
-      market: 'Match Result',
-      pick: sport.draws && pDraw > favProb ? 'Draw' : `${fav} to win`,
-      prob: round2(resultProb),
-      odds: fairOdds(resultProb),
-      confidence: conf,
-      note: 'Model pick from home advantage and seeded form rating.',
-    }),
-  ]
-
-  if (['football', 'ice-hockey', 'handball'].includes(sport.key)) {
-    const over = goalsy > 0.45
-    const pTotal = over ? 0.5 + goalsy * 0.2 : 0.5 + (1 - goalsy) * 0.2
-    tips.push(tip({
-      market: 'Total Goals',
-      pick: over ? 'Over 2.5' : 'Under 2.5',
-      prob: round2(pTotal),
-      odds: fairOdds(pTotal),
-      confidence: Math.min(4, Math.max(2, Math.round(2 + goalsy * 2))),
-    }))
-    if (sport.draws) {
-      const btts = (pHome > 0.3 && pAway > 0.3) || goalsy > 0.55
-      const pBtts = btts ? 0.55 : 0.52
-      tips.push(tip({ market: 'Both Teams To Score', pick: btts ? 'Yes' : 'No', prob: pBtts, odds: fairOdds(pBtts), confidence: 3 }))
-    }
-  } else {
-    // No points line is known for these sports, so this tip cannot be graded (void).
-    tips.push(tip({ market: 'Total Points', pick: goalsy > 0.5 ? 'Over (line)' : 'Under (line)', prob: 0.52, odds: fairOdds(0.52), confidence: 3 }))
-  }
-
-  return { probs: { home: round2(pHome), draw: round2(pDraw), away: round2(pAway) }, tips }
+  return { probs: null, tips: [], status: 'unavailable', reason: MODEL_UNAVAILABLE_REASON }
 }
 
 // ---------- scraped verdict helpers ----------
@@ -164,8 +101,10 @@ export function scorelineTips(hg, ag, home, away) {
   ]
 }
 
-/** Convert American odds (e.g. -188, +155) to decimal. */
-export const americanToDecimal = (a) => round2(a < 0 ? 1 + 100 / Math.abs(a) : 1 + a / 100)
+/** Convert American odds (e.g. -188, +155) to decimal, unrounded. */
+export const exactDecimal = (a) => (a < 0 ? 1 + 100 / Math.abs(a) : 1 + a / 100)
+/** American odds as a displayed decimal price (2 dp). */
+export const americanToDecimal = (a) => round2(exactDecimal(a))
 
 /** Parse "Tip N: Market - Pick." lines in Sportskeeda articles. */
 export function extractTipLines(html) {
@@ -273,14 +212,18 @@ export function parseSportskeedaArticle(html, home, away) {
     const [oA, oB] = [americanToDecimal(+ml[2]), americanToDecimal(+ml[4])]
     const favName = (oA <= oB ? ml[1] : ml[3]).trim().slice(0, 30)
     tips.push({ source: 'sk', market: 'Moneyline', pick: `${favName} to win`, odds: Math.min(oA, oB), oddsKind: 'quoted', confidence: null })
-    // Implied win probabilities (overround removed), oriented home/away.
-    const [rA, rB] = [1 / oA, 1 / oB]
-    const [pA, pB] = [rA / (rA + rB), rB / (rA + rB)]
+    // Implied win probabilities with the margin removed by the power method (A1), from the
+    // exact decimal prices (the displayed odds are rounded), oriented home/away.
+    let pA = null
+    let pB = null
+    try {
+      ;[pA, pB] = demargin([exactDecimal(+ml[2]), exactDecimal(+ml[4])]).probs
+    } catch { /* a quoted price that is not a valid decimal price above 1: no probabilities */ }
     // Orient A/B to home/away by name; only fall back to "A is home" when neither
     // team name can be matched at all.
     const same = (x, name) => { const a = norm(x); const b = norm(name); return Boolean(a && b) && (a.includes(b) || b.includes(a)) }
     const aIsHome = same(ml[1], home) || same(ml[3], away) || !(same(ml[1], away) || same(ml[3], home))
-    probs = aIsHome ? { home: round2(pA), draw: 0, away: round2(pB) } : { home: round2(pB), draw: 0, away: round2(pA) }
+    if (pA != null) probs = aIsHome ? { home: pA, draw: 0, away: pB } : { home: pB, draw: 0, away: pA }
   }
   for (const t of extractTipLines(html)) tips.push({ source: 'sk', ...t })
   if (!tips.length) {

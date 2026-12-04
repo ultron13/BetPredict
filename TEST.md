@@ -244,9 +244,9 @@ reproduce every number below.
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] ALG-INT-01 ★ | Slates built with no market and no fitted model | the model probabilities are `null` with source `unavailable`; no random numbers |
-| [ ] ALG-INT-02 ★ | The same fixture built on two different dates with no data change | identical output, and no dependence on `hashSeed` |
-| [ ] ALG-INT-03 ★ | Rendered match row without a model | "Model unavailable", not a percentage |
+| [x] ALG-INT-01 ★ | Slates built with no market and no fitted model | the model probabilities are `null` with source `unavailable`; no random numbers |
+| [x] ALG-INT-02 ★ | The same fixture built on two different dates with no data change | identical output, and no dependence on `hashSeed` |
+| [x] ALG-INT-03 ★ | Rendered match row without a model | "Model unavailable", not a percentage |
 
 **Score matrix (A4, `tests/shared/score-matrix.test.mjs`).** λ = 1.6, μ = 1.1, N = 10.
 

@@ -97,8 +97,11 @@ describe('prediction badges', () => {
     rerender(<ProbabilityBar probs={{ home: 0.6, draw: 0, away: 0.4 }} source="model" draws={false} home="A" away="B" compact />)
     expect(screen.getByRole('img')).toHaveAccessibleName('Model estimate: A 60%, B 40%')
     expect(screen.queryByText('Model estimate')).toBeNull()
-    rerender(<ProbabilityBar probs={null} />)
-    expect(screen.getByText('No probability')).toBeInTheDocument()
+    rerender(<ProbabilityBar probs={null} source="unavailable" />)
+    // ALG-INT-03: no percentage is shown when neither a market nor a model exists
+    expect(screen.getByText('Model unavailable')).toBeInTheDocument()
+    expect(screen.getByText('Model unavailable').parentElement).toHaveTextContent('Model unavailable · no bookmaker prices')
+    expect(screen.queryByText(/%/)).toBeNull()
   })
   it('OddsDisplay distinguishes missing, fair and bookmaker prices', () => {
     render(<><OddsDisplay odds={null} /><OddsDisplay odds={1.9} kind="model-fair" /><OddsDisplay odds={2.1} kind="bookmaker" /><OddsDisplay odds={3} kind="new" /></>)
@@ -142,7 +145,7 @@ describe('comparison and breakdown', () => {
     render(<SignalComparison match={viewMatch({ tips: [tip('model', 'Total Goals', 'Over 2.5')], draws: false })} />)
     expect(screen.getByText('No expert gave a match-result verdict.')).toBeInTheDocument()
     expect(screen.getByText('No bookmaker prices for this match.')).toBeInTheDocument()
-    expect(screen.getByText('No model result pick.')).toBeInTheDocument()
+    expect(screen.getByText('Model unavailable: no fitted model yet.')).toBeInTheDocument()
   })
   it('PredictionBreakdown lists every tip grouped by provenance, with links, grades and track record', () => {
     const m = viewMatch({

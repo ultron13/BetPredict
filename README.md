@@ -1,12 +1,12 @@
 # BetPredict — Multi-Sport Prediction Intelligence
 
 BetPredict is a trustworthy, global-first sports-prediction product. It aggregates daily
-predictions across **9 sports**, compares expert verdicts against bookmaker markets and a
-transparent model, **settles predictions against real final scores**, and reports provider
+predictions across **9 sports**, compares expert verdicts against bookmaker markets,
+**settles predictions against real final scores**, and reports provider
 accuracy over a rolling **31-day history** kept in **Redis**.
 
-> ⚠️ **Gambling involves financial risk.** "BetPredict Model" picks are a transparent
-> algorithm — opinions, not guarantees. Past accuracy does not predict future results.
+> ⚠️ **Gambling involves financial risk.** Predictions are opinions and estimates, not
+> guarantees. Past accuracy does not predict future results.
 > 18+. Bet responsibly — [BeGambleAware.org](https://www.begambleaware.org).
 
 ## Quick start (run locally)
@@ -181,8 +181,10 @@ as `accumulators`. The *Accumulators* page (`/accumulators?size=N`) shows them.
   are excluded.
 - Only picks a final score can grade: no correct scores, team goals or totals without a line.
 - Each leg is estimated at **50% or better**. Result markets use the match's probability strip
-  (market-implied when priced, otherwise the model). Other markets use the BetPredict Model's own
-  `prob`, or its complement for the opposite side of a two-way market.
+  (market-implied when priced). Other markets use a BetPredict Model `prob`, or its complement for
+  the opposite side of a two-way market. **While the model is unavailable (A3), only legs with a
+  market-implied probability qualify**, so on days without bookmaker odds the accumulators are
+  `insufficient` rather than built from invented numbers.
 - Legs are ranked **expert + model agree > expert only > model only**, then by probability.
 - No market group (Result, Both teams to score, Totals…) may take more than half the legs, so
   every accumulator mixes markets.
@@ -270,7 +272,7 @@ with the working notes and runnable worked examples in `research_notes/`. The bu
 
 | Area | Current behaviour | Problem |
 |---|---|---|
-| Model probabilities (`modelPredict`) | Seeded pseudo-random strength, a fixed home bonus, a 7 % margin in `fairOdds` | Not based on data; it feeds `estimateProb`, accumulators and `autoBuild` |
+| Model probabilities (`modelPredict`) | **Fixed (A3):** the seeded placeholder is gone; the model reports `unavailable` (no probabilities, no tips) until a fitted model exists; matches without bookmaker odds show "Model unavailable" | — |
 | Odds → probability (`eventToEntry`) | **Fixed (A1):** power-method de-margining (`shared/odds.mjs`; Shin, additive, odds-ratio and proportional also available), full precision, with the booksum, method, bookmaker count and snapshot time stored on the match as `market` | — |
 | Source consensus | One vote per provider | Sources that copy each other or the market are double-counted |
 | Accuracy (`stats.mjs`) | **Fixed (A2):** every rate has `n` and a 95 % Wilson interval; frozen forecasts are scored with log loss, RPS and Brier, and the model is compared with the market (skill score, Diebold–Mariano) | — |
@@ -316,7 +318,7 @@ scripts/fetch-predictions.mjs  ──▶  Redis (slate:DATE, 31-day TTL)  ──
    │  bettingexpert fixtures (9 sports)                                    │  grades pending matches
    │  SportsMole / Sportskeeda verdicts                                    │  (headline + every tip)
    │  The Odds API bookmaker odds                                          │  against final scores
-   │  transparent model pick per match                                     │
+   │  BetPredict Model (unavailable until fitted)                          │
    │  integration report per provider (ingest.providers)                   ▼
    └───────────────────────────────────────────────▶  public/data/{predictions,dates,stats}.json
                                                        public/data/history/<date>.json
@@ -360,9 +362,10 @@ Code layout:
   settlement). Needs `THE_ODDS_API_KEY`; reported as *Not configured* when unset.
 - **FootballWhispers / DailySports / JohnnyBet** — a static, hand-curated set for 2026-06-09
   only; it is never attached to later meetings of the same teams.
-- **BetPredict Model**: currently **a placeholder, not a data-driven model**. Its probabilities
-  come from a pseudo-random generator seeded per matchup and date, plus a fixed home bonus. It
-  is scheduled for removal (backlog A3); see *Prediction algorithms* below.
+- **BetPredict Model**: **unavailable**. The earlier placeholder drew its probabilities from a
+  pseudo-random generator seeded per matchup and date; it was removed (backlog A3). The model
+  publishes nothing until a fitted, validated model exists (A4, A7, A11); the integration report
+  shows it as `unavailable` with the reason. See *Prediction algorithms* below.
 
 Provenance rules (slate schema v2):
 

@@ -1,13 +1,14 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 5) · commit see `git log -1` · tests 479/479 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 6) · commit see `git log -1` · tests 479/479 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A3 Retire the seeded model**, because `modelPredict` still produces probabilities from a
-  seeded hash (rule 1 / rule 11); until a real model exists the model is `unavailable`.
+- Next: **A3 slice 2**: slates already in Redis (31 days) still carry seeded model probabilities,
+  model tips with `model-fair` prices and accumulators built from them; on read they must be shown
+  as legacy / unavailable, never as predictions (rule 11).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -45,6 +46,16 @@ task per iteration, tests first.
     Performance → "Probability scores" panel with a plain-language verdict that calls a
     difference only when DM p < 0.05. Live API checked: empty until frozen forecasts settle.
 - [ ] A3 Retire the seeded model
+  - [x] Slice 1 ✅ (iteration 6): ALG-INT-01..03. `modelPredict` returns
+    `{probs: null, tips: [], status: 'unavailable', reason}`; `hashSeed` and the 7 %-margin
+    `fairOdds` are deleted (DoD grep clean). Matches without a market get `probs: null`,
+    `probsSource: 'unavailable'`, no model tips, no model forecast; the integration report lists
+    the model as `unavailable` with the reason. UI: "Model unavailable · no bookmaker prices",
+    Insights "Model unavailable: no fitted model yet", Sources catalog entry. Also: Sportskeeda
+    quoted moneylines now use power de-margining on the exact (unrounded) decimal prices.
+    Consequence, by design: without bookmaker odds there are no probabilities, so accumulators
+    and the auto-builder have fewer qualifying legs until A4/A7 provide a real model.
+  - [ ] Slice 2: legacy stored slates (seeded numbers) normalised on read
 - [ ] A4 Score-matrix module
 - [ ] A5 Same-match joint probability and honest acca risk
 ### P0 Foundation
@@ -67,6 +78,8 @@ task per iteration, tests first.
 - [ ] B17 E2E · [ ] B18 Docs
 
 ## Bugs / blockers
+- (fixed, iteration 6) Sportskeeda moneyline probabilities used proportional de-margining on
+  2-dp-rounded prices, inconsistent with A1 → power method on exact prices.
 - (fixed, iteration 4) A second fetch on the same day replaced the stored slate wholesale:
   settled results were lost until the next settle, matches no longer listed (finished games)
   vanished from history, BetPredict accumulators were rebuilt after legs had kicked off, and any
@@ -86,6 +99,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 479/479, cov 98.74 %, build ok; e2e n/a; IDs ticked: ALG-INT-01..03
 - 2026-12-05 verify ✅ 478/478 (+1 after), cov 98.71 %, build ok; e2e n/a; IDs: A2 complete (ALG-SC/ALG-CI ticked earlier)
 - 2026-12-05 verify ✅ 468/468, cov 98.73 %, build ok; e2e n/a; IDs: none ticked (A2 slice 3a; supports ING-08 "history kept across refreshes")
 - 2026-12-05 verify ✅ 454/454, cov 98.68 %, build ok; e2e n/a; IDs ticked: ALG-CI-07 (TRK-02 partly: intervals and n shown; the tracker's own hit rates get intervals with TRK work)

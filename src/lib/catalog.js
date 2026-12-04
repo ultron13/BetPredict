@@ -57,7 +57,7 @@ export const PROVIDERS = [
   },
   {
     id: 'model', name: 'BetPredict Model', url: '', kind: 'model',
-    method: 'Generated in pipeline', sports: 'All nine sports', supplies: 'Algorithmic pick + fair odds for every match',
+    method: 'Not yet fitted', sports: '—', supplies: 'Unavailable: no model probabilities are published until a fitted model is validated',
     reportKey: 'model', tipSources: ['model'],
   },
 ]

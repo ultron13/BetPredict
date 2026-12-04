@@ -11,7 +11,7 @@ const fp = (p) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
 
 const LABELS = {
   market: { name: 'Market', note: 'De-margined bookmaker consensus' },
-  model: { name: 'BetPredict Model', note: 'Placeholder model (to be replaced)' },
+  model: { name: 'BetPredict Model', note: 'Fitted model, when available' },
 }
 
 /** Plain-language reading of the model-versus-market comparison. */

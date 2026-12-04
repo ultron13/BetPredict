@@ -1,6 +1,8 @@
+import * as providers from '../../scripts/lib/providers.mjs'
+import { demargin } from '../../shared/odds.mjs'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
-  parseFixtures, decode, hashSeed, modelPredict, fairOdds, titleCase, scorelineTips, americanToDecimal,
+  parseFixtures, decode, modelPredict, titleCase, scorelineTips, americanToDecimal,
   extractTipLines, parseTeamsFromSlug, tipsFromProvider, scrapeSportsMole, scrapeSportskeeda,
   scrapeSportskeedaSport, parseSportskeedaArticle, SPORTS, providerReport,
 } from '../../scripts/lib/providers.mjs'
@@ -62,33 +64,21 @@ describe('bettingexpert fixtures', () => {
   })
 })
 
-describe('model', () => {
-  it('is deterministic per matchup and date', () => {
-    const a = hashSeed('x|2026-01-01')
-    const b = hashSeed('x|2026-01-01')
-    expect(a()).toBe(b())
-    const fix = { slug: 'a-vs-b', home: 'A', away: 'B' }
-    expect(modelPredict(fix, SPORTS[0], '2026-01-01')).toEqual(modelPredict(fix, SPORTS[0], '2026-01-01'))
-  })
-  it('produces sport-appropriate markets with labelled fair odds', () => {
+describe('model (A3: the seeded placeholder is retired)', () => {
+  it('ALG-INT-01: without a fitted model it reports unavailable and invents nothing', () => {
     for (const sport of SPORTS) {
-      for (const slug of ['a-vs-b', 'c-vs-d', 'e-vs-f', 'g-vs-h', 'i-vs-j', 'k-vs-l']) {
-        const { probs, tips } = modelPredict({ slug, home: 'H', away: 'A' }, sport, '2026-12-04')
-        expect(probs.home + probs.draw + probs.away).toBeCloseTo(1, 1)
-        if (!sport.draws) expect(probs.draw).toBe(0)
-        expect(tips.every((t) => t.source === 'model' && t.oddsKind === 'model-fair' && t.odds >= 1.05)).toBe(true)
-        const markets = tips.map((t) => t.market)
-        if (['football', 'ice-hockey', 'handball'].includes(sport.key)) expect(markets).toContain('Total Goals')
-        else expect(markets).toContain('Total Points')
-        if (sport.draws) expect(markets).toContain('Both Teams To Score')
-      }
+      const r = modelPredict({ slug: 'a-vs-b', home: 'A', away: 'B' }, sport, '2026-12-04')
+      expect(r).toEqual({ probs: null, tips: [], status: 'unavailable', reason: expect.stringMatching(/no fitted model/i) })
     }
   })
-  it('bounds fair odds', () => {
-    expect(fairOdds(0.99)).toBeGreaterThanOrEqual(1.05)
-    expect(fairOdds(0.0001)).toBe(31)
+  it('ALG-INT-02: the output does not depend on the date or a hash seed', () => {
+    const fix = { slug: 'a-vs-b', home: 'A', away: 'B' }
+    expect(modelPredict(fix, SPORTS[0], '2026-12-04')).toEqual(modelPredict(fix, SPORTS[0], '2027-03-01'))
+    expect(providers.hashSeed).toBeUndefined()
+    expect(providers.fairOdds).toBeUndefined() // the 7 % margin baked into model prices is gone
   })
 })
+
 
 describe('scraped verdict helpers', () => {
   it('title-cases slugs keeping known acronyms', () => {
@@ -135,6 +125,12 @@ describe('Sportskeeda article parsing', () => {
     const r = parseSportskeedaArticle(html, 'Celtics', 'Knicks')
     expect(r.tips[0]).toMatchObject({ market: 'Moneyline', pick: 'Celtics to win', odds: 1.5, oddsKind: 'quoted', confidence: null })
     expect(r.probs.home).toBeGreaterThan(r.probs.away)
+    // -200 / +150 are exactly 1.5 / 2.5: π = 0.6667 + 0.4 = 1.0667; the power method gives the
+    // full-precision, margin-free pair (proportional would give 0.625 / 0.375).
+    const [ph, pa] = demargin([1.5, 2.5]).probs
+    expect(r.probs).toEqual({ home: ph, draw: 0, away: pa })
+    expect(ph).toBeGreaterThan(0.625)
+    expect(ph + pa).toBeCloseTo(1, 12)
     const flipped = parseSportskeedaArticle('Moneyline: Knicks (+150), Celtics (-200)', 'Celtics', 'Knicks')
     expect(flipped.probs.home).toBeGreaterThan(flipped.probs.away)
     expect(flipped.tips[0].pick).toBe('Celtics to win')

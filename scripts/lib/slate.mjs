@@ -1,7 +1,7 @@
 // Pure slate assembly: fixtures + scraped extras + model → the payload stored in
 // Redis and served to the frontend. No I/O here, so it is fully unit-testable.
 import { normName as norm } from '../../shared/predictions.mjs'
-import { BASE, SPORTS, modelPredict } from './providers.mjs'
+import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
 
 export const SCHEMA_VERSION = 2
@@ -115,8 +115,8 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       away: fix.away,
       kickoff: fix.kickoff,
       link: fix.link,
-      probs: mp || model.probs,
-      probsSource: mp ? 'market' : 'model',
+      probs: mp || model.probs || null,
+      probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
       ...(mp && hit.ex.market ? { market: hit.ex.market } : {}),
       forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? hit.ex.market : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
@@ -135,8 +135,8 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       matches.push({
         id: fix.slug, sport: sport.key, league: null,
         home: ex.home, away: ex.away, kickoff, link: ex.link,
-        probs: ex.probs || model.probs,
-        probsSource: ex.probs ? 'market' : 'model',
+        probs: ex.probs || model.probs || null,
+        probsSource: ex.probs ? 'market' : model.probs ? 'model' : 'unavailable',
         ...(ex.probs && ex.market ? { market: ex.market } : {}),
         forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: ex.probs, market: ex.market, modelProbs: model.probs }),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
@@ -175,7 +175,12 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
     ingest: {
       startedAt: startedAt ?? now.toISOString(),
       finishedAt: now.toISOString(),
-      providers: { ...providers, model: { status: 'ok', count: tipsBySource.model || 0, at: now.toISOString() } },
+      providers: {
+        ...providers,
+        model: tipsBySource.model
+          ? { status: 'ok', count: tipsBySource.model, at: now.toISOString() }
+          : { status: 'unavailable', count: 0, at: now.toISOString(), note: MODEL_UNAVAILABLE_REASON },
+      },
       tipsBySource,
     },
     sports: sportsOut,
