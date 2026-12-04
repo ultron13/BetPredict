@@ -94,19 +94,19 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] AUTH-01 ★ | Register with a valid email and a password of 10 or more characters | 201; session cookie `HttpOnly`, `SameSite=Lax` |
-| [ ] AUTH-02 ★ | Duplicate email, weak password or a malformed body | 400 or 409 with a field error; no user created |
-| [ ] AUTH-03 ★ | Log in with a wrong password, or with an unknown email | 401; same message and similar timing for both |
-| [ ] AUTH-04 ★ | `GET /api/auth/me` with and without a session | user (no hash) / 401 |
-| [ ] AUTH-05 ★ | Log out | session revoked; the old cookie gets 401 |
-| [ ] AUTH-06 | Password stored as scrypt with a salt | never plain; `verify` works |
-| [ ] AUTH-07 | Login rate limit | 429 after N attempts per IP and email |
-| [ ] AUTH-08 | `create-admin` script | creates or promotes; sign-up can never set `role` |
-| [ ] SEC-01 ★ | Authorisation matrix: anonymous, user and admin × every protected route | 401 / 403 / 2xx exactly as specified |
-| [ ] SEC-02 ★ | State-changing request without `X-Requested-With: BetPredict` | 403 |
-| [ ] SEC-03 ★ | `dist/` and API responses contain no secrets (`OPENROUTER_API_KEY`, `THE_ODDS_API_KEY`) | grep and response scan are clean |
-| [ ] SEC-04 | Logs contain no password, cookie, token or API key (capture the logger) | redacted |
-| [ ] SEC-05 | Bodies over the limit, or with prototype-pollution keys (`__proto__`) | 413 / ignored |
+| [x] AUTH-01 ★ | Register with a valid email and a password of 10 or more characters | 201; session cookie `HttpOnly`, `SameSite=Lax` |
+| [x] AUTH-02 ★ | Duplicate email, weak password or a malformed body | 400 or 409 with a field error; no user created |
+| [x] AUTH-03 ★ | Log in with a wrong password, or with an unknown email | 401; same message and similar timing for both |
+| [x] AUTH-04 ★ | `GET /api/auth/me` with and without a session | user (no hash) / 401 |
+| [x] AUTH-05 ★ | Log out | session revoked; the old cookie gets 401 |
+| [x] AUTH-06 | Password stored as scrypt with a salt | never plain; `verify` works |
+| [x] AUTH-07 | Login rate limit | 429 after N attempts per IP and email |
+| [x] AUTH-08 | `create-admin` script | creates or promotes; sign-up can never set `role` |
+| [x] SEC-01 ★ | Authorisation matrix: anonymous, user and admin × every protected route | 401 / 403 / 2xx exactly as specified |
+| [x] SEC-02 ★ | State-changing request without `X-Requested-With: BetPredict` | 403 |
+| [x] SEC-03 ★ | `dist/` and API responses contain no secrets (`OPENROUTER_API_KEY`, `THE_ODDS_API_KEY`) | grep and response scan are clean |
+| [x] SEC-04 | Logs contain no password, cookie, token or API key (capture the logger) | redacted |
+| [x] SEC-05 | Bodies over the limit, or with prototype-pollution keys (`__proto__`) | 413 / ignored |
 | [ ] SEC-06 | Saved-accumulator names and chat text with `<script>` | rendered as text, never as HTML |
 
 ### 3.5 Saved accumulators and compare: B4, B5 (`tests/server/accumulators-api.test.mjs`, `tests/ui/builder.test.jsx`)

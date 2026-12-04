@@ -26,6 +26,8 @@ const app = createApp({
   corsOrigin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : '*',
   rateLimitPerMin: Number(process.env.RATE_LIMIT_PER_MIN) || 120,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
+  secureCookie: process.env.NODE_ENV === 'production' || process.env.SECURE_COOKIES === '1',
 })
 
 const server = app.listen(PORT, () => console.log(`[api] listening on :${PORT}`))

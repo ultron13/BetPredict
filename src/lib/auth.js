@@ -1,0 +1,56 @@
+// Account API client (server/auth.mjs). Every state-changing call sends the CSRF header.
+
+export class AuthError extends Error {
+  constructor(code, message, field = null) {
+    super(message)
+    this.code = code
+    this.field = field
+  }
+}
+
+const MESSAGES = {
+  network: 'Could not reach the server. Check your connection and try again.',
+  rate_limited: 'Too many sign-in attempts. Wait a few minutes and try again.',
+  server: 'Something went wrong on our side. Try again in a moment.',
+}
+
+async function post(path, body) {
+  let res
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'BetPredict' },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new AuthError('network', MESSAGES.network)
+  }
+  if (res.status === 204) return null
+  const data = await res.json().catch(() => null)
+  if (res.ok && data) return data
+  const code = data?.error || (res.status === 429 ? 'rate_limited' : 'server')
+  throw new AuthError(code, data?.message || MESSAGES[code] || MESSAGES.server, data?.field ?? null)
+}
+
+/**
+ * The signed-in user: { available: true, user } (user null when signed out), or
+ * { available: false } when the account service cannot be reached (static hosting,
+ * API down), in which case the UI hides account features.
+ */
+export async function fetchMe({ signal } = {}) {
+  try {
+    const res = await fetch('/api/auth/me', { signal, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+    if (res.status === 401) return { available: true, user: null }
+    const type = res.headers.get('content-type') || ''
+    if (!res.ok || !type.includes('json')) return { available: false }
+    const data = await res.json()
+    return { available: true, user: data.user ?? null }
+  } catch {
+    return { available: false }
+  }
+}
+
+export const login = async (email, password) => (await post('/api/auth/login', { email, password })).user
+export const register = async (email, password) => (await post('/api/auth/register', { email, password })).user
+export const logout = () => post('/api/auth/logout')

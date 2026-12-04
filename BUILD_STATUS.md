@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 13) · commit see `git log -1` · tests 561/561 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 14) · commit see `git log -1` · tests 583/583 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B2 Auth** (register / login / logout / me, scrypt, session cookie, CSRF header,
-  `requireUser` / `requireAdmin`, `npm run create-admin`, sign-in UI; AUTH-*, SEC-*).
+- Next: **B3 Age gate and RG** (first-visit 18+ confirmation, RG page with helplines, footer
+  link on every page; UI-RG-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -105,7 +105,14 @@ task per iteration, tests first.
   (recent 200, failures 500), validated settings with defaults; corrupt JSON logged and skipped;
   deleting a user cascades. `scripts/migrate.mjs` (numbered, idempotent; `npm run migrate`).
   Contract suite runs on both adapters (the Redis one over a node-redis lookalike).
-- [ ] B2 Auth
+- [x] B2 Auth ✅ (iteration 14): `server/auth.mjs` (scrypt hashing, session cookie, CSRF guard on
+  every state-changing `/api` request, login limit per IP + email, `attachUser` / `requireUser` /
+  `requireAdmin`), `/api/auth/{register,login,logout,me}`, `/api/admin/users` (admin),
+  `scripts/create-admin.mjs` (`npm run create-admin`), client `src/lib/auth.js`, `useAuth`,
+  `AccountMenu` (sign-in / create-account dialog with field errors, account menu, sign out;
+  hidden when the API is unreachable). The assistant client sends the CSRF header. Live check:
+  account created, menu shown, signed out in the browser; test account deleted. SEC-06 waits for
+  server-saved names (B4).
 - [ ] B3 Age gate and RG
 ### P1
 - [ ] B4 Saved accumulators API · [ ] B5 Compare accumulators
@@ -147,6 +154,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 583/583, cov 98.69 %, build ok; browser: register → account menu → sign
+  out ✅; IDs ticked: AUTH-01..08, SEC-01..05
 - 2026-12-05 verify ✅ 561/561, cov 98.7 %, build ok; live Redis smoke of db.mjs ✅ (user,
   session, unique email, accumulator, job, settings; cleaned up); `npm run migrate` 0 → 1, rerun
   "up to date"; IDs ticked: DB-01..08

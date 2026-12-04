@@ -491,6 +491,11 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET /api/accumulators/history?status=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise) |
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |
 | `POST /api/assistant` | `{ messages, date?, focusId?, slip? }` → a reply grounded in that slate; with tool calls the assistant may return a changed `slip` and the `actions` it took (`ASSISTANT_RATE_PER_MIN`, default 10; 64 KB body limit). With `Accept: text/event-stream` the answer is Server-Sent Events: `delta` events (`{ round, text }`) as the model writes, a `step` event (`{ tool, ok }`) for each tool the assistant runs, then `done` (the same body as the JSON reply) or `error` (`{ error }`). Invalid requests still get JSON errors before any streaming |
+| `POST /api/auth/register` | `{ email, password }` (password 10–200 characters) → 201 `{ user }` and a session cookie; 400 with `field` on invalid input, 409 `email_taken`. A `role` in the body is ignored |
+| `POST /api/auth/login` | `{ email, password }` → `{ user }` and a session cookie; 401 `invalid_credentials` (the same answer, after the same scrypt work, for a wrong password and an unknown email); 429 after 10 attempts per IP and email in 15 minutes |
+| `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
+| `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `createdAt`; never the hash) or 401 |
+| `GET /api/admin/users` | Administrators only (401 signed out, 403 for members): the user list |
 
 Unknown `/api/*` routes return JSON 404; failures return `500 {"error":"internal_error"}` and
 are logged as JSON lines. Built files: `/assets/*` (content-hashed) are cached for a year as immutable, `index.html` is revalidated (`no-cache`) so a deploy shows at once, and a missing asset is a 404, never the page. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),
@@ -499,6 +504,25 @@ closes Redis. The Redis client shares one connection, fails fast while disconnec
 off reconnects.
 
 In dev, Vite proxies `/api` → `:3001`, so the same relative paths work in dev and prod.
+
+### Accounts and security
+
+Browsing, the builder and the assistant work without an account. Accounts (`server/auth.mjs`):
+
+- **Passwords** are hashed with Node's `crypto.scrypt` (N 2^15, r 8, p 1, 16-byte salt, 64-byte
+  key) and compared in constant time.
+- **Sessions** are random 32-byte tokens in an `HttpOnly; SameSite=Lax` cookie (`Secure` when
+  `NODE_ENV=production` or `SECURE_COOKIES=1`), valid 30 days. Redis stores only the token's
+  SHA-256, so a database copy holds no usable session.
+- **CSRF:** every state-changing `/api` request must send `X-Requested-With: BetPredict`; a
+  cross-site form cannot, and CORS allows only GET/HEAD/OPTIONS. Missing header → 403 `csrf`.
+- **Roles:** `user` and `admin`. Sign-up always creates a `user`. Create or promote an
+  administrator with `npm run create-admin -- <email>` (password from `ADMIN_PASSWORD`, or a
+  random one printed once; an existing account keeps its password).
+- Logs never contain passwords, cookies, tokens or hashes (tested by capturing the logger);
+  API responses and the built bundle never contain the configured API keys (tested).
+- The top bar shows **Sign in** (a dialog to sign in or create an account) or the account menu
+  with **Sign out**. It is hidden when the account service cannot be reached.
 
 ## Deploying to production
 

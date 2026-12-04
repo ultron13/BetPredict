@@ -1,0 +1,32 @@
+// Account state for the app: who is signed in, and the actions that change it.
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { fetchMe, login, logout, register } from '../lib/auth.js'
+
+export const AuthContext = createContext(null)
+export const useAuth = () => useContext(AuthContext)
+
+export function useAuthState() {
+  const [state, setState] = useState({ status: 'loading', available: false, user: null })
+  useEffect(() => {
+    const ctrl = new AbortController()
+    fetchMe({ signal: ctrl.signal }).then((r) => {
+      if (!ctrl.signal.aborted) setState({ status: 'ready', available: r.available, user: r.user ?? null })
+    })
+    return () => ctrl.abort()
+  }, [])
+  const signIn = useCallback(async (email, password) => {
+    const user = await login(email, password)
+    setState((s) => ({ ...s, user }))
+    return user
+  }, [])
+  const signUp = useCallback(async (email, password) => {
+    const user = await register(email, password)
+    setState((s) => ({ ...s, user }))
+    return user
+  }, [])
+  const signOut = useCallback(async () => {
+    await logout()
+    setState((s) => ({ ...s, user: null }))
+  }, [])
+  return { ...state, signIn, signUp, signOut }
+}

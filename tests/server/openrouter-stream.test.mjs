@@ -89,7 +89,7 @@ describe('assistant streaming', () => {
   it('the API forwards text as "delta" events before "done"', async () => {
     const store = { listDates: async () => ['2026-12-04'], getSlate: async () => day, getSlates: async () => [day], ping: async () => true }
     const assistant = createAssistant({ apiKey: 'k', fetchImpl: async () => streamed([delta({ content: 'Hi ' }), delta({ content: 'there.' })]) })
-    const res = await request(createApp({ store, assistant, log: () => {} })).post('/api/assistant').set('Accept', 'text/event-stream').send({ messages: [{ role: 'user', content: 'q' }] })
+    const res = await request(createApp({ store, assistant, log: () => {} })).post('/api/assistant').set('X-Requested-With', 'BetPredict').set('Accept', 'text/event-stream').send({ messages: [{ role: 'user', content: 'q' }] })
     const events = res.text.trim().split('\n\n').map((b) => b.split('\n')[0])
     expect(events).toEqual(['event: delta', 'event: delta', 'event: done'])
     expect(res.text).toContain('data: {"round":0,"text":"Hi "}')

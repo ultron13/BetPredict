@@ -26,6 +26,8 @@ import { assistantStatus } from './lib/assistant.js'
 import AssistantPanel, { AssistantFocusContext } from './components/AssistantPanel.jsx'
 import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.jsx'
 import { SettledBanner } from './components/SettledBanner.jsx'
+import AccountMenu from './components/AccountMenu.jsx'
+import { AuthContext, useAuthState } from './hooks/useAuth.js'
 
 export const ROUTES = [
   { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement" },
@@ -99,6 +101,7 @@ export default function App() {
   const [focus, setFocus] = useState(null)
   const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const slipApi = useSlipState()
+  const authApi = useAuthState()
   const { theme, toggle: toggleTheme } = useTheme()
 
   const slate = data.slate.data
@@ -172,6 +175,7 @@ export default function App() {
   }
 
   return (
+    <AuthContext.Provider value={authApi}>
     <SlateContext.Provider value={ctx}>
     <SlipContext.Provider value={slipApi}>
     <AssistantFocusContext.Provider value={features.assistant ? focusMatch : null}>
@@ -215,6 +219,7 @@ export default function App() {
               >
                 <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
               </a>
+              <AccountMenu />
               {features.assistant && (
                 <IconButton icon={Sparkles} label={assistantOpen ? 'Close assistant' : 'Ask the assistant'} active={assistantOpen} aria-expanded={assistantOpen} onClick={() => setAssistantOpen((o) => !o)} />
               )}
@@ -246,5 +251,6 @@ export default function App() {
     </AssistantFocusContext.Provider>
     </SlipContext.Provider>
     </SlateContext.Provider>
+    </AuthContext.Provider>
   )
 }

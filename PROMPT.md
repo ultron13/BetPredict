@@ -177,7 +177,7 @@ features on top of it.
 - [x] **B1 Persistence layer.** `scripts/lib/db.mjs` (typed helpers over Redis: users,
   sessions, accumulators, conversations, jobs, settings), `schema:version`,
   `scripts/migrate.mjs`, in-memory double for tests. → `DB-*`
-- [ ] **B2 Auth.** `POST /api/auth/{register,login,logout}`, `GET /api/auth/me`; scrypt hashing,
+- [x] **B2 Auth.** `POST /api/auth/{register,login,logout}`, `GET /api/auth/me`; scrypt hashing,
   session cookie, login rate limit, input validation, CSRF header check; `requireUser` and
   `requireAdmin` middleware; `npm run create-admin`. UI: sign in and register, account menu.
   → `AUTH-*`, `SEC-*`

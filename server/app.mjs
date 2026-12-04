@@ -13,6 +13,10 @@
  *                          the assistant may change the slip with tools and return it.
  *                          With Accept: text/event-stream: SSE "delta" (text as written) and "step"
  *                          events, then "done" or "error"
+ *   POST /api/auth/register | /login | /logout, GET /api/auth/me   accounts (server/auth.mjs)
+ *   GET  /api/admin/users  administrators only: the user list (no password hashes)
+ *
+ * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
 import express from 'express'
 import helmet from 'helmet'
@@ -26,6 +30,8 @@ import { computeStats, summariseSlate, accumulatorHistory, STATS_PERIODS } from 
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
+import { createAuth, csrfGuard, publicUser } from './auth.mjs'
+import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -66,6 +72,9 @@ export function createApp({
   healthTimeoutMs = 2000,
   assistant = createAssistant(),
   assistantRatePerMin = 10,
+  db,
+  secureCookie = false,
+  loginLimitPerWindow = 10,
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
   // Tiny in-process cache so bursts of traffic don't re-read Redis.
@@ -103,6 +112,13 @@ export function createApp({
   app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
   app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'OPTIONS'] }))
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false }))
+  app.use('/api', csrfGuard)
+
+  // Accounts. The database is resolved on first use, so read-only routes never need it.
+  const getDb = db ? async () => db : defaultGetDb
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, log })
+  app.use('/api', auth.attachUser)
+  app.use('/api/auth', auth.router)
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
@@ -199,6 +215,11 @@ export function createApp({
       if (!(e instanceof AssistantError)) throw e
       res.status(e.status).json({ error: e.code })
     }
+  }))
+
+  app.get('/api/admin/users', auth.requireAdmin, route(async (_req, res) => {
+    const users = await (await getDb()).listUsers()
+    res.set('Cache-Control', 'no-store').json(users.map(publicUser))
   }))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))

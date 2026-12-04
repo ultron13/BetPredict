@@ -1,0 +1,203 @@
+// B2: accounts and authorisation (TEST.md AUTH-01..07, SEC-01, SEC-02, SEC-04, SEC-05).
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import request from 'supertest'
+import { createApp } from '../../server/app.mjs'
+import { hashPassword, verifyPassword, readCookie, validateCredentials, SESSION_COOKIE } from '../../server/auth.mjs'
+import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
+
+const store = { listDates: async () => [], getSlate: async () => null, getSlates: async () => [], ping: async () => true }
+const H = { 'X-Requested-With': 'BetPredict' }
+const PW = 'correct horse battery'
+
+function setup(opts = {}) {
+  const db = createDb(memoryKv(), { log: { warn: () => {} } })
+  const logs = []
+  const log = (level, msg, extra = {}) => logs.push(JSON.stringify({ level, msg, ...extra }))
+  const app = createApp({ store, db, log, ...opts })
+  return { app, db, logs }
+}
+const sessionCookie = (res) => (res.headers['set-cookie'] || []).find((c) => c.startsWith(`${SESSION_COOKIE}=`))
+const cookiePair = (res) => sessionCookie(res).split(';')[0]
+const register = (app, body = { email: 'ann@example.com', password: PW }) => request(app).post('/api/auth/register').set(H).send(body)
+
+describe('passwords (AUTH-06)', () => {
+  it('are stored as salted scrypt and verify', async () => {
+    const a = await hashPassword(PW)
+    const b = await hashPassword(PW)
+    expect(a).toMatch(/^scrypt\$32768\$8\$1\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{86}$/)
+    expect(a).not.toBe(b) // a fresh salt each time
+    expect(a).not.toContain(PW)
+    expect(await verifyPassword(PW, a)).toBe(true)
+    expect(await verifyPassword('wrong password', a)).toBe(false)
+    for (const bad of ['', 'plain', 'scrypt$x$8$1$aa$bb', 'scrypt$32768$8$1$$', `scrypt$${2 ** 21}$8$1$aa$bb`, null]) expect(await verifyPassword(PW, bad)).toBe(false)
+  })
+  it('validates credentials and parses cookies', () => {
+    expect(validateCredentials({ email: ' Ann@Example.com ', password: PW })).toEqual({ email: 'ann@example.com', password: PW })
+    expect(validateCredentials([])).toMatchObject({ field: null })
+    expect(validateCredentials({ email: 'x', password: PW })).toMatchObject({ field: 'email' })
+    expect(validateCredentials({ email: 'a@b.co', password: 'short' })).toMatchObject({ field: 'password' })
+    expect(validateCredentials({ email: 'a@b.co', password: 'x'.repeat(201) })).toMatchObject({ field: 'password' })
+    expect(readCookie('a=1; bp_session=tok%20en; c=3', 'bp_session')).toBe('tok en')
+    expect(readCookie('bp_session=%E0%A4%A', 'bp_session')).toBeNull()
+    expect(readCookie(undefined, 'bp_session')).toBeNull()
+  })
+})
+
+describe('auth API', () => {
+  let ctx
+  beforeEach(() => { ctx = setup() })
+
+  it('AUTH-01 register: 201, the user without a hash, and an HttpOnly SameSite=Lax session cookie', async () => {
+    const res = await register(ctx.app)
+    expect(res.status).toBe(201)
+    expect(res.body.user).toMatchObject({ email: 'ann@example.com', role: 'user' })
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|scrypt/)
+    const c = sessionCookie(res)
+    expect(c).toMatch(/HttpOnly/)
+    expect(c).toMatch(/SameSite=Lax/)
+    expect(c).toMatch(/Path=\//)
+    expect(c).not.toMatch(/Secure/) // plain http in development
+    expect(res.headers['cache-control']).toBe('no-store')
+    const secure = setup({ secureCookie: true })
+    expect(sessionCookie(await register(secure.app))).toMatch(/Secure/)
+  })
+
+  it('AUTH-02 duplicate email, weak password or malformed body: 409 / 400 with a field, and no user created', async () => {
+    await register(ctx.app)
+    const dup = await register(ctx.app, { email: 'ANN@example.com', password: PW })
+    expect(dup.status).toBe(409)
+    expect(dup.body).toMatchObject({ error: 'email_taken', field: 'email' })
+    const weak = await register(ctx.app, { email: 'bob@example.com', password: 'short' })
+    expect(weak.status).toBe(400)
+    expect(weak.body).toMatchObject({ error: 'invalid_request', field: 'password' })
+    const bad = await register(ctx.app, { email: 'not-an-email', password: PW })
+    expect(bad.body.field).toBe('email')
+    const notJson = await request(ctx.app).post('/api/auth/register').set(H).set('Content-Type', 'application/json').send('{bad')
+    expect(notJson.status).toBe(400)
+    expect(await ctx.db.getUserByEmail('bob@example.com')).toBeNull()
+    expect(await ctx.db.listUsers()).toHaveLength(1)
+  })
+
+  it('AUTH-03 wrong password and unknown email: the same 401, with scrypt work on both paths', async () => {
+    await register(ctx.app)
+    const time = async (body) => {
+      const t = performance.now()
+      const res = await request(ctx.app).post('/api/auth/login').set(H).send(body)
+      return { res, ms: performance.now() - t }
+    }
+    await time({ email: 'nobody@example.com', password: PW }) // warm the dummy hash
+    const wrong = await time({ email: 'ann@example.com', password: 'wrong password!' })
+    const unknown = await time({ email: 'nobody@example.com', password: PW })
+    expect(wrong.res.status).toBe(401)
+    expect(unknown.res.status).toBe(401)
+    expect(unknown.res.body).toEqual(wrong.res.body)
+    expect(sessionCookie(wrong.res)).toBeUndefined()
+    // Both run one scrypt of the same cost; neither returns early.
+    const [lo, hi] = [wrong.ms, unknown.ms].sort((a, b) => a - b)
+    expect(lo).toBeGreaterThan(5)
+    expect(hi / lo).toBeLessThan(4)
+    // A too-short password is also a plain 401, not a hint that the account exists.
+    const short = await request(ctx.app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: 'x' })
+    expect(short.status).toBe(401)
+    expect((await request(ctx.app).post('/api/auth/login').set(H).send({ password: PW })).status).toBe(400)
+  })
+
+  it('AUTH-04 / AUTH-05 me with and without a session; logout revokes it', async () => {
+    expect((await request(ctx.app).get('/api/auth/me')).status).toBe(401)
+    await register(ctx.app)
+    const login = await request(ctx.app).post('/api/auth/login').set(H).send({ email: 'Ann@Example.com', password: PW })
+    expect(login.status).toBe(200)
+    const cookie = cookiePair(login)
+    const me = await request(ctx.app).get('/api/auth/me').set('Cookie', cookie)
+    expect(me.status).toBe(200)
+    expect(me.body.user).toMatchObject({ email: 'ann@example.com', role: 'user' })
+    expect(me.body.user.passwordHash).toBeUndefined()
+    const out = await request(ctx.app).post('/api/auth/logout').set(H).set('Cookie', cookie)
+    expect(out.status).toBe(204)
+    expect(sessionCookie(out)).toMatch(/Expires=Thu, 01 Jan 1970/)
+    expect((await request(ctx.app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(401)
+    expect((await request(ctx.app).post('/api/auth/logout').set(H)).status).toBe(204) // logging out twice is harmless
+    expect((await request(ctx.app).get('/api/auth/me').set('Cookie', `${SESSION_COOKIE}=forged`)).status).toBe(401)
+  })
+
+  it('AUTH-07 login rate limit: 429 after N attempts per IP and email', async () => {
+    const { app } = setup({ loginLimitPerWindow: 3 })
+    const attempt = (email) => request(app).post('/api/auth/login').set(H).send({ email, password: 'wrong password!' })
+    for (let i = 0; i < 3; i++) expect((await attempt('ann@example.com')).status).toBe(401)
+    const blocked = await attempt('ANN@example.com')
+    expect(blocked.status).toBe(429)
+    expect(blocked.body.error).toBe('rate_limited')
+    expect((await attempt('bob@example.com')).status).toBe(401) // another account is a separate budget
+  })
+})
+
+describe('security', () => {
+  it('SEC-01 authorisation matrix: anonymous, user and admin × protected routes', async () => {
+    const { app, db } = setup()
+    const user = cookiePair(await register(app, { email: 'user@example.com', password: PW }))
+    const adminRes = await register(app, { email: 'admin@example.com', password: PW })
+    await db.updateUser(adminRes.body.user.id, { role: 'admin' })
+    const admin = cookiePair(adminRes)
+    const matrix = [
+      // [method, path, anonymous, user, admin]
+      ['get', '/api/auth/me', 401, 200, 200],
+      ['get', '/api/admin/users', 401, 403, 200],
+    ]
+    for (const [method, path, ...want] of matrix) {
+      const got = []
+      for (const cookie of [null, user, admin]) {
+        let r = request(app)[method](path)
+        if (cookie) r = r.set('Cookie', cookie)
+        got.push((await r).status)
+      }
+      expect([path, ...got]).toEqual([path, ...want])
+    }
+    const list = await request(app).get('/api/admin/users').set('Cookie', admin)
+    expect(list.body.map((u) => u.email)).toEqual(['admin@example.com', 'user@example.com'])
+    expect(JSON.stringify(list.body)).not.toMatch(/passwordHash/)
+  })
+
+  it('SEC-02 a state-changing request without X-Requested-With: BetPredict is 403', async () => {
+    const { app, db } = setup()
+    for (const path of ['/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/assistant']) {
+      const res = await request(app).post(path).send({ email: 'ann@example.com', password: PW })
+      expect([path, res.status, res.body.error]).toEqual([path, 403, 'csrf'])
+    }
+    expect((await request(app).post('/api/auth/register').set('X-Requested-With', 'XMLHttpRequest').send({ email: 'ann@example.com', password: PW })).status).toBe(403)
+    expect(await db.listUsers()).toEqual([])
+    expect((await request(app).get('/api/auth/me')).status).toBe(401) // reads need no header
+  })
+
+  it('SEC-04 logs carry no password, cookie, token or hash', async () => {
+    const { app, logs } = setup()
+    const res = await register(app)
+    const token = cookiePair(res).split('=')[1]
+    await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW })
+    await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: 'wrong password!' })
+    expect(logs.length).toBeGreaterThan(0)
+    const all = logs.join('\n')
+    for (const secret of [PW, 'wrong password!', token, 'scrypt$', SESSION_COOKIE]) expect(all).not.toContain(secret)
+  })
+
+  it('SEC-05 oversized bodies are 413; __proto__ keys cannot set a role or pollute objects', async () => {
+    const { app, db } = setup()
+    const big = await request(app).post('/api/auth/register').set(H).send({ email: 'ann@example.com', password: PW, pad: 'x'.repeat(5000) })
+    expect(big.status).toBe(413)
+    const evil = `{"email":"eve@example.com","password":"${PW}","role":"admin","__proto__":{"role":"admin","isAdmin":true}}`
+    const res = await request(app).post('/api/auth/register').set(H).set('Content-Type', 'application/json').send(evil)
+    expect(res.status).toBe(201)
+    expect(res.body.user.role).toBe('user') // sign-up can never set a role (AUTH-08)
+    expect((await db.getUserByEmail('eve@example.com')).role).toBe('user')
+    expect({}.isAdmin).toBeUndefined()
+    expect({}.role).toBeUndefined()
+  })
+
+  it('a database failure while reading the session is a 500, not a crash', async () => {
+    const db = createDb(memoryKv())
+    db.getSession = vi.fn(async () => { throw new Error('redis down') })
+    const app = createApp({ store, db, log: () => {} })
+    const res = await request(app).get('/api/auth/me').set('Cookie', `${SESSION_COOKIE}=x`)
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'internal_error' })
+  })
+})

@@ -898,3 +898,35 @@ kbd {
 .acca-legacy { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--pending); background: var(--tip-bg); font-size: 13px; color: var(--ink-2); }
 .acca-tracked { display: inline-flex; align-items: center; gap: 6px; color: var(--won); font-weight: 600; font-size: 13px; }
 .cashout-form select { padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; }
+
+/* Accounts (B2): top-bar account menu and the sign-in / create-account dialog */
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { background: var(--accent); border-color: var(--accent); filter: brightness(1.08); }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.account { position: relative; }
+.account-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 220px; padding: 12px;
+  display: grid; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+}
+.account-email { font-weight: 600; overflow-wrap: anywhere; }
+.account-role { font-size: 12px; margin-top: -6px; }
+.auth-dialog {
+  width: min(420px, 100%); padding: 20px 22px; display: grid; gap: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+}
+.auth-head { display: flex; align-items: center; justify-content: space-between; }
+.auth-head h2 { font-size: 18px; }
+.auth-lede { color: var(--ink-2); font-size: 14px; }
+.auth-dialog form { display: grid; gap: 12px; }
+.auth-field { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.auth-field input {
+  padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 15px;
+}
+.auth-field input:focus { outline: none; box-shadow: var(--focus); }
+.auth-field input[aria-invalid='true'] { border-color: var(--lost); }
+.auth-error { color: var(--lost); font-size: 13px; }
+.auth-submit { justify-content: center; padding: 9px 12px; }
+.auth-switch, .auth-note { font-size: 13px; }
+@media (max-width: 720px) { .account-label { display: none; } }

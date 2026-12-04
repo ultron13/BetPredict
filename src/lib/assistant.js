@@ -49,7 +49,7 @@ export async function askAssistant({ messages, date, focusId, slip, signal, onSt
     res = await fetch('/api/assistant', {
       method: 'POST',
       signal,
-      headers: { 'Content-Type': 'application/json', Accept: onStep ? 'text/event-stream, application/json' : 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict', Accept: onStep ? 'text/event-stream, application/json' : 'application/json' },
       body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}) }),
     })
   } catch (e) {
