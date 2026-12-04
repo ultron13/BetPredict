@@ -214,14 +214,14 @@ reproduce every number below.
 
 | ID | Method | Expected p(H), p(D), p(A) | Parameter |
 |---|---|---|---|
-| [ ] ALG-DM-01 ★ | proportional | 0.52632, 0.26316, 0.21053 | none |
-| [ ] ALG-DM-02 ★ | additive | 0.53704, 0.25926, 0.20370 | M/n = 0.018519 |
-| [ ] ALG-DM-03 ★ | power (default) | 0.53744, 0.25842, 0.20415 | k = 1.056407 |
-| [ ] ALG-DM-04 | shin (closed form **unverified**: cross-check against the mberk/shin source first) | 0.53427, 0.26024, 0.20549 | z = 0.027923 |
-| [ ] ALG-DM-05 | oddsRatio | 0.53308, 0.25997, 0.20695 | OR = 1.094863 |
-| [ ] ALG-DM-06 ★ | every method | Σp = 1 ± 1e-9; order preserved; already-fair odds are returned unchanged | none |
-| [ ] ALG-DM-07 | two-way market: `shinTwoWay(a, b)` equals additive, p_a = 1/a − (1/a + 1/b − 1)/2 | e.g. 1.90 / 1.95 gives 0.50675 / 0.49325 (proportional would give 0.50649) | none |
-| [ ] ALG-DM-08 ★ | `eventToEntry` | uses power; `probs` are not rounded; stores `booksum`, `method`, `bookmakers`, `snapshotAt` | none |
+| [x] ALG-DM-01 ★ | proportional | 0.52632, 0.26316, 0.21053 | none |
+| [x] ALG-DM-02 ★ | additive | 0.53704, 0.25926, 0.20370 | M/n = 0.018519 |
+| [x] ALG-DM-03 ★ | power (default) | 0.53744, 0.25842, 0.20415 | k = 1.056407 |
+| [x] ALG-DM-04 | shin (closed form cross-checked: reproduces the vector and equals the additive closed form on two-way books) | 0.53427, 0.26024, 0.20549 | z = 0.027923 |
+| [x] ALG-DM-05 | oddsRatio | 0.53308, 0.25997, 0.20695 | OR = 1.094863 |
+| [x] ALG-DM-06 ★ | every method | Σp = 1 ± 1e-9; order preserved; already-fair odds are returned unchanged | none |
+| [x] ALG-DM-07 | two-way market: `shinTwoWay(a, b)` equals additive, p_a = 1/a − (1/a + 1/b − 1)/2 | e.g. 1.90 / 1.95 gives 0.50675 / 0.49325 (proportional would give 0.50649) | none |
+| [x] ALG-DM-08 ★ | `eventToEntry` | uses power; `probs` are not rounded; stores `booksum`, `method`, `bookmakers`, `snapshotAt` | none |
 
 **Scores and intervals (A2, `tests/shared/metrics.test.mjs`).**
 

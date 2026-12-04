@@ -271,7 +271,7 @@ with the working notes and runnable worked examples in `research_notes/`. The bu
 | Area | Current behaviour | Problem |
 |---|---|---|
 | Model probabilities (`modelPredict`) | Seeded pseudo-random strength, a fixed home bonus, a 7 % margin in `fairOdds` | Not based on data; it feeds `estimateProb`, accumulators and `autoBuild` |
-| Odds → probability (`eventToEntry`) | Proportional normalisation, rounded to 2 dp | Ignores the favourite–longshot bias; the least accurate method studied |
+| Odds → probability (`eventToEntry`) | **Fixed (A1):** power-method de-margining (`shared/odds.mjs`; Shin, additive, odds-ratio and proportional also available), full precision, with the booksum, method, bookmaker count and snapshot time stored on the match as `market` | — |
 | Source consensus | One vote per provider | Sources that copy each other or the market are double-counted |
 | Accuracy (`stats.mjs`) | won ÷ (won + lost), with sample size | No intervals; no proper scoring rules; no comparison with the market |
 | Accumulators (`slipSummary`) | Product of leg probabilities | Same-match legs treated as independent; compounded margin not shown |
@@ -331,6 +331,7 @@ Code layout:
 - `shared/predictions.mjs` — the single implementation of headline selection, outcome mapping,
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
+- `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
 - `scripts/lib/` — HTTP (timeouts/retries/pool), providers (parsers + scrapers), slate assembly,
   Odds API client, results collection, settlement, stats, Redis store, OpenRouter client and
   accumulator AI summaries.
@@ -362,8 +363,9 @@ Provenance rules (slate schema v2):
   `bookmaker` (averaged across bookmakers), `quoted` (stated in the source article) or
   `model-fair` (the model's own price, shown as "fair"). Scraped verdicts without a quoted
   price show no odds. Confidence is shown only for the model, where it is calculated.
-- `probsSource` says whether the probability strip is **market-implied** (margin removed) or a
-  **model estimate**. Bookmaker probabilities are never presented as expert opinion.
+- `probsSource` says whether the probability strip is **market-implied** (margin removed by the
+  power method, p = π^k; the match's `market` record keeps the booksum, k, bookmaker count and
+  snapshot time) or a **model estimate**. Bookmaker probabilities are never presented as expert opinion.
 - **Expert consensus** counts one vote per provider on the match-result market; tips that cannot
   be mapped to an outcome are ignored, never guessed. The market and the model are shown beside
   the vote, not inside it.

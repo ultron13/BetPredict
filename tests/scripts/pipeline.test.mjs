@@ -25,8 +25,10 @@ describe('slate assembly', () => {
       home: 'Chelsea', away: 'Arsenal', link: 'x',
       tips: [tip('sm', 'Match Result', 'Chelsea to win'), tip('sm', 'Correct Score', '2-0'), tip('sm', 'Correct Score', 'n/a')],
       probs: { home: 0.7, draw: 0.1, away: 0.2 },
+      market: { method: 'power', param: 1.05, booksum: 1.05, bookmakers: 4, snapshotAt: '2026-12-04T09:00:00.000Z' },
     }]])
     const [m] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
+    expect(m.market).toMatchObject({ method: 'power', bookmakers: 4, snapshotAt: '2026-12-04T09:00:00.000Z' })
     expect(m.tips.find((t) => t.market === 'Correct Score').pick).toBe('0-2')
     expect(m.probs).toEqual({ home: 0.2, draw: 0.1, away: 0.7 })
     expect(m).toMatchObject({ probsSource: 'market', hasExpert: true, league: null })
@@ -35,14 +37,15 @@ describe('slate assembly', () => {
   it('uses model probabilities when no market prices exist, and adds unlisted extras as fixtures', () => {
     const extras = new Map([
       ['arsenal|chelsea', { home: 'Arsenal', away: 'Chelsea', link: 'x', tips: [tip('sm', 'Match Result', 'Arsenal to win')] }],
-      ['leeds|hull', { home: 'Leeds', away: 'Hull', link: 'https://www.sportsmole.co.uk/a', tips: [tip('oddsapi', 'Moneyline', 'Leeds to win')], probs: { home: 0.6, draw: 0, away: 0.4 } }],
+      ['leeds|hull', { home: 'Leeds', away: 'Hull', link: 'https://www.sportsmole.co.uk/a', tips: [tip('oddsapi', 'Moneyline', 'Leeds to win')], probs: { home: 0.6, draw: 0, away: 0.4 }, market: { method: 'power' } }],
       ['empty|none', { home: 'E', away: 'N', tips: [] }],
       ['bolton|wigan', { home: 'Bolton', away: 'Wigan', kickoff: '19:45', link: 'y', tips: [tip('sm', 'Draw', 'Draw')] }],
     ])
     const ms = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
     expect(ms).toHaveLength(3)
     expect(ms[0]).toMatchObject({ probsSource: 'model', hasExpert: true })
-    expect(ms[1]).toMatchObject({ id: 'leeds-vs-hull', probsSource: 'market', hasExpert: false, kickoff: 'TBD' })
+    expect(ms[0].market).toBeUndefined() // no market record without market probabilities
+    expect(ms[1]).toMatchObject({ id: 'leeds-vs-hull', probsSource: 'market', hasExpert: false, kickoff: 'TBD', market: { method: 'power' } })
     expect(ms[2]).toMatchObject({ id: 'bolton-vs-wigan', kickoff: '19:45', probsSource: 'model' })
     expect(buildSportMatches(football, [fix('a-vs-b', 'A', 'B')], undefined, 'd')[0].hasExpert).toBe(false)
   })
@@ -64,8 +67,8 @@ describe('slate assembly', () => {
 
   it('folds bookmaker odds into existing or new extras', () => {
     const target = new Map([['a|b', { home: 'A', away: 'B', tips: [tip('sk', 'Moneyline', 'A to win')], kickoff: 'TBD' }]])
-    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '20:00', tips: [tip('oddsapi', 'Moneyline', 'B to win')], probs: { home: 0.4, draw: 0, away: 0.6 } })
-    expect(target.get('a|b')).toMatchObject({ kickoff: '20:00', probsSource: 'market' })
+    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '20:00', tips: [tip('oddsapi', 'Moneyline', 'B to win')], probs: { home: 0.4, draw: 0, away: 0.6 }, market: { method: 'power' } })
+    expect(target.get('a|b')).toMatchObject({ kickoff: '20:00', probsSource: 'market', market: { method: 'power' } })
     expect(target.get('a|b').tips[0].source).toBe('oddsapi')
     addOddsEntry(target, { home: 'A', away: 'B', kickoff: '21:00', tips: [] })
     expect(target.get('a|b').kickoff).toBe('20:00')
@@ -97,7 +100,7 @@ describe('odds-api client', () => {
 
   it('averages prices across bookmakers into a market favourite', () => {
     const e = odds.eventToEntry(event([book({ Celtics: 1.5, Knicks: 2.8 }), book({ Celtics: 1.7, Knicks: 2.4 }), { markets: [] }]))
-    expect(e.tips[0]).toMatchObject({ source: 'oddsapi', market: 'Moneyline', pick: 'Celtics to win', odds: 1.6, oddsKind: 'bookmaker', confidence: null, bookmakers: 3 })
+    expect(e.tips[0]).toMatchObject({ source: 'oddsapi', market: 'Moneyline', pick: 'Celtics to win', odds: 1.6, oddsKind: 'bookmaker', confidence: null, bookmakers: 2 }) // the third book priced no h2h market
     expect(e.probsSource).toBe('market')
     expect(e.probs.home + e.probs.away).toBeCloseTo(1, 1)
     expect(e.kickoff).toMatch(/^\d{2}:\d{2}$/)

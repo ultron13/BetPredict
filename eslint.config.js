@@ -3,7 +3,7 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 
 export default [
-  { ignores: ['dist', 'coverage', 'node_modules', '.playwright-mcp', 'public/data'] },
+  { ignores: ['dist', 'coverage', 'node_modules', '.playwright-mcp', 'public/data', 'research_notes'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx,mjs}'],

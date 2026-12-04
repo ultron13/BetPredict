@@ -1,83 +1,63 @@
 # Build status
+_Last iteration: 2026-12-05 (loop 2, iteration 1) · commit see `git log -1` · tests 424/424 · coverage 98.9 % statements_
 
-Loop goal: give BetPredict a real enterprise feel, and track winning accumulators and bets.
+Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
+scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
+task per iteration, tests first.
 
-_Last iteration: 2026-12-04 (40; loop counter 49) · verify ✅ 400/400, coverage 99.0 % statements, build ok_
+## Current task / next priority
+- Next: **A2 Proper scores and intervals** (`shared/metrics.mjs`; `stats.mjs` emits `ci`, `n`,
+  log loss, RPS, Brier), because accuracy figures today have no intervals and no proper score.
 
-## Done
-- [x] **Track bets and winning accumulators** (iteration 1)
-  - `shared/slip.mjs`: `settleSlip` (void legs at 1.00, user price first) and `trackerSummary` (hit rate, staked, returned, P/L, ROI, best win).
-  - `scripts/lib/stats.mjs` `accumulatorHistory` and `GET /api/accumulators/history?status=`.
-  - Builder: ticket button marks a saved accumulator as a placed bet (`placedAt`; kept on save, cleared on duplicate).
-  - `/tracker` page "Bet tracker": My bets (KPIs, filters, table) and BetPredict accumulator history (winners first, expandable legs).
-  - Tests: `tests/shared/tracker.test.mjs`, `tests/ui/tracker.test.jsx`, history route in `tests/server/app.test.mjs`.
+## Backlog (PROMPT.md §5)
+### P0-A Prediction integrity
+- [x] A1 De-margining: ALG-DM-01..08 ✅ (iteration 1)
+  - `shared/odds.mjs`: `impliedRaw`, `booksum`, `demargin` (proportional, additive, power default,
+    shin, oddsRatio; bisection to machine precision), `shinTwoWay`.
+  - `eventToEntry` uses power, keeps `probs` unrounded and records
+    `market: { method, param, booksum, bookmakers, snapshotAt }`, which the slate keeps on the match.
+  - Shin's closed form (flagged "verify" in the research) checked two ways: it reproduces the
+    research vector (z = 0.027923) and, on every two-way book tested, equals the additive closed
+    form, which is the known two-outcome identity. It is the formula used by the `implied` R package.
+- [ ] A2 Proper scores and intervals
+- [ ] A3 Retire the seeded model
+- [ ] A4 Score-matrix module
+- [ ] A5 Same-match joint probability and honest acca risk
+### P0 Foundation
+- [ ] B1 Persistence layer
+- [ ] B2 Auth
+- [ ] B3 Age gate and RG
+### P1
+- [ ] B4 Saved accumulators API · [ ] B5 Compare accumulators
+- [ ] B6 Missing assistant tools · [ ] B7 Conversation persistence
+- [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
+- [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
+### P2 / P2-A
+- [ ] B10 Source registry and jobs · [ ] B11 Admin · [ ] B12 Match statistics · [ ] B13 Markets
+- [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [ ] A9 Calibration
+- [ ] A10 Consensus as probability · [ ] A11 Ratings · [ ] A12 Risk tiers
+### P3
+- [ ] B14 Dashboard: partly done in loop 1 (consensus, featured acca, quick actions, tracked bets)
+- [ ] B15 Tracking: partly done in loop 1 (Performance 7/14/31 days, bet tracker)
+- [ ] B16 Dark theme and responsive: dark theme default + toggle and two axe audits done in loop 1
+- [ ] B17 E2E · [ ] B18 Docs
 
-- [x] **Dark theme, default, with a toggle** (iteration 2)
-  - `:root[data-theme='dark']` palette on the existing semantic tokens; new tokens `--accent`, `--on-accent`, `--tip-bg`, `--line-strong`.
-  - `src/hooks/useTheme.js` (stored in `localStorage`, applied before first render in `main.jsx`); sun/moon button in the top bar.
-  - `tests/ui/theme.test.jsx`: toggle + persistence, and a WCAG AA contrast check of every text token on every surface in both themes (white on the dark accent 4.92:1).
+## Bugs / blockers
+- (fixed, iteration 1) `tips[].bookmakers` counted bookmakers that priced no h2h market
+  (3 instead of 2 in the test fixture) → now counts only books that priced the market.
+- (fixed, iteration 1) `npm run lint` failed on `research_notes/` worked-example scripts →
+  excluded from lint (reference notes, not app code).
 
-- [x] **Overview dashboard** (iteration 3)
-  - `src/components/dashboard.jsx`: quick actions (builder, assistant, tracker, predictions); *Your bets* (P/L, ROI, hit rate with n, pending, latest win); *Today's BetPredict accumulator* (chance, fair odds, agreement, legs, open in builder, latest winner from the history API); *Strongest source agreement* (≥ 2 expert sources, shown as counts, with "agreement is not a probability").
-  - `tests/ui/dashboard.test.jsx` (7 tests). Real data today: no match has 2+ expert sources, so that panel shows its empty state.
+## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 424/424, cov 98.93 %, build ok; e2e n/a; IDs ticked: ALG-DM-01..08
 
-- [x] **Command palette** (iteration 4)
-  - `src/components/CommandPalette.jsx`: Ctrl/⌘ K or "/" opens it; pages, actions (theme, refresh, assistant) and team search on the slate (opens Predictions filtered to the team). ARIA combobox/listbox, focus returned on close. Search button in the top bar.
-  - `tests/ui/palette.test.jsx` (6) and an App-level test in `tests/ui/app.test.jsx`.
+## Manual checks
+- (none yet in loop 2)
 
-- [x] **Page descriptions** (iteration 5): a one-line `description` per route, shown after the date in the top bar (hidden under 1100px) and searchable in the palette.
-- [x] **CSV export** (iteration 6): `src/lib/csv.js` (RFC 4180, CRLF, UTF-8 BOM, formula-injection guard); "Export CSV" on My bets and on the accumulator history (exports the filtered rows). `tests/ui/csv.test.jsx` + tracker tests.
-
-- [x] **Performance periods** (iteration 7): `withinDays` + `computeStats(..., { days })`; `GET /api/stats?days=7|14|31` (400 otherwise); period buttons on Performance (`?days=` in the URL; 31 days uses the stats already loaded, shorter periods are fetched, with an explanation when the API is unreachable).
-- [x] **Mobile QA pass** (iteration 8, checked at 390px on all 11 pages)
-  - Top bar fits one row on phones: refresh and theme buttons hide under 520px (still in the palette); date truncates.
-  - Fixed: sideways page scroll on Bet tracker and Sports. Cause: `sr-only` table header text is absolutely positioned and escaped the scroll container; `.table-wrap` / `.table-scroll` are now `position: relative`.
-  - Fixed: tracker responsible-gambling note text split into columns (missing icon/span structure).
-  - Segmented filters scroll horizontally instead of overflowing; quick actions 2-up on phones; date cells don't wrap.
-  - Palette: team search matches from the start of a word ("ars" → Arsenal, not "Stars"); no double focus ring; hints hidden on phones.
-- [x] **Light-theme QA** (iteration 9): new panels, palette and tracker checked in light mode at 1440px. Fixed: top-bar description and "Updated … ago" wrapping onto two lines (now one line, ellipsis).
-- [x] **Running profit / loss chart** (iteration 10): `profitSeries` in `shared/slip.mjs`; `ProfitLine` in `charts.jsx` (zero line, green when ahead / orange when behind, hover readout, table view); shown on My bets when all bets share one currency.
-  - Fixed: chart lines and hover dots used `--navy-700`, nearly invisible on dark panels (Performance trend line); now `--link`.
-- [x] **Back up / restore tracked bets** (iteration 11): `backupJson` / `parseBackup` / `importSaved` in `useSlip.js` (versioned `{ app, version, exportedAt, saved }`, 1 MB cap, every entry validated like stored data, malformed ones skipped and counted, same id replaced, list capped at 50). "Back up" / "Restore" in the My bets header. CSV keeps its BOM; JSON gets none (and a BOM is tolerated on restore). `tests/ui/backup.test.jsx` (6). Checked in the browser with a real file.
-- [x] **"Since your last visit" notices** (iteration 12): `src/components/SettledBanner.jsx`. Last-seen status per tracked bet in `localStorage` (`betpredict.seen.v1`); a bet seen as pending that is now won / lost / void is announced once (profit shown for wins), with "View tracker" and Dismiss. First visits and restored bets are recorded silently; a settled status is never downgraded to pending, so a slow slate load cannot repeat a notice. `tests/ui/settled-banner.test.jsx` (5). Not yet seen live: nothing on the current slate has settled.
-- [x] **Review pass of the uncommitted work** (iteration 13). Checked tracking maths (void legs, ROI base, mixed currency), slate loading in `useTrackedBets` (keyed by date string: no refetch loop), banner dedup, palette shortcuts, period stats caching. Fixed: Overview accumulator panel said "Today's" when browsing a past date (now dated); Overview "Your bets" summed profit across currencies (now shows "mixed currencies", as the tracker does).
-- [x] **Printable tracker report** (iteration 14): "Print report" on Bet tracker; `@media print` stylesheet for every page (light palette even in dark mode, no sidebar / controls / buttons, tables unclipped, rows not split, dated report heading). Checked with print-media emulation.
-- [x] **Readable large odds** (iteration 15): `fmtOdds` groups thousands (3,165,090.57 instead of 3165090.57) everywhere odds are shown; CSV exports keep raw numbers.
-- [x] **Tracked bets by size** (iteration 16): `summaryBySize` (Singles / 2–4 / 5–9 / 10+ legs) and a "By size" table on My bets (bets, won–lost, hit rate with n, P/L and ROI; money hidden with mixed currencies; shown from two bands). Fixed: negative percentages (ROI) used a hyphen ("-100%") while money used a minus sign; `fmtPct` now prints "−100%".
-- [x] **Consistent loading states** (iteration 17): accumulator history and the 7 / 14-day Performance views use the shared `LoadingSkeleton` (labelled status) instead of a plain "Loading…" line.
-- [x] **Live assistant progress** (iteration 18): `POST /api/assistant` with `Accept: text/event-stream` streams a `step` per tool run, then `done` / `error` (validation and 503 stay JSON; event streams excluded from compression). Client `askAssistant({ onStep })` parses the stream (events split across chunks, malformed events ignored, dropped streams → `assistant_unavailable`) and falls back to JSON. The panel lists steps with ✓ / ✕ while it works. Verified live against OpenRouter through the Vite proxy: the step arrived ~7 s before the answer. Not done: token-by-token text (needs OpenRouter streaming with tool-call deltas).
-- [x] **Bundle check** (iteration 19): 96 KB gzip JS, fonts subset by unicode-range: no code-splitting needed.
-- [x] **Token streaming** (iteration 20): `chatStream` in `scripts/lib/openrouter.mjs` (OpenRouter SSE: text deltas, tool calls assembled from fragments, comments / CRLF / `[DONE]` / split chunks handled, in-stream errors mapped like `chat()`). The assistant streams each round tagged `{ round, text }`; the API forwards `delta` events; the panel shows the draft (aria-hidden; the log stays `aria-busy`, so the final reply is announced once) and drops text from rounds that ended in tool calls. Verified live: tool call rebuilt from the stream, 80 deltas, streamed text identical to the final reply, 3-leg slip returned.
-  - Fixed: the model answered with a Markdown table, shown as raw pipes. The system prompt now asks for paragraphs / bullets only, and `toBlocks` turns any table rows into bullets.
-- [x] **Streaming checked in the real panel** (iteration 21): step shown first, draft grew 116 → 971 characters over ~5 s, then the final reply and slip card. Fixed: the assistant header's tooltips ("Close assistant") ran off the right edge and made the page scroll sideways; they now open leftwards like the top bar's.
-- [x] **Balanced figure rows** (iteration 22): `.content` is a size container; 6-tile rows split 6 / 3 / 2 and 4-tile rows 4 / 2 by the space actually available (sidebar and assistant included), instead of auto-fit's 5 + 1. Dividers are per-tile 1px shadows into a 1px gap, so wrapped rows get lines and empty cells stay the panel colour; on two columns a last odd tile spans the row. Overview quick actions 4 / 2 the same way. Checked at 1440 (assistant open / closed) and 390.
-- [x] **Accessibility audit with axe-core 4.14** (iteration 23, WCAG 2.0/2.1/2.2 A + AA, all 11 pages, the assistant panel, the command palette, and light-theme contrast; axe injected from a scratch copy, not added to the project). Found and fixed:
-  - Label in name (2.5.3): the top-bar Search button, the date chips and 120 builder selection buttons had `aria-label`s that did not contain their visible text. Their names now come from the visible text plus screen-reader-only context ("Latest, Fri 4 Dec, 266 matches"; "Add Arsenal v Chelsea: Match Result Arsenal to win, odds 1.60 · 60%", so screen readers now also hear the odds and chance). Search has `aria-keyshortcuts`.
-  - Contrast (1.4.3): the record number on the selected date chip.
-  - Re-run: 0 violations everywhere.
-- [x] **Keyboard focus in overlays** (iteration 24): new `useFocusTrap` hook (focus in, Tab/Shift+Tab wrap, Escape, focus restored). Mobile menu: was off-screen but still in the tab order when closed (11 hidden stops) — now `visibility: hidden` after the slide; when open, focus starts on Close menu, stays in the drawer, Escape closes it and returns focus to the menu button. Command palette: Tab can no longer leave the dialog. 5 new tests; checked with real key presses at 390 and 1440 px.
-- [x] **Tracked bets keep their results** (iteration 25). Bug: bets were graded only from live slates, and the server keeps 31 days, so an older bet fell back to pending and out of profit/loss, hit rate and ROI. Each leg's final result (won/lost/void) is now stored on the saved bet, keyed by leg (`results`), as soon as it settles; live grades still win when available (corrections apply). Kept on re-save for legs still present, cleared on duplicate, included in backups. 5 new tests, including a bet re-opened "40 days later" with no slate.
-- [x] **Cash-out on tracked bets** (iteration 26). Banknote button per staked bet opens an inline form ("Amount received"): validated (≥ 0, comma decimals accepted), editable and removable. A cashed-out bet has status `cashed` ("Cashed out" badge, 6.5:1 dark / 5.7:1 light), returns = amount received; counts in staked / returned / profit / ROI and the profit line, not in the hit rate. "Cashed out" filter appears when any exist. Stored as `cashOut` on the saved entry (kept on re-save, cleared on duplicate, in backups). 4 new tests; checked live with a temporary demo bet (removed after).
-- [x] **Reporting period on My bets** (iteration 27): All time / 7 / 30 / 90 days by time placed (`betsInPeriod`, bad or future dates excluded). Applies to the figures, the by-size table, the profit line, the table and the CSV export; an empty period says how many bets were placed earlier and offers "Show all time". 3 new tests.
-- [x] **Production serving checks** (iteration 28). Production build at :3001 runs under helmet's CSP with no console errors (fonts, theme load). Verified: a cross-origin "simple" POST (text/plain, form, multipart: no CORS preflight) to `/api/assistant` stops at validation and never calls the model; regression test added. Fixed: `index.html` had no Cache-Control (a deploy could be masked by a heuristically cached page) → `no-cache`; hashed `/assets/*` → `max-age=1y, immutable`; a missing asset (old bundle name after a deploy) got index.html served as JavaScript → 404; HEAD on page routes was 404 (uptime monitors) → 200. 2 new tests.
-- [x] **Rate-limit bypass fixed + deployment docs** (iteration 29). Security bug: `trust proxy` was hard-coded to 1, so with no proxy in front a client could send a new `X-Forwarded-For` per request and never hit a limit (shown live: 12/12 assistant requests passed with spoofed IPs after the real IP was already limited). Now `TRUST_PROXY` (`parseTrustProxy`), off by default; `1` / N hops / `loopback` / CIDR list behind a proxy. Live re-test: limited at request 11. README "Deploying to production" (build, env table, reverse proxy: TLS, TRUST_PROXY, no SSE buffering; health check; logs; shutdown; caching); `.env.example` now lists PORT, TRUST_PROXY, RATE_LIMIT_PER_MIN, CORS_ORIGIN. 2 new tests.
-- [x] **Save & track in one step; slip panel reachable** (iteration 30). Builder: "Save & track as placed" saves the slip and marks it placed (was: save, then find it in Saved accumulators and press the ticket); once tracked it gives way to "View in Bet tracker" / "Tracked as placed · view". Found while checking it live: the sticky slip panel stuck at 12px — under the 68px sticky top bar, hiding its title and Undo/Copy/Clear — and at 1440×900 a 4-leg slip (1071px) put Save, the name field and the RG notice below the screen until the very end of a 6000px page. Now sticks below the top bar, capped to the viewport, scrolls inside with its header pinned; static in one-column layouts. 1 new test.
-- [x] **Win highlights on My bets** (iteration 31): biggest win (profit, name), longest odds landed (highest combined odds that won), best winning streak and current run (`betHighlights`; streaks in order placed, won/lost only, void and cashed-out skipped). Follows the reporting period; shown once a bet has won or lost. 3 new tests. Not seen live yet: no tracked bet has settled on the current slate.
-- [x] **Settled-state visual QA** (iteration 32). No retained slate has settled matches, so the test browser intercepted `/api/slate` with the live slate plus three made-up final scores (browser-only; nothing written to the server) and three tracked bets. Seen working: the "settled since your last visit" banner, totals (2 of 3 won, 66.7% hit rate flagged small sample, +R200, ROI 66.7%), highlights, the profit line, table, the Overview "Your bets" panel, light theme. Fixed: the biggest-win amount was not green (`.pos` only styled whole cells). Correction: the demo bet from iteration 26 had not been removed: the running app wrote its in-memory list back over the cleanup. Removed now (test browser only), which exposed the next bug.
-- [x] **Multi-tab data loss fixed** (iteration 33). Bug: each tab kept the slip and saved list in memory and wrote them on any change, so with two tabs open a bet tracked in one was erased by the next edit in the other. Now `useSlipState` listens for `storage` events (saved list, slip, and `clear()`), adopts the other tab's version and drops this tab's now-stale undo steps; `write` skips values already stored, so tabs don't echo writes. Checked with two real tabs: B saw A's tracked bet at once, B's stake edit kept it, A's stake followed. 2 new tests (the no-rewrite test fails if the skip is removed).
-- [x] **Sortable My bets table** (iteration 34): Accumulator, Placed, Legs, Odds, Stake, Return and Profit / loss headers sort (`sortBets`, `BET_SORTS`); numbers and dates start highest first, names A–Z, a second click reverses; missing values (no stake, pending) always last; ties newest first. Headers are buttons inside `th` with `aria-sort`. CSV export follows the shown order. Checked live with temporary bets (removed). 2 new tests.
-- [x] **Track a BetPredict accumulator in one click** (iteration 35). Accumulators page: "Track as placed" saves the accumulator straight to the saved list as a placed bet (`track` in useSlipState), named "BetPredict 6-selection · Fri 4 Dec", without touching the slip being edited; then shows "Tracked · View in Bet tracker" (matched by the same set of selections). No stake is set: it counts in the hit rate until one is added (iteration 36: Add stake in the tracker). 1 new test.
-- [x] **Add a stake in the tracker** (iteration 36): a bet tracked without a stake (e.g. from the Accumulators page) shows "Add stake" in its Stake cell; an inline form takes the currency and amount (validated: above 0, up to 1,000,000; comma decimals), stored via `setSavedStake`. The bet then counts in returns, profit / loss and ROI, and can be cashed out. 1 new test.
-- [x] **Print report covers today's tracker additions** (iteration 37): an unstaked bet printed a blank Stake cell (the Add stake button is hidden in print) → prints "No stake"; sort arrows and open cash-out / stake forms no longer print. Checked with print media emulation and a temporary bet (removed).
-- [x] **Second accessibility audit** (iteration 38): axe-core 4.14, WCAG 2.2 AA, both themes, with settled test data intercepted in the browser (so won / lost states were present for the first time): tracker, cash-out form (normal and error), stake form, builder, Accumulators, Overview. Fixed: "Add stake" name did not contain its visible text; light-theme lost colour #c2410c was 4.49:1 on the lost badge → #b23a0a (5.2:1); regression from iteration 22: the Overview's highlighted "Hit rate" tile lost its navy background (all tiles got the panel colour), leaving pale text on white in the light theme (1.7–2.2:1) → restored. Re-run: 0 violations.
-- [x] **Theme follows other tabs; final page sweep** (iteration 40). `useTheme` listens for `storage` events (unknown values ignored); 1 new test. All 12 routes (11 pages + not-found) render with an h1, no horizontal overflow and no error states. The sweep's 429s were the dev build: React StrictMode runs each fetch effect twice (12 API calls per full load) and the script reloaded 12 pages in ~11 s; the production build makes 6 per full load and 1–2 per in-app navigation, well inside 120/min, and pages fell back gracefully even when limited.
-
-## Next
-The planned enterprise / tracking list is complete. Candidates if work continues:
-1. Commit and push: the working tree holds all loop work since `fbac791`, including two fixes worth shipping (rate-limit bypass via X-Forwarded-For; multi-tab data loss).
-2. Server-side saved slips and accounts (tracked bets stay in one browser; backup / restore moves them by file). Needs a decision: accounts are a product and privacy change.
-
-## Notes
-- Tracked bets live in `localStorage` (no accounts yet); open tabs follow each other through `storage` events. Each leg's final result is stored on the bet, so bets outlive the server's 31-day slate window.
-- Production behind a reverse proxy needs `TRUST_PROXY=1`; leave it off otherwise (see README, Deploying to production).
-- Real data right now: today's 8 BetPredict accumulators are all pending; nothing settled yet.
+## Loop 1 (enterprise feel and bet tracking), committed as 9458f77
+Bet tracker (placed bets graded from final scores with stored leg results, cash-out, reporting
+periods, highlights, sortable table, CSV / print / backup), BetPredict accumulator history API,
+dark theme default with toggle, Overview dashboard panels, command palette, SSE streaming
+assistant, focus traps, two axe-core audits (0 violations), `TRUST_PROXY` (fixed an
+X-Forwarded-For rate-limit bypass), cross-tab sync (fixed multi-tab data loss), asset caching
+and deployment docs. Full log: `git show 9458f77:BUILD_STATUS.md`.

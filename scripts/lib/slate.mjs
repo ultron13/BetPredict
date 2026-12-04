@@ -78,6 +78,7 @@ export function addOddsEntry(target, entry) {
     ex.tips = [...entry.tips, ...ex.tips]
     ex.probs = entry.probs || ex.probs
     ex.probsSource = entry.probs ? 'market' : ex.probsSource
+    if (entry.market) ex.market = entry.market
     if (!ex.kickoff || ex.kickoff === 'TBD') ex.kickoff = entry.kickoff
   } else {
     target.set(key, entry)
@@ -115,6 +116,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO) {
       link: fix.link,
       probs: mp || model.probs,
       probsSource: mp ? 'market' : 'model',
+      ...(mp && hit.ex.market ? { market: hit.ex.market } : {}),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
       tips: [...expertTips, ...model.tips],
     }
@@ -133,6 +135,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO) {
         home: ex.home, away: ex.away, kickoff, link: ex.link,
         probs: ex.probs || model.probs,
         probsSource: ex.probs ? 'market' : 'model',
+        ...(ex.probs && ex.market ? { market: ex.market } : {}),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
         tips: [...ex.tips, ...model.tips],
       })

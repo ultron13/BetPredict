@@ -4,6 +4,8 @@
 // Set THE_ODDS_API_KEY in .env to activate. Without it, all calls no-op so the
 // rest of the pipeline keeps working.
 
+import { demargin } from '../../shared/odds.mjs'
+
 const BASE = 'https://api.the-odds-api.com/v4'
 export const apiKey = () => process.env.THE_ODDS_API_KEY || null
 
@@ -53,12 +55,19 @@ export const getScores = (sportKey, daysFrom = 3) =>
 
 const round2 = (n) => Math.round(n * 100) / 100
 
-// Average each outcome's price across all bookmakers for a stable consensus.
+// Average each outcome's price across all bookmakers for a stable consensus (the
+// consensus definition of Kaunitz, Zhong & Kreiner 2017). Also returns how many
+// bookmakers priced the market and their latest update time.
 function consensusH2H(event) {
   const tally = {} // name -> { sum, n }
+  let books = 0
+  let latest = null
   for (const bk of event.bookmakers || []) {
     const mkt = (bk.markets || []).find((m) => m.key === 'h2h')
     if (!mkt) continue
+    books += 1
+    const t = Date.parse(mkt.last_update || bk.last_update || '')
+    if (Number.isFinite(t) && (latest == null || t > latest)) latest = t
     for (const o of mkt.outcomes || []) {
       tally[o.name] ??= { sum: 0, n: 0 }
       tally[o.name].sum += o.price
@@ -67,31 +76,37 @@ function consensusH2H(event) {
   }
   const avg = {}
   for (const [name, { sum, n }] of Object.entries(tally)) if (n) avg[name] = sum / n
-  return avg
+  return { avg, books, latest }
 }
 
 const hhmm = (iso) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
 
 // Convert an odds-api event into the fetcher's extras shape:
-// { home, away, link, kickoff, tips:[...], probs:{home,draw,away} }
-export function eventToEntry(event) {
-  const avg = consensusH2H(event)
+// { home, away, link, kickoff, tips:[...], probs:{home,draw,away}, market }
+// `probs` are the margin-free market probabilities (power method), unrounded; `market`
+// records how they were made: { method, param, booksum, bookmakers, snapshotAt }.
+export function eventToEntry(event, { now = new Date() } = {}) {
+  const { avg, books, latest } = consensusH2H(event)
   const names = Object.keys(avg)
   if (names.length < 2) return null
   const home = event.home_team
   const away = event.away_team
   const drawName = names.find((n) => /draw/i.test(n))
 
-  // implied probabilities (overround removed)
-  const inv = Object.fromEntries(names.map((n) => [n, 1 / avg[n]]))
-  const total = Object.values(inv).reduce((a, b) => a + b, 0)
-  const prob = (n) => (inv[n] ? inv[n] / total : 0)
+  let dm
+  try {
+    dm = demargin(names.map((n) => avg[n]))
+  } catch {
+    return null // a price at or below 1.00 is not a usable book
+  }
+  const pOf = Object.fromEntries(names.map((n, i) => [n, dm.probs[i]]))
+  const prob = (n) => pOf[n] ?? 0
 
   const probs = {
-    home: round2(prob(home)),
-    draw: drawName ? round2(prob(drawName)) : 0,
-    away: round2(prob(away)),
+    home: prob(home),
+    draw: drawName ? prob(drawName) : 0,
+    away: prob(away),
   }
 
   const fav = names.filter((n) => n !== drawName).sort((a, b) => avg[a] - avg[b])[0]
@@ -106,7 +121,7 @@ export function eventToEntry(event) {
     odds: round2(avg[drawFav ? drawName : fav]),
     oddsKind: 'bookmaker',
     confidence: null,
-    bookmakers: (event.bookmakers || []).length,
+    bookmakers: books,
   }]
 
   return {
@@ -117,5 +132,12 @@ export function eventToEntry(event) {
     tips,
     probs,
     probsSource: 'market',
+    market: {
+      method: dm.method,
+      param: dm.param,
+      booksum: dm.booksum,
+      bookmakers: books,
+      snapshotAt: new Date(latest ?? now).toISOString(),
+    },
   }
 }
