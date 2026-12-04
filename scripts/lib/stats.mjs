@@ -13,7 +13,8 @@
 // (percent, 1 dp) and `settled` (= n) are kept for display and older clients.
 import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
-import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
+import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
+import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
 export function withAcc(o) {
@@ -100,6 +101,83 @@ export function accumulatorHistory(slates, { status } = {}) {
   return out.sort((x, y) => y.date.localeCompare(x.date) || x.size - y.size)
 }
 
+// ---------------------------------------------------------------------------
+// Proper scores of the frozen probability forecasts (match result).
+//
+// Each settled match with a usable final score contributes one score per forecaster
+// whose vector was frozen before the start (shared/forecasts.mjs). Log loss is primary;
+// RPS (ordered home, draw, away) and Brier are reported beside it. The model is compared
+// with the market only on matches both forecast (paired), as a skill score
+// 1 − S_model / S_market and a Diebold–Mariano test on per-match log loss.
+// Probabilities are floored at 1e-15 for log loss, so a confident miss scores ≈ 34.5
+// nats instead of Infinity (which JSON cannot carry).
+
+const P_FLOOR = 1e-15
+const RULES = { logLoss, rps, brier }
+
+function floored(v) {
+  if (v.every((p) => p >= P_FLOOR)) return v
+  const f = v.map((p) => Math.max(p, P_FLOOR))
+  const s = f.reduce((a, b) => a + b, 0)
+  return f.map((p) => p / s)
+}
+
+function scoreOne(v, o) {
+  return { logLoss: logLoss(floored(v), o), rps: rps(v, o), brier: brier(v, o) }
+}
+
+const meanOf = (rows) => {
+  const n = rows.length
+  const avg = (k) => (n ? rows.reduce((s, r) => s + r[k], 0) / n : null)
+  return { n, logLoss: avg('logLoss'), rps: avg('rps'), brier: avg('brier') }
+}
+
+/** Score the frozen forecasts of the given matches. See the block comment above. */
+export function forecastScores(matches) {
+  const per = Object.fromEntries(FORECASTERS.map((f) => [f, []]))
+  const pairs = []
+  const excluded = { inPlay: 0, unscorable: 0, unverifiedTiming: 0 }
+  for (const m of matches) {
+    const fc = m.forecasts
+    if (!m.result || !fc) continue
+    const sm = String(m.result.score ?? '').match(/^(\d+)-(\d+)$/)
+    const start = fc.market?.commenceAt
+    const row = {}
+    for (const name of FORECASTERS) {
+      const f = fc[name]
+      if (!f || !Array.isArray(f.probs)) continue
+      const o = sm ? outcomeIndex(+sm[1], +sm[2], f.probs.length === 3) : null
+      if (o == null) { excluded.unscorable++; continue }
+      const timing = isPreKickoff({ ...f, commenceAt: f.commenceAt ?? start })
+      if (timing === false) { excluded.inPlay++; continue }
+      if (timing === null) excluded.unverifiedTiming++
+      try {
+        row[name] = scoreOne(f.probs, o)
+      } catch {
+        excluded.unscorable++
+        continue
+      }
+      per[name].push(row[name])
+    }
+    if (row.market && row.model) pairs.push(row)
+  }
+  const out = Object.fromEntries(FORECASTERS.map((f) => [f, meanOf(per[f])]))
+  out.paired = null
+  if (pairs.length) {
+    const model = meanOf(pairs.map((r) => r.model))
+    const market = meanOf(pairs.map((r) => r.market))
+    out.paired = {
+      n: pairs.length,
+      model,
+      market,
+      skill: Object.fromEntries(Object.keys(RULES).map((k) => [k, skillScore(model[k], market[k])])),
+      dm: pairs.length >= 2 ? dieboldMariano(pairs.map((r) => r.model.logLoss), pairs.map((r) => r.market.logLoss)) : null,
+    }
+  }
+  out.excluded = excluded
+  return out
+}
+
 export const STATS_PERIODS = [7, 14, RETAIN_DAYS]
 
 /** Slates within the last `days` days, counted back from the newest slate date (inclusive). */
@@ -123,6 +201,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const seenMatches = new Set()
   let pending = 0
   let totalMatches = 0
+  const scored = []
 
   for (const slate of slates) {
     const day = { date: slate.slateDate, ...blank(), pending: 0 }
@@ -134,6 +213,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         seenMatches.add(mk)
         totalMatches++
         if (!m.result) { pending++; day.pending++; continue }
+        scored.push(m)
         const st = m.result.status
         if (!GRADES.has(st)) continue
         overall[st]++
@@ -180,5 +260,6 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     },
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
     accumulators: accumulatorStats(slates),
+    scores: forecastScores(scored),
   }
 }

@@ -1,14 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 4) · commit see `git log -1` · tests 468/468 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 5) · commit see `git log -1` · tests 479/479 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A2 slice 3b**: `stats.mjs` scores the frozen forecasts (log loss, RPS, Brier per
-  forecaster; model-vs-market skill and Diebold–Mariano on paired matches; in-play snapshots
-  excluded) and the Performance page shows them.
+- Next: **A3 Retire the seeded model**, because `modelPredict` still produces probabilities from a
+  seeded hash (rule 1 / rule 11); until a real model exists the model is `unavailable`.
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -20,7 +19,7 @@ task per iteration, tests first.
   - Shin's closed form (flagged "verify" in the research) checked two ways: it reproduces the
     research vector (z = 0.027923) and, on every two-way book tested, equals the additive closed
     form, which is the known two-outcome identity. It is the formula used by the `implied` R package.
-- [ ] A2 Proper scores and intervals: split into 3 slices
+- [x] A2 Proper scores and intervals ✅ (iterations 2–5)
   - [x] Slice 1 `shared/metrics.mjs`: ALG-SC-01..05, ALG-CI-01..06 ✅ (iteration 2). RPS, Brier
     (sum form), log loss, ignorance, `meanScore`, `skillScore`; Wilson, Jeffreys, Clopper–Pearson,
     exact one-sided binomial test, `betaShrink`, Benjamini–Hochberg, Diebold–Mariano with the HLN
@@ -38,7 +37,13 @@ task per iteration, tests first.
     model?: {probs, createdAt} }` at build time; odds records now carry `commenceAt`.
     `carryForward` (fetch run) keeps the earliest forecast, settled results, matches that dropped
     off fixture pages and published accumulators when the same date is fetched again.
-  - [ ] Slice 3b: `stats.mjs` emits log loss, RPS, Brier and skill vs market; Performance shows them
+  - [x] Slice 3b ✅ (iteration 5): `forecastScores` in `stats.mjs` → `/api/stats` `scores`:
+    per forecaster `{n, logLoss, rps, brier}`; `paired` (matches both forecast) with model and
+    market means, skill per rule and Diebold–Mariano on per-match log loss; `excluded`
+    (`inPlay`, `unscorable`, `unverifiedTiming`). Leakage guard: a forecast made at or after the
+    start is excluded. Log-loss probabilities floored at 1e-15 (JSON cannot carry Infinity).
+    Performance → "Probability scores" panel with a plain-language verdict that calls a
+    difference only when DM p < 0.05. Live API checked: empty until frozen forecasts settle.
 - [ ] A3 Retire the seeded model
 - [ ] A4 Score-matrix module
 - [ ] A5 Same-match joint probability and honest acca risk
@@ -81,6 +86,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 478/478 (+1 after), cov 98.71 %, build ok; e2e n/a; IDs: A2 complete (ALG-SC/ALG-CI ticked earlier)
 - 2026-12-05 verify ✅ 468/468, cov 98.73 %, build ok; e2e n/a; IDs: none ticked (A2 slice 3a; supports ING-08 "history kept across refreshes")
 - 2026-12-05 verify ✅ 454/454, cov 98.68 %, build ok; e2e n/a; IDs ticked: ALG-CI-07 (TRK-02 partly: intervals and n shown; the tracker's own hit rates get intervals with TRK work)
 - 2026-12-05 verify ✅ 449/449, cov 98.65 %, build ok; e2e n/a; IDs ticked: ALG-SC-01..05, ALG-CI-01..06

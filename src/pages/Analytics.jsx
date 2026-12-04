@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
 import { AccuracyBars, RollingLine } from '../components/charts.jsx'
+import { ProbabilityScores } from '../components/scores.jsx'
 import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE } from '../lib/analytics.js'
 import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
@@ -106,6 +107,11 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
               </Panel>
             )}
           </div>
+          {level === 'match' && (
+            <Panel title="Probability scores" meta="How good the probabilities were, not just the picks: proper scoring rules on the match result.">
+              <ProbabilityScores scores={stats.scores} />
+            </Panel>
+          )}
         </>
       )}
 

@@ -171,3 +171,84 @@ describe('stats periods', () => {
     expect(computeStats(slates).windowDays).toBe(31)
   })
 })
+
+describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
+  const T0 = '2026-12-01T06:00:00.000Z'
+  const KO = '2026-12-01T15:00:00.000Z'
+  const fm = (id, score, market, model, extra = {}) => match({
+    id,
+    result: { status: 'won', score, tip: { source: 'model', market: 'Match Result', pick: 'x' } },
+    forecasts: {
+      ...(market ? { market: { probs: market, createdAt: T0, snapshotAt: T0, commenceAt: KO, ...extra.market } } : {}),
+      ...(model ? { model: { probs: model, createdAt: extra.modelAt ?? T0 } } : {}),
+    },
+  })
+  const U = [1 / 3, 1 / 3, 1 / 3]
+  const build = () => slate('2026-12-01', [
+    { key: 'football', matches: [
+      fm('m1', '2-0', [0.5, 0.3, 0.2], [0.4, 0.3, 0.3]),
+      fm('m2', '1-1', [0.5, 0.3, 0.2], U),
+      // In-play: the snapshot was taken at kickoff. Excluded for both forecasters.
+      fm('m3', '0-1', [0.1, 0.1, 0.8], [0.3, 0.3, 0.4], { market: { snapshotAt: KO }, modelAt: '2026-12-01T16:00:00.000Z' }),
+      fm('m4', 'abandoned', [0.5, 0.3, 0.2], U), // no usable score
+      match({ id: 'm5', forecasts: { market: { probs: [0.5, 0.3, 0.2], createdAt: T0 } } }), // pending
+    ] },
+    { key: 'basketball', matches: [
+      // A tie cannot be scored against a two-way vector; a win can. No start time: kept, counted as unverified.
+      match({ id: 'b1', sport: 'basketball', result: { status: 'won', score: '100-100' }, forecasts: { market: { probs: [0.6, 0.4], createdAt: T0 } } }),
+      match({ id: 'b2', sport: 'basketball', result: { status: 'won', score: '90-101' }, forecasts: { market: { probs: [0.6, 0.4], createdAt: T0 } } }),
+    ] },
+  ])
+
+  it('averages log loss, RPS and Brier per forecaster over scorable matches', () => {
+    const { scores } = computeStats([build()], new Date(NOW))
+    // market: m1 (home), m2 (draw), b2 (away, two-way)
+    expect(scores.market.n).toBe(3)
+    expect(scores.market.logLoss).toBeCloseTo((-Math.log(0.5) - Math.log(0.3) - Math.log(0.4)) / 3, 12)
+    expect(scores.market.rps).toBeCloseTo((0.145 + 0.145 + 0.36) / 3, 12)
+    expect(scores.market.brier).toBeCloseTo((0.38 + 0.78 + 0.72) / 3, 12)
+    // model: m1, m2
+    expect(scores.model.n).toBe(2)
+    expect(scores.model.logLoss).toBeCloseTo((-Math.log(0.4) + Math.log(3)) / 2, 12)
+    expect(scores.model.rps).toBeCloseTo((0.225 + 1 / 9) / 2, 12)
+    expect(scores.model.brier).toBeCloseTo((0.54 + 2 / 3) / 2, 12)
+  })
+
+  it('compares the model with the market only on matches both forecast, with skill and Diebold–Mariano', () => {
+    const { scores } = computeStats([build()], new Date(NOW))
+    const p = scores.paired
+    expect(p.n).toBe(2)
+    expect(p.market.logLoss).toBeCloseTo((-Math.log(0.5) - Math.log(0.3)) / 2, 12)
+    expect(p.model.logLoss).toBeCloseTo((-Math.log(0.4) + Math.log(3)) / 2, 12)
+    expect(p.skill.logLoss).toBeCloseTo(1 - p.model.logLoss / p.market.logLoss, 12)
+    expect(p.skill.logLoss).toBeLessThan(0) // the model was worse here
+    expect(p.dm).toMatchObject({ n: 2, stat: expect.any(Number), p: expect.any(Number) })
+  })
+
+  it('reports what it left out and why', () => {
+    const { scores } = computeStats([build()], new Date(NOW))
+    expect(scores.excluded).toEqual({ inPlay: 2, unscorable: 3, unverifiedTiming: 1 })
+    // unscorable: m4 (both forecasters, no score) and b1 (tie in a two-way market);
+    // unverified: b2 was scored but its odds carry no start time
+  })
+
+  it('a stored vector that is not a distribution is counted as unscorable, never scored', () => {
+    const s = slate('2026-12-01', [{ key: 'football', matches: [fm('bad', '1-0', [0.9, 0.9, 0.9], null)] }])
+    const { scores } = computeStats([s], new Date(NOW))
+    expect(scores.market.n).toBe(0)
+    expect(scores.excluded.unscorable).toBe(1)
+  })
+
+  it('is empty, not zero, without settled forecasts', () => {
+    const { scores } = computeStats([slate()], new Date(NOW))
+    expect(scores.market).toEqual({ n: 0, logLoss: null, rps: null, brier: null })
+    expect(scores.paired).toBeNull()
+  })
+
+  it('a certain forecast that misses gets a large finite log loss, not Infinity', () => {
+    const s = slate('2026-12-01', [{ key: 'football', matches: [fm('z', '0-1', [1, 0, 0], null)] }])
+    const { scores } = computeStats([s], new Date(NOW))
+    expect(Number.isFinite(scores.market.logLoss)).toBe(true)
+    expect(scores.market.logLoss).toBeGreaterThan(30)
+  })
+})

@@ -273,7 +273,7 @@ with the working notes and runnable worked examples in `research_notes/`. The bu
 | Model probabilities (`modelPredict`) | Seeded pseudo-random strength, a fixed home bonus, a 7 % margin in `fairOdds` | Not based on data; it feeds `estimateProb`, accumulators and `autoBuild` |
 | Odds → probability (`eventToEntry`) | **Fixed (A1):** power-method de-margining (`shared/odds.mjs`; Shin, additive, odds-ratio and proportional also available), full precision, with the booksum, method, bookmaker count and snapshot time stored on the match as `market` | — |
 | Source consensus | One vote per provider | Sources that copy each other or the market are double-counted |
-| Accuracy (`stats.mjs`) | won ÷ (won + lost), with sample size | No intervals; no proper scoring rules; no comparison with the market |
+| Accuracy (`stats.mjs`) | **Fixed (A2):** every rate has `n` and a 95 % Wilson interval; frozen forecasts are scored with log loss, RPS and Brier, and the model is compared with the market (skill score, Diebold–Mariano) | — |
 | Accumulators (`slipSummary`) | Product of leg probabilities | Same-match legs treated as independent; compounded margin not shown |
 | Risk tiers | Minimum leg chance of 65 / 55 / 45 % | Not calibrated, and says nothing about the combined chance |
 
@@ -389,6 +389,11 @@ missing per-tip grades are backfilled from their stored score.
 
 - Accuracy = won ÷ (won + lost). Void grades (markets a scoreline can't settle, pushes on whole
   lines) and pending matches are excluded and reported separately.
+- `/api/stats` `scores`: proper scores of the frozen match-result forecasts, per forecaster
+  (`market`, `model`: `n`, mean log loss, RPS, Brier), the model against the market on the same
+  matches (`paired`: skill = 1 − model ÷ market per rule, Diebold–Mariano test on log loss), and
+  what was left out (`excluded`: forecasts made after the start, matches without a usable score,
+  scored forecasts whose start time is unknown). Shown on Performance as *Probability scores*.
 - Every rate in `/api/stats` carries `n` (won + lost), `rate` (unrounded), `ci` (95 % Wilson
   interval, as proportions) and `small` (n < 20); `accuracy` is the rounded percentage. A 30-of-50
   record has the interval [0.46, 0.72]: consistent with a coin flip.

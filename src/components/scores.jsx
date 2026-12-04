@@ -1,0 +1,79 @@
+// Proper scores of the frozen probability forecasts (stats.scores, from scripts/lib/stats.mjs).
+// Lower is better for every score. The model is judged against the market only on the
+// matches both forecast, and a difference is called evidence only when Diebold–Mariano
+// says so.
+import { EmptyState } from './ui.jsx'
+import { SMALL_SAMPLE } from '../lib/analytics.js'
+
+const f3 = (x) => (Number.isFinite(x) ? x.toFixed(3) : '—')
+const signedPct = (x) => (Number.isFinite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%` : '—')
+const fp = (p) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
+
+const LABELS = {
+  market: { name: 'Market', note: 'De-margined bookmaker consensus' },
+  model: { name: 'BetPredict Model', note: 'Placeholder model (to be replaced)' },
+}
+
+/** Plain-language reading of the model-versus-market comparison. */
+export function verdict(paired) {
+  if (!paired) return 'No match has both a market and a model forecast yet, so the model cannot be compared with the market.'
+  const { n, dm, skill } = paired
+  const base = `On the ${n} match${n === 1 ? '' : 'es'} both forecast, the model's log loss skill against the market is ${signedPct(skill.logLoss)}`
+  if (!dm) return `${base}. Too few matches to test whether that is more than chance.`
+  if (dm.p < 0.05) {
+    return `${base} (Diebold–Mariano p = ${fp(dm.p)}): the model is ${dm.stat < 0 ? 'better' : 'worse'} than the market on this evidence.`
+  }
+  return `${base} (Diebold–Mariano p = ${fp(dm.p)}): no evidence of a real difference; the gap is consistent with chance.`
+}
+
+export function ProbabilityScores({ scores }) {
+  const rows = scores ? ['market', 'model'].filter((k) => scores[k]?.n) : []
+  if (!rows.length) {
+    return (
+      <EmptyState title="No scored forecasts yet">
+        Each match&apos;s market and model probabilities are frozen before kick-off and scored once the match settles.
+        Nothing frozen has settled in this window yet.
+      </EmptyState>
+    )
+  }
+  const ex = scores.excluded || {}
+  return (
+    <>
+      <div className="table-scroll">
+        <table className="table">
+          <caption className="sr-only">Average proper scores of each forecaster (lower is better)</caption>
+          <thead>
+            <tr>
+              <th scope="col">Forecaster</th>
+              <th scope="col" className="ta-r">Matches</th>
+              <th scope="col" className="ta-r">Log loss</th>
+              <th scope="col" className="ta-r">RPS</th>
+              <th scope="col" className="ta-r">Brier</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((k) => {
+              const s = scores[k]
+              return (
+                <tr key={k}>
+                  <th scope="row">{LABELS[k].name} <small className="muted">{LABELS[k].note}</small></th>
+                  <td className="ta-r num">{s.n}{s.n < SMALL_SAMPLE && <small className="muted"> · small</small>}</td>
+                  <td className="ta-r num">{f3(s.logLoss)}</td>
+                  <td className="ta-r num">{f3(s.rps)}</td>
+                  <td className="ta-r num">{f3(s.brier)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="dash-line">{verdict(scores.paired)}</p>
+      <p className="dash-note">
+        Lower is better. Log loss is the main score; RPS respects the order home, draw, away; Brier is the squared error.
+        Skill = 1 − model ÷ market: above 0 means the model beat the market. A single match proves nothing; only averages over many do.
+        {(ex.inPlay > 0 || ex.unscorable > 0) && ` Left out: ${ex.inPlay || 0} forecast${ex.inPlay === 1 ? '' : 's'} made after the start, ${ex.unscorable || 0} without a usable result.`}
+        {ex.unverifiedTiming > 0 && ` ${ex.unverifiedTiming} scored forecast${ex.unverifiedTiming === 1 ? ' has' : 's have'} no recorded start time to check against.`}
+      </p>
+    </>
+  )
+}
