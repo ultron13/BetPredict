@@ -381,6 +381,11 @@ Provenance rules (slate schema v2):
   the vote, not inside it.
 - Slates written before v2 are normalised on read: placeholder odds/confidence are dropped and
   reversed correct-score orientation is repaired.
+- Slates stored before the seeded model was retired (A3) are normalised on read, by the server
+  and the app: its tips (model tips without `modelVersion`) are kept but marked `retired` with
+  their numbers removed, and never used as a headline, consensus vote, selection or new grade;
+  its match probabilities are hidden (`unavailable`); the slate is flagged `legacyModel` and its
+  accumulators `legacy`, so their chance, fair odds, per-leg chances and AI summary are withheld.
 
 ## Results tracking & history (Redis)
 

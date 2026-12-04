@@ -39,7 +39,7 @@ export function historyCsv(rows) {
     ['Size', (a) => a.size],
     ['Status', (a) => a.status],
     ['Fair odds', (a) => a.fairOdds],
-    ['Estimated chance', (a) => round2(a.combinedProb * 100)],
+    ['Estimated chance', (a) => (a.combinedProb == null ? '' : round2(a.combinedProb * 100))],
     ['Won', (a) => a.won], ['Lost', (a) => a.lost], ['Void', (a) => a.void], ['Pending', (a) => a.pending],
     ['Legs', (a) => a.legs.map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick} (${l.result})`).join(' | ')],
   ])

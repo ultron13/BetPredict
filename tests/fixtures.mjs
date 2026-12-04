@@ -1,6 +1,12 @@
 // Shared test builders. Small, explicit data so every expectation is traceable.
 
-export const tip = (source, market, pick, extra = {}) => ({ source, market, pick, odds: null, oddsKind: null, confidence: null, ...extra })
+// Model tips stand in for a fitted model (`modelVersion: 'test'`); pass
+// `{ modelVersion: undefined }` for a tip of the retired seeded placeholder.
+export const tip = (source, market, pick, extra = {}) => ({
+  source, market, pick, odds: null, oddsKind: null, confidence: null,
+  ...(source === 'model' ? { modelVersion: 'test' } : {}),
+  ...extra,
+})
 
 export function match(overrides = {}) {
   return {
@@ -13,10 +19,13 @@ export function match(overrides = {}) {
     link: 'https://www.bettingexpert.com/football/arsenal-vs-chelsea',
     probs: { home: 0.5, draw: 0.25, away: 0.25 },
     probsSource: 'model',
+    // Stands in for a fitted model (A4/A7). Tips without `modelVersion` are the retired
+    // seeded placeholder (see shared/predictions.mjs); tests of that use their own data.
+    modelVersion: 'test',
     hasExpert: false,
     tips: [
-      tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair', confidence: 4 }),
-      tip('model', 'Total Goals', 'Over 2.5', { odds: 1.8, oddsKind: 'model-fair', confidence: 3 }),
+      tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair', confidence: 4, modelVersion: 'test' }),
+      tip('model', 'Total Goals', 'Over 2.5', { odds: 1.8, oddsKind: 'model-fair', confidence: 3, modelVersion: 'test' }),
     ],
     ...overrides,
   }

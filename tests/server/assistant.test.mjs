@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
+import { normalizeSlate } from '../../shared/predictions.mjs'
 import { chat, OpenRouterError, OPENROUTER_URL, DEFAULT_MODEL } from '../../scripts/lib/openrouter.mjs'
 import {
   describeMatch, describeAccumulators, words, mentionedMatches, buildContext, validateConversation,
@@ -275,7 +276,7 @@ describe('assistant API routes', () => {
     const res = await request(app).post('/api/assistant').send({ messages: [user('hi')], focusId: 'ars-che' })
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ reply: 'ok', model: 'm', matchIds: [], truncated: false, slateDate: '2026-12-04' })
-    expect(a.reply).toHaveBeenCalledWith(expect.objectContaining({ slate: day, focusId: 'ars-che', messages: [user('hi')] }))
+    expect(a.reply).toHaveBeenCalledWith(expect.objectContaining({ slate: normalizeSlate(day), focusId: 'ars-che', messages: [user('hi')] }))
     const missing = await request(app).post('/api/assistant').send({ messages: [user('hi')], date: '2026-01-01', focusId: 'x'.repeat(201) })
     expect(missing.body.slateDate).toBeNull()
     expect(a.reply).toHaveBeenLastCalledWith(expect.objectContaining({ slate: null, focusId: undefined }))

@@ -17,15 +17,18 @@ describe('lookup', () => {
 
 describe('settleMatch', () => {
   it('grades the headline and every tip of a pending match', () => {
-    const m = match({ tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('sm', 'Total Goals', 'Over 2.5'), tip('model', 'Match Result', 'Chelsea to win', { confidence: 3 })] })
+    const m = match({ tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('sm', 'Total Goals', 'Over 2.5'), tip('model', 'Match Result', 'Chelsea to win', { confidence: 3, modelVersion: undefined })] })
     expect(settleMatch(m, { hg: 2, ag: 0 }, NOW)).toBe(true)
     expect(m.result).toEqual({
       status: 'won',
       score: '2-0',
       tip: { source: 'sm', market: 'Match Result', pick: 'Arsenal to win' },
-      tipResults: ['won', 'lost', 'lost'],
+      tipResults: ['won', 'lost', null], // the retired placeholder model tip is not graded
       settledAt: NOW,
     })
+    const fitted = match({ tips: [tip('model', 'Match Result', 'Chelsea to win', { modelVersion: 'dc-1' })] })
+    settleMatch(fitted, { hg: 2, ag: 0 }, NOW)
+    expect(fitted.result.tipResults).toEqual(['lost']) // a fitted model is graded
   })
   it('does nothing without a score or tips', () => {
     expect(settleMatch(match(), null)).toBe(false)

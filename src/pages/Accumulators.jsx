@@ -21,7 +21,7 @@ export const chanceText = (p) => {
 /** Plain-text list of the selections, for pasting into a betting slip or a note. */
 export function selectionsText(acca) {
   return [
-    `BetPredict ${acca.size}-selection accumulator — estimated chance ${oneIn(acca.combinedProb)}`,
+    acca.legacy ? `BetPredict ${acca.size}-selection accumulator` : `BetPredict ${acca.size}-selection accumulator — estimated chance ${oneIn(acca.combinedProb)}`,
     ...acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
   ].join('\n')
 }
@@ -89,17 +89,25 @@ export function AccumulatorCard({ acca, slate, go }) {
         </div>
       </header>
 
+      {acca.legacy && (
+        <p className="acca-legacy" role="note">
+          Built with the retired placeholder model, whose probabilities were not real predictions. Its estimated chance, fair odds,
+          per-leg chances and AI summary are not shown; the selections and their results are kept as a record.
+        </p>
+      )}
       <dl className="acca-figures">
-        <div><dt>Estimated chance</dt><dd className="num">{chanceText(acca.combinedProb)}</dd></div>
-        <div><dt>Fair odds</dt><dd className="num">{acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 })}</dd></div>
+        <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? 'Not available' : chanceText(acca.combinedProb)}</dd></div>
+        <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 })}</dd></div>
         <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
-        <div><dt>Expert and model agree</dt><dd className="num">{acca.agreeLegs} of {acca.size}</dd></div>
+        <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
       </dl>
       <MarketMix markets={acca.markets} />
 
       <section className="acca-ai" aria-label="AI summary">
         <p className="acca-ai-label"><Sparkles {...ICON} size={14} /> AI summary{acca.ai?.model ? ` · ${acca.ai.model}` : ''}</p>
-        {acca.ai?.summary ? <p>{acca.ai.summary}</p> : <p className="muted">No AI summary was generated for this accumulator.</p>}
+        {acca.legacy
+          ? <p className="muted">Not shown: it was written from the retired placeholder model&apos;s numbers.</p>
+          : acca.ai?.summary ? <p>{acca.ai.summary}</p> : <p className="muted">No AI summary was generated for this accumulator.</p>}
       </section>
 
       <div className="acca-actions">
@@ -137,10 +145,14 @@ export function AccumulatorCard({ acca, slate, go }) {
                   <td className="num">{l.kickoff || 'TBC'}</td>
                   <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
                   <td>
-                    <span className="acca-backers">{l.backers.map((b) => <SourceBadge key={b} id={b} />)}</span>
-                    <span className="acca-tier">{TIER_LABEL[l.tier]}</span>
+                    {(() => {
+                      // A retired placeholder model's backing is not evidence; show the experts only.
+                      const backers = acca.legacy ? l.backers.filter((b) => b !== 'model') : l.backers
+                      const tier = acca.legacy ? (backers.length ? 'Expert only' : 'Retired model only') : TIER_LABEL[l.tier]
+                      return <><span className="acca-backers">{backers.map((b) => <SourceBadge key={b} id={b} />)}</span><span className="acca-tier">{tier}</span></>
+                    })()}
                   </td>
-                  <td className="ta-r num">{Math.round(l.prob * 100)}% <span className="muted">{l.probFrom}</span></td>
+                  <td className="ta-r num">{acca.legacy ? <span className="muted">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{l.probFrom}</span></>}</td>
                   <td><ResultBadge status={grade.legResults[i]} /></td>
                 </tr>
               )

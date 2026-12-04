@@ -46,6 +46,7 @@ export function pickOutcome(tip, home, away) {
  * between model tips (the only tips whose confidence is calculated).
  */
 export function pickHeadline(tips = []) {
+  tips = tips.filter((t) => !t.retired)
   if (!tips.length) return undefined
   return tips
     .map((t, i) => ({ t, i }))
@@ -158,15 +159,43 @@ export function probsSourceOf(match) {
   return 'model'
 }
 
-export function normalizeMatch(match) {
-  const tips = repairScoreOrientation((match.tips || []).map(normalizeTip), match.home, match.away)
-  const league = match.league && match.league !== 'Live fixture' ? match.league : null
-  return { ...match, league, tips, probsSource: probsSourceOf(match) }
+// ---------------------------------------------------------------------------
+// Retired placeholder model (backlog A3)
+// ---------------------------------------------------------------------------
+// Until A3 the "BetPredict Model" drew its probabilities, prices and confidence from a
+// hash of the fixture and date. Slates stored before then still hold those numbers. A
+// model tip without `modelVersion` (which a fitted model will carry) is such a tip: it
+// is kept, so per-tip grades stay aligned by index, but marked `retired`, stripped of
+// its numbers, and never used as a headline, consensus vote, selection or new grade.
+// Seeded match probabilities are hidden the same way.
+
+export const isRetiredModelTip = (t) => t.source === 'model' && !t.modelVersion
+
+function retireTip(t) {
+  return isRetiredModelTip(t) ? { ...t, retired: true, prob: null, odds: null, oddsKind: null, confidence: null } : t
 }
 
+export function normalizeMatch(match) {
+  const tips = repairScoreOrientation((match.tips || []).map(normalizeTip).map(retireTip), match.home, match.away)
+  const league = match.league && match.league !== 'Live fixture' ? match.league : null
+  const src = probsSourceOf(match)
+  if (src === 'model' && !match.modelVersion) return { ...match, league, tips, probs: null, probsSource: 'unavailable' }
+  return { ...match, league, tips, probsSource: src }
+}
+
+/**
+ * Normalise a slate on read. `legacyModel` is true when the slate holds tips of the
+ * retired placeholder; its built accumulators are flagged `legacy` (their chances and
+ * fair odds came from the seeded numbers).
+ */
 export function normalizeSlate(slate) {
   if (!slate) return slate
-  return { ...slate, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
+  const legacyModel = (slate.sports || []).some((s) => (s.matches || []).some((m) => (m.tips || []).some(isRetiredModelTip)))
+  const out = { ...slate, legacyModel, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
+  if (legacyModel && Array.isArray(slate.accumulators)) {
+    out.accumulators = slate.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +212,7 @@ export function buildConsensus(match) {
   const votes = new Map()
   const conflicted = new Set()
   for (const t of match.tips || []) {
+    if (t.retired) continue
     const o = pickOutcome(t, match.home, match.away)
     if (!o) continue
     if (!votes.has(t.source)) votes.set(t.source, { source: t.source, outcome: o, tip: t })

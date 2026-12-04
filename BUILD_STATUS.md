@@ -1,14 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 6) · commit see `git log -1` · tests 479/479 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 7) · commit see `git log -1` · tests 488/488 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A3 slice 2**: slates already in Redis (31 days) still carry seeded model probabilities,
-  model tips with `model-fair` prices and accumulators built from them; on read they must be shown
-  as legacy / unavailable, never as predictions (rule 11).
+- Next: **A4 Score-matrix module** (`shared/models/score-matrix.mjs`, `implied-goals.mjs`):
+  one Dixon–Coles matrix prices every football market (ALG-DC-*, ALG-IG-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -45,7 +44,7 @@ task per iteration, tests first.
     start is excluded. Log-loss probabilities floored at 1e-15 (JSON cannot carry Infinity).
     Performance → "Probability scores" panel with a plain-language verdict that calls a
     difference only when DM p < 0.05. Live API checked: empty until frozen forecasts settle.
-- [ ] A3 Retire the seeded model
+- [x] A3 Retire the seeded model ✅ (iterations 6–7)
   - [x] Slice 1 ✅ (iteration 6): ALG-INT-01..03. `modelPredict` returns
     `{probs: null, tips: [], status: 'unavailable', reason}`; `hashSeed` and the 7 %-margin
     `fairOdds` are deleted (DoD grep clean). Matches without a market get `probs: null`,
@@ -55,7 +54,16 @@ task per iteration, tests first.
     quoted moneylines now use power de-margining on the exact (unrounded) decimal prices.
     Consequence, by design: without bookmaker odds there are no probabilities, so accumulators
     and the auto-builder have fewer qualifying legs until A4/A7 provide a real model.
-  - [ ] Slice 2: legacy stored slates (seeded numbers) normalised on read
+  - [x] Slice 2 ✅ (iteration 7): `normalizeMatch` marks a model tip without `modelVersion` as
+    `retired` (kept for index-aligned grades, numbers stripped) and hides seeded match
+    probabilities (`probsSource: 'unavailable'`); retired tips are never a headline, consensus
+    vote, selection or new grade (`gradeTips` → null). `normalizeSlate` sets `legacyModel` and
+    flags built accumulators `legacy`. The server normalises every slate it reads (API, stats,
+    assistant, tools). Accumulators page / Overview / history withhold a legacy accumulator's
+    chance, fair odds, per-leg chances, AI summary and model backing, and keep the selections and
+    results. Live check: today's stored slate → 264 matches unavailable, 2 market; 662 model tips
+    retired with no numbers; 8 accumulators legacy; page checked in the browser.
+    Tests: the shared fixture's model now stands in for a fitted model (`modelVersion: 'test'`).
 - [ ] A4 Score-matrix module
 - [ ] A5 Same-match joint probability and honest acca risk
 ### P0 Foundation
@@ -99,6 +107,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 488/488, cov 98.75 %, build ok; e2e n/a; A3 complete
 - 2026-12-05 verify ✅ 479/479, cov 98.74 %, build ok; e2e n/a; IDs ticked: ALG-INT-01..03
 - 2026-12-05 verify ✅ 478/478 (+1 after), cov 98.71 %, build ok; e2e n/a; IDs: A2 complete (ALG-SC/ALG-CI ticked earlier)
 - 2026-12-05 verify ✅ 468/468, cov 98.73 %, build ok; e2e n/a; IDs: none ticked (A2 slice 3a; supports ING-08 "history kept across refreshes")

@@ -895,5 +895,6 @@ kbd {
 .sort-btn:hover svg, .sort-btn.is-on svg { opacity: 1; }
 .sort-btn.is-on { color: var(--ink); }
 .sort-btn:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 2px; }
+.acca-legacy { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--pending); background: var(--tip-bg); font-size: 13px; color: var(--ink-2); }
 .acca-tracked { display: inline-flex; align-items: center; gap: 6px; color: var(--won); font-weight: 600; font-size: 13px; }
 .cashout-form select { padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; }

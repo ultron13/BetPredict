@@ -65,6 +65,21 @@ describe('API', () => {
     expect((await request(app).get('/api/slate?date=a&date=b')).status).toBe(400)
   })
 
+  it('serves stored slates normalised: seeded placeholder numbers never leave the server', async () => {
+    const legacy = match({
+      id: 'old', probs: { home: 0.6, draw: 0.2, away: 0.2 }, probsSource: 'model', modelVersion: undefined,
+      tips: [{ source: 'model', market: 'Match Result', pick: 'Arsenal to win', odds: 1.7, oddsKind: 'model-fair', confidence: 4, prob: 0.6 }],
+    })
+    const stored = { '2026-12-03': slate('2026-12-03', [{ key: 'football', name: 'Football', count: 1, matches: [legacy] }], { accumulators: [{ size: 6, status: 'built', combinedProb: 0.02, legs: [] }] }) }
+    const app = createApp({ store: fakeStore(stored) })
+    const body = (await request(app).get('/api/slate')).body
+    const m = body.sports[0].matches[0]
+    expect(m).toMatchObject({ probs: null, probsSource: 'unavailable' })
+    expect(m.tips[0]).toMatchObject({ retired: true, odds: null, prob: null, confidence: null })
+    expect(body).toMatchObject({ legacyModel: true, accumulators: [{ legacy: true }] })
+    expect(stored['2026-12-03'].sports[0].matches[0].probs).toEqual({ home: 0.6, draw: 0.2, away: 0.2 }) // the store copy is untouched
+  })
+
   it('404s when no slates exist', async () => {
     const app = createApp({ store: fakeStore({}) })
     expect((await request(app).get('/api/slate')).body).toEqual({ error: 'no_slates' })

@@ -121,10 +121,11 @@ export function FeaturedAccaPanel({ slate, go }) {
             <strong>{acca.size} selections</strong>
             <ResultBadge status={grade.status} />
           </div>
+          {acca.legacy && <p className="dash-note">Built with the retired placeholder model: its chance and fair odds are not shown.</p>}
           <dl className="mini-figures">
-            <div><dt>Estimated chance</dt><dd className="num">{oneIn(acca.combinedProb)}</dd></div>
-            <div><dt>Fair odds</dt><dd className="num">{fmtOdds(acca.fairOdds)}</dd></div>
-            <div><dt>Expert + model agree</dt><dd className="num">{acca.agreeLegs} of {acca.size}</dd></div>
+            <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? '—' : oneIn(acca.combinedProb)}</dd></div>
+            <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : fmtOdds(acca.fairOdds)}</dd></div>
+            <div><dt>Expert + model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
             <div><dt>Legs won</dt><dd className="num">{grade.won} of {acca.size} <small className="muted">{grade.lost} lost · {grade.pending} pending</small></dd></div>
           </dl>
           {slip && (
@@ -141,7 +142,7 @@ export function FeaturedAccaPanel({ slate, go }) {
         <span>
           {winner === undefined && <span className="muted">Checking for recent winners…</span>}
           {winner === null && <span className="muted">No BetPredict accumulator has won in the last 31 days yet.</span>}
-          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)} at fair odds {fmtOdds(winner.fairOdds)}{' '}
+          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)}{winner.legacy ? '' : ` at fair odds ${fmtOdds(winner.fairOdds)}`}{' '}
             <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>See history</button></>}
         </span>
       </p>

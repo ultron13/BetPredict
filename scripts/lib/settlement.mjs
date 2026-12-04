@@ -13,9 +13,12 @@ export function lookup(results, home, away) {
   return null
 }
 
-/** Grade every tip of a match (aligned with match.tips by index). */
+/**
+ * Grade every tip of a match (aligned with match.tips by index). A retired placeholder
+ * model tip gets null: it is not graded as a prediction (see shared/predictions.mjs).
+ */
 export function gradeTips(match, hg, ag) {
-  return normalizeMatch(match).tips.map((t) => settleTip(t, hg, ag, match.home, match.away))
+  return normalizeMatch(match).tips.map((t) => (t.retired ? null : settleTip(t, hg, ag, match.home, match.away)))
 }
 
 /**

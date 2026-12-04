@@ -54,6 +54,23 @@ describe('Accumulators page', () => {
     expect(screen.getByText(/BeGambleAware/)).toBeInTheDocument()
   })
 
+  it('withholds the seeded numbers of an accumulator built with the retired placeholder model', () => {
+    const s = testSlate()
+    s.accumulators = s.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
+    renderPage(s)
+    const card = screen.getByRole('article', { name: '6-selection accumulator' })
+    expect(within(card).getByRole('note')).toHaveTextContent(/retired placeholder model/)
+    expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
+    expect(within(card).queryByText(chanceText(s.accumulators[0].combinedProb))).toBeNull()
+    expect(within(card).queryByText('Six legs with one expert agreement.')).toBeNull()
+    expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull() // no per-leg chances
+    const rows = within(card).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(6) // the selections stay as a record
+    expect(within(rows[0]).getByText('Expert only')).toBeInTheDocument() // the retired model is not a backer
+    expect(within(rows[1]).getByText('Retired model only')).toBeInTheDocument()
+    expect(selectionsText(s.accumulators[0])).not.toMatch(/estimated chance/)
+  })
+
   it('explains a size the slate could not fill', () => {
     renderPage(testSlate(), { size: 13 })
     expect(screen.getByText('Not enough selections for 13 legs')).toBeInTheDocument()

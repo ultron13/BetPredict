@@ -4,6 +4,7 @@ import {
   buildConsensus, sourceKind, isResultMarket, normName,
 } from '../../shared/predictions.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
+import { selectionOptions } from '../../shared/slip.mjs'
 
 describe('sourceKind / helpers', () => {
   it('classifies sources and never treats the market as an expert', () => {
@@ -225,5 +226,57 @@ describe('buildConsensus', () => {
     const c = buildConsensus(match({ tips: [tip('oddsapi', 'Moneyline', 'Chelsea to win'), T('model', 'Arsenal to win')] }))
     expect(c.modelDisagrees).toBe(true)
     expect(buildConsensus({ home: 'a', away: 'b' }).status).toBe('none')
+  })
+})
+
+describe('retired placeholder model in stored slates (A3 slice 2)', () => {
+  const legacy = () => match({
+    probs: { home: 0.5, draw: 0.25, away: 0.25 }, probsSource: 'model', modelVersion: undefined,
+    tips: [
+      tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair', confidence: 4, prob: 0.53, modelVersion: undefined }),
+      tip('sm', 'Total Goals', 'Over 2.5'),
+    ],
+  })
+
+  it('strips the seeded numbers from legacy model tips and marks them retired', () => {
+    const m = normalizeMatch(legacy())
+    expect(m.tips[0]).toMatchObject({ source: 'model', pick: 'Arsenal to win', retired: true, prob: null, odds: null, oddsKind: null, confidence: null })
+    expect(m.tips[1].retired).toBeUndefined()
+    expect(m.tips).toHaveLength(2) // kept, so per-tip grades stay aligned by index
+  })
+  it('hides seeded model probabilities; market probabilities are untouched', () => {
+    expect(normalizeMatch(legacy())).toMatchObject({ probs: null, probsSource: 'unavailable' })
+    const mk = normalizeMatch({ ...legacy(), probsSource: 'market' })
+    expect(mk).toMatchObject({ probs: { home: 0.5, draw: 0.25, away: 0.25 }, probsSource: 'market' })
+  })
+  it('a fitted model (tips and match carry modelVersion) is not retired', () => {
+    const fitted = { ...legacy(), modelVersion: 'dc-1' }
+    fitted.tips = [{ ...fitted.tips[0], modelVersion: 'dc-1' }]
+    const m = normalizeMatch(fitted)
+    expect(m.tips[0].retired).toBeUndefined()
+    expect(m.tips[0]).toMatchObject({ confidence: 4, odds: 1.9 })
+    expect(m.probsSource).toBe('model')
+  })
+  it('is idempotent', () => {
+    const once = normalizeMatch(legacy())
+    expect(normalizeMatch(once)).toEqual(once)
+  })
+  it('retired tips are never the headline, a consensus vote or a slip selection', () => {
+    const m = normalizeMatch(legacy())
+    expect(pickHeadline(m.tips)).toMatchObject({ source: 'sm' })
+    expect(pickHeadline([m.tips[0]])).toBeUndefined()
+    expect(buildConsensus(m).model).toBeNull()
+    expect(selectionOptions(m, 'football', '2026-12-04').some((o) => o.backers.includes('model'))).toBe(false)
+  })
+  it('flags a slate built with the retired model and its accumulators', () => {
+    const s = slate('2026-12-04', [{ key: 'football', matches: [legacy()] }], {
+      accumulators: [{ size: 6, status: 'built', combinedProb: 0.01, legs: [] }, { size: 8, status: 'insufficient' }],
+    })
+    const n = normalizeSlate(s)
+    expect(n.legacyModel).toBe(true)
+    expect(n.accumulators[0]).toMatchObject({ legacy: true, combinedProb: 0.01 })
+    expect(n.accumulators[1].legacy).toBeUndefined()
+    expect(normalizeSlate(slate()).legacyModel).toBe(false) // the shared fixture stands in for a fitted model
+    expect(normalizeSlate(slate('2026-12-05', [{ key: 'football', matches: [match({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] })] }])).legacyModel).toBe(false)
   })
 })

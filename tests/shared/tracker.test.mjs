@@ -69,6 +69,12 @@ describe('accumulatorHistory', () => {
     expect(accumulatorHistory([won, lost, open], { status: 'won' }).map((a) => a.date)).toEqual(['2026-12-02'])
     expect(accumulatorHistory([slate()])).toEqual([])
   })
+  it('withholds the chance and fair odds of accumulators built with the retired placeholder model', () => {
+    const old = day('2026-12-01', 'won')
+    old.accumulators = old.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
+    const [row] = accumulatorHistory([old])
+    expect(row).toMatchObject({ legacy: true, combinedProb: null, fairOdds: null, status: 'won', won: 6 })
+  })
 })
 
 describe('profitSeries', () => {

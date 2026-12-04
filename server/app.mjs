@@ -25,6 +25,7 @@ import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlate, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, AssistantError } from './assistant.mjs'
+import { normalizeSlate } from '../shared/predictions.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -79,8 +80,10 @@ export function createApp({
   const loadRetained = () =>
     cached('retained', async () => {
       const dates = await store.listDates()
-      const slates = store.getSlates ? await store.getSlates(dates) : (await Promise.all(dates.map((d) => store.getSlate(d)))).filter(Boolean)
-      return { dates, slates }
+      const raw = store.getSlates ? await store.getSlates(dates) : (await Promise.all(dates.map((d) => store.getSlate(d)))).filter(Boolean)
+      // Normalised on read: the assistant, its tools and the stats never see the retired
+      // placeholder model's seeded numbers (shared/predictions.mjs).
+      return { dates, slates: raw.map(normalizeSlate) }
     })
   const resolveDate = async (req, res) => {
     const { date, error } = parseDateParam(req.query.date)
@@ -120,7 +123,7 @@ export function createApp({
   app.get('/api/slate', route(async (req, res) => {
     const date = await resolveDate(req, res)
     if (!date) return
-    const slate = await cached(`slate:${date}`, () => store.getSlate(date))
+    const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     res.set('Cache-Control', 'public, max-age=30').json(slate)
   }))
@@ -128,7 +131,7 @@ export function createApp({
   app.get('/api/sports', route(async (req, res) => {
     const date = await resolveDate(req, res)
     if (!date) return
-    const slate = await cached(`slate:${date}`, () => store.getSlate(date))
+    const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     res.set('Cache-Control', 'public, max-age=30')
       .json(slate.sports.map((s) => ({ key: s.key, name: s.name, icon: s.icon, count: s.count })))

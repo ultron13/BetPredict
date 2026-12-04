@@ -92,7 +92,9 @@ export function accumulatorHistory(slates, { status } = {}) {
       if (status && g.status !== status) continue
       out.push({
         date: slate.slateDate, size: a.size, status: g.status,
-        combinedProb: a.combinedProb, fairOdds: a.fairOdds,
+        // Accumulators built from the retired placeholder model: their chance and fair
+        // odds came from seeded numbers, so they are withheld (shared/predictions.mjs).
+        ...(a.legacy ? { legacy: true, combinedProb: null, fairOdds: null } : { combinedProb: a.combinedProb, fairOdds: a.fairOdds }),
         won: g.won, lost: g.lost, void: g.void, pending: g.pending,
         legs: a.legs.map((l, i) => ({ sport: l.sport, home: l.home, away: l.away, market: l.market, pick: l.pick, prob: l.prob, result: g.legResults[i] })),
       })

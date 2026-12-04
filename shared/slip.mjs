@@ -93,7 +93,7 @@ function doubleChanceOptions(match) {
 export function selectionOptions(match, sport, date) {
   const byPick = new Map()
   for (const t of match.tips || []) {
-    if (!isGradable(t, match.home, match.away)) continue
+    if (t.retired || !isGradable(t, match.home, match.away)) continue
     // One option per pick however a source capitalises it ("over 2.5" = "Over 2.5").
     const k = `${t.market}|${String(t.pick).trim().toLowerCase()}`
     const e = byPick.get(k) || { market: t.market, pick: String(t.pick).trim(), backers: [] }
