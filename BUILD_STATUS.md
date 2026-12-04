@@ -1,13 +1,14 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 3) · commit see `git log -1` · tests 454/454 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 4) · commit see `git log -1` · tests 468/468 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A2 slice 3**: settlement stores each prediction's probability vector, `createdAt` and
-  odds snapshot; `stats.mjs` emits log loss, RPS, Brier and skill vs market (proper scores).
+- Next: **A2 slice 3b**: `stats.mjs` scores the frozen forecasts (log loss, RPS, Brier per
+  forecaster; model-vs-market skill and Diebold–Mariano on paired matches; in-play snapshots
+  excluded) and the Performance page shows them.
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -31,8 +32,13 @@ task per iteration, tests first.
     the interval in the hit-rate tiles (Performance, Overview, Results), the rolling table, and a
     footnote saying a range that includes 50 % cannot tell skill from a coin flip. Older snapshots
     without `ci` get Wilson computed in the browser (`ciPct`). Live API checked after restart.
-  - [ ] Slice 3 settlement stores each prediction's probability vector, `createdAt` and odds
-    snapshot; `stats.mjs` emits log loss, RPS, Brier and skill vs market
+  - [x] Slice 3a: frozen forecasts ✅ (iteration 4). `shared/forecasts.mjs` (`forecastVector`,
+    `outcomeIndex`, `makeForecasts`, `mergeForecasts`, `isPreKickoff`). Each match gets
+    `forecasts: { market?: {probs, createdAt, method, booksum, bookmakers, snapshotAt, commenceAt},
+    model?: {probs, createdAt} }` at build time; odds records now carry `commenceAt`.
+    `carryForward` (fetch run) keeps the earliest forecast, settled results, matches that dropped
+    off fixture pages and published accumulators when the same date is fetched again.
+  - [ ] Slice 3b: `stats.mjs` emits log loss, RPS, Brier and skill vs market; Performance shows them
 - [ ] A3 Retire the seeded model
 - [ ] A4 Score-matrix module
 - [ ] A5 Same-match joint probability and honest acca risk
@@ -56,6 +62,13 @@ task per iteration, tests first.
 - [ ] B17 E2E · [ ] B18 Docs
 
 ## Bugs / blockers
+- (fixed, iteration 4) A second fetch on the same day replaced the stored slate wholesale:
+  settled results were lost until the next settle, matches no longer listed (finished games)
+  vanished from history, BetPredict accumulators were rebuilt after legs had kicked off, and any
+  frozen forecast would have been replaced by in-play prices (look-ahead leakage) → `carryForward`.
+- (fixed, iteration 4) The fetch `run()` test could read the live local Redis once `run` loaded
+  the stored slate (TEST.md §2: tests never touch Redis) → `load` is injected and stubbed; read only,
+  nothing was written.
 - (fixed, iteration 1) `tips[].bookmakers` counted bookmakers that priced no h2h market
   (3 instead of 2 in the test fixture) → now counts only books that priced the market.
 - (fixed, iteration 1) `npm run lint` failed on `research_notes/` worked-example scripts →
@@ -68,6 +81,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 468/468, cov 98.73 %, build ok; e2e n/a; IDs: none ticked (A2 slice 3a; supports ING-08 "history kept across refreshes")
 - 2026-12-05 verify ✅ 454/454, cov 98.68 %, build ok; e2e n/a; IDs ticked: ALG-CI-07 (TRK-02 partly: intervals and n shown; the tracker's own hit rates get intervals with TRK work)
 - 2026-12-05 verify ✅ 449/449, cov 98.65 %, build ok; e2e n/a; IDs ticked: ALG-SC-01..05, ALG-CI-01..06
 - 2026-12-05 verify ✅ 424/424, cov 98.93 %, build ok; e2e n/a; IDs ticked: ALG-DM-01..08

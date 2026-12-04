@@ -2,6 +2,7 @@
 // Redis and served to the frontend. No I/O here, so it is fully unit-testable.
 import { normName as norm } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict } from './providers.mjs'
+import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
 
 export const SCHEMA_VERSION = 2
 
@@ -86,7 +87,7 @@ export function addOddsEntry(target, entry) {
 }
 
 /** Build one sport's matches from its fixtures and scraped extras. */
-export function buildSportMatches(sport, fixtures, sportExtras, dateISO) {
+export function buildSportMatches(sport, fixtures, sportExtras, dateISO, createdAt = new Date().toISOString()) {
   const matchedKeys = new Set()
   const liveExtra = (home, away) => {
     if (!sportExtras) return null
@@ -117,6 +118,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO) {
       probs: mp || model.probs,
       probsSource: mp ? 'market' : 'model',
       ...(mp && hit.ex.market ? { market: hit.ex.market } : {}),
+      forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? hit.ex.market : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
       tips: [...expertTips, ...model.tips],
     }
@@ -136,6 +138,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO) {
         probs: ex.probs || model.probs,
         probsSource: ex.probs ? 'market' : 'model',
         ...(ex.probs && ex.market ? { market: ex.market } : {}),
+        forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: ex.probs, market: ex.market, modelProbs: model.probs }),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
         tips: [...ex.tips, ...model.tips],
       })
@@ -155,7 +158,7 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
   for (const sport of SPORTS) {
     const fixtures = fixturesBySport[sport.key]
     if (!Array.isArray(fixtures) || !fixtures.length) continue
-    const matches = buildSportMatches(sport, fixtures, extras[sport.key], dateISO)
+    const matches = buildSportMatches(sport, fixtures, extras[sport.key], dateISO, startedAt ?? now.toISOString())
     sportsOut.push({ key: sport.key, name: sport.name, icon: sport.icon, count: matches.length, matches })
   }
   const totalMatches = sportsOut.reduce((s, x) => s + x.matches.length, 0)
@@ -177,4 +180,45 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
     },
     sports: sportsOut,
   }
+}
+
+/**
+ * Fold the slate already stored for this date into a refetch of it, so a second run on
+ * the same day never rewrites history:
+ *  - a frozen forecast is kept (the earliest wins; see shared/forecasts.mjs),
+ *  - a settled result is kept,
+ *  - a match the refetch no longer lists (finished games drop off fixture pages) is kept,
+ *  - BetPredict accumulators already published for the date are kept, not rebuilt.
+ * Mutates and returns `next`. `prev` may be null (first run of the day).
+ */
+export function carryForward(prev, next) {
+  if (!prev?.sports?.length) return next
+  const nextSports = new Map(next.sports.map((s) => [s.key, s]))
+  for (const ps of prev.sports) {
+    let ns = nextSports.get(ps.key)
+    if (!ns) {
+      ns = { key: ps.key, name: ps.name, icon: ps.icon, count: 0, matches: [] }
+      next.sports.push(ns)
+      nextSports.set(ps.key, ns)
+    }
+    const byId = new Map(ns.matches.map((m) => [m.id, m]))
+    for (const pm of ps.matches || []) {
+      const nm = byId.get(pm.id)
+      if (!nm) { ns.matches.push(pm); continue }
+      const f = mergeForecasts(pm.forecasts, nm.forecasts)
+      if (f && Object.keys(f).length) nm.forecasts = f
+      if (pm.result && !nm.result) nm.result = pm.result
+    }
+    ns.count = ns.matches.length
+  }
+  next.totals = {
+    sports: next.sports.length,
+    matches: next.sports.reduce((s, x) => s + x.matches.length, 0),
+    tips: next.sports.reduce((s, x) => s + x.matches.reduce((a, m) => a + (m.tips?.length || 0), 0), 0),
+  }
+  if (prev.accumulators?.some((a) => a.status === 'built')) {
+    next.accumulators = prev.accumulators
+    if (prev.accumulatorsMeta) next.accumulatorsMeta = prev.accumulatorsMeta
+  }
+  return next
 }

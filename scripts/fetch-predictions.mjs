@@ -20,14 +20,14 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { saveSlate, close as closeStore } from './lib/store.mjs'
+import { saveSlate, getSlate, close as closeStore } from './lib/store.mjs'
 import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors } from './lib/odds-api.mjs'
 import { getHtml } from './lib/http.mjs'
 import {
   BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport,
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
-import { buildSlate, mergeFootballExtras, addOddsEntry, CURATED_DATE } from './lib/slate.mjs'
+import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators } from '../shared/accumulators.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
@@ -85,7 +85,7 @@ export async function addOddsApi(extras) {
 }
 
 export async function run({
-  dateISO = todayISO(), out = OUT, save = saveSlate,
+  dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
 } = {}) {
   const startedAt = new Date().toISOString()
@@ -128,11 +128,25 @@ export async function run({
     },
   })
 
+  // A second run on the same day keeps what the first stored: frozen forecasts, results,
+  // matches that dropped off fixture pages and the published accumulators.
+  let prev = null
+  try {
+    prev = await load(dateISO)
+  } catch (e) {
+    console.warn(`[fetch] could not read the stored slate (${e.message}); building fresh`)
+  }
+  carryForward(prev, payload)
+
   // BetPredict's own accumulators: deterministic selection from the slate, then an
-  // AI-written summary of each (the AI never picks legs).
-  payload.accumulators = buildAccumulators(payload)
-  const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log })
-  payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport }
+  // AI-written summary of each (the AI never picks legs). Built once per date.
+  if (payload.accumulators) {
+    console.log('[fetch] keeping the accumulators already published for this date')
+  } else {
+    payload.accumulators = buildAccumulators(payload)
+    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log })
+    payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport }
+  }
   const built = payload.accumulators.filter((a) => a.status === 'built').map((a) => a.size)
   console.log(`[fetch] accumulators built: ${built.join(', ') || 'none'}`)
 

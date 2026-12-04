@@ -115,7 +115,7 @@ describe('eventToEntry uses the power method (ALG-DM-08)', () => {
     expect(e.probs.home).not.toBe(Math.round(e.probs.home * 100) / 100)
     expect(e.market).toEqual({
       method: 'power', param: expect.any(Number), booksum: expect.any(Number),
-      bookmakers: 2, snapshotAt: '2026-12-05T10:00:00.000Z',
+      bookmakers: 2, snapshotAt: '2026-12-05T10:00:00.000Z', commenceAt: '2026-12-05T15:00:00.000Z',
     })
     expect(e.market.booksum).toBeCloseTo(1.05556, 5)
   })

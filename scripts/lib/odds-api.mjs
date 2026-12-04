@@ -138,6 +138,7 @@ export function eventToEntry(event, { now = new Date() } = {}) {
       booksum: dm.booksum,
       bookmakers: books,
       snapshotAt: new Date(latest ?? now).toISOString(),
+      ...(Number.isFinite(Date.parse(event.commence_time ?? '')) ? { commenceAt: new Date(event.commence_time).toISOString() } : {}),
     },
   }
 }

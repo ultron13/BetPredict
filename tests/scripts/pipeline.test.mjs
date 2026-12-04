@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  buildSlate, buildSportMatches, mergeFootballExtras, addOddsEntry, orientTips, CURATED_DATE, SOURCES, SCHEMA_VERSION,
+  buildSlate, buildSportMatches, mergeFootballExtras, addOddsEntry, orientTips, carryForward, CURATED_DATE, SOURCES, SCHEMA_VERSION,
 } from '../../scripts/lib/slate.mjs'
 import { tipsFromProvider, SPORTS } from '../../scripts/lib/providers.mjs'
 import * as odds from '../../scripts/lib/odds-api.mjs'
@@ -94,6 +94,53 @@ describe('slate assembly', () => {
   })
 })
 
+describe('carryForward: a refetch never rewrites the day', () => {
+  const m = (id, extra = {}) => ({ id, home: id, away: 'x', tips: [tip('model', 'Match Result', 'x to win')], ...extra })
+  const prevSlate = () => ({
+    sports: [
+      { key: 'football', name: 'Football', icon: 'f', matches: [
+        m('a', { forecasts: { market: { probs: [0.5, 0.3, 0.2], createdAt: '06:00' } }, result: { status: 'won', score: '2-0' } }),
+        m('gone', { result: { status: 'lost', score: '0-1' } }),
+      ] },
+      { key: 'tennis', name: 'Tennis', icon: 't', matches: [m('t1')] },
+    ],
+    accumulators: [{ size: 6, status: 'built', legs: [] }],
+    accumulatorsMeta: { builtAt: '06:01' },
+  })
+  const nextSlate = () => ({
+    sports: [{ key: 'football', name: 'Football', icon: 'f', matches: [
+      m('a', { forecasts: { market: { probs: [0.9, 0.05, 0.05], createdAt: '16:00' }, model: { probs: [0.4, 0.3, 0.3], createdAt: '16:00' } } }),
+      m('new'),
+    ] }],
+    totals: {},
+  })
+
+  it('keeps the earliest forecast, the result, dropped matches and dropped sports', () => {
+    const out = carryForward(prevSlate(), nextSlate())
+    const fb = out.sports.find((s) => s.key === 'football')
+    const a = fb.matches.find((x) => x.id === 'a')
+    expect(a.forecasts.market).toEqual({ probs: [0.5, 0.3, 0.2], createdAt: '06:00' }) // not the 16:00 in-play price
+    expect(a.forecasts.model.createdAt).toBe('16:00') // newly available forecaster is added
+    expect(a.result).toEqual({ status: 'won', score: '2-0' })
+    expect(fb.matches.map((x) => x.id)).toEqual(['a', 'new', 'gone'])
+    expect(out.sports.find((s) => s.key === 'tennis').matches.map((x) => x.id)).toEqual(['t1'])
+    expect(out.totals).toEqual({ sports: 2, matches: 4, tips: 4 })
+    expect(fb.count).toBe(3)
+  })
+  it('keeps the accumulators already published for the date', () => {
+    const out = carryForward(prevSlate(), nextSlate())
+    expect(out.accumulators).toEqual([{ size: 6, status: 'built', legs: [] }])
+    expect(out.accumulatorsMeta).toEqual({ builtAt: '06:01' })
+    const none = prevSlate(); none.accumulators = [{ size: 6, status: 'insufficient' }]
+    expect(carryForward(none, nextSlate()).accumulators).toBeUndefined() // nothing published: rebuild
+  })
+  it('is a no-op on the first run of the day', () => {
+    const n = nextSlate()
+    expect(carryForward(null, n)).toBe(n)
+    expect(carryForward({ sports: [] }, n).totals).toEqual({})
+  })
+})
+
 describe('odds-api client', () => {
   const event = (bk) => ({ home_team: 'Celtics', away_team: 'Knicks', commence_time: '2026-12-04T19:30:00Z', bookmakers: bk })
   const book = (prices) => ({ markets: [{ key: 'h2h', outcomes: Object.entries(prices).map(([name, price]) => ({ name, price })) }] })
@@ -103,12 +150,14 @@ describe('odds-api client', () => {
     expect(e.tips[0]).toMatchObject({ source: 'oddsapi', market: 'Moneyline', pick: 'Celtics to win', odds: 1.6, oddsKind: 'bookmaker', confidence: null, bookmakers: 2 }) // the third book priced no h2h market
     expect(e.probsSource).toBe('market')
     expect(e.probs.home + e.probs.away).toBeCloseTo(1, 1)
+    expect(e.market.commenceAt).toBe('2026-12-04T19:30:00.000Z') // lets scoring reject in-play snapshots
     expect(e.kickoff).toMatch(/^\d{2}:\d{2}$/)
   })
   it('handles three-way markets and favourite draws', () => {
     const e = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 4, B: 4, Draw: 2 })] })
     expect(e.tips[0]).toMatchObject({ market: 'Match Result', pick: 'Draw', odds: 2 })
     expect(e.kickoff).toBe('TBD')
+    expect(e.market.commenceAt).toBeUndefined()
     expect(odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 2 })] })).toBeNull()
     expect(odds.eventToEntry({ home_team: 'A', away_team: 'B' })).toBeNull()
   })
@@ -211,7 +260,9 @@ describe('fetch-predictions run (mocked providers)', () => {
     ])
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
     const save = vi.fn()
-    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save, aiKey: '' })
+    const noPrev = vi.fn(async () => null) // never the real Redis
+    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save, load: noPrev, aiKey: '' })
+    expect(noPrev).toHaveBeenCalledWith('2026-12-04')
     // Two fixtures cannot fill even a 6-selection accumulator; without a key no AI runs.
     expect(p.accumulators.map((a) => [a.size, a.status])[0]).toEqual([6, 'insufficient'])
     expect(p.accumulatorsMeta.ai).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })
@@ -220,6 +271,9 @@ describe('fetch-predictions run (mocked providers)', () => {
     expect(p.sports.map((s) => s.key)).toEqual(['football', 'basketball'])
     const ars = p.sports[0].matches[0]
     expect(ars.tips[0]).toMatchObject({ source: 'sm', pick: 'Arsenal to win', odds: null })
+    // The model's vector is frozen with the run's start time (no market without odds).
+    expect(ars.forecasts).toEqual({ model: { probs: expect.any(Array), createdAt: p.ingest.startedAt } })
+    expect(ars.forecasts.model.probs).toHaveLength(3)
     expect(p.ingest.providers).toMatchObject({
       bettingexpert: { status: 'ok', count: 2 },
       sm: { status: 'ok', count: 1 },
@@ -230,8 +284,16 @@ describe('fetch-predictions run (mocked providers)', () => {
 
     // Redis down: the slate is still written; the failure is logged, not fatal.
     const summarise = vi.fn(async () => ({ status: 'ok', count: 0, model: 'm' }))
-    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')), aiKey: 'k', aiModel: 'm', summarise })).resolves.toBeTruthy()
+    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')), load: () => Promise.reject(new Error('down')), aiKey: 'k', aiModel: 'm', summarise })).resolves.toBeTruthy()
     expect(summarise).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ apiKey: 'k', model: 'm' }))
+
+    // A later run the same day keeps the published accumulators and does not ask the AI again.
+    summarise.mockClear()
+    const published = { ...structuredClone(p), accumulators: [{ size: 6, status: 'built', legs: [] }], accumulatorsMeta: { builtAt: 'morning' } }
+    const later = await run({ dateISO: '2026-12-04', out: join(dir, 'p3.json'), save, load: async () => published, aiKey: 'k', aiModel: 'm', summarise })
+    expect(summarise).not.toHaveBeenCalled()
+    expect(later.accumulatorsMeta).toEqual({ builtAt: 'morning' })
+    expect(later.sports[0].matches[0].forecasts.model.createdAt).toBe(p.ingest.startedAt) // the first run's forecast
 
     // All bettingexpert sports failing → error; some failing → partial.
     stubNetwork([['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['a-vs-b', '1:00', 'A', 'B']])]])

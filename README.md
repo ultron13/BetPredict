@@ -323,7 +323,11 @@ scripts/fetch-predictions.mjs  ──▶  Redis (slate:DATE, 31-day TTL)  ──
    React app ◀── live API (Redis) ◀── or static JSON snapshots when the API is unreachable
 ```
 
-Redis is the **source of truth** (durable store + settlement ledger). The daily job
+Redis is the **source of truth** (durable store + settlement ledger). Re-running the fetch on the
+same day never rewrites history (`carryForward`): each match's frozen probability forecasts
+(`forecasts.market` / `forecasts.model`, with `createdAt` and the odds snapshot, used for proper
+scoring), settled results, matches that dropped off fixture pages and the day's published
+accumulators are kept. The daily job
 materialises static JSON snapshots as a fallback, so the frontend works without a live server.
 
 Code layout:
