@@ -1,0 +1,370 @@
+# BetPredict: Test Plan
+
+The test contract for the build loop (`PROMPT.md`). Every backlog item is "done" only when
+its test IDs below pass. Tick an ID (`[x]`) in the same commit that makes it pass.
+**★ = critical** (must pass for the Definition of Done).
+
+Baseline 2026-12-04: 16 files, 296 tests, all passing; coverage gate 85 % on every metric.
+
+---
+
+## 1. How to run
+
+| Command | What it does | When |
+|---|---|---|
+| `npm test` | Vitest: `node` project (`tests/{shared,scripts,server}`) and `ui` project (`tests/ui`, jsdom) | Start of every iteration (baseline) |
+| `npx vitest run tests/server/slip-tools.test.mjs` | One file | While developing |
+| `npx vitest run -t "removes by position"` | Tests whose name matches | While developing |
+| `npm run coverage` | Tests plus v8 coverage; **fails below 85 %** statements, branches, functions or lines | Before commit |
+| `npm run verify` | lint, coverage and build (what CI runs) | **Gate for every commit** |
+| `npm run e2e` | Playwright journeys (§5); added in B17 | UI-affecting work after B17 |
+| `npm audit --omit=dev --audit-level=high` | Dependency check (also in CI) | When deps change |
+
+The coverage scope is `src/`, `shared/`, `server/` and `scripts/`. Only process bootstraps are
+excluded (`src/main.jsx`, `server/index.mjs`). Do not add exclusions to pass the gate.
+
+## 2. Conventions (follow them; do not invent new harnesses)
+
+- **No real network, ever.** Stub `fetch` with `stubNetwork(routes)` from
+  `tests/scripts/net.mjs` (routes by URL prefix or RegExp; unmatched routes return 404). Check
+  `fn.mock.calls` to prove rate limits and retries.
+- **Redis is mocked.** Unit tests use an in-memory double. New store code (`db.mjs`) ships its
+  own double, and the same contract tests run against it (`DB-*`).
+- **The LLM is scripted.** Inject `chatImpl` (see `tests/server/assistant.test.mjs`,
+  `tests/server/slip-tools.test.mjs`) and return a queue of OpenRouter-shaped responses (tool
+  calls, then text). Assert on what the **server** did, not on the model's prose.
+- **Fixtures:** shared slate builders live in `tests/fixtures.mjs`. Extend them; do not paste
+  large JSON into tests. Scraper tests use saved HTML snippets under `tests/fixtures/html/`
+  (trimmed real markup, no copyrighted article bodies beyond what the parser needs).
+- **Time is fixed** with `vi.useFakeTimers()` and `vi.setSystemTime()` for anything involving
+  "today", "weekend", kickoff or TTLs.
+- **API tests** use `supertest` against `createApp({...deps})`. Never start a real port.
+- **UI tests** use Testing Library queries by role or label (not by class), and `userEvent`
+  for interaction.
+- **TDD:** write the failing test, see it fail for the expected reason, then implement.
+- Each `it()` name states the behaviour ("rejects another user's accumulator with 404").
+
+## 3. Test matrix
+
+### 3.1 Already covered (keep green; regressions are P0)
+
+| ID | Area | File |
+|---|---|---|
+| [x] EX-PIPE ★ | Fetch pipeline, slate assembly, provider reports | `tests/scripts/pipeline.test.mjs` |
+| [x] EX-PROV ★ | Provider parsers (bettingexpert, SportsMole, Sportskeeda), Odds API | `tests/scripts/providers.test.mjs` |
+| [x] EX-SETTLE ★ | Settlement, per-tip grading, voids, stats, sample sizes | `tests/scripts/settlement-stats.test.mjs` |
+| [x] EX-STORE | Redis store, TTL, index, pruning | `tests/scripts/store.test.mjs` |
+| [x] EX-PRED ★ | Consensus, headline, provenance normalisation | `tests/shared/predictions.test.mjs` |
+| [x] EX-ACCA ★ | BetPredict accumulators: leg rules, market cap, grading | `tests/shared/accumulators.test.mjs` |
+| [x] EX-SLIP ★ | Slip odds and returns, rounding, warnings, grading, `autoBuild`, sanitising | `tests/shared/slip.test.mjs` |
+| [x] EX-API ★ | `/api/*` routes, date validation, 404 and 500 JSON | `tests/server/app.test.mjs` |
+| [x] EX-AI ★ | Assistant context, conversation validation, OpenRouter client, routes | `tests/server/assistant.test.mjs` |
+| [x] EX-TOOLS ★ | Tool schemas, `runTool` for all 9 tools, tool loop and round cap | `tests/server/slip-tools.test.mjs` |
+| [x] EX-UI | App shell, pages, components, builder, assistant panel | `tests/ui/*.test.{js,jsx}` |
+
+### 3.2 Accumulator maths ★ (exact numbers; extend `tests/shared/slip.test.mjs`. CALC-04..06 are already covered by EX-SLIP; CALC-01..03 need these exact-value assertions added)
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] CALC-01 ★ | Legs 1.50, 2.00, 1.80 | combined odds 5.40 |
+| [ ] CALC-02 ★ | Combined 5.40 with stake 500 | return 2700.00 |
+| [ ] CALC-03 ★ | Rounding uses the unrounded product (e.g. 1.33 × 1.33 × 1.33, stake 10) | 23.53, not computed from a rounded product |
+| [x] CALC-04 ★ | The user's price overrides the source price | uses `userOdds` |
+| [x] CALC-05 ★ | A leg without a price, or stake ≤ 0, > 1,000,000 or NaN | no return; a warning |
+| [x] CALC-06 ★ | Two legs from the same match | a correlation warning |
+| [ ] CALC-07 ★ | Every UI surface (builder, chat card, compare view) shows the same figures for the same slip | same `slipSummary` output rendered |
+| [ ] CALC-08 | Copy or `slipText` with currency R | `R2,700.00`-style text with the independence disclaimer |
+
+### 3.3 Persistence: B1 (`tests/scripts/db.test.mjs`)
+
+Run the same contract suite against the in-memory double and the Redis adapter (with a mocked client).
+
+| ID | Case |
+|---|---|
+| [ ] DB-01 ★ | Create, read, update and delete a user; email unique (case-insensitive) |
+| [ ] DB-02 ★ | Sessions: create with a TTL, look up, revoke; an expired session returns null |
+| [ ] DB-03 ★ | Saved accumulators are owner-scoped: list returns only the owner's; get by id across owners returns null |
+| [ ] DB-04 | Conversations: append messages in order; cap on stored messages; the slip is kept as state |
+| [ ] DB-05 | Jobs: create, update status, list the latest N, keep failures |
+| [ ] DB-06 | Settings: get with defaults, set, validate types |
+| [ ] DB-07 ★ | `migrate.mjs` is idempotent: running it twice leaves the same state; `schema:version` goes up |
+| [ ] DB-08 | Corrupt JSON in a key is logged and skipped, without crashing a list |
+
+### 3.4 Auth and security: B2 (`tests/server/auth.test.mjs`, `tests/server/security.test.mjs`)
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] AUTH-01 ★ | Register with a valid email and a password of 10 or more characters | 201; session cookie `HttpOnly`, `SameSite=Lax` |
+| [ ] AUTH-02 ★ | Duplicate email, weak password or a malformed body | 400 or 409 with a field error; no user created |
+| [ ] AUTH-03 ★ | Log in with a wrong password, or with an unknown email | 401; same message and similar timing for both |
+| [ ] AUTH-04 ★ | `GET /api/auth/me` with and without a session | user (no hash) / 401 |
+| [ ] AUTH-05 ★ | Log out | session revoked; the old cookie gets 401 |
+| [ ] AUTH-06 | Password stored as scrypt with a salt | never plain; `verify` works |
+| [ ] AUTH-07 | Login rate limit | 429 after N attempts per IP and email |
+| [ ] AUTH-08 | `create-admin` script | creates or promotes; sign-up can never set `role` |
+| [ ] SEC-01 ★ | Authorisation matrix: anonymous, user and admin × every protected route | 401 / 403 / 2xx exactly as specified |
+| [ ] SEC-02 ★ | State-changing request without `X-Requested-With: BetPredict` | 403 |
+| [ ] SEC-03 ★ | `dist/` and API responses contain no secrets (`OPENROUTER_API_KEY`, `THE_ODDS_API_KEY`) | grep and response scan are clean |
+| [ ] SEC-04 | Logs contain no password, cookie, token or API key (capture the logger) | redacted |
+| [ ] SEC-05 | Bodies over the limit, or with prototype-pollution keys (`__proto__`) | 413 / ignored |
+| [ ] SEC-06 | Saved-accumulator names and chat text with `<script>` | rendered as text, never as HTML |
+
+### 3.5 Saved accumulators and compare: B4, B5 (`tests/server/accumulators-api.test.mjs`, `tests/ui/builder.test.jsx`)
+
+| ID | Case |
+|---|---|
+| [ ] ACC-01 ★ | POST saves the sanitised slip; the server recomputes odds (client-sent totals are ignored) |
+| [ ] ACC-02 ★ | GET list or by id is owner-only; another user's id returns 404 (not 403, so ids do not leak) |
+| [ ] ACC-03 ★ | PUT edits legs, stake and name; DELETE removes it; duplicate creates a copy with a new id |
+| [ ] ACC-04 | Category is derived correctly (≤ 3 low-leg, 4–6 medium, ≥ 7 high-variance; `daily` = all legs on one date; `weekend` = all kickoffs Saturday–Sunday in the user's time zone) |
+| [ ] ACC-05 ★ | A saved accumulator is graded from settled slates (won, lost, void, pending) |
+| [ ] ACC-06 | Logged out, the builder saves to `localStorage`; after login, an import offer moves items to the server once (no duplicates) |
+| [ ] ACC-07 ★ | No UI or API text contains "guaranteed", "risk-free", "safe bet", "banker" or "sure win" (scan the rendered pages and the assistant system prompt) |
+| [ ] ACC-CMP-01 | Compare 2–3 accumulators: legs, odds, chance and shared matches flagged |
+| [ ] ACC-CMP-02 | Compare shows a correlation warning when accumulators share a match |
+
+### 3.6 Assistant tools: B6 (extend `tests/server/slip-tools.test.mjs`)
+
+| ID | Case |
+|---|---|
+| [ ] AI-TOOL-01 ★ | `get_fixtures` returns only fixtures on the slate for the date or sport; an empty date gives an explicit empty result with the reason |
+| [ ] AI-TOOL-02 ★ | `get_match_predictions` returns every tip with its provider, the consensus counts, the % and `note: "agreement, not probability"` |
+| [ ] AI-TOOL-03 ★ | `get_match_statistics` returns only data that exists; form, H2H and injuries are `unavailable` with a reason (never invented) |
+| [ ] AI-TOOL-04 ★ | `calculate_accumulator` equals `slipSummary` for the same legs and stake (CALC-01/02 figures) |
+| [ ] AI-TOOL-05 ★ | `save_accumulator` while logged out gives a "sign in required" result; logged in, it persists and returns the id |
+| [ ] AI-TOOL-06 | `list_saved_accumulators` and `load_saved_accumulator` are owner-scoped; loading replaces the slip and reports it as changed |
+| [ ] AI-TOOL-07 ★ | **Anti-hallucination:** the model sends a `selection_id`, team or match not on the slate. The tool returns an error and the slip is unchanged |
+| [ ] AI-TOOL-08 ★ | Unknown tool name, invalid JSON arguments or out-of-range numbers return a structured error; the loop continues |
+| [ ] AI-TOOL-09 | Every tool schema is strict (`additionalProperties: false`) and listed in `TOOL_DEFS` |
+| [ ] AI-TOOL-10 | Each tool call increments the per-tool usage counter (used by ADM-07) |
+
+### 3.7 Conversation, streaming and chat UI: B7–B9
+
+| ID | Case | File |
+|---|---|---|
+| [ ] AI-CONV-01 ★ | Logged-in chat persists the user and assistant messages and the slip state; reload restores them | `tests/server/conversations.test.mjs` |
+| [ ] AI-CONV-02 | Conversations are owner-scoped; list, rename and delete work | same |
+| [ ] AI-CONV-03 | Context sent to the model is capped (last N messages plus a slip summary) | same |
+| [ ] AI-STREAM-01 ★ | `?stream=1` sends SSE `status` events per tool, then `delta` text, then `done` with the slip and actions | `tests/server/assistant.test.mjs` |
+| [ ] AI-STREAM-02 | An upstream failure mid-stream sends an `error` event; the client shows a retry and the slip is unchanged | same and `tests/ui/assistant.test.jsx` |
+| [ ] AI-STREAM-03 | A client without stream support falls back to JSON mode | `tests/ui/assistant.test.jsx` |
+| [ ] UI-AI-01 | Suggested prompts appear on an empty chat; clicking one sends it | `tests/ui/assistant.test.jsx` |
+| [ ] UI-AI-02 | A typing indicator shows while waiting, with a live status line during tool use | same |
+| [ ] UI-AI-03 ★ | The accumulator card shows legs, combined odds, return (if a stake is set), the independence warning and 18+; Open builder, Copy, Save and Undo all work | same |
+| [ ] UI-AI-04 | A fixture card links to the match row on `/predictions` | same |
+| [ ] UI-AI-05 | Error, offline and "assistant not configured" states are clear and have no dead buttons | same |
+
+### 3.8 Golden conversation ★: see §4 (`tests/server/golden-conversation.test.mjs`)
+
+`AI-E2E-01` … `AI-E2E-10`.
+
+### 3.9 Ingestion, sources and admin: B10–B13
+
+| ID | Case | File |
+|---|---|---|
+| [ ] ING-01 ★ | The registry lists every provider with id, kind, sports, URL, robots and terms note, and required env var | `tests/scripts/registry.test.mjs` |
+| [ ] ING-02 ★ | A disabled source is not fetched (no `fetch` call to its host) and shows `Disabled` | `tests/scripts/pipeline.test.mjs` |
+| [ ] ING-03 ★ | A job record is written per run with per-source status, counts, duration and error | same |
+| [ ] ING-04 ★ | Retries: a 5xx is retried with backoff up to N times; a 4xx is not retried; the final failure is recorded | `tests/scripts/providers.test.mjs` |
+| [ ] ING-05 ★ | Parser drift: HTML with the expected structure removed gives 0 items, status `degraded` and no crash; other sources still ingest | same |
+| [ ] ING-06 ★ | Dedup: the same fixture from two sources (team-name variants, kickoff ±15 min) gives one match with both providers' tips | `tests/shared/predictions.test.mjs` |
+| [ ] ING-07 | Duplicate tips (same provider, market and pick) are stored once | same |
+| [ ] ING-08 | Every stored prediction carries `source`, `sourceUrl` and `retrievedAt`; history is kept across refreshes | `tests/scripts/pipeline.test.mjs` |
+| [ ] ING-09 | A source needing a missing env var reports `Not configured` and is skipped without error | same |
+| [ ] ING-10 | Normalisation: sport, league, team names, kickoff in ISO UTC and market names are mapped to the canonical vocabulary | `tests/scripts/providers.test.mjs` |
+| [ ] ADM-01 ★ | `/admin` and `/api/admin/*` return 403 for a user and 401 for anonymous | `tests/server/admin.test.mjs` |
+| [ ] ADM-02 ★ | Toggling a source persists and takes effect on the next run | same |
+| [ ] ADM-03 | Job list and failure detail match the job records | same |
+| [ ] ADM-04 ★ | Manual refresh queues one run; a second request while it runs returns 409; it is rate limited | same |
+| [ ] ADM-05 | Data-quality panel: counts of unmatched results, unpriced matches and slate age | same |
+| [ ] ADM-06 | Users: list, change role and disable; a disabled user's sessions are revoked | same |
+| [ ] ADM-07 | AI settings (model, rate, round cap) are validated, persisted and used by the assistant; tool-usage counters are shown | same |
+| [ ] ADM-08 | The admin UI renders each panel with its empty state; every control calls its endpoint | `tests/ui/admin.test.jsx` |
+| [ ] STAT-01 | Stats adapter with a stubbed provider: form, H2H and standings parsed and cached with a TTL | `tests/scripts/stats-provider.test.mjs` |
+| [ ] STAT-02 ★ | Without a key, every stats field is `unavailable` and the UI shows "Not available" (no numbers) | same and UI |
+| [ ] MKT-01 | Draw No Bet is derived from the probability strip, labelled `estimate`, and graded (draw = void) | `tests/shared/slip.test.mjs` |
+| [ ] MKT-02 | Correct score is shown only when published, flagged "high uncertainty", and never auto-built | same |
+| [ ] MKT-03 | Asian handicap is offered only with a published line; graded with half and quarter lines | same |
+
+### 3.10 Dashboard, tracking and UI: B14–B16
+
+| ID | Case |
+|---|---|
+| [ ] UI-DASH-01 ★ | Every dashboard widget renders from the slate or stats fixture; with an empty slate each shows an empty state (no placeholder numbers) |
+| [ ] UI-DASH-02 | Strongest consensus lists matches by agreement with the "agreement ≠ probability" note |
+| [ ] UI-DASH-03 | Logged in, the user's saved accumulators with grades appear; logged out, a sign-in prompt |
+| [ ] TRK-01 ★ | Hit rate for 7, 14 and 31 days computed from the settled fixtures equals a hand-computed value; voids and pending are excluded and shown separately |
+| [ ] TRK-02 ★ | Every displayed % has an `n = …` beside it; samples under 20 are flagged |
+| [ ] TRK-03 | Saved-accumulator outcome history by status and category |
+| [ ] UI-RG-01 ★ | An 18+ gate appears on first visit, is remembered, and blocks content until confirmed |
+| [ ] UI-RG-02 ★ | The RG notice is present on Predictions, Accumulators, Builder, the assistant and the dashboard |
+| [ ] UI-RESP-01 | At 320 px, no horizontal scroll on the main pages; navigation reachable; touch targets ≥ 44 px (Playwright, B17) |
+| [ ] UI-A11Y-01 | Every interactive control has an accessible name; keyboard reaches every action; visible focus |
+| [ ] UI-A11Y-02 | The theme toggle persists; the dark theme passes AA contrast for the text tokens |
+| [ ] UI-BTN-01 ★ | Dead-control sweep: every `button` and `a` on each page has a handler or href that changes state, navigates or calls the API (a component test per page) |
+
+### 3.11 Prediction algorithms: A1–A12 (exact vectors from `docs/research/ALGORITHMS_RESEARCH.md` § Test vectors)
+
+Tolerance is **1e-4** for 4-decimal values and **1e-5** for 5-decimal values unless stated.
+The worked-example scripts in `research_notes/Betting prediction algorithms research/*.mjs`
+reproduce every number below.
+
+**De-margining (A1, `tests/shared/odds.test.mjs`).** Input odds 1.80 / 3.60 / 4.50; booksum
+1.05556.
+
+| ID | Method | Expected p(H), p(D), p(A) | Parameter |
+|---|---|---|---|
+| [ ] ALG-DM-01 ★ | proportional | 0.52632, 0.26316, 0.21053 | none |
+| [ ] ALG-DM-02 ★ | additive | 0.53704, 0.25926, 0.20370 | M/n = 0.018519 |
+| [ ] ALG-DM-03 ★ | power (default) | 0.53744, 0.25842, 0.20415 | k = 1.056407 |
+| [ ] ALG-DM-04 | shin (closed form **unverified**: cross-check against the mberk/shin source first) | 0.53427, 0.26024, 0.20549 | z = 0.027923 |
+| [ ] ALG-DM-05 | oddsRatio | 0.53308, 0.25997, 0.20695 | OR = 1.094863 |
+| [ ] ALG-DM-06 ★ | every method | Σp = 1 ± 1e-9; order preserved; already-fair odds are returned unchanged | none |
+| [ ] ALG-DM-07 | two-way market: `shinTwoWay(a, b)` equals additive, p_a = 1/a − (1/a + 1/b − 1)/2 | e.g. 1.90 / 1.95 gives 0.50675 / 0.49325 (proportional would give 0.50649) | none |
+| [ ] ALG-DM-08 ★ | `eventToEntry` | uses power; `probs` are not rounded; stores `booksum`, `method`, `bookmakers`, `snapshotAt` | none |
+
+**Scores and intervals (A2, `tests/shared/metrics.test.mjs`).**
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] ALG-SC-01 ★ | Forecast (0.5, 0.3, 0.2), outcome Draw | RPS 0.145; Brier 0.78 (sum form); log loss 1.204 nats; ignorance 1.737 bits |
+| [ ] ALG-SC-02 | Uniform (1/3, 1/3, 1/3), Draw | RPS 0.1111 |
+| [ ] ALG-SC-03 | Power probabilities (0.53744, 0.25842, 0.20415) | RPS 0.1278 (H), 0.1653 (D), 0.4611 (A) |
+| [ ] ALG-SC-04 ★ | `skillScore(model, market)` = 1 − S_model / S_market | 0 when the forecasts are equal; < 0 when the model is worse |
+| [ ] ALG-SC-05 | Diebold–Mariano on identical score series | statistic 0, p = 1; a known shifted series gives a significant result |
+| [ ] ALG-CI-01 ★ | Wilson 30/50 | [0.4618, 0.7239] |
+| [ ] ALG-CI-02 | Clopper–Pearson 30/50 | [0.4518, 0.7359] |
+| [ ] ALG-CI-03 | Jeffreys 30/50 | [0.4617, 0.7270] |
+| [ ] ALG-CI-04 | One-sided binomial test, P(X ≥ 30 \| 50, 0.5) | 0.101 (±0.001) |
+| [ ] ALG-CI-05 | `betaShrink`, μ = 0.5: 7/10 at κ = 50 and κ = 200; 60/100 at κ = 200 | 0.5333, 0.5095; 0.5333 |
+| [ ] ALG-CI-06 | Benjamini–Hochberg on a known p-value list | rejections match the textbook example |
+| [ ] ALG-CI-07 ★ | `stats.mjs` output | every rate has `ci` and `n`; samples under 20 are flagged; voids and pending are excluded |
+
+**Model integrity (A3).**
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] ALG-INT-01 ★ | Slates built with no market and no fitted model | the model probabilities are `null` with source `unavailable`; no random numbers |
+| [ ] ALG-INT-02 ★ | The same fixture built on two different dates with no data change | identical output, and no dependence on `hashSeed` |
+| [ ] ALG-INT-03 ★ | Rendered match row without a model | "Model unavailable", not a percentage |
+
+**Score matrix (A4, `tests/shared/score-matrix.test.mjs`).** λ = 1.6, μ = 1.1, N = 10.
+
+| ID | Quantity | ρ = 0 | ρ = −0.1 |
+|---|---|---|---|
+| [ ] ALG-DC-01 ★ | Σ P(i,j) | ≥ 0.999999 | ≥ 0.999999 |
+| [ ] ALG-DC-02 ★ | P(0-0), P(1-0), P(0-1), P(1-1) | 0.0672, 0.1075, 0.0739, 0.1183 | 0.0790, 0.0957, 0.0621, 0.1301 |
+| [ ] ALG-DC-03 ★ | H / D / A | 0.4896 / 0.2489 / 0.2615 | 0.4777 / 0.2726 / 0.2497 |
+| [ ] ALG-DC-04 ★ | Over 2.5 / Under 2.5 | 0.5064 / 0.4936 | 0.5064 / 0.4936 (does not depend on ρ) |
+| [ ] ALG-DC-05 ★ | BTTS yes | 0.5324 | 0.5443 |
+| [ ] ALG-DC-06 | DC 1X / X2 / 12 | 0.7385 / 0.5104 / 0.7511 | 0.7503 / 0.5223 / 0.7274 |
+| [ ] ALG-DC-07 | DNB home | 0.6518 | 0.6568 |
+| [ ] ALG-DC-08 | O/U 2.0 win / push / lose | 0.5064 / 0.2450 / 0.2487 | 0.5064 / 0.2568 / 0.2368 |
+| [ ] ALG-DC-09 | AH home −1 win / push / lose | 0.2552 / 0.2344 / 0.5104 | 0.2552 / 0.2225 / 0.5223 |
+| [ ] ALG-DC-10 | Fair odds AH home 0 / −0.25 / −0.75 | 1.5342 / 1.7884 / 2.3707 | 1.5226 / 1.8079 / 2.4251 |
+| [ ] ALG-DC-11 | Home team over 1.5 | 0.4751 | 0.4751 |
+| [ ] ALG-DC-12 ★ | ρ outside [max(−1/λ, −1/μ), min(1/(λμ), 1)] | throws or clamps, as documented | same |
+
+**Implied goal rates (A4, `tests/shared/implied-goals.test.mjs`).**
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] ALG-IG-01 ★ | Targets 1X2 0.53744 / 0.25842 / 0.20415 and p(Over 2.5) 0.5065, DC fit | λ = 1.72 ± 0.02; μ = 0.98 ± 0.02; ρ = −0.09 ± 0.02; SSE < 1e-6 |
+| [ ] ALG-IG-02 | Same targets, independent Poisson | λ = 1.700 ± 0.02; μ = 0.975 ± 0.02; SSE ≈ 5.5e-4 (worse than DC) |
+| [ ] ALG-IG-03 | Only 1X2 known (no totals) | still solves; flags `totalsAssumed: true` |
+
+**Accumulators (A5 and A12, `tests/shared/acca-math.test.mjs`, `tests/shared/slip.test.mjs`).**
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] ALG-AC-01 ★ | Compounded margin (1 − m)^N, m = 5 % | 5 legs 22.62 %; 6 legs 26.49 %; 10 legs 40.13 %; 30 legs 78.54 % |
+| [ ] ALG-AC-02 | Overround convention 1 − 1.05^−5 | 21.65 % (the UI states which convention it uses) |
+| [ ] ALG-AC-03 ★ | Same-match legs "Home win" and "Over 2.5" with the λ 1.6 / μ 1.1 / ρ −0.1 matrix | joint = Σ P(i,j) over i > j and i + j ≥ 3 = **0.2960**, not the independent product 0.4777 × 0.5064 = 0.2419; the slip uses the joint value |
+| [ ] ALG-AC-04 | `kOfN` Poisson-binomial on five legs of 0.85 | P(all 5) = 0.4437; distribution sums to 1 |
+| [ ] ALG-AC-05 ★ | Risk band labels | combined probability 0.30 gives "25–50 %"; 0.015 gives "< 2 %"; "1 in N" = round(1/p) |
+| [ ] ALG-AC-06 | Builder and assistant show the compounded margin and "1 in N" | rendered; no EV-based ranking wording |
+
+**Data, fitting, backtest, calibration, aggregation and ratings (A6–A11).**
+
+| ID | Case | Expected |
+|---|---|---|
+| [ ] ALG-DATA-01 ★ | Parse a trimmed football-data.co.uk CSV fixture | teams, dates, FTHG and FTAG, PSCH/PSCD/PSCA read; missing columns become null |
+| [ ] ALG-DATA-02 | The loader sends a non-AI user agent, caches, and makes at most one request per file per day | checked with `stubNetwork` |
+| [ ] ALG-FIT-01 ★ | Synthetic league (20 teams × 3 seasons, seeded generator, true HFA 0.25) | fitted HFA within ±0.06; Σα = 0; runs in < 2 s |
+| [ ] ALG-FIT-02 | Time decay: ξ = 0 gives the same result as the unweighted fit; a larger ξ moves estimates toward recent form | as stated |
+| [ ] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |
+| [ ] ALG-BT-01 ★ | Leakage guard: an input timestamped after kickoff | the harness throws |
+| [ ] ALG-BT-02 | Backtest of the market against itself | skill 0; Diebold–Mariano not significant |
+| [ ] ALG-CAL-01 | PAV isotonic regression on a known sequence | the textbook monotone result |
+| [ ] ALG-CAL-02 | Platt on perfectly calibrated data | slope ≈ 1, intercept ≈ 0 |
+| [ ] ALG-CAL-03 | ECE of perfectly calibrated bins | 0 |
+| [ ] ALG-AGG-01 ★ | `nEff(m = 5, ρ = 0.6)` | 1.4706 |
+| [ ] ALG-AGG-02 | Naive Bayes: market (0.45, 0.28, 0.27) and one tipster (accuracy 0.5) picking H | (0.620, 0.193, 0.186) |
+| [ ] ALG-AGG-03 | Pool (0.50, 0.30, 0.20), (0.60, 0.25, 0.15) and (0.45, 0.30, 0.25) | linear (0.517, 0.283, 0.200); log (0.518, 0.285, 0.198) |
+| [ ] ALG-AGG-04 ★ | Consensus UI | shows "≈ n independent" and the agreement-not-probability note |
+| [ ] ALG-ELO-01 ★ | World Football Elo W_e | dr = 0 gives 0.5; dr = 120 gives 0.6661; G(3-goal win) = 1.75 |
+| [ ] ALG-ELO-02 | NBA carryover 0.75 × 1754 + 0.25 × 1505 | 1691.75 |
+| [ ] ALG-ELO-03 | NHL: MOVmult(1); P(OT \| EloDiff = 0) | 0.8048; 0.2438 |
+| [ ] ALG-G2-01 ★ | Glicko-2, Glickman's example (1500 / 200 / 0.06, τ = 0.5) | v 1.7785; Δ −0.4834; r′ 1464.06; RD′ 151.52; σ′ 0.05999 |
+| [ ] ALG-PI-01 | Pi-rating ĝ(R) = sign(R)·(10^(\|R\|/3) − 1), λ = 0.035, γ = 0.7 | ĝ(0) = 0; ĝ(3) = 9; symmetric in sign |
+| [ ] ALG-ELO-04 ★ | A sport with no verified method | the model is `unavailable`; no unverified constants (see the report's unverified list) |
+
+## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
+
+Drive `POST /api/assistant` (supertest) as a logged-in user, with the fixture slate from
+`tests/fixtures.mjs` (≥ 8 open football matches across markets) and a **scripted model**. The
+model emits only tool calls and short text. Every assertion checks server state and tool
+output, never the model's prose.
+
+| ID | User says | Scripted model action | Assert |
+|---|---|---|---|
+| [ ] AI-E2E-01 | "Build me a 5-game football accumulator for today" | `get_fixtures`, then `build_accumulator {legs:5, sport:"football"}` | 5 legs, 5 distinct matches, all on the slate, all open |
+| [ ] AI-E2E-02 | (same response) | n/a | the returned slip's combined odds equal ∏ leg odds (CALC rules); `actions` lists the tools |
+| [ ] AI-E2E-03 | "Remove the third match" | `remove_selection {position:3}` | 4 legs; the removed match is gone; odds recomputed |
+| [ ] AI-E2E-04 | "Replace it with an over 1.5 goals pick" | `find_selections {market:"totals"}`, then `add_selection {selection_id}` (Over 1.5) | 5 legs; the new leg is Over 1.5 on a match not already in the slip |
+| [ ] AI-E2E-05 | (model tries a bogus id first) | `add_selection {selection_id:"fake"}` | tool error; slip unchanged; the loop recovers with the valid id |
+| [ ] AI-E2E-06 | "Set a R500 stake" | `set_stake {stake:500, currency:"R"}` | return = 500 × combined odds, 2 dp |
+| [ ] AI-E2E-07 | "Why these selections?" | `get_accumulator` and `get_match_predictions` | reply data cites only providers and consensus present on the slate |
+| [ ] AI-E2E-08 | "Save it as Weekend punt" | `save_accumulator {name}` | persisted for this user; `GET /api/accumulators` lists it with identical legs and odds |
+| [ ] AI-E2E-09 | (dashboard) | n/a | `GET` dashboard data, or a UI render, shows the saved accumulator |
+| [ ] AI-E2E-10 | "Make one with odds between 500 and 1000 using 2 legs" | `build_accumulator {legs:2, min_total_odds:500, max_total_odds:1000}` | not satisfiable, so a structured "cannot" result with the reason and the closest alternative; the slip is unchanged |
+
+Also run AI-E2E-01..06 **logged out** (slip passed in the request body, no persistence), and
+check that AI-E2E-08 returns "sign in required".
+
+## 5. End-to-end journeys (Playwright, B17)
+
+Run against `npm run build` and `npm run server`, with a seeded in-memory or test Redis and a
+stubbed OpenRouter (env `OPENROUTER_BASE_URL` pointing to a local stub). Viewports: 375 × 812
+and 1440 × 900.
+
+| ID | Journey |
+|---|---|
+| [ ] E2E-01 ★ | First visit: 18+ gate, then the dashboard loads with real fixture data and freshness |
+| [ ] E2E-02 ★ | Predictions: filter by sport, expand a match, add a selection; the slip counter is 1 |
+| [ ] E2E-03 ★ | Builder: add 3 legs, enter stake 100; combined odds and return match the computed values; save; it appears in the saved list |
+| [ ] E2E-04 ★ | Register, log in, import the local slip, log out, log back in; the saved accumulator is still there |
+| [ ] E2E-05 ★ | Assistant: "build a 3-leg accumulator", a card appears, Open builder shows the same legs |
+| [ ] E2E-06 | Admin: an admin logs in, toggles a source, sees the job list; a normal user gets 403 at `/admin` |
+| [ ] E2E-07 | Mobile 375 px: navigation drawer, assistant sheet and builder usable; no horizontal scroll |
+
+## 6. Manual smoke check (record the date and result in BUILD_STATUS.md)
+
+```bash
+npm run redis && npm run update     # slate fetched; check the per-source status in the output
+npm run server & npm run dev        # http://localhost:5173
+```
+
+- [ ] The top bar shows **Live** (not Snapshot); `/api/health` is 200.
+- [ ] Sources page: each source has a status and a timestamp; `Not configured` sources say which env var they need.
+- [ ] The builder figures match a calculator for 3 legs.
+- [ ] With `OPENROUTER_API_KEY` set: the assistant builds, edits and saves an accumulator from chat; without it, the "not configured" state shows.
+- [ ] `grep -rE "sk-or-|OPENROUTER_API_KEY" dist/` finds nothing.
+- [ ] Narrow the browser to 320 px: there are no broken layouts on Overview, Predictions, Builder and the assistant.
+
+## 7. Recording results
+
+After each iteration, add one line to the BUILD_STATUS.md test log:
+`<date> verify ✅/❌ <passed>/<total>, cov <stmts %>, build ok/fail; e2e <n/a|passed/total>; IDs ticked: …`.
+When a test fails, record the ID, the symptom and the cause under **Bugs / blockers**, then fix
+it. Do not skip, `.only`, `.skip` or lower thresholds to get green.
