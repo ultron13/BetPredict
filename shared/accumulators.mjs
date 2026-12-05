@@ -15,6 +15,7 @@
  */
 import { isResultMarket, pickOutcome, sourceKind } from './predictions.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
+import { riskBand, oneInN } from './acca-math.mjs'
 
 export const ACCA_SIZES = [6, 8, 10, 13, 16, 20, 25, 30]
 /** A leg must be likelier than not by its estimate to join a daily accumulator (eligibility, not risk). */
@@ -126,9 +127,11 @@ export function legCandidates(match, sportKey) {
   const out = []
   for (const e of byPick.values()) {
     const est = estimateProb(match, e.market, e.pick)
-    if (!est || est.prob < MIN_LEG_PROB) continue
     const expert = e.backers.some((s) => sourceKind(s) === 'expert')
     const model = e.backers.includes('model')
+    // Eligible: an estimate of at least MIN_LEG_PROB, or no estimate at all but a real
+    // expert pick (its chance is then unknown, never guessed). A low estimate excludes.
+    if (est ? est.prob < MIN_LEG_PROB : !expert) continue
     out.push({
       matchId: match.id,
       sport: sportKey,
@@ -141,57 +144,135 @@ export function legCandidates(match, sportKey) {
       group: marketGroup(e.market),
       backers: e.backers,
       tier: expert && model ? 'agree' : expert ? 'expert' : 'model',
-      prob: est.prob,
-      probFrom: est.from,
+      prob: est ? est.prob : null,
+      probFrom: est ? est.from : null,
     })
   }
   return out
 }
 
-const rank = (a, b) => TIER[b.tier] - TIER[a.tier] || b.prob - a.prob || a.matchId.localeCompare(b.matchId) || a.market.localeCompare(b.market)
+// Tier first, then the estimate (legs without one after those with one), then how many
+// sources back the pick, then ids so the order is total and deterministic.
+const rank = (a, b) => TIER[b.tier] - TIER[a.tier] || (b.prob ?? -1) - (a.prob ?? -1) || b.backers.length - a.backers.length
+  || a.sport.localeCompare(b.sport) || a.matchId.localeCompare(b.matchId) || a.market.localeCompare(b.market) || a.pick.localeCompare(b.pick)
 
 /** Matches still to be played (settled ones cannot join a new accumulator). */
 const open = (m) => !m.result
 
+export const TICKETS_PER_SIZE = 6
+
+const legKey = (c) => `${c.sport}|${c.matchId}`
+const countBy = (xs, f) => xs.reduce((o, x) => ((o[f(x)] = (o[f(x)] || 0) + 1), o), {})
+
 /**
- * Build one accumulator per size. Returns entries with status 'built', or
- * 'insufficient' (with the number of qualifying legs) when the slate cannot fill it.
+ * Fill one ticket greedily from `ordered` candidates: one leg per match, no market group
+ * over half the legs, no sport over `sportCap` legs. Returns the legs (possibly short).
  */
-export function buildAccumulators(slate, { sizes = ACCA_SIZES } = {}) {
+function fillTicket(ordered, size, sportCap) {
+  const groupCap = Math.ceil(size / 2)
+  const used = new Set()
+  const groups = {}
+  const sports = {}
+  const legs = []
+  for (const c of ordered) {
+    if (legs.length === size) break
+    const key = legKey(c)
+    if (used.has(key) || (groups[c.group] || 0) >= groupCap || (sports[c.sport] || 0) >= sportCap) continue
+    used.add(key)
+    groups[c.group] = (groups[c.group] || 0) + 1
+    sports[c.sport] = (sports[c.sport] || 0) + 1
+    legs.push(c)
+  }
+  return legs
+}
+
+const sameMatchSet = (a, b) => a.length === b.length && a.every((l) => b.some((x) => legKey(x) === legKey(l)))
+const overlap = (a, b) => a.filter((l) => b.some((x) => legKey(x) === legKey(l))).length
+
+function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
+  const estimated = legs.every((l) => Number.isFinite(l.prob))
+  const combinedProb = estimated ? legs.reduce((p, l) => p * l.prob, 1) : null
+  return {
+    id: `${date}-${size}-${n}`,
+    size,
+    ticket: n,
+    label: n === 1 ? 'Strongest legs' : `Alternative selection ${n}`,
+    status: 'built',
+    legs,
+    combinedProb,
+    fairOdds: combinedProb ? Math.round((1 / combinedProb) * 100) / 100 : null,
+    band: combinedProb != null ? riskBand(combinedProb)?.label ?? null : null,
+    oneInN: oneInN(combinedProb),
+    markets: countBy(legs, (l) => l.group),
+    sports: countBy(legs, (l) => l.sport),
+    sportCapRelaxed,
+    overlapMax,
+    expertLegs: legs.filter((l) => l.tier !== 'model').length,
+    agreeLegs: legs.filter((l) => l.tier === 'agree').length,
+    unestimatedLegs: legs.filter((l) => !Number.isFinite(l.prob)).length,
+  }
+}
+
+/**
+ * Build up to TICKETS_PER_SIZE different tickets per size, as one flat list ordered by
+ * size then ticket. Every leg is a real candidate (legCandidates), one per match, with
+ * no settled matches. Rules per ticket:
+ *   - no market group over half the legs;
+ *   - no sport over two-thirds of the legs, so tickets mix sports when the pool allows
+ *     (relaxed, and flagged sportCapRelaxed, only when the pool cannot fill otherwise);
+ *   - ticket k prefers matches used least by tickets 1…k−1 of its size, so tickets differ;
+ *     two tickets share at most floor(size / 2) matches unless the pool runs out
+ *     (overlapMax records the largest overlap), and never share the same match set.
+ * A size that cannot fill a single ticket is one 'insufficient' entry; a size with fewer
+ * than TICKETS_PER_SIZE tickets records ticketsBuilt and the reason on each ticket.
+ */
+export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE } = {}) {
+  const date = slate.slateDate || 'slate'
   const candidates = slate.sports
     .flatMap((s) => s.matches.filter(open).flatMap((m) => legCandidates(m, s.key)))
     .sort(rank)
-  const matchesAvailable = new Set(candidates.map((c) => `${c.sport}|${c.matchId}`)).size
+  const matchesAvailable = new Set(candidates.map(legKey)).size
+  const pos = new Map(candidates.map((c, i) => [c, i]))
 
-  return sizes.map((size) => {
-    const cap = Math.ceil(size / 2)
-    const used = new Set()
-    const groups = {}
-    const legs = []
-    for (const c of candidates) {
-      if (legs.length === size) break
-      const key = `${c.sport}|${c.matchId}`
-      if (used.has(key) || (groups[c.group] || 0) >= cap) continue
-      used.add(key)
-      groups[c.group] = (groups[c.group] || 0) + 1
-      legs.push(c)
+  return sizes.flatMap((size) => {
+    const built = []
+    let reason = null
+    while (built.length < tickets) {
+      const usage = {}
+      for (const t of built) for (const l of t.legs) usage[legKey(l)] = (usage[legKey(l)] || 0) + 1
+      const ordered = built.length
+        ? [...candidates].sort((a, b) => (usage[legKey(a)] || 0) - (usage[legKey(b)] || 0) || pos.get(a) - pos.get(b))
+        : candidates
+      // Sport cap ladder: two-thirds of the legs; failing that, all but one leg (so a
+      // second sport still gets in); failing that, none.
+      let sportCapRelaxed = false
+      let legs = []
+      for (const cap of [Math.floor((2 * size) / 3), size - 1, size]) {
+        legs = fillTicket(ordered, size, Math.max(1, cap))
+        if (legs.length === size) break
+        sportCapRelaxed = true
+      }
+      if (legs.length < size) {
+        reason = built.length ? null : `only ${Math.min(legs.length, matchesAvailable)} qualifying matches`
+        if (!built.length) return [{ id: `${date}-${size}-1`, size, ticket: 1, status: 'insufficient', qualifying: Math.min(legs.length, matchesAvailable), legs: [] }]
+        break
+      }
+      if (built.some((t) => sameMatchSet(t.legs, legs))) {
+        reason = `only ${matchesAvailable} qualifying matches, too few for more different tickets`
+        break
+      }
+      const overlapMax = Math.max(0, ...built.map((t) => overlap(t.legs, legs)))
+      built.push(ticketEntry({ date, size, n: built.length + 1, legs, sportCapRelaxed, overlapMax }))
     }
-    const id = `acca-${size}`
-    if (legs.length < size) return { id, size, status: 'insufficient', qualifying: Math.min(legs.length, matchesAvailable), legs: [] }
-    const combinedProb = legs.reduce((p, l) => p * l.prob, 1)
-    return {
-      id,
-      size,
-      status: 'built',
-      legs,
-      combinedProb,
-      fairOdds: Math.round((1 / combinedProb) * 100) / 100,
-      markets: groups,
-      expertLegs: legs.filter((l) => l.tier !== 'model').length,
-      agreeLegs: legs.filter((l) => l.tier === 'agree').length,
-    }
+    if (built.length < tickets) {
+      reason ??= `only ${matchesAvailable} qualifying matches`
+      for (const t of built) Object.assign(t, { ticketsBuilt: built.length, reason })
+    } else for (const t of built) t.ticketsBuilt = built.length
+    return built
   })
 }
+
+export { normalizeAccumulators } from './predictions.mjs'
 
 /** Grade one leg from the ledger: 'won' | 'lost' | 'void' | 'pending'. */
 export function gradeLeg(leg, matchesById) {

@@ -5,6 +5,25 @@ Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `READ
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## Loop 3: accumulator tickets (PROMPT_ACCA_TICKETS.md, max 2 iterations)
+- [x] Iteration 1 (2026-12-05): domain, pipeline, stats and AI cap. ACCA-T-01..07 ✅.
+  - `buildAccumulators` now returns up to 6 tickets per size as one flat list (`ticket`, `label`,
+    `sports`, `band`, `oneInN`, `overlapMax`, `sportCapRelaxed`, `ticketsBuilt` / `reason`).
+    Ticket k prefers the matches least used by earlier tickets. The sport cap ladder is 2/3, then
+    all but one leg, then none.
+  - **Decision:** once the retired model is hidden, the 2026-12-04 slate has only 2 legs with an
+    estimate. A leg now also qualifies with **no** estimate if an expert backs it (`prob: null`;
+    the ticket's chance shows "Not available"). Estimates below 50 % still exclude.
+  - Old slates are read as ticket 1 of 1 (`normalizeAccumulators` in `shared/predictions.mjs`).
+    `accumulatorStats` adds `tickets` and `days`. The history lists `ticket`.
+  - `ACCA_AI_MAX` (default 8) caps the AI summaries; it is documented in `.env.example` and the
+    README.
+  - Honest limit: real legs today are 40 football matches and 1 basketball, so most tickets
+    are football with the cap relaxed. True mixed-sport tickets need `THE_ODDS_API_KEY` (and
+    wider Odds API sport groups).
+- [ ] Iteration 2: UI ticket switcher, assistant context budget, `npm run rebuild-accas`,
+  ACCA-T-08..10, manual check.
+
 ## Current task / next priority
 - Next: the remaining DoD items (Performance page check, manual smoke, no-fake-data/secrets
   sweep); the remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
@@ -448,6 +467,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 loop 3 it. 1: verify ✅ 942/942, cov 98.51 % stmts, build ok; IDs ticked: ACCA-T-01..07
 - 2026-12-05 verify ✅ 934/934, cov 98.52 %, build ok; browser /analytics Calibration panel (empty state, real data); IDs ticked: ALG-CAL-01..03
 - 2026-12-05 verify ✅ 917/917, cov 98.5 %, build ok; IDs ticked: ALG-AC-07 (new)
 - 2026-12-05 verify ✅ 914/914, cov 98.50 % (shared/ratings 100 % lines), build ok; IDs ticked: ALG-ELO-01..04, ALG-G2-01, ALG-PI-01

@@ -9,16 +9,25 @@ State the estimated chance exactly as given. Never present anything as certain o
 
 export function accaPrompt(acca, sources = {}) {
   const name = (s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
-  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate; backed by ${l.backers.map(name).join(' and ')}`)
-  return `${acca.size}-selection accumulator. Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).\nLegs:\n${legs.join('\n')}`
+  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${l.backers.map(name).join(' and ')}`)
+  return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}`
 }
 
+/** Default number of tickets summarised per day (ticket 1 of each of the 8 sizes). */
+export const ACCA_AI_MAX = 8
+
 /**
- * Add `ai: { summary, model }` to each built accumulator, in place, one request at
- * a time (free-tier rate limits). Returns a report for slate.accumulatorsMeta.
+ * Add `ai: { summary, model }` to built accumulators, in place, one request at a time
+ * (free-tier rate limits). At most `max` tickets are summarised, ticket 1 of each size
+ * first; the rest get `ai: null` and `aiSkipped: true`. Returns a report for
+ * slate.accumulatorsMeta.
  */
-export async function summariseAccumulators(accas, { apiKey, model, sources, chatImpl = chat, log = () => {} } = {}) {
-  const built = accas.filter((a) => a.status === 'built')
+export async function summariseAccumulators(accas, { apiKey, model, sources, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX } = {}) {
+  const all = accas.filter((a) => a.status === 'built')
+  const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
+  const limit = Number.isInteger(max) && max >= 0 ? max : ACCA_AI_MAX
+  const built = ordered.slice(0, limit)
+  for (const a of ordered.slice(limit)) Object.assign(a, { ai: null, aiSkipped: true })
   if (!apiKey) return { status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' }
   let ok = 0
   const errors = []

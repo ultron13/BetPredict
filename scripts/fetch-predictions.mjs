@@ -30,7 +30,7 @@ import {
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, CURATED_DATE } from './lib/slate.mjs'
-import { buildAccumulators } from '../shared/accumulators.mjs'
+import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
@@ -218,11 +218,13 @@ export async function run({
     console.log('[fetch] keeping the accumulators already published for this date')
   } else {
     payload.accumulators = buildAccumulators(payload)
-    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log })
+    const aiMax = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
+    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport }
   }
-  const built = payload.accumulators.filter((a) => a.status === 'built').map((a) => a.size)
-  console.log(`[fetch] accumulators built: ${built.join(', ') || 'none'}`)
+  const built = payload.accumulators.filter((a) => a.status === 'built')
+  const perSize = ACCA_SIZES.map((n) => `${n}×${built.filter((a) => a.size === n).length}`)
+  console.log(`[fetch] accumulator tickets built (size×tickets): ${perSize.join(', ')}`)
 
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, JSON.stringify(payload, null, 2))

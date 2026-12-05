@@ -66,9 +66,12 @@ export function accumulatorStats(slates) {
     seen.add(slate.slateDate)
     for (const a of slate.accumulators || []) {
       if (a.status !== 'built') continue
-      const row = (out[a.size] ??= { built: 0, ...blank(), pending: 0, legs: blank() })
+      const row = (out[a.size] ??= { built: 0, tickets: 0, days: 0, ...blank(), pending: 0, legs: blank(), _dates: new Set() })
       const g = gradeAccumulator(a, slate)
       row.built++
+      row.tickets++
+      row._dates.add(slate.slateDate)
+      row.days = row._dates.size
       if (g.status === 'pending') row.pending++
       else row[g.status]++
       row.legs.won += g.won
@@ -76,7 +79,7 @@ export function accumulatorStats(slates) {
       row.legs.void += g.void
     }
   }
-  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
+  return Object.fromEntries(Object.entries(out).map(([k, { _dates, ...v }]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
 }
 
 /**
@@ -94,7 +97,7 @@ export function accumulatorHistory(slates, { status } = {}) {
       const g = gradeAccumulator(a, slate)
       if (status && g.status !== status) continue
       out.push({
-        date: slate.slateDate, size: a.size, status: g.status,
+        date: slate.slateDate, size: a.size, ticket: a.ticket ?? 1, status: g.status,
         // Accumulators built from the retired placeholder model: their chance and fair
         // odds came from seeded numbers, so they are withheld (shared/predictions.mjs).
         ...(a.legacy ? { legacy: true, combinedProb: null, fairOdds: null } : { combinedProb: a.combinedProb, fairOdds: a.fairOdds }),
@@ -103,7 +106,7 @@ export function accumulatorHistory(slates, { status } = {}) {
       })
     }
   }
-  return out.sort((x, y) => y.date.localeCompare(x.date) || x.size - y.size)
+  return out.sort((x, y) => y.date.localeCompare(x.date) || x.size - y.size || x.ticket - y.ticket)
 }
 
 // ---------------------------------------------------------------------------

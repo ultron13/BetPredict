@@ -779,6 +779,7 @@ promoted from the console's **Users** panel.
 | `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
+| `ACCA_AI_MAX` | 8 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
 | `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional) |

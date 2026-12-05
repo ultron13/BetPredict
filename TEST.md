@@ -310,6 +310,21 @@ reproduce every number below.
 | [x] ALG-PI-01 | Pi-rating ĝ(R) = sign(R)·(10^(\|R\|/3) − 1), λ = 0.035, γ = 0.7 | ĝ(0) = 0; ĝ(3) = 9; symmetric in sign |
 | [x] ALG-ELO-04 ★ | A sport with no verified method | the model is `unavailable`; no unverified constants (see the report's unverified list) |
 
+### 3.12 Accumulator tickets: several per size, mixed sports (`PROMPT_ACCA_TICKETS.md`; `tests/shared/accumulators.test.mjs`)
+
+| ID | Case |
+|---|---|
+| [x] ACCA-T-01 ★ | Each size builds 6 tickets on a pool large enough; ids `<date>-<size>-<n>` are unique; output is deterministic |
+| [x] ACCA-T-02 ★ | No two tickets of a size have the same match set; `overlapMax` is the true largest overlap, ≤ floor(size/2) while the pool allows |
+| [x] ACCA-T-03 ★ | With ≥ 2 sports in the pool, every ticket has ≥ 2 sports and no sport over two-thirds of the legs (unless `sportCapRelaxed`; a lopsided pool still gets the second sport in) |
+| [x] ACCA-T-04 ★ | Every leg is one of `legCandidates`; one leg per match; no settled matches |
+| [x] ACCA-T-05 | A small pool gives fewer tickets with `ticketsBuilt` and `reason`; none are padded. A leg without an estimate makes the ticket's chance, fair odds and band null (05b) |
+| [x] ACCA-T-06 ★ | Old single-accumulator slates normalise to ticket 1 of 1 and still grade; `accumulatorStats` counts `tickets` and `days` |
+| [x] ACCA-T-07 | AI summaries are requested for at most `ACCA_AI_MAX` tickets (default 8, ticket 1 of each size); the rest are marked `aiSkipped` |
+| [ ] ACCA-T-08 ★ | UI: the ticket switcher changes the legs table; the URL `ticket` is honoured; Copy, Open in builder and Track as placed act on the selected ticket |
+| [ ] ACCA-T-09 | The assistant's accumulator context stays under a fixed character budget with 48 tickets |
+| [ ] ACCA-T-10 | `rebuild-accas` rebuilds from a stored slate without any `fetch` call |
+
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 
 Drive `POST /api/assistant` (supertest) as a logged-in user, with the fixture slate from

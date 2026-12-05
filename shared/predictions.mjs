@@ -193,6 +193,15 @@ export function normalizeMatch(match) {
 }
 
 /**
+ * Old slates hold one BetPredict accumulator per size without a ticket number: read each
+ * as ticket 1 of 1. Entries that already carry a ticket are returned unchanged.
+ */
+export function normalizeAccumulators(accas) {
+  if (!Array.isArray(accas)) return accas
+  return accas.map((a) => (a.ticket ? a : { ...a, ticket: 1, ...(a.status === 'built' ? { ticketsBuilt: 1 } : {}) }))
+}
+
+/**
  * Normalise a slate on read. `legacyModel` is true when the slate holds tips of the
  * retired placeholder; its built accumulators are flagged `legacy` (their chances and
  * fair odds came from the seeded numbers).
@@ -201,8 +210,9 @@ export function normalizeSlate(slate) {
   if (!slate) return slate
   const legacyModel = (slate.sports || []).some((s) => (s.matches || []).some((m) => (m.tips || []).some(isRetiredModelTip)))
   const out = { ...slate, legacyModel, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
-  if (legacyModel && Array.isArray(slate.accumulators)) {
-    out.accumulators = slate.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
+  if (Array.isArray(slate.accumulators)) {
+    out.accumulators = normalizeAccumulators(slate.accumulators)
+    if (legacyModel) out.accumulators = out.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
   }
   return out
 }
