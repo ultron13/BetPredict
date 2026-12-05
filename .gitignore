@@ -15,3 +15,5 @@ public/data/results-override.json
 # test & tooling output
 coverage
 .playwright-mcp
+e2e/.results
+playwright-report

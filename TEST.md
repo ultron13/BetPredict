@@ -198,7 +198,7 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] TRK-03 | Saved-accumulator outcome history by status and category |
 | [x] UI-RG-01 ★ | An 18+ gate appears on first visit, is remembered, and blocks content until confirmed |
 | [x] UI-RG-02 ★ | The RG notice is present on Predictions, Accumulators, Builder, the assistant and the dashboard |
-| [ ] UI-RESP-01 | At 320 px, no horizontal scroll on the main pages; navigation reachable; touch targets ≥ 44 px (Playwright, B17) |
+| [x] UI-RESP-01 | At 320 px, no horizontal scroll on the main pages; navigation reachable; touch targets ≥ 44 px (Playwright, B17) |
 | [x] UI-A11Y-01 | Every interactive control has an accessible name; keyboard reaches every action; visible focus |
 | [x] UI-A11Y-02 | The theme toggle persists; the dark theme passes AA contrast for the text tokens |
 | [ ] UI-BTN-01 ★ | Dead-control sweep: every `button` and `a` on each page has a handler or href that changes state, navigates or calls the API (a component test per page) |
@@ -340,13 +340,13 @@ and 1440 × 900.
 
 | ID | Journey |
 |---|---|
-| [ ] E2E-01 ★ | First visit: 18+ gate, then the dashboard loads with real fixture data and freshness |
-| [ ] E2E-02 ★ | Predictions: filter by sport, expand a match, add a selection; the slip counter is 1 |
-| [ ] E2E-03 ★ | Builder: add 3 legs, enter stake 100; combined odds and return match the computed values; save; it appears in the saved list |
-| [ ] E2E-04 ★ | Register, log in, import the local slip, log out, log back in; the saved accumulator is still there |
-| [ ] E2E-05 ★ | Assistant: "build a 3-leg accumulator", a card appears, Open builder shows the same legs |
-| [ ] E2E-06 | Admin: an admin logs in, toggles a source, sees the job list; a normal user gets 403 at `/admin` |
-| [ ] E2E-07 | Mobile 375 px: navigation drawer, assistant sheet and builder usable; no horizontal scroll |
+| [x] E2E-01 ★ | First visit: 18+ gate, then the dashboard loads with real fixture data and freshness |
+| [x] E2E-02 ★ | Predictions: filter by sport, expand a match, add a selection; the slip counter is 1 |
+| [x] E2E-03 ★ | Builder: add 3 legs, enter stake 100; combined odds and return match the computed values; save; it appears in the saved list |
+| [x] E2E-04 ★ | Register, log in, import the local slip, log out, log back in; the saved accumulator is still there |
+| [x] E2E-05 ★ | Assistant: "build a 3-leg accumulator", a card appears, Open builder shows the same legs |
+| [x] E2E-06 | Admin: an admin logs in, toggles a source, sees the job list; a normal user gets 403 at `/admin` |
+| [x] E2E-07 | Mobile 375 px: navigation drawer, assistant sheet and builder usable; no horizontal scroll |
 
 ## 6. Manual smoke check (record the date and result in BUILD_STATUS.md)
 

@@ -371,3 +371,11 @@ describe('TRK-02 every percentage has its sample size', () => {
     expect([nText(19), nText(20), nText(0), nText(undefined)]).toEqual(['n = 19 · small sample', 'n = 20', 'n = 0', 'n = 0'])
   })
 })
+
+describe('a match without a source link (B17 finding)', () => {
+  it('renders, open and closed, with no external link', () => {
+    withCtx(<MatchRow match={{ ...viewMatch(), link: null }} defaultOpen />)
+    expect(screen.getAllByText('Arsenal', { exact: false }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('link', { name: /^Open on / })).toBeNull()
+  })
+})

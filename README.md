@@ -765,6 +765,7 @@ npm run coverage   # coverage report; fails below 85% statements/branches/functi
 npm run lint       # ESLint (flat config, React hooks rules)
 npm run build      # production build to dist/
 npm run verify     # lint + coverage + build (what CI runs)
+npm run e2e        # Playwright end-to-end journeys (not part of verify)
 ```
 
 External providers are mocked in tests with URL-routed fetch stubs; Redis is mocked in unit
@@ -775,6 +776,19 @@ drives `POST /api/assistant` through the real tool loop with a scripted model th
 results (build 5 legs, remove one, recover from a bad id, add Over 1.5, set a stake, explain,
 save, and an impossible odds window), signed in and signed out, and asserts server state, never
 the model's wording.
+
+### End-to-end tests (Playwright)
+
+`npm run e2e` builds the site and starts `e2e/server.mjs`: the real Express app serving the
+production build, with an in-memory database (one seeded administrator and one finished fetch
+run), a slate dated today, and a scripted model that streams like OpenRouter. No Redis, network
+or API key is used. The specs (`e2e/*.spec.mjs`, TEST.md §5) cover the 18+ gate and dashboard,
+filtering predictions and adding a selection, building a three-leg slip with hand-computed odds
+and return, registering and importing a browser slip, an assistant-built accumulator opened in
+the builder, the admin page (source switch, fetch runs, a normal user refused), and phone widths
+(375 px journeys; every page at 320 px without sideways scrolling, 44 px top-bar targets).
+Chromium must be installed once: `npx playwright install chromium`. Failures keep a trace and
+screenshot in `e2e/.results/` (ignored by git). A different port: `E2E_PORT=4400 npm run e2e`.
 
 ## Stack
 

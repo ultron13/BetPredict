@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import {
   LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
 } from 'lucide-react'
@@ -246,7 +247,7 @@ export default function App() {
             </div>
           </header>
           {slate && <SettledBanner slate={slate} go={go} />}
-          <main id="main" className="content" tabIndex={-1}>{body}</main>
+          <main id="main" className="content" tabIndex={-1}><ErrorBoundary key={path} onHome={() => go('/')}>{body}</ErrorBoundary></main>
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
           <footer className="footer">
             <p>

@@ -20,7 +20,8 @@
     "lint": "eslint .",
     "verify": "npm run lint && npm run coverage && npm run build",
     "migrate": "node scripts/migrate.mjs",
-    "create-admin": "node scripts/create-admin.mjs"
+    "create-admin": "node scripts/create-admin.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.0",
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.62.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",

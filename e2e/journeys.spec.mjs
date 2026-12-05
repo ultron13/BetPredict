@@ -1,0 +1,123 @@
+// TEST.md §5, E2E-01..06: the main journeys on desktop, against e2e/server.mjs.
+import { test, expect } from '@playwright/test'
+import { adult, newAccount, register, signIn, signOut, pick } from './helpers.mjs'
+import { ADMIN, HOME_ODDS } from './server.mjs'
+
+const round2 = (n) => Math.round(n * 100) / 100
+
+test('E2E-01 first visit: the 18+ gate, then the dashboard with real data and its freshness', async ({ page }) => {
+  await page.goto('/')
+  const gate = page.getByRole('dialog', { name: 'BetPredict is for adults only' })
+  await expect(gate).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toHaveCount(0) // nothing behind the gate yet
+  await gate.getByRole('button', { name: 'I am 18 or older' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  const top = page.getByRole('banner')
+  await expect(top.getByText('Live')).toBeVisible() // served by the API, not the static snapshot
+  await expect(top.getByText(/Updated (just now|\d+ min ago)/)).toBeVisible()
+  await expect(page.getByText('Arsenal').first()).toBeVisible() // a fixture from the server's slate
+  // The answer is remembered: a reload goes straight to the dashboard.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'BetPredict is for adults only' })).toHaveCount(0)
+})
+
+test('E2E-02 predictions: filter by sport, expand a match, add a selection; the counter is 1', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  const slipLink = page.getByRole('link', { name: /^Accumulator builder, \d+ selections?$/ })
+  await expect(slipLink).toHaveAccessibleName('Accumulator builder, 0 selections')
+  await page.getByRole('tab', { name: /Basketball/ }).click()
+  await expect(page.getByText('Celtics').first()).toBeVisible()
+  await expect(page.getByText('Arsenal')).toHaveCount(0)
+  await page.getByRole('tab', { name: /Football/ }).click()
+  const row = page.locator('.match', { hasText: 'Arsenal' }).first()
+  await row.getByRole('button', { name: /^Show all \d+ predictions$/ }).click()
+  await expect(row.getByRole('button', { name: 'Hide details' })).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('button', { name: 'Add to accumulator: Arsenal v Chelsea, Match Result Arsenal to win' }).first().click()
+  await expect(slipLink).toHaveAccessibleName('Accumulator builder, 1 selection')
+})
+
+test('E2E-03 builder: three legs, stake 100, odds and return as computed by hand; saved and listed', async ({ page }) => {
+  await adult(page)
+  await page.goto('/builder')
+  await pick(page, 'Arsenal', 'Chelsea', 'Match Result', 'Arsenal to win')
+  await pick(page, 'Brighton', 'Everton', 'Match Result', 'Brighton to win')
+  await pick(page, 'Fulham', 'Burnley', 'Match Result', 'Fulham to win')
+  const stake = page.getByLabel('Stake')
+  await stake.fill('100')
+  await stake.press('Enter')
+  const odds = HOME_ODDS[0] * HOME_ODDS[1] * HOME_ODDS[2] // 1.5 × 1.6 × 1.7 = 4.08
+  const figures = page.locator('dl', { has: page.getByText('Combined odds') })
+  await expect(figures.locator('div', { hasText: 'Combined odds' }).locator('dd')).toHaveText(round2(odds).toFixed(2))
+  await expect(figures.locator('div', { hasText: 'Potential return' }).locator('dd')).toContainText(round2(100 * odds).toFixed(2))
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  const saved = page.getByRole('table', { name: /Saved accumulators/ })
+  await expect(saved.getByRole('row')).toHaveCount(2) // header + the new one
+  await expect(saved).toContainText('3-selection accumulator')
+  await expect(saved).toContainText(`100.00 → ${round2(100 * odds).toFixed(2)}`)
+})
+
+test('E2E-04 register, import the local slip, sign out and back in: the accumulator is kept', async ({ page }) => {
+  await adult(page)
+  await page.goto('/builder')
+  await pick(page, 'Leeds', 'Wolves', 'Match Result', 'Leeds to win')
+  await page.getByRole('button', { name: 'Save', exact: true }).click() // saved in this browser
+  const acct = newAccount()
+  await register(page, acct)
+  const offer = page.getByRole('region', { name: 'Import from this browser' })
+  await expect(offer).toContainText('This browser has 1 saved accumulator')
+  await offer.getByRole('button', { name: 'Import' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Imported 1 accumulator' })).toBeVisible()
+  await signOut(page, acct.email)
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k !== 'bp.age18') localStorage.removeItem(k) }) // a "new device"
+  await page.reload()
+  await signIn(page, acct)
+  // Kept in the account: the same one-leg accumulator at Leeds's price (1.80), on a browser with no local copy.
+  const saved = page.getByRole('table', { name: /Saved accumulators/ })
+  await expect(saved).toContainText('1-selection accumulator')
+  await expect(saved).toContainText(HOME_ODDS[3].toFixed(2))
+})
+
+test('E2E-05 assistant: "build a 3-leg accumulator" shows a card; Open builder has the same legs', async ({ page }) => {
+  await adult(page)
+  await page.goto('/')
+  await page.getByRole('banner').getByRole('button', { name: 'Ask the assistant' }).click()
+  const input = page.getByRole('textbox', { name: 'Ask the assistant' })
+  await input.fill('Please build a 3-leg accumulator')
+  await input.press('Enter')
+  const card = page.getByRole('region', { name: 'Accumulator from the assistant' })
+  await expect(card).toContainText('3-selection accumulator')
+  // Each leg names its match "Home v Away"; the builder must hold the same three matches.
+  const legs = (await card.locator('.chat-slip-legs li').allInnerTexts()).map((t) => /([A-Z][\w ]*? v [A-Z][\w]*)/.exec(t)?.[1])
+  expect(legs).toHaveLength(3)
+  expect(legs.every(Boolean)).toBe(true)
+  await card.getByRole('button', { name: 'Open builder' }).click()
+  await expect(page).toHaveURL(/\/builder$/)
+  await expect(page.getByRole('link', { name: 'Accumulator builder, 3 selections' })).toBeVisible()
+  const slip = page.locator('.slip')
+  for (const m of legs) await expect(slip).toContainText(m)
+})
+
+test('E2E-06 admin: toggles a source and sees fetch runs; a normal user is refused', async ({ page, request }) => {
+  await adult(page)
+  await page.goto('/admin')
+  await expect(page.getByText('Administrators only')).toBeVisible()
+  await signIn(page, ADMIN)
+  const sources = page.getByRole('region', { name: 'Sources' })
+  await sources.getByRole('button', { name: 'Turn off SportsMole' }).click()
+  await expect(sources.getByRole('button', { name: 'Turn on SportsMole' })).toHaveAttribute('aria-pressed', 'false')
+  await sources.getByRole('button', { name: 'Turn on SportsMole' }).click() // leave it as found
+  await expect(sources.getByRole('button', { name: 'Turn off SportsMole' })).toHaveAttribute('aria-pressed', 'true')
+  const runs = page.getByRole('region', { name: 'Fetch runs' })
+  await expect(runs.getByRole('cell', { name: 'fetch', exact: true })).toBeVisible() // the server's seeded run
+  await expect(runs).toContainText('ok')
+  // A normal user: the page says so and the API answers 403.
+  await signOut(page, ADMIN.email)
+  const user = newAccount()
+  await register(page, user)
+  await expect(page.getByText('Administrators only')).toBeVisible()
+  const cookies = await page.context().cookies()
+  const res = await request.get('/api/admin/users', { headers: { Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } })
+  expect(res.status()).toBe(403)
+})

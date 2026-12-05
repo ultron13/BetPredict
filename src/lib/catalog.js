@@ -68,7 +68,8 @@ export const PROVIDERS = [
 ]
 
 /** Friendly label for an external match link based on its host. */
-export function linkLabel(url = '') {
+export function linkLabel(link) {
+  const url = String(link ?? '') // a match may have no source link (null)
   if (url.includes('bettingexpert')) return 'bettingexpert'
   if (url.includes('sportsmole')) return 'SportsMole'
   if (url.includes('sportskeeda')) return 'Sportskeeda'

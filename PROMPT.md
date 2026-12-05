@@ -280,7 +280,7 @@ features on top of it.
   outcome history, the sample size shown next to every %. → `TRK-*`
 - [x] **B16 Dark theme and responsive pass** at 320, 768, 1024 and 1440 px; keyboard and focus
   checks; reduced motion. → `UI-RESP-*`, `UI-A11Y-*`
-- [ ] **B17 E2E.** Add Playwright (`npm run e2e`, not part of the coverage gate) for the
+- [x] **B17 E2E.** Add Playwright (`npm run e2e`, not part of the coverage gate) for the
   journeys in `TEST.md` §5. → `E2E-*`
 - [ ] **B18 Docs.** README setup and deployment, env vars, admin bootstrap, the source
   registry, and the API table kept current. → none (review)
