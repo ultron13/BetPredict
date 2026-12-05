@@ -296,9 +296,9 @@ reproduce every number below.
 | [ ] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |
 | [ ] ALG-BT-01 ★ | Leakage guard: an input timestamped after kickoff | the harness throws |
 | [ ] ALG-BT-02 | Backtest of the market against itself | skill 0; Diebold–Mariano not significant |
-| [ ] ALG-CAL-01 | PAV isotonic regression on a known sequence | the textbook monotone result |
-| [ ] ALG-CAL-02 | Platt on perfectly calibrated data | slope ≈ 1, intercept ≈ 0 |
-| [ ] ALG-CAL-03 | ECE of perfectly calibrated bins | 0 |
+| [x] ALG-CAL-01 | PAV isotonic regression on a known sequence | the textbook monotone result |
+| [x] ALG-CAL-02 | Platt on perfectly calibrated data | slope ≈ 1, intercept ≈ 0 |
+| [x] ALG-CAL-03 | ECE of perfectly calibrated bins | 0 |
 | [x] ALG-AGG-01 ★ | `nEff(m = 5, ρ = 0.6)` | 1.4706 |
 | [x] ALG-AGG-02 | Naive Bayes: market (0.45, 0.28, 0.27) and one tipster (accuracy 0.5) picking H | (0.620, 0.193, 0.186) |
 | [x] ALG-AGG-03 | Pool (0.50, 0.30, 0.20), (0.60, 0.25, 0.15) and (0.45, 0.30, 0.25) | linear (0.517, 0.283, 0.200); log (0.518, 0.285, 0.198) |

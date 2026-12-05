@@ -17,6 +17,7 @@ import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano }
 import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
 import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/predictions.mjs'
 import { sourceDependence } from '../../shared/aggregate.mjs'
+import { reliabilityBins, ece, murphy, oneVsRest, calibrationMethodFor } from '../../shared/calibration.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
 export function withAcc(o) {
@@ -139,6 +140,7 @@ const meanOf = (rows) => {
 /** Score the frozen forecasts of the given matches. See the block comment above. */
 export function forecastScores(matches) {
   const per = Object.fromEntries(FORECASTERS.map((f) => [f, []]))
+  const vecs = Object.fromEntries(FORECASTERS.map((f) => [f, { v: [], o: [] }]))
   const pairs = []
   const excluded = { inPlay: 0, unscorable: 0, unverifiedTiming: 0 }
   for (const m of matches) {
@@ -162,6 +164,8 @@ export function forecastScores(matches) {
         continue
       }
       per[name].push(row[name])
+      vecs[name].v.push(f.probs)
+      vecs[name].o.push(o)
     }
     if (row.market && row.model) pairs.push(row)
   }
@@ -179,7 +183,25 @@ export function forecastScores(matches) {
     }
   }
   out.excluded = excluded
+  out.calibration = Object.fromEntries(FORECASTERS.map((f) => [f, calibrationReport(vecs[f].v, vecs[f].o)]))
   return out
+}
+
+/** Below this many one-vs-rest points the reliability diagram is not drawn (too few per bin). */
+export const MIN_RELIABILITY_POINTS = 30
+
+/**
+ * How well calibrated one forecaster's frozen forecasts were (backlog A9): one-vs-rest pairs
+ * over every outcome, 10 equal-mass reliability bins with Wilson intervals, ECE, the Murphy
+ * decomposition, and the recalibration the sample could support. Null bins below
+ * MIN_RELIABILITY_POINTS; the counts are always given.
+ */
+export function calibrationReport(vectors, outcomes) {
+  const { ps, ys } = oneVsRest(vectors, outcomes)
+  const n = ps.length
+  if (n < MIN_RELIABILITY_POINTS) return { forecasts: vectors.length, points: n, bins: null, ece: null, murphy: null, recalibration: calibrationMethodFor(vectors.length) }
+  const bins = reliabilityBins(ps, ys, { bins: 10 })
+  return { forecasts: vectors.length, points: n, bins, ece: ece(bins), murphy: murphy(ps, ys), recalibration: calibrationMethodFor(vectors.length) }
 }
 
 export const STATS_PERIODS = [7, 14, RETAIN_DAYS]

@@ -254,7 +254,7 @@ features on top of it.
   Pinnacle closing odds, reporting RPS, log loss, Diebold–Mariano vs market and CLV, with the
   leakage checklist enforced (inputs must predate kickoff). It decides whether the model may
   move away from the market. → `ALG-BT-*`
-- [ ] **A9 Calibration.** `shared/calibration.mjs` with fitPlatt, fitBeta, pav (isotonic only
+- [x] **A9 Calibration.** `shared/calibration.mjs` with fitPlatt, fitBeta, pav (isotonic only
   when n ≥ 1000), powerMap, reliabilityBins, ece and murphy, fitted walk-forward. Add a
   reliability chart to Performance. → `ALG-CAL-*`
 - [x] **A10 Consensus as a probability.** `shared/aggregate.mjs` with logPool, nEff,

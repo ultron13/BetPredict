@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 39) · commit see `git log -1` · tests 917/917 + e2e 8/8 · coverage 98.50 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 40) · commit see `git log -1` · tests 934/934 + e2e 8/8 · coverage 98.50 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -214,6 +214,20 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] A9 ✅ (iteration 40): `shared/calibration.mjs` (logisticFit by Newton/IRLS with Gaussian
+  elimination, fitPlatt, fitBeta, pav, fitIsotonic gated at n ≥ 1000, powerMap, fitPowerMap by
+  golden section, reliabilityBins, ece, murphy, calibrationMethodFor, walkForward, oneVsRest).
+  Tests use exactly-calibrated weighted data (weight p on y = 1, 1 − p on y = 0), so the MLE is
+  known: Platt a = 1, b = 0; a planted σ(2·logit p − 0.5) is recovered as 2 / −0.5; beta a = b = 1,
+  c = 0; PAV 1 3 2 4 3 5 → 1 2.5 2.5 3.5 3.5 5; Murphy 0.0025 − 0.0625 + 0.25 = 0.19 = Brier;
+  walk-forward: changing a later outcome leaves every earlier calibrated value unchanged, and
+  ties do not train each other. **Bug found by the tests:** equal-mass bins split runs of equal
+  forecasts, so a perfectly calibrated set showed ECE 0.28 depending on input order; bins now
+  keep ties together, with a shuffle-invariance test. Stats: `scores.calibration` per forecaster
+  (bins only from 30 one-vs-rest points). Performance: a "Calibration" panel with a reliability
+  diagram per forecaster (diagonal, Wilson whiskers, table view). Browser: renders "0 scored
+  forecasts so far" for both on the real data (correct), no overflow. Recalibration is not applied
+  to displayed probabilities: the market needs none by default and there is no model yet.
 - [x] A12 ✅ (iteration 39): `RISK_MIN_PROB` (65/55/45 % per leg) is gone. `RISK_TIERS` in
   `shared/acca-math.mjs` makes a risk level a band of the accumulator's combined estimated chance
   (conservative ≥ 25 %, balanced 10–25 %, bold 2–10 %, the existing `RISK_BANDS`). `autoBuild`
@@ -431,6 +445,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 934/934, cov 98.52 %, build ok; browser /analytics Calibration panel (empty state, real data); IDs ticked: ALG-CAL-01..03
 - 2026-12-05 verify ✅ 917/917, cov 98.5 %, build ok; IDs ticked: ALG-AC-07 (new)
 - 2026-12-05 verify ✅ 914/914, cov 98.50 % (shared/ratings 100 % lines), build ok; IDs ticked: ALG-ELO-01..04, ALG-G2-01, ALG-PI-01
 - 2026-12-05 verify ✅ 899/899, cov 98.50 %, build ok; real data: consensusModel favourite n = 0, so no consensus probability is shown (correct)

@@ -240,3 +240,49 @@ export function ProfitLine({ points, format }) {
     </figure>
   )
 }
+
+/**
+ * Reliability diagram (backlog A9): each equal-mass bin's mean forecast (x) against how often
+ * the outcome happened (y), with its 95 % Wilson interval; the diagonal is perfect calibration.
+ * `report` is stats.scores.calibration[forecaster].
+ */
+export function ReliabilityChart({ report, name }) {
+  if (!report?.bins) {
+    return <p className="muted chart-empty">{name}: {report?.forecasts ?? 0} scored forecast{report?.forecasts === 1 ? '' : 's'} so far; the reliability diagram needs at least 10 (30 outcome probabilities).</p>
+  }
+  const X = (p) => p * 100
+  const Y = (p) => 100 - p * 100
+  const pc = (p) => `${Math.round(p * 100)}%`
+  return (
+    <figure className="chart">
+      <figcaption className="chart-cap">{name}: forecast chance (across) against how often it happened (up)</figcaption>
+      <Plot ticks={[[0, '100%'], [50, '50%'], [100, '0%']]} xLabels={['0%', '50%', '100%']} label={`${name} reliability diagram: ${report.bins.length} bins, expected calibration error ${pc(report.ece)}`}>
+        <line x1="0" y1="100" x2="100" y2="0" className="ref-line" vectorEffect="non-scaling-stroke" />
+        {report.bins.map((b, i) => (
+          <g key={i}>
+            <line x1={X(b.meanP)} x2={X(b.meanP)} y1={Y(b.lo)} y2={Y(b.hi)} className="whisker" vectorEffect="non-scaling-stroke" />
+            <line x1={X(b.meanP) - 1.2} x2={X(b.meanP) + 1.2} y1={Y(b.rate)} y2={Y(b.rate)} className="line" vectorEffect="non-scaling-stroke" />
+          </g>
+        ))}
+      </Plot>
+      <p className="dash-note">
+        Expected calibration error <strong className="num">{(report.ece * 100).toFixed(1)}%</strong> over {report.forecasts} forecasts
+        ({report.points} outcome probabilities). Murphy: reliability {report.murphy.reliability.toFixed(4)}, resolution {report.murphy.resolution.toFixed(4)},
+        uncertainty {report.murphy.uncertainty.toFixed(4)}. {report.recalibration === 'none'
+          ? 'Too few settled forecasts to fit a recalibration (needs 100).'
+          : `Enough to fit ${report.recalibration === 'platt' ? 'Platt scaling' : 'isotonic regression'} walk-forward.`}
+      </p>
+      <details className="chart-table">
+        <summary>View as table</summary>
+        <table className="data-table">
+          <thead><tr><th scope="col" className="ta-r">Mean forecast</th><th scope="col" className="ta-r">Happened</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">n</th></tr></thead>
+          <tbody>
+            {report.bins.map((b, i) => (
+              <tr key={i}><td className="ta-r num">{pc(b.meanP)}</td><td className="ta-r num">{pc(b.rate)}</td><td className="ta-r num">{pc(b.lo)}–{pc(b.hi)}</td><td className="ta-r num">n = {b.n}{b.n < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  )
+}

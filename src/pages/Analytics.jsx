@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
-import { AccuracyBars, RollingLine } from '../components/charts.jsx'
+import { AccuracyBars, RollingLine, ReliabilityChart } from '../components/charts.jsx'
 import { ProbabilityScores } from '../components/scores.jsx'
 import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE } from '../lib/analytics.js'
 import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
@@ -110,6 +110,14 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
           {level === 'match' && (
             <Panel title="Probability scores" meta="How good the probabilities were, not just the picks: proper scoring rules on the match result.">
               <ProbabilityScores scores={stats.scores} />
+            </Panel>
+          )}
+          {level === 'match' && (
+            <Panel title="Calibration" meta="When a forecaster says 70%, does it happen about 70% of the time? Closer to the diagonal is better." id="calibration">
+              <div className="calib-grid">
+                <ReliabilityChart report={stats.scores?.calibration?.market} name="Market" />
+                <ReliabilityChart report={stats.scores?.calibration?.model} name="BetPredict Model" />
+              </div>
             </Panel>
           )}
         </>

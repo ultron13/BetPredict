@@ -378,3 +378,26 @@ describe('the consensus probability in the expert panel (A10 slice 2)', () => {
     expect(document.body.textContent).not.toContain('Market updated by the experts')
   })
 })
+
+describe('ReliabilityChart (A9)', () => {
+  it('draws bins with the diagonal and a table, or says how many forecasts it still needs', async () => {
+    const { ReliabilityChart } = await import('../../src/components/charts.jsx')
+    const report = {
+      forecasts: 40, points: 120, ece: 0.034, recalibration: 'none',
+      murphy: { reliability: 0.0012, resolution: 0.03, uncertainty: 0.2 },
+      bins: [{ n: 60, meanP: 0.2, rate: 0.25, lo: 0.16, hi: 0.37 }, { n: 60, meanP: 0.6, rate: 0.55, lo: 0.42, hi: 0.67 }],
+    }
+    const r = render(<ReliabilityChart report={report} name="Market" />)
+    expect(screen.getByRole('img', { name: 'Market reliability diagram: 2 bins, expected calibration error 3%' })).toBeInTheDocument()
+    expect(document.body.textContent).toContain('Expected calibration error 3.4% over 40 forecasts (120 outcome probabilities)')
+    expect(document.body.textContent).toContain('Too few settled forecasts to fit a recalibration (needs 100).')
+    expect(screen.getAllByRole('row')).toHaveLength(3)
+    expect(screen.getByRole('cell', { name: '16%–37%' })).toBeInTheDocument()
+    r.unmount()
+    const r2 = render(<ReliabilityChart report={{ ...report, recalibration: 'platt' }} name="Market" />)
+    expect(document.body.textContent).toContain('Enough to fit Platt scaling walk-forward.')
+    r2.unmount()
+    render(<ReliabilityChart report={{ forecasts: 1, points: 3, bins: null }} name="BetPredict Model" />)
+    expect(document.body.textContent).toBe('BetPredict Model: 1 scored forecast so far; the reliability diagram needs at least 10 (30 outcome probabilities).')
+  })
+})
