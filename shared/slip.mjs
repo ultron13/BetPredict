@@ -524,6 +524,13 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
 }
 
 /** Plain-text slip for the clipboard. */
+/** Money with thousands separators and 2 dp: fmtMoney(2700, 'R') → "R2,700.00"; "—" when not a number. */
+export const fmtMoney = (n, currency = '') => (Number.isFinite(n) ? `${currency}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
+
+/** Shown wherever combined odds are: on screen and in copied text (CALC-08). */
+export const INDEPENDENCE_NOTE = 'Combined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.'
+
+/** Plain-text accumulator for copying: legs, combined odds, stake and return, and the independence note. */
 export function slipText(slip, { currency = '' } = {}) {
   const sum = slipSummary(slip)
   const head = `BetPredict accumulator — ${sum.legs} selection${sum.legs === 1 ? '' : 's'}${sum.combinedOdds ? `, combined odds ${sum.combinedOdds.toFixed(2)}` : ''}`
@@ -531,8 +538,8 @@ export function slipText(slip, { currency = '' } = {}) {
     const o = legOdds(l)
     return `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}${isValidOdds(o) ? ` @ ${o.toFixed(2)}` : ''}`
   })
-  const money = sum.returns != null ? [`Stake ${currency}${sum.stake} → potential return ${currency}${sum.returns.toFixed(2)}`] : []
-  return [head, ...legs, ...money].join('\n')
+  const money = sum.returns != null ? [`Stake ${fmtMoney(sum.stake, currency)} → potential return ${fmtMoney(sum.returns, currency)}`] : []
+  return [head, ...legs, ...money, ...(sum.combinedOdds != null ? [INDEPENDENCE_NOTE] : [])].join('\n')
 }
 
 /** Is this a result-type selection (for labelling)? */

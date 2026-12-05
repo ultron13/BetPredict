@@ -10,7 +10,7 @@ import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
-  selectionOptions, slipSummary, gradeSlip, slipText, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
+  selectionOptions, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
   isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -26,7 +26,7 @@ const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['dou
 const CHANCE_OPTIONS = [['0', 'Any chance'], ['0.5', '50%+'], ['0.6', '60%+'], ['0.7', '70%+']]
 const PAGE = 20
 
-export const money = (n, currency = '') => (Number.isFinite(n) ? `${currency}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
+export const money = fmtMoney // kept for the pages that import it from here
 
 function useCopy() {
   const [msg, setMsg] = useState('')

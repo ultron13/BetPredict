@@ -40,6 +40,7 @@ function mockServer(mode = 'live', { stats = true } = {}) {
     if (u.pathname.startsWith('/api/')) {
       if (mode !== 'live') return html()
       if (u.pathname === '/api/health') return json({ status: 'ok', redis: true })
+      if (u.pathname === '/api/assistant') return json({ configured: true, model: 'test/model' }) // so the assistant can be opened
       if (u.pathname === '/api/dates') return json(Object.values(SLATES).map(summariseSlate))
       if (u.pathname === '/api/stats') return stats ? json(computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'), { days: Number(u.searchParams.get('days')) || 31 })) : json({ error: 'x' }, 500)
       if (u.pathname === '/api/slate') {
@@ -93,8 +94,53 @@ describe('UI-A11Y-01 accessible names on every page', () => {
     mockServer()
     renderAt('/')
     await waitFor(() => expect(document.querySelectorAll(INTERACTIVE).length).toBeGreaterThan(3))
-    const open = screen.getAllByRole('button').find((b) => /assistant/i.test(computeAccessibleName(b)))
-    if (open) await userEvent.click(open)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
+    expect(screen.getByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument()
     expect(unnamed()).toEqual([])
+  })
+})
+
+// UI-BTN-01: no dead controls. React keeps each element's props on its DOM node
+// (`__reactProps$…`), so a button counts as live when it has an onClick (or onMouseDown /
+// onKeyDown), or is a submit button in a form with onSubmit; a link when it has a real href
+// or an onClick. Native controls that work without a handler (summary, label) are not checked.
+const propsOf = (el) => el[Object.keys(el).find((k) => k.startsWith('__reactProps$'))] ?? {}
+function deadControls() {
+  const live = (el) => {
+    const p = propsOf(el)
+    if (p.onClick || p.onMouseDown || p.onKeyDown || p.onPointerDown) return true
+    if (el.tagName === 'A') { const h = el.getAttribute('href'); return Boolean(h && h !== '#' && !h.startsWith('javascript:')) }
+    if (el.type === 'submit' && el.form && propsOf(el.form).onSubmit) return true
+    return false
+  }
+  return [...document.querySelectorAll('button, a, [role=button], [role=tab], [role=menuitem]')]
+    .filter((el) => !el.closest('[hidden], [aria-hidden="true"]'))
+    .filter((el) => !live(el))
+    .map((el) => el.outerHTML.slice(0, 160))
+}
+
+describe('UI-BTN-01 no dead buttons or links', () => {
+  it.each(PAGES)('%s', async (path) => {
+    mockServer()
+    renderAt(path)
+    await waitFor(() => expect(document.querySelectorAll('.skeleton')).toHaveLength(0), { timeout: 8000 })
+    await waitFor(() => expect(document.querySelectorAll('button').length).toBeGreaterThan(3))
+    expect(deadControls()).toEqual([])
+  })
+  it('the open assistant, the command palette and an expanded match have none either', async () => {
+    mockServer()
+    renderAt('/predictions')
+    await waitFor(() => expect(document.querySelectorAll('.skeleton')).toHaveLength(0), { timeout: 8000 })
+    const expand = await screen.findAllByRole('button', { name: /^Show all \d+ predictions$|^Show match details$/ })
+    await userEvent.click(expand[0])
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
+    expect(screen.getByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Search pages/ }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(deadControls()).toEqual([])
+  })
+  it('the sweep itself flags a button without a handler and a link to "#"', () => {
+    render(<div><button type="button">Nothing</button><a href="#">Nowhere</a><button type="button" onClick={() => {}}>Live</button><a href="/x">Somewhere</a></div>)
+    expect(deadControls()).toEqual(['<button type="button">Nothing</button>', '<a href="#">Nowhere</a>'])
   })
 })

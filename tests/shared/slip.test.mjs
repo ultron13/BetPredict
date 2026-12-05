@@ -294,7 +294,7 @@ describe('slipText and sanitizeSlip', () => {
   it('writes a plain-text slip with prices and returns', () => {
     const text = slipText({ legs: [leg({ userOdds: 2.5 }), leg({ matchId: 'x', odds: null })], stake: 10 }, { currency: 'R' })
     expect(text).toBe('BetPredict accumulator — 2 selections\n1. A v B: Match Result — A to win @ 2.50\n2. A v B: Match Result — A to win')
-    expect(slipText({ legs: [leg()], stake: 10 }, { currency: 'R' })).toBe('BetPredict accumulator — 1 selection, combined odds 2.00\n1. A v B: Match Result — A to win @ 2.00\nStake R10 → potential return R20.00')
+    expect(slipText({ legs: [leg()], stake: 10 }, { currency: 'R' })).toBe('BetPredict accumulator — 1 selection, combined odds 2.00\n1. A v B: Match Result — A to win @ 2.00\nStake R10.00 → potential return R20.00\nCombined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.')
     expect(slipText({ legs: [leg()] })).not.toContain('Stake')
   })
   it('keeps known fields with bounded values only', () => {
@@ -421,5 +421,30 @@ describe('TRK-03 outcome history by status and category', () => {
     expect(by.custom).toMatchObject({ total: 5, won: 1, lost: 1 })
     expect(by.betpredict).toMatchObject({ total: 1, won: 1 })
     expect(outcomeHistory([])).toEqual({ overall: { total: 0, won: 0, lost: 0, void: 0, cashed: 0, pending: 0, settled: 0, winRate: null }, byCategory: [] })
+  })
+})
+
+describe('CALC: the TEST.md §3.2 vectors, exactly', () => {
+  const L = (matchId, odds) => leg({ matchId, odds })
+  it('CALC-01 legs 1.50, 2.00, 1.80 → combined odds 5.40', () => {
+    expect(slipSummary({ legs: [L('a', 1.5), L('b', 2), L('c', 1.8)] }).combinedOdds).toBe(5.4)
+  })
+  it('CALC-02 combined 5.40 with stake 500 → return 2700.00, profit 2200.00', () => {
+    expect(slipSummary({ legs: [L('a', 1.5), L('b', 2), L('c', 1.8)], stake: 500 })).toMatchObject({ returns: 2700, profit: 2200 })
+  })
+  it('CALC-03 the return comes from the unrounded product: 1.33³ × 10 = 23.53 (not 2.35 × 10 = 23.50)', () => {
+    const s = slipSummary({ legs: [L('a', 1.33), L('b', 1.33), L('c', 1.33)], stake: 10 })
+    expect([s.combinedOdds, s.returns]).toEqual([2.35, 23.53])
+    expect(Math.round(2.35 * 10 * 100) / 100).toBe(23.5) // what the rounded product would have given
+  })
+  it('CALC-08 copied text: R2,700.00-style money and the independence note', async () => {
+    const { fmtMoney, INDEPENDENCE_NOTE } = await import('../../shared/slip.mjs')
+    const text = slipText({ legs: [L('a', 1.5), L('b', 2), L('c', 1.8)], stake: 500 }, { currency: 'R' })
+    expect(text).toContain('combined odds 5.40')
+    expect(text).toContain('Stake R500.00 → potential return R2,700.00')
+    expect(text.split('\n').at(-1)).toBe(INDEPENDENCE_NOTE)
+    expect([fmtMoney(1234567.891, '£'), fmtMoney(0), fmtMoney(null, 'R'), fmtMoney(NaN)]).toEqual(['£1,234,567.89', '0.00', '—', '—'])
+    expect(slipText({ legs: [] })).not.toContain(INDEPENDENCE_NOTE) // nothing to multiply
+    expect(slipText({ legs: [L('a', 1.5), L('b', null)] })).not.toContain(INDEPENDENCE_NOTE) // an unpriced leg: no combined odds
   })
 })

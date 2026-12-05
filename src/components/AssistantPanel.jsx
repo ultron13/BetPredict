@@ -7,7 +7,7 @@ import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
 import { toBlocks, toInline, errorText, stepText, mentionedFixtures } from '../lib/assistant.js'
 import { useSlipContext } from '../hooks/useSlip.js'
-import { slipSummary, legOdds, slipText } from '../../shared/slip.mjs'
+import { slipSummary, legOdds, slipText, INDEPENDENCE_NOTE } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fmtOdds, fmtProb } from '../lib/format.js'
 import { RgLink } from './rg.jsx'
@@ -76,7 +76,7 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
           </p>
           {sum.warnings.some((w) => w.code === 'estimated_prices') && <p className="chat-slip-note">Prices are model or estimated fair prices, not bookmaker odds.</p>}
           {sum.warnings.some((w) => w.code === 'same_match') && <p className="chat-slip-note">Some selections share a match, so they win or lose together more often than the odds suggest.</p>}
-          <p className="chat-slip-note">Combined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.</p>
+          <p className="chat-slip-note">{INDEPENDENCE_NOTE}</p>
         </>
       ) : <p className="muted">The accumulator is empty.</p>}
       <div className="chat-slip-actions">

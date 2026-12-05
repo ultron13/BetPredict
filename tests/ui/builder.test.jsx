@@ -485,3 +485,31 @@ describe('B13 markets in the builder and the breakdown', () => {
     expect(screen.getByText('Half lost')).toBeInTheDocument()
   })
 })
+
+describe('CALC-07 every surface shows the same figures for the same slip', () => {
+  it('builder, assistant card and compare view: combined odds 5.40 and R500.00 → R2,700.00', async () => {
+    const { default: CompareAccumulators } = await import('../../src/components/CompareAccumulators.jsx')
+    const s = testSlate()
+    // Legs 1.50, 2.00 and 1.80 (the user's own prices), stake 500 in rand: the CALC-01/02 vector.
+    const legs = [['m0', 'Arsenal to win', 1.5], ['m1', 'Burnley to win', 2], ['m2', 'Chelsea to win', 1.8]].map(([m, pick, userOdds]) => ({ ...sel(s, m, 'Match Result', pick), userOdds }))
+    const slip = { legs, stake: 500, currency: 'R' }
+    expect(slipSummary(slip)).toMatchObject({ combinedOdds: 5.4, returns: 2700 })
+    window.localStorage.setItem(SLIP_KEY, JSON.stringify(slip))
+    renderWith(s, <>
+      <Builder slate={s} />
+      <SlipCard slip={slip} />
+      <CompareAccumulators slips={[{ ...slip, name: 'One' }, { ...slip, name: 'Two' }]} onClose={() => {}} />
+    </>)
+    // Builder
+    const fig = (label) => screen.getAllByText(label, { selector: 'dt' })[0].nextElementSibling.textContent
+    expect(fig('Combined odds')).toBe('5.40')
+    expect(fig('Potential return')).toBe('R2,700.00')
+    // Assistant card
+    const card = screen.getByRole('region', { name: 'Accumulator from the assistant' })
+    expect(card.querySelector('.chat-slip-sum').textContent).toMatch(/^Odds 5\.40 · R500\.00 returns R2,700\.00/)
+    // Compare view: one row per figure, one cell per accumulator
+    const cells = (label) => screen.getAllByRole('rowheader', { name: label }).map((h) => within(h.closest('tr')).getAllByRole('cell').map((c) => c.textContent)).find((c) => c.length === 2)
+    expect(cells('Combined odds')).toEqual(['5.40', '5.40'])
+    expect(cells('Stake → return')).toEqual(['R500.00 → R2,700.00', 'R500.00 → R2,700.00'])
+  })
+})

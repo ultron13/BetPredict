@@ -66,14 +66,14 @@ excluded (`src/main.jsx`, `server/index.mjs`). Do not add exclusions to pass the
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] CALC-01 ★ | Legs 1.50, 2.00, 1.80 | combined odds 5.40 |
-| [ ] CALC-02 ★ | Combined 5.40 with stake 500 | return 2700.00 |
-| [ ] CALC-03 ★ | Rounding uses the unrounded product (e.g. 1.33 × 1.33 × 1.33, stake 10) | 23.53, not computed from a rounded product |
+| [x] CALC-01 ★ | Legs 1.50, 2.00, 1.80 | combined odds 5.40 |
+| [x] CALC-02 ★ | Combined 5.40 with stake 500 | return 2700.00 |
+| [x] CALC-03 ★ | Rounding uses the unrounded product (e.g. 1.33 × 1.33 × 1.33, stake 10) | 23.53, not computed from a rounded product |
 | [x] CALC-04 ★ | The user's price overrides the source price | uses `userOdds` |
 | [x] CALC-05 ★ | A leg without a price, or stake ≤ 0, > 1,000,000 or NaN | no return; a warning |
 | [x] CALC-06 ★ | Two legs from the same match | a correlation warning |
-| [ ] CALC-07 ★ | Every UI surface (builder, chat card, compare view) shows the same figures for the same slip | same `slipSummary` output rendered |
-| [ ] CALC-08 | Copy or `slipText` with currency R | `R2,700.00`-style text with the independence disclaimer |
+| [x] CALC-07 ★ | Every UI surface (builder, chat card, compare view) shows the same figures for the same slip | same `slipSummary` output rendered |
+| [x] CALC-08 | Copy or `slipText` with currency R | `R2,700.00`-style text with the independence disclaimer |
 
 ### 3.3 Persistence: B1 (`tests/scripts/db.test.mjs`)
 
@@ -201,7 +201,7 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] UI-RESP-01 | At 320 px, no horizontal scroll on the main pages; navigation reachable; touch targets ≥ 44 px (Playwright, B17) |
 | [x] UI-A11Y-01 | Every interactive control has an accessible name; keyboard reaches every action; visible focus |
 | [x] UI-A11Y-02 | The theme toggle persists; the dark theme passes AA contrast for the text tokens |
-| [ ] UI-BTN-01 ★ | Dead-control sweep: every `button` and `a` on each page has a handler or href that changes state, navigates or calls the API (a component test per page) |
+| [x] UI-BTN-01 ★ | Dead-control sweep: every `button` and `a` on each page has a handler or href that changes state, navigates or calls the API (a component test per page) |
 
 ### 3.11 Prediction algorithms: A1–A12 (exact vectors from `docs/research/ALGORITHMS_RESEARCH.md` § Test vectors)
 

@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 34) · commit see `git log -1` · tests 855/855 + e2e 8/8 · coverage 98.45 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 35) · commit see `git log -1` · tests 875/875 + e2e 8/8 · coverage 98.50 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: the unticked **critical** tests: CALC-01/02/03/07 (accumulator arithmetic vectors) and
-  UI-BTN-01 (dead-control sweep); then A10/A11 (no outside data needed) (A6 waits on the user's decision about
+- Next: **A10 Consensus as a probability** and **A11 Ratings** (no outside data needed); the
+  remaining unticked critical tests are theirs and A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
@@ -214,6 +214,18 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] Critical tests (iteration 35): CALC-01/02/03 pinned to TEST.md's exact vectors (5.40;
+  2700.00; 1.33³ × 10 = 23.53, not 23.50 from the rounded product). CALC-07: one test renders the
+  builder, the assistant's card and the compare view for the same slip and reads 5.40 and
+  R500.00 → R2,700.00 from each. **Found:** the compare view had its own copy of the money
+  formatter → all three now use `fmtMoney` from `shared/slip.mjs`. CALC-08: **found** the copied
+  text wrote "R2700.00" (no grouping) and dropped the independence note → `slipText` now uses
+  `fmtMoney` and ends with the same `INDEPENDENCE_NOTE` the chat card shows (only when there are
+  combined odds). UI-BTN-01: a sweep over all 13 pages, plus the open assistant, the command
+  palette and an expanded match, finds no button or link without a handler, a submitting form or
+  a real href (React props read from the DOM); a self-test proves it flags a handler-less button
+  and `href="#"`. The accessibility sweep now really opens the assistant (its fake server reports
+  it configured; before, the check silently skipped it).
 - [x] B18 ✅ (iteration 34): the README is now checked against the code by
   `tests/scripts/docs.test.mjs` (50 checks): all 35 API routes are in the API table with their
   method (mutation-checked by deleting one row); every setting the code reads is in
@@ -363,6 +375,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 875/875, cov 98.50 %, build ok; IDs ticked: CALC-01, 02, 03, 07, 08, UI-BTN-01
 - 2026-12-05 verify ✅ 855/855, cov 98.45 %, build ok; docs checks 50/50; DoD evidence: `grep hashSeed|rnd() providers.mjs` → none; `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities; `grep -r OPENROUTER dist/` → none; the configured OpenRouter key's value not in dist/
 - 2026-12-05 verify ✅ 805/805, cov 98.45 %, build ok; e2e ✅ 8/8 twice (desktop 1280 px, mobile 375/320 px); IDs ticked: E2E-01..07, UI-RESP-01
 - 2026-12-05 verify ✅ 801/801, cov 98.47 %, build ok; browser: 12 pages × 320/768/1024/1440 px (touch at 320), Tab order with focus rings; IDs ticked: UI-A11Y-01, UI-A11Y-02

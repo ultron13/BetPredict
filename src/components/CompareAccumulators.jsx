@@ -3,6 +3,7 @@
 // they were independent (shared/compare.mjs).
 import { AlertTriangle, X } from 'lucide-react'
 import { compareSlips } from '../../shared/compare.mjs'
+import { fmtMoney as money } from '../../shared/slip.mjs'
 import { fmtOdds } from '../lib/format.js'
 import { IconButton, ICON } from './ui.jsx'
 
@@ -14,7 +15,6 @@ export function fmtChance(p) {
   return `${v >= 10 ? Math.round(v) : Number(v.toPrecision(2))}%`
 }
 const fmtPhi = (v) => (Number.isFinite(v) ? `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(2)}` : '—')
-const money = (v, cur) => (Number.isFinite(v) ? `${cur || ''}${v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
 
 function sharedLabel(m) {
   if (m.contradiction) return 'Cannot all win'
