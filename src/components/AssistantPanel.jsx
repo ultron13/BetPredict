@@ -75,7 +75,11 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
     return s ? { legs: s.legs, stake: s.stake, currency: s.currency } : undefined
   }, [])
   const applySlip = slipApi?.applySlip
-  const { messages, pending, error, steps, draft: answerDraft, send, retry, reset } = useAssistant({ getSlip, onSlip: applySlip })
+  const reloadSaved = slipApi?.reloadSaved
+  const onActions = useCallback((actions) => {
+    if (actions.some((a) => a.ok && a.tool === 'save_accumulator')) reloadSaved?.()
+  }, [reloadSaved])
+  const { messages, pending, error, steps, draft: answerDraft, send, retry, reset } = useAssistant({ getSlip, onSlip: applySlip, onActions })
   const lastSlipAt = messages.findLastIndex((m) => m.slip)
   const [draft, setDraft] = useState('')
   const [tall, setTall] = useState(false)

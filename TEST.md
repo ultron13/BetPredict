@@ -127,16 +127,16 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 
 | ID | Case |
 |---|---|
-| [ ] AI-TOOL-01 ★ | `get_fixtures` returns only fixtures on the slate for the date or sport; an empty date gives an explicit empty result with the reason |
-| [ ] AI-TOOL-02 ★ | `get_match_predictions` returns every tip with its provider, the consensus counts, the % and `note: "agreement, not probability"` |
-| [ ] AI-TOOL-03 ★ | `get_match_statistics` returns only data that exists; form, H2H and injuries are `unavailable` with a reason (never invented) |
-| [ ] AI-TOOL-04 ★ | `calculate_accumulator` equals `slipSummary` for the same legs and stake (CALC-01/02 figures) |
-| [ ] AI-TOOL-05 ★ | `save_accumulator` while logged out gives a "sign in required" result; logged in, it persists and returns the id |
-| [ ] AI-TOOL-06 | `list_saved_accumulators` and `load_saved_accumulator` are owner-scoped; loading replaces the slip and reports it as changed |
-| [ ] AI-TOOL-07 ★ | **Anti-hallucination:** the model sends a `selection_id`, team or match not on the slate. The tool returns an error and the slip is unchanged |
-| [ ] AI-TOOL-08 ★ | Unknown tool name, invalid JSON arguments or out-of-range numbers return a structured error; the loop continues |
-| [ ] AI-TOOL-09 | Every tool schema is strict (`additionalProperties: false`) and listed in `TOOL_DEFS` |
-| [ ] AI-TOOL-10 | Each tool call increments the per-tool usage counter (used by ADM-07) |
+| [x] AI-TOOL-01 ★ | `get_fixtures` returns only fixtures on the slate for the date or sport; an empty date gives an explicit empty result with the reason |
+| [x] AI-TOOL-02 ★ | `get_match_predictions` returns every tip with its provider, the consensus counts, the % and `note: "agreement, not probability"` |
+| [x] AI-TOOL-03 ★ | `get_match_statistics` returns only data that exists; form, H2H and injuries are `unavailable` with a reason (never invented) |
+| [x] AI-TOOL-04 ★ | `calculate_accumulator` equals `slipSummary` for the same legs and stake (CALC-01/02 figures) |
+| [x] AI-TOOL-05 ★ | `save_accumulator` while logged out gives a "sign in required" result; logged in, it persists and returns the id |
+| [x] AI-TOOL-06 | `list_saved_accumulators` and `load_saved_accumulator` are owner-scoped; loading replaces the slip and reports it as changed |
+| [x] AI-TOOL-07 ★ | **Anti-hallucination:** the model sends a `selection_id`, team or match not on the slate. The tool returns an error and the slip is unchanged |
+| [x] AI-TOOL-08 ★ | Unknown tool name, invalid JSON arguments or out-of-range numbers return a structured error; the loop continues |
+| [x] AI-TOOL-09 | Every tool schema is strict (`additionalProperties: false`) and listed in `TOOL_DEFS` |
+| [x] AI-TOOL-10 | Each tool call increments the per-tool usage counter (used by ADM-07) |
 
 ### 3.7 Conversation, streaming and chat UI: B7–B9
 

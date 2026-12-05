@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 18) · commit see `git log -1` · tests 620/620 · coverage 98.57 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 19) · commit see `git log -1` · tests 638/638 · coverage 98.5 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B6 Missing assistant tools** (check `PROMPT.md` B6 for the list against
-  `server/slip-tools.mjs`; AI-TOOL-* IDs).
+- Next: **B7 Conversation persistence** (`/api/conversations` for signed-in users, the slip as
+  conversation state, a history list in the panel; AI-CONV-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -138,7 +138,14 @@ task per iteration, tests first.
   score to 20–20); single slips with contradictory legs now get chance 0 and a `contradiction`
   warning (previously null). Builder: compare checkboxes (max 3, the slip being built can join)
   and `CompareAccumulators`. Browser check of figures against hand calculation; phone width OK.
-- [ ] B6 Missing assistant tools · [ ] B7 Conversation persistence
+- [x] B6 Missing assistant tools ✅ (iteration 19): `get_fixtures`, `get_match_predictions`,
+  `get_match_statistics`, `calculate_accumulator`, `save_accumulator`, `list_saved_accumulators`,
+  `load_saved_accumulator`; `runTool` async with schema validation of every call; tool failures
+  reported to the model; per-tool usage counters (`recordToolUse` / `toolUsage`, `zIncrBy` and
+  `zEntries` on both adapters, real Redis smoke-tested); `computeStats` adds
+  `predictions.bySourceSport`. Live model: a fixtures count took two failed calls (limit 100),
+  fixed by open/settled counts and a description; it offered to "save an empty accumulator",
+  fixed in the prompt. Panel step labels for every tool (test), saved list reloads after a chat save. · [ ] B7 Conversation persistence
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -176,6 +183,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 638/638, cov 98.5 %, build ok; live model: fixtures count in one call,
+  save signed out reports sign-in; IDs ticked: AI-TOOL-01..10
 - 2026-12-05 verify ✅ 620/620, cov 98.57 %, build ok; browser: compare 3 with a clash ✅,
   390 px no page overflow; IDs ticked: ACC-CMP-01, ACC-CMP-02
 - 2026-12-05 verify ✅ 608/608, cov 98.53 %, build ok; browser: sign-up → import offer → import →

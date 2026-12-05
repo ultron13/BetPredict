@@ -124,6 +124,18 @@ describe('saved accumulators with an account', () => {
     expect(remote.calls.some(([c]) => c === 'remove')).toBe(false)
   })
 
+  it('reloadSaved loads the account list again (after the assistant saved to it)', async () => {
+    const remote = fakeRemote({ 'u-ann': [] })
+    remote.as('u-ann')
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+    await remote.create({ name: 'Saved from chat', legs: [leg(1)] }) // as the server-side tool would
+    act(() => { result.current.reloadSaved() })
+    await waitFor(() => expect(result.current.saved.map((s) => s.name)).toEqual(['Saved from chat']))
+    expect(remote.calls.filter(([c]) => c === 'list')).toHaveLength(2)
+    expect(remote.calls.filter(([c]) => c === 'create')).toHaveLength(1) // not pushed back as new
+  })
+
   it('a failed save is taken back and reported; a failed load is reported', async () => {
     const remote = fakeRemote()
     remote.as('u-ann')

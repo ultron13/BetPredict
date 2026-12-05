@@ -6,9 +6,10 @@ const CLIENT_TIMEOUT_MS = 60_000
 /**
  * Conversation state for the assistant panel. One request in flight at a time.
  * `getSlip()` supplies the user's current accumulator with each question; when the
- * assistant changes it, `onSlip(slip)` receives the new version.
+ * assistant changes it, `onSlip(slip)` receives the new version; `onActions(actions)` gets
+ * the tools it ran (e.g. to reload the saved list after it saved an accumulator).
  */
-export function useAssistant({ getSlip, onSlip } = {}) {
+export function useAssistant({ getSlip, onSlip, onActions } = {}) {
   const [messages, setMessages] = useState([])
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
@@ -16,8 +17,8 @@ export function useAssistant({ getSlip, onSlip } = {}) {
   // The answer as it streams in: text of the latest model round only.
   const [draft, setDraft] = useState({ round: -1, text: '' })
   const inflight = useRef(null)
-  const slipIO = useRef({ getSlip, onSlip })
-  useEffect(() => { slipIO.current = { getSlip, onSlip } }, [getSlip, onSlip])
+  const slipIO = useRef({ getSlip, onSlip, onActions })
+  useEffect(() => { slipIO.current = { getSlip, onSlip, onActions } }, [getSlip, onSlip, onActions])
 
   useEffect(() => () => inflight.current?.abort(), [])
 
@@ -42,6 +43,7 @@ export function useAssistant({ getSlip, onSlip } = {}) {
         },
       })
       if (out.slip) slipIO.current.onSlip?.(out.slip)
+      if (out.actions?.length) slipIO.current.onActions?.(out.actions)
       setMessages([...history, { role: 'assistant', content: out.reply, truncated: out.truncated, slip: out.slip ?? null }])
     } catch (e) {
       if (ctrl.signal.reason === 'reset') return

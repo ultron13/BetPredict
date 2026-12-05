@@ -198,7 +198,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const bySource = {}
   const bySport = {}
   const byMarket = {}
-  const pred = { overall: blank(), bySource: {}, byMarket: {}, bySport: {} }
+  const pred = { overall: blank(), bySource: {}, byMarket: {}, bySport: {}, bySourceSport: {} }
   const daily = []
   const seenMatches = new Set()
   let pending = 0
@@ -239,6 +239,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
           ;(pred.bySource[t.source] ??= blank())[g]++
           ;(pred.byMarket[t.market] ??= blank())[g]++
           ;(pred.bySport[sport.key] ??= blank())[g]++
+          ;((pred.bySourceSport[t.source] ??= {})[sport.key] ??= blank())[g]++
         })
       }
     }
@@ -259,6 +260,8 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
       bySource: finalise(pred.bySource),
       byMarket: finalise(pred.byMarket),
       bySport: finalise(pred.bySport),
+      // Each provider's record on each sport: source → sport → record.
+      bySourceSport: Object.fromEntries(Object.entries(pred.bySourceSport).map(([k, v]) => [k, finalise(v)])),
     },
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
     accumulators: accumulatorStats(slates),

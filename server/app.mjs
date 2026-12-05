@@ -196,7 +196,7 @@ export function createApp({
     const { dates, slates } = await loadRetained()
     const day = date ?? dates[0]
     const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
-    const args = { messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip }
+    const args = { messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb }
 
     // Accept: text/event-stream → Server-Sent Events: "delta" { round, text } as the model
     // writes, a "step" per tool the assistant runs, then "done" with the same body as the

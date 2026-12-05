@@ -425,4 +425,29 @@ describe('assistant and the slip', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo this change' }))
     await waitFor(() => expect(api.slip.legs.map((l) => l.matchId)).toEqual(['m0']))
   })
+  it('reloads the saved list after the assistant saved an accumulator, and only then', async () => {
+    const s = testSlate()
+    const reloadSaved = vi.fn()
+    function WithSpy({ children }) {
+      const value = useSlipState()
+      return (
+        <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+          <SlipContext.Provider value={{ ...value, reloadSaved }}>{children}</SlipContext.Provider>
+        </SlateContext.Provider>
+      )
+    }
+    const answers = [
+      { reply: 'Sign in first.', actions: [{ tool: 'save_accumulator', ok: false }] },
+      { reply: 'Saved it.', actions: [{ tool: 'get_accumulator', ok: true }, { tool: 'save_accumulator', ok: true }] },
+    ]
+    vi.stubGlobal('fetch', vi.fn(async () => json(answers.shift())))
+    render(<WithSpy><AssistantPanel open onClose={vi.fn()} date={D} /></WithSpy>)
+    const box = screen.getByRole('textbox')
+    await userEvent.type(box, 'Save it{Enter}')
+    expect(await screen.findByText('Sign in first.')).toBeInTheDocument()
+    expect(reloadSaved).not.toHaveBeenCalled()
+    await userEvent.type(box, 'Save it now{Enter}')
+    expect(await screen.findByText('Saved it.')).toBeInTheDocument()
+    expect(reloadSaved).toHaveBeenCalledTimes(1)
+  })
 })

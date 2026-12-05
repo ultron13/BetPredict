@@ -10,7 +10,7 @@ import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
 import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
 import { gradeAccumulator, oneIn, probFromLabel } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
-import { TOOL_DEFS, runTool, slipView } from './slip-tools.mjs'
+import { TOOL_DEFS, TOOL_NAMES, runTool, slipView } from './slip-tools.mjs'
 
 export { DEFAULT_MODEL }
 export const MAX_TURNS = 10
@@ -154,6 +154,8 @@ Rules:
 - Do not give personalised wagering instructions: never suggest a stake size, bankroll advice or "you should bet". You may explain what the sources say and where they agree or disagree, and build or edit an accumulator when the user asks for one.
 - The user's accumulator ("slip") is changed only through the tools. To build, add, remove, replace or set a stake, call a tool; never describe selections, odds or returns that did not come from a tool result or the DATA block. If a tool returns an error, explain it and offer an alternative (fewer legs, another market or risk level).
 - To act on a named match or market, call get_match_options or find_selections first and use the returned id.
+- For fixtures use get_fixtures; for one match's predictions and source agreement use get_match_predictions, and for what is known about it use get_match_statistics. Source agreement is not a probability: say "4 of 5 sources" or "80% of sources agree", never "80% chance". Form, head-to-head and injuries are not collected; say so instead of guessing.
+- To work out odds or returns for selections without changing the accumulator, use calculate_accumulator. Saving, listing and loading saved accumulators needs the user to be signed in; when asked to save, call save_accumulator and report what it returns (sign-in required, an empty accumulator cannot be saved, or the saved name).
 - After a change, say briefly what changed and why those legs were chosen (source agreement and estimated chance). The app shows the accumulator card itself, so do not repeat every leg unless asked.
 - Odds marked "model fair price" or "estimate" are not bookmaker prices; say so when you quote combined odds or returns. Combined odds assume the legs are independent. An accumulator loses if any leg loses.
 - Do not produce or guess bookmaker booking codes.
@@ -197,11 +199,18 @@ export function createAssistant({
 } = {}) {
   const configured = Boolean(apiKey)
 
-  async function reply({ messages, slate, stats, focusId, slip, onStep, onText }) {
+  async function reply({ messages, slate, stats, focusId, slip, onStep, onText, retained, user = null, getDb }) {
     if (!configured) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
     const question = messages.at(-1).content
     const ctx = buildContext({ slate, stats, focusId, question })
-    const state = { slate, slip: sanitizeSlip(slip), sources: slate?.sources, changed: false }
+    const state = { slate, slip: sanitizeSlip(slip), sources: slate?.sources, changed: false, stats, retained, user, getDb }
+    // Per-tool usage counters (AI-TOOL-10); a counter failure never affects the reply.
+    const count = (tool, ok) => {
+      if (!getDb) return
+      // Names the model invents share one bucket, so the counter set stays bounded.
+      const name = TOOL_NAMES.includes(tool) ? tool : 'unknown_tool'
+      Promise.resolve().then(getDb).then((db) => db.recordToolUse(name, ok)).catch((e) => log('warn', 'tool_usage_not_recorded', { tool, error: e.message }))
+    }
     const slipText = `\n\nThe user's current accumulator:\n${JSON.stringify(slipView(state.slip, state.sources))}`
     const convo = [{ role: 'system', content: `${SYSTEM_PROMPT}\n\nDATA:\n${ctx.text}${slipText}` }, ...messages]
     const actions = []
@@ -223,7 +232,15 @@ export function createAssistant({
         for (const c of out.toolCalls) {
           let args = null
           try { args = JSON.parse(c.arguments || '{}') } catch { /* reported to the model below */ }
-          const result = args && typeof args === 'object' ? runTool(c.name, args, state) : { error: 'Tool arguments were not valid JSON.' }
+          let result
+          try {
+            result = args && typeof args === 'object' ? await runTool(c.name, args, state) : { error: 'Tool arguments were not valid JSON.' }
+          } catch (e) {
+            // A storage failure inside a tool is reported to the model; the loop goes on.
+            log('error', 'assistant_tool_failed', { tool: c.name, error: e.message })
+            result = { error: 'That action failed on the server. Tell the user it could not be done right now.' }
+          }
+          count(c.name, !result.error)
           actions.push({ tool: c.name, ok: !result.error })
           onStep?.({ tool: c.name, ok: !result.error })
           convo.push({ role: 'tool', tool_call_id: c.id, content: JSON.stringify(result) })

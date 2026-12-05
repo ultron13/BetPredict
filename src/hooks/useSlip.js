@@ -110,6 +110,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   // What the server holds: id → JSON of its synced fields; null while not loaded.
   const server = useRef(null)
   const creating = useRef(new Set())
+  // Bumped to load the account list again (e.g. after the assistant saved to it).
+  const [reloads, setReloads] = useState(0)
+  const reloadSaved = useCallback(() => setReloads((n) => n + 1), [])
   // List cap: trimming an account list to the browser's 50 would delete the rest on the server.
   const cap = useRef(user ? MAX_SAVED_ACCOUNT : MAX_SAVED)
   useEffect(() => { cap.current = userId ? MAX_SAVED_ACCOUNT : MAX_SAVED }, [userId])
@@ -133,7 +136,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
       setSync({ status: 'ready', error: null, offer })
     }, (e) => { if (live) setSync({ status: 'error', error: e.message, offer: 0 }) })
     return () => { live = false }
-  }, [userId, remote])
+  }, [userId, remote, reloads])
 
   // Push local changes to the server.
   useEffect(() => {
@@ -333,11 +336,11 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   }, [])
 
   return useMemo(() => ({
-    slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport,
+    slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
     save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake,
     has: (key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, sync, importLocal, dismissImport, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
+  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
 }
 
 const isSlateFor = (date) => (d) => d && Array.isArray(d.sports) && d.slateDate === date

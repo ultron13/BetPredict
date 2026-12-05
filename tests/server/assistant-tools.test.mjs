@@ -1,0 +1,300 @@
+// B6: the assistant's data and account tools (TEST.md AI-TOOL-01..10).
+import { describe, it, expect, vi } from 'vitest'
+import request from 'supertest'
+import { TOOL_DEFS, TOOL_NAMES, runTool, validateArgs, slipView } from '../../server/slip-tools.mjs'
+import { createAssistant } from '../../server/assistant.mjs'
+import { createApp } from '../../server/app.mjs'
+import { computeStats } from '../../scripts/lib/stats.mjs'
+import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
+import { slipSummary, findSelection } from '../../shared/slip.mjs'
+import { tip, match, slate } from '../fixtures.mjs'
+import { STEP_TEXT } from '../../src/lib/assistant.js'
+
+const D = '2026-12-04'
+const PREV = '2026-12-03'
+const key = (m, market, pick, d = D) => `${d}|football|${m}|${market}|${pick}`
+
+function today() {
+  return slate(D, [
+    { key: 'football', name: 'Football', matches: [
+      match({
+        id: 'ars-che', home: 'Arsenal', away: 'Chelsea', league: 'Premier League', kickoff: '15:00',
+        probs: { home: 0.5, draw: 0.25, away: 0.25 }, probsSource: 'market',
+        goals: { lambda: 1.6, mu: 1.1, rho: -0.05, totalsAssumed: false },
+        tips: [
+          tip('sm', 'Match Result', 'Arsenal to win'),
+          tip('sk', 'Match Result', 'Arsenal to win'),
+          tip('fw', 'Match Result', 'Arsenal to win', { odds: 2.1, oddsKind: 'quoted', confidence: 4 }),
+          tip('model', 'Match Result', 'Arsenal to win', { prob: 0.5, odds: 2, oddsKind: 'model-fair' }),
+          tip('oddsapi', 'Match Result', 'Arsenal to win', { odds: 1.95, oddsKind: 'bookmaker' }),
+          tip('model', 'Total Goals', 'Over 2.5', { prob: 0.55, odds: 1.82, oddsKind: 'model-fair' }),
+        ],
+      }),
+      match({ id: 'lee-hul', home: 'Leeds', away: 'Hull', probs: null, probsSource: null, tips: [tip('sm', 'Match Result', 'Draw')] }),
+      match({ id: 'ars-u21', home: 'Arsenal U21', away: 'Spurs U21', tips: [] }),
+    ] },
+    { key: 'basketball', name: 'Basketball', matches: [match({ id: 'bos-nyk', sport: 'basketball', home: 'Celtics', away: 'Knicks', probs: { home: 0.6, draw: null, away: 0.4 }, tips: [] })] },
+  ])
+}
+function yesterday() {
+  // Settled: SportsMole right, Sportskeeda wrong (gives each a football record).
+  return slate(PREV, [{ key: 'football', name: 'Football', matches: [match({
+    id: 'old', home: 'Oldtown', away: 'Newtown',
+    tips: [tip('sm', 'Match Result', 'Oldtown to win'), tip('sk', 'Match Result', 'Newtown to win')],
+    result: { status: 'won', score: '2-0', tip: { source: 'sm', market: 'Match Result' }, tipResults: ['won', 'lost'] },
+  })] }])
+}
+function state(over = {}) {
+  const s = today()
+  const slates = [s, yesterday()]
+  return {
+    slate: s, slip: { legs: [], stake: null, currency: '' }, sources: s.sources, changed: false,
+    stats: computeStats(slates, new Date(`${D}T20:00:00Z`)), retained: { dates: [D, PREV], slates }, ...over,
+  }
+}
+
+describe('schemas (AI-TOOL-08, AI-TOOL-09)', () => {
+  it('every tool is strict, listed once, and its schema is what is enforced', () => {
+    expect(new Set(TOOL_NAMES).size).toBe(TOOL_DEFS.length)
+    for (const t of TOOL_DEFS) {
+      expect(t.function.parameters).toMatchObject({ type: 'object', additionalProperties: false })
+      for (const r of t.function.parameters.required) expect(t.function.parameters.properties).toHaveProperty(r)
+    }
+    for (const n of ['get_fixtures', 'get_match_predictions', 'get_match_statistics', 'calculate_accumulator', 'save_accumulator', 'list_saved_accumulators', 'load_saved_accumulator']) expect(TOOL_NAMES).toContain(n)
+  })
+  it('every tool has a step label for the chat panel', () => {
+    expect(TOOL_NAMES.filter((n) => !STEP_TEXT[n])).toEqual([])
+  })
+  it('unknown tools, unknown arguments, wrong types, enums and ranges are structured errors', async () => {
+    const st = state()
+    const cases = [
+      ['place_bet', {}, 'Unknown tool place_bet.'],
+      ['get_fixtures', [], 'Tool arguments must be a JSON object.'],
+      ['get_fixtures', { day: 'today' }, 'Unknown argument "day" for get_fixtures.'],
+      ['get_fixtures', { date: '4 Dec' }, 'date has the wrong format'],
+      ['get_fixtures', { limit: 0 }, 'limit must be at least 1'],
+      ['get_fixtures', { limit: 2.5 }, 'limit must be a whole number'],
+      ['get_fixtures', { status: 'live' }, 'status must be one of all, open, settled'],
+      ['find_selections', { min_prob: '0.6' }, 'min_prob must be a number'],
+      ['build_accumulator', { legs: 31 }, 'legs must be at most 30'],
+      ['build_accumulator', {}, 'build_accumulator needs "legs".'],
+      ['calculate_accumulator', { selection_ids: [] }, 'selection_ids needs at least 1 item(s)'],
+      ['calculate_accumulator', { selection_ids: [3] }, 'selection_ids item must be a string'],
+      ['calculate_accumulator', { stake: 0 }, 'stake must be at least 0.01'],
+      ['save_accumulator', { name: 'x'.repeat(61) }, 'name must be at most 60 characters'],
+      ['remove_selection', { weakest: 'yes' }, 'weakest must be a boolean'],
+    ]
+    for (const [name, args, msg] of cases) expect([name, await runTool(name, args, st)]).toEqual([name, { error: msg }])
+    expect(st.changed).toBe(false)
+    expect(validateArgs('get_fixtures', { date: null })).toBeNull() // null means "not given"
+  })
+})
+
+describe('get_fixtures (AI-TOOL-01)', () => {
+  it('lists only the slate\'s fixtures for the date, sport and status', async () => {
+    const st = state()
+    const all = await runTool('get_fixtures', {}, st)
+    expect(all).toMatchObject({ date: D, total: 4, counts: { open: 4, settled: 0 } })
+    expect(all.fixtures[0]).toEqual({ match_id: `${D}|football|ars-che`, match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', kickoff: '15:00', status: 'open', predictions: 6 })
+    expect((await runTool('get_fixtures', { sport: 'basketball' }, st)).fixtures.map((f) => f.match)).toEqual(['Celtics v Knicks'])
+    expect(await runTool('get_fixtures', { limit: 2, sport: 'football' }, st)).toMatchObject({ total: 3, counts: { open: 3, settled: 0 }, fixtures: [{}, {}] })
+    const prev = await runTool('get_fixtures', { date: PREV, status: 'settled' }, st)
+    expect(prev.fixtures).toEqual([expect.objectContaining({ match: 'Oldtown v Newtown', status: 'settled', score: '2-0' })])
+    expect((await runTool('get_fixtures', { date: PREV, status: 'open' }, st))).toEqual({ date: PREV, total: 0, counts: { open: 0, settled: 1 }, fixtures: [], reason: `No open fixtures on the ${PREV} slate.` })
+    expect((await runTool('get_fixtures', { sport: 'cricket' }, st)).reason).toBe(`No fixtures for cricket on the ${D} slate.`)
+  })
+  it('an empty date is an explicit empty result with the reason', async () => {
+    const st = state()
+    expect(await runTool('get_fixtures', { date: '2026-12-09' }, st)).toEqual({ date: '2026-12-09', total: 0, fixtures: [], reason: `There is no slate for 2026-12-09 yet: slates are published daily, the latest is ${D}.` })
+    expect((await runTool('get_fixtures', { date: '2026-10-01' }, st)).reason).toBe(`There is no slate for 2026-10-01: the retained window is ${PREV} to ${D}.`)
+    expect((await runTool('get_fixtures', { date: D }, { ...st, retained: undefined })).total).toBe(4) // current slate without an index
+    expect((await runTool('get_fixtures', { date: PREV }, { ...st, retained: { dates: [], slates: [] } })).reason).toBe('No slates are retained.')
+  })
+})
+
+describe('get_match_predictions (AI-TOOL-02)', () => {
+  it('every tip with its provider, the consensus counts, % and the agreement-not-probability note', async () => {
+    const out = await runTool('get_match_predictions', { match: 'Chelsea' }, state())
+    expect(out.match).toBe('Arsenal v Chelsea')
+    expect(out.predictions).toHaveLength(6)
+    expect(out.predictions[2]).toEqual({ provider: 'fw', kind: 'expert', market: 'Match Result', pick: 'Arsenal to win', odds: 2.1, odds_kind: 'quoted by source', confidence: '4/5 as stated by the provider' })
+    expect(out.predictions.map((p) => p.kind)).toEqual(['expert', 'expert', 'expert', 'model', 'market', 'model'])
+    // Three expert sources, all home: 3 / 3 = 100%. The model and the market are not votes.
+    expect(out.expert_consensus).toEqual({
+      experts: 3, counts: { home_win: 3, draw: 0, away_win: 0 }, leading: 'home win', agreement: '100%', status: 'unanimous',
+      note: 'agreement, not probability: the share of expert sources picking the same outcome, not the chance it happens',
+    })
+    expect(out).toMatchObject({ bookmaker_market_favours: 'home win', model_favours: 'home win' })
+    const byId = await runTool('get_match_predictions', { match: `${D}|football|lee-hul` }, state())
+    expect(byId.expert_consensus).toMatchObject({ experts: 1, leading: 'draw', status: 'single' })
+  })
+})
+
+describe('get_match_statistics (AI-TOOL-03)', () => {
+  it('returns only data that exists; form, head-to-head and injuries are unavailable', async () => {
+    const out = await runTool('get_match_statistics', { match: 'chelsea' }, state())
+    expect(out).toMatchObject({
+      match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', result: null,
+      probabilities: { home_win: '50%', draw: '25%', away_win: '25%', source: 'bookmaker prices (margin removed)' },
+      goal_model: { expected_home_goals: 1.6, expected_away_goals: 1.1, totals_from_market: true },
+      record_window_days: expect.any(Number),
+      form: 'unavailable: BetPredict does not collect team form',
+      head_to_head: 'unavailable: BetPredict does not collect head-to-head records',
+      injuries: 'unavailable: BetPredict does not collect team news or injuries',
+    })
+    // From yesterday's settled match: SportsMole 1 won, Sportskeeda 1 lost; no record for the others.
+    expect(out.provider_records_on_this_sport).toEqual([
+      { provider: 'SportsMole', record: { won: 1, lost: 0, void: 0, settled: 1, hit_rate: '100%', small_sample: true } },
+      { provider: 'Sportskeeda', record: { won: 0, lost: 1, void: 0, settled: 1, hit_rate: '0%', small_sample: true } },
+      { provider: 'fw', record: 'no settled predictions in the window' },
+      { provider: 'BetPredict Model', record: 'no settled predictions in the window' },
+      { provider: 'The Odds API', record: 'no settled predictions in the window' },
+    ])
+    const bare = await runTool('get_match_statistics', { match: 'Leeds' }, state())
+    expect(bare.probabilities).toBe('unavailable: no probability strip for this match')
+    expect(bare.goal_model).toBe('unavailable: no bookmaker prices to fit a goal model')
+  })
+})
+
+describe('anti-hallucination (AI-TOOL-07)', () => {
+  it('teams, match ids and selection ids not on the slate are errors and nothing changes', async () => {
+    const st = state()
+    expect(await runTool('get_match_predictions', { match: 'Real Madrid' }, st)).toEqual({ error: `No match on the ${D} slate involves "Real Madrid".` })
+    expect((await runTool('get_match_statistics', { match: `${D}|football|nope` }, st)).error).toMatch(/^No match with id/)
+    expect((await runTool('get_match_statistics', { match: `${PREV}|football|old` }, st)).error).toMatch(/^No match with id/) // not today's slate
+    const amb = await runTool('get_match_predictions', { match: 'Arsenal' }, st)
+    expect(amb.error).toBe('"Arsenal" fits 2 matches; ask the user which one, or use a match id.')
+    expect(amb.candidates.map((c) => c.match)).toEqual(['Arsenal v Chelsea', 'Arsenal U21 v Spurs U21'])
+    expect((await runTool('get_match_predictions', { match: '  ' }, st)).error).toBe('Give a team name or a match id.')
+    expect((await runTool('calculate_accumulator', { selection_ids: [key('ars-che', 'Match Result', 'Arsenal to win'), 'made-up'] }, st)).error).toBe('Unknown selection id(s): made-up. Use find_selections or get_match_options.')
+    expect((await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Real Madrid to win') }, st)).error).toMatch(/Unknown selection id/)
+    expect(st.slip.legs).toEqual([])
+    expect(st.changed).toBe(false)
+  })
+})
+
+describe('calculate_accumulator (AI-TOOL-04)', () => {
+  it('equals slipSummary for the same legs and stake, and does not change the slip', async () => {
+    const st = state()
+    const ids = [key('ars-che', 'Match Result', 'Arsenal to win'), key('ars-che', 'Total Goals', 'Over 2.5')]
+    const out = await runTool('calculate_accumulator', { selection_ids: ids, stake: 100 }, st)
+    const legs = ids.map((id) => findSelection(st.slate, id))
+    const want = slipSummary({ legs, stake: 100 })
+    expect(out.accumulator_unchanged).toBe(true)
+    expect(out.calculation.combined_odds).toBe(want.combinedOdds)
+    expect(out.calculation.potential_return).toBe(want.returns.toFixed(2))
+    expect(out.calculation).toEqual(slipView({ legs, stake: 100, currency: '' }, st.sources))
+    expect(st.changed).toBe(false)
+    // The bookmaker price (1.95) is preferred to the model's fair 2.00: 1.95 × 1.82 = 3.549 → 3.55;
+    // R100 × 3.549 = 354.90 (returns use the unrounded product).
+    expect(out.calculation).toMatchObject({ combined_odds: 3.55, potential_return: '354.90' })
+    expect((await runTool('calculate_accumulator', {}, st)).error).toMatch(/^No legs/)
+    await runTool('add_selection', { selection_id: ids[0] }, st)
+    st.slip.stake = 10
+    expect((await runTool('calculate_accumulator', {}, st)).calculation).toMatchObject({ combined_odds: 1.95, potential_return: '19.50' })
+  })
+})
+
+describe('saved accumulators (AI-TOOL-05, AI-TOOL-06)', () => {
+  async function signedIn() {
+    const db = createDb(memoryKv())
+    const ann = await db.createUser({ email: 'ann@example.com', passwordHash: 'x' })
+    const bob = await db.createUser({ email: 'bob@example.com', passwordHash: 'x' })
+    return { db, ann, bob, getDb: async () => db }
+  }
+  it('signed out: every account tool says sign-in is required', async () => {
+    for (const [t, a] of [['save_accumulator', {}], ['list_saved_accumulators', {}], ['load_saved_accumulator', { id: 'x' }]]) {
+      expect((await runTool(t, a, state())).error).toBe('sign_in_required')
+    }
+  })
+  it('saves, lists and loads, owner-scoped; loading replaces the slip and reports the change', async () => {
+    const { db, ann, bob, getDb } = await signedIn()
+    const st = state({ user: ann, getDb })
+    expect((await runTool('save_accumulator', {}, st)).error).toMatch(/empty/)
+    await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
+    await runTool('set_stake', { stake: 25, currency: 'R' }, st)
+    const saved = await runTool('save_accumulator', { name: 'Saturday' }, st)
+    expect(saved).toEqual({ ok: true, id: expect.any(String), name: 'Saturday', categories: ['low-leg', 'daily', 'custom'] })
+    expect(await db.getAccumulator(ann.id, saved.id)).toMatchObject({ name: 'Saturday', stake: 25, currency: 'R' })
+
+    const list = await runTool('list_saved_accumulators', {}, st)
+    expect(list).toEqual({ total: 1, accumulators: [{ id: saved.id, name: 'Saturday', legs: 1, combined_odds: 1.95, placed: false, saved_at: expect.any(String) }] })
+    const bobs = state({ user: bob, getDb })
+    expect(await runTool('list_saved_accumulators', {}, bobs)).toEqual({ total: 0, accumulators: [] })
+    expect(await runTool('load_saved_accumulator', { id: saved.id }, bobs)).toEqual({ error: `No saved accumulator with id ${saved.id}. Use list_saved_accumulators.` })
+    expect(bobs.changed).toBe(false)
+
+    const fresh = state({ user: ann, getDb })
+    const loaded = await runTool('load_saved_accumulator', { id: saved.id }, fresh)
+    expect(loaded).toMatchObject({ loaded: 'Saturday', ok: true, accumulator: { stake: 'R25', legs: [expect.objectContaining({ pick: 'Arsenal to win' })] } })
+    expect(fresh.changed).toBe(true)
+    expect(fresh.slip.legs).toHaveLength(1)
+  })
+  it('the per-user limit is a tool error, not a crash', async () => {
+    const { db, ann, getDb } = await signedIn()
+    db.saveAccumulator = vi.fn(async () => { const { DbError } = await import('../../scripts/lib/db.mjs'); throw new DbError('limit', 'at most 200 saved accumulators') })
+    const st = state({ user: ann, getDb })
+    await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
+    expect(await runTool('save_accumulator', {}, st)).toEqual({ error: 'at most 200 saved accumulators' })
+  })
+})
+
+const reply = (message, finish = 'stop') => ({ ok: true, status: 200, json: async () => ({ model: 'm', usage: { total_tokens: 10 }, choices: [{ message, finish_reason: finish }] }) })
+const call = (id, name, args) => ({ id, type: 'function', function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args) } })
+
+describe('in the assistant loop (AI-TOOL-08, AI-TOOL-10)', () => {
+  it('counts every call per tool, errors included; bad calls and a failing tool do not stop the loop', async () => {
+    const db = createDb(memoryKv())
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(reply({ content: null, tool_calls: [call('a', 'get_fixtures', {}), call('b', 'get_fixtures', { limit: 99 }), call('c', 'teleport', {}), call('d', 'list_saved_accumulators', {})] }, 'tool_calls'))
+      .mockResolvedValueOnce(reply({ content: 'There are 4 fixtures today.' }))
+    const log = vi.fn()
+    const broken = { ...db, listAccumulators: async () => { throw new Error('redis down') } }
+    const ann = await db.createUser({ email: 'ann@example.com', passwordHash: 'x' })
+    const a = createAssistant({ apiKey: 'k', fetchImpl, log })
+    const st = state()
+    const out = await a.reply({ messages: [{ role: 'user', content: 'What is on today?' }], slate: st.slate, stats: st.stats, retained: st.retained, slip: null, user: ann, getDb: async () => broken })
+    expect(out.reply).toBe('There are 4 fixtures today.')
+    expect(out.actions).toEqual([{ tool: 'get_fixtures', ok: true }, { tool: 'get_fixtures', ok: false }, { tool: 'teleport', ok: false }, { tool: 'list_saved_accumulators', ok: false }])
+    const results = JSON.parse(fetchImpl.mock.calls[1][1].body).messages.filter((m) => m.role === 'tool').map((m) => JSON.parse(m.content))
+    expect(results[1]).toEqual({ error: 'limit must be at most 50' })
+    expect(results[2]).toEqual({ error: 'Unknown tool teleport.' })
+    expect(results[3]).toEqual({ error: 'That action failed on the server. Tell the user it could not be done right now.' })
+    expect(log).toHaveBeenCalledWith('error', 'assistant_tool_failed', { tool: 'list_saved_accumulators', error: 'redis down' })
+    await vi.waitFor(async () => expect(await db.toolUsage()).toEqual([
+      { tool: 'get_fixtures', calls: 2, errors: 1 },
+      { tool: 'list_saved_accumulators', calls: 1, errors: 1 },
+      { tool: 'unknown_tool', calls: 1, errors: 1 }, // invented names share one bucket
+    ]))
+  })
+  it('a usage counter failure is logged and never affects the reply', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(reply({ content: null, tool_calls: [call('a', 'get_accumulator', {})] }, 'tool_calls'))
+      .mockResolvedValueOnce(reply({ content: 'Empty.' }))
+    const log = vi.fn()
+    const a = createAssistant({ apiKey: 'k', fetchImpl, log })
+    const out = await a.reply({ messages: [{ role: 'user', content: 'Show my acca' }], slate: today(), slip: null, getDb: async () => { throw new Error('down') } })
+    expect(out.reply).toBe('Empty.')
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith('warn', 'tool_usage_not_recorded', { tool: 'get_accumulator', error: 'down' }))
+  })
+})
+
+describe('through the API', () => {
+  it('passes the signed-in user, so save_accumulator persists to their account', async () => {
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    const s = today()
+    const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(reply({ content: null, tool_calls: [call('a', 'add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }), call('b', 'save_accumulator', { name: 'From chat' })] }, 'tool_calls'))
+      .mockResolvedValueOnce(reply({ content: 'Saved.' }))
+    const app = createApp({ store, db, log: () => {}, assistant: createAssistant({ apiKey: 'k', fetchImpl }) })
+    const H = { 'X-Requested-With': 'BetPredict' }
+    const reg = await request(app).post('/api/auth/register').set(H).send({ email: 'ann@example.com', password: 'correct horse battery' })
+    const cookie = reg.headers['set-cookie'][0].split(';')[0]
+    const res = await request(app).post('/api/assistant').set(H).set('Cookie', cookie).send({ messages: [{ role: 'user', content: 'Add Arsenal and save it' }] })
+    expect(res.status).toBe(200)
+    expect(res.body.actions).toEqual([{ tool: 'add_selection', ok: true }, { tool: 'save_accumulator', ok: true }])
+    const user = await db.getUserByEmail('ann@example.com')
+    expect((await db.listAccumulators(user.id, 5)).map((x) => x.name)).toEqual(['From chat'])
+  })
+})

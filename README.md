@@ -277,11 +277,23 @@ and return comes from the data, never from the model.
 | Tool | What it does |
 |---|---|
 | `find_selections` | Search open selections by sport, market (result / double chance / BTTS / totals), team, minimum chance and agreement (expert-backed, or expert and model agree). |
-| `get_match_options` | Every selection for one team's match. |
+| `get_match_options` | Every selection (the available markets and picks) for one team's match. |
+| `get_fixtures` | Fixtures on a slate (the current one, or a retained date), by sport and status, with open / settled counts that ignore the list limit. A date with no slate is an empty result with the reason (not yet published, or outside the 31-day window). |
+| `get_match_predictions` | Every prediction for one match with its provider and kind (expert, model, market), and the expert consensus: counts, leading outcome, agreement %, with the note "agreement, not probability". |
+| `get_match_statistics` | What BetPredict holds about one match: the probability strip and its source, the fitted goal model, and each tipping provider's settled record on this sport (with a small-sample flag). Form, head-to-head and injuries are returned as `unavailable`, never guessed. |
+| `calculate_accumulator` | Combined odds, chance and return for given selection ids (or the slip) without changing it; the same figures as the builder. |
+| `save_accumulator` / `list_saved_accumulators` / `load_saved_accumulator` | The signed-in user's saved accumulators (owner-scoped). Signed out, they return "sign in required". Loading replaces the slip. |
 | `build_accumulator` | Replace the slip by fixed rules: one leg per match, a risk level (conservative ≥65%, balanced ≥55%, bold ≥45% estimated chance), mixed markets unless a market is requested, and an optional combined-odds window. If the slate cannot meet the request, it says why and how many matches qualify. |
 | `add_selection` / `remove_selection` / `replace_selection` | Edit legs by id or position; `remove_selection` can drop the weakest leg. |
 | `set_stake` | The stake (and currency) the user gave. The assistant never suggests one. |
 | `get_accumulator` / `clear_accumulator` | Read or empty the slip. |
+
+Every call is checked against the tool's own JSON schema before it runs (unknown arguments, types,
+enums, ranges); a bad call, an unknown tool or a server failure inside a tool is returned to the
+model as a structured error and the conversation goes on. A match, team or selection that is not on
+the slate is an error, and the slip is left unchanged. Each call is counted per tool, with errors
+(`usage:tools:*` in Redis; made-up tool names share one `unknown_tool` counter), for the admin
+console.
 
 Each answer allows up to 5 rounds of tool calls before a text answer is forced. A changed slip
 comes back to the browser, which applies it with **Undo** and shows an accumulator card in the
@@ -289,9 +301,8 @@ chat with **Open builder**. Example requests: "Build a conservative 5-leg footba
 "Make one with odds between 5 and 10", "Remove the weakest selection", "Add Under 2.5 for
 Leeds", "Set a R500 stake", "Why these legs?".
 
-Not built (no data or infrastructure for them): user accounts and server-side saved slips, an
-admin console, new scraped sources, team form, injury or head-to-head data, Asian handicaps, and
-streaming replies.
+Not built yet: an admin console, new scraped sources, and Asian handicaps. Team form, injuries
+and head-to-head records are not collected, and the assistant says so rather than guessing.
 
 While the assistant works, the panel lists each step as it happens ("Searching selections on the slate", "Building your accumulator", with ✓ or ✕), streamed from the server; the answer then appears as the model writes it (text from a round that ended in tool calls is replaced by the next round's).
 
@@ -384,7 +395,7 @@ Code layout:
   accumulator AI summaries.
 - `server/app.mjs` — the Express API (`server/index.mjs` is the process entry).
 - `server/assistant.mjs` — the grounded OpenRouter assistant behind `/api/assistant`, with a tool loop.
-- `server/slip-tools.mjs` — the assistant's tools (search selections, build / edit the accumulator, stake).
+- `server/slip-tools.mjs` — the assistant's tools (fixtures, match predictions and statistics, search selections, build / edit / calculate the accumulator, stake, saved accumulators), with schema validation of every call.
 - `shared/slip.mjs` — the accumulator builder's selections, odds, returns, grading and rule-based auto-build.
 - `src/` — React app: `lib/` (pure derivations), `hooks/` (data + routing), `components/`, `pages/`.
 

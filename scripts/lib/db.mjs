@@ -83,6 +83,13 @@ export function memoryKv() {
     async zRem(k, member) { return zsets.get(k)?.delete(member) ? 1 : 0 },
     async zRangeRev(k, start, stop) { const z = zsets.get(k); return z ? range(desc(z), start, stop).map(([m]) => m) : [] },
     async zCard(k) { return zsets.get(k)?.size ?? 0 },
+    async zIncrBy(k, by, member) {
+      if (!zsets.has(k)) zsets.set(k, new Map())
+      const z = zsets.get(k)
+      z.set(member, (z.get(member) ?? 0) + by)
+      return z.get(member)
+    },
+    async zEntries(k) { const z = zsets.get(k); return z ? desc(z).map(([m, s]) => ({ member: m, score: s })) : [] },
   }
 }
 
@@ -97,6 +104,8 @@ export function redisKv(c) {
     zRem: (k, member) => c.zRem(k, member),
     zRangeRev: (k, start, stop) => c.zRange(k, start, stop, { REV: true }),
     zCard: (k) => c.zCard(k),
+    zIncrBy: (k, by, member) => c.zIncrBy(k, by, member),
+    zEntries: (k) => c.zRangeWithScores(k, 0, -1, { REV: true }).then((rows) => rows.map((r) => ({ member: r.value, score: r.score }))),
   }
 }
 
@@ -386,6 +395,20 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return next
   }
 
+  // Assistant tool usage (B6, AI-TOOL-10; shown to admins in ADM-07): one counter per
+  // tool for calls and one for calls that returned an error. Atomic increments, no reads.
+  async function recordToolUse(name, ok) {
+    if (typeof name !== 'string' || !/^[a-z_]{1,40}$/.test(name)) return
+    await kv.zIncrBy('usage:tools:calls', 1, name)
+    if (!ok) await kv.zIncrBy('usage:tools:errors', 1, name)
+  }
+  async function toolUsage() {
+    const errors = new Map((await kv.zEntries('usage:tools:errors')).map((e) => [e.member, e.score]))
+    return (await kv.zEntries('usage:tools:calls'))
+      .map((e) => ({ tool: e.member, calls: e.score, errors: errors.get(e.member) ?? 0 }))
+      .sort((x, y) => y.calls - x.calls || x.tool.localeCompare(y.tool))
+  }
+
   return {
     schemaVersion,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser,
@@ -394,6 +417,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     createConversation, getConversation, appendMessages, listConversations, deleteConversation,
     createJob, getJob, finishJob, listJobs,
     getSettings, getSetting, setSetting,
+    recordToolUse, toolUsage,
   }
 }
 

@@ -194,7 +194,7 @@ features on top of it.
   → `ACC-CMP-*`
 
 ### P1: Assistant completeness (MAJOR PRIORITY)
-- [ ] **B6 Missing tools**, added beside the existing ones and mapped to the master spec:
+- [x] **B6 Missing tools**, added beside the existing ones and mapped to the master spec:
 
   | Spec name | Implement as |
   |---|---|

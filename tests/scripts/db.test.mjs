@@ -285,3 +285,19 @@ describe('memoryKv TTL', () => {
     vi.useRealTimers()
   })
 })
+
+describe('tool usage counters (AI-TOOL-10)', () => {
+  it('count calls and errors per tool, most used first, and ignore malformed names', async () => {
+    const db = createDb(memoryKv())
+    expect(await db.toolUsage()).toEqual([])
+    await db.recordToolUse('find_selections', true)
+    await db.recordToolUse('get_fixtures', true)
+    await db.recordToolUse('get_fixtures', false)
+    await db.recordToolUse('Bad Name!', true)
+    await db.recordToolUse(42, true)
+    expect(await db.toolUsage()).toEqual([
+      { tool: 'get_fixtures', calls: 2, errors: 1 },
+      { tool: 'find_selections', calls: 1, errors: 0 },
+    ])
+  })
+})

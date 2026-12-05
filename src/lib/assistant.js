@@ -24,6 +24,13 @@ export const STEP_TEXT = {
   set_stake: 'Setting the stake',
   get_accumulator: 'Reading your accumulator',
   clear_accumulator: 'Clearing your accumulator',
+  get_fixtures: 'Listing fixtures',
+  get_match_predictions: 'Reading the predictions for a match',
+  get_match_statistics: 'Reading what is known about a match',
+  calculate_accumulator: 'Calculating odds and returns',
+  save_accumulator: 'Saving your accumulator',
+  list_saved_accumulators: 'Reading your saved accumulators',
+  load_saved_accumulator: 'Opening a saved accumulator',
 }
 export const stepText = (tool) => STEP_TEXT[tool] ?? 'Working'
 
