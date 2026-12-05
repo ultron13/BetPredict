@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 17) · commit see `git log -1` · tests 608/608 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 17) · commit see `git log -1` · tests 608/608 · coverage 98.53 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
