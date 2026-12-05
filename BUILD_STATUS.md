@@ -1,14 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 25) · commit see `git log -1` · tests 713/713 · coverage 98.44 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 26) · commit see `git log -1` · tests 726/726 · coverage 98.47 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B11 Admin console** (`/admin`, admin only): sources (toggle), jobs and failures, manual
-  refresh, data quality, users, AI settings and tool usage; the B10 job records and switches
-  are its data. ADM-*.
+- Next: **B11 slice 2, the admin page** (`/admin`, shown to admins only): a panel per API area,
+  each with its empty state, every control wired to its endpoint (ADM-08).
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
   sends a browser user agent. Keep, switch to an honest identifier (may be blocked), or disable
   Sportskeeda? Nothing changed until decided.
@@ -212,6 +211,17 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [ ] B11 Admin console, slice 1 of 2 (iteration 26): `server/admin.mjs` (sources with switches
+  and last run, jobs and failures, refresh, data quality, users, settings, usage) behind
+  requireAdmin and the CSRF guard; `server/refresh.mjs` runs the fetch as a child process (one at
+  a time, rate limited per admin) so it never closes the API's Redis connection. Users gain
+  `disabled` (sessions revoked, sign-in refused with account_disabled only after a correct
+  password, treated as signed out); an admin cannot change their own account. Settings
+  `assistant.ratePerMin` / `assistant.maxToolRounds` (integers, null = server default) join
+  `assistant.enabled` / `assistant.model`, which were defined but unused: now the assistant reads
+  all four per request (enabled false gives 503 assistant_disabled and GET /api/assistant reports
+  not configured). Live check on real Redis (temporary admin deleted): found `withoutPredictions`
+  counted retired placeholder tips as predictions (0 instead of 224); fixed with a test.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -249,6 +259,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 726/726, cov 98.47 %, build ok; admin API live on real Redis; IDs ticked: ADM-01..07
 - 2026-12-05 verify ✅ 713/713, cov 98.44 %, build ok; live fetch (in-memory db, no save) ok;
   IDs ticked: ING-06, ING-07, ING-08, ING-10
 - 2026-12-05 verify ✅ 697/697, cov 98.44 %, build ok; IDs ticked: ING-01..05, ING-09

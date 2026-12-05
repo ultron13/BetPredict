@@ -96,7 +96,10 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     try {
       const db = await getDb()
       const s = await db.getSession(token)
-      if (s) req.user = await db.getUser(s.userId)
+      if (s) {
+        const u = await db.getUser(s.userId)
+        req.user = u && !u.disabled ? u : null // a disabled account is treated as signed out
+      }
       req.sessionToken = req.user ? token : null
       next()
     } catch (e) {
@@ -154,6 +157,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     const user = await db.getUserByEmail(v.email)
     const ok = await verifyPassword(v.password, user?.passwordHash ?? (await getDummyHash()))
     if (!user || !ok) return fail()
+    if (user.disabled) return res.status(403).json({ error: 'account_disabled', message: 'This account has been disabled. Contact the site administrator.' })
     setSession(res, await db.createSession(user.id))
     log('info', 'user_login', { userId: user.id })
     res.json({ user: publicUser(user) })

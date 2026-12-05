@@ -32,7 +32,8 @@ import { computeStats, summariseSlate, accumulatorHistory, STATS_PERIODS } from 
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
-import { createAuth, csrfGuard, publicUser } from './auth.mjs'
+import { createAuth, csrfGuard } from './auth.mjs'
+import { adminRouter } from './admin.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
@@ -79,6 +80,8 @@ export function createApp({
   db,
   secureCookie = false,
   loginLimitPerWindow = 10,
+  refresher = null,
+  refreshLimitPerWindow = 3,
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
   // Tiny in-process cache so bursts of traffic don't re-read Redis.
@@ -178,13 +181,35 @@ export function createApp({
   app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates }))
   app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser }))
 
-  app.get('/api/assistant', (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ configured: assistant.configured, model: assistant.configured ? assistant.model : null })
+  // Assistant settings an admin can change (ADM-07), read per request (cached briefly).
+  // Without the database the server's own configuration applies.
+  const aiSettings = () => cached('ai-settings', async () => {
+    try {
+      return await (await getDb()).getSettings()
+    } catch (e) {
+      log('warn', 'settings_unavailable', { error: e.message })
+      return {}
+    }
   })
+  const aiState = async () => {
+    const s = await aiSettings()
+    return {
+      enabled: s['assistant.enabled'] !== false,
+      model: s['assistant.model'] || assistant.model,
+      ratePerMin: s['assistant.ratePerMin'] ?? assistantRatePerMin,
+      maxToolRounds: s['assistant.maxToolRounds'] ?? undefined,
+    }
+  }
+
+  app.get('/api/assistant', route(async (_req, res) => {
+    const ai = await aiState()
+    const on = assistant.configured && ai.enabled
+    res.set('Cache-Control', 'no-store').json({ configured: on, model: on ? ai.model : null })
+  }))
 
   // Model calls are slow and metered: a tighter per-IP limit and a small JSON body.
   const assistantLimit = rateLimit({
-    windowMs: 60_000, limit: assistantRatePerMin, standardHeaders: 'draft-7', legacyHeaders: false,
+    windowMs: 60_000, limit: async () => (await aiState()).ratePerMin, standardHeaders: 'draft-7', legacyHeaders: false,
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many questions. Wait a minute and try again.' }),
   })
   app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
@@ -197,6 +222,8 @@ export function createApp({
     if (dateError) return res.status(400).json({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
     const focusId = typeof req.body?.focusId === 'string' && req.body.focusId.length <= 200 ? req.body.focusId : undefined
     if (!assistant.configured) return res.status(503).json({ error: 'assistant_not_configured' })
+    const ai = await aiState()
+    if (!ai.enabled) return res.status(503).json({ error: 'assistant_disabled' })
 
     // Signed in: continue a stored conversation, whose stored messages (not the client's
     // copy) are the context, or start one when the answer arrives. Signed out: the
@@ -225,7 +252,10 @@ export function createApp({
     const { dates, slates } = await loadRetained()
     const day = date ?? dates[0]
     const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
-    const args = { messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb }
+    const args = {
+      messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb,
+      options: { model: ai.model, maxToolRounds: ai.maxToolRounds },
+    }
 
     // Accept: text/event-stream (or ?stream=1, for clients that cannot set Accept) →
     // Server-Sent Events: "delta" { round, text } as the model writes, a "step"
@@ -254,10 +284,7 @@ export function createApp({
     }
   }))
 
-  app.get('/api/admin/users', auth.requireAdmin, route(async (_req, res) => {
-    const users = await (await getDb()).listUsers()
-    res.set('Cache-Control', 'no-store').json(users.map(publicUser))
-  }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, refreshLimitPerWindow, log, onSettingsChanged: () => cache.delete('ai-settings') }))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 

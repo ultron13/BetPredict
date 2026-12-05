@@ -35,7 +35,10 @@ export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
 /** Validated application settings and their defaults. */
 export const SETTINGS = {
   'assistant.enabled': { type: 'boolean', default: true },
-  'assistant.model': { type: 'string', default: '', max: 100 },
+  'assistant.model': { type: 'string', default: '', max: 100 }, // '' = the server's OPENROUTER_MODEL
+  // null = the server's default (ASSISTANT_RATE_PER_MIN, MAX_TOOL_ROUNDS).
+  'assistant.ratePerMin': { type: 'number', default: null, min: 1, max: 120, int: true, nullable: true },
+  'assistant.maxToolRounds': { type: 'number', default: null, min: 1, max: 8, int: true, nullable: true },
   'sources.disabled': { type: 'string[]', default: [] },
   'accumulators.minLegProb': { type: 'number', default: 0.5, min: 0, max: 1 },
 }
@@ -113,11 +116,12 @@ export function redisKv(c) {
 // Settings validation
 
 function validSetting(def, v) {
+  if (v === null && def.nullable) return true
   switch (def.type) {
     case 'boolean': return typeof v === 'boolean'
     case 'string': return typeof v === 'string' && v.length <= def.max
     case 'string[]': return Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === 'string' && x.length <= 60)
-    case 'number': return Number.isFinite(v) && v >= def.min && v <= def.max
+    case 'number': return Number.isFinite(v) && v >= def.min && v <= def.max && (!def.int || Number.isInteger(v))
     /* c8 ignore next */
     default: return false
   }
@@ -192,6 +196,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (!ROLES.includes(patch.role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
       next.role = patch.role
     }
+    if (patch.disabled !== undefined) {
+      if (typeof patch.disabled !== 'boolean') throw invalid('disabled must be true or false')
+      next.disabled = patch.disabled
+    }
     if (patch.passwordHash !== undefined) {
       if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')
       next.passwordHash = patch.passwordHash
@@ -205,6 +213,8 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
     next.updatedAt = now()
     await writeJson(`user:${id}`, next)
+    // A disabled account is signed out everywhere at once.
+    if (next.disabled && !user.disabled) await revokeUserSessions(id)
     return next
   }
   async function listUsers(limit = 500) {

@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { createApp, parseTrustProxy } from './app.mjs'
 import { assistantFromEnv } from './assistant.mjs'
+import { createRefresher } from './refresh.mjs'
 import { close as closeStore } from '../scripts/lib/store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -21,6 +22,7 @@ const log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'l
 const app = createApp({
   log,
   assistant: assistantFromEnv(process.env, { log }),
+  refresher: createRefresher({ log }),
   assistantRatePerMin: Number(process.env.ASSISTANT_RATE_PER_MIN) || 10,
   distDir: join(ROOT, 'dist'),
   corsOrigin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : '*',

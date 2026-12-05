@@ -18,6 +18,7 @@ export const MAX_CHARS = 2000
 export const MAX_CONTEXT_CHARS = 24_000
 const MAX_LISTED = 40
 export const MAX_TOOL_ROUNDS = 5
+export const MAX_TOOL_ROUNDS_LIMIT = 8
 
 const KIND_NOTE = { expert: 'expert', market: 'bookmaker market', model: 'BetPredict Model algorithm' }
 
@@ -218,7 +219,13 @@ export function createAssistant({
 } = {}) {
   const configured = Boolean(apiKey)
 
-  async function reply({ messages, slate, stats, focusId, slip, onStep, onText, retained, user = null, getDb }) {
+  /**
+   * `options` (from the admin settings, ADM-07): `model` overrides the configured model
+   * when set; `maxToolRounds` caps the tool loop (1..MAX_TOOL_ROUNDS_LIMIT).
+   */
+  async function reply({ messages, slate, stats, focusId, slip, onStep, onText, retained, user = null, getDb, options = {} }) {
+    const useModel = options.model || model
+    const rounds = Number.isInteger(options.maxToolRounds) ? Math.min(Math.max(options.maxToolRounds, 1), MAX_TOOL_ROUNDS_LIMIT) : MAX_TOOL_ROUNDS
     if (!configured) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
     const question = messages.at(-1).content
     const ctx = buildContext({ slate, stats, focusId, question })
@@ -237,16 +244,16 @@ export function createAssistant({
     let tokens = 0
     let out
     try {
-      for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+      for (let round = 0; round <= rounds; round++) {
         const req = {
-          apiKey, model, maxTokens, timeoutMs, appUrl, fetchImpl, messages: convo,
-          tools: TOOL_DEFS, toolChoice: round === MAX_TOOL_ROUNDS ? 'none' : undefined,
+          apiKey, model: useModel, maxTokens, timeoutMs, appUrl, fetchImpl, messages: convo,
+          tools: TOOL_DEFS, toolChoice: round === rounds ? 'none' : undefined,
         }
         // Streaming callers get text as it is written, tagged with the round: text from
         // a round that ends in tool calls is superseded by the next round's.
         out = onText ? await chatStream({ ...req, onText: (text) => onText({ round, text }) }) : await chat(req)
         tokens += out.tokens ?? 0
-        if (!out.toolCalls?.length || round === MAX_TOOL_ROUNDS) break
+        if (!out.toolCalls?.length || round === rounds) break
         convo.push({ role: 'assistant', content: out.text || '', tool_calls: out.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })) })
         for (const c of out.toolCalls) {
           let args = null

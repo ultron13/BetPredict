@@ -172,13 +172,13 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] ING-08 | Every stored prediction carries `source`, `sourceUrl` and `retrievedAt`; history is kept across refreshes | `tests/scripts/pipeline.test.mjs` |
 | [x] ING-09 | A source needing a missing env var reports `Not configured` and is skipped without error | same |
 | [x] ING-10 | Normalisation: sport, league, team names, kickoff in ISO UTC and market names are mapped to the canonical vocabulary | `tests/scripts/providers.test.mjs` |
-| [ ] ADM-01 ★ | `/admin` and `/api/admin/*` return 403 for a user and 401 for anonymous | `tests/server/admin.test.mjs` |
-| [ ] ADM-02 ★ | Toggling a source persists and takes effect on the next run | same |
-| [ ] ADM-03 | Job list and failure detail match the job records | same |
-| [ ] ADM-04 ★ | Manual refresh queues one run; a second request while it runs returns 409; it is rate limited | same |
-| [ ] ADM-05 | Data-quality panel: counts of unmatched results, unpriced matches and slate age | same |
-| [ ] ADM-06 | Users: list, change role and disable; a disabled user's sessions are revoked | same |
-| [ ] ADM-07 | AI settings (model, rate, round cap) are validated, persisted and used by the assistant; tool-usage counters are shown | same |
+| [x] ADM-01 ★ | `/admin` and `/api/admin/*` return 403 for a user and 401 for anonymous | `tests/server/admin.test.mjs` |
+| [x] ADM-02 ★ | Toggling a source persists and takes effect on the next run | same |
+| [x] ADM-03 | Job list and failure detail match the job records | same |
+| [x] ADM-04 ★ | Manual refresh queues one run; a second request while it runs returns 409; it is rate limited | same |
+| [x] ADM-05 | Data-quality panel: counts of unmatched results, unpriced matches and slate age | same |
+| [x] ADM-06 | Users: list, change role and disable; a disabled user's sessions are revoked | same |
+| [x] ADM-07 | AI settings (model, rate, round cap) are validated, persisted and used by the assistant; tool-usage counters are shown | same |
 | [ ] ADM-08 | The admin UI renders each panel with its empty state; every control calls its endpoint | `tests/ui/admin.test.jsx` |
 | [ ] STAT-01 | Stats adapter with a stubbed provider: form, H2H and standings parsed and cached with a TTL | `tests/scripts/stats-provider.test.mjs` |
 | [ ] STAT-02 ★ | Without a key, every stats field is `unavailable` and the UI shows "Not available" (no numbers) | same and UI |
