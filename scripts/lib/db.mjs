@@ -301,10 +301,11 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
 
   // ---- conversations (owner-scoped)
-  async function createConversation(ownerId) {
+  const cleanTitle = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 80) : '')
+  async function createConversation(ownerId, { title = '' } = {}) {
     if (!(await getUser(ownerId))) throw notFound('no such user')
     const t = now()
-    const c = { id: randomUUID(), ownerId, messages: [], slip: null, createdAt: t, updatedAt: t }
+    const c = { id: randomUUID(), ownerId, title: cleanTitle(title), messages: [], slip: null, createdAt: t, updatedAt: t }
     await writeJson(`conv:${c.id}`, c)
     await kv.zAdd(`user:${ownerId}:convs`, Date.parse(t), c.id)
     return c
@@ -327,6 +328,16 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return next
   }
   const listConversations = (ownerId, limit = 50) => listBy(`user:${ownerId}:convs`, 'conv:', limit)
+  /** Rename; the order of the list (most recently active first) does not change. */
+  async function renameConversation(ownerId, id, title) {
+    const c = await getConversation(ownerId, id)
+    if (!c) return null
+    const clean = cleanTitle(title)
+    if (!clean) throw invalid('a title is required')
+    const next = { ...c, title: clean }
+    await writeJson(`conv:${id}`, next)
+    return next
+  }
   async function deleteConversation(ownerId, id) {
     if (!(await getConversation(ownerId, id))) return false
     await kv.del(`conv:${id}`)
@@ -414,7 +425,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser,
     createSession, getSession, revokeSession, revokeUserSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
-    createConversation, getConversation, appendMessages, listConversations, deleteConversation,
+    createConversation, getConversation, appendMessages, listConversations, deleteConversation, renameConversation,
     createJob, getJob, finishJob, listJobs,
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,

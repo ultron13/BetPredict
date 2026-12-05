@@ -142,9 +142,9 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 
 | ID | Case | File |
 |---|---|---|
-| [ ] AI-CONV-01 ★ | Logged-in chat persists the user and assistant messages and the slip state; reload restores them | `tests/server/conversations.test.mjs` |
-| [ ] AI-CONV-02 | Conversations are owner-scoped; list, rename and delete work | same |
-| [ ] AI-CONV-03 | Context sent to the model is capped (last N messages plus a slip summary) | same |
+| [x] AI-CONV-01 ★ | Logged-in chat persists the user and assistant messages and the slip state; reload restores them | `tests/server/conversations.test.mjs` |
+| [x] AI-CONV-02 | Conversations are owner-scoped; list, rename and delete work | same |
+| [x] AI-CONV-03 | Context sent to the model is capped (last N messages plus a slip summary) | same |
 | [ ] AI-STREAM-01 ★ | `?stream=1` sends SSE `status` events per tool, then `delta` text, then `done` with the slip and actions | `tests/server/assistant.test.mjs` |
 | [ ] AI-STREAM-02 | An upstream failure mid-stream sends an `error` event; the client shows a retry and the slip is unchanged | same and `tests/ui/assistant.test.jsx` |
 | [ ] AI-STREAM-03 | A client without stream support falls back to JSON mode | `tests/ui/assistant.test.jsx` |

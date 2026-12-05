@@ -207,7 +207,7 @@ features on top of it.
   | `save_accumulator` / `retrieve_saved_accumulators` | `save_accumulator {name?, category?}`, `list_saved_accumulators`, `load_saved_accumulator {id}`. If logged out, explain that the user needs to sign in |
 
   → `AI-TOOL-*`
-- [ ] **B7 Conversation persistence.** Conversations and messages stored for logged-in users
+- [x] **B7 Conversation persistence.** Conversations and messages stored for logged-in users
   (`/api/conversations`), with the current slip as conversation state; a history list in the
   panel. → `AI-CONV-*`
 - [ ] **B8 Streaming replies.** SSE from `POST /api/assistant?stream=1`: status events while

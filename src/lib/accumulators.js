@@ -1,30 +1,8 @@
 // Client for the signed-in user's saved accumulators (server/accumulators.mjs).
 
-export class SyncError extends Error {
-  constructor(status, message) {
-    super(message)
-    this.status = status
-  }
-}
+import { ApiError, apiCall as call } from './http.js'
 
-async function call(method, path, body) {
-  let res
-  try {
-    res = await fetch(path, {
-      method,
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { Accept: 'application/json', ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new SyncError(0, 'Could not reach the server.')
-  }
-  if (res.status === 204) return null
-  const data = await res.json().catch(() => null)
-  if (!res.ok) throw new SyncError(res.status, data?.message || `The server answered ${res.status}.`)
-  return data
-}
+export { ApiError as SyncError }
 
 /** Fields the server stores; results are graded on the server and never sent. */
 export const syncFields = (s) => ({ name: s.name ?? '', legs: s.legs ?? [], stake: s.stake ?? null, currency: s.currency ?? '', placedAt: s.placedAt ?? null, cashOut: s.cashOut ?? null })

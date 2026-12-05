@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 19) · commit see `git log -1` · tests 638/638 · coverage 98.5 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 20) · commit see `git log -1` · tests 657/657 · coverage 98.49 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B7 Conversation persistence** (`/api/conversations` for signed-in users, the slip as
-  conversation state, a history list in the panel; AI-CONV-*).
+- Next: **B8 Streaming replies**: largely done in loop 1; check each AI-STREAM-* ID against the
+  code and tests, fill gaps, then tick.
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -145,7 +145,19 @@ task per iteration, tests first.
   `zEntries` on both adapters, real Redis smoke-tested); `computeStats` adds
   `predictions.bySourceSport`. Live model: a fixtures count took two failed calls (limit 100),
   fixed by open/settled counts and a description; it offered to "save an empty accumulator",
-  fixed in the prompt. Panel step labels for every tool (test), saved list reloads after a chat save. · [ ] B7 Conversation persistence
+  fixed in the prompt. Panel step labels for every tool (test), saved list reloads after a chat save.
+- [x] B7 Conversation persistence ✅ (iteration 20): `server/conversations.mjs` (list, read,
+  rename, delete; owner-scoped), `POST /api/assistant` takes `conversationId`: context from the
+  stored history via `contextMessages` (last 9 + question, 4,000 chars each), stored only after a
+  successful answer, storage failure logged without failing the answer, in JSON and SSE; titles
+  from the first question; `db.renameConversation`. Client: `src/lib/http.js` shared by the
+  accumulators and conversations clients; `useAssistant` keeps and remembers the conversation,
+  restores messages after a reload (not the slip), `open()` restores the slip; a deleted
+  conversation or ended session makes Try again start a new one; signing out or switching account
+  clears the chat. `ConversationHistory` in the panel. Browser check with the real model: ask →
+  reload → restored → history. Found there: the hidden log still showed under the history (CSS
+  `display: flex` beat `hidden`; jsdom cannot see it), fixed; the model cited "DATA; get_fixtures"
+  as a source, prompt now forbids citing tool or field names.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -183,6 +195,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 657/657, cov 98.49 %, build ok; browser + real model: stored, restored after
+  reload, history ✅; IDs ticked: AI-CONV-01..03
 - 2026-12-05 verify ✅ 638/638, cov 98.5 %, build ok; live model: fixtures count in one call,
   save signed out reports sign-in; IDs ticked: AI-TOOL-01..10
 - 2026-12-05 verify ✅ 620/620, cov 98.57 %, build ok; browser: compare 3 with a clash ✅,

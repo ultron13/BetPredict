@@ -9,12 +9,13 @@
  *   GET /api/sports?date=  lightweight sport list + counts for a date
  *   GET  /api/accumulators/history?status=  BetPredict accumulators in the retained window, graded
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
- *   POST /api/assistant    { messages, date?, focusId?, slip? } → grounded reply via OpenRouter;
+ *   POST /api/assistant    { messages, date?, focusId?, slip?, conversationId? } → grounded reply via OpenRouter;
  *                          the assistant may change the slip with tools and return it.
  *                          With Accept: text/event-stream: SSE "delta" (text as written) and "step"
  *                          events, then "done" or "error"
  *   POST /api/auth/register | /login | /logout, GET /api/auth/me   accounts (server/auth.mjs)
  *   GET  /api/admin/users  administrators only: the user list (no password hashes)
+ *   /api/conversations[/:id]   the signed-in user's assistant conversations (list, read, rename, delete)
  *   /api/accumulators[/:id[/duplicate]|/import]   the signed-in user's saved accumulators (CRUD)
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
@@ -29,11 +30,12 @@ import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlate, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
-import { createAssistant, validateConversation, AssistantError } from './assistant.mjs'
+import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { createAuth, csrfGuard, publicUser } from './auth.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
+import { conversationsRouter, titleFrom } from './conversations.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -174,6 +176,7 @@ export function createApp({
   // retained slates.
   const loadSlates = async () => new Map((await loadRetained()).slates.filter(Boolean).map((s) => [s.slateDate, s]))
   app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates }))
+  app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser }))
 
   app.get('/api/assistant', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ configured: assistant.configured, model: assistant.configured ? assistant.model : null })
@@ -186,12 +189,38 @@ export function createApp({
   })
   app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
     res.set('Cache-Control', 'no-store')
-    const { messages, error } = validateConversation(req.body?.messages)
+    const { messages: sent, error } = validateConversation(req.body?.messages)
     if (error) return res.status(400).json({ error: 'invalid_request', message: error })
+    const convId = req.body?.conversationId
+    if (convId != null && (typeof convId !== 'string' || convId.length > 64)) return res.status(400).json({ error: 'invalid_request', message: 'conversationId must be a string' })
     const { date, error: dateError } = parseDateParam(req.body?.date ?? undefined)
     if (dateError) return res.status(400).json({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
     const focusId = typeof req.body?.focusId === 'string' && req.body.focusId.length <= 200 ? req.body.focusId : undefined
     if (!assistant.configured) return res.status(503).json({ error: 'assistant_not_configured' })
+
+    // Signed in: continue a stored conversation, whose stored messages (not the client's
+    // copy) are the context, or start one when the answer arrives. Signed out: the
+    // client's messages, as before; nothing is stored.
+    let conv = null
+    if (convId != null) {
+      if (!req.user) return res.status(401).json({ error: 'unauthenticated' })
+      conv = await (await getDb()).getConversation(req.user.id, convId)
+      if (!conv) return res.status(404).json({ error: 'conversation_not_found' })
+    }
+    const messages = conv ? contextMessages(conv.messages, sent.at(-1)) : sent
+    /** Store the question and answer (and the slip as it now stands). Never fails the reply. */
+    const persist = async (out) => {
+      if (!req.user) return null
+      try {
+        const db = await getDb()
+        const c = conv ?? await db.createConversation(req.user.id, { title: titleFrom(sent.at(-1).content) })
+        await db.appendMessages(req.user.id, c.id, [sent.at(-1), { role: 'assistant', content: out.reply }], { slip: out.slip ?? req.body?.slip ?? null })
+        return c.id
+      } catch (e) {
+        log('error', 'conversation_not_saved', { error: e.message })
+        return conv?.id ?? null
+      }
+    }
 
     const { dates, slates } = await loadRetained()
     const day = date ?? dates[0]
@@ -207,7 +236,7 @@ export function createApp({
       const send = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
       try {
         const out = await assistant.reply({ ...args, onStep: (step) => send('step', step), onText: (delta) => send('delta', delta) })
-        send('done', { ...out, slateDate: slate?.slateDate ?? null })
+        send('done', { ...out, slateDate: slate?.slateDate ?? null, conversationId: await persist(out) })
       } catch (e) {
         if (!(e instanceof AssistantError)) log('error', 'request_failed', { path: req.path, error: e.message })
         send('error', { error: e instanceof AssistantError ? e.code : 'assistant_unavailable' })
@@ -217,7 +246,7 @@ export function createApp({
 
     try {
       const out = await assistant.reply(args)
-      res.json({ ...out, slateDate: slate?.slateDate ?? null })
+      res.json({ ...out, slateDate: slate?.slateDate ?? null, conversationId: await persist(out) })
     } catch (e) {
       if (!(e instanceof AssistantError)) throw e
       res.status(e.status).json({ error: e.code })

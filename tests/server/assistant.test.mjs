@@ -275,7 +275,7 @@ describe('assistant API routes', () => {
     const app = appWith(a)
     const res = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], focusId: 'ars-che' })
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ reply: 'ok', model: 'm', matchIds: [], truncated: false, slateDate: '2026-12-04' })
+    expect(res.body).toEqual({ reply: 'ok', model: 'm', matchIds: [], truncated: false, slateDate: '2026-12-04', conversationId: null }) // signed out: nothing stored
     expect(a.reply).toHaveBeenCalledWith(expect.objectContaining({ slate: normalizeSlate(day), focusId: 'ars-che', messages: [user('hi')] }))
     const missing = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], date: '2026-01-01', focusId: 'x'.repeat(201) })
     expect(missing.body.slateDate).toBeNull()
@@ -319,7 +319,7 @@ describe('assistant API routes', () => {
     expect(res.text).toBe([
       'event: step\ndata: {"tool":"find_selections","ok":true}\n\n',
       'event: step\ndata: {"tool":"build_accumulator","ok":false}\n\n',
-      'event: done\ndata: {"reply":"Done.","model":"m","matchIds":[],"truncated":false,"actions":[],"slateDate":"2026-12-04"}\n\n',
+      'event: done\ndata: {"reply":"Done.","model":"m","matchIds":[],"truncated":false,"actions":[],"slateDate":"2026-12-04","conversationId":null}\n\n',
     ].join(''))
   })
   it('POST streams errors as an event, but rejects bad requests with JSON before streaming', async () => {

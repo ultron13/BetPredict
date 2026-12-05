@@ -167,6 +167,20 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       expect(await db.deleteConversation(u.id, c.id)).toBe(true)
       expect(await db.getConversation(u.id, c.id)).toBeNull()
     })
+    it('carry a title, renamed owner-only without reordering the list', async () => {
+      const u = await db.createUser({ email: 'a@b.co', passwordHash: 'h' })
+      const a = await db.createConversation(u.id, { title: '  First\n question ' })
+      expect(a.title).toBe('First question')
+      const b = await db.createConversation(u.id)
+      expect(b.title).toBe('')
+      await db.appendMessages(u.id, b.id, [{ role: 'user', content: 'later' }])
+      const order = (await db.listConversations(u.id)).map((x) => x.id)
+      expect((await db.renameConversation(u.id, a.id, 'x'.repeat(100))).title).toHaveLength(80)
+      expect((await db.listConversations(u.id)).map((x) => x.id)).toEqual(order)
+      await expect(db.renameConversation(u.id, a.id, ' \t ')).rejects.toMatchObject({ code: 'invalid' })
+      const other = await db.createUser({ email: 'o@b.co', passwordHash: 'h' })
+      expect(await db.renameConversation(other.id, a.id, 'mine')).toBeNull()
+    })
   })
 
   describe('DB-05 jobs', () => {

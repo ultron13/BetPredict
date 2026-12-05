@@ -9,6 +9,9 @@ export const ERROR_TEXT = {
   assistant_not_configured: 'The assistant is not set up on this server.',
   invalid_request: 'That question could not be sent. Try rephrasing it.',
   offline: 'The assistant needs the live BetPredict API, which is not reachable right now.',
+  history_unavailable: 'Your conversation history could not be loaded right now.',
+  conversation_not_found: 'That conversation was deleted. Try again to ask it in a new conversation.',
+  unauthenticated: 'You were signed out. Try again to continue without saving the conversation.',
 }
 
 export const errorText = (code) => ERROR_TEXT[code] ?? ERROR_TEXT.assistant_unavailable
@@ -50,14 +53,14 @@ export async function assistantStatus({ signal } = {}) {
  * Ask a question. Sends only role + text for each turn, plus the user's current slip
  * so the assistant can change it. Resolves { reply, slip?, actions? } or rejects with err.code set.
  */
-export async function askAssistant({ messages, date, focusId, slip, signal, onStep, onDelta }) {
+export async function askAssistant({ messages, date, focusId, slip, conversationId, signal, onStep, onDelta }) {
   let res
   try {
     res = await fetch('/api/assistant', {
       method: 'POST',
       signal,
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict', Accept: onStep ? 'text/event-stream, application/json' : 'application/json' },
-      body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}) }),
+      body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}), ...(conversationId ? { conversationId } : {}) }),
     })
   } catch (e) {
     if (e.name === 'AbortError') throw e

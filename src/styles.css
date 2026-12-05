@@ -969,3 +969,19 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
   .compare-bar, .compare-warnings { padding-left: 12px; padding-right: 12px; }
   .compare-sub { margin-left: 12px; }
 }
+
+/* Assistant conversation history (B7) */
+.history-note { margin: 0; color: var(--ink-2); font-size: 13px; }
+.history-error { margin: 0 0 8px; color: var(--lost); font-size: 13px; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.history-list li { display: flex; align-items: center; gap: 2px; border-radius: var(--r); }
+.history-list li.is-active { background: var(--surface-2); }
+.history-open { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 8px 10px; background: none; border: 0; border-radius: var(--r); color: inherit; cursor: pointer; font: inherit; }
+.history-open:hover { background: var(--surface-2); }
+.history-open:focus-visible { outline: none; box-shadow: var(--focus); }
+.history-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-meta { font-size: 12px; color: var(--ink-2); }
+.history-rename { flex: 1; display: flex; gap: 4px; align-items: center; }
+.history-rename input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: inherit; }
+/* `hidden` must win over the log's display: flex while the history is shown. */
+.assistant-log[hidden] { display: none; }

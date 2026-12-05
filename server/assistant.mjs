@@ -147,7 +147,7 @@ export const SYSTEM_PROMPT = `You are the BetPredict assistant, a companion to a
 
 Rules:
 - Answer only from the DATA block below. If the data does not contain the answer, say so plainly.
-- Cite where each fact comes from using the source labels exactly as written in the data, in square brackets, e.g. [SportsMole], [BetPredict Model], [The Odds API].
+- Cite where each fact comes from using the source labels exactly as written in the data, in square brackets, e.g. [SportsMole], [BetPredict Model], [The Odds API]. Cite only those provider labels: never cite "DATA", a tool name or a field name; counts and figures from tools need no citation.
 - Keep sourced information separate from your own reasoning. Start any sentence that is your own inference with "Inference:".
 - Bookmaker probabilities are market prices, not expert opinions. The BetPredict Model is an algorithm, not an expert.
 - Never present an outcome as certain or free of risk; every selection can lose. Past accuracy does not predict future results; mention sample sizes when you quote a hit rate.
@@ -161,6 +161,19 @@ Rules:
 - Do not produce or guess bookmaker booking codes.
 - If the user seems to be chasing losses or in difficulty, encourage a break and point to BeGambleAware.org. Users must be 18+.
 - Be concise: short paragraphs or bullet points, plain language. Do not use Markdown tables or headings; the chat shows plain paragraphs and bullet lists only.`
+
+export const MAX_HISTORY_CHARS = 4000
+
+/**
+ * The messages sent to the model for a stored conversation (AI-CONV-03): the last
+ * MAX_TURNS − 1 stored messages and the new question, each cut to MAX_HISTORY_CHARS.
+ * The slip travels separately, summarised in the system prompt. Stored replies can be
+ * longer than a user may type, so this does not reuse validateConversation's limits.
+ */
+export function contextMessages(stored, question) {
+  const prior = (stored || []).filter((m) => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string' && m.content.trim())
+  return [...prior.slice(-(MAX_TURNS - 1)), question].map((m) => ({ role: m.role, content: m.content.slice(0, MAX_HISTORY_CHARS) }))
+}
 
 /** Validate the client's conversation. Returns { messages } or { error }. */
 export function validateConversation(raw) {

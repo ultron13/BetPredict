@@ -2,7 +2,7 @@
 // on small screens). It answers about the slate on screen, and about the match
 // the user last expanded.
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
-import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2 } from 'lucide-react'
+import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2, History } from 'lucide-react'
 import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
 import { toBlocks, toInline, errorText, stepText } from '../lib/assistant.js'
@@ -11,6 +11,8 @@ import { slipSummary, legOdds } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fmtOdds, fmtProb } from '../lib/format.js'
 import { RgLink } from './rg.jsx'
+import { useAuth } from '../hooks/useAuth.js'
+import ConversationHistory from './ConversationHistory.jsx'
 
 /** Setter MatchRow calls when a match is expanded, so the assistant knows the focus. */
 export const AssistantFocusContext = createContext(null)
@@ -79,7 +81,10 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   const onActions = useCallback((actions) => {
     if (actions.some((a) => a.ok && a.tool === 'save_accumulator')) reloadSaved?.()
   }, [reloadSaved])
-  const { messages, pending, error, steps, draft: answerDraft, send, retry, reset } = useAssistant({ getSlip, onSlip: applySlip, onActions })
+  const user = useAuth()?.user ?? null
+  const { messages, pending, error, steps, draft: answerDraft, send, retry, reset, open: openConversation, loading, conversationId } = useAssistant({ getSlip, onSlip: applySlip, onActions, user })
+  const [history, setHistory] = useState(false)
+  const showHistory = history && Boolean(user)
   const lastSlipAt = messages.findLastIndex((m) => m.slip)
   const [draft, setDraft] = useState('')
   const [tall, setTall] = useState(false)
@@ -118,7 +123,8 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
         <Sparkles {...ICON} />
         <h2>Assistant</h2>
         <div className="assistant-tools">
-          {messages.length > 0 && <IconButton icon={RotateCcw} label="New conversation" onClick={reset} />}
+          {user && <IconButton icon={History} label={showHistory ? 'Back to the conversation' : 'Conversation history'} active={showHistory} aria-pressed={showHistory} onClick={() => setHistory((h) => !h)} />}
+          {messages.length > 0 && <IconButton icon={RotateCcw} label="New conversation" onClick={() => { reset(); setHistory(false) }} />}
           <IconButton icon={tall ? Minimize2 : Maximize2} label={tall ? 'Shrink panel' : 'Expand panel'} className="assistant-size" onClick={() => setTall((t) => !t)} />
           <IconButton icon={X} label="Close assistant" onClick={onClose} />
         </div>
@@ -136,10 +142,21 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
         </p>
       )}
 
-      <div className="assistant-log" ref={logRef} role="log" aria-live="polite" aria-busy={pending}>
-        {messages.length === 0 && (
+      {showHistory && (
+        <div className="assistant-log">
+          <ConversationHistory
+            activeId={conversationId}
+            onOpen={(id) => { setHistory(false); openConversation(id) }}
+            onDeleted={(id) => { if (id === conversationId) reset() }}
+          />
+        </div>
+      )}
+      <div className="assistant-log" ref={logRef} role="log" aria-live="polite" aria-busy={pending || loading} hidden={showHistory}>
+        {loading && <p className="history-note" role="status">Opening the conversation…</p>}
+        {messages.length === 0 && !loading && (
           <div className="assistant-empty">
             <p>Ask about today's fixtures, where sources agree or disagree, or a provider's track record.</p>
+            {user && <p className="muted">Conversations are saved to your account; open them again from the history.</p>}
             <ul className="assistant-suggest">
               {suggestions.map((s) => (
                 <li key={s}><button type="button" className="btn btn--ghost" onClick={() => submit(s)}>{s}</button></li>

@@ -304,6 +304,16 @@ Leeds", "Set a R500 stake", "Why these legs?".
 Not built yet: an admin console, new scraped sources, and Asian handicaps. Team form, injuries
 and head-to-head records are not collected, and the assistant says so rather than guessing.
 
+**Conversations are saved for signed-in users.** The first answer creates a conversation titled
+from the question; `POST /api/assistant` then takes its `conversationId`, and the model's context
+is the stored history (the last 9 messages plus the new question, each cut to 4,000 characters,
+with the accumulator summarised in the system prompt), not the browser's copy. A question and
+answer are stored only once the answer has arrived, so a failed request leaves no half-turn; a
+storage failure is logged and the answer still arrives. The panel remembers the open conversation:
+after a reload its messages come back (the builder keeps its own accumulator). The history button
+lists conversations to open (which also restores the accumulator the conversation ended with, with
+Undo), rename or delete. Signed out, nothing is stored and the chat lasts until the page closes.
+
 While the assistant works, the panel lists each step as it happens ("Searching selections on the slate", "Building your accumulator", with ✓ or ✕), streamed from the server; the answer then appears as the model writes it (text from a round that ended in tool calls is replaced by the next round's).
 
 ## Prediction algorithms
@@ -536,6 +546,8 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `POST /api/accumulators` | Save `{ name, legs, stake, currency, placedAt?, source? }` → 201. Legs are sanitised; client totals (combined odds, returns, results) are ignored. At most 200 per user (409 `limit`) |
 | `GET` / `PUT` / `DELETE /api/accumulators/:id` | Read, edit (name, legs, stake, currency, placedAt, cashOut) or delete one. Another user's id is a 404, never a 403 |
 | `POST /api/accumulators/:id/duplicate` | A copy with a new id, not placed, no results |
+| `GET /api/conversations` | Signed in: your assistant conversations, most recently active first (`id`, `title`, `messageCount`, `updatedAt`; no message bodies) |
+| `GET` / `PATCH` / `DELETE /api/conversations/:id` | Read one (messages and the slip it ended with), rename it (`{ title }`) or delete it. Another user's id is a 404 |
 | `POST /api/accumulators/import` | `{ items }` (≤ 50) from this browser: each item's id is imported once, so a repeated import adds nothing |
 
 Unknown `/api/*` routes return JSON 404; failures return `500 {"error":"internal_error"}` and
