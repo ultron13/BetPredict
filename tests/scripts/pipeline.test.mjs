@@ -10,6 +10,9 @@ import * as odds from '../../scripts/lib/odds-api.mjs'
 import { collectResults, materialise, createResultsMap } from '../../scripts/lib/results.mjs'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle } from './net.mjs'
 import { match, slate, tip } from '../fixtures.mjs'
+import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
+
+const memDb = () => { const d = createDb(memoryKv(), { log: { warn: () => {} } }); return async () => d }
 
 const football = SPORTS.find((s) => s.key === 'football')
 const quiet = () => { vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}) }
@@ -323,7 +326,7 @@ describe('fetch-predictions run (mocked providers)', () => {
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
     const save = vi.fn()
     const noPrev = vi.fn(async () => null) // never the real Redis
-    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save, load: noPrev, aiKey: '' })
+    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save, load: noPrev, aiKey: '', db: memDb(), env: {} })
     expect(noPrev).toHaveBeenCalledWith('2026-12-04')
     // Two fixtures cannot fill even a 6-selection accumulator; without a key no AI runs.
     expect(p.accumulators.map((a) => [a.size, a.status])[0]).toEqual([6, 'insufficient'])
@@ -340,20 +343,20 @@ describe('fetch-predictions run (mocked providers)', () => {
       bettingexpert: { status: 'ok', count: 2 },
       sm: { status: 'ok', count: 1 },
       sk: { status: 'error' },
-      oddsapi: { status: 'skipped' },
+      oddsapi: { status: 'not_configured' },
       curated: { status: 'inactive' },
     })
 
     // Redis down: the slate is still written; the failure is logged, not fatal.
     const summarise = vi.fn(async () => ({ status: 'ok', count: 0, model: 'm' }))
-    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')), load: () => Promise.reject(new Error('down')), aiKey: 'k', aiModel: 'm', summarise })).resolves.toBeTruthy()
+    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')), load: () => Promise.reject(new Error('down')), aiKey: 'k', aiModel: 'm', summarise, db: async () => { throw new Error('redis down') }, env: {} })).resolves.toBeTruthy()
     expect(summarise).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ apiKey: 'k', model: 'm' }))
 
     // A later run the same day keeps the published accumulators and does not ask the AI again.
     summarise.mockClear()
     const published = { ...structuredClone(p), accumulators: [{ size: 6, status: 'built', legs: [] }], accumulatorsMeta: { builtAt: 'morning' } }
     published.sports[0].matches[0].forecasts = { market: { probs: [0.5, 0.3, 0.2], createdAt: 'morning' } }
-    const later = await run({ dateISO: '2026-12-04', out: join(dir, 'p3.json'), save, load: async () => published, aiKey: 'k', aiModel: 'm', summarise })
+    const later = await run({ dateISO: '2026-12-04', out: join(dir, 'p3.json'), save, load: async () => published, aiKey: 'k', aiModel: 'm', summarise, db: memDb(), env: {} })
     expect(summarise).not.toHaveBeenCalled()
     expect(later.accumulatorsMeta).toEqual({ builtAt: 'morning' })
     expect(later.sports[0].matches[0].forecasts.market.createdAt).toBe('morning') // the first run's forecast
@@ -423,4 +426,87 @@ describe('settle run', () => {
     await run({ dataDir: await mkdtemp(join(tmpdir(), 'bp-')), store })
     expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/result-source error/))
   }, 15000)
+})
+
+describe('ingestion jobs and source switches (B10)', () => {
+  const net = (smArticle = sportsMoleArticle('Arsenal', 2, 0, 'Chelsea')) => stubNetwork([
+    [/sportsmole\.co\.uk\/football\/premier-league/, smArticle],
+    ['https://www.sportsmole.co.uk/football/preview/', sportsMoleIndex([['arsenal', 'chelsea']])],
+    ['https://www.sportskeeda.com/', { status: 503, body: 'down' }],
+    ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea']])],
+    ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
+  ])
+  const go = async (db, extra = {}) => {
+    const { run } = await import('../../scripts/fetch-predictions.mjs')
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    return run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save: vi.fn(), load: async () => null, aiKey: '', env: {}, ...extra, db: async () => db })
+  }
+  beforeEach(() => { quiet(); process.env.HTTP_BACKOFF_MS = '0' })
+  afterEach(() => { delete process.env.HTTP_BACKOFF_MS })
+
+  it('ING-02/09 a disabled source is never contacted; one missing its key is not configured', async () => {
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    await db.setSetting('sources.disabled', ['sk'])
+    const fetchFn = net()
+    const p = await go(db)
+    const hosts = fetchFn.mock.calls.map(([u]) => new URL(u).hostname)
+    expect(hosts.some((h) => h.includes('sportskeeda'))).toBe(false)
+    expect(hosts.some((h) => h.includes('the-odds-api'))).toBe(false)
+    expect(p.ingest.providers.sk).toMatchObject({ status: 'disabled', count: 0 })
+    expect(p.ingest.providers.oddsapi).toMatchObject({ status: 'not_configured', count: 0 })
+    expect(p.ingest.providers.sm).toMatchObject({ status: 'ok', count: 1 })
+  })
+
+  it('ING-03 each run writes a job with per-source status, counts, duration, retries and errors', async () => {
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    net()
+    const p = await go(db)
+    const [job] = await db.listJobs(5)
+    expect(job).toMatchObject({ id: p.ingest.jobId, type: 'fetch', status: 'partial', meta: { date: '2026-12-04', totals: p.totals } })
+    expect(job.durationMs).toBeGreaterThanOrEqual(0)
+    expect(job.meta.sources.sm).toMatchObject({ status: 'ok', count: 1, retries: 0, ms: expect.any(Number) })
+    // Sportskeeda answered 503: retried (2 retries per request), then recorded as an error.
+    expect(job.meta.sources.sk).toMatchObject({ status: 'error', count: 0 })
+    expect(job.meta.sources.sk.retries).toBeGreaterThan(0)
+    expect(job.error).toMatch(/^sk: /)
+    // Every source has an entry, including switched-off ones.
+    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'oddsapi', 'sk', 'sm'])
+    // A run where every source that ran failed is an error and is kept among failures.
+    await db.setSetting('sources.disabled', ['sm', 'bettingexpert'])
+    await go(db)
+    expect((await db.listJobs(5, { failures: true })).map((j) => j.status)).toEqual(['error'])
+  })
+
+  it('ING-05 a page that stops parsing is degraded, not empty, and the other sources still ingest', async () => {
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    net()
+    await go(db)
+    net('<html><body>The layout changed: no verdict here</body></html>')
+    const p = await go(db)
+    expect(p.ingest.providers.sm).toMatchObject({ status: 'degraded', count: 0, error: expect.stringMatching(/returned 1\. The page layout may have changed/) })
+    expect(p.ingest.providers.bettingexpert).toMatchObject({ status: 'ok', count: 1 })
+    const [job] = await db.listJobs(1)
+    expect(job.status).toBe('partial')
+    expect(job.error).toMatch(/sm: Returned no items/)
+  })
+
+  it('without the database the slate is still built, with every source enabled', async () => {
+    net()
+    const { run } = await import('../../scripts/fetch-predictions.mjs')
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save: vi.fn(), load: async () => null, aiKey: '', env: {}, db: async () => { throw new Error('down') } })
+    expect(p.ingest.jobId).toBeUndefined()
+    expect(p.ingest.providers.sm.status).toBe('ok')
+  })
+
+  it('jobStatus and markDrift', async () => {
+    const { jobStatus, markDrift } = await import('../../scripts/fetch-predictions.mjs')
+    expect(jobStatus({ a: { status: 'disabled' }, b: { status: 'not_configured' } })).toBe('skipped')
+    expect(jobStatus({ a: { status: 'ok' }, b: { status: 'empty' } })).toBe('ok')
+    expect(jobStatus({ a: { status: 'ok' }, b: { status: 'degraded' } })).toBe('partial')
+    expect(jobStatus({ a: { status: 'error' }, b: { status: 'disabled' } })).toBe('error')
+    const prev = { startedAt: 'T0', meta: { sources: { a: { count: 3 }, b: { count: 0 } } } }
+    expect(markDrift({ a: { status: 'empty', count: 0 }, b: { status: 'empty', count: 0 }, c: { status: 'empty', count: 0 } }, prev)).toMatchObject({ a: { status: 'degraded' }, b: { status: 'empty' }, c: { status: 'empty' } })
+    expect(markDrift({ a: { status: 'empty', count: 0 } }, null).a.status).toBe('empty')
+  })
 })

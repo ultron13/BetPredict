@@ -1,12 +1,17 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 23) · commit see `git log -1` · tests 686/686 · coverage 98.49 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 24) · commit see `git log -1` · tests 697/697 · coverage 98.44 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: first P2 item in PROMPT.md §5 (data platform and admin).
+- Next: **B10 slice 2**: dedup of the same fixture across sources (team-name variants, kickoff
+  ±15 min; ING-06/07), `sourceUrl` + `retrievedAt` on every prediction with history across
+  refreshes (ING-08), normalisation to the canonical vocabulary (ING-10).
+- **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
+  sends a browser user agent. Keep, switch to an honest identifier (may be blocked), or disable
+  Sportskeeda? Nothing changed until decided.
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -186,6 +191,14 @@ task per iteration, tests first.
   accumulators (name, legs, odds or "not every leg has a price") with Open → builder; tested
   through the real path (db layer → server view → client fetch → panel). Checked in the
   browser.
+- [ ] B10 Source registry and job tracking, slice 1 of 2 (iteration 24): `shared/sources.mjs`
+  registry (robots.txt read for every fetched path on 2026-12-05; terms marked not reviewed);
+  the fetch run gates sources by the existing `sources.disabled` setting and env vars, records a
+  `fetch` job through the existing db job model (per-source status, count, ms, retries; failure
+  index), marks parser drift `degraded`. `fetchWithRetry` no longer retries 4xx other than
+  408/429 and counts retries per host. Found: my first draft added a second job store under the
+  same `job:<id>` keys as the db layer's; removed before commit in favour of the db model.
+  Sources page labels Disabled / Not configured / degraded.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -223,6 +236,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 697/697, cov 98.44 %, build ok; IDs ticked: ING-01..05, ING-09
 - 2026-12-05 verify ✅ 686/686, cov 98.49 %, build ok; IDs ticked: AI-E2E-01..10
 - 2026-12-05 verify ✅ 669/669, cov 98.49 %, build ok; live model: fixture card → predictions row
   opened and in view; retired-pick fix confirmed; IDs ticked: UI-AI-01..05

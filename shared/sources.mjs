@@ -1,0 +1,63 @@
+// The source registry (backlog B10): every provider BetPredict reads, declared once. The
+// ingestion pipeline gates and reports by it; the admin console (B11) toggles `enabled`
+// (stored in Redis, default on). No secrets here: `envVar` names the variable a source
+// needs, never its value.
+//
+// robots: what each site's robots.txt says about the paths BetPredict fetches, checked on
+// the date given (re-check before relying on it). terms: whether the site's terms of use
+// were reviewed; they were not, and this is said rather than assumed.
+
+export const ROBOTS_CHECKED = '2026-12-05'
+const NOT_REVIEWED = 'Terms of use not reviewed. Review them before relying on this source in production.'
+
+export const SOURCES = [
+  {
+    id: 'bettingexpert', name: 'bettingexpert', role: 'fixtures', kind: 'scrape',
+    sports: ['football', 'tennis', 'basketball', 'ice-hockey', 'american-football', 'baseball', 'cricket', 'handball', 'volleyball'],
+    url: 'https://www.bettingexpert.com', paths: ['/{sport}'],
+    robots: 'Sport pages (/{sport}) are allowed for all user agents; only AmazonBot, RogerBot and SemrushBot are blocked from the whole site.',
+    terms: NOT_REVIEWED, envVar: null, tipSources: [],
+  },
+  {
+    id: 'sm', name: 'SportsMole', role: 'expert', kind: 'scrape', sports: ['football'],
+    url: 'https://www.sportsmole.co.uk', paths: ['/football/preview/', '/football/{league}/preview/{match}-prediction-….html'],
+    robots: 'The preview index and preview articles are allowed for all user agents (only /preview/preview-index/ and utility paths are disallowed).',
+    terms: NOT_REVIEWED, envVar: null, tipSources: ['sm'],
+  },
+  {
+    id: 'sk', name: 'Sportskeeda', role: 'expert', kind: 'scrape', sports: ['football', 'basketball', 'cricket'],
+    url: 'https://www.sportskeeda.com', paths: ['/football', '/basketball', '/basketball/nba', '/cricket', '/{sport}/{match}-prediction-…'],
+    robots: 'These paths are allowed for generic crawlers (User-agent: *), but the site blocks named AI crawlers from everything (GPTBot, ClaudeBot, CCBot, anthropic-ai and others). BetPredict fetches as a generic client and its data reaches an AI assistant: decide whether that is acceptable before production use.',
+    terms: NOT_REVIEWED, envVar: null, tipSources: ['sk'],
+  },
+  {
+    id: 'oddsapi', name: 'The Odds API', role: 'market', kind: 'api', sports: ['football', 'basketball', 'cricket'],
+    url: 'https://the-odds-api.com', paths: ['/v4/sports', '/v4/sports/{key}/odds', '/v4/sports/{key}/scores'],
+    robots: 'Not applicable: a keyed REST API used within its request quota.',
+    terms: 'Use is governed by the API plan for the configured key (request quota per month).', envVar: 'THE_ODDS_API_KEY', tipSources: ['oddsapi'],
+  },
+  {
+    id: 'curated', name: 'FootballWhispers · DailySports · JohnnyBet', role: 'expert', kind: 'static', sports: ['football'],
+    url: 'https://footballwhispers.com', paths: [],
+    robots: 'Not applicable: a hand-collected set stored in the repository; nothing is fetched.',
+    terms: NOT_REVIEWED, envVar: null, tipSources: ['fw', 'ds', 'jb'],
+  },
+]
+
+export const SOURCE_IDS = SOURCES.map((s) => s.id)
+export const sourceById = (id) => SOURCES.find((s) => s.id === id) ?? null
+
+/**
+ * Whether a source may run: `disabled` (turned off in the admin console), `not_configured`
+ * (its env var is missing) or `enabled`.
+ */
+export function sourceGate(id, { disabled = new Set(), env = {} } = {}) {
+  const s = sourceById(id)
+  if (!s) return 'unknown'
+  if (disabled.has(id)) return 'disabled'
+  if (s.envVar && !env[s.envVar]) return 'not_configured'
+  return 'enabled'
+}
+
+/** The host a source is fetched from (for attributing retries). */
+export const sourceHost = (s) => (s.url ? new URL(s.url).hostname.replace(/^www\./, '') : null)

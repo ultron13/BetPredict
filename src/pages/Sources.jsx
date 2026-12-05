@@ -9,13 +9,16 @@ const STATUS = {
   partial: { Icon: CircleAlert, label: 'Partial' },
   empty: { Icon: CircleMinus, label: 'No items' },
   error: { Icon: CircleX, label: 'Failed' },
-  skipped: { Icon: CirclePause, label: 'Not configured' },
+  degraded: { Icon: CircleAlert, label: 'No items: page may have changed' },
+  disabled: { Icon: CirclePause, label: 'Disabled' },
+  not_configured: { Icon: CirclePause, label: 'Not configured' },
+  skipped: { Icon: CirclePause, label: 'Not configured' }, // slates before B10
   inactive: { Icon: CirclePause, label: 'Inactive' },
   unreported: { Icon: CircleDashed, label: 'Not reported' },
 }
 
 // Statuses where the provider was actually contacted on the run.
-const ATTEMPTED = new Set(['ok', 'partial', 'empty', 'error'])
+const ATTEMPTED = new Set(['ok', 'partial', 'empty', 'error', 'degraded'])
 
 export function ProviderStatus({ status }) {
   const s = STATUS[status] || STATUS.unreported

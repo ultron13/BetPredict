@@ -21,8 +21,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { saveSlate, getSlate, close as closeStore } from './lib/store.mjs'
+import { getDb } from './lib/db.mjs'
 import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors, footballLeagues, FOOTBALL_ODDS } from './lib/odds-api.mjs'
-import { getHtml } from './lib/http.mjs'
+import { getHtml, takeRetries } from './lib/http.mjs'
+import { SOURCES as REGISTRY, sourceGate, sourceHost } from '../shared/sources.mjs'
 import {
   BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport,
   tipsFromProvider, providerReport,
@@ -88,27 +90,76 @@ export async function addOddsApi(extras) {
   return providerReport(added, errs.length && !added ? errs.join('; ') : null)
 }
 
+/**
+ * A source that normally yields items and now returns none, without an error, most likely
+ * failed to parse a changed page: report it as `degraded` (parser drift) rather than empty.
+ */
+export function markDrift(reports, previousJob) {
+  const out = {}
+  for (const [id, r] of Object.entries(reports)) {
+    const before = previousJob?.meta?.sources?.[id]?.count ?? 0
+    out[id] = r.status === 'empty' && before > 0
+      ? { ...r, status: 'degraded', error: `Returned no items; the previous run (${previousJob.startedAt}) returned ${before}. The page layout may have changed.` }
+      : r
+  }
+  return out
+}
+
+/** Overall job status (db JOB_STATUSES) from its per-source reports; switched-off sources do not count. */
+export function jobStatus(reports) {
+  const ran = Object.values(reports).filter((r) => !['disabled', 'not_configured', 'inactive'].includes(r.status))
+  if (!ran.length) return 'skipped'
+  if (ran.every((r) => r.status === 'error')) return 'error'
+  return ran.some((r) => ['error', 'partial', 'degraded'].includes(r.status)) ? 'partial' : 'ok'
+}
+
 export async function run({
   dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
+  db = getDb, env = process.env,
 } = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
 
+  // The job record (B10) and the source switches live in the database. Without it the
+  // slate is still built: every source is enabled and the run is not recorded.
+  let jobs = null
+  let disabled = new Set()
+  let previousJob = null
+  let jobId = null
+  try {
+    jobs = await db()
+    disabled = new Set((await jobs.getSettings())['sources.disabled'])
+    previousJob = (await jobs.listJobs(20)).find((j) => j.type === 'fetch' && j.status !== 'running') ?? null
+    jobId = (await jobs.createJob('fetch', { date: dateISO })).id
+  } catch (e) {
+    console.warn(`[fetch] database unavailable (${e.message}): all sources enabled, run not recorded`)
+    jobs = null
+  }
+  const gate = (id) => sourceGate(id, { disabled, env })
+  for (const id of REGISTRY.map((s) => s.id)) if (gate(id) !== 'enabled') console.log(`[fetch] ${id}: ${gate(id).replace('_', ' ')}, not fetched`)
+  const off = (id) => ({ status: gate(id), count: 0, at: new Date().toISOString() })
+  const ms = {}
+  const timed = async (id, fn) => { const t = Date.now(); try { return await fn() } finally { ms[id] = (ms[id] ?? 0) + Date.now() - t } }
+  const none = (id) => ({ map: new Map(), report: off(id) })
+  takeRetries()
+
   const [sm, sk, skBasket, skCricket] = await Promise.all([
-    scrapeSportsMole(),
-    scrapeSportskeeda(),
-    scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball', 'https://www.sportskeeda.com/basketball/nba']),
-    scrapeSportskeedaSport('cricket', ['https://www.sportskeeda.com/cricket']),
+    gate('sm') === 'enabled' ? timed('sm', scrapeSportsMole) : none('sm'),
+    gate('sk') === 'enabled' ? timed('sk', scrapeSportskeeda) : none('sk'),
+    gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball', 'https://www.sportskeeda.com/basketball/nba'])) : none('sk'),
+    gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('cricket', ['https://www.sportskeeda.com/cricket'])) : none('sk'),
   ])
 
   const extras = {
-    football: mergeFootballExtras([sm.map, sk.map], tipsFromProvider, dateISO),
+    football: mergeFootballExtras([sm.map, sk.map], tipsFromProvider, dateISO, { curated: gate('curated') === 'enabled' }),
     basketball: skBasket.map,
     cricket: skCricket.map,
   }
-  const oddsReport = await addOddsApi(extras)
-  const { fixturesBySport, report: beReport } = await fetchAllFixtures()
+  const oddsReport = gate('oddsapi') === 'enabled' ? await timed('oddsapi', () => addOddsApi(extras)) : off('oddsapi')
+  const { fixturesBySport, report: beReport } = gate('bettingexpert') === 'enabled'
+    ? await timed('bettingexpert', fetchAllFixtures)
+    : { fixturesBySport: {}, report: off('bettingexpert') }
 
   const sumReports = (...rs) => ({
     status: rs.some((r) => r.status === 'ok') ? (rs.some((r) => r.status === 'error') ? 'partial' : 'ok') : rs.find((r) => r.status === 'error') ? 'error' : 'empty',
@@ -117,20 +168,22 @@ export async function run({
     at: new Date().toISOString(),
   })
 
-  const payload = buildSlate({
-    dateISO,
-    startedAt,
-    fixturesBySport,
-    extras,
-    providers: {
-      bettingexpert: beReport,
-      sm: sm.report,
-      sk: sumReports(sk.report, skBasket.report, skCricket.report),
-      oddsapi: oddsReport,
-      // FootballWhispers / DailySports / JohnnyBet: a static curated set, not a live feed.
-      curated: { status: dateISO === CURATED_DATE ? 'ok' : 'inactive', count: 0, at: startedAt, note: `Curated tips apply to ${CURATED_DATE} only` },
-    },
-  })
+  const retries = takeRetries()
+  const hostRetries = (id) => { const h = sourceHost(REGISTRY.find((s) => s.id === id)); return retries[h] ?? 0 }
+  const reports = markDrift({
+    bettingexpert: beReport,
+    sm: sm.report,
+    sk: gate('sk') === 'enabled' ? sumReports(sk.report, skBasket.report, skCricket.report) : sk.report,
+    oddsapi: oddsReport,
+    // FootballWhispers / DailySports / JohnnyBet: a static curated set, not a live feed.
+    curated: gate('curated') === 'enabled'
+      ? { status: dateISO === CURATED_DATE ? 'ok' : 'inactive', count: 0, at: startedAt, note: `Curated tips apply to ${CURATED_DATE} only` }
+      : off('curated'),
+  }, previousJob)
+  const jobSources = Object.fromEntries(Object.entries(reports).map(([id, r]) => [id, { ...r, ms: ms[id] ?? 0, retries: hostRetries(id) }]))
+
+  const payload = buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports })
+  if (jobId) payload.ingest.jobId = jobId
 
   // A second run on the same day keeps what the first stored: frozen forecasts, results,
   // matches that dropped off fixture pages and the published accumulators.
@@ -157,6 +210,17 @@ export async function run({
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, JSON.stringify(payload, null, 2))
   console.log(`[fetch] wrote ${out}`)
+
+  if (jobs && jobId) {
+    const status = jobStatus(reports)
+    const failed = Object.entries(reports).filter(([, r]) => ['error', 'degraded'].includes(r.status)).map(([id, r]) => `${id}: ${r.error}`)
+    try {
+      await jobs.finishJob(jobId, { status, error: failed.length ? failed.join('; ') : null, meta: { sources: jobSources, totals: payload.totals } })
+      console.log(`[fetch] job ${jobId}: ${status}`)
+    } catch (e) {
+      console.warn(`[fetch] could not record the job (${e.message})`)
+    }
+  }
 
   try {
     await save(dateISO, payload)

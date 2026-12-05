@@ -6,7 +6,7 @@ import {
   extractTipLines, parseTeamsFromSlug, tipsFromProvider, scrapeSportsMole, scrapeSportskeeda,
   scrapeSportskeedaSport, parseSportskeedaArticle, SPORTS, providerReport,
 } from '../../scripts/lib/providers.mjs'
-import { fetchWithRetry, getHtml, getJson, pool } from '../../scripts/lib/http.mjs'
+import { fetchWithRetry, getHtml, getJson, pool, retryable, takeRetries } from '../../scripts/lib/http.mjs'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle, sportskeedaIndex } from './net.mjs'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -24,6 +24,27 @@ describe('http helpers', () => {
     stubNetwork([['https://flaky', () => (++n < 2 ? new Error('reset') : 'ok')], ['https://down', { status: 503, body: 'x' }]])
     expect(await getHtml('https://flaky', { backoffMs: 1 })).toBe('ok')
     await expect(fetchWithRetry('https://down', { retries: 1, backoffMs: 1 })).rejects.toThrow('HTTP 503')
+  })
+  it('ING-04 retries 5xx, 408, 429 and network errors with growing backoff; never other 4xx; counts retries per host', async () => {
+    takeRetries()
+    const fn = stubNetwork([['https://www.a.test/5', { status: 503, body: 'x' }], ['https://b.test/404', { status: 404, body: 'x' }], ['https://c.test/429', { status: 429, body: 'x' }]])
+    const err = await fetchWithRetry('https://www.a.test/5', { retries: 3, backoffMs: 1 }).catch((e) => e)
+    expect(err).toMatchObject({ message: 'HTTP 503', status: 503 })
+    expect(fn.mock.calls.filter(([u]) => u.includes('a.test'))).toHaveLength(4) // 1 + 3 retries
+    await expect(fetchWithRetry('https://b.test/404', { retries: 3, backoffMs: 1 })).rejects.toMatchObject({ status: 404 })
+    expect(fn.mock.calls.filter(([u]) => u.includes('b.test'))).toHaveLength(1) // not retried
+    await expect(fetchWithRetry('https://c.test/429', { retries: 1, backoffMs: 1 })).rejects.toMatchObject({ status: 429 })
+    expect(takeRetries()).toEqual({ 'a.test': 3, 'c.test': 1 })
+    expect(takeRetries()).toEqual({})
+    expect([retryable(new Error('reset')), retryable({ status: 500 }), retryable({ status: 408 }), retryable({ status: 403 }), retryable({ status: 410 })]).toEqual([true, true, true, false, false])
+  })
+  it('waits longer before each retry', async () => {
+    const waits = []
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation((f, ms) => { if (ms !== 20000) waits.push(ms); f(); return 0 })
+    stubNetwork([['https://d.test', { status: 500, body: 'x' }]])
+    await expect(fetchWithRetry('https://d.test', { retries: 3, backoffMs: 100 })).rejects.toThrow('HTTP 500')
+    expect(waits).toEqual([100, 200, 300])
+    takeRetries()
   })
   it('aborts slow requests at the timeout', async () => {
     vi.stubGlobal('fetch', (_u, { signal }) => new Promise((_, rej) => signal.addEventListener('abort', () => rej(new Error('aborted')))))

@@ -446,6 +446,31 @@ Code layout:
   publishes nothing until a fitted, validated model exists (A4, A7, A11); the integration report
   shows it as `unavailable` with the reason. See *Prediction algorithms* below.
 
+### Source registry, switches and fetch jobs
+
+`shared/sources.mjs` declares every provider once: id, role (fixtures, expert, market), kind
+(scrape, api, static), sports, URL and fetched paths, a robots.txt note, a terms note and the
+env var it needs (only The Odds API: `THE_ODDS_API_KEY`). Each fetch run:
+
+- **Gates** every source: one listed in the `sources.disabled` setting is *Disabled* and never
+  contacted; one missing its env var is *Not configured* and skipped without an error.
+- **Retries** network errors, timeouts, 5xx, 408 and 429 with growing backoff (2 retries by
+  default); any other 4xx fails at once. Retries are counted per host.
+- **Detects parser drift**: a source that returns no items, without an error, after the previous
+  run returned some is reported *degraded* ("page may have changed"), not *empty*. The other
+  sources are unaffected.
+- **Records a job** (`type: 'fetch'`) in the database with the overall status (`ok`, `partial`,
+  `error`, `skipped`), the failing sources in `error`, and per source the status, item count,
+  time taken and retries. Failed runs are also kept in the failure index. The slate carries the
+  job id (`ingest.jobId`). Without the database the slate is still built, every source enabled,
+  and the run is not recorded.
+
+The robots.txt notes were checked on 2026-12-05 for the paths fetched. All are allowed for
+generic crawlers. **Sportskeeda blocks named AI crawlers** (GPTBot, ClaudeBot, CCBot,
+anthropic-ai and others) from the whole site, and BetPredict fetches with a browser user agent
+while its data reaches an AI assistant. Decide whether that is acceptable before production use.
+No site's terms of use have been reviewed; the registry says so for each.
+
 Provenance rules (slate schema v2):
 
 - Only numbers a source actually published are shown. Each price carries `oddsKind`:

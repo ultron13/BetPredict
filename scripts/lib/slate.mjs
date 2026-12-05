@@ -55,7 +55,7 @@ export function orientTips(tips) {
 }
 
 /** Merge per-source scraped maps into one extras map keyed "home|away". */
-export function mergeFootballExtras(maps, tipsFromProvider, dateISO) {
+export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated = true } = {}) {
   const out = new Map()
   for (const m of maps) {
     for (const [key, e] of m) {
@@ -63,7 +63,7 @@ export function mergeFootballExtras(maps, tipsFromProvider, dateISO) {
       out.get(key).tips.push(...tipsFromProvider(e, e.home, e.away))
     }
   }
-  if (dateISO === CURATED_DATE) {
+  if (curated && dateISO === CURATED_DATE) {
     for (const [key, tips] of Object.entries(EXPERT_FOOTBALL)) {
       if (out.has(key)) out.get(key).tips.push(...tips)
     }
