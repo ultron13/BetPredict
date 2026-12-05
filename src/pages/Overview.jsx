@@ -4,7 +4,7 @@ import { AccuracyBars } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator } from '../components/predictions.jsx'
 import { ProviderStatus, providerRows } from './Sources.jsx'
 import { slateKpis } from '../lib/matches.js'
-import { toRows, recentlySettled, ciText } from '../lib/analytics.js'
+import { toRows, recentlySettled, ciText, nText } from '../lib/analytics.js'
 import { fmtInt, fmtPct, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
@@ -29,7 +29,7 @@ export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk 
         <Figure
           label={`Hit rate, ${stats?.windowDays ?? 31} days`}
           value={o?.settled ? fmtPct(o.accuracy) : '—'}
-          note={o?.settled ? `${o.won} of ${o.settled} graded headline picks · ${ciText(o)}` : 'No settled sample yet'}
+          note={o?.settled ? `${nText(o.settled)} · ${o.won} of ${o.settled} graded headline picks · ${ciText(o)}` : 'No settled sample yet'}
           tone="lead"
         />
       </dl>

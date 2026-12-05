@@ -193,9 +193,9 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] UI-DASH-01 ★ | Every dashboard widget renders from the slate or stats fixture; with an empty slate each shows an empty state (no placeholder numbers) |
 | [x] UI-DASH-02 | Strongest consensus lists matches by agreement with the "agreement ≠ probability" note |
 | [x] UI-DASH-03 | Logged in, the user's saved accumulators with grades appear; logged out, a sign-in prompt |
-| [ ] TRK-01 ★ | Hit rate for 7, 14 and 31 days computed from the settled fixtures equals a hand-computed value; voids and pending are excluded and shown separately |
-| [ ] TRK-02 ★ | Every displayed % has an `n = …` beside it; samples under 20 are flagged |
-| [ ] TRK-03 | Saved-accumulator outcome history by status and category |
+| [x] TRK-01 ★ | Hit rate for 7, 14 and 31 days computed from the settled fixtures equals a hand-computed value; voids and pending are excluded and shown separately |
+| [x] TRK-02 ★ | Every displayed % has an `n = …` beside it; samples under 20 are flagged |
+| [x] TRK-03 | Saved-accumulator outcome history by status and category |
 | [x] UI-RG-01 ★ | An 18+ gate appears on first visit, is remembered, and blocks content until confirmed |
 | [x] UI-RG-02 ★ | The RG notice is present on Predictions, Accumulators, Builder, the assistant and the dashboard |
 | [ ] UI-RESP-01 | At 320 px, no horizontal scroll on the main pages; navigation reachable; touch targets ≥ 44 px (Playwright, B17) |

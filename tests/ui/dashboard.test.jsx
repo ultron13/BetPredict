@@ -80,7 +80,7 @@ describe('YourBetsPanel', () => {
     render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
     const panel = screen.getByRole('region', { name: 'Your bets' })
     const dd = within(panel).getAllByRole('definition').map((d) => d.textContent)
-    expect(dd).toEqual(['+R100.00', '200%', '100% n = 1 · small', '1'])
+    expect(dd).toEqual(['+R100.00', '200% n = 1 · small sample', '100% n = 1 · small sample', '1'])
     expect(panel).toHaveTextContent('Latest win: Sunday double · returned R150.00')
   })
 

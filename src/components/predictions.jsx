@@ -7,6 +7,7 @@ import {
 import { ICON, ExternalAnchor } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
 import { isHighUncertainty } from '../../shared/slip.mjs'
+import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
 import { OUTCOME_LABEL, sourceKind } from '../../shared/predictions.mjs'
 import { selectionOptions } from '../../shared/slip.mjs'
@@ -271,7 +272,7 @@ export function PredictionBreakdown({ match }) {
                   <td className="strong">{t.pick}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
-                  <td className="num">{tr?.settled ? `${tr.accuracy}% (n = ${tr.settled})` : <span className="muted">No sample</span>}</td>
+                  <td className="num">{tr?.settled ? `${tr.accuracy}% (${nText(tr.settled)})` : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
                   <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
                   {options.size > 0 && <td><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}

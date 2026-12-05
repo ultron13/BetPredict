@@ -702,3 +702,52 @@ export function summaryBySize(bets) {
     return inBand.length ? [{ ...band, ...trackerSummary(inBand) }] : []
   })
 }
+
+// ---------------------------------------------------------------------------
+// Categories and outcome history (B11 API, B15 Tracker)
+
+/** Size band by leg count: ≤ 3 low-leg, 4–6 medium, ≥ 7 high-variance. */
+export const sizeCategory = (n) => (n <= 3 ? 'low-leg' : n <= 6 ? 'medium' : 'high-variance')
+
+/**
+ * Categories of an accumulator: its size band; `daily` when every leg is on one date;
+ * `weekend` when every leg's date is a Saturday or Sunday (leg dates are calendar dates,
+ * so no time-zone conversion is involved); and its origin (`custom` or `betpredict`).
+ */
+export function accaCategories(acca) {
+  const legs = acca.legs || []
+  const out = [sizeCategory(legs.length)]
+  const dates = [...new Set(legs.map((l) => l.date).filter(Boolean))]
+  if (legs.length && dates.length === 1 && legs.every((l) => l.date)) out.push('daily')
+  const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay()
+  if (legs.length && legs.every((l) => l.date && [0, 6].includes(weekday(l.date)))) out.push('weekend')
+  out.push(acca.source === 'betpredict' ? 'betpredict' : 'custom')
+  return out
+}
+
+export const CATEGORY_LABELS = {
+  'low-leg': 'Low-leg (1–3)', medium: 'Medium (4–6)', 'high-variance': 'High-variance (7+)',
+  daily: 'Daily (one date)', weekend: 'Weekend', custom: 'Your own', betpredict: 'From BetPredict',
+}
+
+/**
+ * Outcome history of accumulators by status and by category (TRK-03). `items`:
+ * [{ status, categories }]. Win rate = won ÷ (won + lost); void, cashed and pending are
+ * counted separately and never in the rate.
+ */
+export function outcomeHistory(items) {
+  const empty = () => ({ total: 0, won: 0, lost: 0, void: 0, cashed: 0, pending: 0 })
+  const add = (o, st) => { o.total++; if (st in o) o[st]++ }
+  const rate = (o) => ({ ...o, settled: o.won + o.lost, winRate: o.won + o.lost ? Math.round((o.won / (o.won + o.lost)) * 1000) / 10 : null })
+  const all = empty()
+  const by = {}
+  for (const it of items) {
+    add(all, it.status)
+    for (const c of it.categories ?? []) add((by[c] ??= empty()), it.status)
+  }
+  const order = Object.keys(CATEGORY_LABELS)
+  return {
+    overall: rate(all),
+    byCategory: Object.entries(by).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).map(([key, o]) => ({ key, label: CATEGORY_LABELS[key] ?? key, ...rate(o) })),
+  }
+}

@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 30) · commit see `git log -1` · tests 772/772 · coverage 98.46 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 31) · commit see `git log -1` · tests 778/778 · coverage 98.47 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B15 Tracking** (A6 waits on the user's decision about football-data.co.uk's AI-bot
-  robots block).
+- Next: **B16 Dark theme and responsive pass** (A6 waits on the user's decision about
+  football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
@@ -213,6 +213,18 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] B15 ✅ (iteration 31): the 7/14/31-day periods existed (loop 1); added a hand-counted test
+  (TRK-01: five days of W/L/V/pending picks, 50 % · 66.7 % · 58.3 %, voids and pending reported
+  apart). TRK-02: one `nText(n)` helper ("n = 12 · small sample" below 20; "n = 0" alone when
+  nothing is settled) now sits beside **every** percentage: Overview hit rate, provider bars and
+  the rolling-trend table, tracker hit rate **and ROI** (ROI had no n), size table, history
+  line, Results, the breakdown's track record. TRK-03: "Saved accumulator outcomes" on the
+  Tracker: every saved accumulator (placed or not) by status and by category (low-leg / medium /
+  high-variance / daily / weekend / own / BetPredict); the category rules moved from the server
+  to `shared/slip.mjs` (`accaCategories`, `outcomeHistory`) so the API and the page agree.
+  **Test-timeout change:** the UI project's per-test timeout went from 15 s to 30 s; two
+  different heavy UI tests timed out at ~15.1 s on consecutive full runs at load 5–6 on 4 cores
+  and pass alone; no assertion or coverage threshold changed.
 - [x] B14 ✅ (iteration 30): most widgets existed (B6a and earlier); added grades on the saved
   accumulators (from every slate their legs need), a signed-out prompt whose button opens the
   sign-in dialog (hidden where accounts are unavailable), and "Recently updated sources" (newest
@@ -279,12 +291,15 @@ task per iteration, tests first.
 - [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [ ] A9 Calibration
 - [ ] A10 Consensus as probability · [ ] A11 Ratings · [ ] A12 Risk tiers
 ### P3
-- [ ] B14 Dashboard: partly done in loop 1 (consensus, featured acca, quick actions, tracked bets)
-- [ ] B15 Tracking: partly done in loop 1 (Performance 7/14/31 days, bet tracker)
+- [x] B14 Dashboard ✅ (iteration 30)
+- [x] B15 Tracking ✅ (iteration 31)
 - [ ] B16 Dark theme and responsive: dark theme default + toggle and two axe audits done in loop 1
 - [ ] B17 E2E · [ ] B18 Docs
 
 ## Bugs / blockers
+- (noted, iteration 31) Signed out, the browser console logs "401 Unauthorized" for
+  `/api/auth/me` on each load: the expected "not signed in" answer, not a fault. Kept: changing it
+  to 200 `{ user: null }` changes an API contract that eight tests and session revocation rely on.
 - (spec corrected, iteration 8) ALG-DC-01 said Σ P(i,j) "≥ 0.999999"; the exact truncated mass at
   λ 1.6, μ 1.1, N 10 is 0.99999895 (the research rounded it), so the test asserts it *rounds* to
   0.999999. TEST.md updated.
@@ -309,6 +324,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 778/778, cov 98.47 %, build ok (two runs failed on 15 s UI timeouts under load before the 30 s change); browser: Tracker outcomes panel, n = 0 wording; IDs ticked: TRK-01..03
 - 2026-12-05 verify ✅ 772/772, cov 98.46 %, build ok; browser: Overview signed out (grades, sign-in dialog, sources panel); IDs ticked: UI-DASH-01..03
 - 2026-12-05 verify ✅ 763/763, cov 98.47 %, build ok; browser: correct score in breakdown and builder; IDs ticked: MKT-01, MKT-02, MKT-03
 - 2026-12-05 verify ✅ 757/757, cov 98.52 %, build ok; browser: statistics block and the hidden placeholder picks; IDs ticked: STAT-01, STAT-02

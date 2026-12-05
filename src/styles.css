@@ -1047,3 +1047,4 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .leg-note.tag-uncertain { margin-left: 0; }
 .sync-at { font-size: 12px; text-align: right; white-space: nowrap; }
 .dash-saved-end { display: inline-flex; gap: 6px; align-items: center; flex-shrink: 0; }
+.panel-foot { margin: 8px 16px 12px; font-size: 12px; }

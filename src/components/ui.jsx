@@ -1,6 +1,6 @@
 // Small presentation primitives shared by every page.
 import { RefreshCw, TriangleAlert, Inbox, ExternalLink } from 'lucide-react'
-import { ciText } from '../lib/analytics.js'
+import { ciText, nText } from '../lib/analytics.js'
 
 export const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true }
 
@@ -101,7 +101,7 @@ export function AccuracyText({ row }) {
   if (!row || !row.settled) return <span className="muted">No settled sample</span>
   return (
     <span>
-      <strong className="num">{row.accuracy}%</strong> <span className="muted num">n = {row.settled}{ciText(row) && ` · ${ciText(row)}`}</span>
+      <strong className="num">{row.accuracy}%</strong> <span className="muted num">{nText(row.settled)}{ciText(row) && ` · ${ciText(row)}`}</span>
     </span>
   )
 }

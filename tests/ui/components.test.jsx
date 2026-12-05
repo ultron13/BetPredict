@@ -56,8 +56,8 @@ describe('ui primitives', () => {
       <AccuracyText row={{ settled: 0 }} />
       <AccuracyText row={{ won: 30, lost: 20, settled: 50, accuracy: 60 }} />
     </>)
-    expect(screen.getByText('n = 4')).toBeInTheDocument() // no won/lost, so no interval and no dangling separator
-    expect(screen.getByText('n = 50 · 95% CI 46–72%')).toBeInTheDocument()
+    expect(screen.getByText('n = 4 · small sample')).toBeInTheDocument() // no won/lost, so no interval and no dangling separator
+    expect(screen.getByText('n = 50 · 95% CI 46–72%')).toBeInTheDocument() // 50 ≥ 20: not flagged
     expect(screen.getByRole('heading', { name: 'T' })).toBeInTheDocument()
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent('(2 attempts)')
     await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
@@ -156,7 +156,7 @@ describe('comparison and breakdown', () => {
     withCtx(<PredictionBreakdown match={m} />)
     const rows = within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row').slice(1)
     expect(rows.map((r) => r.cells[0].textContent)).toEqual(['SportsMole', 'The Odds API', 'BetPredict Model', 'bettingexpert'])
-    expect(rows[0]).toHaveTextContent('58.3% (n = 12)')
+    expect(rows[0]).toHaveTextContent('58.3% (n = 12 · small sample)')
     expect(rows[0]).toHaveTextContent('Strong home form')
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', 'https://www.sportsmole.co.uk/football/x.html')
     expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', 'https://the-odds-api.com')
@@ -355,5 +355,19 @@ describe('ProviderStatus (B10 statuses)', () => {
       expect(container.firstChild).toHaveClass(`pstatus--${status === 'mystery' ? 'unreported' : status}`)
       unmount()
     }
+  })
+})
+
+describe('TRK-02 every percentage has its sample size', () => {
+  it('accuracy bars: n beside each rate; under 20 flagged, 20 and over not', async () => {
+    const { AccuracyBars } = await import('../../src/components/charts.jsx')
+    const { nText } = await import('../../src/lib/analytics.js')
+    render(<AccuracyBars caption="c" rows={[{ key: 'a', label: 'A', won: 15, lost: 10, void: 1, settled: 25, accuracy: 60 }, { key: 'b', label: 'B', won: 3, lost: 2, void: 0, settled: 5, accuracy: 60 }]} />)
+    const [a, b] = screen.getAllByRole('row').slice(1)
+    expect(a).toHaveTextContent('n = 25 · 15–10')
+    expect(within(a).queryByText('small n')).toBeNull()
+    expect(b).toHaveTextContent('n = 5 · 3–2')
+    expect(within(b).getByText('small n')).toBeInTheDocument()
+    expect([nText(19), nText(20), nText(0), nText(undefined)]).toEqual(['n = 19 · small sample', 'n = 20', 'n = 0', 'n = 0'])
   })
 })

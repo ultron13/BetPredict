@@ -6,13 +6,13 @@ import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upl
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
-import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, slipSummary, trackerSummary, profitSeries, summaryBySize } from '../../shared/slip.mjs'
+import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, slipSummary, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
-import { SMALL_SAMPLE } from '../lib/analytics.js'
+import { nText } from '../lib/analytics.js'
 import { money } from './Builder.jsx'
 import { toCsv, downloadText } from '../lib/csv.js'
 
@@ -205,10 +205,10 @@ function MyBets({ slate, go }) {
       <dl className="figures">
         <Figure label="Bets tracked" value={sum.bets} note={`${sum.pending} pending · ${sum.void} void${sum.cashed ? ` · ${sum.cashed} cashed out` : ''}`} />
         <Figure label="Won" value={sum.won} note={`of ${sum.won + sum.lost} settled`} tone={sum.won ? 'won' : undefined} />
-        <Figure label="Hit rate" value={sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} note={`n = ${sum.won + sum.lost}${sum.won + sum.lost < SMALL_SAMPLE ? ' · small sample' : ''}`} />
+        <Figure label="Hit rate" value={sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} note={nText(sum.won + sum.lost)} />
         <Figure label="Staked (settled)" value={money(sum.staked, currency)} note={`${sum.settledWithStake} bets with a stake`} />
         <Figure label="Profit / loss" value={signed(sum.profit, currency)} tone={sum.profit > 0 ? 'won' : sum.profit < 0 ? 'lost' : undefined} note={`Returned ${money(sum.returned, currency)}`} />
-        <Figure label="ROI" value={sum.roi != null ? fmtPct(sum.roi) : '—'} note="Profit ÷ settled stake" />
+        <Figure label="ROI" value={sum.roi != null ? fmtPct(sum.roi) : '—'} note={`Profit ÷ settled stake · ${nText(sum.settledWithStake)}`} />
       </dl>
       {mixed && <p className="acca-note">Your bets use more than one currency; the totals add the amounts as entered.</p>}
       <Highlights bets={bets} mixed={mixed} />
@@ -415,9 +415,9 @@ function SizeBreakdown({ bets, currency }) {
                   <th scope="row">{r.label}</th>
                   <td className="ta-r num">{r.bets}</td>
                   <td className="ta-r num">{r.won}–{r.lost}</td>
-                  <td className="ta-r num">{r.hitRate != null ? fmtPct(r.hitRate) : '—'} <small className="muted">n = {n}{n < SMALL_SAMPLE ? ' · small' : ''}</small></td>
+                  <td className="ta-r num">{r.hitRate != null ? fmtPct(r.hitRate) : '—'} <small className="muted">{nText(n)}</small></td>
                   <td className={`ta-r num ${currency != null && r.profit > 0 ? 'pos' : currency != null && r.profit < 0 ? 'neg' : ''}`}>{currency != null ? signed(r.profit, currency) : '—'}</td>
-                  <td className="ta-r num">{currency != null && r.roi != null ? fmtPct(r.roi) : '—'}</td>
+                  <td className="ta-r num">{currency != null && r.roi != null ? <>{fmtPct(r.roi)} <small className="muted">{nText(r.settledWithStake)}</small></> : '—'}</td>
                 </tr>
               )
             })}
@@ -487,7 +487,7 @@ function AccaHistory() {
         <Filter label="Filter accumulator history" value={filter} onChange={setFilter} counts={counts} />
         <ExportButton label="Export CSV" onClick={() => downloadText('betpredict-accumulator-history.csv', historyCsv(rows))} />
         <p className="toolbar-note">
-          {counts.won} of {settled} settled accumulators won{settled ? ` (${fmtPct(Math.round((counts.won / settled) * 1000) / 10)}, n = ${settled})` : ''}.
+          {counts.won} of {settled} settled accumulators won{settled ? ` (${fmtPct(Math.round((counts.won / settled) * 1000) / 10)}, ${nText(settled)})` : ''}.
         </p>
       </div>
       {rows.length === 0 ? (
@@ -510,6 +510,54 @@ function AccaHistory() {
   )
 }
 
+/**
+ * Outcome history of every saved accumulator, placed or not (TRK-03): totals by status,
+ * then a row per category. A placed bet that was cashed out counts as cashed.
+ */
+export function SavedOutcomes({ slate }) {
+  const { saved } = useSlipContext()
+  const slates = useSlates(saved.flatMap((s) => (s.legs || []).map((l) => l.date)), slate)
+  const h = useMemo(() => outcomeHistory(saved.map((s) => {
+    const { grades } = gradeWithStored(s, slates)
+    return { status: settleTracked(s, grades).status, categories: accaCategories(s) }
+  })), [saved, slates])
+  if (!saved.length) {
+    return <EmptyState title="No saved accumulators yet">Save an accumulator in the builder; its outcome is recorded here once its matches are settled.</EmptyState>
+  }
+  const o = h.overall
+  return (
+    <>
+      <dl className="figures figures--inline">
+        <Figure label="Saved" value={o.total} />
+        <Figure label="Won" value={o.won} tone="won" />
+        <Figure label="Lost" value={o.lost} tone="lost" />
+        <Figure label="Void" value={o.void} note={o.cashed ? `${o.cashed} cashed out` : 'Not in the win rate'} />
+        <Figure label="Pending" value={o.pending} />
+        <Figure label="Win rate" value={o.winRate != null ? fmtPct(o.winRate) : '—'} note={nText(o.settled)} />
+      </dl>
+      <div className="table-scroll">
+        <table className="data-table">
+          <caption className="sr-only">Saved accumulator outcomes by category</caption>
+          <thead><tr><th scope="col">Category</th><th scope="col" className="ta-r">Saved</th><th scope="col" className="ta-r">Won–lost</th><th scope="col" className="ta-r">Void</th><th scope="col" className="ta-r">Pending</th><th scope="col" className="ta-r">Win rate</th></tr></thead>
+          <tbody>
+            {h.byCategory.map((r) => (
+              <tr key={r.key}>
+                <th scope="row">{r.label}</th>
+                <td className="ta-r num">{r.total}</td>
+                <td className="ta-r num">{r.won}–{r.lost}</td>
+                <td className="ta-r num">{r.void + r.cashed}</td>
+                <td className="ta-r num">{r.pending}</td>
+                <td className="ta-r num">{r.winRate != null ? fmtPct(r.winRate) : '—'} <small className="muted">{nText(r.settled)}</small></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted panel-foot">An accumulator can be in several categories (a 3-leg Saturday slip is low-leg, daily and weekend). Win rate = won ÷ (won + lost).</p>
+    </>
+  )
+}
+
 export default function Tracker({ slate, go }) {
   const slipApi = useSlipContext()
   const signedIn = slipApi?.sync && slipApi.sync.status !== 'local'
@@ -523,6 +571,9 @@ export default function Tracker({ slate, go }) {
       <Panel title={<><Ticket {...ICON} /> My bets</>} meta={signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
         <SyncNotice slipApi={slipApi} />
         <MyBets slate={slate} go={go} />
+      </Panel>
+      <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
+        <SavedOutcomes slate={slate} />
       </Panel>
       <Panel title={<><Trophy {...ICON} /> BetPredict accumulator history</>} meta="Every daily BetPredict accumulator in the 31-day window, graded leg by leg." id="history-title">
         <AccaHistory />

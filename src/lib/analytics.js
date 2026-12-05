@@ -23,6 +23,12 @@ export function toRows(obj = {}, labelOf = (k) => k) {
 export { SMALL_SAMPLE }
 
 /**
+ * The sample size beside a percentage (TRK-02): "n = 12 · small sample" for 1..SMALL_SAMPLE−1;
+ * "n = 0" alone when nothing is settled (there is no rate to flag).
+ */
+export const nText = (n) => `n = ${n ?? 0}${n > 0 && n < SMALL_SAMPLE ? ' · small sample' : ''}`
+
+/**
  * The 95 % interval of a rate row as whole percentages, e.g. [46, 72]. Uses the row's own
  * `ci` when the server sent one (older snapshots did not), else computes Wilson from won/lost.
  */

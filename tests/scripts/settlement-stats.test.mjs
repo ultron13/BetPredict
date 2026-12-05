@@ -175,6 +175,28 @@ describe('stats periods', () => {
   })
 })
 
+describe('TRK-01 hit rate for 7, 14 and 31 days against a hand count', () => {
+  // Five days of settled headline picks. Hand count (won / lost / void / pending):
+  //   12-04: W W L V P    12-01: W L L    11-25: W W W V    11-20: L P    11-08: W L
+  // 7 days (11-28 … 12-04):  won 3, lost 3, void 1, pending 1 → 3 / 6 = 50 %
+  // 14 days (11-21 … 12-04): + 11-25 → won 6, lost 3, void 2, pending 1 → 6 / 9 = 66.7 %
+  // 31 days (all):            + 11-20, 11-08 → won 7, lost 5, void 2, pending 2 → 7 / 12 = 58.3 %
+  const m = (id, status) => ({ id, home: `H${id}`, away: `A${id}`, tips: [], ...(status === 'P' ? {} : { result: { status: { W: 'won', L: 'lost', V: 'void' }[status], score: '1-0', tip: { source: 'sm', market: 'Match Result', pick: 'x' } } }) })
+  const day = (slateDate, codes) => ({ slateDate, sports: [{ key: 'football', matches: codes.split(' ').map((c, i) => m(`${slateDate}-${i}`, c)) }] })
+  const slates = [day('2026-12-04', 'W W L V P'), day('2026-12-01', 'W L L'), day('2026-11-25', 'W W W V'), day('2026-11-20', 'L P'), day('2026-11-08', 'W L')]
+  it.each([
+    [7, { won: 3, lost: 3, void: 1, settled: 6, accuracy: 50 }, 1],
+    [14, { won: 6, lost: 3, void: 2, settled: 9, accuracy: 66.7 }, 1],
+    [31, { won: 7, lost: 5, void: 2, settled: 12, accuracy: 58.3 }, 2],
+  ])('%i days', (days, overall, pending) => {
+    const st = computeStats(slates, new Date('2026-12-05T00:00:00Z'), { days })
+    expect(st.overall).toMatchObject({ ...overall, small: true })
+    // Voids and pending are not in the rate; they are reported separately.
+    expect(st.pending).toBe(pending)
+    expect(st.overall.won / (st.overall.won + st.overall.lost)).toBeCloseTo(overall.accuracy / 100, 3)
+  })
+})
+
 describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
   const T0 = '2026-12-01T06:00:00.000Z'
   const KO = '2026-12-01T15:00:00.000Z'

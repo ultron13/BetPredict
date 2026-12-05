@@ -276,7 +276,7 @@ features on top of it.
   accumulator, recently updated sources, an assistant entry point, a quick builder, and the
   user's saved accumulators with grades (when logged in). Real data only, with empty states.
   → `UI-DASH-*`
-- [ ] **B15 Tracking.** Performance by time period (7, 14 and 31 days), saved-accumulator
+- [x] **B15 Tracking.** Performance by time period (7, 14 and 31 days), saved-accumulator
   outcome history, the sample size shown next to every %. → `TRK-*`
 - [ ] **B16 Dark theme and responsive pass** at 320, 768, 1024 and 1440 px; keyboard and focus
   checks; reduced motion. → `UI-RESP-*`, `UI-A11Y-*`

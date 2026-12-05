@@ -12,37 +12,21 @@
 // The server never trusts client totals: combined odds, returns and chance come from
 // slipSummary over the stored legs, and leg grades from the retained slates.
 import express from 'express'
-import { slipSummary, gradeWithStored, slipStatus, settleTracked } from '../shared/slip.mjs'
+import { slipSummary, gradeWithStored, slipStatus, settleTracked, accaCategories } from '../shared/slip.mjs'
 import { DbError, MAX_SAVED_PER_USER } from '../scripts/lib/db.mjs'
 
 export const CATEGORIES = ['low-leg', 'medium', 'high-variance', 'daily', 'weekend', 'custom', 'betpredict']
 export const MAX_IMPORT = 50
 
-/** Size band by leg count: ≤ 3 low-leg, 4–6 medium, ≥ 7 high-variance. */
-export const sizeCategory = (n) => (n <= 3 ? 'low-leg' : n <= 6 ? 'medium' : 'high-variance')
-
-/**
- * Categories of an accumulator: its size band; `daily` when every leg is on one date;
- * `weekend` when every leg's date is a Saturday or Sunday (leg dates are calendar dates,
- * so no time-zone conversion is involved); and its origin (`custom` or `betpredict`).
- */
-export function categories(acca) {
-  const legs = acca.legs || []
-  const out = [sizeCategory(legs.length)]
-  const dates = [...new Set(legs.map((l) => l.date).filter(Boolean))]
-  if (legs.length && dates.length === 1 && legs.every((l) => l.date)) out.push('daily')
-  const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay()
-  if (legs.length && legs.every((l) => l.date && [0, 6].includes(weekday(l.date)))) out.push('weekend')
-  out.push(acca.source === 'betpredict' ? 'betpredict' : 'custom')
-  return out
-}
+// Categories now live in shared/slip.mjs (the Tracker uses them too); re-exported here.
+export { sizeCategory, accaCategories as categories } from '../shared/slip.mjs'
 
 /** The API view: stored fields plus server-computed summary, grades and status. */
 export function view(acca, slatesByDate) {
   const { grades } = gradeWithStored(acca, slatesByDate)
   const settled = settleTracked(acca, grades)
   const { ownerId: _o, ...rest } = acca
-  return { ...rest, summary: slipSummary(acca), grades, status: settled.status ?? slipStatus(grades), returns: settled.returns ?? null, profit: settled.profit ?? null, categories: categories(acca) }
+  return { ...rest, summary: slipSummary(acca), grades, status: settled.status ?? slipStatus(grades), returns: settled.returns ?? null, profit: settled.profit ?? null, categories: accaCategories(acca) }
 }
 
 /** Express router. `getDb` resolves the database; `loadSlates` → Map date → slate. */

@@ -84,8 +84,8 @@ describe('Bet tracker', () => {
     expect(within(mine).queryByText('Not placed')).toBeNull()
     const sizes = within(mine).getByRole('table', { name: 'Tracked bets by number of legs' })
     expect(within(sizes).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual([
-      'Singles21–0100% n = 1 · small+R150.00150%',
-      '2–4 legs10–10% n = 1 · small−R100.00−100%',
+      'Singles21–0100% n = 1 · small sample+R150.00150% n = 1 · small sample',
+      '2–4 legs10–10% n = 1 · small sample−R100.00−100% n = 1 · small sample',
     ])
 
     URL.createObjectURL = vi.fn(() => 'blob:bets'); URL.revokeObjectURL = vi.fn()
@@ -284,7 +284,7 @@ describe('Bet tracker', () => {
     const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
     expect(within(hist).getByRole('status', { name: 'Loading accumulator history' })).toBeInTheDocument()
     const table = await within(hist).findByRole('table', { name: 'BetPredict accumulator history' })
-    expect(within(hist).getByText(/1 of 2 settled accumulators won \(50%, n = 2\)/)).toBeInTheDocument()
+    expect(within(hist).getByText(/1 of 2 settled accumulators won \(50%, n = 2 · small sample\)/)).toBeInTheDocument()
     expect(within(table).getAllByRole('row')).toHaveLength(2)
     await userEvent.click(within(table).getByRole('button', { name: /Show legs of the 6-selection/ }))
     expect(within(table).getByText(/A v B/)).toBeInTheDocument()
@@ -369,5 +369,27 @@ describe('ProfitLine', () => {
     const svg = screen.getByRole('img')
     fireEvent.mouseMove(svg, { clientX: 10 }) // zero-width in jsdom: ignored
     expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
+describe('TRK-03 saved accumulator outcomes panel', () => {
+  it('is empty with a hint, then lists totals and categories with n beside every rate', async () => {
+    const { SavedOutcomes } = await import('../../src/pages/Tracker.jsx')
+    const { SlipContext } = await import('../../src/hooks/useSlip.js')
+    const { slate, match } = await import('../fixtures.mjs')
+    const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', result: { status: 'won', score: '2-0', tipResults: [] } }), match({ id: 'b' })] }])
+    const leg = (id) => ({ key: `2026-12-04|football|${id}|Match Result|Arsenal to win`, date: '2026-12-04', sport: 'football', matchId: id, market: 'Match Result', pick: 'Arsenal to win', home: 'Arsenal', away: 'Chelsea', odds: 2 })
+    const { unmount } = render(<SlipContext.Provider value={{ saved: [] }}><SavedOutcomes slate={s} /></SlipContext.Provider>)
+    expect(screen.getByText('No saved accumulators yet')).toBeInTheDocument()
+    unmount()
+    const saved = [
+      { id: '1', name: 'Won single', legs: [leg('a')], savedAt: 'x' },
+      { id: '2', name: 'Open double', legs: [leg('a'), leg('b')], savedAt: 'x', placedAt: '2026-12-04T09:00:00Z' },
+    ]
+    render(<SlipContext.Provider value={{ saved }}><SavedOutcomes slate={s} /></SlipContext.Provider>)
+    const table = screen.getByRole('table', { name: 'Saved accumulator outcomes by category' })
+    const rows = within(table).getAllByRole('row').slice(1).map((r) => r.textContent)
+    expect(rows[0]).toBe('Low-leg (1–3)21–001100% n = 1 · small sample')
+    expect(screen.getByText('Win rate', { selector: 'dt' }).closest('.figure')).toHaveTextContent('100%n = 1 · small sample')
   })
 })

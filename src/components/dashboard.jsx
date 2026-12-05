@@ -15,7 +15,7 @@ import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
-import { SMALL_SAMPLE } from '../lib/analytics.js'
+import { nText } from '../lib/analytics.js'
 
 const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
 
@@ -63,8 +63,8 @@ function YourBetsBody({ slate, go }) {
             ? <dd className="num">— <small className="muted">mixed currencies</small></dd>
             : <dd className={`num ${sum.profit > 0 ? 'pos' : sum.profit < 0 ? 'neg' : ''}`}>{signed(sum.profit, currency)}</dd>}
         </div>
-        <div><dt>ROI</dt><dd className="num">{sum.roi != null ? fmtPct(sum.roi) : '—'}</dd></div>
-        <div><dt>Hit rate</dt><dd className="num">{sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} <small className="muted">n = {settled}{settled < SMALL_SAMPLE ? ' · small' : ''}</small></dd></div>
+        <div><dt>ROI</dt><dd className="num">{sum.roi != null ? fmtPct(sum.roi) : '—'} <small className="muted">{nText(sum.settledWithStake)}</small></dd></div>
+        <div><dt>Hit rate</dt><dd className="num">{sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} <small className="muted">{nText(settled)}</small></dd></div>
         <div><dt>Pending</dt><dd className="num">{sum.pending}</dd></div>
       </dl>
       <p className="dash-line">

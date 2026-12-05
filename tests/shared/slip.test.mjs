@@ -397,3 +397,29 @@ describe('B13 markets', () => {
     expect(settleSlip({ stake: 10, legs: [{ odds: null }] }, ['half-won'])).toEqual({ status: 'won', returns: null, profit: null })
   })
 })
+
+describe('TRK-03 outcome history by status and category', () => {
+  it('counts each status overall and per category; the win rate leaves out void, cashed and pending', async () => {
+    const { outcomeHistory, accaCategories, CATEGORY_LABELS } = await import('../../shared/slip.mjs')
+    const leg = (date) => ({ date })
+    const sat = '2026-12-05' // a Saturday
+    const items = [
+      { status: 'won', categories: accaCategories({ legs: [leg(sat), leg(sat)] }) }, // low-leg, daily, weekend, custom
+      { status: 'lost', categories: accaCategories({ legs: [leg('2026-12-03'), leg('2026-12-04')] }) }, // low-leg, custom
+      { status: 'won', categories: accaCategories({ legs: Array(6).fill(leg('2026-12-04')), source: 'betpredict' }) }, // medium, daily, betpredict
+      { status: 'void', categories: ['low-leg', 'custom'] },
+      { status: 'cashed', categories: ['high-variance', 'custom'] },
+      { status: 'pending', categories: ['high-variance', 'custom'] },
+    ]
+    const h = outcomeHistory(items)
+    expect(h.overall).toEqual({ total: 6, won: 2, lost: 1, void: 1, cashed: 1, pending: 1, settled: 3, winRate: 66.7 })
+    const by = Object.fromEntries(h.byCategory.map((r) => [r.key, r]))
+    expect(h.byCategory.map((r) => r.key)).toEqual(['low-leg', 'medium', 'high-variance', 'daily', 'weekend', 'custom', 'betpredict']) // fixed order
+    expect(by['low-leg']).toMatchObject({ total: 3, won: 1, lost: 1, void: 1, settled: 2, winRate: 50, label: CATEGORY_LABELS['low-leg'] })
+    expect(by['high-variance']).toMatchObject({ total: 2, cashed: 1, pending: 1, settled: 0, winRate: null })
+    expect(by.weekend).toMatchObject({ total: 1, won: 1, winRate: 100 })
+    expect(by.custom).toMatchObject({ total: 5, won: 1, lost: 1 })
+    expect(by.betpredict).toMatchObject({ total: 1, won: 1 })
+    expect(outcomeHistory([])).toEqual({ overall: { total: 0, won: 0, lost: 0, void: 0, cashed: 0, pending: 0, settled: 0, winRate: null }, byCategory: [] })
+  })
+})

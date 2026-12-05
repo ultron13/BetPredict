@@ -34,7 +34,7 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
               </div>
             </td>
             <td className="accbars-n num">
-              {r.won}–{r.lost}
+              <span className="accbars-size">n = {r.settled}</span> · {r.won}–{r.lost}
               {r.void > 0 && <span className="muted"> · {r.void} void</span>}
               {ci && <span className="accbars-ci-text"> · {ci[0]}–{ci[1]}%</span>}
               {r.settled < SMALL_SAMPLE && <span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span>}
@@ -171,7 +171,7 @@ export function RollingLine({ points, window }) {
           <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">{window}-day hit rate</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">Settled</th></tr></thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ciPct(p) ? `${ciPct(p)[0]}–${ciPct(p)[1]}%` : '—'}</td><td className="ta-r num">{p.settled}</td></tr>
+              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ciPct(p) ? `${ciPct(p)[0]}–${ciPct(p)[1]}%` : '—'}</td><td className="ta-r num">n = {p.settled}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
             ))}
           </tbody>
         </table>
