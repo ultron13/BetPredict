@@ -103,7 +103,7 @@ export function DailyRecordChart({ daily }) {
           const wonTop = pctY(d.won, max)
           const lostTop = pctY(d.won + d.lost, max)
           return (
-            <g key={d.date} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} aria-label={`${fmtDayMonth(d.date)}: ${d.won} won, ${d.lost} lost`}>
+            <g key={d.date} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} role="img" aria-label={`${fmtDayMonth(d.date)}: ${d.won} won, ${d.lost} lost`}>
               <rect x={i * slot} y="0" width={slot} height="100" fill="transparent" />
               {d.won > 0 && <rect x={x} y={wonTop} width={bw} height={100 - wonTop} className="bar--won" />}
               {d.lost > 0 && <rect x={x} y={lostTop} width={bw} height={Math.max(wonTop - lostTop - 1, 0.5)} className="bar--lost" />}

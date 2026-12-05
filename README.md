@@ -169,6 +169,14 @@ provide personalised wagering instructions.
 - [ ] Obtain legal, affiliate, privacy and responsible-gambling approval for each market before
   enabling any outbound-provider action.
 
+Verified so far (2026-12-05, B16): every main page at 320, 768, 1024 and 1440 px without
+horizontal scrolling, in a browser, with touch emulation at 320 px (top-bar buttons 44 × 44 px);
+the first 30 Tab stops on the Overview all show a focus ring; an automated test names every
+interactive control on every page (and in the open assistant) and rejects positive `tabindex`;
+AA contrast for every text token on every surface in both themes; reduced motion turns all
+animation off; any rule that removes a focus outline must give another indicator. Not yet done:
+screen-reader runs, forced-colours checks and the scripted end-to-end journey (B17).
+
 ## BetPredict accumulators
 
 BetPredict builds its **own** accumulators from the day's slate. It does not use bookmaker

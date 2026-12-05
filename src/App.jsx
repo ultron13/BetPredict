@@ -220,7 +220,7 @@ export default function App() {
               {data.slate.origin && (
                 <span className={`origin origin--${data.slate.origin}`} title={data.slate.origin === 'live' ? 'Served live from the API (Redis)' : 'Served from the static JSON snapshot'}>
                   <span className="origin-dot" aria-hidden="true" />
-                  {data.slate.origin === 'live' ? 'Live' : 'Snapshot'}
+                  <span className="origin-label">{data.slate.origin === 'live' ? 'Live' : 'Snapshot'}</span>
                 </span>
               )}
               {slate && <span className="muted updated">Updated {fmtAgo(slate.generatedAt)}</span>}

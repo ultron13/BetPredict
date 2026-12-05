@@ -1,12 +1,12 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 31) · commit see `git log -1` · tests 778/778 · coverage 98.47 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 32) · commit see `git log -1` · tests 801/801 · coverage 98.47 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B16 Dark theme and responsive pass** (A6 waits on the user's decision about
+- Next: **B17 E2E** with Playwright (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
@@ -213,6 +213,21 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] B16 ✅ (iteration 32): theme persistence and AA contrast were already tested (UI-A11Y-02).
+  New `tests/ui/a11y.test.jsx` renders all 13 routes (and the open assistant) and requires an
+  accessible name on every interactive control, no positive tabindex, and a role on focusable
+  SVG marks. **Found:** the daily-record chart's focusable bars had a label but no role → `role="img"`;
+  their keyboard focus was only a faint fill (below 3:1) → a link-coloured ring; the command
+  palette's search box had no focus style → underline on `:focus-within`. A CSS test now fails
+  any focus rule that removes the outline without another indicator (its first version passed
+  with the bug present, because `outline: none` matched its own "not none" check; fixed and
+  mutation-checked). **Browser at 320 px (touch):** the Accumulators page scrolled sideways to
+  492 px (grid columns sized to a wide table; card actions did not wrap) → `minmax(0, 1fr)` on
+  `.page` and `.acca`, wrapping actions; the menu button was squeezed to 18 × 32 px → icon
+  buttons never shrink, 44 px top-bar targets on touch screens; the top bar overflowed by 11 px and
+  the "Snapshot" chip overlapped the title → chip shrinks to its dot below 420 px (label kept for
+  screen readers), titles truncate. After: no page scrolls sideways at 320, 768, 1024 or 1440 px;
+  30 Tab stops on the Overview all show a ring. UI-RESP-01 stays open for the scripted check (B17).
 - [x] B15 ✅ (iteration 31): the 7/14/31-day periods existed (loop 1); added a hand-counted test
   (TRK-01: five days of W/L/V/pending picks, 50 % · 66.7 % · 58.3 %, voids and pending reported
   apart). TRK-02: one `nText(n)` helper ("n = 12 · small sample" below 20; "n = 0" alone when
@@ -293,7 +308,7 @@ task per iteration, tests first.
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)
 - [x] B15 Tracking ✅ (iteration 31)
-- [ ] B16 Dark theme and responsive: dark theme default + toggle and two axe audits done in loop 1
+- [x] B16 Dark theme and responsive ✅ (iteration 32)
 - [ ] B17 E2E · [ ] B18 Docs
 
 ## Bugs / blockers
@@ -324,6 +339,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 801/801, cov 98.47 %, build ok; browser: 12 pages × 320/768/1024/1440 px (touch at 320), Tab order with focus rings; IDs ticked: UI-A11Y-01, UI-A11Y-02
 - 2026-12-05 verify ✅ 778/778, cov 98.47 %, build ok (two runs failed on 15 s UI timeouts under load before the 30 s change); browser: Tracker outcomes panel, n = 0 wording; IDs ticked: TRK-01..03
 - 2026-12-05 verify ✅ 772/772, cov 98.46 %, build ok; browser: Overview signed out (grades, sign-in dialog, sources panel); IDs ticked: UI-DASH-01..03
 - 2026-12-05 verify ✅ 763/763, cov 98.47 %, build ok; browser: correct score in breakdown and builder; IDs ticked: MKT-01, MKT-02, MKT-03

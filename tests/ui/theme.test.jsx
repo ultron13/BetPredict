@@ -76,3 +76,38 @@ describe('contrast', () => {
     expect(ratio('#ffffff', dark.accent)).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+// UI-A11Y-01: an outline is only removed where a replacement focus style exists.
+describe('visible focus', () => {
+  it('every rule that removes the outline on focus gives another indicator', () => {
+    const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, sel, body]) => [sel.trim(), body])
+    const removes = rules.filter(([sel, body]) => /:focus/.test(sel) && /outline:\s*(none|0)\b/.test(body))
+    // Allowed without a replacement: <main tabindex=-1>, focused by code after navigation, never by Tab.
+    const ALLOWED = ['.content:focus']
+    const indicated = (sel) => {
+      const base = sel.replace(/:focus(-visible)?/, '')
+      return rules.some(([s, body]) => /(?:^|;|\s)(box-shadow|stroke|outline):\s*(?!none\b|0\b)[^;\s]/.test(body) && (s === sel || s.startsWith(base) || s.includes(`${base}:focus`)))
+    }
+    const missing = removes.map(([sel]) => sel).filter((sel) => !ALLOWED.includes(sel) && !indicated(sel))
+    expect(missing).toEqual([])
+    expect(css).toMatch(/\.palette-search:focus-within \{ box-shadow: inset 0 -2px 0 var\(--link\); \}/)
+  })
+  it('reduced motion turns animations and transitions off everywhere', () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{ animation: none !important; transition: none !important; \}/)
+  })
+})
+
+// B16 responsive fixes, found at 320 px in the browser (jsdom has no layout, so the rules are pinned).
+describe('narrow-screen layout rules', () => {
+  it.each([
+    ['page grid column can shrink below a wide table', /\.page \{ display: grid; gap: 20px; grid-template-columns: minmax\(0, 1fr\);/],
+    ['accumulator card column can shrink too', /\.acca \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/],
+    ['accumulator action buttons wrap', /\.acca-actions \{ display: flex; flex-wrap: wrap;/],
+    ['icon buttons never shrink (the menu button was squeezed to 18 px)', /\.icon-btn \{\n {2}position: relative; display: inline-grid; place-items: center; flex-shrink: 0;/],
+    ['top-bar touch targets are 44 px on touch screens', /@media \(pointer: coarse\) \{ \.topbar \.icon-btn \{ width: 44px; height: 44px; \} \}/],
+    ['the origin chip keeps its label for screen readers on narrow phones', /@media \(max-width: 420px\) \{\n {2}\.origin-label \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);/],
+    ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
+  ])('%s', (_name, re) => {
+    expect(css).toMatch(re)
+  })
+})

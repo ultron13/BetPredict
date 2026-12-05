@@ -199,8 +199,8 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] UI-RG-01 ★ | An 18+ gate appears on first visit, is remembered, and blocks content until confirmed |
 | [x] UI-RG-02 ★ | The RG notice is present on Predictions, Accumulators, Builder, the assistant and the dashboard |
 | [ ] UI-RESP-01 | At 320 px, no horizontal scroll on the main pages; navigation reachable; touch targets ≥ 44 px (Playwright, B17) |
-| [ ] UI-A11Y-01 | Every interactive control has an accessible name; keyboard reaches every action; visible focus |
-| [ ] UI-A11Y-02 | The theme toggle persists; the dark theme passes AA contrast for the text tokens |
+| [x] UI-A11Y-01 | Every interactive control has an accessible name; keyboard reaches every action; visible focus |
+| [x] UI-A11Y-02 | The theme toggle persists; the dark theme passes AA contrast for the text tokens |
 | [ ] UI-BTN-01 ★ | Dead-control sweep: every `button` and `a` on each page has a handler or href that changes state, navigates or calls the API (a component test per page) |
 
 ### 3.11 Prediction algorithms: A1–A12 (exact vectors from `docs/research/ALGORITHMS_RESEARCH.md` § Test vectors)
