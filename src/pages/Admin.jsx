@@ -1,0 +1,355 @@
+// Admin console (backlog B11, ADM-08): one panel per area of /api/admin. Each panel loads
+// on its own, so one failing endpoint never blanks the page, and every control calls its
+// endpoint and then reloads what it changed.
+import { useCallback, useEffect, useState } from 'react'
+import { RefreshCw, Power, ChevronDown, ChevronRight } from 'lucide-react'
+import { Panel, EmptyState, LoadingSkeleton, Figure, ICON } from '../components/ui.jsx'
+import { ProviderStatus } from './Sources.jsx'
+import { admin } from '../lib/admin.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { fmtDateTime, fmtInt } from '../lib/format.js'
+
+/** Load fn() now and on reload(); { status: loading | ready | error, data, error, reload }. */
+export function useLoad(fn) {
+  const [state, setState] = useState({ status: 'loading', data: null, error: null })
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let live = true
+    fn().then(
+      (data) => live && setState({ status: 'ready', data, error: null }),
+      (error) => live && setState((s) => ({ status: 'error', data: s.data, error })),
+    )
+    return () => { live = false }
+  }, [fn, tick])
+  const reload = useCallback(() => setTick((t) => t + 1), [])
+  return { ...state, reload }
+}
+
+function PanelBody({ load, empty, children }) {
+  if (load.status === 'loading' && !load.data) return <LoadingSkeleton rows={3} />
+  if (load.status === 'error' && !load.data) {
+    return (
+      <div className="state state--error" role="alert">
+        <p className="state-title">Could not load this panel</p>
+        <p className="state-body">{load.error?.message}</p>
+        <button type="button" className="btn" onClick={load.reload}><RefreshCw {...ICON} size={14} /> Try again</button>
+      </div>
+    )
+  }
+  if (empty?.when) return <EmptyState title={empty.title}>{empty.body}</EmptyState>
+  return children
+}
+
+/** A message from the last action in a panel (role=status, or alert for errors). */
+function Notice({ notice }) {
+  if (!notice) return null
+  return <p className={`admin-notice ${notice.error ? 'admin-notice--error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>
+}
+
+function useAction(after) {
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const run = useCallback(async (fn, done) => {
+    setBusy(true)
+    try {
+      const out = await fn()
+      setNotice(done ? { text: typeof done === 'function' ? done(out) : done } : null)
+      after?.()
+    } catch (e) {
+      setNotice({ error: true, text: e.message })
+    } finally {
+      setBusy(false)
+    }
+  }, [after])
+  return { busy, notice, run }
+}
+
+function SourcesPanel() {
+  const load = useLoad(admin.sources)
+  const act = useAction(load.reload)
+  return (
+    <Panel title="Sources" id="admin-sources" meta="Switches apply from the next fetch run. Last run: the most recent finished fetch.">
+      <Notice notice={act.notice} />
+      <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No sources are registered' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Last run</th><th scope="col">Items</th><th scope="col">Switch</th></tr></thead>
+            <tbody>
+              {(load.data ?? []).map((s) => (
+                <tr key={s.id}>
+                  <th scope="row">{s.name}{!s.configured && <span className="muted"> · needs {s.envVar}</span>}</th>
+                  <td>{s.kind}</td>
+                  <td>{s.lastRun ? <><ProviderStatus status={s.lastRun.status} />{s.lastRun.error && <span className="muted"> {s.lastRun.error}</span>}</> : <span className="muted">No run recorded</span>}</td>
+                  <td className="num">{s.lastRun ? fmtInt(s.lastRun.count) : '—'}</td>
+                  <td>
+                    <button
+                      type="button" className="btn" aria-pressed={s.enabled} disabled={act.busy}
+                      aria-label={`${s.enabled ? 'Turn off' : 'Turn on'} ${s.name}`}
+                      onClick={() => act.run(() => admin.setSource(s.id, !s.enabled), `${s.name} turned ${s.enabled ? 'off' : 'on'}. It applies from the next run.`)}
+                    >
+                      <Power {...ICON} size={14} /> {s.enabled ? 'On' : 'Off'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </PanelBody>
+    </Panel>
+  )
+}
+
+function RefreshPanel({ onFinished }) {
+  const load = useLoad(admin.refreshState)
+  const act = useAction(load.reload)
+  const running = load.data?.running
+  // While a run is going, check every 5 s; when it ends, the job list and quality reload.
+  useEffect(() => {
+    if (!running) return undefined
+    const t = setInterval(load.reload, 5000)
+    return () => clearInterval(t)
+  }, [running, load.reload])
+  const lastEnd = load.data?.last?.endedAt
+  useEffect(() => { if (lastEnd) onFinished?.() }, [lastEnd, onFinished])
+  return (
+    <Panel
+      title="Refresh" id="admin-refresh"
+      meta="Runs the daily fetch now: one run at a time, at most 3 per 10 minutes."
+      actions={(
+        <button type="button" className="btn" disabled={act.busy || Boolean(running) || load.data?.available === false}
+          onClick={() => act.run(admin.refresh, 'Refresh started.')}>
+          <RefreshCw {...ICON} size={14} /> Refresh now
+        </button>
+      )}
+    >
+      <Notice notice={act.notice} />
+      <PanelBody load={load}>
+        <p className="admin-line">
+          {load.data?.available === false ? 'This server cannot run the fetch.'
+            : running ? `Running since ${fmtDateTime(running.startedAt)}.`
+              : load.data?.last ? `Last manual run ${load.data.last.exitCode === 0 ? 'finished' : 'failed'} at ${fmtDateTime(load.data.last.endedAt)}${load.data.last.exitCode === 0 ? '' : ` (exit code ${load.data.last.exitCode})`}.`
+                : 'No manual refresh since the server started.'}
+        </p>
+      </PanelBody>
+    </Panel>
+  )
+}
+
+function QualityPanel({ load }) {
+  const q = load.data
+  return (
+    <Panel title="Data quality" id="admin-quality" meta={q?.slateDate ? `Latest slate ${q.slateDate}, built ${fmtDateTime(q.generatedAt)}.` : null}>
+      <PanelBody load={load} empty={{ when: q && !q.slateDate, title: 'No slate stored yet', body: 'Run the fetch to build one.' }}>
+        {q && (
+          <>
+            <dl className="figures">
+              <Figure label="Slate age" value={q.slateAgeMinutes == null ? '—' : q.slateAgeMinutes < 120 ? `${q.slateAgeMinutes} min` : `${Math.round(q.slateAgeMinutes / 60)} h`} />
+              <Figure label="Matches" value={fmtInt(q.matches)} note={`${fmtInt(q.unlisted)} only from expert sources`} />
+              <Figure label="Without a price" value={fmtInt(q.unpriced)} tone={q.unpriced ? 'warn' : undefined} />
+              <Figure label="Without probabilities" value={fmtInt(q.withoutProbabilities)} />
+              <Figure label="Without a prediction" value={fmtInt(q.withoutPredictions)} />
+              <Figure label="Past matches without a result" value={fmtInt(q.unsettledPast)} note={`of ${fmtInt(q.pastMatches)} over ${q.retainedDays} retained ${q.retainedDays === 1 ? 'day' : 'days'}`} />
+            </dl>
+            {q.sourcesWithProblems.length > 0 && (
+              <ul className="admin-list">
+                {q.sourcesWithProblems.map((s) => <li key={s.id}><ProviderStatus status={s.status} /> {s.id}{s.error ? `: ${s.error}` : ''}</li>)}
+              </ul>
+            )}
+          </>
+        )}
+      </PanelBody>
+    </Panel>
+  )
+}
+
+function JobRow({ job }) {
+  const [open, setOpen] = useState(false)
+  const [detail, setDetail] = useState(null)
+  const toggle = async () => {
+    if (!open && !detail) {
+      try { setDetail(await admin.job(job.id)) } catch (e) { setDetail({ loadError: e.message }) }
+    }
+    setOpen(!open)
+  }
+  const sources = Object.entries(detail?.meta?.sources ?? {})
+  return (
+    <>
+      <tr>
+        <td>
+          <button type="button" className="btn btn--ghost" aria-expanded={open} onClick={toggle} aria-label={`Details of the run at ${fmtDateTime(job.startedAt)}`}>
+            {open ? <ChevronDown {...ICON} size={14} /> : <ChevronRight {...ICON} size={14} />} {fmtDateTime(job.startedAt)}
+          </button>
+        </td>
+        <td>{job.type}</td>
+        <td><span className={`job-status job-status--${job.status}`}>{job.status}</span></td>
+        <td className="num">{job.durationMs == null ? '—' : `${(job.durationMs / 1000).toFixed(1)} s`}</td>
+        <td>{job.error ?? ''}</td>
+      </tr>
+      {open && (
+        <tr className="job-detail">
+          <td colSpan={5}>
+            {detail?.loadError ? <span role="alert">{detail.loadError}</span>
+              : sources.length ? (
+                <ul className="admin-list">
+                  {sources.map(([id, r]) => (
+                    <li key={id}><ProviderStatus status={r.status} /> {id}: {fmtInt(r.count)} items{r.retries ? `, ${r.retries} retries` : ''}{r.ms != null ? `, ${(r.ms / 1000).toFixed(1)} s` : ''}{r.error ? ` (${r.error})` : ''}</li>
+                  ))}
+                </ul>
+              ) : <span className="muted">No per-source report on this run.</span>}
+          </td>
+        </tr>
+      )}
+    </>
+  )
+}
+
+function JobsPanel({ reloadKey }) {
+  const [failures, setFailures] = useState(false)
+  const fetchJobs = useCallback(() => admin.jobs({ failures }), [failures, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useLoad(fetchJobs)
+  return (
+    <Panel
+      title="Fetch runs" id="admin-jobs"
+      actions={(
+        <label className="admin-check">
+          <input type="checkbox" checked={failures} onChange={(e) => setFailures(e.target.checked)} /> Failures only
+        </label>
+      )}
+    >
+      <PanelBody load={load} empty={{ when: load.data?.length === 0, title: failures ? 'No failed runs' : 'No runs recorded yet', body: failures ? null : 'Runs are recorded when the fetch can reach the database.' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th scope="col">Started</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Took</th><th scope="col">Error</th></tr></thead>
+            <tbody>{(load.data ?? []).map((j) => <JobRow key={j.id} job={j} />)}</tbody>
+          </table>
+        </div>
+      </PanelBody>
+    </Panel>
+  )
+}
+
+function UsersPanel() {
+  const { user: me } = useAuth() ?? {}
+  const load = useLoad(admin.users)
+  const act = useAction(load.reload)
+  return (
+    <Panel title="Users" id="admin-users" meta="Disabling an account signs it out everywhere and blocks sign-in. You cannot change your own account.">
+      <Notice notice={act.notice} />
+      <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No users yet' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {(load.data ?? []).map((u) => {
+                const self = u.id === me?.id
+                return (
+                  <tr key={u.id}>
+                    <th scope="row">{u.email}{self && <span className="muted"> (you)</span>}</th>
+                    <td>
+                      <select aria-label={`Role of ${u.email}`} value={u.role} disabled={self || act.busy}
+                        onChange={(e) => act.run(() => admin.updateUser(u.id, { role: e.target.value }), `${u.email} is now ${e.target.value === 'admin' ? 'an administrator' : 'a member'}.`)}>
+                        <option value="user">Member</option>
+                        <option value="admin">Administrator</option>
+                      </select>
+                    </td>
+                    <td>{u.disabled ? 'Disabled' : 'Active'}</td>
+                    <td>{fmtDateTime(u.createdAt)}</td>
+                    <td>
+                      {!self && (
+                        <button type="button" className="btn" disabled={act.busy}
+                          onClick={() => act.run(() => admin.updateUser(u.id, { disabled: !u.disabled }), `${u.email} ${u.disabled ? 'enabled' : 'disabled and signed out'}.`)}>
+                          {u.disabled ? 'Enable' : 'Disable'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </PanelBody>
+    </Panel>
+  )
+}
+
+const toForm = (s) => ({
+  enabled: s['assistant.enabled'], model: s['assistant.model'],
+  rate: s['assistant.ratePerMin'] == null ? '' : String(s['assistant.ratePerMin']),
+  rounds: s['assistant.maxToolRounds'] == null ? '' : String(s['assistant.maxToolRounds']),
+})
+const fromForm = (f) => ({
+  'assistant.enabled': f.enabled, 'assistant.model': f.model.trim(),
+  'assistant.ratePerMin': f.rate.trim() === '' ? null : Number(f.rate),
+  'assistant.maxToolRounds': f.rounds.trim() === '' ? null : Number(f.rounds),
+})
+
+function SettingsPanel() {
+  const load = useLoad(admin.settings)
+  const [form, setForm] = useState(null)
+  const [seen, setSeen] = useState(null)
+  // A fresh load replaces the form (render-time switch, not an effect).
+  if (load.data && load.data !== seen) {
+    setSeen(load.data)
+    setForm(toForm(load.data))
+  }
+  const act = useAction(load.reload)
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+  return (
+    <Panel title="Assistant settings" id="admin-settings" meta="Used from the assistant's next question. Leave a field blank for the server's default.">
+      <Notice notice={act.notice} />
+      <PanelBody load={load}>
+        {form && (
+          <form className="admin-form" onSubmit={(e) => { e.preventDefault(); act.run(() => admin.saveSettings(fromForm(form)), 'Settings saved.') }}>
+            <label className="admin-check"><input type="checkbox" checked={form.enabled} onChange={set('enabled')} /> Assistant on</label>
+            <label>Model <input type="text" value={form.model} onChange={set('model')} placeholder="Server default" maxLength={100} /></label>
+            <label>Questions per minute, per visitor <input type="number" min={1} max={120} step={1} value={form.rate} onChange={set('rate')} placeholder="Default" /></label>
+            <label>Action rounds per answer <input type="number" min={1} max={8} step={1} value={form.rounds} onChange={set('rounds')} placeholder="Default" /></label>
+            <button type="submit" className="btn" disabled={act.busy}>Save settings</button>
+          </form>
+        )}
+      </PanelBody>
+    </Panel>
+  )
+}
+
+function UsagePanel() {
+  const load = useLoad(admin.usage)
+  return (
+    <Panel title="Assistant tool usage" id="admin-usage" meta="Every action the assistant has run, since counting began." actions={<button type="button" className="btn btn--ghost" onClick={load.reload}><RefreshCw {...ICON} size={14} /> Reload</button>}>
+      <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'The assistant has not run any actions yet' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th scope="col">Action</th><th scope="col">Calls</th><th scope="col">Failed</th></tr></thead>
+            <tbody>
+              {(load.data ?? []).map((u) => (
+                <tr key={u.tool}><th scope="row"><code>{u.tool}</code></th><td className="num">{fmtInt(u.calls)}</td><td className="num">{fmtInt(u.errors)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </PanelBody>
+    </Panel>
+  )
+}
+
+export default function Admin() {
+  const quality = useLoad(admin.quality)
+  const [runs, setRuns] = useState(0)
+  const { reload: reloadQuality } = quality
+  const onFinished = useCallback(() => { setRuns((n) => n + 1); reloadQuality() }, [reloadQuality])
+  return (
+    <div className="page page--admin">
+      <RefreshPanel onFinished={onFinished} />
+      <QualityPanel load={quality} />
+      <SourcesPanel />
+      <JobsPanel reloadKey={runs} />
+      <UsersPanel />
+      <div className="admin-grid">
+        <SettingsPanel />
+        <UsagePanel />
+      </div>
+    </div>
+  )
+}

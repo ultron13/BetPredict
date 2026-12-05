@@ -1,13 +1,12 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 26) · commit see `git log -1` · tests 726/726 · coverage 98.47 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 27) · commit see `git log -1` · tests 738/738 · coverage 98.5 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B11 slice 2, the admin page** (`/admin`, shown to admins only): a panel per API area,
-  each with its empty state, every control wired to its endpoint (ADM-08).
+- Next: **B12 Match statistics** (next unchecked PROMPT.md §5 item).
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
   sends a browser user agent. Keep, switch to an honest identifier (may be blocked), or disable
   Sportskeeda? Nothing changed until decided.
@@ -211,7 +210,20 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
-- [ ] B11 Admin console, slice 1 of 2 (iteration 26): `server/admin.mjs` (sources with switches
+- [x] B11 slice 2 ✅ (iteration 27): `/admin` page (`src/pages/Admin.jsx`, `src/lib/admin.js`):
+  refresh (polls while running, then reloads runs and quality), data quality, source switches,
+  fetch runs with a failures filter and per-run detail from GET /jobs/:id, users (role, disable;
+  own row locked), assistant settings form (blank = default, server reasons shown), tool usage.
+  Each panel loads alone with loading / error + retry / empty states. Route `requires: 'admin'`
+  and `noSlate` (works when the slate is down); non-admins get "Administrators only" and no
+  link, and no /api/admin request is made. Browser check on real Redis with a temporary admin
+  (deleted after): all 7 panels at 1366 px and 390 px (no sideways scroll); the Sportskeeda
+  switch went off and on through the real API (`sources.disabled` back to []). Found: the API
+  process was still running pre-fix code (showed 0 without a prediction; 224 after restart);
+  six figures were cramped at half width (panel made full width); "1 retained days".
+  Observation: all 266 matches of the one retained past day have no result yet, since no
+  fetch has run since 2026-12-04 16:30 (the scheduled job, not a code fault).
+- [x] B11 Admin console, slice 1 of 2 (iteration 26): `server/admin.mjs` (sources with switches
   and last run, jobs and failures, refresh, data quality, users, settings, usage) behind
   requireAdmin and the CSRF guard; `server/refresh.mjs` runs the fetch as a child process (one at
   a time, rate limited per admin) so it never closes the API's Redis connection. Users gain
@@ -259,6 +271,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 738/738, cov 98.5 %, build ok; /admin in the browser (desktop + mobile, real Redis); IDs ticked: ADM-08
 - 2026-12-05 verify ✅ 726/726, cov 98.47 %, build ok; admin API live on real Redis; IDs ticked: ADM-01..07
 - 2026-12-05 verify ✅ 713/713, cov 98.44 %, build ok; live fetch (in-memory db, no save) ok;
   IDs ticked: ING-06, ING-07, ING-08, ING-10

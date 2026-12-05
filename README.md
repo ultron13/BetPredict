@@ -650,6 +650,25 @@ Browsing, the builder and the assistant work without an account. Accounts (`serv
 - The top bar shows **Sign in** (a dialog to sign in or create an account) or the account menu
   with **Sign out**. It is hidden when the account service cannot be reached.
 
+### Admin console (`/admin`)
+
+Listed in the sidebar for administrators only; anyone else who opens `/admin` sees
+"Administrators only", and the API refuses them anyway (401 / 403). The page does not need the
+slate, so it still works when today's data failed to load. One panel per area, each loading on
+its own (one failing endpoint never blanks the page):
+
+- **Refresh:** runs the daily fetch now (one at a time, 3 per 10 minutes); the panel checks every
+  5 seconds while it runs, then reloads the run list and data quality.
+- **Data quality:** slate age, matches without a price, probabilities or prediction, matches only
+  from expert sources, past matches without a result, and sources reporting problems.
+- **Sources:** an on/off switch per source (applies from the next run), and its last run.
+- **Fetch runs:** the recorded runs, with a "Failures only" filter; open a run for its
+  per-source report (items, retries, time, error).
+- **Users:** change a role, disable or re-enable an account. Your own row has no controls.
+- **Assistant settings:** on/off, model, questions per minute and action rounds per answer
+  (blank = the server's default); invalid values are refused with the reason.
+- **Assistant tool usage:** calls and failures per action.
+
 ## Deploying to production
 
 One Node process serves both the API and the built site; Redis holds the data.

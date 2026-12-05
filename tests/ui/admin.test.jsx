@@ -1,0 +1,255 @@
+// B11 UI: the admin console (TEST.md ADM-08). fetch is stubbed per "METHOD path".
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Admin from '../../src/pages/Admin.jsx'
+import App from '../../src/App.jsx'
+import { AuthContext } from '../../src/hooks/useAuth.js'
+
+const json = (body, status = 200) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const ME = { id: 'me', email: 'admin@example.com', role: 'admin', createdAt: '2026-12-01T10:00:00.000Z' }
+
+const SOURCES = [
+  { id: 'sm', name: 'SportsMole', kind: 'scrape', envVar: null, configured: true, enabled: true, lastRun: { status: 'ok', count: 12, jobId: 'j1' } },
+  { id: 'oddsapi', name: 'The Odds API', kind: 'api', envVar: 'THE_ODDS_API_KEY', configured: false, enabled: false, lastRun: null },
+]
+const JOBS = [
+  { id: 'j1', type: 'fetch', status: 'ok', startedAt: '2026-12-05T06:00:00.000Z', durationMs: 41200, error: null },
+  { id: 'j2', type: 'fetch', status: 'error', startedAt: '2026-12-04T06:00:00.000Z', durationMs: 9000, error: 'sk: HTTP 503' },
+]
+const QUALITY = { slateDate: '2026-12-05', generatedAt: '2026-12-05T06:01:00.000Z', slateAgeMinutes: 95, matches: 266, unpriced: 264, withoutProbabilities: 264, withoutPredictions: 224, unlisted: 42, unsettledPast: 3, pastMatches: 270, retainedDays: 2, sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page may have changed' }] }
+const USERS = [
+  { id: 'me', email: 'admin@example.com', role: 'admin', disabled: false, createdAt: '2026-12-01T10:00:00.000Z' },
+  { id: 'u2', email: 'ann@example.com', role: 'user', disabled: false, createdAt: '2026-12-02T10:00:00.000Z' },
+]
+const SETTINGS = { 'assistant.enabled': true, 'assistant.model': '', 'assistant.ratePerMin': null, 'assistant.maxToolRounds': null }
+const USAGE = [{ tool: 'build_accumulator', calls: 7, errors: 1 }]
+
+/** A stateful fake of /api/admin. Returns the fetch mock; `over` replaces handlers. */
+function server(over = {}) {
+  const state = { sources: structuredClone(SOURCES), users: structuredClone(USERS), settings: { ...SETTINGS }, running: null, last: null }
+  const routes = {
+    'GET /api/admin/sources': () => json(state.sources),
+    'PUT /api/admin/sources/sm': (b) => { state.sources[0].enabled = b.enabled; return json({ id: 'sm', enabled: b.enabled }) },
+    'GET /api/admin/jobs?limit=20': () => json(JOBS),
+    'GET /api/admin/jobs?limit=20&failures=1': () => json(JOBS.filter((j) => j.status === 'error')),
+    'GET /api/admin/jobs/j1': () => json({ ...JOBS[0], meta: { sources: { sm: { status: 'ok', count: 12, retries: 1, ms: 3100 }, sk: { status: 'degraded', count: 0, error: 'page may have changed' } } } }),
+    'GET /api/admin/refresh': () => json({ available: true, running: state.running, last: state.last }),
+    'POST /api/admin/refresh': () => { state.running = { startedAt: '2026-12-05T08:00:00.000Z', by: 'me' }; return json({ running: state.running }, 202) },
+    'GET /api/admin/quality': () => json(QUALITY),
+    'GET /api/admin/users': () => json(state.users),
+    'PATCH /api/admin/users/u2': (b) => { Object.assign(state.users[1], b); return json(state.users[1]) },
+    'GET /api/admin/settings': () => json(state.settings),
+    'PUT /api/admin/settings': (b) => {
+      if (/\s/.test(b['assistant.model'])) return json({ error: 'invalid_request', message: 'assistant.model: a model id (letters, digits and . / : @ - _ only)' }, 400)
+      Object.assign(state.settings, b)
+      return json(state.settings)
+    },
+    'GET /api/admin/usage': () => json(USAGE),
+    ...over,
+  }
+  const fn = vi.fn(async (url, opts = {}) => {
+    const h = routes[`${opts.method || 'GET'} ${url}`]
+    return h ? h(opts.body ? JSON.parse(opts.body) : undefined, opts) : json({ error: 'not_found' }, 404)
+  })
+  vi.stubGlobal('fetch', fn)
+  return { fn, state }
+}
+const calls = (fn, method, path) => fn.mock.calls.filter(([u, o = {}]) => (o.method || 'GET') === method && u === path)
+const renderAdmin = () => render(<AuthContext.Provider value={{ status: 'ready', user: ME }}><Admin /></AuthContext.Provider>)
+const panel = (name) => screen.getByRole('region', { name })
+
+beforeEach(() => { window.scrollTo = vi.fn() })
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+describe('ADM-08 admin console', () => {
+  it('renders every panel from its endpoint', async () => {
+    server()
+    renderAdmin()
+    expect(await within(panel('Sources')).findByRole('rowheader', { name: /SportsMole/ })).toBeInTheDocument()
+    expect(within(panel('Sources')).getByText(/needs THE_ODDS_API_KEY/)).toBeInTheDocument()
+    expect(within(panel('Sources')).getByText('No run recorded')).toBeInTheDocument()
+    const quality = panel('Data quality')
+    expect(await within(quality).findByText('95 min')).toBeInTheDocument()
+    expect(within(quality).getByText('224')).toBeInTheDocument()
+    expect(within(quality).getByText(/of 270 over 2 retained days/)).toBeInTheDocument()
+    expect(within(quality).getByText(/sk: page may have changed/)).toBeInTheDocument()
+    expect(await within(panel('Fetch runs')).findByText('sk: HTTP 503')).toBeInTheDocument()
+    expect(await within(panel('Users')).findByText('ann@example.com')).toBeInTheDocument()
+    expect(await within(panel('Assistant tool usage')).findByText('build_accumulator')).toBeInTheDocument()
+    expect(await within(panel('Refresh')).findByText('No manual refresh since the server started.')).toBeInTheDocument()
+    expect(await within(panel('Assistant settings')).findByRole('checkbox', { name: 'Assistant on' })).toBeChecked()
+  })
+
+  it('shows each panel\'s empty state', async () => {
+    server({
+      'GET /api/admin/sources': () => json([]),
+      'GET /api/admin/jobs?limit=20': () => json([]),
+      'GET /api/admin/jobs?limit=20&failures=1': () => json([]),
+      'GET /api/admin/quality': () => json({ ...QUALITY, slateDate: null }),
+      'GET /api/admin/users': () => json([]),
+      'GET /api/admin/usage': () => json([]),
+      'GET /api/admin/refresh': () => json({ available: false, running: null, last: null }),
+    })
+    renderAdmin()
+    expect(await screen.findByText('No sources are registered')).toBeInTheDocument()
+    expect(await screen.findByText('No runs recorded yet')).toBeInTheDocument()
+    expect(await screen.findByText('No slate stored yet')).toBeInTheDocument()
+    expect(await screen.findByText('No users yet')).toBeInTheDocument()
+    expect(await screen.findByText('The assistant has not run any actions yet')).toBeInTheDocument()
+    expect(await screen.findByText('This server cannot run the fetch.')).toBeInTheDocument()
+    expect(within(panel('Refresh')).getByRole('button', { name: 'Refresh now' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Failures only' }))
+    expect(await screen.findByText('No failed runs')).toBeInTheDocument()
+  })
+
+  it('a failing panel shows its error and retries; the others still load', async () => {
+    let fail = true
+    const { fn } = server({ 'GET /api/admin/usage': () => (fail ? json({ error: 'x', message: 'Usage is unavailable.' }, 500) : json(USAGE)) })
+    renderAdmin()
+    const usage = panel('Assistant tool usage')
+    expect(await within(usage).findByRole('alert')).toHaveTextContent('Usage is unavailable.')
+    expect(await within(panel('Users')).findByText('ann@example.com')).toBeInTheDocument()
+    fail = false
+    await userEvent.click(within(usage).getByRole('button', { name: 'Try again' }))
+    expect(await within(usage).findByText('build_accumulator')).toBeInTheDocument()
+    expect(calls(fn, 'GET', '/api/admin/usage')).toHaveLength(2)
+  })
+
+  it('the source switch calls its endpoint and reloads', async () => {
+    const { fn } = server()
+    renderAdmin()
+    const sw = await screen.findByRole('button', { name: 'Turn off SportsMole' })
+    expect(sw).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(sw)
+    expect(await screen.findByRole('button', { name: 'Turn on SportsMole' })).toHaveAttribute('aria-pressed', 'false')
+    expect(calls(fn, 'PUT', '/api/admin/sources/sm')[0][1].body).toBe('{"enabled":false}')
+    expect(calls(fn, 'PUT', '/api/admin/sources/sm')[0][1].headers['X-Requested-With']).toBe('BetPredict')
+    expect(screen.getByText('SportsMole turned off. It applies from the next run.')).toBeInTheDocument()
+  })
+
+  it('jobs: failures filter and per-run detail from GET /jobs/:id', async () => {
+    const { fn } = server()
+    renderAdmin()
+    const jobs = panel('Fetch runs')
+    await within(jobs).findByText('sk: HTTP 503')
+    await userEvent.click(within(jobs).getAllByRole('button', { name: /Details of the run/ })[0])
+    expect(await within(jobs).findByText(/sm: 12 items, 1 retries, 3.1 s/)).toBeInTheDocument()
+    expect(within(jobs).getByText(/sk: 0 items \(page may have changed\)/)).toBeInTheDocument()
+    expect(calls(fn, 'GET', '/api/admin/jobs/j1')).toHaveLength(1)
+    await userEvent.click(within(jobs).getAllByRole('button', { name: /Details of the run/ })[0])
+    expect(within(jobs).queryByText(/sm: 12 items/)).toBeNull()
+    await userEvent.click(within(jobs).getByRole('checkbox', { name: 'Failures only' }))
+    await waitFor(() => expect(within(jobs).getAllByRole('row')).toHaveLength(2))
+    expect(calls(fn, 'GET', '/api/admin/jobs?limit=20&failures=1')).toHaveLength(1)
+    // A run whose detail cannot load says so.
+    await userEvent.click(within(jobs).getByRole('button', { name: /Details of the run/ }))
+    expect(await within(jobs).findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('refresh: starts a run, shows it running, and reports 409 and 429 messages', async () => {
+    const { fn, state } = server()
+    renderAdmin()
+    const p = panel('Refresh')
+    await within(p).findByText('No manual refresh since the server started.')
+    await userEvent.click(within(p).getByRole('button', { name: 'Refresh now' }))
+    expect(await within(p).findByText(/Running since/)).toBeInTheDocument()
+    expect(within(p).getByText('Refresh started.')).toBeInTheDocument()
+    expect(within(p).getByRole('button', { name: 'Refresh now' })).toBeDisabled()
+    expect(calls(fn, 'POST', '/api/admin/refresh')).toHaveLength(1)
+    // The run ends: the panel reports it, and the job list and quality reload.
+    state.running = null
+    state.last = { startedAt: '2026-12-05T08:00:00.000Z', endedAt: '2026-12-05T08:01:00.000Z', exitCode: 1 }
+    await waitFor(() => expect(within(p).getByText(/Last manual run failed .* \(exit code 1\)/)).toBeInTheDocument(), { timeout: 7000 })
+    await waitFor(() => expect(calls(fn, 'GET', '/api/admin/jobs?limit=20').length).toBeGreaterThan(1))
+    expect(calls(fn, 'GET', '/api/admin/quality').length).toBeGreaterThan(1)
+  }, 10000)
+
+  it('refresh errors from the server are shown', async () => {
+    server({ 'POST /api/admin/refresh': () => json({ error: 'rate_limited', message: 'Too many refreshes. Wait a few minutes.' }, 429) })
+    renderAdmin()
+    const p = panel('Refresh')
+    await within(p).findByText('No manual refresh since the server started.')
+    await userEvent.click(within(p).getByRole('button', { name: 'Refresh now' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Too many refreshes. Wait a few minutes.')
+  })
+
+  it('users: change a role and disable; the admin\'s own row has no controls', async () => {
+    const { fn } = server()
+    renderAdmin()
+    const p = panel('Users')
+    await within(p).findByText('ann@example.com')
+    expect(within(p).getByRole('combobox', { name: 'Role of admin@example.com' })).toBeDisabled()
+    expect(within(p).getAllByRole('button')).toHaveLength(1) // only Ann's Disable
+    await userEvent.selectOptions(within(p).getByRole('combobox', { name: 'Role of ann@example.com' }), 'admin')
+    expect(await within(p).findByText('ann@example.com is now an administrator.')).toBeInTheDocument()
+    expect(JSON.parse(calls(fn, 'PATCH', '/api/admin/users/u2')[0][1].body)).toEqual({ role: 'admin' })
+    await userEvent.click(within(p).getByRole('button', { name: 'Disable' }))
+    expect(await within(p).findByRole('button', { name: 'Enable' })).toBeInTheDocument()
+    expect(within(p).getByText('Disabled')).toBeInTheDocument()
+    expect(JSON.parse(calls(fn, 'PATCH', '/api/admin/users/u2')[1][1].body)).toEqual({ disabled: true })
+  })
+
+  it('settings: saves the form, blank fields as the default, and shows a validation error', async () => {
+    const { fn } = server()
+    renderAdmin()
+    const p = panel('Assistant settings')
+    const model = await within(p).findByRole('textbox', { name: 'Model' })
+    await userEvent.type(model, 'other model')
+    await userEvent.click(within(p).getByRole('button', { name: 'Save settings' }))
+    expect(await within(p).findByRole('alert')).toHaveTextContent(/a model id/)
+    await userEvent.clear(model)
+    await userEvent.type(model, 'other/model')
+    // The browser enforces the ranges too.
+    expect(within(p).getByRole('spinbutton', { name: 'Action rounds per answer' })).toHaveAttribute('max', '8')
+    await userEvent.type(within(p).getByRole('spinbutton', { name: 'Action rounds per answer' }), '3')
+    await userEvent.click(within(p).getByRole('checkbox', { name: 'Assistant on' }))
+    await userEvent.click(within(p).getByRole('button', { name: 'Save settings' }))
+    expect(await within(p).findByText('Settings saved.')).toBeInTheDocument()
+    expect(JSON.parse(calls(fn, 'PUT', '/api/admin/settings').at(-1)[1].body)).toEqual({ 'assistant.enabled': false, 'assistant.model': 'other/model', 'assistant.ratePerMin': null, 'assistant.maxToolRounds': 3 })
+    await waitFor(() => expect(within(p).getByRole('checkbox', { name: 'Assistant on' })).not.toBeChecked())
+    expect(within(p).getByRole('spinbutton', { name: 'Action rounds per answer' })).toHaveValue(3)
+  })
+
+  it('usage reloads on demand', async () => {
+    const { fn } = server()
+    renderAdmin()
+    const p = panel('Assistant tool usage')
+    await within(p).findByText('build_accumulator')
+    await userEvent.click(within(p).getByRole('button', { name: 'Reload' }))
+    await waitFor(() => expect(calls(fn, 'GET', '/api/admin/usage')).toHaveLength(2))
+  })
+})
+
+describe('ADM-08 the /admin route', () => {
+  /** The admin fake plus the app's own endpoints; the slate API is down on purpose. */
+  function appServer(user) {
+    const { fn } = server({ 'GET /api/auth/me': () => (user ? json({ user }) : json({ error: 'unauthenticated' }, 401)) })
+    const admin = fn.getMockImplementation()
+    fn.mockImplementation(async (url, opts) => (String(url).startsWith('/api/admin') || String(url) === '/api/auth/me' ? admin(url, opts) : json({ error: 'down' }, 503)))
+    return fn
+  }
+  const nav = () => screen.getByRole('complementary', { name: 'Main navigation' })
+
+  it('an admin sees the link and the console, even when the slate cannot load', async () => {
+    appServer(ME)
+    window.history.replaceState(null, '', '/admin')
+    render(<App />)
+    expect(await within(nav()).findByRole('link', { name: 'Admin' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Sources' })).toBeInTheDocument()
+  })
+
+  it('a member and a visitor get no link and an "Administrators only" page', async () => {
+    const fn = appServer({ ...ME, role: 'user' })
+    window.history.replaceState(null, '', '/admin')
+    const { unmount } = render(<App />)
+    expect(await screen.findByText('Your account does not have access to this page.')).toBeInTheDocument()
+    expect(within(nav()).queryByRole('link', { name: 'Admin' })).toBeNull()
+    expect(fn.mock.calls.some(([u]) => String(u).startsWith('/api/admin'))).toBe(false)
+    unmount()
+    appServer(null)
+    window.history.replaceState(null, '', '/admin')
+    render(<App />)
+    expect(await screen.findByText('Sign in with an administrator account to open this page.')).toBeInTheDocument()
+  })
+})

@@ -226,7 +226,7 @@ features on top of it.
   item counts, error, retry count). Deduplicate fixtures across sources by normalised teams
   + kickoff. Detect parser drift (0 items from a source that normally yields items, so status
   `degraded`). Record every prediction's history (`source_url`, `retrieved_at`). → `ING-*`
-- [ ] **B11 Admin console** (`/admin`, admin only, 403 otherwise): sources (toggle
+- [x] **B11 Admin console** (`/admin`, admin only, 403 otherwise): sources (toggle
   enable/disable), jobs and failures, a manual "Refresh now" (one queued run at a time, rate
   limited), data quality (unmatched results, missing odds, stale slate), users (list, role,
   disable), AI settings (model, rate limit, tool round cap) and AI tool-usage counters. →

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot,
+  LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
 import { useAppData } from './hooks/useAppData.js'
@@ -21,6 +21,7 @@ import Accumulators from './pages/Accumulators.jsx'
 import Builder from './pages/Builder.jsx'
 import Tracker from './pages/Tracker.jsx'
 import ResponsibleGambling from './pages/ResponsibleGambling.jsx'
+import Admin from './pages/Admin.jsx'
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
@@ -44,6 +45,8 @@ export const ROUTES = [
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
   { path: '/health', label: 'System health', Icon: Activity, Page: Health, description: "API, storage and ingestion status" },
+  // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.
+  { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true },
   { path: RG_PATH, label: 'Responsible gambling', Icon: LifeBuoy, Page: ResponsibleGambling, description: 'Staying in control, warning signs and free support', standalone: true },
 ]
 
@@ -107,6 +110,8 @@ export default function App() {
   const authApi = useAuthState()
   const slipApi = useSlipState({ user: authApi.user })
   const age = useContext(AgeContext)
+  // Pages behind a role are listed only for it (features.admin, like features.assistant).
+  const allowed = useMemo(() => ({ ...features, admin: authApi.user?.role === 'admin' }), [features, authApi.user?.role])
   const { theme, toggle: toggleTheme } = useTheme()
 
   const slate = data.slate.data
@@ -137,13 +142,13 @@ export default function App() {
   const Page = route?.Page
 
   const commands = useMemo(() => [
-    ...ROUTES.filter((r) => !r.requires || features[r.requires]).map((r) => ({
+    ...ROUTES.filter((r) => !r.requires || allowed[r.requires]).map((r) => ({
       id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
     ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
-  ], [features, path, theme, toggleTheme, data.refresh, go])
+  ], [features, allowed, path, theme, toggleTheme, data.refresh, go])
   const openTeam = useCallback((team) => go('/predictions', { q: team }), [go])
 
   // Arrived on the support page without confirming age, then navigated on: gate again.
@@ -152,7 +157,11 @@ export default function App() {
   let body
   if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
-  } else if (route.standalone) {
+  } else if (route.requires === 'admin' && !allowed.admin) {
+    body = authApi.status === 'loading'
+      ? <LoadingSkeleton rows={4} label="Checking your account" />
+      : <EmptyState title="Administrators only">{authApi.user ? 'Your account does not have access to this page.' : 'Sign in with an administrator account to open this page.'}</EmptyState>
+  } else if (route.standalone || route.noSlate) {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
   } else if (data.slate.status === 'error' && !slate) {
@@ -192,7 +201,7 @@ export default function App() {
     <AssistantFocusContext.Provider value={features.assistant ? focusMatch : null}>
       <a href="#main" className="skip-link">Skip to content</a>
       <div className={`shell ${assistantOpen ? 'has-assistant' : ''}`}>
-        <Sidebar path={path} go={go} open={menuOpen} onClose={() => setMenuOpen(false)} features={features} />
+        <Sidebar path={path} go={go} open={menuOpen} onClose={() => setMenuOpen(false)} features={allowed} />
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <div className="workspace">
           <header className="topbar">
