@@ -12,7 +12,7 @@
  */
 import {
   findSelections, findSelection, selectionOptions, autoBuild, slipSummary, legOdds, isValidStake,
-  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_MIN_PROB, matchKey, sanitizeSlip,
+  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_MIN_PROB, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../shared/slip.mjs'
 import { normName, buildConsensus, sourceKind, probsSourceOf } from '../shared/predictions.mjs'
 import { probFromLabel } from '../shared/accumulators.mjs'
@@ -106,7 +106,16 @@ export function selectionView(o, sources) {
     odds: o.odds,
     odds_kind: PRICE[o.oddsKind] ?? 'none',
     backed_by: o.backers.length ? o.backers.map((b) => nameOf(b, sources)) : ['derived from the probability strip'],
+    ...(marketNote(o.market) ? { note: marketNote(o.market) } : {}),
   }
+}
+
+/** What the user must be told about a market (B13). */
+function marketNote(market) {
+  if (isHighUncertainty(market)) return 'high uncertainty: one exact score among many; never put in an accumulator unless the user asks for it'
+  if (market === DRAW_NO_BET) return 'a draw refunds the stake (counts as odds 1.00 in an accumulator); the chance is given that the match is not drawn'
+  if (isAsianHandicap(market)) return 'quarter lines split the stake: the bet can half win or half lose'
+  return null
 }
 
 /** The slip as the model sees it. */

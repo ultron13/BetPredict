@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import Builder, { money } from '../../src/pages/Builder.jsx'
 import { AccumulatorCard, accaToSlipLegs } from '../../src/pages/Accumulators.jsx'
 import AssistantPanel, { SlipCard } from '../../src/components/AssistantPanel.jsx'
-import { SlateContext, PredictionBreakdown } from '../../src/components/predictions.jsx'
+import { SlateContext, PredictionBreakdown, ResultBadge } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SLIP_KEY, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { findSelection, slipSummary, DOUBLE_CHANCE } from '../../shared/slip.mjs'
@@ -449,5 +449,39 @@ describe('assistant and the slip', () => {
     await userEvent.type(box, 'Save it now{Enter}')
     expect(await screen.findByText('Saved it.')).toBeInTheDocument()
     expect(reloadSaved).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('B13 markets in the builder and the breakdown', () => {
+  function marketSlate() {
+    const m = match({
+      id: 'cs', home: 'Arsenal', away: 'Chelsea', probsSource: 'market', probs: { home: 0.5, draw: 0.25, away: 0.25 },
+      tips: [tip('sm', 'Correct Score', '2-1'), tip('sk', 'Asian Handicap', 'Arsenal -0.75', { odds: 2.05, oddsKind: 'quoted' })],
+    })
+    const done = match({ id: 'ah', home: 'Leeds', away: 'Hull', result: { status: 'won', score: '2-1', tipResults: [] } })
+    return slate(D, [{ key: 'football', name: 'Football', matches: [m, done] }])
+  }
+  it('each leg says what its market means; correct score is flagged', async () => {
+    const s = marketSlate()
+    renderWith(s, <Builder slate={s} />)
+    await waitFor(() => {
+      api.add(findSelection(s, `${D}|football|cs|Correct Score|2-1`))
+      api.add(findSelection(s, `${D}|football|cs|Draw No Bet|Arsenal`))
+    })
+    expect(await screen.findByText('High uncertainty: one exact score among many.')).toBeInTheDocument()
+    expect(screen.getByText('A draw refunds this leg (it counts as 1.00).')).toBeInTheDocument()
+    await waitFor(() => api.replace(`${D}|football|cs|Draw No Bet|Arsenal`, findSelection(s, `${D}|football|cs|Asian Handicap|Arsenal -0.75`)))
+    expect(await screen.findByText('Quarter lines can half win or half lose.')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Correct score (high uncertainty)' })).toBeInTheDocument()
+  })
+  it('the breakdown flags a published correct score, and half results have labels', () => {
+    const s = marketSlate()
+    const [m] = enrichSlate(normalizeSlate(s))
+    renderWith(s, <PredictionBreakdown match={m} />)
+    const row = screen.getByRole('cell', { name: /2-1/ })
+    expect(within(row).getByText('High uncertainty')).toBeInTheDocument()
+    render(<><ResultBadge status="half-won" /><ResultBadge status="half-lost" /></>)
+    expect(screen.getByText('Half won')).toBeInTheDocument()
+    expect(screen.getByText('Half lost')).toBeInTheDocument()
   })
 })

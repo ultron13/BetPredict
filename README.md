@@ -249,9 +249,19 @@ and a `contradiction` warning, even where no goal model is available.
 **Selections** (`shared/slip.mjs`):
 
 - Each prediction on an open match is offered once per market and pick, whichever providers back
-  it and however they capitalise it, together with Double Chance (1X, X2, 12). Double Chance is
-  derived from the match's probability strip and labelled *estimate*. Correct scores and totals
-  without a line are not offered.
+  it and however they capitalise it, together with Double Chance (1X, X2, 12) and Draw No Bet.
+  Both are derived from the match's probability strip and labelled *estimate*. Draw No Bet's
+  chance is the chance the side wins **given the match is not drawn**, p(side) ÷ (p(home) +
+  p(away)), so its fair price is (p(home) + p(away)) ÷ p(side); a draw voids the leg.
+- **Correct score** is offered only when a source published that score (SportsMole does for
+  every preview), is tagged **High uncertainty** everywhere (one exact score among dozens), and
+  is never chosen by the automatic builder or the assistant's `build_accumulator`; a user may add
+  one by hand. Its chance and fair price come from the market goal model when the match has one,
+  otherwise it has neither.
+- **Asian handicap** is offered only when a source published the pick with a line ("Arsenal
+  −0.75", "Chelsea +1", split notation "Arsenal −0.5, −1"), lines in steps of 0.25. Its chance
+  (given the bet is settled) and fair price come from the goal model when there is one. No
+  source publishes handicaps today, so none appear yet. Totals without a line are not offered.
 - Every price says where it came from: a bookmaker average, a price quoted by the source, the
   model's fair price, or an estimate (1 ÷ estimated chance). Today almost every slate price is a
   model price, because no bookmaker feed is configured. Users can therefore enter **their
@@ -267,7 +277,12 @@ and a `contradiction` warning, even where no goal model is available.
   leg (`shared/acca-math.mjs`, which also has the Poisson-binomial `kOfN`). The page warns about
   same-match legs (the combined odds still multiply their prices), legs with no price, and model
   or estimated prices.
-- Legs are graded from the settlement ledger's final score: result, totals, BTTS and Double Chance.
+- Legs are graded from the settlement ledger's final score: result, totals, BTTS, Double Chance,
+  Draw No Bet (draw = void), correct score and Asian handicap (score-matrix settlement rules).
+  Quarter lines split the stake: a leg can be **half won** (pays (odds + 1) ÷ 2 per unit) or
+  **half lost** (refunds 0.5). A slip pays stake × Π leg factors (won = odds, void = 1); any
+  lost leg makes it lost with nothing back; a slip whose best leg is a half loss is lost with a
+  partial return.
   Saved accumulators fetch older slates when needed to grade their legs.
 
 **The assistant can build and edit the slip from chat.** It does this through OpenRouter tool

@@ -235,7 +235,7 @@ features on top of it.
   e.g. API-Football or football-data.org), add an adapter for form, H2H, standings and goals
   for/against, cached in Redis; otherwise show explicit "unavailable" states. Never estimate
   these. → `STAT-*`
-- [ ] **B13 Markets.** Draw No Bet derived from the probability strip and labelled
+- [x] **B13 Markets.** Draw No Bet derived from the probability strip and labelled
   `estimate`; Asian handicap and correct score only where a source publishes them (correct
   score flagged "high uncertainty"). → `MKT-*`
 

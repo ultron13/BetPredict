@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   selectionOptions, findSelection, findSelections, slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, autoBuild,
   slipText, sanitizeSlip, selectionKey, slipGroup, isValidOdds, isValidStake, rankSelections, isResultLeg,
-  DOUBLE_CHANCE, MAX_LEGS, RISK_MIN_PROB,
+  DOUBLE_CHANCE, MAX_LEGS, RISK_MIN_PROB, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, MARKET_FILTERS,
 } from '../../shared/slip.mjs'
+import { scoreMatrix, marketOutcome } from '../../shared/models/score-matrix.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
 
 const D = '2026-12-04'
@@ -79,7 +80,8 @@ describe('selectionOptions', () => {
     expect(by['Total Goals|Over 2.5']).toMatchObject({ odds: 1.7, oddsKind: 'quoted', tier: 'agree', backers: ['model', 'sk'] })
     expect(by['Total Goals|over 2.5']).toBeUndefined()
     expect(by['Both Teams To Score|Yes']).toMatchObject({ prob: null, odds: null, oddsKind: null, tier: 'expert' })
-    expect(by['Correct Score|2-1']).toBeUndefined()
+    // Published correct score: offered, flagged; no price or chance without market goal rates.
+    expect(by['Correct Score|2-1']).toMatchObject({ highUncertainty: true, prob: null, odds: null, tier: 'expert', group: 'Correct score' })
     expect(by[`${DOUBLE_CHANCE}|Arsenal or Draw`]).toMatchObject({ prob: 0.75, odds: 1.33, oddsKind: 'estimate', tier: 'derived', probFrom: 'market', backers: [] })
     expect(by[`${DOUBLE_CHANCE}|Draw or Chelsea`].prob).toBe(0.5)
     expect(by[`${DOUBLE_CHANCE}|Arsenal or Chelsea`].prob).toBe(0.75)
@@ -316,5 +318,82 @@ describe('slipText and sanitizeSlip', () => {
     expect(sanitizeSlip({ legs: Array.from({ length: 40 }, (_, i) => leg({ matchId: `m${i}` })), stake: 0, currency: '¥' })).toMatchObject({ stake: null, currency: '' })
     expect(sanitizeSlip({ legs: Array.from({ length: 40 }, (_, i) => leg({ matchId: `m${i}` })) }).legs).toHaveLength(MAX_LEGS)
     expect(sanitizeSlip(undefined)).toEqual({ legs: [], stake: null, currency: '' })
+  })
+})
+
+describe('B13 markets', () => {
+  const GOALS = { lambda: 1.6, mu: 1.1, rho: -0.05, totalsAssumed: false }
+  const settled = (score) => match({ result: { status: 'won', score } })
+
+  it('MKT-01 Draw No Bet is derived from the strip, labelled estimate, and graded with a draw void', () => {
+    const m = match({ probsSource: 'market', probs: { home: 0.5, draw: 0.25, away: 0.25 }, tips: [] })
+    const by = Object.fromEntries(selectionOptions(m, 'football', D).map((o) => [`${o.market}|${o.pick}`, o]))
+    // 0.5 / (0.5 + 0.25) = 0.667: the chance Arsenal win if the match is not drawn; fair price 1.5.
+    expect(by[`${DRAW_NO_BET}|Arsenal`]).toMatchObject({ prob: 0.67, odds: 1.49, oddsKind: 'estimate', tier: 'derived', probFrom: 'market', group: DRAW_NO_BET })
+    expect(by[`${DRAW_NO_BET}|Chelsea`]).toMatchObject({ prob: 0.33, odds: 3.03 })
+    expect(selectionOptions(match({ probs: { home: 0.7, draw: null, away: 0.3 }, tips: [] }), 'basketball', D).filter((o) => o.market === DRAW_NO_BET)).toEqual([])
+    const leg = { ...by[`${DRAW_NO_BET}|Arsenal`] }
+    expect(['2-1', '1-1', '0-1'].map((sc) => gradeSlipLeg(leg, settled(sc)))).toEqual(['won', 'void', 'lost'])
+    expect(gradeSlipLeg({ ...leg, pick: 'Somebody' }, settled('1-0'))).toBe('void')
+    expect(isResultLeg(leg)).toBe(true)
+    expect(MARKET_FILTERS.draw_no_bet).toBe(DRAW_NO_BET)
+    // A drawn DNB leg counts as 1.00 in the slip.
+    expect(settleSlip({ stake: 10, legs: [leg, { odds: 2 }] }, ['void', 'won'])).toEqual({ status: 'won', returns: 20, profit: 10 })
+  })
+
+  it('MKT-02 correct score: only when published, flagged high uncertainty, priced from the goal model when it exists, never auto-built', () => {
+    expect(['2-1', '2 - 1', '2:1', ' 10-0 '].map(csPick)).toEqual(['2-1', '2-1', '2-1', '10-0'])
+    expect([csPick('Arsenal 2-1'), csPick(''), csPick(null)]).toEqual([null, null, null])
+    const m = match({ goals: GOALS, tips: [tip('sm', 'Correct Score', '2-1'), tip('sm', 'Correct Score', 'Arsenal win')] })
+    const opts = selectionOptions(m, 'football', D).filter((o) => o.group === 'Correct score')
+    expect(opts).toHaveLength(1) // only a parseable published score; none is invented
+    const want = marketOutcome(scoreMatrix(1.6, 1.1, -0.05), { market: 'cs', pick: '2-1' })
+    expect(opts[0]).toMatchObject({ highUncertainty: true, probFrom: 'market-goals', oddsKind: 'estimate', prob: Math.round(want.win * 1000) / 1000, odds: Math.round(want.fairOdds * 100) / 100 })
+    expect(['2-1', '1-2', '0-0'].map((sc) => gradeSlipLeg(opts[0], settled(sc)))).toEqual(['won', 'lost', 'lost'])
+    // The automatic builder never picks it, even when it is the only selection.
+    const only = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'x', probs: null, goals: GOALS, tips: [tip('sm', 'Correct Score', '1-1')] })] }])
+    expect(findSelections(only, { market: 'correct_score' })).toHaveLength(1)
+    expect(autoBuild(only, { legs: 1, risk: 'bold', minProb: 0 }).legs).toEqual([])
+  })
+
+  it('MKT-03 Asian handicap: only with a published line, priced from the goal model, graded with half and quarter lines', () => {
+    expect(parseHandicap('Arsenal -1.5', 'Arsenal', 'Chelsea')).toEqual({ side: 'home', line: -1.5 })
+    expect(parseHandicap('Chelsea +0.25', 'Arsenal', 'Chelsea')).toEqual({ side: 'away', line: 0.25 })
+    expect(parseHandicap('Arsenal 0', 'Arsenal', 'Chelsea')).toEqual({ side: 'home', line: 0 })
+    expect(parseHandicap('Arsenal -0.5, -1', 'Arsenal', 'Chelsea')).toEqual({ side: 'home', line: -0.75 })
+    for (const bad of ['Arsenal', 'Arsenal -1.3', 'Leeds -1', 'Arsenal -0.5, -2', 'Arsenal -12']) expect([bad, parseHandicap(bad, 'Arsenal', 'Chelsea')]).toEqual([bad, null])
+
+    const m = match({ goals: GOALS, tips: [tip('sk', 'Asian Handicap', 'Arsenal -0.75', { odds: 2.05, oddsKind: 'quoted' }), tip('sk', 'Asian Handicap', 'Chelsea +1')] })
+    const opts = Object.fromEntries(selectionOptions(m, 'football', D).filter((o) => o.group === 'Asian handicap').map((o) => [o.pick, o]))
+    expect(opts['Arsenal -0.75']).toMatchObject({ odds: 2.05, oddsKind: 'quoted', probFrom: 'market-goals' })
+    expect(opts['Arsenal -0.75'].highUncertainty).toBeUndefined()
+    const o = marketOutcome(scoreMatrix(1.6, 1.1, -0.05), { market: 'ah', pick: 'away', line: 1 })
+    expect(opts['Chelsea +1']).toMatchObject({ oddsKind: 'estimate', odds: Math.round(o.fairOdds * 100) / 100, prob: Math.round((o.win / (o.win + o.lose)) * 1000) / 1000 })
+    // Without goal rates: offered at the published price only, with no chance.
+    const bare = selectionOptions(match({ tips: [tip('sk', 'Asian Handicap', 'Arsenal -1')] }), 'football', D).find((x) => x.group === 'Asian handicap')
+    expect(bare).toMatchObject({ prob: null, odds: null })
+    expect(selectionOptions(match({ tips: [tip('sk', 'Handicap', 'Arsenal -1')] }), 'football', D).some((x) => x.market === 'Handicap')).toBe(false)
+
+    // Grading, home −0.75 (= half on −0.5, half on −1): win by 2 → won; by 1 → half won; draw → lost.
+    const leg = { ...opts['Arsenal -0.75'] }
+    expect(['3-1', '2-1', '1-1', '0-2'].map((sc) => gradeSlipLeg(leg, settled(sc)))).toEqual(['won', 'half-won', 'lost', 'lost'])
+    // Away +0.25 (half on 0, half on +0.5): draw → half won; lose by 1 → lost. Away −0.25: draw → half lost.
+    const away = (line) => ({ market: 'Asian Handicap', pick: `Chelsea ${line}`, home: 'Arsenal', away: 'Chelsea' })
+    expect(['1-1', '1-0', '0-1'].map((sc) => gradeSlipLeg(away('+0.25'), settled(sc)))).toEqual(['half-won', 'lost', 'won'])
+    expect(gradeSlipLeg(away('-0.25'), settled('2-2'))).toBe('half-lost')
+    expect(gradeSlipLeg(away('-1'), settled('0-1'))).toBe('void') // whole line, exact margin: push
+    expect(gradeSlipLeg(away('nonsense'), settled('0-1'))).toBe('void')
+    expect(legSpec(away('+1.5'))).toEqual({ market: 'ah', pick: 'away', line: 1.5 })
+  })
+
+  it('half results pay as bookmakers do: a half win pays (odds + 1) / 2, a half loss refunds half', () => {
+    expect([legFactor('won', 2), legFactor('half-won', 2), legFactor('void', 2), legFactor('half-lost', 2), legFactor('lost', 2)]).toEqual([2, 1.5, 1, 0.5, 0])
+    const legs = [{ odds: 2 }, { odds: 1.9 }]
+    expect(settleSlip({ stake: 10, legs }, ['half-won', 'won'])).toEqual({ status: 'won', returns: 28.5, profit: 18.5 })
+    expect(settleSlip({ stake: 10, legs }, ['half-lost', 'won'])).toEqual({ status: 'won', returns: 9.5, profit: -0.5 })
+    expect(settleSlip({ stake: 10, legs }, ['half-lost', 'void'])).toEqual({ status: 'lost', returns: 5, profit: -5 })
+    expect(settleSlip({ stake: 10, legs }, ['half-won', 'lost'])).toEqual({ status: 'lost', returns: 0, profit: -10 })
+    expect(slipStatus(['half-won', 'pending'])).toBe('pending')
+    expect(settleSlip({ stake: 10, legs: [{ odds: null }] }, ['half-won'])).toEqual({ status: 'won', returns: null, profit: null })
   })
 })

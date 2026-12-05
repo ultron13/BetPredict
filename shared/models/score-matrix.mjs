@@ -117,6 +117,14 @@ export function compatible(specs, N = 20) {
   return false
 }
 
+/**
+ * Settle one spec on a final score: the stake fractions { win, push, lose }. A quarter
+ * line gives halves (0.5 win + 0.5 push is a half win). Throws RangeError for a bad spec.
+ */
+export function settleScore(spec, homeGoals, awayGoals) {
+  return settler(spec)(homeGoals, awayGoals)
+}
+
 function settler({ market, pick, line, team }) {
   const bad = () => { throw new RangeError(`unknown pick "${pick}" for market "${market}"`) }
   switch (market) {

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { ICON, ExternalAnchor } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
+import { isHighUncertainty } from '../../shared/slip.mjs'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
 import { OUTCOME_LABEL, sourceKind } from '../../shared/predictions.mjs'
 import { selectionOptions } from '../../shared/slip.mjs'
@@ -49,6 +50,8 @@ const STATUS_META = {
   scheduled: { Icon: CalendarClock, label: 'Time TBC' },
   pending: { Icon: Hourglass, label: 'Pending' },
   cashed: { Icon: Banknote, label: 'Cashed out' },
+  'half-won': { Icon: CircleCheck, label: 'Half won' },
+  'half-lost': { Icon: CircleMinus, label: 'Half lost' },
 }
 
 export function ResultBadge({ status, score, compact = false }) {
@@ -265,7 +268,7 @@ export function PredictionBreakdown({ match }) {
                   <td><SourceBadge id={t.source} withName /></td>
                   <td><KindTag kind={kind} /></td>
                   <td>{t.market}</td>
-                  <td className="strong">{t.pick}{t.note && <span className="tip-note">{t.note}</span>}</td>
+                  <td className="strong">{t.pick}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
                   <td className="num">{tr?.settled ? `${tr.accuracy}% (n = ${tr.settled})` : <span className="muted">No sample</span>}</td>

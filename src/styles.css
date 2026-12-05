@@ -1038,3 +1038,10 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .form-chip--W { background: var(--won); }
 .form-chip--D { background: var(--line-strong); color: var(--ink); }
 .form-chip--L { background: var(--lost); }
+
+/* ---- Markets (B13) */
+.result-badge--half-won { background: var(--won-bg); color: var(--won); }
+.result-badge--half-lost { background: var(--lost-bg); color: var(--lost); }
+.tag-uncertain { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--lost-bg); color: var(--lost); }
+.leg-note { margin: 2px 0 0; font-size: 12px; color: var(--ink-3); }
+.leg-note.tag-uncertain { margin-left: 0; }

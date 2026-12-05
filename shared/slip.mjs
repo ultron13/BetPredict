@@ -5,8 +5,10 @@
  * built in chat and one built by hand are the same object with the same maths.
  *
  * Honesty rules:
- *   - every leg is a real prediction on a slate, or Double Chance derived from the
- *     match's probability strip (labelled as an estimate);
+ *   - every leg is a real prediction on a slate, or Double Chance / Draw No Bet derived
+ *     from the match's probability strip (labelled as an estimate);
+ *   - correct score and Asian handicap are offered only where a source published the pick;
+ *     correct score is flagged high uncertainty and never chosen by the automatic builder;
  *   - each leg carries where its price came from (`oddsKind`). Most slate prices are
  *     the model's fair price, not a bookmaker's, so users can enter the price their
  *     bookmaker offers (`userOdds`), which then takes precedence;
@@ -14,7 +16,7 @@
  */
 import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './predictions.mjs'
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
-import { scoreMatrix, jointProb, rhoBounds, compatible } from './models/score-matrix.mjs'
+import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN } from './acca-math.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
@@ -26,6 +28,11 @@ export const MIN_ODDS = 1.01
 export const MAX_ODDS = 1000
 export const CURRENCIES = ['', 'R', '£', '$', '€', '₦', 'KSh']
 export const DOUBLE_CHANCE = 'Double Chance'
+export const DRAW_NO_BET = 'Draw No Bet'
+export const isCorrectScore = (market) => /correct score/i.test(String(market))
+export const isAsianHandicap = (market) => /asian handicap/i.test(String(market))
+/** Correct score: one exact score among dozens, so a pick wins rarely even when well judged. */
+export const isHighUncertainty = (market) => isCorrectScore(market)
 
 /** Risk presets: the lowest estimated chance a leg may have. */
 export const RISK_MIN_PROB = { conservative: 0.65, balanced: 0.55, bold: 0.45 }
@@ -35,8 +42,11 @@ export const MARKET_FILTERS = {
   any: null,
   result: 'Result',
   double_chance: DOUBLE_CHANCE,
+  draw_no_bet: DRAW_NO_BET,
   btts: 'Both teams to score',
   totals: 'Totals',
+  correct_score: 'Correct score',
+  asian_handicap: 'Asian handicap',
 }
 
 const r2 = (n) => Math.round(n * 100) / 100
@@ -50,7 +60,42 @@ export const selectionKey = (s) => [s.date, s.sport, s.matchId, s.market, s.pick
 export const matchKey = (l) => `${l.date}|${l.sport}|${l.matchId}`
 
 /** Group a market for filtering (adds Double Chance to the accumulator groups). */
-export const slipGroup = (market) => (market === DOUBLE_CHANCE ? DOUBLE_CHANCE : marketGroup(market))
+export const slipGroup = (market) => (market === DOUBLE_CHANCE || market === DRAW_NO_BET ? market
+  : isCorrectScore(market) ? 'Correct score' : isAsianHandicap(market) ? 'Asian handicap' : marketGroup(market))
+
+/** "2-1", "2 - 1" or "2:1" → "2-1"; null otherwise. */
+export function csPick(pick) {
+  const m = String(pick ?? '').trim().match(/^(\d{1,2})\s*[-:–]\s*(\d{1,2})$/)
+  return m ? `${+m[1]}-${+m[2]}` : null
+}
+
+/** Which side a team name in a pick is ("Arsenal" → home), or null. */
+function sideOf(text, home, away) {
+  const n = normName(text)
+  if (!n) return null
+  if (n === normName(home)) return 'home'
+  if (n === normName(away)) return 'away'
+  return null
+}
+
+/**
+ * An Asian handicap pick: "<team> <line>", the line a multiple of 0.25 ("Arsenal -1.5",
+ * "Chelsea +0.25", "Arsenal 0"), or split notation "Arsenal -0.5, -1" (= −0.75).
+ * Returns { side, line } or null.
+ */
+export function parseHandicap(pick, home, away) {
+  const m = String(pick ?? '').trim().match(/^(.*?)\s+([+-]?\d+(?:\.\d+)?)(?:\s*,\s*([+-]?\d+(?:\.\d+)?))?$/)
+  if (!m) return null
+  const side = sideOf(m[1], home, away)
+  let line = Number(m[2])
+  if (m[3] != null) {
+    const b = Number(m[3])
+    if (Math.abs(Math.abs(line - b) - 0.5) > 1e-9) return null
+    line = (line + b) / 2
+  }
+  if (!side || !Number.isFinite(line) || !Number.isInteger(line * 4) || Math.abs(line) > 10) return null
+  return { side, line }
+}
 
 /** The best price published for this pick on the slate: bookmaker > quoted > model fair. */
 function bestPrice(match, market, pick) {
@@ -86,6 +131,20 @@ function dcOutcomes(pick, home, away) {
   return out.size === 2 ? out : null
 }
 
+/**
+ * Draw No Bet from the strip: the chance a side wins given the match is not drawn
+ * (a draw refunds the stake), so its fair price is (home + away) / side.
+ */
+function drawNoBetOptions(match) {
+  const p = match.probs
+  if (!p || ![p.home, p.draw, p.away].every((x) => Number.isFinite(x) && x > 0)) return []
+  const from = match.probsSource === 'market' ? 'market' : 'model'
+  return [[match.home, p.home], [match.away, p.away]].map(([pick, x]) => {
+    const pr = r2(Math.min(x / (p.home + p.away), 0.99))
+    return { market: DRAW_NO_BET, pick, backers: [], tier: 'derived', prob: pr, probFrom: from, odds: r2(1 / pr), oddsKind: 'estimate' }
+  })
+}
+
 function doubleChanceOptions(match) {
   const p = match.probs
   if (!p || ![p.home, p.draw, p.away].every((x) => Number.isFinite(x) && x > 0)) return []
@@ -115,6 +174,18 @@ export function goalRates(g) {
 
 /** A slip leg as a score-matrix spec (result, double chance, BTTS, half-line totals), or null. */
 export function legSpec(l) {
+  if (l.market === DRAW_NO_BET) {
+    const side = sideOf(l.pick, l.home, l.away)
+    return side ? { market: 'dnb', pick: side } : null
+  }
+  if (isCorrectScore(l.market)) {
+    const cs = csPick(l.pick)
+    return cs ? { market: 'cs', pick: cs } : null
+  }
+  if (isAsianHandicap(l.market)) {
+    const h = parseHandicap(l.pick, l.home, l.away)
+    return h ? { market: 'ah', pick: h.side, line: h.line } : null
+  }
   if (l.market === DOUBLE_CHANCE) {
     const o = dcOutcomes(l.pick, l.home, l.away)
     if (!o) return null
@@ -158,28 +229,32 @@ export function groupChance(group) {
 export function selectionOptions(match, sport, date) {
   const byPick = new Map()
   for (const t of match.tips || []) {
-    if (t.retired || !isGradable(t, match.home, match.away)) continue
+    if (t.retired) continue
+    const extra = (isCorrectScore(t.market) && csPick(t.pick)) || (isAsianHandicap(t.market) && parseHandicap(t.pick, match.home, match.away))
+    if (!extra && !isGradable(t, match.home, match.away)) continue
     // One option per pick however a source capitalises it ("over 2.5" = "Over 2.5").
     const k = `${t.market}|${String(t.pick).trim().toLowerCase()}`
     const e = byPick.get(k) || { market: t.market, pick: String(t.pick).trim(), backers: [] }
     if (!e.backers.includes(t.source)) e.backers.push(t.source)
     byPick.set(k, e)
   }
+  const rates = goalRates(match.goals)
   const opts = [...byPick.values()].map((e) => {
-    const est = estimateProb(match, e.market, e.pick)
+    const est = isCorrectScore(e.market) || isAsianHandicap(e.market) ? matrixEstimate(rates, legSpec({ ...e, home: match.home, away: match.away })) : estimateProb(match, e.market, e.pick)
     const price = bestPrice(match, e.market, e.pick)
     const expert = e.backers.some((s) => sourceKind(s) === 'expert')
     const model = e.backers.includes('model')
     let odds = price?.odds ?? null
     let oddsKind = price?.kind ?? null
-    if (odds == null && est) { odds = r2(1 / est.prob); oddsKind = 'estimate' }
+    if (odds == null && est) { odds = r2(est.fairOdds ?? 1 / est.prob); oddsKind = 'estimate' }
     return {
       market: e.market, pick: e.pick, backers: e.backers,
       tier: expert && model ? 'agree' : expert ? 'expert' : 'model',
       prob: est?.prob ?? null, probFrom: est?.from ?? null, odds, oddsKind,
+      ...(isHighUncertainty(e.market) ? { highUncertainty: true } : {}),
     }
   })
-  opts.push(...doubleChanceOptions(match))
+  opts.push(...doubleChanceOptions(match), ...drawNoBetOptions(match))
   const goals = goalRates(match.goals)
   return opts.map((o) => {
     const leg = {
@@ -288,7 +363,45 @@ export function slipSummary({ legs = [], stake = null } = {}) {
   }
 }
 
-/** Grade one leg against a match from the ledger: 'won' | 'lost' | 'void' | 'pending'. */
+/**
+ * Chance (and fair price) of a correct-score or handicap pick from the market goal model,
+ * or null without one. A handicap's chance is given it is settled (pushes refund).
+ */
+function matrixEstimate(rates, spec) {
+  if (!rates || !spec) return null
+  try {
+    const o = marketOutcome(scoreMatrix(rates.lambda, rates.mu, rates.rho), spec)
+    if (!(o.win > 0)) return null
+    const prob = o.win / (o.win + o.lose)
+    return { prob: Math.round(prob * 1000) / 1000, fairOdds: o.fairOdds, from: 'market-goals' }
+  } catch {
+    return null
+  }
+}
+
+/** A settled fraction { win, push, lose } as a grade; quarter lines give half grades. */
+function fractionGrade(s) {
+  if (s.win === 1) return 'won'
+  if (s.lose === 1) return 'lost'
+  if (s.push === 1) return 'void'
+  return s.win > 0 ? 'half-won' : 'half-lost'
+}
+
+/** What a leg pays per unit staked on it, by grade (void = 1; a half win pays half at the odds and refunds half). */
+export function legFactor(grade, odds) {
+  switch (grade) {
+    case 'won': return odds
+    case 'half-won': return (odds + 1) / 2
+    case 'void': return 1
+    case 'half-lost': return 0.5
+    default: return 0
+  }
+}
+
+/**
+ * Grade one leg against a match from the ledger: 'won' | 'lost' | 'void' | 'pending', or
+ * for quarter-line handicaps 'half-won' | 'half-lost'. Draw No Bet: a draw is void.
+ */
 export function gradeSlipLeg(leg, match) {
   if (!match?.result) return 'pending'
   const mm = String(match.result.score || '').match(/^(\d+)-(\d+)$/)
@@ -300,17 +413,25 @@ export function gradeSlipLeg(leg, match) {
     if (!outs) return 'void'
     return outs.has(hg > ag ? 'home' : ag > hg ? 'away' : 'draw') ? 'won' : 'lost'
   }
+  if (leg.market === DRAW_NO_BET || isAsianHandicap(leg.market) || isCorrectScore(leg.market)) {
+    const spec = legSpec({ ...leg, home: match.home, away: match.away })
+    return spec ? fractionGrade(settleScore(spec, hg, ag)) : 'void'
+  }
   return settleTip(leg, hg, ag, match.home, match.away)
 }
 
-/** Slip status from its leg grades: lost if any leg lost; won when settled with a win. */
+/**
+ * Slip status from its leg grades: lost if any leg lost; won when settled with a (half)
+ * win. A slip whose best leg was a half loss is 'lost' with a partial return.
+ */
 export function slipStatus(grades) {
   if (grades.includes('lost')) return 'lost'
   if (grades.length === 0 || grades.includes('pending')) return 'pending'
-  return grades.includes('won') ? 'won' : 'void'
+  if (grades.includes('won') || grades.includes('half-won')) return 'won'
+  return grades.includes('half-lost') ? 'lost' : 'void'
 }
 
-const FINAL = new Set(['won', 'lost', 'void'])
+const FINAL = new Set(['won', 'lost', 'void', 'half-won', 'half-lost'])
 
 /**
  * Keep only final leg results ({ legKey: won | lost | void }) for legs still on the slip.
@@ -355,7 +476,8 @@ export function gradeSlip(slip, slatesByDate) {
 export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds, ...filters } = {}) {
   const n = Math.max(1, Math.min(MAX_LEGS, Math.round(size) || 0))
   const minProb = filters.minProb ?? RISK_MIN_PROB[risk] ?? RISK_MIN_PROB.balanced
-  const pool = findSelections(slate, { ...filters, minProb }).filter((o) => isValidOdds(o.odds))
+  // Correct score is never chosen automatically (high uncertainty); a user can add one by hand.
+  const pool = findSelections(slate, { ...filters, minProb }).filter((o) => isValidOdds(o.odds) && !o.highUncertainty)
   const cap = (filters.market ?? 'any') === 'any' && n > 1 ? Math.ceil(n / 2) : n
 
   const picked = []
@@ -414,7 +536,7 @@ export function slipText(slip, { currency = '' } = {}) {
 }
 
 /** Is this a result-type selection (for labelling)? */
-export const isResultLeg = (l) => isResultMarket(l.market) || l.market === DOUBLE_CHANCE
+export const isResultLeg = (l) => isResultMarket(l.market) || l.market === DOUBLE_CHANCE || l.market === DRAW_NO_BET
 
 /**
  * Clean a slip received from a browser or storage: known fields only, bounded
@@ -458,13 +580,13 @@ export function settleSlip(slip, grades) {
   const status = slipStatus(grades)
   const stake = isValidStake(slip?.stake) ? slip.stake : null
   if (stake == null || status === 'pending') return { status, returns: null, profit: null }
-  if (status === 'lost') return { status, returns: 0, profit: -stake }
+  if (grades.includes('lost')) return { status, returns: 0, profit: -stake }
   let product = 1
   for (let i = 0; i < grades.length; i++) {
-    if (grades[i] !== 'won') continue
+    const g = grades[i]
     const o = legOdds(slip.legs[i])
-    if (!isValidOdds(o)) return { status, returns: null, profit: null }
-    product *= o
+    if ((g === 'won' || g === 'half-won') && !isValidOdds(o)) return { status, returns: null, profit: null }
+    product *= legFactor(g, o)
   }
   const returns = r2(stake * product)
   return { status, returns, profit: r2(returns - stake) }

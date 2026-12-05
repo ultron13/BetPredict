@@ -1,12 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 28) · commit see `git log -1` · tests 757/757 · coverage 98.52 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 29) · commit see `git log -1` · tests 763/763 · coverage 98.47 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B13 Markets** (next unchecked PROMPT.md §5 item).
+- Next: the P2-A model track starts with **A6 Historical data loader**, or P3 **B14 Dashboard**
+  (A6 needs a decision on football-data.co.uk's AI-bot robots block; see PROMPT.md).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
@@ -212,6 +213,16 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] B13 ✅ (iteration 29): Draw No Bet from the strip (conditional on no draw; draw = void),
+  correct score offered only when published (SportsMole: 40 a day), tagged High uncertainty in
+  the breakdown, builder and assistant tool output, priced from the goal model only when one
+  exists, excluded from autoBuild; Asian handicap parsed from published picks (quarter and split
+  lines), priced from the goal model. Grading reuses the score-matrix settlement rules (new
+  `settleScore`), adding half-won / half-lost grades and bookmaker payouts (`legFactor`); stored
+  results, slip status and settlement accept them. Builder market filter lists the new markets;
+  each leg states what its market means. Browser: SportsMole's 3-1 for Bayern v Paderborn shows
+  the tag, can be added by hand, and has no price or chance (no goal model for that match).
+  No source publishes handicaps today, so that path is tested with fixtures only.
 - [x] B12 ✅ (iteration 28): football-data.org adapter (`scripts/lib/match-stats.mjs`), new
   registry source `footballdata` (role stats, `FOOTBALL_DATA_API_KEY`). The API was checked
   against its documentation first: only the three documented endpoints are used; head-to-head
@@ -289,6 +300,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 763/763, cov 98.47 %, build ok; browser: correct score in breakdown and builder; IDs ticked: MKT-01, MKT-02, MKT-03
 - 2026-12-05 verify ✅ 757/757, cov 98.52 %, build ok; browser: statistics block and the hidden placeholder picks; IDs ticked: STAT-01, STAT-02
 - 2026-12-05 verify ✅ 738/738, cov 98.5 %, build ok; /admin in the browser (desktop + mobile, real Redis); IDs ticked: ADM-08
 - 2026-12-05 verify ✅ 726/726, cov 98.47 %, build ok; admin API live on real Redis; IDs ticked: ADM-01..07

@@ -11,13 +11,18 @@ import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
   selectionOptions, slipSummary, gradeSlip, slipText, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
+  isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort } from '../lib/format.js'
 
+/** What a leg's market means for the bet (B13). */
+const legNote = (market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
+  : market === DRAW_NO_BET ? 'A draw refunds this leg (it counts as 1.00).'
+    : isAsianHandicap(market) ? 'Quarter lines can half win or half lose.' : null)
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', derived: 'From probability strip' }
-const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['double_chance', 'Double chance'], ['btts', 'Both teams to score'], ['totals', 'Totals']]
+const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['double_chance', 'Double chance'], ['draw_no_bet', 'Draw no bet'], ['btts', 'Both teams to score'], ['totals', 'Totals'], ['correct_score', 'Correct score (high uncertainty)'], ['asian_handicap', 'Asian handicap']]
 const CHANCE_OPTIONS = [['0', 'Any chance'], ['0.5', '50%+'], ['0.6', '60%+'], ['0.7', '70%+']]
 const PAGE = 20
 
@@ -73,6 +78,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
         <div className="leg-match">
           <p className="leg-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> {leg.home} v {leg.away}</p>
           <p className="leg-meta">{fmtDateShort(leg.date)} · {leg.kickoff || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
+          {legNote(leg.market) && <p className={`leg-note ${isHighUncertainty(leg.market) ? 'tag-uncertain' : ''}`}>{legNote(leg.market)}</p>}
         </div>
         <ResultBadge status={grade} />
         <IconButton icon={Trash2} label={`Remove ${leg.home} v ${leg.away}`} onClick={() => slipApi.remove(leg.key)} />
