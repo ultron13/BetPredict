@@ -40,10 +40,35 @@ const report = (count, error) => ({
 
 // ---------- bettingexpert fixtures ----------
 
+/**
+ * schema.org SportsEvent blocks on a bettingexpert page, by match path: the UTC start time
+ * and the competition. Only some fixtures carry one; the rest keep a bare local time.
+ */
+export function parseEventSchemas(html) {
+  const out = new Map()
+  for (const m of html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    let j
+    try { j = JSON.parse(m[1]) } catch { continue }
+    if (j?.['@type'] !== 'SportsEvent' || typeof j.url !== 'string') continue
+    const start = Date.parse(j.startDate)
+    let path
+    try { path = new URL(j.url).pathname } catch { continue }
+    const team = (t) => (typeof t?.name === 'string' ? decode(t.name).trim().slice(0, 80) : null)
+    out.set(path, {
+      kickoffUtc: Number.isFinite(start) ? new Date(start).toISOString() : null,
+      league: typeof j.organizer?.name === 'string' ? decode(j.organizer.name).slice(0, 80) : null,
+      home: team(j.homeTeam),
+      away: team(j.awayTeam),
+    })
+  }
+  return out
+}
+
 /** Parse a bettingexpert sport landing page into a list of fixtures. */
 export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   const out = []
   const seen = new Set()
+  const events = parseEventSchemas(html)
   // Each match is an <a href="/<sport>/<slug>"> … </a> block containing a kickoff
   // div (font-os …) and two team name divs (font-ms truncate …).
   const anchorRe = new RegExp(`href="/${sport}/([a-z0-9-]+)"([\\s\\S]{0,500}?)</a>`, 'g')
@@ -57,16 +82,35 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
     if (teams.length < 2) continue
     const rawTime = timeMatch ? decode(timeMatch[1]) : ''
     seen.add(slug)
+    const ev = events.get(`/${sport}/${slug}`)
     out.push({
       slug,
       home: teams[0],
       away: teams[1],
       kickoff: /^\d{1,2}:\d{2}$/.test(rawTime) ? rawTime : 'TBD',
+      ...(ev?.kickoffUtc ? { kickoffUtc: ev.kickoffUtc } : {}),
+      ...(ev?.league ? { league: ev.league } : {}),
       link: `${BASE}/${sport}/${slug}`,
     })
     if (out.length >= max) break
   }
-  return out
+  // Featured matches use other card markup; their schema.org block names both teams and
+  // the UTC start (the page shows the same clock time). They lead the list: they are the
+  // day's main games, the ones expert sources preview.
+  const featured = []
+  for (const [path, ev] of events) {
+    const slug = path.split(`/${sport}/`)[1]
+    if (!slug || slug.includes('/') || seen.has(slug) || !/-vs-/.test(slug) || !ev.home || !ev.away) continue
+    seen.add(slug)
+    featured.push({
+      slug, home: ev.home, away: ev.away,
+      kickoff: ev.kickoffUtc ? ev.kickoffUtc.slice(11, 16) : 'TBD',
+      ...(ev.kickoffUtc ? { kickoffUtc: ev.kickoffUtc } : {}),
+      ...(ev.league ? { league: ev.league } : {}),
+      link: `${BASE}${path}`,
+    })
+  }
+  return [...featured, ...out].slice(0, max)
 }
 
 // ---------- BetPredict Model ----------

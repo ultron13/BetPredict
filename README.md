@@ -471,6 +471,30 @@ anthropic-ai and others) from the whole site, and BetPredict fetches with a brow
 while its data reaches an AI assistant. Decide whether that is acceptable before production use.
 No site's terms of use have been reviewed; the registry says so for each.
 
+### One match, one tip, one vocabulary (`shared/identity.mjs`)
+
+- **Same fixture across sources.** Team names are compared by key (accents, case, punctuation
+  and filler words such as FC / AFC removed; a short list of unambiguous short forms expanded:
+  Man Utd, Spurs, Wolves, PSG…). Two names match when every word of the shorter is in the longer
+  and one of them is distinctive (4+ letters, not "United", "City", "Real"…); U21 / II / Women
+  sides never match the first team. A fixture is the same when both teams match, in either
+  orientation (scorelines are flipped), and, when both kick-offs are known in UTC, they are within
+  15 minutes. Bare "15:00" times are never compared across sources, because their zones are not
+  stated. Unlisted matches covered by two sources are added once.
+- **bettingexpert featured matches** (the day's main games, in different card markup) are read
+  from their schema.org `SportsEvent` block: both teams, the competition (`league`) and the UTC
+  start (`kickoffUtc`). The same block on a normal card adds those fields to it. The Odds API's
+  `commence_time` is kept as `kickoffUtc` too. On the cards checked, bettingexpert's displayed
+  times equal the UTC start, but the other cards' times are not converted on that evidence.
+- **Tips are stored once** per provider, market and pick (case and spacing ignored), with the
+  market mapped to the app's names (1X2 → Match Result, BTTS → Both Teams To Score…; unknown
+  names are kept), the page it came from (`sourceUrl`; the provider's site for the hand-curated
+  set) and `retrievedAt`.
+- **History across refreshes of the day:** a tip seen again keeps `firstSeenAt`; a pick a
+  provider changed, or a market it dropped for a match it still covers, moves to the match's
+  `tipHistory` with `replacedAt` / `withdrawnAt`; a provider that returned nothing for the match
+  this time keeps its tips. A settled match's tips are frozen as graded.
+
 Provenance rules (slate schema v2):
 
 - Only numbers a source actually published are shown. Each price carries `oddsKind`:

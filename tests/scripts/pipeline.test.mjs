@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   buildSlate, buildSportMatches, mergeFootballExtras, addOddsEntry, orientTips, carryForward, CURATED_DATE, SOURCES, SCHEMA_VERSION,
+  mergeTipHistory, withProvenance,
 } from '../../scripts/lib/slate.mjs'
+import { parseFixtures, parseEventSchemas } from '../../scripts/lib/providers.mjs'
 import { tipsFromProvider, SPORTS } from '../../scripts/lib/providers.mjs'
 import * as odds from '../../scripts/lib/odds-api.mjs'
 import { collectResults, materialise, createResultsMap } from '../../scripts/lib/results.mjs'
@@ -180,12 +182,14 @@ describe('odds-api client', () => {
     expect(e.probs.home + e.probs.away).toBeCloseTo(1, 1)
     expect(e.market.commenceAt).toBe('2026-12-04T19:30:00.000Z') // lets scoring reject in-play snapshots
     expect(e.kickoff).toMatch(/^\d{2}:\d{2}$/)
+    expect(e.kickoffUtc).toBe('2026-12-04T19:30:00.000Z') // ING-10: the instant, for matching across sources
   })
   it('handles three-way markets and favourite draws', () => {
     const e = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 4, B: 4, Draw: 2 })] })
     expect(e.tips[0]).toMatchObject({ market: 'Match Result', pick: 'Draw', odds: 2 })
     expect(e.kickoff).toBe('TBD')
     expect(e.market.commenceAt).toBeUndefined()
+    expect(e.kickoffUtc).toBeUndefined()
     expect(odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 2 })] })).toBeNull()
     expect(odds.eventToEntry({ home_team: 'A', away_team: 'B' })).toBeNull()
   })
@@ -508,5 +512,160 @@ describe('ingestion jobs and source switches (B10)', () => {
     const prev = { startedAt: 'T0', meta: { sources: { a: { count: 3 }, b: { count: 0 } } } }
     expect(markDrift({ a: { status: 'empty', count: 0 }, b: { status: 'empty', count: 0 }, c: { status: 'empty', count: 0 } }, prev)).toMatchObject({ a: { status: 'degraded' }, b: { status: 'empty' }, c: { status: 'empty' } })
     expect(markDrift({ a: { status: 'empty', count: 0 } }, null).a.status).toBe('empty')
+  })
+})
+
+describe('fixture identity, provenance and history (B10 slice 2)', () => {
+  const AT = '2026-12-04T06:00:00.000Z'
+  const fix = (slug, home, away, extra = {}) => ({ slug, home, away, kickoff: '15:00', link: `https://www.bettingexpert.com/football/${slug}`, ...extra })
+  const entry = (home, away, tips, extra = {}) => ({ home, away, link: `https://src.test/${home}-${away}`, tips, ...extra })
+
+  it('ING-06 two sources spelling the teams differently become one match with both providers\' tips', () => {
+    const extras = new Map([
+      ['manutd|wolves', entry('Man Utd', 'Wolves', [tip('sm', 'Match Result', 'Man Utd to win')])],
+      ['wolverhamptonwanderers|manchesterunited', entry('Wolverhampton Wanderers', 'Manchester United', [tip('sk', 'Correct Score', '0-2')])],
+      ['manchestercity|wolves', entry('Manchester City', 'Wolves', [tip('sk', 'Match Result', 'Manchester City to win')])],
+    ])
+    const ms = buildSportMatches(football, [fix('manchester-united-vs-wolverhampton-wanderers', 'Manchester United', 'Wolverhampton Wanderers')], extras, '2026-12-04', AT)
+    expect(ms).toHaveLength(2) // the City match stays its own (unlisted) match
+    const [mu, city] = ms
+    expect(mu.tips.map((t) => [t.source, t.market, t.pick])).toEqual([['sm', 'Match Result', 'Man Utd to win'], ['sk', 'Correct Score', '2-0']]) // reversed listing oriented
+    expect(mu.hasExpert).toBe(true)
+    expect(city).toMatchObject({ home: 'Manchester City', away: 'Wolves' })
+  })
+
+  it('ING-06 kick-offs known in UTC must agree within 15 minutes', () => {
+    const extras = new Map([['a|b', entry('Arsenal', 'Chelsea', [tip('oddsapi', 'Match Result', 'Arsenal to win')], { kickoffUtc: '2026-12-04T17:30:00.000Z' })]])
+    const far = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea', { kickoffUtc: '2026-12-04T15:00:00.000Z' })], extras, '2026-12-04', AT)
+    expect(far).toHaveLength(2) // a different meeting (e.g. a rescheduled or second fixture)
+    const near = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea', { kickoffUtc: '2026-12-04T17:20:00.000Z' })], extras, '2026-12-04', AT)
+    expect(near).toHaveLength(1)
+    expect(near[0].kickoffUtc).toBe('2026-12-04T17:20:00.000Z')
+  })
+
+  it('ING-06 the same unlisted match from two sources is added once', () => {
+    const extras = new Map([
+      ['psg|lyon', entry('PSG', 'Lyon', [tip('sm', 'Match Result', 'PSG to win')])],
+      ['parissaintgermain|lyon', entry('Paris Saint-Germain', 'Lyon', [tip('sk', 'Match Result', 'Paris Saint-Germain to win'), tip('sk', 'Correct Score', '3-1')])],
+      ['lyon|psg', entry('Lyon', 'PSG', [tip('sk', 'Correct Score', '1-3')])],
+    ])
+    const ms = buildSportMatches(football, [], extras, '2026-12-04', AT)
+    expect(ms).toHaveLength(1)
+    // The reversed entry's 1-3 becomes 3-1, the same tip, and is stored once (ING-07).
+    expect(ms[0].tips.map((t) => [t.source, t.pick])).toEqual([['sm', 'PSG to win'], ['sk', 'Paris Saint-Germain to win'], ['sk', '3-1']])
+  })
+
+  it('ING-07/08/10 tips are stored once, with canonical markets, their page and retrieval time', () => {
+    const extras = new Map([['arsenal|chelsea', entry('Arsenal', 'Chelsea', [
+      { source: 'sk', market: 'BTTS', pick: 'Yes', odds: null, oddsKind: null },
+      { source: 'sk', market: 'Both teams to score', pick: 'yes', odds: null, oddsKind: null },
+      { source: 'sk', market: 'Over/Under', pick: 'Over 2.5', odds: null, oddsKind: null, sourceUrl: 'https://src.test/own', retrievedAt: 'earlier' },
+    ])]])
+    const [m] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04', AT)
+    expect(m.tips.map((t) => [t.market, t.pick, t.sourceUrl, t.retrievedAt])).toEqual([
+      ['Both Teams To Score', 'Yes', 'https://src.test/Arsenal-Chelsea', AT],
+      ['Total Goals', 'Over 2.5', 'https://src.test/own', 'earlier'],
+    ])
+    expect(withProvenance({ source: 'fw', market: 'x', pick: 'y' }, null, AT)).toMatchObject({ sourceUrl: SOURCES.fw.url, retrievedAt: AT })
+    expect(withProvenance({ source: 'nobody', market: 'x', pick: 'y' }, null, AT).sourceUrl).toBeNull()
+  })
+
+  it('ING-08 every stored prediction from a run carries its source, page and retrieval time', async () => {
+    quiet()
+    stubNetwork([
+      [/sportsmole\.co\.uk\/football\/premier-league/, sportsMoleArticle('Arsenal', 2, 0, 'Chelsea')],
+      ['https://www.sportsmole.co.uk/football/preview/', sportsMoleIndex([['arsenal', 'chelsea']])],
+      ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea']])],
+    ])
+    const { run } = await import('../../scripts/fetch-predictions.mjs')
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save: vi.fn(), load: async () => null, aiKey: '', env: {}, db: memDb() })
+    const tips = p.sports.flatMap((sp) => sp.matches.flatMap((m) => m.tips))
+    expect(tips.length).toBeGreaterThan(0)
+    for (const t of tips) {
+      expect(t.source).toBeTruthy()
+      expect(t.sourceUrl).toMatch(/^https:\/\/www\.sportsmole\.co\.uk\/football\/premier-league\/preview\/arsenal-vs-chelsea/)
+      expect(Date.parse(t.retrievedAt)).toBeGreaterThan(0)
+    }
+  })
+
+  it('ING-08 history across refreshes: first seen kept, replaced and withdrawn tips recorded, unreached sources kept', () => {
+    const prev = [
+      { ...tip('sm', 'Match Result', 'Arsenal to win'), retrievedAt: 'T1' },
+      { ...tip('sm', 'Correct Score', '2-0'), retrievedAt: 'T1' },
+      { ...tip('sm', 'Total Goals', 'Over 2.5'), retrievedAt: 'T1' },
+      { ...tip('sk', 'Match Result', 'Draw'), retrievedAt: 'T1' },
+      { ...tip('model', 'Match Result', 'Arsenal to win', { modelVersion: undefined }) }, // retired placeholder
+    ]
+    const next = [
+      { ...tip('sm', 'Match Result', 'Arsenal to win'), retrievedAt: 'T2' },
+      { ...tip('sm', 'Correct Score', '1-0'), retrievedAt: 'T2' },
+    ]
+    const { tips, history } = mergeTipHistory(prev, next, 'T2')
+    expect(tips.map((t) => [t.source, t.pick, t.firstSeenAt, t.retrievedAt])).toEqual([
+      ['sm', 'Arsenal to win', 'T1', 'T2'], ['sm', '1-0', undefined, 'T2'], ['sk', 'Draw', undefined, 'T1'],
+    ])
+    expect(history.map((t) => [t.pick, t.replacedAt, t.withdrawnAt])).toEqual([['2-0', 'T2', undefined], ['Over 2.5', undefined, 'T2']])
+    expect(mergeTipHistory(undefined, undefined, 'T')).toEqual({ tips: [], history: [] })
+  })
+
+  it('carryForward keeps tip history across runs and freezes a settled match\'s graded tips', () => {
+    const m0 = (tips, extra = {}) => match({ id: 'ars-che', tips, ...extra })
+    const prev = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [
+      m0([tip('sm', 'Correct Score', '2-0', { retrievedAt: 'T1' })], { tipHistory: [{ ...tip('sm', 'Correct Score', '3-0'), replacedAt: 'T0' }] }),
+      match({ id: 'done', tips: [tip('sm', 'Match Result', 'Arsenal to win')], result: { status: 'won', score: '1-0', tipResults: ['won'] } }),
+    ] }])
+    const next = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [
+      m0([tip('sm', 'Correct Score', '1-0', { retrievedAt: 'T2' })]),
+      match({ id: 'done', tips: [tip('sm', 'Match Result', 'Chelsea to win'), tip('sk', 'Match Result', 'Draw')] }),
+    ] }])
+    next.generatedAt = 'T2'
+    carryForward(prev, next)
+    const [live, done] = next.sports[0].matches
+    expect(live.tips.map((t) => t.pick)).toEqual(['1-0'])
+    expect(live.tipHistory.map((t) => [t.pick, t.replacedAt])).toEqual([['3-0', 'T0'], ['2-0', 'T2']])
+    expect(done.tips.map((t) => t.pick)).toEqual(['Arsenal to win']) // aligned with tipResults
+    expect(done.result.tipResults).toEqual(['won'])
+  })
+
+  it('ING-10 bettingexpert fixtures take the UTC kick-off and competition from schema.org data when present', () => {
+    const ld = (url, start, org) => `<script id="sportEventSchema-1" type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'SportsEvent', startDate: start, url, organizer: { '@type': 'Organization', name: org } })}</script>`
+    const html = bettingexpertHtml('football', [['mainz-05-vs-rb-leipzig', '16:30', 'Mainz 05', 'RB Leipzig'], ['a-vs-b', '17:00', 'A', 'B']])
+      + ld('https://www.bettingexpert.com/football/mainz-05-vs-rb-leipzig', '2026-12-05T15:30:00.000Z', 'Bundesliga &amp; Co')
+      + '<script type="application/ld+json">{not json</script>'
+      + '<script type="application/ld+json">{"@type":"Organization","url":"https://x"}</script>'
+      + ld('not a url', '2026-12-05T15:30:00.000Z', 'X')
+    const [mainz, other] = parseFixtures(html, 'football')
+    expect(mainz).toMatchObject({ kickoff: '16:30', kickoffUtc: '2026-12-05T15:30:00.000Z', league: 'Bundesliga & Co' })
+    expect(other.kickoffUtc).toBeUndefined()
+    expect(other.league).toBeUndefined()
+    expect(parseEventSchemas('').size).toBe(0)
+    const noDate = parseEventSchemas(ld('https://www.bettingexpert.com/football/x-vs-y', 'soon', 'L'))
+    expect(noDate.get('/football/x-vs-y')).toEqual({ kickoffUtc: null, league: 'L', home: null, away: null })
+    const [m] = buildSportMatches(football, [mainz], null, '2026-12-05', AT)
+    expect(m).toMatchObject({ league: 'Bundesliga & Co', kickoffUtc: '2026-12-05T15:30:00.000Z' })
+  })
+
+  it('featured matches, in other card markup, come from their schema.org block and lead the list', () => {
+    const ev = (slug, home, away, start = '2026-12-05T18:30:00.000Z') => `<script type="application/ld+json">${JSON.stringify({ '@type': 'SportsEvent', url: `https://www.bettingexpert.com/football/${slug}`, startDate: start, organizer: { name: 'Bundesliga' }, homeTeam: { name: home }, awayTeam: { name: away } })}</script>`
+    const html = ev('mainz-05-vs-rb-leipzig', 'RB Leipzig', 'Mainz 05') // the slug's order is not the home side
+      + ev('eintracht-frankfurt-vs-werder-bremen', 'Eintracht Frankfurt', 'Werder Bremen', 'not a date')
+      + ev('a-vs-b', 'A', 'B') // also a normal card below: listed once
+      + ev('news-article', 'X', 'Y') // not a match path
+      + ev('c-vs-d', 'C', undefined) // no away team: skipped
+      + bettingexpertHtml('football', [['a-vs-b', '17:00', 'A', 'B']])
+    const fx = parseFixtures(html, 'football')
+    expect(fx.map((f) => [f.slug, f.home, f.away, f.kickoff, f.kickoffUtc ?? null])).toEqual([
+      ['mainz-05-vs-rb-leipzig', 'RB Leipzig', 'Mainz 05', '18:30', '2026-12-05T18:30:00.000Z'],
+      ['eintracht-frankfurt-vs-werder-bremen', 'Eintracht Frankfurt', 'Werder Bremen', 'TBD', null],
+      ['a-vs-b', 'A', 'B', '17:00', '2026-12-05T18:30:00.000Z'],
+    ])
+    expect(parseFixtures(html, 'football', 2)).toHaveLength(2)
+    // A SportsMole verdict naming the teams more briefly now lands on the featured fixture.
+    const extras = new Map([['frankfurt|werderbremen', { home: 'Frankfurt', away: 'Werder Bremen', link: 'https://sm.test/a', tips: [tip('sm', 'Match Result', 'Frankfurt to win')] }]])
+    const ms = buildSportMatches(football, fx, extras, '2026-12-05', AT)
+    expect(ms).toHaveLength(3)
+    expect(ms[1]).toMatchObject({ id: 'eintracht-frankfurt-vs-werder-bremen', hasExpert: true })
+    expect(ms[1].tips[0]).toMatchObject({ source: 'sm', sourceUrl: 'https://sm.test/a' })
   })
 })

@@ -184,6 +184,7 @@ export function eventToEntry(event, { now = new Date() } = {}) {
     ...(totals ? { totals } : {}),
     ...(goals ? { goals } : {}),
     kickoff: event.commence_time ? hhmm(event.commence_time) : 'TBD',
+    ...(event.commence_time ? { kickoffUtc: new Date(event.commence_time).toISOString() } : {}),
     tips,
     probs,
     probsSource: 'market',

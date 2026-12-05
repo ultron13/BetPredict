@@ -1,0 +1,71 @@
+// B10 slice 2: fixture identity across sources (TEST.md ING-06, ING-07, ING-10).
+import { describe, it, expect } from 'vitest'
+import { teamKey, sameTeam, kickoffsAgree, sameFixture, canonicalMarket, tipKey, dedupeTips } from '../../shared/identity.mjs'
+
+describe('team identity', () => {
+  it('normalises accents, case, punctuation, filler words and known short forms', () => {
+    expect(teamKey('Atlético Madrid')).toBe('atletico madrid')
+    expect(teamKey('AFC Bournemouth')).toBe('bournemouth')
+    expect(teamKey('Brighton & Hove Albion')).toBe('brighton and hove albion')
+    expect(teamKey('Man Utd')).toBe('manchester united')
+    expect(teamKey("Nott'm Forest")).toBe('nottingham forest')
+    expect(teamKey('PSG')).toBe('paris saint germain')
+    expect(teamKey('Paris Saint-Germain')).toBe('paris saint germain')
+  })
+  it('matches variants of the same team', () => {
+    for (const [a, b] of [
+      ['Manchester United', 'Man Utd'], ['Brighton', 'Brighton & Hove Albion'], ['Wolves', 'Wolverhampton Wanderers'],
+      ['Tottenham Hotspur', 'Spurs'], ['Bayern München', 'Bayern Munich'], ['Leeds United', 'Leeds'], ['FC Barcelona', 'Barcelona'],
+    ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
+  })
+  it('keeps different teams apart: generic words, other clubs of a city, reserve and women sides', () => {
+    for (const [a, b] of [
+      ['Manchester United', 'Manchester City'], ['Leeds United', 'United'], ['Real Madrid', 'Atletico Madrid'],
+      ['Arsenal', 'Arsenal U21'], ['Chelsea', 'Chelsea Women'], ['Inter', 'Inter Miami'], ['Sheffield United', 'Sheffield Wednesday'],
+      ['', 'Arsenal'], ['FC', 'FC'],
+    ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
+  })
+})
+
+describe('ING-06 the same fixture from two sources', () => {
+  it('matches team variants with kick-offs within ±15 minutes, in either orientation', () => {
+    const at = (hm) => `2026-12-05T${hm}:00.000Z`
+    const be = { home: 'Manchester United', away: 'Wolverhampton Wanderers', kickoff: '15:00', kickoffUtc: at('15:00') }
+    expect(sameFixture(be, { home: 'Man Utd', away: 'Wolves', kickoffUtc: at('15:10') })).toBe('same')
+    expect(sameFixture(be, { home: 'Wolves', away: 'Man Utd', kickoffUtc: at('14:45') })).toBe('reversed')
+    expect(sameFixture(be, { home: 'Man Utd', away: 'Wolves' })).toBe('same') // the source gave no time
+    expect(sameFixture(be, { home: 'Man Utd', away: 'Wolves', kickoffUtc: at('15:16') })).toBeNull()
+    expect(sameFixture(be, { home: 'Man City', away: 'Wolves', kickoffUtc: at('15:00') })).toBeNull()
+    // Bare local times in unstated zones are never compared: 15:00 and 17:00 may be the same moment.
+    expect(sameFixture({ ...be, kickoffUtc: undefined }, { home: 'Man Utd', away: 'Wolves', kickoff: '17:00' })).toBe('same')
+    expect(sameFixture({ home: 'A Team', away: 'B Team', kickoffUtc: '2026-12-04T23:55:00.000Z' }, { home: 'A Team', away: 'B Team', kickoffUtc: '2026-12-05T00:05:00.000Z' })).toBe('same')
+  })
+  it('compares kick-off minutes across midnight; unknown times do not decide', () => {
+    expect(kickoffsAgree('23:50', '00:04')).toBe(true)
+    expect(kickoffsAgree('23:40', '00:04')).toBe(false)
+    expect(kickoffsAgree('TBD', '15:00')).toBe(true)
+    expect(kickoffsAgree(null, undefined)).toBe(true)
+    expect(kickoffsAgree('15:00', '15:30', 30)).toBe(true)
+  })
+})
+
+describe('ING-07 and ING-10: tips and markets', () => {
+  it('maps provider market names to the app vocabulary and keeps unknown ones tidied', () => {
+    for (const [raw, out] of [
+      ['1X2', 'Match Result'], ['Full Time Result', 'Match Result'], ['BTTS', 'Both Teams To Score'], ['Both teams to score', 'Both Teams To Score'],
+      ['Over/Under', 'Total Goals'], ['Goals', 'Total Goals'], ['Exact score', 'Correct Score'], ['DNB', 'Draw No Bet'], ['Money Line', 'Moneyline'],
+      ['Total Points', 'Total Points'], ['  Player   to score ', 'Player to score'], [null, ''],
+    ]) expect(canonicalMarket(raw)).toBe(out)
+  })
+  it('stores a tip once per provider, market and pick, ignoring case and spacing', () => {
+    const tips = [
+      { source: 'sk', market: 'Total Goals', pick: 'Over 2.5' },
+      { source: 'sk', market: 'Goals', pick: 'over  2.5' },
+      { source: 'sm', market: 'Total Goals', pick: 'Over 2.5' }, // another provider: kept
+      { source: 'sk', market: 'Total Goals', pick: 'Under 2.5' },
+    ]
+    expect(dedupeTips(tips)).toEqual([tips[0], tips[2], tips[3]])
+    expect(tipKey(tips[1])).toBe('sk|total goals|over 2.5')
+    expect(dedupeTips()).toEqual([])
+  })
+})

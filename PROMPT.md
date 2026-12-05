@@ -220,7 +220,7 @@ features on top of it.
   `AI-E2E-01..10`
 
 ### P2: Data platform and admin
-- [ ] **B10 Source registry and job tracking.** Each provider is declared in one registry (id,
+- [x] **B10 Source registry and job tracking.** Each provider is declared in one registry (id,
   name, kind scrape/api/static, sports, URL, robots/terms note, enabled flag stored in Redis,
   required env var). Each fetch run writes a `job:<id>` record (start, end, per-source status,
   item counts, error, retry count). Deduplicate fixtures across sources by normalised teams

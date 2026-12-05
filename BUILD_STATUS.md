@@ -1,14 +1,14 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 24) · commit see `git log -1` · tests 697/697 · coverage 98.44 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 25) · commit see `git log -1` · tests 713/713 · coverage 98.44 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B10 slice 2**: dedup of the same fixture across sources (team-name variants, kickoff
-  ±15 min; ING-06/07), `sourceUrl` + `retrievedAt` on every prediction with history across
-  refreshes (ING-08), normalisation to the canonical vocabulary (ING-10).
+- Next: **B11 Admin console** (`/admin`, admin only): sources (toggle), jobs and failures, manual
+  refresh, data quality, users, AI settings and tool usage; the B10 job records and switches
+  are its data. ADM-*.
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
   sends a browser user agent. Keep, switch to an honest identifier (may be blocked), or disable
   Sportskeeda? Nothing changed until decided.
@@ -199,6 +199,19 @@ task per iteration, tests first.
   408/429 and counts retries per host. Found: my first draft added a second job store under the
   same `job:<id>` keys as the db layer's; removed before commit in favour of the db model.
   Sources page labels Disabled / Not configured / degraded.
+- [x] B10 slice 2 ✅ (iteration 25): `shared/identity.mjs` (team keys, sameTeam with
+  distinctive-word rule and squad qualifiers, sameFixture in either orientation with ±15 min only
+  when both kick-offs are UTC, canonicalMarket, tipKey, dedupeTips). Slate assembly merges every
+  entry for a fixture and unlisted duplicates; tips get canonical markets, `sourceUrl`,
+  `retrievedAt`; `carryForward` keeps `firstSeenAt`, `tipHistory` (replaced / withdrawn), tips of
+  unreached providers, and freezes settled matches' tips (they were replaced by the refetch
+  before, which could misalign `tipResults`). Odds API keeps `kickoffUtc`. **Found in the live
+  run:** none of the 42 expert-covered matches sat on a bettingexpert fixture, because
+  bettingexpert's featured games use other markup the parser skipped; now read from their
+  schema.org block. Live: Frankfurt v Werder Bremen and RB Leipzig v Mainz now merge with their
+  SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
+  of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
+  times are UTC (2 of 2 cards checked) is recorded, not acted on.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -236,6 +249,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 713/713, cov 98.44 %, build ok; live fetch (in-memory db, no save) ok;
+  IDs ticked: ING-06, ING-07, ING-08, ING-10
 - 2026-12-05 verify ✅ 697/697, cov 98.44 %, build ok; IDs ticked: ING-01..05, ING-09
 - 2026-12-05 verify ✅ 686/686, cov 98.49 %, build ok; IDs ticked: AI-E2E-01..10
 - 2026-12-05 verify ✅ 669/669, cov 98.49 %, build ok; live model: fixture card → predictions row

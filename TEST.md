@@ -167,11 +167,11 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] ING-03 ★ | A job record is written per run with per-source status, counts, duration and error | same |
 | [x] ING-04 ★ | Retries: a 5xx is retried with backoff up to N times; a 4xx is not retried; the final failure is recorded | `tests/scripts/providers.test.mjs` |
 | [x] ING-05 ★ | Parser drift: HTML with the expected structure removed gives 0 items, status `degraded` and no crash; other sources still ingest | same |
-| [ ] ING-06 ★ | Dedup: the same fixture from two sources (team-name variants, kickoff ±15 min) gives one match with both providers' tips | `tests/shared/predictions.test.mjs` |
-| [ ] ING-07 | Duplicate tips (same provider, market and pick) are stored once | same |
-| [ ] ING-08 | Every stored prediction carries `source`, `sourceUrl` and `retrievedAt`; history is kept across refreshes | `tests/scripts/pipeline.test.mjs` |
+| [x] ING-06 ★ | Dedup: the same fixture from two sources (team-name variants, kickoff ±15 min) gives one match with both providers' tips | `tests/shared/identity.test.mjs`, `tests/scripts/pipeline.test.mjs` |
+| [x] ING-07 | Duplicate tips (same provider, market and pick) are stored once | same |
+| [x] ING-08 | Every stored prediction carries `source`, `sourceUrl` and `retrievedAt`; history is kept across refreshes | `tests/scripts/pipeline.test.mjs` |
 | [x] ING-09 | A source needing a missing env var reports `Not configured` and is skipped without error | same |
-| [ ] ING-10 | Normalisation: sport, league, team names, kickoff in ISO UTC and market names are mapped to the canonical vocabulary | `tests/scripts/providers.test.mjs` |
+| [x] ING-10 | Normalisation: sport, league, team names, kickoff in ISO UTC and market names are mapped to the canonical vocabulary | `tests/scripts/providers.test.mjs` |
 | [ ] ADM-01 ★ | `/admin` and `/api/admin/*` return 403 for a user and 401 for anonymous | `tests/server/admin.test.mjs` |
 | [ ] ADM-02 ★ | Toggling a source persists and takes effect on the next run | same |
 | [ ] ADM-03 | Job list and failure detail match the job records | same |

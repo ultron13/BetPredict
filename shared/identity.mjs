@@ -1,0 +1,123 @@
+// Fixture identity across sources (backlog B10, ING-06/07/10): the same match listed by
+// two providers under different team spellings, or kick-off times a few minutes apart,
+// is one match; the same tip from one provider is stored once; market names map to one
+// vocabulary. Conservative by design: when in doubt two entries stay separate (a missed
+// merge shows a duplicate row; a wrong merge would attach one match's tips to another).
+
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+// Words that carry no identity on their own: dropped from keys, and never enough to
+// match a team by themselves ("United" must not match every United).
+const DROP = new Set(['fc', 'afc', 'cf', 'sc', 'fk', 'sk', 'ac', 'the', 'club', 'football', 'calcio', 'cd', 'ud', 'sv', 'vfb', 'vfl', 'bk', 'if'])
+const GENERIC = new Set(['united', 'city', 'town', 'rovers', 'athletic', 'county', 'wanderers', 'albion', 'real', 'sporting', 'olympic', 'olympique', 'dynamo', 'dinamo', 'inter', 'saint', 'st', 'borough', 'hotspur', 'rangers', 'celtic', 'women', 'u21', 'u23', 'u19', 'u20', 'u18', 'ii', 'b', 'reserves'])
+// Squad qualifiers: a reserve, youth or women's side is a different team.
+const SQUAD = /\b(u\d{2}|ii|b|reserves?|women|w)\b/
+
+// Common short forms, by their key. Only unambiguous ones.
+export const TEAM_ALIASES = {
+  'man utd': 'manchester united', 'man united': 'manchester united', 'manchester utd': 'manchester united',
+  'man city': 'manchester city',
+  spurs: 'tottenham hotspur', tottenham: 'tottenham hotspur',
+  wolves: 'wolverhampton wanderers', wolverhampton: 'wolverhampton wanderers',
+  'nottm forest': 'nottingham forest', "nott'm forest": 'nottingham forest',
+  'sheff utd': 'sheffield united', 'sheffield utd': 'sheffield united', 'sheff wed': 'sheffield wednesday',
+  psg: 'paris saint germain', 'paris sg': 'paris saint germain', 'paris st germain': 'paris saint germain',
+  'inter milan': 'internazionale', 'inter': 'internazionale',
+  'atletico': 'atletico madrid', 'atl madrid': 'atletico madrid',
+  'bayern': 'bayern munich', 'bayern munchen': 'bayern munich',
+  'gladbach': 'borussia monchengladbach', "m'gladbach": 'borussia monchengladbach',
+  'leverkusen': 'bayer leverkusen', 'dortmund': 'borussia dortmund',
+}
+
+/** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
+export function teamKey(name) {
+  const words = fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean)
+  const joined = words.join(' ')
+  if (TEAM_ALIASES[joined]) return TEAM_ALIASES[joined]
+  const kept = words.map((w) => w.replace(/'/g, '')).filter((w) => w && !DROP.has(w))
+  const key = kept.join(' ')
+  return TEAM_ALIASES[key] ?? key
+}
+
+/**
+ * Whether two names are the same team: equal keys, or every word of the shorter name
+ * appears in the longer and at least one of those words is distinctive (not generic, 4+
+ * letters). A squad qualifier (U21, II, Women) must agree.
+ */
+export function sameTeam(a, b) {
+  const ka = teamKey(a)
+  const kb = teamKey(b)
+  if (!ka || !kb) return false
+  if (ka === kb) return true
+  if (SQUAD.test(ka) !== SQUAD.test(kb) || (ka.match(SQUAD)?.[0] ?? '') !== (kb.match(SQUAD)?.[0] ?? '')) return false
+  const [short, long] = ka.length <= kb.length ? [ka, kb] : [kb, ka]
+  const sw = short.split(' ')
+  const lw = new Set(long.split(' '))
+  return sw.every((w) => lw.has(w)) && sw.some((w) => w.length >= 4 && !GENERIC.has(w))
+}
+
+/** Minutes past midnight UTC for an ISO time, or past midnight for "HH:MM"; null if unknown. */
+function minutesOf(k) {
+  if (!k) return null
+  const iso = /^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/.exec(k)
+  if (iso) return +iso[1] * 60 + +iso[2]
+  const hm = /^(\d{1,2}):(\d{2})$/.exec(k)
+  return hm ? +hm[1] * 60 + +hm[2] : null
+}
+
+/** Kick-offs within `tolerance` minutes (across midnight); unknown on either side does not rule a match out. */
+export function kickoffsAgree(a, b, tolerance = 15) {
+  const x = minutesOf(a)
+  const y = minutesOf(b)
+  if (x == null || y == null) return true
+  const d = Math.abs(x - y)
+  return Math.min(d, 1440 - d) <= tolerance
+}
+
+/**
+ * 'same' when both teams match in order, 'reversed' when they match the other way round,
+ * null otherwise. Entries are { home, away, kickoffUtc? }. Kick-offs must agree only when
+ * both are known in UTC: a bare "15:00" is in a zone the source does not state (and the
+ * Odds API's is the server's), so two of those cannot be compared.
+ */
+export function sameFixture(a, b, tolerance = 15) {
+  if (!kickoffsAgree(a.kickoffUtc, b.kickoffUtc, tolerance)) return null
+  if (sameTeam(a.home, b.home) && sameTeam(a.away, b.away)) return 'same'
+  if (sameTeam(a.home, b.away) && sameTeam(a.away, b.home)) return 'reversed'
+  return null
+}
+
+// Market names as providers write them → the vocabulary the app uses.
+const MARKETS = [
+  [/^(match result|result|1x2|full[- ]time result|ft result|match winner|winner|to win)$/, 'Match Result'],
+  [/^(both teams to score|btts|both teams score|gg\/ng)$/, 'Both Teams To Score'],
+  [/^(total goals|goals|over\/under|goals over\/under|over\/under goals|total goals over\/under)$/, 'Total Goals'],
+  [/^(correct score|exact score|scoreline)$/, 'Correct Score'],
+  [/^(double chance)$/, 'Double Chance'],
+  [/^(draw no bet|dnb)$/, 'Draw No Bet'],
+  [/^(moneyline|money line|ml)$/, 'Moneyline'],
+  [/^(total points|points total|over\/under points)$/, 'Total Points'],
+  [/^(total runs|runs)$/, 'Total Runs'],
+  [/^(first goal|first goalscorer team|team to score first)$/, 'First Goal'],
+]
+/** A provider's market name in the app's vocabulary; unknown names are kept, tidied. */
+export function canonicalMarket(name) {
+  const t = String(name ?? '').replace(/\s+/g, ' ').trim()
+  const k = t.toLowerCase()
+  for (const [re, out] of MARKETS) if (re.test(k)) return out
+  return t
+}
+
+/** The identity of a tip: one provider, one market, one pick (case and spacing ignored). */
+export const tipKey = (t) => `${t.source}|${canonicalMarket(t.market).toLowerCase()}|${String(t.pick ?? '').replace(/\s+/g, ' ').trim().toLowerCase()}`
+
+/** Tips with duplicates (same tipKey) removed, keeping the first. */
+export function dedupeTips(tips = []) {
+  const seen = new Set()
+  return tips.filter((t) => {
+    const k = tipKey(t)
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}

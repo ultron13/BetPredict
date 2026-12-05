@@ -3,6 +3,8 @@
 import { normName as norm } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
+import { sameFixture, canonicalMarket, dedupeTips, tipKey } from '../../shared/identity.mjs'
+import { isRetiredModelTip } from '../../shared/predictions.mjs'
 
 export const SCHEMA_VERSION = 2
 
@@ -21,7 +23,8 @@ export const SOURCES = {
 // These were published for that day's fixtures only. They are applied on that date
 // alone, so a future meeting of the same teams never inherits stale tips.
 export const CURATED_DATE = '2026-06-09'
-const q = (t) => ({ oddsKind: 'quoted', confidence: null, ...t })
+// Gathered by hand on that date from each provider's site (no per-tip page was recorded).
+const q = (t) => ({ oddsKind: 'quoted', confidence: null, retrievedAt: CURATED_DATE, ...t })
 export const EXPERT_FOOTBALL = {
   [`${norm('Armenia')}|${norm('Moldova')}`]: [
     q({ source: 'fw', market: 'Both Teams To Score', pick: 'Yes', odds: 2.07, note: 'Meetings between these teams have often produced goals at both ends.' }),
@@ -43,6 +46,20 @@ export const EXPERT_FOOTBALL = {
   [`${norm('Peru')}|${norm('Spain')}`]: [
     q({ source: 'fw', market: 'Match Result', pick: 'Spain to win', odds: 1.55, note: 'Spain have won the first half in six of their last nine internationals.' }),
   ],
+}
+
+/**
+ * A tip as stored (ING-08, ING-10): its market in the app's vocabulary, the page it came
+ * from (`sourceUrl`: the article, or the provider's site when no page is known) and when it
+ * was retrieved. Values a tip already carries are kept.
+ */
+export function withProvenance(tip, pageUrl, retrievedAt) {
+  return {
+    ...tip,
+    market: canonicalMarket(tip.market),
+    sourceUrl: tip.sourceUrl ?? pageUrl ?? SOURCES[tip.source]?.url ?? null,
+    retrievedAt: tip.retrievedAt ?? retrievedAt,
+  }
 }
 
 /** Flip "a-b" correct-score picks when a source listed the teams the other way round. */
@@ -91,13 +108,24 @@ export function addOddsEntry(target, entry) {
 /** Build one sport's matches from its fixtures and scraped extras. */
 export function buildSportMatches(sport, fixtures, sportExtras, dateISO, createdAt = new Date().toISOString()) {
   const matchedKeys = new Set()
-  const liveExtra = (home, away) => {
+  // Every scraped or priced entry for this fixture (ING-06): team-name variants and either
+  // orientation, kick-offs within 15 minutes when both are known in UTC. Their tips are
+  // combined; the first entry with market probabilities supplies them (and its goal model).
+  const stamp = (tips, ex) => tips.map((t) => withProvenance(t, ex.link, createdAt))
+  const liveExtra = (fix) => {
     if (!sportExtras) return null
-    const a = `${norm(home)}|${norm(away)}`
-    const b = `${norm(away)}|${norm(home)}`
-    if (sportExtras.has(a)) { matchedKeys.add(a); return { ex: sportExtras.get(a), reversed: false } }
-    if (sportExtras.has(b)) { matchedKeys.add(b); return { ex: sportExtras.get(b), reversed: true } }
-    return null
+    const hits = []
+    for (const [key, ex] of sportExtras) {
+      if (matchedKeys.has(key)) continue
+      const rel = sameFixture(fix, ex)
+      if (!rel) continue
+      matchedKeys.add(key)
+      hits.push({ ex, reversed: rel === 'reversed' })
+    }
+    if (!hits.length) return null
+    const lead = hits.find((h) => h.ex.probs) ?? hits[0]
+    const tips = hits.flatMap((h) => stamp(h.reversed ? orientTips(h.ex.tips) : h.ex.tips, h.ex))
+    return { ex: { ...lead.ex, tips }, reversed: lead.reversed, kickoffUtc: hits.find((h) => h.ex.kickoffUtc)?.ex.kickoffUtc ?? null }
   }
   const marketProbs = (ex, reversed) => {
     if (!ex.probs) return null
@@ -121,16 +149,18 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
 
   const matches = fixtures.map((fix) => {
     const model = modelPredict(fix, sport, dateISO)
-    const hit = liveExtra(fix.home, fix.away)
-    const expertTips = hit ? (hit.reversed ? orientTips(hit.ex.tips) : hit.ex.tips) : []
+    const hit = liveExtra(fix)
+    const expertTips = hit ? hit.ex.tips : [] // already oriented to the fixture
     const mp = hit && marketProbs(hit.ex, hit.reversed)
+    const kickoffUtc = fix.kickoffUtc ?? hit?.kickoffUtc ?? null
     return {
       id: fix.slug,
       sport: sport.key,
-      league: null,
+      league: fix.league ?? null,
       home: fix.home,
       away: fix.away,
       kickoff: fix.kickoff,
+      ...(kickoffUtc ? { kickoffUtc } : {}),
       link: fix.link,
       probs: mp || model.probs || null,
       probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
@@ -138,15 +168,24 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       ...(mp ? goalFields(hit.ex, hit.reversed) : {}),
       forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? hit.ex.market : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
-      tips: [...expertTips, ...model.tips],
+      tips: dedupeTips([...expertTips, ...stamp(model.tips, {})]),
     }
   })
 
   // Matches a scraped source covered that bettingexpert didn't list are added as
   // their own fixtures so those sources' predictions always appear.
   if (sportExtras) {
+    const added = []
     for (const [key, ex] of sportExtras) {
       if (matchedKeys.has(key) || !ex.tips.length) continue
+      // Two sources covering the same unlisted match make one match, not two.
+      const same = added.find((a) => sameFixture(a.entry, ex))
+      if (same) {
+        const tips = stamp(sameFixture(same.entry, ex) === 'reversed' ? orientTips(ex.tips) : ex.tips, ex)
+        same.match.tips = dedupeTips([...same.match.tips, ...tips])
+        same.match.hasExpert ||= tips.some((t) => t.source !== 'oddsapi')
+        continue
+      }
       const kickoff = ex.kickoff || 'TBD'
       const fix = { slug: key.replace('|', '-vs-'), home: ex.home, away: ex.away, kickoff, link: ex.link }
       const model = modelPredict(fix, sport, dateISO)
@@ -159,8 +198,10 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
         ...goalFields(ex, false),
         forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: ex.probs, market: ex.market, modelProbs: model.probs }),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
-        tips: [...ex.tips, ...model.tips],
+        tips: dedupeTips([...stamp(ex.tips, ex), ...stamp(model.tips, {})]),
+        ...(ex.kickoffUtc ? { kickoffUtc: ex.kickoffUtc } : {}),
       })
+      added.push({ entry: ex, match: matches.at(-1) })
     }
   }
   return matches
@@ -215,6 +256,37 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
  *  - BetPredict accumulators already published for the date are kept, not rebuilt.
  * Mutates and returns `next`. `prev` may be null (first run of the day).
  */
+/**
+ * Prediction history across refreshes of one day (ING-08), for an unsettled match:
+ * - a tip seen again keeps when it was first seen (`firstSeenAt`);
+ * - a tip a provider replaced with another pick in the same market moves to `tipHistory`
+ *   (`replacedAt`), as does one it no longer gives for a match it still covers (`withdrawnAt`);
+ * - tips of a provider that returned nothing for the match this time are kept as they were
+ *   (the source was unreachable or the page dropped off its index: what it published stands).
+ * Retired placeholder model tips are not carried.
+ */
+export function mergeTipHistory(prevTips = [], nextTips = [], at = new Date().toISOString()) {
+  const market = (t) => `${t.source}|${canonicalMarket(t.market).toLowerCase()}`
+  const nextByKey = new Map(nextTips.map((t) => [tipKey(t), t]))
+  const nextMarkets = new Set(nextTips.map(market))
+  const nextSources = new Set(nextTips.map((t) => t.source))
+  const tips = nextTips.map((t) => t)
+  const history = []
+  for (const p of prevTips) {
+    if (isRetiredModelTip(p)) continue
+    const again = nextByKey.get(tipKey(p))
+    if (again) {
+      const i = tips.indexOf(again)
+      tips[i] = { ...again, firstSeenAt: p.firstSeenAt ?? p.retrievedAt ?? null }
+    } else if (!nextSources.has(p.source)) {
+      tips.push(p)
+    } else {
+      history.push({ ...p, ...(nextMarkets.has(market(p)) ? { replacedAt: at } : { withdrawnAt: at }) })
+    }
+  }
+  return { tips, history }
+}
+
 export function carryForward(prev, next) {
   if (!prev?.sports?.length) return next
   const nextSports = new Map(next.sports.map((s) => [s.key, s]))
@@ -231,7 +303,18 @@ export function carryForward(prev, next) {
       if (!nm) { ns.matches.push(pm); continue }
       const f = mergeForecasts(pm.forecasts, nm.forecasts)
       if (f && Object.keys(f).length) nm.forecasts = f
-      if (pm.result && !nm.result) nm.result = pm.result
+      if (pm.result) {
+        // Settled: the tips stay exactly as graded (result.tipResults is aligned with them).
+        nm.result = pm.result
+        nm.tips = pm.tips
+        if (pm.tipHistory) nm.tipHistory = pm.tipHistory
+      } else {
+        const { tips, history } = mergeTipHistory(pm.tips, nm.tips, next.generatedAt)
+        nm.tips = tips
+        const all = [...(pm.tipHistory ?? []), ...history]
+        if (all.length) nm.tipHistory = all
+        nm.hasExpert = tips.some((t) => !['oddsapi', 'model'].includes(t.source))
+      }
     }
     ns.count = ns.matches.length
   }
