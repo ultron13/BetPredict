@@ -216,7 +216,7 @@ features on top of it.
 - [x] **B9 Chat UI completeness.** Suggested prompts, fixture cards (clickable to the match row),
   accumulator card actions (Open builder, Copy, Save, Edit via chat), and error and retry
   states. → `UI-AI-*`
-- [ ] **B6a Golden conversation.** The scripted end-to-end flow in `TEST.md` §4 passes. →
+- [x] **B6a Golden conversation.** The scripted end-to-end flow in `TEST.md` §4 passes. →
   `AI-E2E-01..10`
 
 ### P2: Data platform and admin

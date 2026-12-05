@@ -1,13 +1,12 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 22) · commit see `git log -1` · tests 669/669 · coverage 98.49 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 23) · commit see `git log -1` · tests 686/686 · coverage 98.49 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B6a Golden conversation** (the scripted end-to-end flow in TEST.md §4: build → remove →
-  save → appears in the saved list).
+- Next: first P2 item in PROMPT.md §5 (data platform and admin).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -177,6 +176,16 @@ task per iteration, tests first.
   picks, so it presented e.g. "Stade Renard to win" as a BetPredict Model pick while the board
   showed "No prediction" (224 of 266 matches on the live slate). Retired tips are now left out,
   with "No BetPredict model forecast" when none remains; regression test; re-checked live.
+- [x] B6a Golden conversation ✅ (iteration 23): `tests/server/golden-conversation.test.mjs`
+  drives POST /api/assistant through the real assistant loop and tools with a scripted model
+  that only reads tool results: build 5 → remove 3rd → bogus id then Over 1.5 on a new match →
+  R500 stake → explain → save "Weekend punt" → impossible odds window, plus the stored
+  conversation; run signed in and signed out (save → sign_in_required, nothing stored).
+  Asserts follow the CALC rules (odds shown to 2 dp, return from the unrounded product). For
+  AI-E2E-09 the dashboard's Your bets panel now lists the latest 3 saved, unplaced
+  accumulators (name, legs, odds or "not every leg has a price") with Open → builder; tested
+  through the real path (db layer → server view → client fetch → panel). Checked in the
+  browser.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -214,6 +223,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 686/686, cov 98.49 %, build ok; IDs ticked: AI-E2E-01..10
 - 2026-12-05 verify ✅ 669/669, cov 98.49 %, build ok; live model: fixture card → predictions row
   opened and in view; retired-pick fix confirmed; IDs ticked: UI-AI-01..05
 - 2026-12-05 verify ✅ 662/662, cov 98.49 %, build ok; IDs ticked: AI-STREAM-01..03

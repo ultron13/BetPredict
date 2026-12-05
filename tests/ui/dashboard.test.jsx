@@ -158,3 +158,56 @@ describe('ConsensusPanel', () => {
     expect(screen.getByText('No multi-source agreement today')).toBeInTheDocument()
   })
 })
+
+describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
+  // The account list comes through the real path: stored by the database layer, shaped by
+  // the server's view, fetched by the accumulators client, then shown by the panel.
+  it('lists the latest saved (not placed) accumulators and opens one in the builder', async () => {
+    const { createDb, memoryKv } = await import('../../scripts/lib/db.mjs')
+    const { view } = await import('../../server/accumulators.mjs')
+    const { findSelection, slipSummary } = await import('../../shared/slip.mjs')
+    const s = accaSlate()
+    const legs = ['m0', 'm1', 'm2'].map((m) => findSelection(s, `${D}|football|${m}|Total Goals|Over 2.5`))
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    const { id: uid } = await db.createUser({ email: 'a@example.com', passwordHash: 'x' })
+    const saved = await db.saveAccumulator(uid, { legs, stake: 500, currency: 'R', name: 'Weekend punt' })
+    await db.saveAccumulator(uid, { legs: legs.slice(0, 1), stake: null, currency: 'R', name: 'Placed single', placedAt: '2026-12-04T09:00:00.000Z' })
+    const body = (await db.listAccumulators(uid, 200)).map((a) => view(a, new Map([[D, s]])))
+    vi.stubGlobal('fetch', vi.fn(async (url) => json(url === '/api/accumulators' ? body : [])))
+
+    let live
+    function Signed({ children }) {
+      const value = useSlipState({ user: { id: uid, email: 'a@example.com' } })
+      useLayoutEffect(() => { live = value })
+      return <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
+    }
+    const go = vi.fn()
+    render(<SlateContext.Provider value={{ sources: s.sources, trackRecord: {} }}><Signed><YourBetsPanel slate={s} go={go} /></Signed></SlateContext.Provider>)
+    const list = await screen.findByRole('list', { name: 'Latest saved accumulators' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(1) // the placed one is a tracked bet, not listed here
+    expect(items[0]).toHaveTextContent('Weekend punt')
+    expect(items[0]).toHaveTextContent(`3 selections · odds ${slipSummary({ legs }).combinedOdds.toFixed(2)}`)
+    await userEvent.click(within(list).getByRole('button', { name: 'Open Weekend punt in the builder' }))
+    expect(go).toHaveBeenCalledWith('/builder')
+    expect(live.slip).toMatchObject({ id: saved.id, name: 'Weekend punt', stake: 500 })
+    expect(live.slip.legs.map((l) => l.key)).toEqual(legs.map((l) => l.key))
+  })
+
+  it('shows at most three, and nothing when only placed bets are saved', async () => {
+    const { DASH_SAVED } = await import('../../src/components/dashboard.jsx')
+    const s = accaSlate()
+    const priced = (await import('../../shared/slip.mjs')).findSelection(s, `${D}|football|m0|Total Goals|Over 2.5`)
+    const leg = { ...priced, odds: null, oddsKind: null } // no price: the line says so
+    const entry = (i, placedAt = null) => ({ id: `s${i}`, name: `Acca ${i}`, legs: [leg], stake: null, currency: '', savedAt: '2026-12-04T10:00:00.000Z', placedAt })
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([1, 2, 3, 4, 5].map((i) => entry(i))))
+    const { unmount } = render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
+    expect(within(screen.getByRole('list', { name: 'Latest saved accumulators' })).getAllByRole('listitem')).toHaveLength(DASH_SAVED)
+    expect(screen.getByText('(5)')).toBeInTheDocument()
+    expect(screen.getAllByText(/not every leg has a price/)).toHaveLength(DASH_SAVED)
+    unmount()
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([entry(1, '2026-12-04T09:00:00.000Z')]))
+    render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
+    expect(screen.queryByRole('list', { name: 'Latest saved accumulators' })).toBeNull()
+  })
+})

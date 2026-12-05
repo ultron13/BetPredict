@@ -9,7 +9,7 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { useTrackedBets } from '../pages/Tracker.jsx'
 import { accaToSlipLegs } from '../pages/Accumulators.jsx'
 import { money } from '../pages/Builder.jsx'
-import { trackerSummary } from '../../shared/slip.mjs'
+import { trackerSummary, slipSummary } from '../../shared/slip.mjs'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
@@ -86,7 +86,32 @@ export function YourBetsPanel({ slate, go }) {
       actions={<button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>Open tracker <ArrowUpRight {...ICON} size={14} /></button>}
     >
       <YourBetsBody slate={slate} go={go} />
+      <SavedAccumulators slip={slip} go={go} />
     </Panel>
+  )
+}
+
+export const DASH_SAVED = 3
+
+/** The latest saved accumulators that are not tracked as placed (in the account when signed in). */
+function SavedAccumulators({ slip, go }) {
+  const open = (slip.saved || []).filter((s) => !s.placedAt)
+  if (!open.length) return null
+  return (
+    <div className="dash-saved">
+      <h3 className="dash-sub">Saved accumulators <span className="muted num">({open.length})</span></h3>
+      <ul aria-label="Latest saved accumulators">
+        {open.slice(0, DASH_SAVED).map((s) => {
+          const sum = slipSummary(s)
+          return (
+            <li key={s.id}>
+              <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every leg has a price'}</span></span>
+              <button type="button" className="btn btn--ghost" aria-label={`Open ${s.name} in the builder`} onClick={() => { slip.open(s.id); go('/builder') }}>Open</button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 

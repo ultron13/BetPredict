@@ -37,7 +37,7 @@ Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme,
 
 | Section | What it shows |
 |---|---|
-| **Overview** | Slate KPIs (matches, predictions, external predictions, upcoming / awaiting / settled / pending), 31-day hit rate with sample size, quick actions, your tracked bets (P/L, ROI, latest win), today's BetPredict accumulator and the latest winner, strongest multi-source agreement (counts, not probabilities), accuracy by source and sport, provider sync status, expert-covered matches, recently settled results |
+| **Overview** | Slate KPIs (matches, predictions, external predictions, upcoming / awaiting / settled / pending), 31-day hit rate with sample size, quick actions, your tracked bets (P/L, ROI, latest win) and your latest saved accumulators, today's BetPredict accumulator and the latest winner, strongest multi-source agreement (counts, not probabilities), accuracy by source and sport, provider sync status, expert-covered matches, recently settled results |
 | **Predictions** | Dense match ledger: kick-off & status, teams, home/draw/away probability strip (labelled *market-implied* or *model estimate*), top pick, expert agreement, sources. Each row expands into the full per-provider breakdown. Filters: sport, team search, status, source, prediction type, market, top-pick outcome, agreement, odds availability — all in the URL, so views can be bookmarked or shared |
 | **Sports** | Per-sport coverage and settled record |
 | **Expert insights** | Matches with an external match-result verdict; expert vote vs bookmaker market vs model, disagreements first |
@@ -646,6 +646,12 @@ npm run verify     # lint + coverage + build (what CI runs)
 
 External providers are mocked in tests with URL-routed fetch stubs; Redis is mocked in unit
 tests. `server/index.mjs` and `src/main.jsx` (process bootstraps) are excluded from coverage.
+
+`tests/server/golden-conversation.test.mjs` is the assistant's end-to-end check (TEST.md §4): it
+drives `POST /api/assistant` through the real tool loop with a scripted model that only reads tool
+results (build 5 legs, remove one, recover from a bad id, add Over 1.5, set a stake, explain,
+save, and an impossible odds window), signed in and signed out, and asserts server state, never
+the model's wording.
 
 ## Stack
 

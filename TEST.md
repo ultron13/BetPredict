@@ -318,16 +318,16 @@ output, never the model's prose.
 
 | ID | User says | Scripted model action | Assert |
 |---|---|---|---|
-| [ ] AI-E2E-01 | "Build me a 5-game football accumulator for today" | `get_fixtures`, then `build_accumulator {legs:5, sport:"football"}` | 5 legs, 5 distinct matches, all on the slate, all open |
-| [ ] AI-E2E-02 | (same response) | n/a | the returned slip's combined odds equal ∏ leg odds (CALC rules); `actions` lists the tools |
-| [ ] AI-E2E-03 | "Remove the third match" | `remove_selection {position:3}` | 4 legs; the removed match is gone; odds recomputed |
-| [ ] AI-E2E-04 | "Replace it with an over 1.5 goals pick" | `find_selections {market:"totals"}`, then `add_selection {selection_id}` (Over 1.5) | 5 legs; the new leg is Over 1.5 on a match not already in the slip |
-| [ ] AI-E2E-05 | (model tries a bogus id first) | `add_selection {selection_id:"fake"}` | tool error; slip unchanged; the loop recovers with the valid id |
-| [ ] AI-E2E-06 | "Set a R500 stake" | `set_stake {stake:500, currency:"R"}` | return = 500 × combined odds, 2 dp |
-| [ ] AI-E2E-07 | "Why these selections?" | `get_accumulator` and `get_match_predictions` | reply data cites only providers and consensus present on the slate |
-| [ ] AI-E2E-08 | "Save it as Weekend punt" | `save_accumulator {name}` | persisted for this user; `GET /api/accumulators` lists it with identical legs and odds |
-| [ ] AI-E2E-09 | (dashboard) | n/a | `GET` dashboard data, or a UI render, shows the saved accumulator |
-| [ ] AI-E2E-10 | "Make one with odds between 500 and 1000 using 2 legs" | `build_accumulator {legs:2, min_total_odds:500, max_total_odds:1000}` | not satisfiable, so a structured "cannot" result with the reason and the closest alternative; the slip is unchanged |
+| [x] AI-E2E-01 | "Build me a 5-game football accumulator for today" | `get_fixtures`, then `build_accumulator {legs:5, sport:"football"}` | 5 legs, 5 distinct matches, all on the slate, all open |
+| [x] AI-E2E-02 | (same response) | n/a | the returned slip's combined odds equal ∏ leg odds (CALC rules); `actions` lists the tools |
+| [x] AI-E2E-03 | "Remove the third match" | `remove_selection {position:3}` | 4 legs; the removed match is gone; odds recomputed |
+| [x] AI-E2E-04 | "Replace it with an over 1.5 goals pick" | `find_selections {market:"totals"}`, then `add_selection {selection_id}` (Over 1.5) | 5 legs; the new leg is Over 1.5 on a match not already in the slip |
+| [x] AI-E2E-05 | (model tries a bogus id first) | `add_selection {selection_id:"fake"}` | tool error; slip unchanged; the loop recovers with the valid id |
+| [x] AI-E2E-06 | "Set a R500 stake" | `set_stake {stake:500, currency:"R"}` | return = 500 × combined odds, 2 dp |
+| [x] AI-E2E-07 | "Why these selections?" | `get_accumulator` and `get_match_predictions` | reply data cites only providers and consensus present on the slate |
+| [x] AI-E2E-08 | "Save it as Weekend punt" | `save_accumulator {name}` | persisted for this user; `GET /api/accumulators` lists it with identical legs and odds |
+| [x] AI-E2E-09 | (dashboard) | n/a | `GET` dashboard data, or a UI render, shows the saved accumulator |
+| [x] AI-E2E-10 | "Make one with odds between 500 and 1000 using 2 legs" | `build_accumulator {legs:2, min_total_odds:500, max_total_odds:1000}` | not satisfiable, so a structured "cannot" result with the reason and the closest alternative; the slip is unchanged |
 
 Also run AI-E2E-01..06 **logged out** (slip passed in the request body, no persistence), and
 check that AI-E2E-08 returns "sign in required".
