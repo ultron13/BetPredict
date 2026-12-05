@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 17) · commit see `git log -1` · tests 608/608 · coverage 98.53 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 18) · commit see `git log -1` · tests 620/620 · coverage 98.57 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B5 Compare accumulators** (2–3 side by side: legs, odds, chance; shared matches
-  flagged with a correlation warning; ACC-CMP-01/02).
+- Next: **B6 Missing assistant tools** (check `PROMPT.md` B6 for the list against
+  `server/slip-tools.mjs`; AI-TOOL-* IDs).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -132,7 +132,12 @@ task per iteration, tests first.
     50 (trimming would have deleted on the server; regression test). `SyncNotice`: where saved
     accumulators are kept, sync errors, the one-time import offer. Browser check: offer → import
     → graded on the server → tracker → sign-out restores the browser list; test account deleted.
-- [ ] B5 Compare accumulators
+- [x] B5 Compare accumulators ✅ (iteration 18): `shared/compare.mjs` (per-pair P(A∧B) from
+  the union of legs, P(A∨B), φ, lift; shared matches; pair contradictions, not blaming a pair for
+  one accumulator's own clash); `compatible()` in the score-matrix module (model-free: settle every
+  score to 20–20); single slips with contradictory legs now get chance 0 and a `contradiction`
+  warning (previously null). Builder: compare checkboxes (max 3, the slip being built can join)
+  and `CompareAccumulators`. Browser check of figures against hand calculation; phone width OK.
 - [ ] B6 Missing assistant tools · [ ] B7 Conversation persistence
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
@@ -171,6 +176,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 620/620, cov 98.57 %, build ok; browser: compare 3 with a clash ✅,
+  390 px no page overflow; IDs ticked: ACC-CMP-01, ACC-CMP-02
 - 2026-12-05 verify ✅ 608/608, cov 98.53 %, build ok; browser: sign-up → import offer → import →
   tracker → sign-out ✅; IDs ticked: ACC-06
 - 2026-12-05 verify ✅ 600/600, cov 98.62 %, build ok; IDs ticked: ACC-01..05, ACC-07

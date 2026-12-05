@@ -14,7 +14,7 @@
  */
 import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './predictions.mjs'
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
-import { scoreMatrix, jointProb, rhoBounds } from './models/score-matrix.mjs'
+import { scoreMatrix, jointProb, rhoBounds, compatible } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN } from './acca-math.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
@@ -135,8 +135,11 @@ const sameRates = (a, b) => a && b && a.lambda === b.lambda && a.mu === b.mu && 
  * are not independent, so their chances are never multiplied). Null when it cannot be
  * computed honestly.
  */
-function groupChance(group) {
+export function groupChance(group) {
   if (group.length === 1) return Number.isFinite(group[0].prob) ? group[0].prob : null
+  // Legs that cannot all win on any score (home win and away win): 0, with or without a model.
+  const logical = group.map(legSpec)
+  if (logical.every(Boolean) && compatible(logical) === false) return 0
   const g = goalRates(group[0].goals)
   if (!g || !group.every((l) => sameRates(goalRates(l.goals), g))) return null
   const specs = group.map(legSpec)
@@ -248,10 +251,14 @@ export function slipSummary({ legs = [], stake = null } = {}) {
   const chance = legs.length && groupChances.every((c) => c != null) ? groupChances.reduce((p, c) => p * c, 1) : null
 
   const warnings = []
-  const repeats = multi.length
+  const clashes = multi.filter((g) => groupChance(g) === 0 && compatible(g.map(legSpec)) === false)
+  for (const g of clashes) {
+    warnings.push({ code: 'contradiction', text: `${g[0].home} v ${g[0].away}: ${g.map((l) => l.pick).join(' and ')} cannot all win on any final score, so this accumulator cannot win.` })
+  }
+  const repeats = multi.length - clashes.length
   if (repeats) {
     const head = `${repeats} match${repeats > 1 ? 'es have' : ' has'} more than one leg. Legs from the same match are linked, so the combined odds overstate the real price`
-    const allJoint = multi.every((g) => groupChance(g) != null)
+    const allJoint = multi.filter((g) => !clashes.includes(g)).every((g) => groupChance(g) != null)
     warnings.push({
       code: 'same_match',
       text: allJoint

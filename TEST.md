@@ -120,8 +120,8 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] ACC-05 ★ | A saved accumulator is graded from settled slates (won, lost, void, pending) |
 | [x] ACC-06 | Logged out, the builder saves to `localStorage`; after login, an import offer moves items to the server once (no duplicates) |
 | [x] ACC-07 ★ | No UI or API text contains "guaranteed", "risk-free", "safe bet", "banker" or "sure win" (scan the rendered pages and the assistant system prompt) |
-| [ ] ACC-CMP-01 | Compare 2–3 accumulators: legs, odds, chance and shared matches flagged |
-| [ ] ACC-CMP-02 | Compare shows a correlation warning when accumulators share a match |
+| [x] ACC-CMP-01 | Compare 2–3 accumulators: legs, odds, chance and shared matches flagged |
+| [x] ACC-CMP-02 | Compare shows a correlation warning when accumulators share a match |
 
 ### 3.6 Assistant tools: B6 (extend `tests/server/slip-tools.test.mjs`)
 

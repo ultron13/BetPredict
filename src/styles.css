@@ -953,3 +953,19 @@ kbd {
 .sync-offer { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface-2); }
 .sync-offer p { flex: 1 1 260px; }
 .sync-error { color: var(--lost); }
+
+/* Compare accumulators (B5) */
+.compare-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 20px; }
+.compare-bar p { margin: 0; flex: 1 1 200px; font-size: 13px; }
+.compare-current { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.compare { margin: 16px 20px 20px; }
+.compare-sub { font-size: 14px; margin: 16px 20px 8px; }
+.compare-warnings { list-style: none; margin: 0; padding: 12px 20px 0; display: grid; gap: 6px; }
+.compare-warnings .notice { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; }
+.compare-table th[scope="row"] { font-weight: 500; white-space: nowrap; }
+tr.is-clash th, tr.is-clash td { color: var(--lost); }
+@media (max-width: 640px) {
+  .compare { margin: 12px 0 16px; }
+  .compare-bar, .compare-warnings { padding-left: 12px; padding-right: 12px; }
+  .compare-sub { margin-left: 12px; }
+}

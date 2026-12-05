@@ -190,7 +190,8 @@ describe('slipSummary', () => {
     expect(s.returns).toBe(23.53)
   })
   it('warns about unpriced legs and same-match legs, and has no return without a valid stake', () => {
-    const s = slipSummary({ legs: [leg({ odds: null, oddsKind: null }), leg({ pick: 'Draw', oddsKind: 'bookmaker', prob: null })], stake: -1 })
+    // A to win and Over 2.5 can both win, but there is no goal model to price them jointly.
+    const s = slipSummary({ legs: [leg({ odds: null, oddsKind: null }), leg({ market: 'Total Goals', pick: 'Over 2.5', oddsKind: 'bookmaker', prob: null })], stake: -1 })
     expect(s).toMatchObject({ combinedOdds: null, returns: null, profit: null, stake: null, chance: null })
     expect(s.warnings.map((w) => w.code)).toEqual(['same_match', 'unpriced'])
     expect(s.warnings[0].text).toMatch(/^1 match has/)
@@ -198,6 +199,20 @@ describe('slipSummary', () => {
     const two = slipSummary({ legs: [leg(), leg({ pick: 'x' }), leg({ matchId: 'n' }), leg({ matchId: 'n', pick: 'y' }), leg({ matchId: 'z', odds: null }), leg({ matchId: 'q', odds: null })] })
     expect(two.warnings[0].text).toMatch(/^2 matches have/)
     expect(two.warnings[1].text).toMatch(/^2 legs have/)
+  })
+
+  it('legs of one match that cannot all win give a chance of 0 and a contradiction warning, with or without a model', () => {
+    const clash = slipSummary({ legs: [leg(), leg({ pick: 'Draw', prob: 0.3 }), leg({ matchId: 'n', prob: 0.6 })] })
+    expect(clash.chance).toBe(0)
+    expect(clash.warnings.map((w) => w.code)).toEqual(['contradiction', 'estimated_prices'])
+    expect(clash.warnings[0].text).toBe('A v B: A to win and Draw cannot all win on any final score, so this accumulator cannot win.')
+    // Under 1.5 with Over 2.5; Double Chance "A or draw" with B to win.
+    expect(slipSummary({ legs: [leg({ market: 'Total Goals', pick: 'Under 1.5' }), leg({ market: 'Total Goals', pick: 'Over 2.5' })] }).chance).toBe(0)
+    expect(slipSummary({ legs: [leg({ market: DOUBLE_CHANCE, pick: 'A or Draw' }), leg({ pick: 'B to win' })] }).chance).toBe(0)
+    // Compatible legs on one match are not called a contradiction.
+    const ok = slipSummary({ legs: [leg(), leg({ market: 'Total Goals', pick: 'Over 1.5' })] })
+    expect(ok.warnings.map((w) => w.code)).toEqual(['same_match', 'estimated_prices'])
+    expect(ok.chance).toBeNull()
   })
 })
 

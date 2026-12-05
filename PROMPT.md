@@ -189,7 +189,7 @@ features on top of it.
   user's id), duplicate, list with grade/status, categories (`low-leg` ≤ 3, `medium` 4–6,
   `high-variance` ≥ 7, `daily`, `weekend`, `custom`). The builder saves to the server when
   logged in and to `localStorage` otherwise, and imports local items on login. → `ACC-*`
-- [ ] **B5 Compare accumulators.** Pick 2–3 saved/built accumulators and compare legs,
+- [x] **B5 Compare accumulators.** Pick 2–3 saved/built accumulators and compare legs,
   combined odds, estimated chance, shared matches and correlation warnings side by side.
   → `ACC-CMP-*`
 

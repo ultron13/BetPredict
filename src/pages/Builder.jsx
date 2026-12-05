@@ -4,6 +4,8 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton } from '../components/ui.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
+import CompareAccumulators from '../components/CompareAccumulators.jsx'
+import { MAX_COMPARE } from '../../shared/compare.mjs'
 import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
@@ -279,15 +281,35 @@ function Picker({ slate, slipApi }) {
   )
 }
 
+const CURRENT = '__current__'
+
 function SavedList({ slipApi, slates }) {
-  const { saved } = slipApi
+  const { saved, slip } = slipApi
+  const [picked, setPicked] = useState([])
+  const [open, setOpen] = useState(false)
+  // The accumulator being built can join the comparison when it has legs and unsaved changes.
+  const canCurrent = slip.legs.length > 0
+  const ids = picked.filter((id) => (id === CURRENT ? canCurrent : saved.some((s) => s.id === id)))
+  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_COMPARE ? [...p, id] : p))
+  const slips = ids.map((id) => (id === CURRENT ? { ...slip, name: slip.name || 'Being built' } : saved.find((s) => s.id === id)))
+  const showing = open && ids.length >= 2
   if (!saved.length) return <p className="muted panel-pad">Saved accumulators appear here.</p>
+  const check = (id, label) => (
+    <input type="checkbox" checked={ids.includes(id)} disabled={!ids.includes(id) && ids.length >= MAX_COMPARE} onChange={() => toggle(id)} aria-label={label} />
+  )
   return (
+    <>
+    <div className="compare-bar">
+      <p className="muted">Tick 2 or 3 to compare them side by side.</p>
+      {canCurrent && <label className="compare-current">{check(CURRENT, 'Compare the accumulator being built')} Include the accumulator being built</label>}
+      <button type="button" className="btn" disabled={ids.length < 2} onClick={() => setOpen(true)}>Compare ({ids.length})</button>
+    </div>
     <div className="table-wrap">
       <table className="data-table">
         <caption className="sr-only">Saved accumulators</caption>
         <thead>
           <tr>
+            <th scope="col"><span className="sr-only">Compare</span></th>
             <th scope="col">Name</th><th scope="col">Saved</th><th scope="col" className="ta-r">Legs</th><th scope="col" className="ta-r">Odds</th>
             <th scope="col" className="ta-r">Stake → return</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th>
           </tr>
@@ -298,6 +320,7 @@ function SavedList({ slipApi, slates }) {
             const { status } = gradeSlip(s, slates)
             return (
               <tr key={s.id} className={s.id === slipApi.slip.id ? 'is-current' : ''}>
+                <td>{check(s.id, `Compare ${s.name}`)}</td>
                 <td className="strong">{s.name}</td>
                 <td className="num">{s.savedAt ? fmtDateTime(s.savedAt) : '—'}</td>
                 <td className="ta-r num">{sum.legs}</td>
@@ -322,6 +345,8 @@ function SavedList({ slipApi, slates }) {
         </tbody>
       </table>
     </div>
+    {showing && <CompareAccumulators slips={slips} onClose={() => setOpen(false)} />}
+    </>
   )
 }
 

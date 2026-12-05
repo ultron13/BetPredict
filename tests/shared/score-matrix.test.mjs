@@ -1,7 +1,7 @@
 // A4 slice 1: Dixon–Coles score matrix (TEST.md ALG-DC-01..12). λ = 1.6, μ = 1.1, N = 10.
 // Vectors from docs/research/ALGORITHMS_RESEARCH.md "Dixon–Coles score matrix".
 import { describe, it, expect } from 'vitest'
-import { poissonPmf, dcTau, rhoBounds, scoreMatrix, marketOutcome, marketProb, topScores } from '../../shared/models/score-matrix.mjs'
+import { poissonPmf, dcTau, rhoBounds, scoreMatrix, marketOutcome, marketProb, topScores, compatible } from '../../shared/models/score-matrix.mjs'
 
 const M0 = scoreMatrix(1.6, 1.1, 0)
 const M1 = scoreMatrix(1.6, 1.1, -0.1)
@@ -150,5 +150,20 @@ describe('validation (ALG-DC-12)', () => {
   it('a large grid captures essentially all the mass', () => {
     expect(scoreMatrix(3.5, 2.8, 0, 20).truncatedMass).toBeGreaterThan(1 - 1e-9)
     expect(scoreMatrix(3.5, 2.8, 0, 10).truncatedMass).toBeLessThan(0.999) // high-scoring games lose mass at N = 10: callers can see it
+  })
+})
+
+describe('compatible (logical, model-free)', () => {
+  it('finds selections that cannot all win on any score', () => {
+    const c = (...specs) => compatible(specs)
+    expect(c({ market: '1x2', pick: 'home' }, { market: '1x2', pick: 'away' })).toBe(false)
+    expect(c({ market: 'totals', pick: 'under', line: 1.5 }, { market: 'totals', pick: 'over', line: 2.5 })).toBe(false)
+    expect(c({ market: 'cs', pick: '0-0' }, { market: 'btts', pick: 'yes' })).toBe(false)
+    expect(c({ market: 'dc', pick: '1X' }, { market: '1x2', pick: 'away' })).toBe(false)
+    expect(c({ market: '1x2', pick: 'home' }, { market: 'totals', pick: 'over', line: 2.5 })).toBe(true) // 3-0
+    expect(c({ market: '1x2', pick: 'draw' }, { market: 'btts', pick: 'yes' }, { market: 'totals', pick: 'under', line: 2.5 })).toBe(true) // 1-1
+    // A push is not a loss: home DNB with a draw-only correct score can both "not lose".
+    expect(c({ market: 'dnb', pick: 'home' }, { market: 'cs', pick: '1-1' })).toBe(true)
+    expect(c({ market: 'nope', pick: 'x' })).toBeNull()
   })
 })

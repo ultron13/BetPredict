@@ -226,6 +226,25 @@ account on that browser). Results are graded on the server and never sent from t
 slip otherwise leaves the device only when the user asks the assistant a question, and it is sent
 along so the assistant can change it.
 
+**Comparing accumulators** (`shared/compare.mjs`): tick 2 or 3 saved accumulators (and
+optionally the one being built) and press **Compare**. Per accumulator: legs, combined odds,
+estimated chance and band, the chance the prices imply, and the compounded bookmaker margin.
+Matches in more than one accumulator are listed with each one's picks and their relation (same
+selection, different selections, or cannot all win). For each pair:
+
+- **Both win** = the chance of the union of their legs, a shared selection counted once and legs
+  of one match priced jointly (the same model as the builder), not the product of the two chances;
+- **If independent** = P(A)·P(B), for contrast; **at least one wins** = P(A) + P(B) − P(A∧B);
+- **φ** = (P(A∧B) − P(A)P(B)) / √(P(A)(1−P(A))P(B)(1−P(B))), the correlation of the two
+  accumulators winning: 0 when independent, positive when they win together, negative when one
+  winning makes the other less likely. It is undefined (shown as —) when a chance is 0 or 1.
+
+A warning appears when accumulators share a match, and when two back results that cannot both
+happen. "Cannot both happen" is decided by logic, not a model: the selections are settled on
+every final score up to 20–20, and if no score lets all of them win, the joint chance is exactly
+0. The same check gives a single accumulator with contradictory legs on one match a chance of 0
+and a `contradiction` warning, even where no goal model is available.
+
 **Selections** (`shared/slip.mjs`):
 
 - Each prediction on an open match is offered once per market and pick, whichever providers back

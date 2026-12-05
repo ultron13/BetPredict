@@ -100,6 +100,23 @@ const DOUBLE = {
   12: when((i, j) => i !== j),
 }
 
+/**
+ * Can every spec avoid a full loss on some final score (0..N each side)? False means the
+ * selections contradict each other: whatever the model, the chance all of them win is 0
+ * (home win with away win; under 1.5 with over 2.5). Pure logic over the settlement
+ * rules, so no goal model is needed; null when a spec is not understood.
+ */
+export function compatible(specs, N = 20) {
+  let settle
+  try { settle = specs.map(settler) } catch { return null }
+  for (let i = 0; i <= N; i++) {
+    for (let j = 0; j <= N; j++) {
+      if (settle.every((f) => f(i, j).lose < 1)) return true
+    }
+  }
+  return false
+}
+
 function settler({ market, pick, line, team }) {
   const bad = () => { throw new RangeError(`unknown pick "${pick}" for market "${market}"`) }
   switch (market) {
