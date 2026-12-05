@@ -15,7 +15,7 @@ import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
 import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
-import { buildConsensus } from '../../shared/predictions.mjs'
+import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/predictions.mjs'
 import { sourceDependence } from '../../shared/aggregate.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
@@ -206,6 +206,8 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   let pending = 0
   let totalMatches = 0
   const expertPicks = [] // { source: outcome } per match with ≥ 2 expert picks
+  const confusion = {} // source → actual outcome → pick → n (settled match-result picks)
+  const favourite = { n: 0, hits: 0 } // how often the bookmaker favourite won
   const scored = []
 
   for (const slate of slates) {
@@ -221,6 +223,19 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         const experts = buildConsensus(m).experts
         if (experts.length >= 2) expertPicks.push(Object.fromEntries(experts.map((e) => [e.source, e.outcome])))
         if (!m.result) { pending++; day.pending++; continue }
+        const actual = actualOutcome(m, sport.key)
+        if (actual) {
+          for (const e of experts) {
+            const row = ((confusion[e.source] ??= {})[actual] ??= {})
+            row[e.outcome] = (row[e.outcome] ?? 0) + 1
+          }
+          if (probsSourceOf(m) === 'market' && m.probs) {
+            const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(m.probs[k]))
+            const fav = keys.reduce((a, b) => (m.probs[b] > m.probs[a] ? b : a))
+            favourite.n++
+            if (fav === actual) favourite.hits++
+          }
+        }
         scored.push(m)
         const st = m.result.status
         if (!GRADES.has(st)) continue
@@ -274,5 +289,17 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     scores: forecastScores(scored),
     // How alike the expert sources pick (A10): ρ for "≈ n independent", or null until measured.
     dependence: sourceDependence(expertPicks),
+    // Inputs of the consensus probability (A10 slice 2): each expert source's settled
+    // match-result picks by actual outcome, and how often the market favourite won.
+    consensusModel: { confusion, favourite: { ...favourite, rate: favourite.n ? favourite.hits / favourite.n : null } },
   }
+}
+
+/** The settled result as home / draw / away from the final score; null when it cannot be read. */
+export function actualOutcome(m, sportKey) {
+  const sc = String(m.result?.score ?? '').match(/^(\d+)-(\d+)$/)
+  if (!sc) return null
+  const draws = sportKey === 'football' || Number.isFinite(m.probs?.draw)
+  const i = outcomeIndex(Number(sc[1]), Number(sc[2]), draws)
+  return i == null ? null : (draws ? CONSENSUS_KEYS : ['home', 'away'])[i]
 }

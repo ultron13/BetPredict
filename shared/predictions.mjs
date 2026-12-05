@@ -4,7 +4,14 @@
 // exactly what settlement graded.
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
-import { nEff as effectiveSources, independentSources } from './aggregate.mjs'
+import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
+
+/** Outcome keys of a match-result probability vector. */
+export const CONSENSUS_KEYS = ['home', 'draw', 'away']
+/** Settled market-priced matches needed before the favourite's hit rate is used as the prior accuracy. */
+export const MIN_FAVOURITE_MATCHES = 30
+/** Pseudo-matches per outcome row when shrinking a source's record toward that prior. */
+export const TRACK_RECORD_STRENGTH = 20
 
 export const SOURCE_KINDS = {
   model: 'model',          // BetPredict Model (unavailable until a fitted model exists)
@@ -265,3 +272,30 @@ export function buildConsensus(match, { rho = null } = {}) {
 }
 
 export const OUTCOME_LABEL = { home: 'Home', draw: 'Draw', away: 'Away' }
+
+/**
+ * The expert consensus as a probability (A10 slice 2). Starts from the de-margined market,
+ * updates it with each expert's match-result pick (naive Bayes) using that source's settled
+ * confusion matrix shrunk toward a symmetric prior whose accuracy is the market favourite's
+ * hit rate, and tempers the update by n_eff / n. Without a measured ρ the sources are assumed
+ * fully dependent (n_eff = 1): the cautious choice, stated in the result. Null (never a guess)
+ * without a market price, an expert pick, or ≥ MIN_FAVOURITE_MATCHES settled priced matches.
+ * `model` is stats.consensusModel; `rho` is stats.dependence.rho.
+ */
+export function consensusProbability(match, consensus, model, rho = null) {
+  const fav = model?.favourite
+  if (!consensus?.n || probsSourceOf(match) !== 'market' || !match.probs) return null
+  if (!fav || fav.n < MIN_FAVOURITE_MATCHES || !(fav.rate > 0 && fav.rate < 1)) return null
+  const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(match.probs[k]))
+  if (keys.length < 2 || consensus.experts.some((e) => !keys.includes(e.outcome))) return null
+  const prior = Object.fromEntries(keys.map((k) => [k, match.probs[k]]))
+  const picks = consensus.experts.map((e) => ({ outcome: e.outcome, confusion: confusionPosterior(model.confusion?.[e.source], { priorAccuracy: fav.rate, strength: TRACK_RECORD_STRENGTH, keys }) }))
+  const n = picks.length
+  const eff = rho == null ? 1 : effectiveSources(n, rho)
+  return {
+    prob: naiveBayes(prior, picks, { temper: eff / n }),
+    prior, n, nEff: eff, assumedDependent: rho == null,
+    favouriteRate: fav.rate, favouriteN: fav.n,
+    settledPicks: Object.fromEntries(consensus.experts.map((e) => [e.source, Object.values(model.confusion?.[e.source] ?? {}).reduce((s, row) => s + Object.values(row).reduce((a, b) => a + b, 0), 0)])),
+  }
+}

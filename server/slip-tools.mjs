@@ -14,7 +14,7 @@ import {
   findSelections, findSelection, selectionOptions, autoBuild, slipSummary, legOdds, isValidStake,
   CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_MIN_PROB, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../shared/slip.mjs'
-import { normName, buildConsensus, sourceKind, probsSourceOf } from '../shared/predictions.mjs'
+import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbability } from '../shared/predictions.mjs'
 import { probFromLabel } from '../shared/accumulators.mjs'
 import { categories } from './accumulators.mjs'
 import { DbError } from '../scripts/lib/db.mjs'
@@ -362,7 +362,10 @@ export async function runTool(name, args, state) {
       const hit = resolveMatch(slate, a.match)
       if (hit.error) return hit
       const { m } = hit
-      const c = buildConsensus(m)
+      const rho = state.stats?.dependence?.rho ?? null
+      const c = buildConsensus(m, { rho })
+      const cp = consensusProbability(m, c, state.stats?.consensusModel, rho)
+      const pct = (p) => `${Math.round(p * 1000) / 10}%`
       return {
         match: `${m.home} v ${m.away}`,
         predictions: (m.tips || []).filter((t) => !t.retired).map((t) => ({
@@ -375,8 +378,16 @@ export async function runTool(name, args, state) {
           leading: c.outcome ? OUTCOME[c.outcome] : null,
           agreement: c.agreement != null ? `${Math.round(c.agreement * 100)}%` : null,
           status: c.status,
+          independent_sources: c.independentSources ?? (c.n >= 2 ? 'not measured: too few matches that two sources both picked' : null),
           note: 'agreement, not probability: the share of expert sources picking the same outcome, not the chance it happens',
         },
+        consensus_probability: cp
+          ? {
+            ...Object.fromEntries(Object.entries(cp.prob).map(([k, p]) => [`${OUTCOME[k].replace(/ /g, '_')}`, pct(p)])),
+            market_alone: Object.fromEntries(Object.entries(cp.prior).map(([k, p]) => [`${OUTCOME[k].replace(/ /g, '_')}`, pct(p)])),
+            basis: `the de-margined market updated by ${cp.n} expert pick${cp.n === 1 ? '' : 's'}, each weighted by its settled record and pulled toward the bookmaker favourite's hit rate (${pct(cp.favouriteRate)} over ${cp.favouriteN} matches); ${cp.assumedDependent ? 'source dependence is not measured, so the picks count as one' : `the picks count as ${Math.round(cp.nEff * 10) / 10} independent ones`}. An estimate, not a guarantee.`,
+          }
+          : 'not available: it needs a bookmaker price for this match, an expert match-result pick, and enough settled priced matches to measure how often the favourite wins',
         bookmaker_market_favours: c.market ? OUTCOME[c.market] : null,
         model_favours: c.model ? OUTCOME[c.model] : null,
       }

@@ -257,7 +257,7 @@ features on top of it.
 - [ ] **A9 Calibration.** `shared/calibration.mjs` with fitPlatt, fitBeta, pav (isotonic only
   when n ≥ 1000), powerMap, reliabilityBins, ece and murphy, fitted walk-forward. Add a
   reliability chart to Performance. → `ALG-CAL-*`
-- [ ] **A10 Consensus as a probability.** `shared/aggregate.mjs` with logPool, nEff,
+- [x] **A10 Consensus as a probability.** `shared/aggregate.mjs` with logPool, nEff,
   favCopyRate and a shrunk confusion-matrix posterior. `buildConsensus` adds `prob`, `nEff`
   and `independentSources` and keeps the raw counts as a secondary field. The UI shows
   "4/5 agree (≈ 1.5 independent)". → `ALG-AGG-*`

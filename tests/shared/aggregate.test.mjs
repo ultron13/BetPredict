@@ -132,3 +132,56 @@ describe('buildConsensus and the stats run (A10 wiring)', () => {
     expect(d.pairs[0]).toMatchObject({ a: 'sk', b: 'sm', n: 30, kappa: 1 })
   })
 })
+
+describe('consensusProbability (A10 slice 2)', async () => {
+  const { consensusProbability, buildConsensus, MIN_FAVOURITE_MATCHES } = await import('../../shared/predictions.mjs')
+  const { match, tip } = await import('../fixtures.mjs')
+  const market = (tips) => match({ probs: { home: 0.45, draw: 0.28, away: 0.27 }, probsSource: 'market', tips })
+  const model = (confusion = {}, rate = 0.5, n = MIN_FAVOURITE_MATCHES) => ({ confusion, favourite: { n, hits: Math.round(n * rate), rate } })
+  const prob = (m, mod, rho) => consensusProbability(m, buildConsensus(m), mod, rho)
+  const r3p = (p) => r3(p.prob)
+
+  it('one expert without a record, favourite hit rate 0.5: the ALG-AGG-02 posterior', () => {
+    const p = prob(market([tip('sm', 'Match Result', 'Arsenal to win')]), model())
+    expect(r3p(p)).toEqual({ home: 0.621, draw: 0.193, away: 0.186 })
+    expect(p).toMatchObject({ n: 1, nEff: 1, assumedDependent: true, favouriteRate: 0.5, settledPicks: { sm: 0 } })
+  })
+  it('ρ unmeasured: two agreeing experts count as one; ρ = 0: as two', () => {
+    const m = market([tip('sm', 'Match Result', 'Arsenal to win'), tip('sk', 'Match Result', 'Arsenal to win')])
+    expect(r3p(prob(m, model()))).toEqual({ home: 0.621, draw: 0.193, away: 0.186 })
+    expect(r3p(prob(m, model(), 0))).toEqual({ home: 0.766, draw: 0.119, away: 0.115 }) // 0.1125 : 0.0175 : 0.016875
+    expect(prob(m, model(), 0)).toMatchObject({ nEff: 2, assumedDependent: false })
+  })
+  it("a source's settled record moves its row away from the prior (10 home picks on 10 home wins → 0.667)", () => {
+    const p = prob(market([tip('sm', 'Match Result', 'Arsenal to win')]), model({ sm: { home: { home: 10 } } }))
+    expect(r3p(p)).toEqual({ home: 0.686, draw: 0.16, away: 0.154 }) // 0.3 : 0.07 : 0.0675
+    expect(p.settledPicks).toEqual({ sm: 10 })
+  })
+  it('null without a market price, an expert pick, or enough settled favourites', () => {
+    const tips = [tip('sm', 'Match Result', 'Arsenal to win')]
+    expect(prob(match({ tips }), model())).toBeNull() // model probabilities, not the market
+    expect(prob(market([]), model())).toBeNull()
+    expect(prob(market(tips), model({}, 0.5, MIN_FAVOURITE_MATCHES - 1))).toBeNull()
+    expect(prob(market(tips), null)).toBeNull()
+    expect(prob(market(tips), model({}, 1))).toBeNull() // a degenerate rate gives no usable prior
+  })
+})
+
+describe('stats: the consensus model inputs', () => {
+  it('confusion counts by actual outcome and the favourite hit rate', async () => {
+    const { computeStats, actualOutcome } = await import('../../scripts/lib/stats.mjs')
+    const { slate, match, tip } = await import('../fixtures.mjs')
+    const settled = (id, score, pick, probs) => match({ id, probs, probsSource: probs ? 'market' : 'model', tips: [tip('sm', 'Match Result', pick)], result: { status: 'won', score, tipResults: ['won'] } })
+    const fav = { home: 0.5, draw: 0.3, away: 0.2 }
+    const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [
+      settled('a', '2-0', 'Arsenal to win', fav), // favourite (home) won; sm right
+      settled('b', '1-1', 'Arsenal to win', fav), // draw: favourite lost; sm wrong
+      settled('c', '0-2', 'Chelsea to win', null), // no market price
+      match({ id: 'd', tips: [tip('sm', 'Match Result', 'Draw')] }), // not settled
+    ] }])
+    const cm = computeStats([s]).consensusModel
+    expect(cm.confusion).toEqual({ sm: { home: { home: 1 }, draw: { home: 1 }, away: { away: 1 } } })
+    expect(cm.favourite).toEqual({ n: 2, hits: 1, rate: 0.5 })
+    expect([actualOutcome({ result: { score: '3-1' } }, 'football'), actualOutcome({ result: { score: '2-2' } }, 'basketball'), actualOutcome({ result: { score: 'P-P' } }, 'football'), actualOutcome({ result: { score: '98-101' } }, 'basketball')]).toEqual(['home', null, null, 'away'])
+  })
+})

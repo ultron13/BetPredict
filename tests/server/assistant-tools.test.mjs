@@ -113,6 +113,17 @@ describe('get_fixtures (AI-TOOL-01)', () => {
 })
 
 describe('get_match_predictions (AI-TOOL-02)', () => {
+  it('A10: the consensus probability and "≈ n independent" when the stats allow them', async () => {
+    const stats = { dependence: null, consensusModel: { confusion: {}, favourite: { n: 40, hits: 20, rate: 0.5 } } }
+    // Three home picks, ρ unmeasured → they count as one pick at accuracy 0.5:
+    // market (0.5, 0.25, 0.25) → 0.25 : 0.0625 : 0.0625 → 66.7 %, 16.7 %, 16.7 %.
+    const out = await runTool('get_match_predictions', { match: 'Chelsea' }, state({ stats }))
+    expect(out.consensus_probability).toMatchObject({ home_win: '66.7%', draw: '16.7%', away_win: '16.7%', market_alone: { home_win: '50%', draw: '25%', away_win: '25%' } })
+    expect(out.consensus_probability.basis).toContain('source dependence is not measured, so the picks count as one')
+    const measured = await runTool('get_match_predictions', { match: 'Chelsea' }, state({ stats: { ...stats, dependence: { rho: 0.5 } } }))
+    expect(measured.expert_consensus.independent_sources).toBe(1.5) // 3 / (1 + 2 · 0.5)
+    expect(measured.consensus_probability.basis).toContain('the picks count as 1.5 independent ones')
+  })
   it('every tip with its provider, the consensus counts, % and the agreement-not-probability note', async () => {
     const out = await runTool('get_match_predictions', { match: 'Chelsea' }, state())
     expect(out.match).toBe('Arsenal v Chelsea')
@@ -122,8 +133,11 @@ describe('get_match_predictions (AI-TOOL-02)', () => {
     // Three expert sources, all home: 3 / 3 = 100%. The model and the market are not votes.
     expect(out.expert_consensus).toEqual({
       experts: 3, counts: { home_win: 3, draw: 0, away_win: 0 }, leading: 'home win', agreement: '100%', status: 'unanimous',
+      independent_sources: 'not measured: too few matches that two sources both picked',
       note: 'agreement, not probability: the share of expert sources picking the same outcome, not the chance it happens',
     })
+    // One settled priced match is far below the 30 needed to measure the favourite's hit rate.
+    expect(out.consensus_probability).toMatch(/^not available: it needs a bookmaker price/)
     expect(out).toMatchObject({ bookmaker_market_favours: 'home win', model_favours: 'home win' })
     const byId = await runTool('get_match_predictions', { match: `${D}|football|lee-hul` }, state())
     expect(byId.expert_consensus).toMatchObject({ experts: 1, leading: 'draw', status: 'single' })

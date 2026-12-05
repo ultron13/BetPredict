@@ -352,3 +352,29 @@ describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measur
     expect(document.body.textContent).toContain('not measured yet (it needs 20 matches that two sources both picked)')
   })
 })
+
+describe('the consensus probability in the expert panel (A10 slice 2)', () => {
+  it('shows the market updated by the experts with its basis, and nothing when an input is missing', async () => {
+    const { SlateContext, SignalComparison } = await import('../../src/components/predictions.jsx')
+    const { buildConsensus } = await import('../../shared/predictions.mjs')
+    const { match, tip, slate } = await import('../fixtures.mjs')
+    const m0 = match({ probs: { home: 0.45, draw: 0.28, away: 0.27 }, probsSource: 'market', draws: true, tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('sk', 'Match Result', 'Arsenal to win')] })
+    const m = { ...m0, consensus: buildConsensus(m0) }
+    const consensusModel = { confusion: { sm: { home: { home: 10 } } }, favourite: { n: 40, hits: 20, rate: 0.5 } }
+    const sources = slate().sources
+    const wrap = (ctx) => render(<SlateContext.Provider value={{ sources, trackRecord: {}, dependence: null, consensusModel, ...ctx }}><SignalComparison match={m} /></SlateContext.Provider>)
+    let r = wrap({})
+    const text = document.body.textContent
+    expect(text).toMatch(/Market updated by the experts: Arsenal \d+% · Draw \d+% · Chelsea \d+%/)
+    expect(text).toContain('Market alone: Arsenal 45% · Draw 28% · Chelsea 27%')
+    expect(text).toContain('SportsMole: 10 settled picks, Sportskeeda: 0 settled picks')
+    expect(text).toContain('50% of 40')
+    expect(text).toContain('the 2 picks count as one')
+    r.unmount()
+    r = wrap({ dependence: { rho: 0.5, matchesUsed: 60, minPair: 20 } })
+    expect(document.body.textContent).toContain('The 2 picks count as about 1.3 independent ones')
+    r.unmount()
+    wrap({ consensusModel: { confusion: {}, favourite: { n: 5, hits: 3, rate: 0.6 } } }) // too few settled favourites
+    expect(document.body.textContent).not.toContain('Market updated by the experts')
+  })
+})

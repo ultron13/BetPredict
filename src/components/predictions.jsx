@@ -9,13 +9,13 @@ import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
 import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
-import { OUTCOME_LABEL, sourceKind } from '../../shared/predictions.mjs'
+import { OUTCOME_LABEL, sourceKind, consensusProbability } from '../../shared/predictions.mjs'
 import { selectionOptions } from '../../shared/slip.mjs'
 import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 
 /** Slate-wide context: source registry, track records, retrieval time. */
-export const SlateContext = createContext({ sources: {}, trackRecord: {}, dependence: null, generatedAt: null, slateDate: null })
+export const SlateContext = createContext({ sources: {}, trackRecord: {}, dependence: null, consensusModel: null, generatedAt: null, slateDate: null })
 export const useSlateContext = () => useContext(SlateContext)
 
 const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
@@ -164,6 +164,33 @@ export function IndependenceNote({ consensus: c }) {
   )
 }
 
+/**
+ * The market price updated by the expert picks (A10): shown only when there is a market price,
+ * an expert pick and a measured favourite hit rate; otherwise nothing.
+ */
+export function ConsensusProbability({ match }) {
+  const { consensusModel, dependence, sources } = useSlateContext()
+  const r = consensusProbability(match, match.consensus, consensusModel, dependence?.rho ?? null)
+  if (!r) return null
+  const keys = Object.keys(r.prob)
+  const label = (k) => outcomeName(k, match.home, match.away)
+  const line = (p) => keys.map((k) => `${label(k)} ${Math.round(p[k] * 100)}%`).join(' · ')
+  return (
+    <div className="cons-prob">
+      <p><strong>Market updated by the experts:</strong> <span className="num">{line(r.prob)}</span></p>
+      <p className="note">
+        Market alone: <span className="num">{line(r.prior)}</span>. Each expert's pick is weighted by its settled record
+        ({Object.entries(r.settledPicks).map(([s, n]) => `${sources?.[s]?.name ?? s}: ${n} settled ${n === 1 ? 'pick' : 'picks'}`).join(', ')}), pulled toward how often the bookmaker favourite wins
+        ({Math.round(r.favouriteRate * 100)}% of {r.favouriteN}).{' '}
+        {r.assumedDependent
+          ? `How alike the sources pick is not measured, so the ${r.n} picks count as one.`
+          : `The ${r.n} picks count as about ${Math.round(r.nEff * 10) / 10} independent ones.`}{' '}
+        An estimate, not a guarantee.
+      </p>
+    </div>
+  )
+}
+
 /** Side-by-side comparison of expert votes, the market and the model. */
 export function SignalComparison({ match }) {
   const { consensus: c, home, away, probs, probsSource } = match
@@ -190,6 +217,7 @@ export function SignalComparison({ match }) {
         )}
         {c.conflicted.length > 0 && <p className="note">A source published conflicting result tips; its first tip is counted.</p>}
         {c.n >= 2 && <IndependenceNote consensus={c} />}
+        <ConsensusProbability match={match} />
       </div>
       <div className="signal">
         <h4 className="signal-title"><Landmark {...ICON} size={14} /> Bookmaker market</h4>

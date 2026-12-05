@@ -1,13 +1,12 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 36) · commit see `git log -1` · tests 892/892 + e2e 8/8 · coverage 98.50 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 37) · commit see `git log -1` · tests 899/899 + e2e 8/8 · coverage 98.50 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A10 slice 2** (consensus probability: naive Bayes from the market prior with shrunk
-  track records), then **A11 Ratings** (no outside data needed); the
+- Next: **A11 Ratings** (Elo, Glicko-2, pi-ratings; no outside data needed); the
   remaining unticked critical tests are theirs and A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
@@ -215,7 +214,18 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
-- [ ] A10 Consensus as a probability, slice 1 of 2 (iteration 36): `shared/aggregate.mjs`
+- [x] A10 ✅ slice 2 (iteration 37): `consensusProbability(match, consensus, stats.consensusModel, ρ)`
+  in `shared/predictions.mjs`; `computeStats` adds `consensusModel` (per-source confusion counts
+  of settled match-result picks by actual outcome; favourite hit rate). Hand-checked cases: one
+  pick at prior accuracy 0.5 reproduces ALG-AGG-02; two agreeing picks with ρ unmeasured equal
+  one (the cautious assumption); ρ = 0 gives (0.766, 0.119, 0.115); a 10/10 record row shrinks
+  to 0.667 → (0.686, 0.160, 0.154). Null without a market price, a pick, or ≥ 30 settled priced
+  matches. Shown in the expert panel ("Market updated by the experts", the market alone, each
+  source's settled picks, the favourite rate, the dependence assumption) and returned by the
+  assistant's `get_match_predictions` (`consensus_probability` or the reason it is not
+  available; `independent_sources`). **Real data:** favourite n = 0 (no Odds API key, no settle
+  since 4 Dec), so it is not shown. BLOCKED for display only on `THE_ODDS_API_KEY` plus history.
+- [x] A10 slice 1 (iteration 36): `shared/aggregate.mjs`
   (linearPool, logPool, nEff, symmetricConfusion, naiveBayes with tempering, cohenKappa,
   favCopyRate, confusionPosterior, sourceDependence, independentSources). All three TEST.md
   vectors were checked by hand before coding (5/3.4 = 1.4706; 0.225 : 0.07 : 0.0675 →
@@ -390,6 +400,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 899/899, cov 98.50 %, build ok; real data: consensusModel favourite n = 0, so no consensus probability is shown (correct)
 - 2026-12-05 verify ✅ 892/892, cov 98.50 %, build ok; real-data ρ: null (no match with ≥ 2 expert picks); IDs ticked: ALG-AGG-01..04
 - 2026-12-05 verify ✅ 875/875, cov 98.50 %, build ok; IDs ticked: CALC-01, 02, 03, 07, 08, UI-BTN-01
 - 2026-12-05 verify ✅ 855/855, cov 98.45 %, build ok; docs checks 50/50; DoD evidence: `grep hashSeed|rnd() providers.mjs` → none; `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities; `grep -r OPENROUTER dist/` → none; the configured OpenRouter key's value not in dist/

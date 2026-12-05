@@ -367,7 +367,7 @@ with the working notes and runnable worked examples in `research_notes/`. The bu
 |---|---|---|
 | Model probabilities (`modelPredict`) | **Fixed (A3):** the seeded placeholder is gone; the model reports `unavailable` (no probabilities, no tips) until a fitted model exists; matches without bookmaker odds show "Model unavailable" | — |
 | Odds → probability (`eventToEntry`) | **Fixed (A1):** power-method de-margining (`shared/odds.mjs`; Shin, additive, odds-ratio and proportional also available), full precision, with the booksum, method, bookmaker count and snapshot time stored on the match as `market` | — |
-| Source consensus | **Partly fixed (A10, slice 1):** still one vote per provider, but the stats run measures how alike the expert sources pick (pairwise Cohen's κ, ρ = n-weighted mean over pairs with ≥ 20 shared matches) and the UI shows "3/3 (≈ 1.4 independent)" via n_eff = m / (1 + (m − 1)ρ); unmeasured until enough shared picks exist (none yet), and then no number is shown. `shared/aggregate.mjs` also has linear and log pools, naive Bayes, κ, favourite-copy rate and a shrunk confusion matrix | A consensus *probability* (naive Bayes from the market with shrunk track records) is not shown yet (slice 2) |
+| Source consensus | **Fixed (A10):** still one vote per provider, but the stats run measures how alike the expert sources pick (pairwise Cohen's κ, ρ = n-weighted mean over pairs with ≥ 20 shared matches) and the UI shows "3/3 (≈ 1.4 independent)" via n_eff = m / (1 + (m − 1)ρ); unmeasured until enough shared picks exist (none yet), and then no number is shown. `shared/aggregate.mjs` also has linear and log pools, naive Bayes, κ, favourite-copy rate and a shrunk confusion matrix and a consensus *probability*: the de-margined market updated by each expert pick (naive Bayes), each source's settled confusion matrix shrunk (20 pseudo-matches per row) toward the bookmaker favourite's hit rate, tempered by n_eff / n; with ρ unmeasured the picks count as one. Shown in the expert panel and given to the assistant only with a market price and ≥ 30 settled priced matches | Needs `THE_ODDS_API_KEY` and settled history before it appears (none on this machine yet) |
 | Accuracy (`stats.mjs`) | **Fixed (A2):** every rate has `n` and a 95 % Wilson interval; frozen forecasts are scored with log loss, RPS and Brier, and the model is compared with the market (skill score, Diebold–Mariano) | — |
 | Accumulators (`slipSummary`) | Product of leg probabilities | Same-match legs treated as independent; compounded margin not shown |
 | Risk tiers | Minimum leg chance of 65 / 55 / 45 % | Not calibrated, and says nothing about the combined chance |
@@ -579,7 +579,9 @@ Provenance rules (slate schema v2):
   the vote, not inside it. Agreement is shown as a count ("3 of 3 sources"), never as a
   percentage, with the note that agreement is not a probability. Once the sources' dependence
   is measured (`stats.dependence`), it adds "≈ n independent"; until then it says it is not
-  measured.
+  measured. Where the match has a bookmaker price and enough priced matches have settled
+  (`stats.consensusModel`), the expert panel also shows **"Market updated by the experts"**,
+  next to the market alone, with the record and assumptions behind it.
 - Slates written before v2 are normalised on read: placeholder odds/confidence are dropped and
   reversed correct-score orientation is repaired.
 - Slates stored before the seeded model was retired (A3) are normalised on read, by the server
