@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 37) · commit see `git log -1` · tests 899/899 + e2e 8/8 · coverage 98.50 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 38) · commit see `git log -1` · tests 914/914 + e2e 8/8 · coverage 98.50 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A11 Ratings** (Elo, Glicko-2, pi-ratings; no outside data needed); the
-  remaining unticked critical tests are theirs and A6/A7/A8's (A6 waits on the user's decision about
+- Next: **A12 Risk tiers rebased** (calibrated probability bands, compounded margin); the
+  remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
@@ -214,6 +214,19 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] A11 ✅ (iteration 38): `shared/ratings/{elo,glicko2,pi,index}.mjs` and
+  `shared/models/margin.mjs`. Sourced constants only (World Football Elo HFA 100, K 20–60, G;
+  538 NBA K 20, HFA 100, carryover 0.75 → 1505, MOV multiplier; Paine NHL K 6, HFA 50, 0.7
+  carryover, MOVmult, autocorrelation, P(OT); Glicko-2; pi λ 0.035, γ 0.7, b 10, c 3). A test
+  greps the code for the research's unverified constants (tennis K, NFL MOV, σ 11–13, TrueSkill).
+  **Finding:** Glickman's published v = 1.7785 / Δ = −0.4834 come from intermediates rounded to
+  3–4 places (reproduced exactly from them); full precision gives v 1.77898, r′ 1464.051, RD′
+  151.517, σ′ 0.059996, so ALG-G2-01 matches within the paper's rounding and TEST.md says so.
+  Also corrected my own hand value (25.195, not 25.19) before accepting the Elo test. NHL P(OT)
+  uses |EloDiff| (Paine gives no sign convention; noted in the code). `ratingMethod` registers
+  football, basketball, ice hockey and tennis as `not-fitted`; baseball, American football,
+  cricket, handball and volleyball are `unavailable` (ALG-ELO-04). `modelPredict` still
+  publishes nothing and its reason now names what the sport lacks. Fitting waits on A6.
 - [x] A10 ✅ slice 2 (iteration 37): `consensusProbability(match, consensus, stats.consensusModel, ρ)`
   in `shared/predictions.mjs`; `computeStats` adds `consensusModel` (per-source confusion counts
   of settled match-result picks by actual outcome; favourite hit rate). Hand-checked cases: one
@@ -365,7 +378,7 @@ task per iteration, tests first.
 ### P2 / P2-A
 - [ ] B10 Source registry and jobs · [ ] B11 Admin · [ ] B12 Match statistics · [ ] B13 Markets
 - [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [ ] A9 Calibration
-- [ ] A10 Consensus as probability · [ ] A11 Ratings · [ ] A12 Risk tiers
+- [x] A10 Consensus as probability · [x] A11 Ratings · [ ] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)
 - [x] B15 Tracking ✅ (iteration 31)
@@ -400,6 +413,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 914/914, cov 98.50 % (shared/ratings 100 % lines), build ok; IDs ticked: ALG-ELO-01..04, ALG-G2-01, ALG-PI-01
 - 2026-12-05 verify ✅ 899/899, cov 98.50 %, build ok; real data: consensusModel favourite n = 0, so no consensus probability is shown (correct)
 - 2026-12-05 verify ✅ 892/892, cov 98.50 %, build ok; real-data ρ: null (no match with ≥ 2 expert picks); IDs ticked: ALG-AGG-01..04
 - 2026-12-05 verify ✅ 875/875, cov 98.50 %, build ok; IDs ticked: CALC-01, 02, 03, 07, 08, UI-BTN-01

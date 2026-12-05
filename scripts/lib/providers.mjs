@@ -9,6 +9,7 @@
 import { getHtml, pool } from './http.mjs'
 import { normName as norm } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
+import { ratingMethod } from '../../shared/ratings/index.mjs'
 
 export const BASE = 'https://www.bettingexpert.com'
 export const MAX_PER_SPORT = 30
@@ -121,9 +122,14 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
 // signature stays so a real model can be dispatched here by sport.
 export const MODEL_UNAVAILABLE_REASON = 'No fitted model yet: BetPredict publishes no model probabilities until one is validated.'
 
+/**
+ * No probabilities until a fitted, validated model exists. The reason says what the sport
+ * still lacks: a verified rating method not yet fitted (A11), or no verified method at all.
+ */
 // eslint-disable-next-line no-unused-vars
 export function modelPredict(fix, sport, dateISO) {
-  return { probs: null, tips: [], status: 'unavailable', reason: MODEL_UNAVAILABLE_REASON }
+  const r = ratingMethod(sport?.key)
+  return { probs: null, tips: [], status: 'unavailable', reason: `${MODEL_UNAVAILABLE_REASON} ${r.reason}` }
 }
 
 // ---------- scraped verdict helpers ----------

@@ -261,7 +261,7 @@ features on top of it.
   favCopyRate and a shrunk confusion-matrix posterior. `buildConsensus` adds `prob`, `nEff`
   and `independentSources` and keeps the raw counts as a secondary field. The UI shows
   "4/5 agree (≈ 1.5 independent)". → `ALG-AGG-*`
-- [ ] **A11 Ratings for the other sports.** `shared/ratings/{elo,glicko2,pi}.mjs` and
+- [x] **A11 Ratings for the other sports.** `shared/ratings/{elo,glicko2,pi}.mjs` and
   `shared/models/margin.mjs` (a normal model for the margin and spread), dispatched by sport
   key. Use only sourced constants (World Football Elo, 538 NBA and NHL, Glicko-2). Sports with
   no verified method stay `unavailable`. → `ALG-ELO-*`, `ALG-G2-*`, `ALG-PI-*`

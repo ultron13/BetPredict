@@ -366,6 +366,7 @@ with the working notes and runnable worked examples in `research_notes/`. The bu
 | Area | Current behaviour | Problem |
 |---|---|---|
 | Model probabilities (`modelPredict`) | **Fixed (A3):** the seeded placeholder is gone; the model reports `unavailable` (no probabilities, no tips) until a fitted model exists; matches without bookmaker odds show "Model unavailable" | — |
+| Ratings (A11) | `shared/ratings/` has World Football Elo, 538 NBA and Paine NHL Elo (MOV multipliers, autocorrelation, carryover, P(overtime)), Glicko-2 and pi-ratings, plus a normal margin model (`shared/models/margin.mjs`) that refuses to run without a measured σ. Only sourced constants are used; `ratingMethod(sport)` registers football, basketball, ice hockey and tennis, and every other sport is `unavailable` with that reason | Not fitted: ratings need a season of results and a walk-forward check (A6–A8), so `modelPredict` still publishes nothing and says what each sport lacks |
 | Odds → probability (`eventToEntry`) | **Fixed (A1):** power-method de-margining (`shared/odds.mjs`; Shin, additive, odds-ratio and proportional also available), full precision, with the booksum, method, bookmaker count and snapshot time stored on the match as `market` | — |
 | Source consensus | **Fixed (A10):** still one vote per provider, but the stats run measures how alike the expert sources pick (pairwise Cohen's κ, ρ = n-weighted mean over pairs with ≥ 20 shared matches) and the UI shows "3/3 (≈ 1.4 independent)" via n_eff = m / (1 + (m − 1)ρ); unmeasured until enough shared picks exist (none yet), and then no number is shown. `shared/aggregate.mjs` also has linear and log pools, naive Bayes, κ, favourite-copy rate and a shrunk confusion matrix and a consensus *probability*: the de-margined market updated by each expert pick (naive Bayes), each source's settled confusion matrix shrunk (20 pseudo-matches per row) toward the bookmaker favourite's hit rate, tempered by n_eff / n; with ρ unmeasured the picks count as one. Shown in the expert panel and given to the assistant only with a market price and ≥ 30 settled priced matches | Needs `THE_ODDS_API_KEY` and settled history before it appears (none on this machine yet) |
 | Accuracy (`stats.mjs`) | **Fixed (A2):** every rate has `n` and a 95 % Wilson interval; frozen forecasts are scored with log loss, RPS and Brier, and the model is compared with the market (skill score, Diebold–Mariano) | — |
@@ -431,6 +432,9 @@ Code layout:
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
 - `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
+- `shared/ratings/elo.mjs`, `shared/ratings/glicko2.mjs`, `shared/ratings/pi.mjs` — rating engines
+  with sourced constants; `shared/ratings/index.mjs` — the verified method per sport, or why there is none.
+- `shared/models/margin.mjs` — normal margin model (P(margin > line) with a measured σ).
 - `shared/models/score-matrix.mjs` — Dixon–Coles score matrix and the settlement of every football
   market on it (1X2, double chance, DNB, Asian handicap and totals on whole / half / quarter lines,
   team totals, BTTS, correct score) as win / push / lose with fair odds.

@@ -302,12 +302,12 @@ reproduce every number below.
 | [x] ALG-AGG-02 | Naive Bayes: market (0.45, 0.28, 0.27) and one tipster (accuracy 0.5) picking H | (0.620, 0.193, 0.186) |
 | [x] ALG-AGG-03 | Pool (0.50, 0.30, 0.20), (0.60, 0.25, 0.15) and (0.45, 0.30, 0.25) | linear (0.517, 0.283, 0.200); log (0.518, 0.285, 0.198) |
 | [x] ALG-AGG-04 ★ | Consensus UI | shows "≈ n independent" and the agreement-not-probability note |
-| [ ] ALG-ELO-01 ★ | World Football Elo W_e | dr = 0 gives 0.5; dr = 120 gives 0.6661; G(3-goal win) = 1.75 |
-| [ ] ALG-ELO-02 | NBA carryover 0.75 × 1754 + 0.25 × 1505 | 1691.75 |
-| [ ] ALG-ELO-03 | NHL: MOVmult(1); P(OT \| EloDiff = 0) | 0.8048; 0.2438 |
-| [ ] ALG-G2-01 ★ | Glicko-2, Glickman's example (1500 / 200 / 0.06, τ = 0.5) | v 1.7785; Δ −0.4834; r′ 1464.06; RD′ 151.52; σ′ 0.05999 |
-| [ ] ALG-PI-01 | Pi-rating ĝ(R) = sign(R)·(10^(\|R\|/3) − 1), λ = 0.035, γ = 0.7 | ĝ(0) = 0; ĝ(3) = 9; symmetric in sign |
-| [ ] ALG-ELO-04 ★ | A sport with no verified method | the model is `unavailable`; no unverified constants (see the report's unverified list) |
+| [x] ALG-ELO-01 ★ | World Football Elo W_e | dr = 0 gives 0.5; dr = 120 gives 0.6661; G(3-goal win) = 1.75 |
+| [x] ALG-ELO-02 | NBA carryover 0.75 × 1754 + 0.25 × 1505 | 1691.75 |
+| [x] ALG-ELO-03 | NHL: MOVmult(1); P(OT \| EloDiff = 0) | 0.8048; 0.2438 |
+| [x] ALG-G2-01 ★ | Glicko-2, Glickman's example (1500 / 200 / 0.06, τ = 0.5) | v 1.7785; Δ −0.4834; r′ 1464.06; RD′ 151.52; σ′ 0.05999 (the paper rounds its intermediates; full precision gives v 1.77898, so match within 1e-3 / 0.02 / 0.01 / 1e-5) |
+| [x] ALG-PI-01 | Pi-rating ĝ(R) = sign(R)·(10^(\|R\|/3) − 1), λ = 0.035, γ = 0.7 | ĝ(0) = 0; ĝ(3) = 9; symmetric in sign |
+| [x] ALG-ELO-04 ★ | A sport with no verified method | the model is `unavailable`; no unverified constants (see the report's unverified list) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 
