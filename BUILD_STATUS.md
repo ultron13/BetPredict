@@ -11,6 +11,9 @@ task per iteration, tests first.
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
+- Needs the user (optional): `THE_ODDS_API_KEY`. Without it the slate has almost no probability
+  estimates (1 of 161 selections on 2026-12-04), so automatic builds, the consensus probability
+  and the calibration diagrams have nothing to work on; each says so instead of guessing.
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
   sends a browser user agent. Keep, switch to an honest identifier (may be blocked), or disable
   Sportskeeda? Nothing changed until decided.
@@ -409,7 +412,7 @@ task per iteration, tests first.
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
 - [ ] B10 Source registry and jobs · [ ] B11 Admin · [ ] B12 Match statistics · [ ] B13 Markets
-- [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [ ] A9 Calibration
+- [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [x] A9 Calibration
 - [x] A10 Consensus as probability · [x] A11 Ratings · [x] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)
