@@ -322,6 +322,27 @@ describe('assistant API routes', () => {
       'event: done\ndata: {"reply":"Done.","model":"m","matchIds":[],"truncated":false,"actions":[],"slateDate":"2026-12-04","conversationId":null}\n\n',
     ].join(''))
   })
+  it('AI-STREAM-01 ?stream=1 sends a step per tool, then the text, then done with the slip and actions', async () => {
+    const slip = { legs: [], stake: 50, currency: 'R' }
+    const a = fake({ reply: vi.fn(async ({ onStep, onText }) => {
+      onStep({ tool: 'set_stake', ok: true })
+      onText({ round: 1, text: 'Stake ' })
+      onText({ round: 1, text: 'set.' })
+      return { reply: 'Stake set.', model: 'm', matchIds: [], truncated: false, actions: [{ tool: 'set_stake', ok: true }], slip }
+    }) })
+    const res = await request(appWith(a)).post('/api/assistant?stream=1').set('X-Requested-With', 'BetPredict').send({ messages: [user('R50 stake')] })
+    expect(res.headers['content-type']).toMatch(/^text\/event-stream/)
+    const events = res.text.trim().split('\n\n').map((b) => [b.match(/^event: (.+)$/m)[1], JSON.parse(b.match(/^data: (.*)$/m)[1])])
+    expect(events.map(([e]) => e)).toEqual(['step', 'delta', 'delta', 'done'])
+    expect(events.slice(1, 3).map(([, d]) => d.text).join('')).toBe('Stake set.')
+    expect(events[3][1]).toMatchObject({ reply: 'Stake set.', slip, actions: [{ tool: 'set_stake', ok: true }] })
+  })
+  it('AI-STREAM-02 an upstream failure after a step sends an error event and no slip', async () => {
+    const a = fake({ reply: async ({ onStep }) => { onStep({ tool: 'build_accumulator', ok: true }); throw new AssistantError('assistant_unavailable', 502) } })
+    const res = await request(appWith(a)).post('/api/assistant?stream=1').set('X-Requested-With', 'BetPredict').send({ messages: [user('Build one')] })
+    expect(res.text).toBe('event: step\ndata: {"tool":"build_accumulator","ok":true}\n\nevent: error\ndata: {"error":"assistant_unavailable"}\n\n')
+    expect(res.text).not.toMatch(/event: done/)
+  })
   it('POST streams errors as an event, but rejects bad requests with JSON before streaming', async () => {
     const log = vi.fn()
     const busy = createApp({ store: store(), assistant: fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }), log })

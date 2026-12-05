@@ -59,7 +59,8 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
     res = await fetch('/api/assistant', {
       method: 'POST',
       signal,
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict', Accept: onStep ? 'text/event-stream, application/json' : 'application/json' },
+      // Ask for a stream only when this browser can read one; otherwise plain JSON (AI-STREAM-03).
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict', Accept: onStep && canStream() ? 'text/event-stream, application/json' : 'application/json' },
       body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}), ...(conversationId ? { conversationId } : {}) }),
     })
   } catch (e) {
@@ -67,7 +68,10 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
     throw Object.assign(new Error('offline'), { code: 'offline' })
   }
   const type = res.headers.get('content-type') || ''
-  if (res.ok && type.includes('text/event-stream') && res.body) return readStream(res.body, onStep, onDelta)
+  if (res.ok && type.includes('text/event-stream')) {
+    // No readable body (some browsers and proxies): read the whole event stream at once.
+    return readEvents(res.body ? bodyChunks(res.body) : wholeText(res), onStep, onDelta)
+  }
   const body = type.includes('json') ? await res.json().catch(() => null) : null
   if (!res.ok || !body?.reply) {
     const code = body?.error ?? (type.includes('json') ? 'assistant_unavailable' : 'offline')
@@ -78,11 +82,13 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
 
 const fail = (code) => Object.assign(new Error(code), { code })
 
-/** Parse Server-Sent Events: "delta" → onDelta, "step" → onStep; "done" resolves; "error" rejects. */
-async function readStream(stream, onStep, onDelta) {
+/** Whether this browser can read a response as a stream. */
+export const canStream = () => typeof ReadableStream !== 'undefined' && typeof TextDecoder !== 'undefined'
+
+/** Text chunks of a response body as they arrive. */
+async function* bodyChunks(stream) {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
-  let buf = ''
   for (;;) {
     let chunk
     try {
@@ -91,8 +97,25 @@ async function readStream(stream, onStep, onDelta) {
       if (e.name === 'AbortError') throw e
       throw fail('assistant_unavailable')
     }
-    if (chunk.done) break
-    buf += decoder.decode(chunk.value, { stream: true })
+    if (chunk.done) return
+    yield decoder.decode(chunk.value, { stream: true })
+  }
+}
+/** The whole response text as one chunk. */
+async function* wholeText(res) {
+  try {
+    yield await res.text()
+  } catch (e) {
+    if (e.name === 'AbortError') throw e
+    throw fail('assistant_unavailable')
+  }
+}
+
+/** Parse Server-Sent Events: "delta" → onDelta, "step" → onStep; "done" resolves; "error" rejects. */
+async function readEvents(chunks, onStep, onDelta) {
+  let buf = ''
+  for await (const text of chunks) {
+    buf += text
     let cut
     while ((cut = buf.indexOf('\n\n')) !== -1) {
       const block = buf.slice(0, cut)

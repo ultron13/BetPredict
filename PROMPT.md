@@ -210,7 +210,7 @@ features on top of it.
 - [x] **B7 Conversation persistence.** Conversations and messages stored for logged-in users
   (`/api/conversations`), with the current slip as conversation state; a history list in the
   panel. → `AI-CONV-*`
-- [ ] **B8 Streaming replies.** SSE from `POST /api/assistant?stream=1`: status events while
+- [x] **B8 Streaming replies.** SSE from `POST /api/assistant?stream=1`: status events while
   tools run ("Searching selections…"), then the text; the panel shows a typing indicator and
   partial text; it falls back to the current JSON mode. → `AI-STREAM-*`
 - [ ] **B9 Chat UI completeness.** Suggested prompts, fixture cards (clickable to the match row),

@@ -227,10 +227,11 @@ export function createApp({
     const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
     const args = { messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb }
 
-    // Accept: text/event-stream → Server-Sent Events: "delta" { round, text } as the model
-    // writes, a "step" per tool the assistant runs, then "done" with the same body as the
+    // Accept: text/event-stream (or ?stream=1, for clients that cannot set Accept) →
+    // Server-Sent Events: "delta" { round, text } as the model writes, a "step"
+    // { tool, ok } per tool the assistant runs, then "done" with the same body as the
     // JSON reply, or "error" with { error }.
-    if (String(req.get('accept') ?? '').includes('text/event-stream')) {
+    if (req.query.stream === '1' || String(req.get('accept') ?? '').includes('text/event-stream')) {
       res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' })
       res.flushHeaders()
       const send = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }

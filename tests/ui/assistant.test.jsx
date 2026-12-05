@@ -3,6 +3,7 @@ import { render, screen, within, waitFor, fireEvent } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { assistantStatus, askAssistant, toBlocks, toInline, errorText, ERROR_TEXT } from '../../src/lib/assistant.js'
 import AssistantPanel, { Reply } from '../../src/components/AssistantPanel.jsx'
+import { SlipContext, useSlipState } from '../../src/hooks/useSlip.js'
 
 const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
 const html = (status = 200) => ({ ok: status < 400, status, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html') } })
@@ -172,6 +173,52 @@ describe('streamed answers', () => {
     s.push('event: done\ndata: {"reply":"Here is your double."}\n\n')
     expect(await screen.findByText('Here is your double.')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Steps so far' })).toBeNull()
+  })
+  it('AI-STREAM-02 an error mid-stream shows Try again and leaves the slip as it was', async () => {
+    window.localStorage.clear()
+    let api
+    function WithSlip() {
+      api = useSlipState()
+      return <SlipContext.Provider value={api}><AssistantPanel open onClose={() => {}} date="2026-12-04" /></SlipContext.Provider>
+    }
+    let s = sseResponse()
+    stubFetch(async () => s.res)
+    render(<WithSlip />)
+    const before = JSON.stringify(api.slip)
+    await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Build a 3-leg acca{Enter}')
+    s.push('event: step\ndata: {"tool":"build_accumulator","ok":true}\n\nevent: delta\ndata: {"round":1,"text":"Here is"}\n\n')
+    await screen.findByRole('list', { name: 'Steps so far' })
+    s.push('event: error\ndata: {"error":"assistant_unavailable"}\n\n')
+    expect(await screen.findByRole('alert')).toHaveTextContent(errorText('assistant_unavailable'))
+    expect(JSON.stringify(api.slip)).toBe(before) // the tool ran on the server, but no done: nothing applied
+    expect(screen.queryByText('Here is')).toBeNull() // the partial text is dropped
+    s = sseResponse()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    s.push('event: done\ndata: {"reply":"Built it this time."}\n\n')
+    expect(await screen.findByText('Built it this time.')).toBeInTheDocument()
+  })
+})
+
+describe('stream fallbacks (AI-STREAM-03)', () => {
+  it('a browser that cannot read streams asks for JSON and gets the reply', async () => {
+    const fn = stubFetch(async () => json({ reply: 'Plain JSON.' }))
+    vi.stubGlobal('ReadableStream', undefined)
+    const steps = []
+    expect(await askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: (x) => steps.push(x) })).toEqual({ reply: 'Plain JSON.' })
+    expect(fn.mock.calls[0][1].headers.Accept).toBe('application/json')
+    expect(steps).toEqual([])
+  })
+  it('an event stream without a readable body is read whole', async () => {
+    const text = 'event: step\ndata: {"tool":"get_fixtures","ok":true}\n\nevent: done\ndata: {"reply":"Read whole."}\n\n'
+    stubFetch(async () => ({ ok: true, status: 200, headers: { get: () => 'text/event-stream' }, body: null, text: async () => text }))
+    const steps = []
+    expect(await askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: (x) => steps.push(x) })).toEqual({ reply: 'Read whole.' })
+    expect(steps).toEqual([{ tool: 'get_fixtures', ok: true }])
+    stubFetch(async () => ({ ok: true, status: 200, headers: { get: () => 'text/event-stream' }, body: null, text: async () => { throw new TypeError('network') } }))
+    await expect(askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: () => {} })).rejects.toMatchObject({ code: 'assistant_unavailable' })
+    const abort = new DOMException('aborted', 'AbortError')
+    stubFetch(async () => ({ ok: true, status: 200, headers: { get: () => 'text/event-stream' }, body: null, text: async () => { throw abort } }))
+    await expect(askAssistant({ messages: [{ role: 'user', content: 'q' }], onStep: () => {} })).rejects.toBe(abort)
   })
 })
 

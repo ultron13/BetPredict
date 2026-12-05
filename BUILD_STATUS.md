@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 20) · commit see `git log -1` · tests 657/657 · coverage 98.49 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 21) · commit see `git log -1` · tests 662/662 · coverage 98.49 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B8 Streaming replies**: largely done in loop 1; check each AI-STREAM-* ID against the
-  code and tests, fill gaps, then tick.
+- Next: **B9 Chat UI completeness** (suggested prompts, fixture cards linking to the match row,
+  accumulator card actions Open / Copy / Save / Edit via chat, error and retry states; UI-AI-*).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -158,6 +158,13 @@ task per iteration, tests first.
   reload → restored → history. Found there: the hidden log still showed under the history (CSS
   `display: flex` beat `hidden`; jsdom cannot see it), fixed; the model cited "DATA; get_fixtures"
   as a source, prompt now forbids citing tool or field names.
+- [x] B8 Streaming replies ✅ (iteration 21): audit against AI-STREAM-01..03. Added `?stream=1`
+  as an alternative to the Accept header; client asks for a stream only when it can read one
+  (`canStream`), and reads an event stream without a readable body whole (was reported as
+  offline). Parser now takes text chunks from either source (`readEvents`). Tests: done with
+  slip and actions over `?stream=1`; error after a step (no done, no slip); panel shows Try again
+  with the slip unchanged and the partial text dropped; both fallbacks. Spec named the tool event
+  `status`; kept `step` and corrected the TEST.md row.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -195,6 +202,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 662/662, cov 98.49 %, build ok; IDs ticked: AI-STREAM-01..03
 - 2026-12-05 verify ✅ 657/657, cov 98.49 %, build ok; browser + real model: stored, restored after
   reload, history ✅; IDs ticked: AI-CONV-01..03
 - 2026-12-05 verify ✅ 638/638, cov 98.5 %, build ok; live model: fixtures count in one call,

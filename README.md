@@ -314,6 +314,12 @@ after a reload its messages come back (the builder keeps its own accumulator). T
 lists conversations to open (which also restores the accumulator the conversation ended with, with
 Undo), rename or delete. Signed out, nothing is stored and the chat lasts until the page closes.
 
+Streaming is asked for with `Accept: text/event-stream` or `?stream=1`. The events are `step`
+`{ tool, ok }` per tool run, `delta` `{ round, text }` as the model writes, then `done` (the same
+body as the JSON reply, with the slip and actions) or `error` `{ error }`; an error mid-stream
+applies nothing. A browser that cannot read streams asks for JSON instead, and an event stream
+whose body cannot be read incrementally is read whole.
+
 While the assistant works, the panel lists each step as it happens ("Searching selections on the slate", "Building your accumulator", with ✓ or ✕), streamed from the server; the answer then appears as the model writes it (text from a round that ended in tool calls is replaced by the next round's).
 
 ## Prediction algorithms
