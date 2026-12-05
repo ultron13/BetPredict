@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   selectionOptions, findSelection, findSelections, slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, autoBuild,
   slipText, sanitizeSlip, selectionKey, slipGroup, isValidOdds, isValidStake, rankSelections, isResultLeg,
-  DOUBLE_CHANCE, MAX_LEGS, RISK_MIN_PROB, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, MARKET_FILTERS,
+  DOUBLE_CHANCE, MAX_LEGS, RISK_TIERS, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, MARKET_FILTERS,
 } from '../../shared/slip.mjs'
 import { scoreMatrix, marketOutcome } from '../../shared/models/score-matrix.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
@@ -262,7 +262,8 @@ describe('autoBuild', () => {
     expect(legs.slice(0, 2).every((l) => l.tier === 'agree')).toBe(true)
     const groups = legs.reduce((g, l) => ({ ...g, [l.group]: (g[l.group] || 0) + 1 }), {})
     expect(Math.max(...Object.values(groups))).toBeLessThanOrEqual(2)
-    expect(legs.every((l) => l.prob >= RISK_MIN_PROB.balanced)).toBe(true)
+    const p = legs.reduce((x, l) => x * l.prob, 1)
+    expect(p >= RISK_TIERS.balanced.min && p <= RISK_TIERS.balanced.max).toBe(true)
   })
   it('honours a market filter without the mixing cap, and clamps the size', () => {
     const s = slateOf(matches(3))
@@ -273,19 +274,57 @@ describe('autoBuild', () => {
   it('explains when not enough matches qualify', () => {
     const out = autoBuild(slateOf(matches(3)), { legs: 5, risk: 'conservative', market: 'result', sport: 'football' })
     expect(out.legs).toEqual([])
-    expect(out.available).toBe(0)
-    expect(out.error).toBe('Only 0 matches have a selection that fits (estimated chance at least 65%, market result, sport football).')
+    expect(out.available).toBe(3)
+    expect(out.error).toBe('Only 3 matches have a selection that fits (an estimated chance, market result, sport football).')
+    expect(autoBuild(slateOf(matches(3)), { legs: 2, minProb: 0.9 }).error).toBe('Only 0 matches have a selection that fits (estimated chance at least 90%).')
+  })
+  // Each match offers double chance 0.8 (two), draw no bet 0.75 / 0.25, Over 2.5 0.7, the
+  // result 0.6 and the outsider's double chance 0.4. Expected values are worked by hand.
+  it('ALG-AC-07 risk levels are bands of the combined estimated chance, not per-leg minima', () => {
+    const s = slateOf(matches(12))
+    const prob = (o) => o.legs.reduce((x, l) => x * l.prob, 1)
+    expect(RISK_TIERS).toEqual({ conservative: { min: 0.25, max: 1, label: '≥ 25 %' }, balanced: { min: 0.1, max: 0.25, label: '10–25 %' }, bold: { min: 0.02, max: 0.1, label: '2–10 %' } })
+    // Conservative, 3 legs: the likeliest legs, 0.8 · 0.8 · 0.75 = 0.48, already in the band.
+    const c = autoBuild(s, { legs: 3, risk: 'conservative' })
+    expect(prob(c)).toBeCloseTo(0.48, 12)
+    expect(c).toMatchObject({ band: '25–50 %' })
+    expect(c.combinedProb).toBeCloseTo(0.48, 12)
+    // Balanced, 4 legs: likeliest 0.8² · 0.75² = 0.36 is above 25 %; one 0.8 leg becomes 0.4 → 0.18.
+    const b = autoBuild(s, { legs: 4, risk: 'balanced' })
+    expect(prob(b)).toBeCloseTo(0.18, 12)
+    expect(b.legs.map((l) => l.prob).sort()).toEqual([0.4, 0.75, 0.75, 0.8])
+    // Bold, 6 legs: lands in 2–10 %.
+    const bo = prob(autoBuild(s, { legs: 6, risk: 'bold' }))
+    expect(bo >= 0.02 && bo <= 0.1).toBe(true)
+    // Without a level: the likeliest legs, no band.
+    expect(prob(autoBuild(s, { legs: 3 }))).toBeCloseTo(0.48, 12)
+  })
+  it('says how near the nearest combination came, and which way to move', () => {
+    const s = slateOf(matches(12))
+    // Twelve legs, at most six per market: 0.8^6 · 0.75^6 = 0.0467 is the most likely possible.
+    expect(autoBuild(s, { legs: 12, risk: 'conservative' })).toEqual({ legs: [], available: 12, error: 'No 12-leg combination has an estimated combined chance in the conservative band (≥ 25 %); the nearest is 4.7%, less likely than the band. Fewer legs, or a bolder level, would fit.' })
+    // One leg can be no less likely than 0.25, above the bold band.
+    expect(autoBuild(s, { legs: 1, risk: 'bold' }).error).toBe('No 1-leg combination has an estimated combined chance in the bold band (2–10 %); the nearest is 25%, more likely than the band. More legs, or a more conservative level, would fit.')
+  })
+  it('legs without a probability estimate are never chosen automatically', () => {
+    const ms = matches(2)
+    const unpriced = match({ id: 'u', home: 'U', away: 'V', probs: null, tips: [tip('sm', 'Match Result', 'U to win')] })
+    const s = slateOf([...ms, unpriced])
+    expect(findSelections(s, {}).some((o) => o.matchId === 'u')).toBe(true)
+    expect(autoBuild(s, { legs: 3 }).error).toBe('Only 2 matches have a selection that fits (an estimated chance).')
   })
   it('swaps legs to reach an odds window, or says how close it got', () => {
     // Each match offers Over 2.5 @1.4 (70%) and the result @1.6 (60%); DC @ ~1.25.
     const s = slateOf(matches(6))
-    const low = autoBuild(s, { legs: 3, risk: 'bold', market: 'any', maxTotalOdds: 2.2 })
+    const low = autoBuild(s, { legs: 3, market: 'any', maxTotalOdds: 2.2 })
     expect(low.error).toBeUndefined()
+    // Odds ≤ 2.2 imply a chance far above the bold band's 10 %: the band is reported, not ignored.
+    expect(autoBuild(s, { legs: 3, risk: 'bold', maxTotalOdds: 2.2 }).error).toMatch(/^No 3-leg combination has an estimated combined chance in the bold band/)
     expect(low.legs.reduce((p, l) => p * l.odds, 1)).toBeLessThanOrEqual(2.2)
     const high = autoBuild(s, { legs: 3, risk: 'bold', minTotalOdds: 4 })
     expect(high.legs.reduce((p, l) => p * l.odds, 1)).toBeGreaterThanOrEqual(4)
     const impossible = autoBuild(s, { legs: 2, risk: 'bold', minTotalOdds: 100 })
-    expect(impossible.error).toMatch(/^No 2-leg combination found with combined odds 100–…; the closest was [\d.]+\.$/)
+    expect(impossible.error).toMatch(/^No 2-leg combination found with combined odds 100–… in the bold band; the closest was [\d.]+\.$/)
     expect(autoBuild(s, { legs: 2, maxTotalOdds: 1.01 }).error).toMatch(/…–1.01/)
   })
 })

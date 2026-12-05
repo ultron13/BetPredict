@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 38) · commit see `git log -1` · tests 914/914 + e2e 8/8 · coverage 98.50 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 39) · commit see `git log -1` · tests 917/917 + e2e 8/8 · coverage 98.50 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A12 Risk tiers rebased** (calibrated probability bands, compounded margin); the
-  remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
+- Next: the remaining DoD items (Performance page check, manual smoke, no-fake-data/secrets
+  sweep); the remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
@@ -214,6 +214,24 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] A12 ✅ (iteration 39): `RISK_MIN_PROB` (65/55/45 % per leg) is gone. `RISK_TIERS` in
+  `shared/acca-math.mjs` makes a risk level a band of the accumulator's combined estimated chance
+  (conservative ≥ 25 %, balanced 10–25 %, bold 2–10 %, the existing `RISK_BANDS`). `autoBuild`
+  takes legs in the usual order, then swaps one at a time (respecting one-leg-per-match and the
+  half-per-market cap) until the combined chance is in the band and the combined odds in any
+  window, minimising a log-scale distance to both. Legs without a probability estimate are no
+  longer auto-picked. Errors say how near the nearest combination came and which way to move;
+  my first wording said "bolder" for both directions and was corrected before the tests.
+  Hand-checked: 0.48, 0.18, 0.8⁶·0.75⁶ = 4.7 %, 25 %. An old test asked for "bold" with combined
+  odds ≤ 2.2, which is contradictory (≥ ~45 % implied); it now asserts the band error. The daily
+  accumulators' `MIN_LEG_PROB` (0.5) stays as an eligibility rule ("likelier than not"), not a
+  risk level, since those accumulators have fixed sizes and show their band; documented in code.
+  The compounded margin and "1 in N" were already shown (ALG-AC-06). New ID ALG-AC-07.
+  **Real data:** the 2026-12-04 slate has 161 selections and only 1 with a probability estimate
+  (no Odds API key; the model is unavailable since A3), so every automatic build answers "Only 0
+  matches have a selection that fits", as it already did before this change (checked on the
+  previous commit). The assistant's suggested "conservative 5-leg" prompt therefore needs
+  `THE_ODDS_API_KEY`. Known limitation, not a defect.
 - [x] A11 ✅ (iteration 38): `shared/ratings/{elo,glicko2,pi,index}.mjs` and
   `shared/models/margin.mjs`. Sourced constants only (World Football Elo HFA 100, K 20–60, G;
   538 NBA K 20, HFA 100, carryover 0.75 → 1505, MOV multiplier; Paine NHL K 6, HFA 50, 0.7
@@ -378,7 +396,7 @@ task per iteration, tests first.
 ### P2 / P2-A
 - [ ] B10 Source registry and jobs · [ ] B11 Admin · [ ] B12 Match statistics · [ ] B13 Markets
 - [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [ ] A9 Calibration
-- [x] A10 Consensus as probability · [x] A11 Ratings · [ ] A12 Risk tiers
+- [x] A10 Consensus as probability · [x] A11 Ratings · [x] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)
 - [x] B15 Tracking ✅ (iteration 31)
@@ -413,6 +431,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 917/917, cov 98.5 %, build ok; IDs ticked: ALG-AC-07 (new)
 - 2026-12-05 verify ✅ 914/914, cov 98.50 % (shared/ratings 100 % lines), build ok; IDs ticked: ALG-ELO-01..04, ALG-G2-01, ALG-PI-01
 - 2026-12-05 verify ✅ 899/899, cov 98.50 %, build ok; real data: consensusModel favourite n = 0, so no consensus probability is shown (correct)
 - 2026-12-05 verify ✅ 892/892, cov 98.50 %, build ok; real-data ρ: null (no match with ≥ 2 expert picks); IDs ticked: ALG-AGG-01..04

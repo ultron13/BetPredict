@@ -17,7 +17,7 @@
 import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './predictions.mjs'
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
-import { compoundedMargin, impliedChance, riskBand, oneInN } from './acca-math.mjs'
+import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
 export const TYPICAL_MARGIN = 0.05
@@ -34,8 +34,7 @@ export const isAsianHandicap = (market) => /asian handicap/i.test(String(market)
 /** Correct score: one exact score among dozens, so a pick wins rarely even when well judged. */
 export const isHighUncertainty = (market) => isCorrectScore(market)
 
-/** Risk presets: the lowest estimated chance a leg may have. */
-export const RISK_MIN_PROB = { conservative: 0.65, balanced: 0.55, bold: 0.45 }
+export { RISK_TIERS }
 
 /** Market filters accepted by the builder and the assistant. */
 export const MARKET_FILTERS = {
@@ -473,12 +472,30 @@ export function gradeSlip(slip, slatesByDate) {
  * mixed markets when no market is requested, then nudged into an odds window.
  * Returns { legs } or { legs: [], error, available }.
  */
+const pct = (p) => `${Math.round(p * 1000) / 10}%`
+/** How far x is outside [lo, hi] on a log scale (0 inside); a missing bound is open. */
+const logGap = (x, lo, hi) => (lo != null && x < lo ? Math.log(lo / x) : 0) + (hi != null && x > hi ? Math.log(x / hi) : 0)
+
+/**
+ * Build an accumulator by fixed rules: one leg per match, markets mixed (no group over half
+ * the legs unless a market is asked for), correct score never. Legs need a probability
+ * estimate. Legs are taken in the usual order (experts agreeing first, then likeliest); then, one swap at a time, legs are exchanged
+ * for unused selections from other matches until the combined estimated chance is inside
+ * the risk level's band (RISK_TIERS, backlog A12) and the combined odds inside any odds
+ * window. When no combination gets there, an error says how close the nearest one came.
+ * `minProb` (an explicit per-leg floor from the user) still filters legs.
+ */
 export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds, ...filters } = {}) {
   const n = Math.max(1, Math.min(MAX_LEGS, Math.round(size) || 0))
-  const minProb = filters.minProb ?? RISK_MIN_PROB[risk] ?? RISK_MIN_PROB.balanced
+  const tier = RISK_TIERS[risk] ?? null
   // Correct score is never chosen automatically (high uncertainty); a user can add one by hand.
-  const pool = findSelections(slate, { ...filters, minProb }).filter((o) => isValidOdds(o.odds) && !o.highUncertainty)
+  const pool = findSelections(slate, filters).filter((o) => isValidOdds(o.odds) && !o.highUncertainty && Number.isFinite(o.prob) && o.prob > 0)
   const cap = (filters.market ?? 'any') === 'any' && n > 1 ? Math.ceil(n / 2) : n
+  const ask = [
+    filters.minProb != null ? `estimated chance at least ${Math.round(filters.minProb * 100)}%` : 'an estimated chance',
+    filters.market && filters.market !== 'any' ? `market ${filters.market}` : null,
+    filters.sport ? `sport ${filters.sport}` : null,
+  ].filter(Boolean).join(', ')
 
   const picked = []
   const used = new Set()
@@ -491,36 +508,37 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
     picked.push(o)
   }
   const available = new Set(pool.map(matchKey)).size
-  if (picked.length < n) {
-    return { legs: [], available, error: `Only ${picked.length} matches have a selection that fits (estimated chance at least ${Math.round(minProb * 100)}%${filters.market && filters.market !== 'any' ? `, market ${filters.market}` : ''}${filters.sport ? `, sport ${filters.sport}` : ''}).` }
-  }
+  if (picked.length < n) return { legs: [], available, error: `Only ${picked.length} matches have a selection that fits (${ask}).` }
 
-  // Nudge into the odds window: swap one leg at a time for an unused selection
-  // from another match that moves the combined odds toward the window.
-  const total = () => picked.reduce((p, l) => p * l.odds, 1)
-  const inWindow = (t) => (minTotalOdds == null || t >= minTotalOdds) && (maxTotalOdds == null || t <= maxTotalOdds)
-  for (let step = 0; step < 60 && !inWindow(total()); step++) {
-    const t = total()
-    const wantUp = minTotalOdds != null && t < minTotalOdds
-    const dist = (x) => (wantUp ? Math.max(0, minTotalOdds - x) : Math.max(0, x - maxTotalOdds))
+  const odds = () => picked.reduce((p, l) => p * l.odds, 1)
+  const prob = () => picked.reduce((p, l) => p * l.prob, 1)
+  const gap = (o, p) => logGap(o, minTotalOdds, maxTotalOdds) + (tier ? logGap(p, tier.min, tier.max) : 0)
+  for (let step = 0; step < 4 * MAX_LEGS && gap(odds(), prob()) > 0; step++) {
+    const [o0, p0] = [odds(), prob()]
     let best = null
     for (let i = 0; i < picked.length; i++) {
       const others = new Set(picked.filter((_, j) => j !== i).map(matchKey))
       for (const o of pool) {
         if (others.has(matchKey(o)) || o.key === picked[i].key) continue
-        if (wantUp ? o.odds <= picked[i].odds : o.odds >= picked[i].odds) continue
-        const nt = (t / picked[i].odds) * o.odds
-        if (!best || dist(nt) < best.d) best = { i, o, d: dist(nt) }
+        if (o.group !== picked[i].group && (groups[o.group] || 0) >= cap) continue
+        const d = gap((o0 / picked[i].odds) * o.odds, (p0 / picked[i].prob) * o.prob)
+        if (!best || d < best.d) best = { i, o, d }
       }
     }
-    if (!best || best.d >= dist(t)) break
+    if (!best || best.d >= gap(o0, p0)) break
+    groups[picked[best.i].group]--
+    groups[best.o.group] = (groups[best.o.group] || 0) + 1
     picked[best.i] = best.o
   }
-  const t = total()
-  if (!inWindow(t)) {
-    return { legs: [], available, error: `No ${n}-leg combination found with combined odds ${minTotalOdds ?? '…'}–${maxTotalOdds ?? '…'}; the closest was ${r2(t)}.` }
+  const [o, p] = [odds(), prob()]
+  if (tier && logGap(p, tier.min, tier.max) > 0) {
+    const way = p > tier.max ? 'more likely than' : 'less likely than'
+    return { legs: [], available, error: `No ${n}-leg combination has an estimated combined chance in the ${risk} band (${tier.label}); the nearest is ${pct(p)}, ${way} the band. ${p > tier.max ? 'More legs, or a more conservative level,' : 'Fewer legs, or a bolder level,'} would fit.` }
   }
-  return { legs: picked }
+  if (logGap(o, minTotalOdds, maxTotalOdds) > 0) {
+    return { legs: [], available, error: `No ${n}-leg combination found with combined odds ${minTotalOdds ?? '…'}–${maxTotalOdds ?? '…'}${tier ? ` in the ${risk} band` : ''}; the closest was ${r2(o)}.` }
+  }
+  return { legs: picked, combinedProb: p, band: riskBand(p)?.label ?? null }
 }
 
 /** Plain-text slip for the clipboard. */

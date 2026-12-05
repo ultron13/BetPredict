@@ -265,7 +265,7 @@ features on top of it.
   `shared/models/margin.mjs` (a normal model for the margin and spread), dispatched by sport
   key. Use only sourced constants (World Football Elo, 538 NBA and NHL, Glicko-2). Sports with
   no verified method stay `unavailable`. → `ALG-ELO-*`, `ALG-G2-*`, `ALG-PI-*`
-- [ ] **A12 Risk tiers rebased.** Replace `RISK_MIN_PROB` and `MIN_LEG_PROB` with calibrated
+- [x] **A12 Risk tiers rebased.** Replace `RISK_MIN_PROB` and `MIN_LEG_PROB` with calibrated
   probabilities and combined-probability bands. Show the compounded margin in the builder and
   the assistant's tool output. Never rank by expected value as advice. → `ALG-AC-05..06`
 - [ ] (Deferred) Gradient-boosted model on rating features, and copula Monte Carlo. Start only

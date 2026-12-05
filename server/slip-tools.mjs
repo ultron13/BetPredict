@@ -12,7 +12,7 @@
  */
 import {
   findSelections, findSelection, selectionOptions, autoBuild, slipSummary, legOdds, isValidStake,
-  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_MIN_PROB, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
+  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../shared/slip.mjs'
 import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbability } from '../shared/predictions.mjs'
 import { probFromLabel } from '../shared/accumulators.mjs'
@@ -64,7 +64,7 @@ export const TOOL_DEFS = [
   }, ['id']),
   fn('build_accumulator', "Replace the user's accumulator with a new one built by fixed rules from the slate (one leg per match).", {
     legs: { type: 'integer', minimum: 1, maximum: MAX_LEGS },
-    risk: { type: 'string', enum: Object.keys(RISK_MIN_PROB), description: 'conservative: legs ≥65% estimated chance; balanced ≥55%; bold ≥45%.' },
+    risk: { type: 'string', enum: Object.keys(RISK_TIERS), description: "Target band for the accumulator's combined estimated chance (not per leg): conservative ≥25%; balanced 10–25%; bold 2–10%. Omit for the likeliest legs with no band." },
     ...filterProps,
     min_total_odds: { type: 'number' },
     max_total_odds: { type: 'number' },
@@ -298,7 +298,7 @@ export async function runTool(name, args, state) {
       const out = autoBuild(slate, {
         ...filters,
         legs: a.legs,
-        risk: Object.hasOwn(RISK_MIN_PROB, a.risk) ? a.risk : undefined,
+        risk: Object.hasOwn(RISK_TIERS, a.risk) ? a.risk : undefined,
         minTotalOdds: Number.isFinite(a.min_total_odds) ? a.min_total_odds : undefined,
         maxTotalOdds: Number.isFinite(a.max_total_odds) ? a.max_total_odds : undefined,
       })

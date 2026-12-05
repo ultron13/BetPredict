@@ -6,7 +6,8 @@
  * market (when priced) or the BetPredict Model. Rules:
  *   - one leg per match (legs from the same match are correlated);
  *   - only gradable picks (no correct scores, no totals without a line);
- *   - each leg estimated at MIN_LEG_PROB or better;
+ *   - each leg estimated at MIN_LEG_PROB or better (an eligibility rule, "likelier than not",
+ *     not a risk level: risk is the accumulator's combined-chance band, shown with it);
  *   - ranked: expert + model agree > expert only > model only, then probability;
  *   - no market group takes more than half the legs, so every accumulator mixes markets.
  * Grading reads the per-tip grades in the settlement ledger (result.tipResults);
@@ -16,6 +17,7 @@ import { isResultMarket, pickOutcome, sourceKind } from './predictions.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 
 export const ACCA_SIZES = [6, 8, 10, 13, 16, 20, 25, 30]
+/** A leg must be likelier than not by its estimate to join a daily accumulator (eligibility, not risk). */
 export const MIN_LEG_PROB = 0.5
 /** Where a leg's probability came from, in words. */
 export const PROB_FROM_LABEL = { market: 'market', model: 'model', 'market-goals': 'market goal model' }

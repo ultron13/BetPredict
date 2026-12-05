@@ -52,6 +52,18 @@ export const RISK_BANDS = [
   { min: 0, label: '< 2 %', name: 'Very long shot' },
 ]
 
+/**
+ * Risk levels for the automatic builder (backlog A12): a target band for the accumulator's
+ * combined estimated probability, not a minimum per leg. They are the bands above, so a
+ * "conservative" accumulator is one whose estimated chance is at least 25 %, whatever its
+ * leg count. Below 2 % no level applies; a user can still build one by hand.
+ */
+export const RISK_TIERS = {
+  conservative: { min: 0.25, max: 1, label: '≥ 25 %' },
+  balanced: { min: 0.1, max: 0.25, label: '10–25 %' },
+  bold: { min: 0.02, max: 0.1, label: '2–10 %' },
+}
+
 export function riskBand(p) {
   if (!(Number.isFinite(p) && p >= 0 && p <= 1)) return null
   return RISK_BANDS.find((b) => p >= b.min)

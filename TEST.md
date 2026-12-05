@@ -283,6 +283,7 @@ reproduce every number below.
 | [x] ALG-AC-04 | `kOfN` Poisson-binomial on five legs of 0.85 | P(all 5) = 0.4437; distribution sums to 1 |
 | [x] ALG-AC-05 ★ | Risk band labels | combined probability 0.30 gives "25–50 %"; 0.015 gives "< 2 %"; "1 in N" = round(1/p) |
 | [x] ALG-AC-06 | Builder and assistant show the compounded margin and "1 in N" | rendered; no EV-based ranking wording |
+| [x] ALG-AC-07 | Auto-builder risk levels are combined-chance bands | 12 matches (DC 0.8, DNB 0.75, O2.5 0.7, 1X2 0.6, DC 0.4, DNB 0.25): conservative 3 legs → 0.48; balanced 4 → 0.18; 12 conservative → error, nearest 0.8⁶·0.75⁶ = 4.7 %; bold 1 leg → error, nearest 25 % |
 
 **Data, fitting, backtest, calibration, aggregation and ratings (A6–A11).**
 
