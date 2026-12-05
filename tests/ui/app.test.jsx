@@ -78,7 +78,12 @@ describe('App — live API', () => {
     const hit = screen.getByText('Hit rate, 31 days').closest('.figure')
     await waitFor(() => expect(hit).toHaveTextContent('50%')) // 1 won, 1 lost in window
     expect(hit).toHaveTextContent('1 of 2 graded headline picks')
-    const sync = screen.getByRole('heading', { name: 'Provider sync' }).closest('section')
+    const sync = screen.getByRole('heading', { name: 'Recently updated sources' }).closest('section')
+    // Newest first (bettingexpert 06:00:30, SportsMole 06:00:10); a provider with no run says so.
+    const names = within(sync).getAllByRole('listitem').map((li) => li.querySelector('.sync-name').textContent)
+    expect(names.slice(0, 2)).toEqual(['bettingexpert', 'SportsMole'])
+    expect(within(sync).getAllByRole('listitem')[0].querySelector('time')).toHaveAttribute('dateTime', '2026-12-04T06:00:30Z')
+    expect(within(sync).getAllByText('not run').length).toBeGreaterThan(0)
     expect(within(sync).getByText('Failed')).toBeInTheDocument()
     expect(within(sync).getByText('Not configured')).toBeInTheDocument()
     expect(within(sync).getAllByText('Not reported').length).toBeGreaterThan(0)

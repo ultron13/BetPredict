@@ -190,9 +190,9 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 
 | ID | Case |
 |---|---|
-| [ ] UI-DASH-01 ★ | Every dashboard widget renders from the slate or stats fixture; with an empty slate each shows an empty state (no placeholder numbers) |
-| [ ] UI-DASH-02 | Strongest consensus lists matches by agreement with the "agreement ≠ probability" note |
-| [ ] UI-DASH-03 | Logged in, the user's saved accumulators with grades appear; logged out, a sign-in prompt |
+| [x] UI-DASH-01 ★ | Every dashboard widget renders from the slate or stats fixture; with an empty slate each shows an empty state (no placeholder numbers) |
+| [x] UI-DASH-02 | Strongest consensus lists matches by agreement with the "agreement ≠ probability" note |
+| [x] UI-DASH-03 | Logged in, the user's saved accumulators with grades appear; logged out, a sign-in prompt |
 | [ ] TRK-01 ★ | Hit rate for 7, 14 and 31 days computed from the settled fixtures equals a hand-computed value; voids and pending are excluded and shown separately |
 | [ ] TRK-02 ★ | Every displayed % has an `n = …` beside it; samples under 20 are flagged |
 | [ ] TRK-03 | Saved-accumulator outcome history by status and category |

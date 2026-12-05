@@ -5,11 +5,13 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks, Trophy } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
 import { ResultBadge } from './predictions.jsx'
-import { useSlipContext } from '../hooks/useSlip.js'
+import { useSlipContext, useSlates } from '../hooks/useSlip.js'
+import { useAuth } from '../hooks/useAuth.js'
+import { AuthDialog } from './AccountMenu.jsx'
 import { useTrackedBets } from '../pages/Tracker.jsx'
 import { accaToSlipLegs } from '../pages/Accumulators.jsx'
 import { money } from '../pages/Builder.jsx'
-import { trackerSummary, slipSummary } from '../../shared/slip.mjs'
+import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
@@ -86,31 +88,53 @@ export function YourBetsPanel({ slate, go }) {
       actions={<button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>Open tracker <ArrowUpRight {...ICON} size={14} /></button>}
     >
       <YourBetsBody slate={slate} go={go} />
-      <SavedAccumulators slip={slip} go={go} />
+      <SavedAccumulators slip={slip} slate={slate} go={go} />
     </Panel>
   )
 }
 
 export const DASH_SAVED = 3
 
-/** The latest saved accumulators that are not tracked as placed (in the account when signed in). */
-function SavedAccumulators({ slip, go }) {
+/**
+ * The latest saved accumulators that are not tracked as placed, each graded from final
+ * scores (in the account when signed in). Signed out, a prompt to sign in so they are kept
+ * in the account; it is hidden where accounts are unavailable (a static host).
+ */
+function SavedAccumulators({ slip, slate, go }) {
+  const auth = useAuth()
+  const [signIn, setSignIn] = useState(false)
   const open = (slip.saved || []).filter((s) => !s.placedAt)
-  if (!open.length) return null
+  const shown = open.slice(0, DASH_SAVED)
+  const slates = useSlates(shown.flatMap((s) => (s.legs || []).map((l) => l.date)), slate)
+  const prompt = auth?.available && !auth.user
+  if (!open.length && !prompt) return null
   return (
     <div className="dash-saved">
       <h3 className="dash-sub">Saved accumulators <span className="muted num">({open.length})</span></h3>
-      <ul aria-label="Latest saved accumulators">
-        {open.slice(0, DASH_SAVED).map((s) => {
-          const sum = slipSummary(s)
-          return (
-            <li key={s.id}>
-              <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every leg has a price'}</span></span>
-              <button type="button" className="btn btn--ghost" aria-label={`Open ${s.name} in the builder`} onClick={() => { slip.open(s.id); go('/builder') }}>Open</button>
-            </li>
-          )
-        })}
-      </ul>
+      {shown.length > 0 && (
+        <ul aria-label="Latest saved accumulators">
+          {shown.map((s) => {
+            const sum = slipSummary(s)
+            const { status } = gradeSlip(s, slates)
+            return (
+              <li key={s.id}>
+                <span><strong>{s.name}</strong> <span className="muted">{sum.legs} selections · {sum.combinedOdds != null ? `odds ${fmtOdds(sum.combinedOdds)}` : 'not every leg has a price'}</span></span>
+                <span className="dash-saved-end">
+                  <ResultBadge status={status} />
+                  <button type="button" className="btn btn--ghost" aria-label={`Open ${s.name} in the builder`} onClick={() => { slip.open(s.id); go('/builder') }}>Open</button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {prompt && (
+        <p className="dash-line">
+          <span className="muted">{open.length ? 'Saved in this browser only. ' : 'Nothing saved yet. '}Sign in to keep accumulators in your account, on any device.</span>{' '}
+          <button type="button" className="btn btn--ghost" onClick={() => setSignIn(true)}>Sign in</button>
+        </p>
+      )}
+      {signIn && <AuthDialog onClose={() => setSignIn(false)} />}
     </div>
   )
 }

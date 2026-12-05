@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel, strongestConsensus } from '../../src/components/dashboard.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
+import { AuthContext } from '../../src/hooks/useAuth.js'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -209,5 +210,118 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([entry(1, '2026-12-04T09:00:00.000Z')]))
     render(<Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>)
     expect(screen.queryByRole('list', { name: 'Latest saved accumulators' })).toBeNull()
+  })
+})
+
+describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when signed out', () => {
+  async function setup({ user, available = true, settle = false }) {
+    const { findSelection } = await import('../../shared/slip.mjs')
+    const s = accaSlate()
+    const legs = ['m0', 'm1'].map((m) => findSelection(s, `${D}|football|${m}|Match Result|Home${'abcdef'[+m[1]]} to win`))
+    if (settle) {
+      // m0 won 2-0, m1 lost 0-1: the saved slip is lost.
+      s.sports[0].matches[0].result = { status: 'won', score: '2-0', tipResults: [] }
+      s.sports[0].matches[1].result = { status: 'lost', score: '0-1', tipResults: [] }
+    }
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: 'x', name: 'Two-leg', legs, stake: null, currency: '', savedAt: '2026-12-04T10:00:00.000Z', placedAt: null }]))
+    render(
+      <AuthContext.Provider value={{ status: 'ready', available, user }}>
+        <Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>
+      </AuthContext.Provider>,
+    )
+    return s
+  }
+
+  it('each saved accumulator shows its grade from final scores', async () => {
+    await setup({ user: null, settle: true })
+    const item = within(screen.getByRole('list', { name: 'Latest saved accumulators' })).getByRole('listitem')
+    expect(within(item).getByText('Lost')).toBeInTheDocument()
+  })
+
+  it('an open one is pending', async () => {
+    await setup({ user: null })
+    const item = within(screen.getByRole('list', { name: 'Latest saved accumulators' })).getByRole('listitem')
+    expect(within(item).getByText('Pending')).toBeInTheDocument()
+  })
+
+  it('signed out: a prompt whose button opens the sign-in dialog', async () => {
+    await setup({ user: null })
+    expect(screen.getByText(/Saved in this browser only\. Sign in to keep accumulators in your account, on any device\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('signed in: no prompt', async () => {
+    await setup({ user: { id: 'u', email: 'a@example.com' } })
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  })
+
+  it('accounts unavailable (static host): no prompt', async () => {
+    await setup({ user: null, available: false })
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+  })
+
+  it('signed out with nothing saved: the prompt alone', async () => {
+    const s = accaSlate()
+    render(<AuthContext.Provider value={{ status: 'ready', available: true, user: null }}><Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers></AuthContext.Provider>)
+    expect(screen.getByText(/Nothing saved yet\. Sign in/)).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Latest saved accumulators' })).toBeNull()
+  })
+})
+
+describe('UI-DASH-01 / 02 the whole Overview', () => {
+  async function renderOverview(s, stats) {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
+    render(<Providers s={s}><Overview matches={matches} slate={s} stats={stats} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
+  }
+  const section = (name) => screen.getByRole('heading', { name }).closest('section')
+
+  it('an empty slate and no stats: every widget shows its empty state, with no placeholder numbers', async () => {
+    await renderOverview(slate(D, []), null)
+    expect(await within(section('BetPredict accumulator')).findByText('No accumulator for this date')).toBeInTheDocument()
+    expect(within(section('Strongest source agreement')).getByText('No multi-source agreement today')).toBeInTheDocument()
+    expect(within(section('Your bets')).getByText('No tracked bets')).toBeInTheDocument()
+    expect(within(section('Where experts weigh in')).getByText('No expert verdicts on this slate')).toBeInTheDocument()
+    expect(within(section('Recently settled')).getByText('Nothing settled on this slate yet')).toBeInTheDocument()
+    expect(within(section('Accuracy by source')).getByText(/No settled/)).toBeInTheDocument()
+    expect(within(section('Accuracy by sport')).getByText(/No settled/)).toBeInTheDocument()
+    // Sources with no run on this slate say so instead of showing a time or a count.
+    for (const li of within(section('Recently updated sources')).getAllByRole('listitem')) expect(li).toHaveTextContent('not run')
+    const hit = screen.getByText(/Hit rate, 31 days/).closest('.figure')
+    expect(hit).toHaveTextContent('—')
+    expect(hit).toHaveTextContent('No settled sample yet')
+    expect(document.body.textContent).not.toMatch(/NaN|undefined|null %/)
+    expect(screen.getByRole('navigation', { name: 'Quick actions' })).toBeInTheDocument()
+  })
+
+  it('renders every widget from a real slate and stats', async () => {
+    const s = accaSlate()
+    s.sports[0].matches[0].tips.push(tip('sm', 'Match Result', 'Homea to win'), tip('sk', 'Match Result', 'Homea to win'))
+    s.sports[0].matches[1].result = { status: 'won', score: '2-0', tip: { source: 'model', market: 'Match Result', pick: 'Homeb to win' }, settledAt: `${D}T22:00:00Z`, tipResults: ['won', 'won'] }
+    s.ingest = { finishedAt: `${D}T06:01:00Z`, providers: { sm: { status: 'ok', count: 1, at: `${D}T06:00:10Z` } } }
+    const stats = { windowDays: 31, overall: { settled: 10, won: 6, lost: 4, accuracy: 60 }, bySource: { sm: { settled: 10, won: 6, lost: 4, accuracy: 60 } }, bySport: { football: { settled: 10, won: 6, lost: 4, accuracy: 60 } } }
+    await renderOverview(s, stats)
+    expect(within(section('Strongest source agreement')).getAllByText(/Homea/).length).toBeGreaterThan(0)
+    expect(within(section('Strongest source agreement')).getByText(/agreement is not a probability|not a probability/i)).toBeInTheDocument()
+    expect(within(section('BetPredict accumulator')).getByText(/selections/)).toBeInTheDocument()
+    expect(within(section('Recently settled')).getByText(/Homeb/)).toBeInTheDocument()
+    expect(within(section('Recently updated sources')).getAllByRole('listitem')[0]).toHaveTextContent('SportsMole')
+    expect(screen.getByText(/Hit rate, 31 days/).closest('.figure')).toHaveTextContent('60%')
+  })
+})
+
+describe('provider rows never count retired placeholder picks', () => {
+  it('a provider with only retired picks is inactive with a note, not "Retrieved"', async () => {
+    const { providerRows } = await import('../../src/pages/Sources.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const { normalizeSlate } = await import('../../shared/predictions.mjs')
+    const raw = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [tip('sm', 'Match Result', 'Arsenal to win'), { ...tip('model', 'Total Goals', 'Over 2.5'), modelVersion: undefined }] })] }])
+    raw.ingest = { providers: { model: { status: 'ok', count: 1, at: `${D}T06:00:00Z` }, sm: { status: 'ok', count: 1, at: `${D}T06:00:10Z` } } }
+    const s = normalizeSlate(raw)
+    const rows = Object.fromEntries(providerRows(s, enrichSlate(s)).map((r) => [r.id, r]))
+    expect(rows.model).toMatchObject({ status: 'inactive', items: 0, at: null, note: '1 placeholder pick retired: not predictions' })
+    expect(rows.sm).toMatchObject({ status: 'ok', items: 1 })
   })
 })

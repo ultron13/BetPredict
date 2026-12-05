@@ -34,9 +34,15 @@ export function providerRows(slate, matches) {
   const report = slate?.ingest?.providers || {}
   return PROVIDERS.map((p) => {
     const rep = report[p.reportKey]
+    const mine = (m) => m.tips.filter((t) => p.tipSources.includes(t.source))
     const items = p.id === 'bettingexpert'
       ? matches.filter((m) => String(m.link || '').includes('bettingexpert')).length
-      : matches.reduce((a, m) => a + m.tips.filter((t) => p.tipSources.includes(t.source)).length, 0)
+      : matches.reduce((a, m) => a + mine(m).filter((t) => !t.retired).length, 0)
+    // Only retired placeholder picks: the provider delivered no predictions on this slate.
+    const retired = matches.reduce((a, m) => a + mine(m).filter((t) => t.retired).length, 0)
+    if (items === 0 && retired > 0) {
+      return { ...p, status: 'inactive', at: null, error: null, note: `${retired} placeholder ${retired === 1 ? 'pick' : 'picks'} retired: not predictions`, items }
+    }
     return { ...p, status: rep?.status ?? 'unreported', at: rep?.at ?? null, error: rep?.error ?? null, note: rep?.note ?? null, items }
   })
 }

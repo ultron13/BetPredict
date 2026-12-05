@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 29) · commit see `git log -1` · tests 763/763 · coverage 98.47 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 30) · commit see `git log -1` · tests 772/772 · coverage 98.46 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: the P2-A model track starts with **A6 Historical data loader**, or P3 **B14 Dashboard**
-  (A6 needs a decision on football-data.co.uk's AI-bot robots block; see PROMPT.md).
+- Next: **B15 Tracking** (A6 waits on the user's decision about football-data.co.uk's AI-bot
+  robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
@@ -213,6 +213,15 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] B14 ✅ (iteration 30): most widgets existed (B6a and earlier); added grades on the saved
+  accumulators (from every slate their legs need), a signed-out prompt whose button opens the
+  sign-in dialog (hidden where accounts are unavailable), and "Recently updated sources" (newest
+  run first with its time; "not run" otherwise) in place of "Provider sync". Whole-Overview tests
+  with an empty slate and no stats (every empty state, no NaN / placeholder) and with a real
+  slate. **Found in the browser check:** the sources list put "BetPredict Model · Retrieved ·
+  662" first; the 662 were the retired placeholder picks, counted as items in `providerRows`
+  (also the Data Sources page). Now such a provider is Inactive with "662 placeholder picks
+  retired: not predictions" and 0 items.
 - [x] B13 ✅ (iteration 29): Draw No Bet from the strip (conditional on no draw; draw = void),
   correct score offered only when published (SportsMole: 40 a day), tagged High uncertainty in
   the breakdown, builder and assistant tool output, priced from the goal model only when one
@@ -300,6 +309,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 772/772, cov 98.46 %, build ok; browser: Overview signed out (grades, sign-in dialog, sources panel); IDs ticked: UI-DASH-01..03
 - 2026-12-05 verify ✅ 763/763, cov 98.47 %, build ok; browser: correct score in breakdown and builder; IDs ticked: MKT-01, MKT-02, MKT-03
 - 2026-12-05 verify ✅ 757/757, cov 98.52 %, build ok; browser: statistics block and the hidden placeholder picks; IDs ticked: STAT-01, STAT-02
 - 2026-12-05 verify ✅ 738/738, cov 98.5 %, build ok; /admin in the browser (desktop + mobile, real Redis); IDs ticked: ADM-08

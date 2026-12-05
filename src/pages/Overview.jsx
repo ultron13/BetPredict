@@ -5,7 +5,7 @@ import { ResultBadge, SourceBadge, ConsensusIndicator } from '../components/pred
 import { ProviderStatus, providerRows } from './Sources.jsx'
 import { slateKpis } from '../lib/matches.js'
 import { toRows, recentlySettled, ciText } from '../lib/analytics.js'
-import { fmtInt, fmtPct, fmtDateTime } from '../lib/format.js'
+import { fmtInt, fmtPct, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
@@ -15,7 +15,8 @@ export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk 
   const o = stats?.overall
   const settledRecent = recentlySettled(matches, 6)
   const expertMatches = matches.filter((m) => m.consensus.n > 0).slice(0, 8)
-  const providers = providerRows(slate, matches)
+  // Most recently updated first; providers with no run on this slate last.
+  const providers = providerRows(slate, matches).sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))
 
   return (
     <div className="page page--overview">
@@ -49,13 +50,14 @@ export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk 
           <AccuracyBars rows={toRows(stats?.bySource, (key) => sourcesMap[key]?.name || key)} caption="Hit rate by source" />
         </Panel>
 
-        <Panel title="Provider sync" meta={`Integration report for ${slate.slateDate}`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
+        <Panel title="Recently updated sources" meta={`Each provider's last run for ${slate.slateDate}, newest first`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
           <ul className="sync-list">
             {providers.map((p) => (
               <li key={p.id}>
                 <span className="sync-name">{p.name}</span>
                 <ProviderStatus status={p.status} />
                 <span className="num muted">{p.items != null ? fmtInt(p.items) : '—'}</span>
+                <span className="muted sync-at">{p.at ? <time dateTime={p.at} title={fmtDateTime(p.at)}>{fmtAgo(p.at)}</time> : 'not run'}</span>
               </li>
             ))}
           </ul>

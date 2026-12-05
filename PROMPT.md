@@ -272,7 +272,7 @@ features on top of it.
   after A8 shows skill > 0.
 
 ### P3: Dashboard, tracking and polish
-- [ ] **B14 Dashboard.** Overview adds: strongest source consensus, a featured daily
+- [x] **B14 Dashboard.** Overview adds: strongest source consensus, a featured daily
   accumulator, recently updated sources, an assistant entry point, a quick builder, and the
   user's saved accumulators with grades (when logged in). Real data only, with empty states.
   → `UI-DASH-*`
