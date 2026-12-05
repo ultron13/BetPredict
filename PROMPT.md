@@ -185,7 +185,7 @@ features on top of it.
   region-neutral helplines, and a footer link on every page. → `UI-RG-*`
 
 ### P1: Accumulators as a real, persisted feature
-- [ ] **B4 Saved accumulators API.** CRUD `/api/accumulators` (owner-scoped; 404 on another
+- [x] **B4 Saved accumulators API.** CRUD `/api/accumulators` (owner-scoped; 404 on another
   user's id), duplicate, list with grade/status, categories (`low-leg` ≤ 3, `medium` 4–6,
   `high-variance` ≥ 7, `daily`, `weekend`, `custom`). The builder saves to the server when
   logged in and to `localStorage` otherwise, and imports local items on login. → `ACC-*`

@@ -1,14 +1,21 @@
-// The user's accumulator ("slip") and saved accumulators, kept in this browser
-// (localStorage). There are no accounts, so nothing leaves the device except the
-// current slip, which is sent to the assistant when the user asks it something.
+// The user's accumulator ("slip") and saved accumulators. Signed out, saved
+// accumulators live in this browser (localStorage). Signed in, they live on the server
+// (/api/accumulators): the list is loaded from it, and every local change is diffed
+// against what the server holds and sent as create / update / delete. The browser copy
+// is left untouched while signed in, so signing out restores it, and it can be imported.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { sanitizeSlip, cleanResults, isValidCashOut, MAX_LEGS, isValidOdds, isValidStake, CURRENCIES } from '../../shared/slip.mjs'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadWithFallback, slateUrls } from '../lib/api.js'
+import { remoteAccumulators, syncFields } from '../lib/accumulators.js'
 
 export const SLIP_KEY = 'betpredict.slip.v1'
 export const SAVED_KEY = 'betpredict.saved.v1'
 export const MAX_SAVED = 50
+/** The server keeps up to 200 per account (scripts/lib/db.mjs MAX_SAVED_PER_USER). */
+export const MAX_SAVED_ACCOUNT = 200
+/** localStorage flag: this user's browser items were imported or the offer dismissed. */
+export const importedKey = (userId) => `betpredict.imported.${userId}`
 const UNDO_DEPTH = 20
 
 export const SlipContext = createContext(null)
@@ -80,23 +87,116 @@ export function parseBackup(text) {
 }
 
 /** State and actions for the slip. Provide the result through SlipContext. */
-export function useSlipState() {
+export function useSlipState({ user = null, remote = remoteAccumulators } = {}) {
   const [slip, setSlip] = useState(() => fromStorage(read(SLIP_KEY)))
-  const [saved, setSaved] = useState(() => savedFromStorage(read(SAVED_KEY)))
+  const [saved, setSaved] = useState(() => (user ? [] : savedFromStorage(read(SAVED_KEY))))
   const [undoCount, setUndoCount] = useState(0)
+  // Signed in: 'loading' until the server list arrives, then 'ready'; 'error' if it failed.
+  const [sync, setSync] = useState({ status: user ? 'loading' : 'local', error: null, offer: 0 })
   const history = useRef([])
   const slipRef = useRef(slip)
   useEffect(() => { slipRef.current = slip }, [slip])
+  const userId = user?.id ?? null
+  const userRef = useRef(userId)
+  useEffect(() => { userRef.current = userId }, [userId])
+  // Switching account (or signing out) swaps the list at once, during render, so the
+  // previous list is never shown or pushed under the new account.
+  const [listOwner, setListOwner] = useState(userId)
+  if (listOwner !== userId) {
+    setListOwner(userId)
+    setSaved(userId ? [] : savedFromStorage(read(SAVED_KEY)))
+    setSync({ status: userId ? 'loading' : 'local', error: null, offer: 0 })
+  }
+  // What the server holds: id → JSON of its synced fields; null while not loaded.
+  const server = useRef(null)
+  const creating = useRef(new Set())
+  // List cap: trimming an account list to the browser's 50 would delete the rest on the server.
+  const cap = useRef(user ? MAX_SAVED_ACCOUNT : MAX_SAVED)
+  useEffect(() => { cap.current = userId ? MAX_SAVED_ACCOUNT : MAX_SAVED }, [userId])
 
   useEffect(() => write(SLIP_KEY, slip), [slip])
-  useEffect(() => write(SAVED_KEY, saved), [saved])
+  useEffect(() => { if (!userId) write(SAVED_KEY, saved) }, [saved, userId])
+
+  // Sign-in / sign-out: load the server list, or go back to this browser's list.
+  useEffect(() => {
+    server.current = null
+    creating.current = new Set()
+    if (!userId) return undefined
+    let live = true
+    remote.list().then((items) => {
+      if (!live) return
+      server.current = new Map(items.map((a) => [a.id, JSON.stringify(syncFields(a))]))
+      setSaved(items)
+      let flagged = false
+      try { flagged = window.localStorage.getItem(importedKey(userId)) != null } catch { /* treat as not flagged */ }
+      const offer = flagged ? 0 : savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length).length
+      setSync({ status: 'ready', error: null, offer })
+    }, (e) => { if (live) setSync({ status: 'error', error: e.message, offer: 0 }) })
+    return () => { live = false }
+  }, [userId, remote])
+
+  // Push local changes to the server.
+  useEffect(() => {
+    const known = server.current
+    if (!userId || !known) return
+    const fail = (e) => { if (userRef.current === userId) setSync((s) => ({ ...s, error: e.message })) }
+    const ids = new Set(saved.map((s) => s.id))
+    for (const s of saved) {
+      const fields = JSON.stringify(syncFields(s))
+      if (known.has(s.id)) {
+        if (known.get(s.id) === fields) continue
+        known.set(s.id, fields)
+        remote.update(s.id, s).catch(fail)
+      } else if (!creating.current.has(s.id)) {
+        creating.current.add(s.id)
+        const localId = s.id
+        remote.create(s).then((a) => {
+          creating.current.delete(localId)
+          if (userRef.current !== userId) return
+          known.set(a.id, JSON.stringify(syncFields(a)))
+          // Take the server's id, keeping anything edited meanwhile.
+          setSaved((list) => list.map((x) => (x.id === localId ? { ...x, id: a.id } : x)))
+          setSlip((cur) => (cur.id === localId ? { ...cur, id: a.id } : cur))
+        }, (e) => {
+          creating.current.delete(localId)
+          if (userRef.current !== userId) return
+          setSaved((list) => list.filter((x) => x.id !== localId))
+          fail(e)
+        })
+      }
+    }
+    for (const id of [...known.keys()]) {
+      if (ids.has(id)) continue
+      known.delete(id)
+      remote.remove(id).catch((e) => { if (e.status !== 404) fail(e) })
+    }
+  }, [saved, userId, remote])
+
+  /** Copy this browser's saved accumulators to the account (each once), then reload. */
+  const importLocal = useCallback(async () => {
+    const id = userRef.current
+    if (!id) return null
+    const items = savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length)
+    const result = await remote.importItems(items)
+    try { window.localStorage.setItem(importedKey(id), new Date().toISOString()) } catch { /* offer may show again */ }
+    const list = await remote.list()
+    if (userRef.current !== id) return result
+    server.current = new Map(list.map((a) => [a.id, JSON.stringify(syncFields(a))]))
+    setSaved(list)
+    setSync((s) => ({ ...s, offer: 0 }))
+    return result
+  }, [remote])
+  const dismissImport = useCallback(() => {
+    if (userRef.current) try { window.localStorage.setItem(importedKey(userRef.current), 'dismissed') } catch { /* offer may show again */ }
+    setSync((s) => ({ ...s, offer: 0 }))
+  }, [])
 
   // Another tab changed the slip or the saved list: take its version, so this tab
   // never writes an older list back over it (a bet tracked there would be lost).
   useEffect(() => {
     const onStorage = (e) => {
       if (e.storageArea && e.storageArea !== window.localStorage) return
-      if (e.key === SAVED_KEY || e.key === null) setSaved(savedFromStorage(e.key === null ? read(SAVED_KEY) : parse(e.newValue)))
+      if ((e.key === SAVED_KEY || e.key === null) && !userRef.current) setSaved(savedFromStorage(e.key === null ? read(SAVED_KEY) : parse(e.newValue)))
       if (e.key === SLIP_KEY || e.key === null) {
         const next = fromStorage(e.key === null ? read(SLIP_KEY) : parse(e.newValue))
         // This tab's undo steps predate the other tab's change.
@@ -164,7 +264,7 @@ export function useSlipState() {
       const clean = sanitizeSlip(s)
       // Re-saving keeps the bet's settled leg results for legs it still has.
       const entry = { ...clean, id, name, savedAt: new Date().toISOString(), placedAt: prev?.placedAt ?? null, results: cleanResults(prev?.results, clean.legs), cashOut: prev?.cashOut ?? null }
-      return [entry, ...list.filter((x) => x.id !== id)].slice(0, MAX_SAVED)
+      return [entry, ...list.filter((x) => x.id !== id)].slice(0, cap.current)
     })
     setSlip({ ...s, id, name })
     return id
@@ -178,7 +278,7 @@ export function useSlipState() {
     const s = saved.find((x) => x.id === id)
     if (!s) return
     const copy = { ...s, id: newId(), name: `${s.name} (copy)`.slice(0, 60), savedAt: new Date().toISOString(), placedAt: null, results: {}, cashOut: null }
-    setSaved((list) => [copy, ...list].slice(0, MAX_SAVED))
+    setSaved((list) => [copy, ...list].slice(0, cap.current))
   }, [saved])
   /** Track a saved accumulator as a bet the user placed (or stop tracking it). */
   const setPlaced = useCallback((id, placed) => {
@@ -194,7 +294,7 @@ export function useSlipState() {
     const id = newId()
     const now = new Date().toISOString()
     const entry = { ...clean, id, name: cleanName(name) || `${clean.legs.length}-selection accumulator`, savedAt: now, placedAt: now, results: {}, cashOut: null }
-    setSaved((list) => [entry, ...list].slice(0, MAX_SAVED))
+    setSaved((list) => [entry, ...list].slice(0, cap.current))
     return id
   }, [])
   /** Set the stake (and currency) of a saved accumulator; false when the stake is invalid. */
@@ -224,7 +324,7 @@ export function useSlipState() {
       const kept = list.filter((x) => !incoming.has(x.id))
       return [...incoming.values(), ...kept]
         .sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? '')))
-        .slice(0, MAX_SAVED)
+        .slice(0, cap.current)
     })
   }, [])
   const removeSaved = useCallback((id) => {
@@ -233,11 +333,11 @@ export function useSlipState() {
   }, [])
 
   return useMemo(() => ({
-    slip, saved, canUndo: undoCount > 0,
+    slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
     save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake,
     has: (key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
+  }), [slip, saved, undoCount, sync, importLocal, dismissImport, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
 }
 
 const isSlateFor = (date) => (d) => d && Array.isArray(d.sports) && d.slateDate === date

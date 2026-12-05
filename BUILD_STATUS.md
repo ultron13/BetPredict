@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 16) · commit see `git log -1` · tests 600/600 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 17) · commit see `git log -1` · tests 608/608 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B4 slice 2**: the builder and tracker use the server when signed in (save, open,
-  duplicate, delete, track), and offer once to import this browser's saved accumulators (ACC-06).
+- Next: **B5 Compare accumulators** (2–3 side by side: legs, odds, chance; shared matches
+  flagged with a correlation warning; ACC-CMP-01/02).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -120,13 +120,19 @@ task per iteration, tests first.
   link on every page. Bug found in the browser and fixed: from the support page the sidebar let an
   unconfirmed visitor into the app.
 ### P1
-- [ ] B4 Saved accumulators API: 2 slices
+- [x] B4 Saved accumulators API ✅: 2 slices
   - [x] Slice 1 ✅ (iteration 16): `server/accumulators.mjs`: owner-scoped CRUD, duplicate, import
     (each browser id once), list filter by category; server-computed summary, grades, status,
     returns; newly final leg results stored so they outlive the 31-day slates; 200 per user.
     `db` stores results, cashOut, source, clientId. Prompts reworded so no text uses the banned
     promise words (ACC-07 scan of sources, prompts and rendered pages).
-  - [ ] Slice 2: client sync and import offer (ACC-06) · [ ] B5 Compare accumulators
+  - [x] Slice 2 ✅ (iteration 17): `useSlipState({ user })` loads the account list and diffs
+    local changes into create / update / delete (results never sent; server ids replace local
+    ones); a failed create is taken back and reported; the account cap is 200, not the browser's
+    50 (trimming would have deleted on the server; regression test). `SyncNotice`: where saved
+    accumulators are kept, sync errors, the one-time import offer. Browser check: offer → import
+    → graded on the server → tracker → sign-out restores the browser list; test account deleted.
+- [ ] B5 Compare accumulators
 - [ ] B6 Missing assistant tools · [ ] B7 Conversation persistence
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
@@ -165,6 +171,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 608/608, cov 98.53 %, build ok; browser: sign-up → import offer → import →
+  tracker → sign-out ✅; IDs ticked: ACC-06
 - 2026-12-05 verify ✅ 600/600, cov 98.62 %, build ok; IDs ticked: ACC-01..05, ACC-07
 - 2026-12-05 verify ✅ 590/590, cov 98.66 %, build ok; browser: gate → support page ✅; IDs
   ticked: UI-RG-01, UI-RG-02

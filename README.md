@@ -216,9 +216,15 @@ code or an outbound bet action.
 ## Accumulator builder and the assistant's tools
 
 The **Accumulator builder** (`/builder`, with a selection counter in the top bar) is the user's own
-accumulator, or "slip". There are no accounts: the slip and saved accumulators are kept in the
-browser's `localStorage`. The only time the slip leaves the device is when the user asks the
-assistant a question, and it is sent along so the assistant can change it.
+accumulator, or "slip". The slip being built is kept in the browser's `localStorage`. Saved
+accumulators (including tracked bets) are kept in `localStorage` when signed out, and in the
+account when signed in: the list is loaded from `/api/accumulators`, and every save, edit,
+duplicate, delete or "track as placed" is sent to it. The browser's own list is left untouched
+while signed in, so signing out brings it back. After signing in, a one-time offer imports the
+browser's saved accumulators into the account (each once; "Not now" stops the offer for that
+account on that browser). Results are graded on the server and never sent from the browser. The
+slip otherwise leaves the device only when the user asks the assistant a question, and it is sent
+along so the assistant can change it.
 
 **Selections** (`shared/slip.mjs`):
 

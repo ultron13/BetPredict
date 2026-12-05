@@ -1,0 +1,45 @@
+// Where saved accumulators are kept, and the one-time offer to bring this browser's
+// saved accumulators into the account after signing in (backlog B4, ACC-06).
+import { useState } from 'react'
+import { Cloud, HardDrive, Upload } from 'lucide-react'
+import { ICON } from './ui.jsx'
+
+export default function SyncNotice({ slipApi }) {
+  const { sync } = slipApi
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(null)
+  const [error, setError] = useState(null)
+  if (!sync) return null
+
+  const doImport = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await slipApi.importLocal()
+      setDone(r ? `Imported ${r.imported} accumulator${r.imported === 1 ? '' : 's'}${r.skipped ? ` (${r.skipped} already there or empty)` : ''}.` : null)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="sync-notice no-print">
+      {sync.status === 'local'
+        ? <p className="muted"><HardDrive {...ICON} size={14} /> Kept in this browser only. Sign in to keep them in your account.</p>
+        : <p className="muted"><Cloud {...ICON} size={14} /> {sync.status === 'loading' ? 'Loading your account’s accumulators…' : 'Saved to your account.'}</p>}
+      {sync.status === 'error' && <p role="alert" className="sync-error">Could not load your accumulators: {sync.error}</p>}
+      {sync.status === 'ready' && sync.error && <p role="alert" className="sync-error">A change was not saved to your account: {sync.error}</p>}
+      {sync.offer > 0 && (
+        <div className="sync-offer" role="region" aria-label="Import from this browser">
+          <p>This browser has {sync.offer} saved accumulator{sync.offer === 1 ? '' : 's'} from before you signed in. Add {sync.offer === 1 ? 'it' : 'them'} to your account?</p>
+          <button type="button" className="btn btn--primary" disabled={busy} onClick={doImport}><Upload {...ICON} size={14} /> {busy ? 'Importing…' : 'Import'}</button>
+          <button type="button" className="btn btn--ghost" disabled={busy} onClick={slipApi.dismissImport}>Not now</button>
+          {error && <p role="alert" className="sync-error">{error}</p>}
+        </div>
+      )}
+      {done && <p role="status">{done}</p>}
+    </div>
+  )
+}

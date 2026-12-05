@@ -3,6 +3,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton } from '../components/ui.jsx'
+import SyncNotice from '../components/SyncNotice.jsx'
 import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
@@ -280,7 +281,7 @@ function Picker({ slate, slipApi }) {
 
 function SavedList({ slipApi, slates }) {
   const { saved } = slipApi
-  if (!saved.length) return <p className="muted panel-pad">Saved accumulators appear here. They are kept in this browser only.</p>
+  if (!saved.length) return <p className="muted panel-pad">Saved accumulators appear here.</p>
   return (
     <div className="table-wrap">
       <table className="data-table">
@@ -332,7 +333,8 @@ export default function Builder({ slate, onAsk, go }) {
     <div className="page">
       <div className="toolbar">
         <p className="toolbar-note">
-          Build your own accumulator from the slate's predictions. Selections, odds and saved accumulators stay in this browser.
+          Build your own accumulator from the slate's predictions. The accumulator you are building stays in this browser;
+          saved accumulators {slipApi.sync && slipApi.sync.status !== 'local' ? 'are kept in your account' : 'stay in this browser until you sign in'}.
         </p>
         {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
       </div>
@@ -341,6 +343,7 @@ export default function Builder({ slate, onAsk, go }) {
         <Picker slate={slate} slipApi={slipApi} />
       </div>
       <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">
+        <SyncNotice slipApi={slipApi} />
         <SavedList slipApi={slipApi} slates={slates} />
       </Panel>
     </div>

@@ -8,6 +8,7 @@ import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
 import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, slipSummary, trackerSummary, profitSeries, summaryBySize } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
+import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
@@ -154,6 +155,8 @@ export function useTrackedBets(slate) {
 
 function MyBets({ slate, go }) {
   const allBets = useTrackedBets(slate)
+  const slipApi = useSlipContext()
+  const where = slipApi?.sync && slipApi.sync.status !== 'local' ? 'in your account' : 'in this browser'
   const [period, setPeriod] = useState('all')
   const days = BET_PERIODS.find((p) => p.key === period)?.days ?? null
   const bets = useMemo(() => betsInPeriod(allBets, days), [allBets, days])
@@ -185,7 +188,7 @@ function MyBets({ slate, go }) {
       </EmptyState>
     )
   }
-  const periodLabel = days == null ? 'All bets tracked in this browser.' : `Bets placed in the last ${days} days.`
+  const periodLabel = days == null ? `All bets tracked ${where}.` : `Bets placed in the last ${days} days.`
   if (!bets.length) {
     return (
       <>
@@ -285,7 +288,7 @@ function MyBets({ slate, go }) {
       <p className="acca-note">
         Returns use your own price for a leg when you entered one, otherwise the slate price, which may be a model or estimated fair price.
         A void leg counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
-        Tracked bets stay in this browser.
+        Tracked bets are kept {where}.
       </p>
     </>
   )
@@ -508,6 +511,8 @@ function AccaHistory() {
 }
 
 export default function Tracker({ slate, go }) {
+  const slipApi = useSlipContext()
+  const signedIn = slipApi?.sync && slipApi.sync.status !== 'local'
   return (
     <div className="page page--tracker">
       <div className="toolbar no-print">
@@ -515,7 +520,8 @@ export default function Tracker({ slate, go }) {
         <p className="toolbar-note">Prints My bets and the accumulator history with the filters shown; choose “Save as PDF” to keep a copy.</p>
       </div>
       <p className="print-only print-head">BetPredict bet tracker report · printed {fmtDateTime(new Date().toISOString())}</p>
-      <Panel title={<><Ticket {...ICON} /> My bets</>} meta="Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up to keep them safe or move them to another device." id="mybets-title" actions={<BackupControls />}>
+      <Panel title={<><Ticket {...ICON} /> My bets</>} meta={signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
+        <SyncNotice slipApi={slipApi} />
         <MyBets slate={slate} go={go} />
       </Panel>
       <Panel title={<><Trophy {...ICON} /> BetPredict accumulator history</>} meta="Every daily BetPredict accumulator in the 31-day window, graded leg by leg." id="history-title">

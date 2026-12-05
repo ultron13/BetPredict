@@ -118,7 +118,7 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] ACC-03 ★ | PUT edits legs, stake and name; DELETE removes it; duplicate creates a copy with a new id |
 | [x] ACC-04 | Category is derived correctly (≤ 3 low-leg, 4–6 medium, ≥ 7 high-variance; `daily` = all legs on one date; `weekend` = all kickoffs Saturday–Sunday in the user's time zone) |
 | [x] ACC-05 ★ | A saved accumulator is graded from settled slates (won, lost, void, pending) |
-| [ ] ACC-06 | Logged out, the builder saves to `localStorage`; after login, an import offer moves items to the server once (no duplicates) |
+| [x] ACC-06 | Logged out, the builder saves to `localStorage`; after login, an import offer moves items to the server once (no duplicates) |
 | [x] ACC-07 ★ | No UI or API text contains "guaranteed", "risk-free", "safe bet", "banker" or "sure win" (scan the rendered pages and the assistant system prompt) |
 | [ ] ACC-CMP-01 | Compare 2–3 accumulators: legs, odds, chance and shared matches flagged |
 | [ ] ACC-CMP-02 | Compare shows a correlation warning when accumulators share a match |

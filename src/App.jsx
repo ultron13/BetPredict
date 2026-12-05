@@ -104,8 +104,8 @@ export default function App() {
   usePaletteShortcut(setPaletteOpen)
   const [focus, setFocus] = useState(null)
   const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
-  const slipApi = useSlipState()
   const authApi = useAuthState()
+  const slipApi = useSlipState({ user: authApi.user })
   const age = useContext(AgeContext)
   const { theme, toggle: toggleTheme } = useTheme()
 

@@ -1,0 +1,232 @@
+// B4 slice 2: saved accumulators follow the account when signed in (ACC-06).
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, renderHook, screen, waitFor, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useSlipState, SAVED_KEY, importedKey } from '../../src/hooks/useSlip.js'
+import { remoteAccumulators, SyncError, fromServer, syncFields } from '../../src/lib/accumulators.js'
+import SyncNotice from '../../src/components/SyncNotice.jsx'
+
+const D = '2026-12-05'
+const leg = (n) => ({ key: `${D}|football|m${n}|Match Result|Team${n} to win`, date: D, sport: 'football', matchId: `m${n}`, home: `Team${n}`, away: `Other${n}`, market: 'Match Result', pick: `Team${n} to win`, odds: 2, oddsKind: 'bookmaker', prob: 0.5 })
+const ANN = { id: 'u-ann', email: 'ann@example.com', role: 'user' }
+const BOB = { id: 'u-bob', email: 'bob@example.com', role: 'user' }
+
+/** An in-memory stand-in for /api/accumulators, recording every call. */
+function fakeRemote(initial = {}) {
+  const byUser = new Map(Object.entries(initial))
+  let n = 0
+  const calls = []
+  let who = null
+  const list = () => byUser.get(who) ?? []
+  const remote = {
+    calls,
+    as: (u) => { who = u },
+    failNext: null,
+    list: vi.fn(async () => { calls.push(['list']); return list().map((a) => ({ ...a })) }),
+    create: vi.fn(async (s) => {
+      calls.push(['create', s.name])
+      if (remote.failNext) { const e = remote.failNext; remote.failNext = null; throw e }
+      const a = { ...syncFields(s), id: `srv${++n}`, results: {}, updatedAt: '2026-12-05T10:00:00.000Z' }
+      byUser.set(who, [a, ...list()])
+      return fromServer(a)
+    }),
+    update: vi.fn(async (id, s) => {
+      calls.push(['update', id, s.name])
+      byUser.set(who, list().map((a) => (a.id === id ? { ...a, ...syncFields(s) } : a)))
+      return fromServer(list().find((a) => a.id === id))
+    }),
+    remove: vi.fn(async (id) => { calls.push(['remove', id]); byUser.set(who, list().filter((a) => a.id !== id)); return null }),
+    importItems: vi.fn(async (items) => {
+      calls.push(['import', items.length])
+      const have = new Set(list().map((a) => a.clientId))
+      let imported = 0
+      for (const it of items) {
+        if (have.has(it.id)) continue
+        byUser.set(who, [{ ...syncFields(it), id: `srv${++n}`, clientId: it.id, results: it.results }, ...list()])
+        imported++
+      }
+      return { imported, skipped: items.length - imported }
+    }),
+  }
+  return remote
+}
+
+const local = [
+  { id: 'loc1', name: 'Browser one', legs: [leg(1)], stake: 10, currency: 'R', savedAt: '2026-12-04T10:00:00Z', placedAt: '2026-12-04T10:00:00Z' },
+  { id: 'loc2', name: 'Empty', legs: [], savedAt: '2026-12-04T09:00:00Z' },
+]
+
+beforeEach(() => { window.localStorage.clear() })
+afterEach(() => vi.unstubAllGlobals())
+
+describe('saved accumulators with an account', () => {
+  it('signed in: loads the server list, leaves the browser list alone, and restores it on sign-out', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify(local))
+    const remote = fakeRemote({ 'u-ann': [{ id: 'srvA', name: 'On the server', legs: [leg(2)], stake: null, currency: '', placedAt: null, results: {} }] })
+    remote.as('u-ann')
+    const { result, rerender } = renderHook(({ user }) => useSlipState({ user, remote }), { initialProps: { user: null } })
+    expect(result.current.sync.status).toBe('local')
+    expect(result.current.saved.map((s) => s.id)).toEqual(['loc1', 'loc2'])
+
+    rerender({ user: ANN })
+    expect(result.current.saved).toEqual([]) // never the browser list under the account
+    expect(result.current.sync.status).toBe('loading')
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+    expect(result.current.saved.map((s) => s.name)).toEqual(['On the server'])
+    expect(result.current.sync.offer).toBe(1) // loc1; the empty one is not offered
+    expect(JSON.parse(window.localStorage.getItem(SAVED_KEY)).map((s) => s.id)).toEqual(['loc1', 'loc2'])
+    expect(remote.calls).toEqual([['list']]) // loading pushes nothing back
+
+    rerender({ user: null })
+    expect(result.current.saved.map((s) => s.id)).toEqual(['loc1', 'loc2'])
+    expect(result.current.sync.status).toBe('local')
+  })
+
+  it('save, edit, results, duplicate, delete: each becomes one API call', async () => {
+    const remote = fakeRemote()
+    remote.as('u-ann')
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+
+    act(() => { result.current.add(leg(1)) })
+    act(() => { result.current.setName('Saturday') })
+    act(() => { result.current.save() })
+    await waitFor(() => expect(result.current.saved[0]?.id).toBe('srv1')) // the server's id replaces the local one
+    expect(result.current.slip.id).toBe('srv1') // the slip keeps editing the same accumulator
+    expect(remote.calls.slice(1)).toEqual([['create', 'Saturday']])
+
+    act(() => { result.current.setPlaced('srv1', true) })
+    await waitFor(() => expect(remote.calls.at(-1)).toEqual(['update', 'srv1', 'Saturday']))
+    const n = remote.calls.length
+    act(() => { result.current.recordResults(new Map([['srv1', { [leg(1).key]: 'won' }]])) })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(remote.calls.length).toBe(n) // results are graded on the server, never sent
+
+    act(() => { result.current.duplicate('srv1') })
+    await waitFor(() => expect(result.current.saved.map((s) => s.id)).toEqual(['srv2', 'srv1']))
+    expect(result.current.saved[0].name).toBe('Saturday (copy)')
+
+    act(() => { result.current.removeSaved('srv1') })
+    await waitFor(() => expect(remote.calls.at(-1)).toEqual(['remove', 'srv1']))
+    expect(result.current.saved.map((s) => s.id)).toEqual(['srv2'])
+    expect(window.localStorage.getItem(SAVED_KEY)).toBeNull() // nothing written to the browser list
+  })
+
+  it('an account list above the browser cap of 50 is never trimmed (which would delete on the server)', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ id: `s${i}`, name: `N${i}`, legs: [leg(i)], stake: null, currency: '', placedAt: null, results: {} }))
+    const remote = fakeRemote({ 'u-ann': many })
+    remote.as('u-ann')
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.saved).toHaveLength(60))
+    act(() => { result.current.track([leg(99)], 'One more') })
+    await waitFor(() => expect(result.current.saved).toHaveLength(61))
+    await waitFor(() => expect(remote.calls.at(-1)).toEqual(['create', 'One more']))
+    expect(remote.calls.some(([c]) => c === 'remove')).toBe(false)
+  })
+
+  it('a failed save is taken back and reported; a failed load is reported', async () => {
+    const remote = fakeRemote()
+    remote.as('u-ann')
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+    remote.failNext = new SyncError(409, 'You can keep at most 200 saved accumulators. Delete some first.')
+    act(() => { result.current.track([leg(1)], 'Too many') })
+    await waitFor(() => expect(result.current.sync.error).toMatch(/at most 200/))
+    expect(result.current.saved).toEqual([])
+
+    const broken = { ...fakeRemote(), list: vi.fn(async () => { throw new SyncError(0, 'Could not reach the server.') }) }
+    const { result: r2 } = renderHook(() => useSlipState({ user: BOB, remote: broken }))
+    await waitFor(() => expect(r2.current.sync).toMatchObject({ status: 'error', error: 'Could not reach the server.' }))
+  })
+
+  it('ACC-06 imports the browser list once; the offer does not come back', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify(local))
+    const remote = fakeRemote()
+    remote.as('u-ann')
+    const { result, unmount } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.offer).toBe(1))
+    let out
+    await act(async () => { out = await result.current.importLocal() })
+    expect(out).toEqual({ imported: 1, skipped: 0 })
+    expect(result.current.saved.map((s) => s.name)).toEqual(['Browser one'])
+    expect(result.current.sync.offer).toBe(0)
+    expect(window.localStorage.getItem(importedKey('u-ann'))).toBeTruthy()
+    await act(async () => { await result.current.importLocal() }) // a repeat adds nothing
+    expect(result.current.saved).toHaveLength(1)
+    unmount()
+
+    const again = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(again.result.current.sync.status).toBe('ready'))
+    expect(again.result.current.sync.offer).toBe(0)
+    // Another account on this browser still gets the offer; "Not now" stops it.
+    remote.as('u-bob')
+    const bob = renderHook(() => useSlipState({ user: BOB, remote }))
+    await waitFor(() => expect(bob.result.current.sync.offer).toBe(1))
+    act(() => { bob.result.current.dismissImport() })
+    expect(bob.result.current.sync.offer).toBe(0)
+    expect(window.localStorage.getItem(importedKey('u-bob'))).toBe('dismissed')
+  })
+})
+
+describe('SyncNotice', () => {
+  const base = { importLocal: vi.fn(), dismissImport: vi.fn() }
+  it('says where accumulators are kept', () => {
+    const { rerender } = render(<SyncNotice slipApi={{ ...base, sync: { status: 'local', error: null, offer: 0 } }} />)
+    expect(screen.getByText(/Kept in this browser only/)).toBeInTheDocument()
+    rerender(<SyncNotice slipApi={{ ...base, sync: { status: 'loading', error: null, offer: 0 } }} />)
+    expect(screen.getByText(/Loading your account/)).toBeInTheDocument()
+    rerender(<SyncNotice slipApi={{ ...base, sync: { status: 'ready', error: 'boom', offer: 0 } }} />)
+    expect(screen.getByText('Saved to your account.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('A change was not saved to your account: boom')
+    rerender(<SyncNotice slipApi={{ ...base, sync: { status: 'error', error: 'down', offer: 0 } }} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load your accumulators: down')
+    rerender(<SyncNotice slipApi={{ ...base, sync: null }} />)
+    expect(screen.queryByText(/account/)).toBeNull()
+  })
+  it('imports or dismisses, and reports failures', async () => {
+    const user = userEvent.setup()
+    const importLocal = vi.fn().mockRejectedValueOnce(new Error('Could not reach the server.')).mockResolvedValueOnce({ imported: 2, skipped: 1 })
+    const dismissImport = vi.fn()
+    render(<SyncNotice slipApi={{ importLocal, dismissImport, sync: { status: 'ready', error: null, offer: 3 } }} />)
+    const offer = screen.getByRole('region', { name: 'Import from this browser' })
+    expect(offer).toHaveTextContent('This browser has 3 saved accumulators')
+    await user.click(screen.getByRole('button', { name: 'Import' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.')
+    await user.click(screen.getByRole('button', { name: 'Import' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Imported 2 accumulators (1 already there or empty).')
+    await user.click(screen.getByRole('button', { name: 'Not now' }))
+    expect(dismissImport).toHaveBeenCalled()
+  })
+})
+
+describe('accumulators client', () => {
+  const res = (body, status = 200) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  it('sends the CSRF header on changes, maps server data, and turns failures into SyncError', async () => {
+    const fn = vi.fn(async (url, opts) => {
+      if (opts.method === 'GET') return res([{ id: 'a', name: '', legs: [], stake: null, currency: '', placedAt: null, cashOut: null, results: { k: 'won' }, updatedAt: 't', summary: {} }])
+      if (opts.method === 'DELETE') return new Response(null, { status: 204 })
+      if (url === '/api/accumulators/import') return res({ imported: 1, skipped: 0 })
+      return res({ id: 'b', name: 'X', legs: [], createdAt: 'c' }, 201)
+    })
+    vi.stubGlobal('fetch', fn)
+    expect(await remoteAccumulators.list()).toEqual([{ id: 'a', name: 'Untitled', legs: [], stake: null, currency: '', placedAt: null, cashOut: null, savedAt: 't', results: { k: 'won' }, source: 'custom' }])
+    expect((await remoteAccumulators.create({ name: 'X', legs: [], source: 'betpredict', results: { k: 'won' } })).savedAt).toBe('c')
+    const sent = JSON.parse(fn.mock.calls[1][1].body)
+    expect(sent).toMatchObject({ name: 'X', source: 'betpredict' })
+    expect(sent.results).toBeUndefined()
+    expect(fn.mock.calls[1][1].headers['X-Requested-With']).toBe('BetPredict')
+    expect(fn.mock.calls[0][1].headers['X-Requested-With']).toBeUndefined()
+    await remoteAccumulators.update('a/b', { name: 'Y' })
+    expect(fn.mock.calls[2][0]).toBe('/api/accumulators/a%2Fb')
+    expect(await remoteAccumulators.remove('a')).toBeNull()
+    expect(await remoteAccumulators.importItems([{ id: 'loc', legs: [leg(1)], results: {} }])).toEqual({ imported: 1, skipped: 0 })
+    expect(JSON.parse(fn.mock.calls[4][1].body).items[0].id).toBe('loc')
+
+    vi.stubGlobal('fetch', vi.fn(async () => res({ error: 'limit', message: 'Too many.' }, 409)))
+    await expect(remoteAccumulators.create({ legs: [] })).rejects.toMatchObject({ status: 409, message: 'Too many.' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('oops', { status: 500 })))
+    await expect(remoteAccumulators.list()).rejects.toMatchObject({ status: 500, message: 'The server answered 500.' })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    await expect(remoteAccumulators.list()).rejects.toBeInstanceOf(SyncError)
+  })
+})
