@@ -33,6 +33,7 @@ import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, CURATED_DA
 import { buildAccumulators } from '../shared/accumulators.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
+import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -116,7 +117,7 @@ export function jobStatus(reports) {
 export async function run({
   dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
-  db = getDb, env = process.env,
+  db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep,
 } = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
@@ -194,6 +195,22 @@ export async function run({
     console.warn(`[fetch] could not read the stored slate (${e.message}); building fresh`)
   }
   carryForward(prev, payload)
+
+  // Match statistics (B12): only with FOOTBALL_DATA_API_KEY; otherwise every match's
+  // statistics are reported unavailable, never estimated.
+  if (gate('footballdata') === 'enabled') {
+    const cache = jobs ? { get: jobs.cacheGet, set: jobs.cacheSet } : memoryCache()
+    const client = createStatsClient({ apiKey: env.FOOTBALL_DATA_API_KEY, fetchImpl: statsFetch, cache, ...(statsSleep ? { sleep: statsSleep } : {}) })
+    const t = Date.now()
+    reports.footballdata = await addMatchStats(payload, { client, dateISO })
+    ms.footballdata = Date.now() - t
+    console.log(`[fetch] statistics: ${reports.footballdata.count} of ${reports.footballdata.covered} covered matches (${reports.footballdata.requests} requests)${reports.footballdata.error ? `; ${reports.footballdata.error}` : ''}`)
+  } else {
+    reports.footballdata = off('footballdata')
+  }
+  jobSources.footballdata = { ...reports.footballdata, ms: ms.footballdata ?? 0, retries: 0 }
+  payload.ingest.providers.footballdata = reports.footballdata
+  payload.statsMeta = { provider: FD_PROVIDER, status: reports.footballdata.status }
 
   // BetPredict's own accumulators: deterministic selection from the slate, then an
   // AI-written summary of each (the AI never picks legs). Built once per date.

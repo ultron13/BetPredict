@@ -48,7 +48,7 @@ export const TOOL_DEFS = [
   fn('get_match_predictions', "Every prediction for one match, by provider, with the expert consensus counts. Consensus is how many sources agree, not a probability.", {
     match: { type: 'string', description: 'A team name, or a match id from get_fixtures.' },
   }, ['match']),
-  fn('get_match_statistics', "What BetPredict holds about one match: the probability strip and its source, the goal model, and each tipping provider's settled record on this sport. Form, head-to-head and injuries are not collected.", {
+  fn('get_match_statistics', "What BetPredict holds about one match: the probability strip and its source, the goal model, each tipping provider's settled record on this sport, and, when the statistics provider covers the match, league table rows, last-5 form and this season's head-to-head (football-data.org). Injuries and team news are not collected.", {
     match: { type: 'string', description: 'A team name, or a match id from get_fixtures.' },
   }, ['match']),
   fn('calculate_accumulator', "Combined odds, estimated chance and potential return for the given selection ids (or the user's current accumulator when omitted). Does not change the accumulator.", {
@@ -223,6 +223,27 @@ const record = (r) => (r ? { won: r.won, lost: r.lost, void: r.void, settled: r.
  * Resolves to a JSON-serialisable result; failures are { error } results, never throws
  * for bad input.
  */
+/** The statistics part of get_match_statistics (B12): the provider's data, or why there is none. */
+function statsView(m, sport, status) {
+  const s = m.stats
+  if (!s) {
+    const why = sport !== 'football' ? 'statistics are collected for football only'
+      : status == null || status === 'not_configured' || status === 'disabled' ? 'no statistics provider is configured'
+        : 'the statistics provider does not cover this match'
+    return { league_table: `unavailable: ${why}`, form: `unavailable: ${why}`, head_to_head: `unavailable: ${why}` }
+  }
+  const side = (x) => ({
+    team: x.team,
+    table: x.table ? { position: x.table.position, of: x.table.tableSize, played: x.table.played, points: x.table.points, goals_for: x.table.goalsFor, goals_against: x.table.goalsAgainst } : 'unavailable (no league table, e.g. a cup)',
+    last_5: x.form ? { results_newest_first: x.form.games.map((g) => `${g.result} ${g.venue === 'H' ? 'v' : '@'} ${g.opponent} ${g.goalsFor}-${g.goalsAgainst}`), goals_for: x.form.goalsFor, goals_against: x.form.goalsAgainst } : 'unavailable: no results this season',
+  })
+  return {
+    statistics_source: `${s.provider}, ${s.competition.name}, retrieved ${s.retrievedAt}; form and head-to-head cover this season in this competition only`,
+    league_table_and_form: { home: side(s.home), away: side(s.away) },
+    head_to_head: s.h2h ? { meetings_this_season: s.h2h.matches, home_wins: s.h2h.homeWins, draws: s.h2h.draws, away_wins: s.h2h.awayWins } : 'unavailable',
+  }
+}
+
 export async function runTool(name, args, state) {
   const invalid = validateArgs(name, args)
   if (invalid) return { error: invalid }
@@ -367,8 +388,7 @@ export async function runTool(name, args, state) {
           : 'unavailable: no bookmaker prices to fit a goal model',
         provider_records_on_this_sport: providers.map((s) => ({ provider: nameOf(s, state.sources), record: record(bySourceSport[s]?.[sport]) ?? 'no settled predictions in the window' })),
         record_window_days: state.stats?.windowDays ?? null,
-        form: 'unavailable: BetPredict does not collect team form',
-        head_to_head: 'unavailable: BetPredict does not collect head-to-head records',
+        ...statsView(m, sport, slate.statsMeta?.status),
         injuries: 'unavailable: BetPredict does not collect team news or injuries',
       }
     }

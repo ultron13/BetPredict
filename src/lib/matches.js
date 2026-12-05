@@ -31,7 +31,10 @@ export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
         ? m.tips.find((t) => t.source === m.result.tip.source && t.market === m.result.tip.market && t.pick === m.result.tip.pick) ?? m.result.tip
         : pickHeadline(m.tips)
       const consensus = buildConsensus(m)
-      const sources = [...new Set(m.tips.map((t) => t.source))]
+      // Retired placeholder model tips stay in m.tips (result grades are indexed by
+      // position) but are not predictions: never counted, listed or badged.
+      const live = m.tips.filter((t) => !t.retired)
+      const sources = [...new Set(live.map((t) => t.source))]
       out.push({
         ...m,
         sportKey: sport.key,
@@ -41,11 +44,15 @@ export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
         headlineOutcome: headline ? pickOutcome(headline, m.home, m.away) : null,
         consensus,
         sources,
+        predictionCount: live.length,
+        retiredTips: m.tips.length - live.length,
         hasExternal: m.tips.some((t) => sourceKind(t.source) !== 'model'),
         hasExpert: m.tips.some((t) => sourceKind(t.source) === 'expert'),
         hasMarket: m.tips.some((t) => sourceKind(t.source) === 'market') || m.probsSource === 'market',
         hasOdds: m.tips.some((t) => Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
         status: matchStatus(m, slate.slateDate, now, todayISO),
+        // Why a match has no statistics (B12): the provider's state on the run that built the slate.
+        statsStatus: sport.key === 'football' ? (slate.statsMeta?.status ?? 'not_configured') : 'not_supported',
       })
     }
   }
@@ -146,7 +153,7 @@ export function filterFacets(matches) {
   const markets = new Set()
   const sources = new Set()
   for (const m of matches) {
-    for (const t of m.tips) { markets.add(t.market); sources.add(t.source) }
+    for (const t of m.tips) if (!t.retired) { markets.add(t.market); sources.add(t.source) }
   }
   return { markets: [...markets].sort(), sources: [...sources].sort() }
 }
@@ -155,8 +162,9 @@ export function filterFacets(matches) {
 export function slateKpis(matches) {
   const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0 }
   for (const m of matches) {
-    k.predictions += m.tips.length
-    k.external += m.tips.filter((t) => sourceKind(t.source) !== 'model').length
+    const live = m.tips.filter((t) => !t.retired)
+    k.predictions += live.length
+    k.external += live.filter((t) => sourceKind(t.source) !== 'model').length
     if (m.hasExpert) k.expertMatches++
     if (m.status === 'upcoming' || m.status === 'scheduled') k.upcoming++
     else if (m.status === 'awaiting') k.awaiting++

@@ -51,6 +51,11 @@ export const PROVIDERS = [
     reportKey: 'oddsapi', tipSources: ['oddsapi'],
   },
   {
+    id: 'footballdata', name: 'football-data.org', url: 'https://www.football-data.org', kind: 'stats',
+    method: 'REST API (key)', sports: 'Football (12 competitions on the free plan)', supplies: 'League tables, this season\'s results → form and head-to-head',
+    reportKey: 'footballdata', tipSources: [],
+  },
+  {
     id: 'curated', name: 'FootballWhispers · DailySports · JohnnyBet', url: 'https://footballwhispers.com', kind: 'expert',
     method: 'Curated (static)', sports: 'Football', supplies: 'Hand-collected expert tips for one date',
     reportKey: 'curated', tipSources: ['fw', 'ds', 'jb'],

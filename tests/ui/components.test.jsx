@@ -182,7 +182,7 @@ describe('MatchRow', () => {
     const toggle = screen.getByRole('button', { name: 'Show all 2 predictions' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
-    expect(screen.getByRole('button', { name: 'Hide predictions' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Hide details' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('table', { name: /All predictions/ })).toBeInTheDocument()
   })
   it('shows settled results with the graded marker and handles matches without tips', () => {

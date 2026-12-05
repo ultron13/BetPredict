@@ -474,7 +474,7 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(job.meta.sources.sk.retries).toBeGreaterThan(0)
     expect(job.error).toMatch(/^sk: /)
     // Every source has an entry, including switched-off ones.
-    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'oddsapi', 'sk', 'sm'])
+    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'footballdata', 'oddsapi', 'sk', 'sm'])
     // A run where every source that ran failed is an error and is kept among failures.
     await db.setSetting('sources.disabled', ['sm', 'bettingexpert'])
     await go(db)

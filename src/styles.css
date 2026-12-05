@@ -1024,3 +1024,17 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .page--admin .figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .figure-value { white-space: nowrap; }
 @media (max-width: 600px) { .page--admin .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Match statistics (B12) */
+.match-stats { margin-top: 16px; }
+.detail-title { font-size: 13px; margin: 0 0 8px; }
+.stats-na { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 0; }
+.stats-na dt { font-size: 12px; color: var(--ink-3); }
+.stats-na dd { margin: 0; color: var(--ink-3); }
+.stats-note { font-size: 12px; margin: 8px 0 0; }
+.stats-h2h { margin: 8px 0 0; }
+.form-chips { display: inline-flex; gap: 3px; vertical-align: middle; }
+.form-chip { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 3px; font-size: 11px; font-weight: 600; text-decoration: none; color: var(--on-accent, #fff); }
+.form-chip--W { background: var(--won); }
+.form-chip--D { background: var(--line-strong); color: var(--ink); }
+.form-chip--L { background: var(--lost); }

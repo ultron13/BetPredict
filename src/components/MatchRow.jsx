@@ -6,6 +6,7 @@ import {
 } from './predictions.jsx'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from './AssistantPanel.jsx'
+import { MatchStats } from './MatchStats.jsx'
 
 /**
  * One match in the ledger: kick-off/status, teams, probability strip, top pick,
@@ -76,7 +77,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
           <ExternalAnchor href={m.link} label={`Open on ${linkLabel(m.link)}`} />
           <IconButton
             icon={open ? ChevronUp : ChevronDown}
-            label={open ? 'Hide predictions' : `Show all ${m.tips.length} predictions`}
+            label={open ? 'Hide details' : (m.predictionCount ?? m.tips.length) ? `Show all ${m.predictionCount ?? m.tips.length} predictions` : 'Show match details'}
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => { if (!open) setFocus?.(m); setOpen(!open) }}
@@ -86,6 +87,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       {open && (
         <div id={panelId} className="match-detail">
           <PredictionBreakdown match={m} />
+          <MatchStats match={m} />
         </div>
       )}
     </article>

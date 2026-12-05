@@ -423,6 +423,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await kv.zIncrBy('usage:tools:calls', 1, name)
     if (!ok) await kv.zIncrBy('usage:tools:errors', 1, name)
   }
+  // ---- response cache (B12 statistics): JSON values with a TTL, under cache:
+  const cacheGet = (key) => readJson(`cache:${key}`)
+  const cacheSet = (key, value, ttlSec) => writeJson(`cache:${key}`, value, { ttlSec })
+
   async function toolUsage() {
     const errors = new Map((await kv.zEntries('usage:tools:errors')).map((e) => [e.member, e.score]))
     return (await kv.zEntries('usage:tools:calls'))
@@ -436,7 +440,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     createSession, getSession, revokeSession, revokeUserSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
     createConversation, getConversation, appendMessages, listConversations, deleteConversation, renameConversation,
-    createJob, getJob, finishJob, listJobs,
+    createJob, getJob, finishJob, listJobs, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,
   }

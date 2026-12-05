@@ -37,6 +37,13 @@ export const SOURCES = [
     terms: 'Use is governed by the API plan for the configured key (request quota per month).', envVar: 'THE_ODDS_API_KEY', tipSources: ['oddsapi'],
   },
   {
+    id: 'footballdata', name: 'football-data.org', role: 'stats', kind: 'api', sports: ['football'],
+    url: 'https://www.football-data.org', paths: ['/v4/matches', '/v4/competitions/{code}/standings', '/v4/competitions/{code}/matches'],
+    robots: 'Not applicable: a keyed REST API used within its request quota.',
+    terms: 'Free plan: 10 requests a minute and 12 competitions (docs and pricing page, read 2026-12-05). No attribution or commercial-use terms were found in the docs; terms of use not otherwise reviewed.',
+    envVar: 'FOOTBALL_DATA_API_KEY', tipSources: [],
+  },
+  {
     id: 'curated', name: 'FootballWhispers · DailySports · JohnnyBet', role: 'expert', kind: 'static', sports: ['football'],
     url: 'https://footballwhispers.com', paths: [],
     robots: 'Not applicable: a hand-collected set stored in the repository; nothing is fetched.',

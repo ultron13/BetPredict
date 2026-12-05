@@ -231,7 +231,7 @@ features on top of it.
   limited), data quality (unmatched results, missing odds, stale slate), users (list, role,
   disable), AI settings (model, rate limit, tool round cap) and AI tool-usage counters. →
   `ADM-*`
-- [ ] **B12 Match statistics.** If a stats provider key is configured (document the options,
+- [x] **B12 Match statistics.** If a stats provider key is configured (document the options,
   e.g. API-Football or football-data.org), add an adapter for form, H2H, standings and goals
   for/against, cached in Redis; otherwise show explicit "unavailable" states. Never estimate
   these. → `STAT-*`

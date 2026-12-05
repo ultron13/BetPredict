@@ -10,7 +10,7 @@ describe('source registry', () => {
     for (const s of SOURCES) {
       expect(s.id).toMatch(/^[a-z]+$/)
       expect(['scrape', 'api', 'static']).toContain(s.kind)
-      expect(['fixtures', 'expert', 'market']).toContain(s.role)
+      expect(['fixtures', 'expert', 'market', 'stats']).toContain(s.role)
       expect(s.sports.length).toBeGreaterThan(0)
       for (const sp of s.sports) expect(SPORTS.map((x) => x.key)).toContain(sp)
       expect(s.url).toMatch(/^https:\/\//)
@@ -25,7 +25,7 @@ describe('source registry', () => {
     for (const s of SOURCES) expect(PROVIDERS.find((p) => p.id === s.id).tipSources).toEqual(s.tipSources)
   })
   it('only the keyed API needs an env var, and the registry holds no secrets', () => {
-    expect(SOURCES.filter((s) => s.envVar).map((s) => [s.id, s.envVar])).toEqual([['oddsapi', 'THE_ODDS_API_KEY']])
+    expect(SOURCES.filter((s) => s.envVar).map((s) => [s.id, s.envVar])).toEqual([['oddsapi', 'THE_ODDS_API_KEY'], ['footballdata', 'FOOTBALL_DATA_API_KEY']])
     expect(JSON.stringify(SOURCES)).not.toMatch(/apiKey=|key=[A-Za-z0-9]{8,}/)
   })
   it('gates sources: disabled, not configured, enabled, unknown', () => {

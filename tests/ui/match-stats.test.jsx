@@ -1,0 +1,104 @@
+// B12 UI: the statistics block in an opened match (TEST.md STAT-02, UI half).
+import { describe, it, expect } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MatchStats, unavailableReason } from '../../src/components/MatchStats.jsx'
+import { enrichSlate, slateKpis, filterFacets } from '../../src/lib/matches.js'
+import { SlateContext, PredictionBreakdown } from '../../src/components/predictions.jsx'
+import { MatchRow } from '../../src/components/MatchRow.jsx'
+import { normalizeSlate } from '../../shared/predictions.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+const STATS = {
+  provider: 'football-data.org', retrievedAt: '2026-12-05T06:00:00.000Z', competition: { code: 'PL', name: 'Premier League' },
+  home: { team: 'Arsenal FC', table: { position: 1, tableSize: 20, played: 14, points: 33, goalsFor: 30, goalsAgainst: 9, goalDifference: 21, group: null }, form: { games: [{ date: '2026-11-29', venue: 'H', opponent: 'Liverpool', goalsFor: 2, goalsAgainst: 1, result: 'W' }, { date: '2026-11-22', venue: 'A', opponent: 'Man City', goalsFor: 1, goalsAgainst: 1, result: 'D' }], won: 1, drawn: 1, lost: 0, goalsFor: 3, goalsAgainst: 2 } },
+  away: { team: 'Chelsea FC', table: null, form: null },
+  h2h: { matches: [{ date: '2026-10-25', home: 'Arsenal', away: 'Chelsea', score: '1-0' }], homeWins: 1, draws: 0, awayWins: 0 },
+}
+
+describe('STAT-02 match statistics in the UI', () => {
+  it('without a provider every field says "Not available" and shows no numbers', () => {
+    const [m] = enrichSlate(slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a' })] }]))
+    expect(m.statsStatus).toBe('not_configured')
+    render(<MatchStats match={m} />)
+    const block = screen.getByRole('region', { name: 'Match statistics' })
+    expect(within(block).getAllByText('Not available')).toHaveLength(5)
+    expect(within(block).getByText('No statistics provider is configured for this site.')).toBeInTheDocument()
+    // No numbers: every value is the words "Not available", and the note has no digits.
+    expect([...block.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(Array(5).fill('Not available'))
+    expect(block.querySelector('.stats-note').textContent).not.toMatch(/\d/)
+  })
+
+  it('explains each reason', () => {
+    const [nba] = enrichSlate(slate('2026-12-05', [{ key: 'basketball', name: 'Basketball', matches: [match({ id: 'b' })] }]))
+    expect(nba.statsStatus).toBe('not_supported')
+    expect(unavailableReason('not_supported')).toBe('Statistics are collected for football only.')
+    expect(unavailableReason('disabled')).toMatch(/switched off/)
+    expect(unavailableReason('error')).toMatch(/could not be reached/)
+    expect(unavailableReason('ok')).toMatch(/does not cover this match/)
+  })
+
+  it('shows the table, form and head-to-head, with source and scope; a missing side says so', () => {
+    render(<MatchStats match={{ home: 'Arsenal', away: 'Chelsea', stats: STATS, statsStatus: 'ok' }} />)
+    const block = screen.getByRole('region', { name: 'Match statistics' })
+    const rows = within(block).getAllByRole('row')
+    expect(within(rows[1]).getByRole('rowheader')).toHaveTextContent('Arsenal FC')
+    expect(rows[1]).toHaveTextContent('1 of 20')
+    expect(rows[1]).toHaveTextContent('33 pts / 14')
+    expect(rows[1]).toHaveTextContent('30–9 (+21)')
+    expect(within(rows[1]).getByLabelText('Last 2, newest first: won, drew')).toBeInTheDocument()
+    expect(within(rows[2]).getAllByText('Not available')).toHaveLength(4)
+    expect(block).toHaveTextContent('Head-to-head this season: Arsenal 1 · draws 0 · Chelsea 0')
+    expect(block).toHaveTextContent(/Premier League matches only\. Source: football-data\.org, retrieved .*Past results do not predict this match\./)
+  })
+
+  it('no meeting yet, and no results at all', () => {
+    const { rerender } = render(<MatchStats match={{ home: 'A', away: 'B', stats: { ...STATS, h2h: { matches: [], homeWins: 0, draws: 0, awayWins: 0 } } }} />)
+    expect(screen.getByText('No meeting yet this season in this competition.')).toBeInTheDocument()
+    rerender(<MatchStats match={{ home: 'A', away: 'B', stats: { ...STATS, h2h: null, home: { ...STATS.home, table: { ...STATS.home.table, group: 'GROUP_A', goalDifference: -3 } } } }} />)
+    expect(screen.getByText(/Group A/)).toBeInTheDocument()
+    expect(screen.getByText('30–9 (−3)')).toBeInTheDocument()
+  })
+})
+
+// The fixture gives model tips a modelVersion; the retired placeholder's had none.
+const placeholder = (...a) => ({ ...tip('model', ...a), modelVersion: undefined })
+
+describe('retired placeholder picks are never shown or counted as predictions', () => {
+  it('the breakdown hides them and says so; counts, badges and filters leave them out', () => {
+    // Stored before the placeholder was retired: model tips without a modelVersion.
+    const raw = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [
+      tip('sm', 'Match Result', 'Arsenal to win'),
+      placeholder('Total Goals', 'Over 2.5', { prob: 0.6, note: 'Model pick from home advantage and seeded form rating' }),
+      placeholder('Both Teams To Score', 'Yes', { prob: 0.55 }),
+    ] })] }])
+    const [m] = enrichSlate(normalizeSlate(raw))
+    expect(m).toMatchObject({ predictionCount: 1, retiredTips: 2, sources: ['sm'] })
+    expect(slateKpis([m])).toMatchObject({ predictions: 1, external: 1 })
+    expect(filterFacets([m])).toEqual({ markets: ['Match Result'], sources: ['sm'] })
+    const ctx = { sources: raw.sources, trackRecord: {}, generatedAt: raw.generatedAt, slateDate: raw.slateDate }
+    render(<SlateContext.Provider value={ctx}><PredictionBreakdown match={m} /></SlateContext.Provider>)
+    const table = screen.getByRole('table', { name: /All predictions/ })
+    expect(within(table).getAllByRole('row')).toHaveLength(2) // header + SportsMole
+    expect(within(table).queryByText('Over 2.5')).toBeNull()
+    expect(screen.getByText(/2 picks from the retired placeholder model are hidden: they were not real predictions\./)).toBeInTheDocument()
+  })
+
+  it('the row offers the real count', () => {
+    const raw = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [tip('sm', 'Match Result', 'Arsenal to win'), placeholder('Total Goals', 'Over 2.5')] })] }])
+    const [m] = enrichSlate(normalizeSlate(raw))
+    render(<SlateContext.Provider value={{ sources: raw.sources, trackRecord: {}, slateDate: raw.slateDate }}><MatchRow match={m} /></SlateContext.Provider>)
+    expect(screen.getByRole('button', { name: 'Show all 1 predictions' })).toBeInTheDocument()
+  })
+
+  it('a match with only placeholder picks offers its details, and says it has no prediction', async () => {
+    const raw = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [placeholder('Total Goals', 'Over 2.5')] })] }])
+    const [m] = enrichSlate(normalizeSlate(raw))
+    render(<SlateContext.Provider value={{ sources: raw.sources, trackRecord: {}, slateDate: raw.slateDate }}><MatchRow match={m} /></SlateContext.Provider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Show match details' }))
+    expect(screen.getByText('No source has a prediction for this match.')).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: /All predictions/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument()
+    expect(screen.getByText(/One pick from the retired placeholder model is hidden: it was not a real prediction\./)).toBeInTheDocument()
+  })
+})

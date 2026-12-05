@@ -217,6 +217,11 @@ function SlipToggle({ option, match }) {
   )
 }
 
+/** Footnote for hidden placeholder picks (B12 browser check: they were listed as model picks). */
+const retiredNote = (n) => (n === 0 ? null
+  : n === 1 ? ' One pick from the retired placeholder model is hidden: it was not a real prediction.'
+    : ` ${n} picks from the retired placeholder model are hidden: they were not real predictions.`)
+
 export function PredictionBreakdown({ match }) {
   const { sources, trackRecord, generatedAt, slateDate } = useSlateContext()
   const grades = match.result?.tipResults
@@ -228,10 +233,12 @@ export function PredictionBreakdown({ match }) {
   const order = { expert: 0, market: 1, model: 2 }
   const rows = match.tips
     .map((t, i) => ({ t, i, kind: sourceKind(t.source) }))
+    .filter(({ t }) => !t.retired) // the retired placeholder's picks were never predictions
     .sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || a.i - b.i)
   return (
     <div className="breakdown">
       <SignalComparison match={match} />
+      {rows.length === 0 ? <p className="muted breakdown-empty">No source has a prediction for this match.</p> : (
       <div className="table-scroll">
         <table className="data-table breakdown-table">
           <caption className="sr-only">All predictions for {match.home} vs {match.away}</caption>
@@ -271,9 +278,11 @@ export function PredictionBreakdown({ match }) {
           </tbody>
         </table>
       </div>
+      )}
       <p className="breakdown-foot">
         <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).
         Odds marked “fair” are the model’s own price, not a bookmaker’s. Track record is the provider’s settled hit rate over the retained window.
+        {retiredNote(match.tips.length - rows.length)}
       </p>
     </div>
   )

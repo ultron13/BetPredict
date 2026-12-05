@@ -28,7 +28,8 @@ day to settle finished matches; `bash scripts/setup-cron.sh` schedules it daily.
 
 Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds (football,
 basketball, cricket) and basketball/cricket scores, `ODDS_API_FOOTBALL_LEAGUES` picks the
-football leagues it prices; `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
+football leagues it prices; `FOOTBALL_DATA_API_KEY` enables match statistics (league table, form,
+head-to-head); `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
 `CORS_ORIGIN`, `RATE_LIMIT_PER_MIN` tune the API.
 
 Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme, refresh, open the assistant or find a team. Dark theme is the default; the sun/moon button in the top bar switches to light (remembered per browser).
@@ -448,9 +449,10 @@ Code layout:
 
 ### Source registry, switches and fetch jobs
 
-`shared/sources.mjs` declares every provider once: id, role (fixtures, expert, market), kind
-(scrape, api, static), sports, URL and fetched paths, a robots.txt note, a terms note and the
-env var it needs (only The Odds API: `THE_ODDS_API_KEY`). Each fetch run:
+`shared/sources.mjs` declares every provider once: id, role (fixtures, expert, market, stats),
+kind (scrape, api, static), sports, URL and fetched paths, a robots.txt note, a terms note and
+the env var it needs (The Odds API: `THE_ODDS_API_KEY`; football-data.org:
+`FOOTBALL_DATA_API_KEY`). Each fetch run:
 
 - **Gates** every source: one listed in the `sources.disabled` setting is *Disabled* and never
   contacted; one missing its env var is *Not configured* and skipped without an error.
@@ -470,6 +472,36 @@ generic crawlers. **Sportskeeda blocks named AI crawlers** (GPTBot, ClaudeBot, C
 anthropic-ai and others) from the whole site, and BetPredict fetches with a browser user agent
 while its data reaches an AI assistant. Decide whether that is acceptable before production use.
 No site's terms of use have been reviewed; the registry says so for each.
+
+### Match statistics (`scripts/lib/match-stats.mjs`)
+
+With `FOOTBALL_DATA_API_KEY` set, each fetch run asks [football-data.org](https://www.football-data.org)
+(v4) for the day's matches in the competitions the key covers (12 on the free plan: the top
+five leagues, Championship, Eredivisie, Primeira Liga, Brazil's Série A, Champions League,
+World Cup, Euros), matches them to the slate (both teams the same way round; kick-offs within
+15 minutes when both are UTC), and for each competition reads its league table and this
+season's finished matches. Each covered match gets `stats`:
+
+- **League table:** position (of how many), points, played, goals for and against and the
+  difference, from the TOTAL table. Cups and knockout stages have no table (the API answers
+  404): shown as "Not available".
+- **Form:** the team's last 5 results before kick-off in this competition this season, newest
+  first, with goals. Computed from the results, not from the table's `form` field, whose
+  availability on the free plan is not documented.
+- **Head-to-head:** this season's meetings in this competition, either venue. The provider's
+  separate head-to-head resource is not described in its documentation, so it is not used.
+
+Only documented endpoints are called (`/matches?date=`, `/competitions/{code}/standings`,
+`/competitions/{code}/matches?status=FINISHED`). Responses are cached in Redis
+(`cache:stats:fd:*`: the day's list 1 hour, tables and results 6 hours). The client waits when
+`X-RequestsAvailable` reaches 0 (for `X-RequestCounter-Reset` seconds), retries a 429 once, and
+stops at 30 requests a run, keeping what it has; matches with expert tips are served first.
+The source report (count, covered, requests) appears in the fetch job and the admin console.
+
+Without the key nothing is requested, and every statistic of every match reads "Not available"
+with the reason (no provider configured; football only; not covered by the provider; provider
+unreachable). Nothing is estimated. The assistant's `get_match_statistics` returns the same data
+or the same reasons. Injuries and team news are not collected.
 
 ### One match, one tip, one vocabulary (`shared/identity.mjs`)
 
@@ -691,7 +723,7 @@ NODE_ENV=production npm start  # http://<host>:3001 — run under systemd, pm2 o
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
-| `THE_ODDS_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional) |
+| `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional) |
 
 Behind a reverse proxy (nginx, Caddy, a load balancer): terminate TLS there, set
 `TRUST_PROXY=1`, and make sure the proxy does not buffer `text/event-stream` responses (the

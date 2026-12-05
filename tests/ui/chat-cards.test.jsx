@@ -137,13 +137,13 @@ describe('UI-AI-04 fixture cards', () => {
     Element.prototype.scrollIntoView = scroll
     const wrap = (ui) => <SlateContext.Provider value={{ sources: s.sources, trackRecord: {} }}>{ui}</SlateContext.Provider>
     const { rerender } = render(wrap(<MatchList matches={matches} />))
-    expect(screen.queryByRole('button', { name: 'Hide predictions' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hide details' })).toBeNull()
     rerender(wrap(<MatchList matches={matches} target="atl-rma" />))
     const row = screen.getByRole('article', { name: 'Atlético Madrid vs Real Madrid' })
     expect(row).toHaveAttribute('aria-current', 'true')
-    expect(within(row).getByRole('button', { name: 'Hide predictions' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Hide details' })).toBeInTheDocument()
     expect(scroll).toHaveBeenCalledTimes(1)
-    expect(within(screen.getByRole('article', { name: 'Arsenal vs Chelsea' })).queryByRole('button', { name: 'Hide predictions' })).toBeNull()
+    expect(within(screen.getByRole('article', { name: 'Arsenal vs Chelsea' })).queryByRole('button', { name: 'Hide details' })).toBeNull()
     delete Element.prototype.scrollIntoView
   })
 })

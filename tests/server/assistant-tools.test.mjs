@@ -138,8 +138,9 @@ describe('get_match_statistics (AI-TOOL-03)', () => {
       probabilities: { home_win: '50%', draw: '25%', away_win: '25%', source: 'bookmaker prices (margin removed)' },
       goal_model: { expected_home_goals: 1.6, expected_away_goals: 1.1, totals_from_market: true },
       record_window_days: expect.any(Number),
-      form: 'unavailable: BetPredict does not collect team form',
-      head_to_head: 'unavailable: BetPredict does not collect head-to-head records',
+      league_table: 'unavailable: no statistics provider is configured',
+      form: 'unavailable: no statistics provider is configured',
+      head_to_head: 'unavailable: no statistics provider is configured',
       injuries: 'unavailable: BetPredict does not collect team news or injuries',
     })
     // From yesterday's settled match: SportsMole 1 won, Sportskeeda 1 lost; no record for the others.

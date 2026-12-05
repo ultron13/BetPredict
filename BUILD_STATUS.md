@@ -1,12 +1,14 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 27) · commit see `git log -1` · tests 738/738 · coverage 98.5 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 28) · commit see `git log -1` · tests 757/757 · coverage 98.52 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B12 Match statistics** (next unchecked PROMPT.md §5 item).
+- Next: **B13 Markets** (next unchecked PROMPT.md §5 item).
+- Needs the user: a football-data.org key (free registration) to see real statistics; until then
+  every match shows "Not available".
 - **Open question for the user:** Sportskeeda's robots.txt blocks named AI crawlers; the fetcher
   sends a browser user agent. Keep, switch to an honest identifier (may be blocked), or disable
   Sportskeeda? Nothing changed until decided.
@@ -210,6 +212,22 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] B12 ✅ (iteration 28): football-data.org adapter (`scripts/lib/match-stats.mjs`), new
+  registry source `footballdata` (role stats, `FOOTBALL_DATA_API_KEY`). The API was checked
+  against its documentation first: only the three documented endpoints are used; head-to-head
+  and form are computed from this season's results because the head2head resource is not
+  documented and the table's `form` field is not documented as available on the free plan.
+  Cached in Redis via new `db.cacheGet/cacheSet` (TTL), paced on the quota headers, 429 retried
+  once, 30-request budget, expert-covered matches first. Match row detail shows a statistics
+  block, or five "Not available" fields with the reason; the assistant tool returns the data
+  or reasons. No key on this machine, so the live provider was not exercised (tests use a fake
+  of the documented responses). **Found in the browser check:** the opened match listed the
+  retired placeholder model's picks (e.g. "Over 2.5 · from home advantage and seeded form
+  rating") as BetPredict Model predictions, and they were counted in the row's "Show all N",
+  its source badges, the filter options and the Overview's Predictions figure (now 162, all
+  external). Fixed: hidden with a footnote, never counted; a match with none now says "No
+  source has a prediction for this match"; the toggle reads "Show match details" / "Hide
+  details", since the panel now holds statistics too.
 - [x] B11 slice 2 ✅ (iteration 27): `/admin` page (`src/pages/Admin.jsx`, `src/lib/admin.js`):
   refresh (polls while running, then reloads runs and quality), data quality, source switches,
   fetch runs with a failures filter and per-run detail from GET /jobs/:id, users (role, disable;
@@ -271,6 +289,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 757/757, cov 98.52 %, build ok; browser: statistics block and the hidden placeholder picks; IDs ticked: STAT-01, STAT-02
 - 2026-12-05 verify ✅ 738/738, cov 98.5 %, build ok; /admin in the browser (desktop + mobile, real Redis); IDs ticked: ADM-08
 - 2026-12-05 verify ✅ 726/726, cov 98.47 %, build ok; admin API live on real Redis; IDs ticked: ADM-01..07
 - 2026-12-05 verify ✅ 713/713, cov 98.44 %, build ok; live fetch (in-memory db, no save) ok;

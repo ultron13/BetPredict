@@ -180,8 +180,8 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] ADM-06 | Users: list, change role and disable; a disabled user's sessions are revoked | same |
 | [x] ADM-07 | AI settings (model, rate, round cap) are validated, persisted and used by the assistant; tool-usage counters are shown | same |
 | [x] ADM-08 | The admin UI renders each panel with its empty state; every control calls its endpoint | `tests/ui/admin.test.jsx` |
-| [ ] STAT-01 | Stats adapter with a stubbed provider: form, H2H and standings parsed and cached with a TTL | `tests/scripts/stats-provider.test.mjs` |
-| [ ] STAT-02 ★ | Without a key, every stats field is `unavailable` and the UI shows "Not available" (no numbers) | same and UI |
+| [x] STAT-01 | Stats adapter with a stubbed provider: form, H2H and standings parsed and cached with a TTL | `tests/scripts/stats-provider.test.mjs` |
+| [x] STAT-02 ★ | Without a key, every stats field is `unavailable` and the UI shows "Not available" (no numbers) | same and UI |
 | [ ] MKT-01 | Draw No Bet is derived from the probability strip, labelled `estimate`, and graded (draw = void) | `tests/shared/slip.test.mjs` |
 | [ ] MKT-02 | Correct score is shown only when published, flagged "high uncertainty", and never auto-built | same |
 | [ ] MKT-03 | Asian handicap is offered only with a published line; graded with half and quarter lines | same |
