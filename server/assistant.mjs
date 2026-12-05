@@ -45,7 +45,13 @@ export function describeMatch(m, sources) {
     parts.push(`away ${pct(m.probs.away)}`)
     lines.push(`  Probabilities, ${label}: ${parts.join(', ')}`)
   }
-  for (const t of m.tips || []) {
+  // Retired placeholder picks (no fitted model; see shared/predictions.mjs) are not
+  // predictions: they are left out, as the board leaves them out.
+  const tips = (m.tips || []).filter((t) => !t.retired)
+  if ((m.tips || []).some((t) => t.retired) && !tips.some((t) => sourceKind(t.source) === 'model')) {
+    lines.push('  No BetPredict model forecast for this match (no fitted model covers it).')
+  }
+  for (const t of tips) {
     const conf = sourceKind(t.source) === 'model' && Number.isFinite(t.confidence) ? `, model confidence ${t.confidence}/5` : ''
     lines.push(`  [${sourceName(t.source, sources)}] (${KIND_NOTE[sourceKind(t.source)]}) ${t.market}: ${t.pick} ${priceText(t)}${conf}`)
   }

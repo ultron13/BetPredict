@@ -213,7 +213,7 @@ features on top of it.
 - [x] **B8 Streaming replies.** SSE from `POST /api/assistant?stream=1`: status events while
   tools run ("Searching selections…"), then the text; the panel shows a typing indicator and
   partial text; it falls back to the current JSON mode. → `AI-STREAM-*`
-- [ ] **B9 Chat UI completeness.** Suggested prompts, fixture cards (clickable to the match row),
+- [x] **B9 Chat UI completeness.** Suggested prompts, fixture cards (clickable to the match row),
   accumulator card actions (Open builder, Copy, Save, Edit via chat), and error and retry
   states. → `UI-AI-*`
 - [ ] **B6a Golden conversation.** The scripted end-to-end flow in `TEST.md` §4 passes. →

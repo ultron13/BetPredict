@@ -70,6 +70,24 @@ const expertMatch = match({
 })
 
 describe('describeMatch', () => {
+  it('never passes retired placeholder picks to the model as predictions', () => {
+    // A stored slate from before A3: model tips without modelVersion, normalised on read.
+    const old = normalizeSlate(slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [match({
+      id: 'pwd-sr', home: 'PWD Bamenda', away: 'Stade Renard', modelVersion: undefined,
+      tips: [tip('model', 'Match Result', 'Stade Renard to win', { prob: 0.6, odds: 1.7, modelVersion: undefined }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.55, modelVersion: undefined })],
+    })] }]))
+    const m = { ...old.sports[0].matches[0], sportName: 'Football' }
+    expect(m.tips.every((t) => t.retired)).toBe(true)
+    const text = describeMatch(m, old.sources)
+    expect(text).not.toMatch(/Stade Renard to win|Over 2\.5/)
+    expect(text).toContain('No BetPredict model forecast for this match')
+    expect(text).not.toContain('Probabilities')
+    // A fitted model tip next to a retired one: only the fitted one is described.
+    const mixed = describeMatch({ ...m, tips: [...m.tips, tip('model', 'Both Teams To Score', 'Yes', { prob: 0.6, odds: 1.67, oddsKind: 'model-fair', modelVersion: 'dc-1' })] })
+    expect(mixed).toContain('Both Teams To Score: Yes')
+    expect(mixed).not.toContain('Stade Renard to win')
+    expect(mixed).not.toContain('No BetPredict model forecast')
+  })
   it('labels every source, price kind and probability origin', () => {
     const text = describeMatch({ ...expertMatch, sportName: 'Football' }, sources)
     expect(text).toContain('[ars-che] Football · Arsenal v Chelsea · kick-off 15:00')

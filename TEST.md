@@ -148,11 +148,11 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] AI-STREAM-01 ★ | `?stream=1` (or `Accept: text/event-stream`) sends an SSE `step` event per tool, then `delta` text, then `done` with the slip and actions. (The spec said `status`; the client has always used `step` { tool, ok }, so the name was kept and this row corrected in loop 2, iteration 21.) | `tests/server/assistant.test.mjs` |
 | [x] AI-STREAM-02 | An upstream failure mid-stream sends an `error` event; the client shows a retry and the slip is unchanged | same and `tests/ui/assistant.test.jsx` |
 | [x] AI-STREAM-03 | A client without stream support falls back to JSON mode | `tests/ui/assistant.test.jsx` |
-| [ ] UI-AI-01 | Suggested prompts appear on an empty chat; clicking one sends it | `tests/ui/assistant.test.jsx` |
-| [ ] UI-AI-02 | A typing indicator shows while waiting, with a live status line during tool use | same |
-| [ ] UI-AI-03 ★ | The accumulator card shows legs, combined odds, return (if a stake is set), the independence warning and 18+; Open builder, Copy, Save and Undo all work | same |
-| [ ] UI-AI-04 | A fixture card links to the match row on `/predictions` | same |
-| [ ] UI-AI-05 | Error, offline and "assistant not configured" states are clear and have no dead buttons | same |
+| [x] UI-AI-01 | Suggested prompts appear on an empty chat; clicking one sends it | `tests/ui/assistant.test.jsx` |
+| [x] UI-AI-02 | A typing indicator shows while waiting, with a live status line during tool use | same |
+| [x] UI-AI-03 ★ | The accumulator card shows legs, combined odds, return (if a stake is set), the independence warning and 18+; Open builder, Copy, Save and Undo all work | same |
+| [x] UI-AI-04 | A fixture card links to the match row on `/predictions` | same |
+| [x] UI-AI-05 | Error, offline and "assistant not configured" states are clear and have no dead buttons | same |
 
 ### 3.8 Golden conversation ★: see §4 (`tests/server/golden-conversation.test.mjs`)
 

@@ -6,7 +6,9 @@ import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
 
-export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go }) {
+export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params }) {
+  // ?match=<id> (from the assistant's fixture cards): that row opens and scrolls into view.
+  const target = params?.get?.('match') || null
   // The input updates immediately; the (cheap but wide) list filter follows deferred.
   const deferred = useDeferredValue(filters)
   const facets = useMemo(() => filterFacets(matches), [matches])
@@ -33,7 +35,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
         Showing <strong className="num">{visible.length}</strong> of <span className="num">{inSport}</span> matches
       </p>
       {visible.length ? (
-        <MatchList matches={visible} showSport={filters.sport === 'all'} />
+        <MatchList matches={visible} showSport={filters.sport === 'all'} target={target} />
       ) : (
         <EmptyState
           title={filters.q ? `No team matches “${filters.q}”` : 'No matches fit these filters'}

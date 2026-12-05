@@ -320,6 +320,12 @@ body as the JSON reply, with the slip and actions) or `error` `{ error }`; an er
 applies nothing. A browser that cannot read streams asks for JSON instead, and an event stream
 whose body cannot be read incrementally is read whole.
 
+An answer that names a fixture (both teams) gets a card for it, with **Show in predictions**,
+which opens that match's row on the Predictions page (`/predictions?match=<id>`). An accumulator
+card has Open builder, Copy, Save (while the builder still holds that accumulator) and Undo, and
+says that combined odds assume independent selections. Picks of the retired placeholder model
+are never described to the assistant as predictions.
+
 While the assistant works, the panel lists each step as it happens ("Searching selections on the slate", "Building your accumulator", with ✓ or ✕), streamed from the server; the answer then appears as the model writes it (text from a round that ended in tool calls is replaced by the next round's).
 
 ## Prediction algorithms

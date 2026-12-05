@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 21) · commit see `git log -1` · tests 662/662 · coverage 98.49 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 22) · commit see `git log -1` · tests 669/669 · coverage 98.49 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B9 Chat UI completeness** (suggested prompts, fixture cards linking to the match row,
-  accumulator card actions Open / Copy / Save / Edit via chat, error and retry states; UI-AI-*).
+- Next: **B6a Golden conversation** (the scripted end-to-end flow in TEST.md §4: build → remove →
+  save → appears in the saved list).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -165,6 +165,18 @@ task per iteration, tests first.
   slip and actions over `?stream=1`; error after a step (no done, no slip); panel shows Try again
   with the slip unchanged and the partial text dropped; both fallbacks. Spec named the tool event
   `status`; kept `step` and corrected the TEST.md row.
+- [x] B9 Chat UI completeness ✅ (iteration 22): accumulator card gains Copy (this version, via
+  `slipText`) and Save (only while the builder still holds the same legs, so Save never stores
+  something other than what the card shows), the independence note, the same-match note and
+  18+. Fixture cards: `mentionedFixtures` (both team names as whole words, accents and case
+  folded, ≥3 letters, reply order, max 4) under replies without a slip; "Show in predictions"
+  goes to `/predictions?sport=…&match=…`, where the row opens (also if already on screen) and
+  scrolls into view. UI-AI-01/02/05 were already covered by existing tests (suggestions,
+  steps/pending, errors, no retry when not configured). **Bug found in the live check:** the
+  assistant's match context (`describeMatch`) still included the retired placeholder model's
+  picks, so it presented e.g. "Stade Renard to win" as a BetPredict Model pick while the board
+  showed "No prediction" (224 of 266 matches on the live slate). Retired tips are now left out,
+  with "No BetPredict model forecast" when none remains; regression test; re-checked live.
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
@@ -202,6 +214,8 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 669/669, cov 98.49 %, build ok; live model: fixture card → predictions row
+  opened and in view; retired-pick fix confirmed; IDs ticked: UI-AI-01..05
 - 2026-12-05 verify ✅ 662/662, cov 98.49 %, build ok; IDs ticked: AI-STREAM-01..03
 - 2026-12-05 verify ✅ 657/657, cov 98.49 %, build ok; browser + real model: stored, restored after
   reload, history ✅; IDs ticked: AI-CONV-01..03

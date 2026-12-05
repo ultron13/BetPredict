@@ -2,12 +2,12 @@
 // on small screens). It answers about the slate on screen, and about the match
 // the user last expanded.
 import { createContext, useCallback, useEffect, useRef, useState } from 'react'
-import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2, History } from 'lucide-react'
+import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2, History, Copy, Save, ArrowRight } from 'lucide-react'
 import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
-import { toBlocks, toInline, errorText, stepText } from '../lib/assistant.js'
+import { toBlocks, toInline, errorText, stepText, mentionedFixtures } from '../lib/assistant.js'
 import { useSlipContext } from '../hooks/useSlip.js'
-import { slipSummary, legOdds } from '../../shared/slip.mjs'
+import { slipSummary, legOdds, slipText } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fmtOdds, fmtProb } from '../lib/format.js'
 import { RgLink } from './rg.jsx'
@@ -36,9 +36,26 @@ export function Reply({ text }) {
 
 const money = (n, c) => `${c || ''}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-/** The accumulator the assistant produced, as it was after that reply. */
-export function SlipCard({ slip, latest, onUndo, onOpenBuilder }) {
+const sameLegs = (a, b) => Boolean(a && b) && a.legs.length === b.legs.length && a.legs.every((l, i) => l.key === b.legs[i].key)
+
+/**
+ * The accumulator the assistant produced, as it was after that reply. Copy copies this
+ * version; Save saves the builder's accumulator, so it is offered only while that is
+ * still this version (same legs, in order).
+ */
+export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave }) {
   const sum = slipSummary(slip)
+  const [note, setNote] = useState('')
+  const canSave = Boolean(onSave) && sum.legs > 0 && sameLegs(slip, current)
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
+      await navigator.clipboard.writeText(slipText(slip, { currency: slip.currency }))
+      setNote('Copied the selections.')
+    } catch {
+      setNote('Copying is not available in this browser.')
+    }
+  }
   return (
     <section className="chat-slip" aria-label="Accumulator from the assistant">
       <p className="chat-slip-head"><Calculator {...ICON} size={14} /> <strong>{sum.legs}-selection accumulator</strong></p>
@@ -58,17 +75,44 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder }) {
             {sum.chance != null && <> · {oneIn(sum.chance)} ({sum.riskBand})</>}
           </p>
           {sum.warnings.some((w) => w.code === 'estimated_prices') && <p className="chat-slip-note">Prices are model or estimated fair prices, not bookmaker odds.</p>}
+          {sum.warnings.some((w) => w.code === 'same_match') && <p className="chat-slip-note">Some selections share a match, so they win or lose together more often than the odds suggest.</p>}
+          <p className="chat-slip-note">Combined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.</p>
         </>
       ) : <p className="muted">The accumulator is empty.</p>}
       <div className="chat-slip-actions">
         {onOpenBuilder && <button type="button" className="btn" onClick={onOpenBuilder}><Calculator {...ICON} size={14} /> Open builder</button>}
+        {sum.legs > 0 && <button type="button" className="btn btn--ghost" onClick={copy}><Copy {...ICON} size={14} /> Copy</button>}
+        {canSave && <button type="button" className="btn btn--ghost" onClick={() => setNote(onSave() ? 'Saved to your accumulators.' : 'Nothing to save.')}><Save {...ICON} size={14} /> Save</button>}
         {latest && onUndo && <button type="button" className="btn btn--ghost" onClick={onUndo}><Undo2 {...ICON} size={14} /> Undo this change</button>}
       </div>
+      <p className="chat-slip-status" role="status">{note}</p>
     </section>
   )
 }
 
-export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder }) {
+/** Fixtures a reply names, each linking to its row on the Predictions page. */
+export function FixtureCards({ matches, onOpenMatch }) {
+  if (!matches.length) return null
+  return (
+    <ul className="chat-fixtures" aria-label="Fixtures in this answer">
+      {matches.map((m) => (
+        <li key={`${m.sportKey}:${m.id}`} className="chat-fixture">
+          <span className="chat-fixture-teams"><strong>{m.home} v {m.away}</strong></span>
+          <span className="chat-fixture-meta">
+            {[m.league || m.sportName, m.kickoff, m.headline ? `Top pick: ${m.headline.pick}` : 'No prediction'].filter(Boolean).join(' · ')}
+          </span>
+          {onOpenMatch && (
+            <button type="button" className="btn btn--ghost chat-fixture-open" onClick={() => onOpenMatch(m)} aria-label={`Show ${m.home} v ${m.away} in predictions`}>
+              Show in predictions <ArrowRight {...ICON} size={14} />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder, matches = [], onOpenMatch }) {
   const slipApi = useSlipContext()
   const slipRef = useRef(slipApi?.slip)
   useEffect(() => { slipRef.current = slipApi?.slip }, [slipApi?.slip])
@@ -174,8 +218,11 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
                 latest={i === lastSlipAt && slipApi?.canUndo}
                 onUndo={slipApi?.undo}
                 onOpenBuilder={onOpenBuilder}
+                current={i === lastSlipAt ? slipApi?.slip : null}
+                onSave={slipApi?.save ? () => slipApi.save() : null}
               />
             )}
+            {m.role === 'assistant' && !m.slip && <FixtureCards matches={mentionedFixtures(m.content, matches)} onOpenMatch={onOpenMatch} />}
             {m.truncated && <p className="msg-note">The answer was cut short. Ask a narrower question for the rest.</p>}
           </div>
         ))}

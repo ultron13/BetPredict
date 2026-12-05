@@ -1,4 +1,4 @@
-import { memo, useContext, useId, useState } from 'react'
+import { memo, useContext, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
@@ -11,8 +11,18 @@ import { AssistantFocusContext } from './AssistantPanel.jsx'
  * One match in the ledger: kick-off/status, teams, probability strip, top pick,
  * agreement and sources. Expands in place into the full prediction breakdown.
  */
-function MatchRowImpl({ match: m, showSport = false, defaultOpen = false }) {
-  const [open, setOpen] = useState(defaultOpen)
+function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target = false }) {
+  const [open, setOpen] = useState(defaultOpen || target)
+  // Becoming the link target (?match=) opens the row, even if it was already shown.
+  const [wasTarget, setWasTarget] = useState(target)
+  if (wasTarget !== target) {
+    setWasTarget(target)
+    if (target) setOpen(true)
+  }
+  const ref = useRef(null)
+  useEffect(() => {
+    if (target) ref.current?.scrollIntoView?.({ block: 'center' })
+  }, [target])
   const setFocus = useContext(AssistantFocusContext)
   const panelId = useId()
   const { Icon } = sportMeta(m.sportKey)
@@ -20,7 +30,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false }) {
   const settled = ['won', 'lost', 'void'].includes(m.status)
 
   return (
-    <article className={`match ${open ? 'is-open' : ''} match--${m.status}`} aria-label={`${m.home} vs ${m.away}`}>
+    <article ref={ref} className={`match ${open ? 'is-open' : ''} ${target ? 'is-target' : ''} match--${m.status}`} aria-label={`${m.home} vs ${m.away}`} aria-current={target ? 'true' : undefined}>
       <div className="match-main">
         <div className="match-when">
           <span className="num match-time">{m.kickoff}</span>
@@ -85,14 +95,14 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false }) {
 export const MatchRow = memo(MatchRowImpl)
 
 /** The ledger list. Rows are memoised; filtering only re-renders changed rows. */
-export function MatchList({ matches, showSport }) {
+export function MatchList({ matches, showSport, target = null }) {
   return (
     <div className="ledger" role="list">
       <div className="ledger-head" aria-hidden="true">
         <span>Kick-off</span><span>Match</span><span>Win probability</span><span>Top pick</span><span>Agreement · sources</span><span />
       </div>
       {matches.map((m) => (
-        <div role="listitem" key={`${m.sportKey}:${m.id}`}><MatchRow match={m} showSport={showSport} /></div>
+        <div role="listitem" key={`${m.sportKey}:${m.id}`}><MatchRow match={m} showSport={showSport} target={target != null && m.id === target} /></div>
       ))}
     </div>
   )

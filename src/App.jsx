@@ -256,6 +256,8 @@ export default function App() {
             onClearFocus={() => setFocus(null)}
             model={features.assistant.model}
             onOpenBuilder={() => go('/builder')}
+            matches={matches}
+            onOpenMatch={(m) => go('/predictions', { sport: m.sportKey, match: m.id })}
           />
         )}
       </div>

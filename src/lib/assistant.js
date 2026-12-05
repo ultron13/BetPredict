@@ -185,3 +185,28 @@ export function toInline(line) {
   if (i < line.length) out.push({ t: 'text', v: line.slice(i) })
   return out
 }
+
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/**
+ * Fixtures a reply names: both team names appear in it as whole words (accents and
+ * case ignored), in the order the reply first names them. Requiring both teams keeps
+ * a club that plays twice in the window, or a city name, from matching on its own.
+ */
+export function mentionedFixtures(text, matches, max = 4) {
+  const t = fold(text)
+  if (!t || !Array.isArray(matches)) return []
+  const at = (name) => {
+    const n = fold(name).trim()
+    if (n.length < 3) return -1
+    const m = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(n)}(?![\\p{L}\\p{N}])`, 'u').exec(t)
+    return m ? m.index : -1
+  }
+  const hits = []
+  for (const m of matches) {
+    const h = at(m.home)
+    const a = h < 0 ? -1 : at(m.away)
+    if (h >= 0 && a >= 0) hits.push({ m, pos: Math.min(h, a) })
+  }
+  return hits.sort((x, y) => x.pos - y.pos).slice(0, max).map((x) => x.m)
+}
