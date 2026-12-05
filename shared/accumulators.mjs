@@ -245,19 +245,42 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
         : candidates
       // Sport cap ladder: two-thirds of the legs; failing that, all but one leg (so a
       // second sport still gets in); failing that, none.
-      let sportCapRelaxed = false
-      let legs = []
-      for (const cap of [Math.floor((2 * size) / 3), size - 1, size]) {
-        legs = fillTicket(ordered, size, Math.max(1, cap))
-        if (legs.length === size) break
-        sportCapRelaxed = true
+      const fill = (pool) => {
+        let relaxed = false
+        let picked = []
+        // For the "all but one" rung, the best leg of another sport goes first, so the
+        // market cap cannot crowd it out.
+        const counts = countBy(pool, (c) => c.sport)
+        const major = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
+        const other = pool.find((c) => c.sport !== major)
+        const seeded = other ? [other, ...pool.filter((c) => c !== other)] : pool
+        for (const cap of [Math.floor((2 * size) / 3), size - 1, size]) {
+          picked = fillTicket(cap === size - 1 ? seeded : pool, size, Math.max(1, cap))
+          if (picked.length === size) break
+          relaxed = true
+        }
+        return { legs: picked, sportCapRelaxed: relaxed }
       }
+      let { legs, sportCapRelaxed } = fill(ordered)
       if (legs.length < size) {
-        reason = built.length ? null : `only ${Math.min(legs.length, matchesAvailable)} qualifying matches`
         if (!built.length) return [{ id: `${date}-${size}-1`, size, ticket: 1, status: 'insufficient', qualifying: Math.min(legs.length, matchesAvailable), legs: [] }]
         break
       }
-      if (built.some((t) => sameMatchSet(t.legs, legs))) {
+      // A repeat of an earlier ticket's match set: leave out that ticket's matches one at a
+      // time, weakest first, until the set is new or the pool can no longer fill a ticket.
+      const excluded = new Set()
+      let dup = built.find((t) => sameMatchSet(t.legs, legs))
+      while (dup) {
+        // Leave out the majority sport's matches first, so the sport mix survives.
+        const top = Object.entries(countBy(dup.legs, (l) => l.sport)).sort((a, b) => b[1] - a[1])[0][0]
+        const order = [...dup.legs].reverse().sort((a, b) => (b.sport === top) - (a.sport === top))
+        const next = order.map(legKey).find((k) => !excluded.has(k))
+        if (!next) break
+        excluded.add(next)
+        ;({ legs, sportCapRelaxed } = fill(ordered.filter((c) => !excluded.has(legKey(c)))))
+        dup = legs.length === size ? built.find((t) => sameMatchSet(t.legs, legs)) : null
+      }
+      if (legs.length < size || dup) {
         reason = `only ${matchesAvailable} qualifying matches, too few for more different tickets`
         break
       }

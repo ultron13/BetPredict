@@ -315,9 +315,22 @@ describe('accumulator tickets (ACCA-T)', () => {
       expect(Object.values(a.sports).reduce((x, y) => x + y, 0)).toBe(a.size)
     }
     // A pool that is almost all one sport still gets the other sport in, and says the cap was relaxed.
-    const lopsided = buildAccumulators(multiSlate({ football: 40, basketball: 1 }), { sizes: [6] })
+    const lopsided = buildAccumulators(multiSlate({ football: 40, basketball: 1 }))
     expect(lopsided[0].sportCapRelaxed).toBe(true)
     expect(lopsided[0].sports).toEqual({ football: 5, basketball: 1 })
+    // Every ticket of every size keeps the one basketball match, even when tickets must
+    // leave matches out to stay different.
+    expect(lopsided.filter((a) => a.status === 'built').every((a) => a.sports.basketball === 1)).toBe(true)
+    expect(lopsided.filter((a) => a.status === 'built').length).toBeGreaterThan(30)
+    // The market cap cannot crowd the other sport out: football's result legs rank first,
+    // the lone basketball leg is also a result leg, and it still gets in.
+    const fb = Array.from({ length: 20 }, (_, i) => match({
+      id: `f${i}`, home: `F${i}`, away: `G${i}`, probs: { home: 0.8, draw: 0.1, away: 0.1 },
+      tips: [tip('sm', 'Match Result', `F${i} to win`), tip('model', 'Match Result', `F${i} to win`, { prob: 0.8 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.55 })],
+    }))
+    const bb = [match({ id: 'b0', home: 'B0', away: 'C0', probs: { home: 0.51, draw: 0, away: 0.49 }, tips: [tip('model', 'Match Result', 'B0 to win', { prob: 0.51 })] })]
+    const crowded = buildAccumulators(slate('2026-12-04', [{ key: 'football', name: 'Football', matches: fb }, { key: 'basketball', name: 'Basketball', matches: bb }]), { sizes: [6, 10] })
+    expect(crowded.filter((a) => a.status === 'built').every((a) => a.sports.basketball === 1 && a.markets.Result <= Math.ceil(a.size / 2))).toBe(true)
   })
 
   it('ACCA-T-04 uses only real candidates, one leg per match, never settled matches', () => {

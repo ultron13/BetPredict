@@ -321,9 +321,9 @@ reproduce every number below.
 | [x] ACCA-T-05 | A small pool gives fewer tickets with `ticketsBuilt` and `reason`; none are padded. A leg without an estimate makes the ticket's chance, fair odds and band null (05b) |
 | [x] ACCA-T-06 ★ | Old single-accumulator slates normalise to ticket 1 of 1 and still grade; `accumulatorStats` counts `tickets` and `days` |
 | [x] ACCA-T-07 | AI summaries are requested for at most `ACCA_AI_MAX` tickets (default 8, ticket 1 of each size); the rest are marked `aiSkipped` |
-| [ ] ACCA-T-08 ★ | UI: the ticket switcher changes the legs table; the URL `ticket` is honoured; Copy, Open in builder and Track as placed act on the selected ticket |
-| [ ] ACCA-T-09 | The assistant's accumulator context stays under a fixed character budget with 48 tickets |
-| [ ] ACCA-T-10 | `rebuild-accas` rebuilds from a stored slate without any `fetch` call |
+| [x] ACCA-T-08 ★ | UI: the ticket switcher changes the legs table; the URL `ticket` is honoured; Copy, Open in builder and Track as placed act on the selected ticket |
+| [x] ACCA-T-09 | The assistant's accumulator context stays under `ACCA_CONTEXT_CHARS` (8,000) with 48 tickets, lists every ticket, and says "no probability estimate" rather than a % |
+| [x] ACCA-T-10 | `rebuild-accas` rebuilds from a stored slate without any `fetch` call |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

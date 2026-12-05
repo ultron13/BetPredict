@@ -183,9 +183,11 @@ screen-reader runs, forced-colours checks and the scripted end-to-end journey (B
 ## BetPredict accumulators
 
 BetPredict builds its **own** accumulators from the day's slate. It does not use bookmaker
-booking codes or partner feeds. The daily fetch (`scripts/fetch-predictions.mjs`) builds one
-accumulator per size, **6, 8, 10, 13, 16, 20, 25 and 30 selections**, and stores them on the slate
-as `accumulators`. The *Accumulators* page (`/accumulators?size=N`) shows them.
+booking codes or partner feeds. The daily fetch (`scripts/fetch-predictions.mjs`) builds **up to
+6 different tickets** for each size, **6, 8, 10, 13, 16, 20, 25 and 30 selections**, and stores
+them on the slate as one flat `accumulators` list (`size`, `ticket` 1–6). The *Accumulators* page
+(`/accumulators?size=N&ticket=K`) has size buttons and a **Ticket 1–6** switcher. Each ticket has
+its own Copy selections, Open in builder and Track as placed.
 
 **Leg selection is deterministic** (`shared/accumulators.mjs`). The AI never picks legs.
 
@@ -193,33 +195,64 @@ as `accumulators`. The *Accumulators* page (`/accumulators?size=N`) shows them.
 - At most one leg per match, because legs from the same match are correlated. Settled matches
   are excluded.
 - Only picks a final score can grade: no correct scores, team goals or totals without a line.
-- Each leg is estimated at **50% or better**. Result markets use the match's probability strip
-  (market-implied when priced). Other markets use a BetPredict Model `prob`, or its complement for
-  the opposite side of a two-way market. **While the model is unavailable (A3), only legs with a
-  market-implied probability qualify**, so on days without bookmaker odds the accumulators are
-  `insufficient` rather than built from invented numbers.
-- Legs are ranked **expert + model agree > expert only > model only**, then by probability.
+- A leg qualifies if its estimate is **50% or better**, or if it has **no estimate** but an
+  expert source picked it. Result markets use the match's probability strip (market-implied when
+  priced); other markets use the market goal model or a fitted model.
+  - An expert pick without an estimate is kept with `prob: null`. A ticket holding such a leg
+    shows **no** chance, fair odds or band ("Not available") rather than a guessed one.
+  - An estimate below 50% excludes the leg.
+- Legs are ranked **expert + model agree > expert only > model only**, then by probability,
+  then by how many sources back them.
 - No market group (Result, Both teams to score, Totals…) may take more than half the legs, so
-  every accumulator mixes markets.
-- If the slate cannot fill a size, that accumulator is stored as `insufficient` with the number
-  of qualifying matches, and its button on the page is disabled.
+  every ticket mixes markets.
+- **Sports mix:** no sport may take more than two-thirds of a ticket's legs. If the pool cannot
+  fill the ticket that way, the cap relaxes to "all but one leg", so a second sport still gets
+  in, and only then lifts; the ticket records `sportCapRelaxed`.
+  - Today almost every real pick is football, because without `THE_ODDS_API_KEY` the other
+    sports have no predictions. So expect mostly-football tickets until more sources are
+    configured.
+- **Tickets differ:**
+  - Ticket 1 ("Strongest legs") takes the best-ranked legs.
+  - Each later ticket prefers the matches used least by the earlier tickets of its size. If it
+    would still repeat an earlier ticket's match set, it leaves those matches out one at a time.
+  - No two tickets of a size share the same match set. `overlapMax` records the largest number
+    of matches a ticket shares with an earlier one.
+  - When the pool cannot make 6 different tickets, fewer are built. Each one records
+    `ticketsBuilt` and a `reason`, which the page shows ("4 of 6 tickets: …").
+- If the slate cannot fill even one ticket of a size, that size is stored as `insufficient`
+  with the number of qualifying matches.
 
-Each built accumulator records its combined probability (the leg probabilities multiplied, which
-assumes the legs are independent), the fair odds implied by that probability (these are not
-bookmaker prices), its market mix, and how many legs are expert-backed or backed by expert and
-model together.
+Each built ticket records:
+
+- its combined probability: the leg probabilities multiplied, which assumes the legs are
+  independent; null if any leg has no estimate;
+- the fair odds implied by that probability (these are not bookmaker prices);
+- its band and "1 in N";
+- its market and sport mix;
+- how many legs are expert-backed, backed by expert and model together, or have no estimate.
+
+Slates stored before tickets existed are read as ticket 1 of 1.
 
 **AI summary** (`scripts/lib/acca-ai.mjs`): when `OPENROUTER_API_KEY` is set, OpenRouter writes a
-2–3 sentence neutral summary of each built accumulator. The summary covers agreement, market mix
-and the weakest legs. The summaries are requested one at a time to stay within free-tier rate
-limits. The prompt forbids "certain/safe/banker" language and staking advice. If a request fails,
-that accumulator simply has no summary. `accumulatorsMeta.ai` reports `ok`, `partial`, `error`
-or `skipped`.
+2–3 sentence neutral summary of a ticket.
+- **What it covers:** agreement, the market mix and the weakest legs.
+- **How many:** requests go one at a time to stay within free-tier rate limits. At most
+  `ACCA_AI_MAX` tickets (default 8: ticket 1 of each size) get one. The rest are marked
+  `aiSkipped`, and the page says so.
+- **Wording:** the prompt forbids "certain/safe/banker" language and staking advice.
+- **Failures and status:** if a request fails, that ticket simply has no summary.
+  `accumulatorsMeta.ai` reports `ok`, `partial`, `error` or `skipped`.
+
+**Rebuilding without re-scraping:** `npm run rebuild-accas [-- YYYY-MM-DD] [--ai]` loads a stored
+slate (from Redis, or `public/data/predictions.json` when Redis is down). It rebuilds the tickets
+with the current rules and saves the slate, then re-materialises the snapshot. It fetches no
+provider. AI summaries are written only with `--ai`.
 
 **Grading** reuses the settlement ledger. Each leg takes the grade that `scripts/settle.mjs`
 already gave that tip. An accumulator is lost if any leg lost, and won when no leg is pending,
 none lost and at least one won. `GET /api/stats` includes `accumulators`, the 31-day record for
-each size at both accumulator and leg level, which the page shows as its track record.
+each size at both accumulator and leg level (counting every ticket, with `tickets` and `days`),
+which the page shows as its track record.
 
 The page offers **Copy selections**, which puts a plain-text list of the legs on the clipboard,
 and always shows the 18+ and responsible-gambling notice. It never offers a stake, a booking
@@ -653,6 +686,7 @@ cp .env.example .env           # THE_ODDS_API_KEY, THESPORTSDB_KEY, REDIS_URL (a
 npm run update                 # one full cycle: fetch → settle → materialise
 npm run fetch                  # today's slate (→ Redis + predictions.json)
 npm run settle                 # settle finished matches + rebuild history/stats
+npm run rebuild-accas          # rebuild today's accumulator tickets from the stored slate (no scraping)
 ```
 
 Schedule it daily (default 06:00):

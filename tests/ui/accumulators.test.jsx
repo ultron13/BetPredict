@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
+import { SlipContext } from '../../src/hooks/useSlip.js'
 import { buildAccumulators, oneIn } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { accumulatorStats } from '../../scripts/lib/stats.mjs'
@@ -20,11 +21,15 @@ function testSlate() {
   return s
 }
 
-function renderPage(s, { size, stats } = {}) {
-  const params = new URLSearchParams(size ? { size: String(size) } : {})
+function renderPage(s, { size, ticket, stats, slip = null, go } = {}) {
+  const params = new URLSearchParams({ ...(size ? { size: String(size) } : {}), ...(ticket ? { ticket: String(ticket) } : {}) })
   const setParams = vi.fn()
   const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
-  render(<SlateContext.Provider value={ctx}><Accumulators slate={s} stats={stats} params={params} setParams={setParams} /></SlateContext.Provider>)
+  render(
+    <SlipContext.Provider value={slip}>
+      <SlateContext.Provider value={ctx}><Accumulators slate={s} stats={stats} params={params} setParams={setParams} go={go} /></SlateContext.Provider>
+    </SlipContext.Provider>,
+  )
   return setParams
 }
 
@@ -34,11 +39,11 @@ describe('Accumulators page', () => {
   it('shows the 6-selection accumulator by default with its figures, AI summary and legs', async () => {
     const s = testSlate()
     const setParams = renderPage(s)
-    const card = screen.getByRole('article', { name: '6-selection accumulator' })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
     expect(within(card).getByText('Six legs with one expert agreement.')).toBeInTheDocument()
     expect(within(card).getByText(/test-model/)).toBeInTheDocument()
     expect(within(card).getByText(chanceText(s.accumulators[0].combinedProb))).toBeInTheDocument()
-    expect(within(card).getByText(`Estimated chance ${riskBand(s.accumulators[0].combinedProb).label} · every leg must win`)).toBeInTheDocument()
+    expect(within(card).getByText(`Strongest legs · Estimated chance ${riskBand(s.accumulators[0].combinedProb).label} · every leg must win`)).toBeInTheDocument()
     // Expert-backed and expert + model agree: one leg each.
     expect(within(card).getAllByText('1 of 6', { selector: 'dd' })).toHaveLength(2)
     const rows = within(card).getAllByRole('row').slice(1)
@@ -50,9 +55,9 @@ describe('Accumulators page', () => {
     expect(screen.getByRole('button', { name: '6 selections' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: '10 selections' })).not.toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: '8 selections' }))
-    expect(setParams).toHaveBeenCalledWith({ size: '8' })
+    expect(setParams).toHaveBeenCalledWith({ size: '8', ticket: null })
     await userEvent.click(screen.getByRole('button', { name: '6 selections' }))
-    expect(setParams).toHaveBeenCalledWith({ size: null })
+    expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null })
     expect(screen.getByText(/BeGambleAware/)).toBeInTheDocument()
   })
 
@@ -60,10 +65,10 @@ describe('Accumulators page', () => {
     const s = testSlate()
     s.accumulators = s.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
     renderPage(s)
-    const card = screen.getByRole('article', { name: '6-selection accumulator' })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
     expect(within(card).getByRole('note')).toHaveTextContent(/retired placeholder model/)
     expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
-    expect(within(card).getByText('Chance band not available · every leg must win')).toBeInTheDocument()
+    expect(within(card).getByText('Strongest legs · Chance band not available · every leg must win')).toBeInTheDocument()
     expect(within(card).queryByText(chanceText(s.accumulators[0].combinedProb))).toBeNull()
     expect(within(card).queryByText('Six legs with one expert agreement.')).toBeNull()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull() // no per-leg chances
@@ -121,5 +126,62 @@ describe('Accumulators page', () => {
   it('formats tiny chances with significant figures', () => {
     expect(chanceText(0.25)).toBe('25.0% (about 1 in 4)')
     expect(chanceText(0.0012)).toBe('0.12% (about 1 in 830)')
+  })
+
+  it('ACCA-T-08 switches tickets from the URL, and every action acts on the selected ticket', async () => {
+    const s = testSlate()
+    const sixes = s.accumulators.filter((a) => a.size === 6 && a.status === 'built')
+    expect(sixes.length).toBeGreaterThan(2)
+    const second = sixes[1]
+    second.aiSkipped = true
+    const slip = { saved: [], loadLegs: vi.fn(), track: vi.fn() }
+    const go = vi.fn()
+    const setParams = renderPage(s, { ticket: 2, slip, go })
+
+    const bar = screen.getByRole('group', { name: 'Tickets for 6 selections' })
+    expect(within(bar).getAllByRole('button')).toHaveLength(sixes.length)
+    expect(within(bar).getByRole('button', { name: 'Ticket 2' })).toHaveAttribute('aria-pressed', 'true')
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 2' })
+    const firstCells = within(card).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[1].textContent.trim())
+    expect(firstCells).toEqual(second.legs.map((l) => `Football ${l.home} v ${l.away}`))
+    expect(within(card).getByText(/No AI summary for this ticket/)).toBeInTheDocument()
+    expect(within(card).getByRole('list', { name: 'Sport mix' })).toHaveTextContent('×6')
+
+    await userEvent.click(within(bar).getByRole('button', { name: 'Ticket 3' }))
+    expect(setParams).toHaveBeenCalledWith({ ticket: '3' })
+    await userEvent.click(within(bar).getByRole('button', { name: 'Ticket 1' }))
+    expect(setParams).toHaveBeenCalledWith({ ticket: null })
+
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(within(card).getByRole('button', { name: 'Copy selections' }))
+    expect(writeText).toHaveBeenCalledWith(selectionsText(second))
+    expect(selectionsText(second).split('\n')[0]).toContain('ticket 2')
+
+    await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))
+    const [legs, label] = slip.loadLegs.mock.calls[0]
+    expect(label).toBe('BetPredict 6-selection · ticket 2')
+    expect(legs.map((l) => l.matchId)).toEqual(second.legs.map((l) => l.matchId))
+    expect(go).toHaveBeenCalledWith('/builder')
+    await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
+    expect(slip.track.mock.calls[0][1]).toMatch(/^BetPredict 6-selection · ticket 2 · /)
+    expect(slip.track.mock.calls[0][0].map((l) => l.matchId)).toEqual(second.legs.map((l) => l.matchId))
+  })
+
+  it('falls back to ticket 1 for an unknown ticket, and shows a shortfall and unknown chances honestly', () => {
+    const ms = Array.from({ length: 6 }, (_, i) => match({
+      id: `e${i}`, home: `H${i}`, away: `A${i}`, probs: null,
+      tips: [i % 2 ? tip('sm', 'Total Goals', 'Over 2.5') : tip('sm', 'Match Result', `H${i} to win`)],
+    }))
+    const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])
+    s.accumulators = buildAccumulators(s)
+    renderPage(s, { ticket: 9 })
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    expect(screen.queryByRole('group', { name: 'Tickets for 6 selections' })).toBeNull()
+    expect(screen.getByText(/1 of 6 tickets: only 6 qualifying matches/)).toBeInTheDocument()
+    expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
+    expect(within(card).getByText(/6 of 6 legs are expert picks with no probability estimate/)).toBeInTheDocument()
+    expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull()
+    expect(selectionsText(s.accumulators[0])).not.toMatch(/estimated chance/)
   })
 })

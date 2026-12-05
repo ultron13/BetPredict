@@ -541,6 +541,10 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .acca-figures dt { font-size: 12px; color: var(--ink-3); }
 .acca-figures dd { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--ink); }
 .acca-mix { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.acca-tickets button { min-height: 36px; padding-inline: 12px; font-variant-numeric: tabular-nums; }
+.acca-ticket-no { color: var(--ink-3); font-weight: 500; }
+.acca-sports li { display: inline-flex; align-items: center; gap: 4px; }
+.acca-note-line { margin: 0; font-size: 13px; }
 .acca-mix li { padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; color: var(--ink-2); background: var(--surface-2); }
 .acca-ai { padding: 10px 14px; border-left: 3px solid var(--link); background: var(--surface-2); max-width: 90ch; }
 .acca-ai p { margin: 0; }

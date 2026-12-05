@@ -69,17 +69,47 @@ export function describeMatch(m, sources) {
 }
 
 /** BetPredict's own accumulators for the slate, with each leg's backing and grade. */
+/** Character budget for the accumulator block of the assistant's context. */
+export const ACCA_CONTEXT_CHARS = 8000
+
 export function describeAccumulators(slate) {
   const built = (slate.accumulators || []).filter((a) => a.status === 'built')
+    .sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
   if (!built.length) return 'BetPredict accumulators: none were built for this slate.'
-  const lines = ['BetPredict accumulators (built from the predictions above; estimated chance = product of leg probabilities, assuming independent legs):']
+  const head = ['BetPredict accumulators (built from the predictions above; up to 6 tickets per size; chance = estimated chance, the product of leg probabilities, assuming independent legs; "not available" when a leg has no estimate):']
+  // One short line per ticket first, so every ticket is visible within the budget.
+  const summary = built.map((a) => {
+    const g = gradeAccumulator(a, slate)
+    const chance = !a.legacy && a.combinedProb > 0 ? `chance ${(a.combinedProb * 100).toPrecision(2)}% (${oneIn(a.combinedProb)}), fair odds ${a.fairOdds}` : 'chance not available'
+    const sports = Object.entries(a.sports || {}).map(([k, n]) => `${k} ${n}`).join(', ')
+    return `${a.size}-selection ticket ${a.ticket ?? 1}: ${chance}${sports ? `; ${sports}` : ''}; ${g.status} ${g.won}-${g.lost}-${g.pending} (won-lost-pending)`
+  })
+  const lines = [...head, ...summary]
+  let used = lines.join('\n').length
+  if (used > ACCA_CONTEXT_CHARS) {
+    const kept = []
+    let n = head[0].length
+    for (const l of summary) {
+      if (n + l.length + 1 > ACCA_CONTEXT_CHARS - 80) break
+      kept.push(l)
+      n += l.length + 1
+    }
+    return [...head, ...kept, `(${summary.length - kept.length} more tickets not listed.)`].join('\n')
+  }
+  // Then the legs, ticket by ticket, while the budget lasts.
   for (const a of built) {
     const g = gradeAccumulator(a, slate)
-    lines.push(`${a.size}-selection: estimated chance ${(a.combinedProb * 100).toPrecision(2)}% (${oneIn(a.combinedProb)}), fair odds ${a.fairOdds}, status ${g.status} (${g.won} won, ${g.lost} lost, ${g.pending} pending)`)
-    a.legs.forEach((l, i) => {
-      const who = l.backers.map((s) => `[${sourceName(s, slate.sources)}]`).join(' ')
-      lines.push(`  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate, backed by ${who}, leg ${g.legResults[i]}`)
-    })
+    const block = [`Legs of the ${a.size}-selection ticket ${a.ticket ?? 1}:`, ...a.legs.map((l, i) => {
+      const who = l.backers.map((x) => `[${sourceName(x, slate.sources)}]`).join(' ')
+      const est = Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'
+      return `  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${est}, backed by ${who}, leg ${g.legResults[i]}`
+    })].join('\n')
+    if (used + block.length + 1 > ACCA_CONTEXT_CHARS) {
+      lines.push('(Legs of the other tickets are not listed; ask about a ticket to see them on the Accumulators page.)')
+      break
+    }
+    lines.push(block)
+    used += block.length + 1
   }
   return lines.join('\n')
 }

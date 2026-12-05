@@ -4,7 +4,7 @@ import { normalizeSlate } from '../../shared/predictions.mjs'
 import { chat, OpenRouterError, OPENROUTER_URL, DEFAULT_MODEL } from '../../scripts/lib/openrouter.mjs'
 import {
   describeMatch, describeAccumulators, words, mentionedMatches, buildContext, validateConversation,
-  createAssistant, assistantFromEnv, AssistantError, SYSTEM_PROMPT, MAX_TURNS, MAX_CHARS, MAX_CONTEXT_CHARS,
+  createAssistant, assistantFromEnv, AssistantError, SYSTEM_PROMPT, MAX_TURNS, MAX_CHARS, MAX_CONTEXT_CHARS, ACCA_CONTEXT_CHARS,
 } from '../../server/assistant.mjs'
 import { createApp } from '../../server/app.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
@@ -117,10 +117,32 @@ describe('describeAccumulators', () => {
     const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])
     s.accumulators = buildAccumulators(s, { sizes: [6, 8] })
     const text = describeAccumulators(s)
-    expect(text).toMatch(/6-selection: estimated chance [\d.]+% \(about 1 in \d+\), fair odds [\d.]+, status pending \(0 won, 0 lost, 6 pending\)/)
+    expect(text).toMatch(/6-selection ticket 1: chance [\d.]+% \(about 1 in \d+\), fair odds [\d.]+; football 6; pending 0-0-6 \(won-lost-pending\)/)
     expect(text).toContain('backed by [BetPredict Model], leg pending')
     expect(text).not.toContain('8-selection')
     expect(describeAccumulators(slate())).toBe('BetPredict accumulators: none were built for this slate.')
+  })
+  it('ACCA-T-09 stays within its character budget with 48 tickets and lists every ticket', () => {
+    const sport = (key, n) => ({ key, name: key, matches: Array.from({ length: n }, (_, i) => match({
+      id: `${key}${i}`, home: `${key}Home${i}`, away: `${key}Away${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+      tips: [tip('model', 'Match Result', `${key}Home${i} to win`, { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 })],
+    })) })
+    const s = slate('2026-12-04', [sport('football', 40), sport('ice-hockey', 30), sport('handball', 30)])
+    s.accumulators = buildAccumulators(s)
+    expect(s.accumulators.filter((a) => a.status === 'built')).toHaveLength(48)
+    const text = describeAccumulators(s)
+    expect(text.length).toBeLessThanOrEqual(ACCA_CONTEXT_CHARS)
+    expect(text.match(/-selection ticket \d: /g)).toHaveLength(48)
+    expect(text).toMatch(/30-selection ticket 6: /)
+    expect(text).toContain('Legs of the other tickets are not listed')
+    // Legs without an estimate are described as such, never as a percentage.
+    const e = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: Array.from({ length: 6 }, (_, i) => match({
+      id: `e${i}`, home: `H${i}`, away: `A${i}`, probs: null, tips: [i % 2 ? tip('sm', 'Total Goals', 'Over 2.5') : tip('sm', 'Match Result', `H${i} to win`)],
+    })) }])
+    e.accumulators = buildAccumulators(e, { sizes: [6] })
+    const t = describeAccumulators(e)
+    expect(t).toContain('6-selection ticket 1: chance not available')
+    expect(t).toContain('no probability estimate')
   })
 })
 

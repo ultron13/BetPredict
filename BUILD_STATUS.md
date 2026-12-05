@@ -21,8 +21,30 @@ task per iteration, tests first.
   - Honest limit: real legs today are 40 football matches and 1 basketball, so most tickets
     are football with the cap relaxed. True mixed-sport tickets need `THE_ODDS_API_KEY` (and
     wider Odds API sport groups).
-- [ ] Iteration 2: UI ticket switcher, assistant context budget, `npm run rebuild-accas`,
-  ACCA-T-08..10, manual check.
+- [x] Iteration 2 (2026-12-05): UI, assistant context, rebuild script. ACCA-T-08..10 ✅.
+  - Accumulators page: a **Ticket 1–6** switcher (`?ticket=K`, unknown values fall back to
+    ticket 1). Each ticket shows its label, sport and market chips, and the shortfall note. Legs
+    without an estimate show "—" and "Not available". Copy, Open in builder and Track as placed
+    are named per ticket. The track-record column is now "Tickets".
+  - `describeAccumulators`: one compact line per ticket, then legs while the 8,000-character
+    budget lasts.
+  - `npm run rebuild-accas [-- date] [--ai]`: Redis first, snapshot fallback, no provider
+    fetch.
+  - **Bugs found and fixed:**
+    - Once every match had been used equally often, ticket k rebuilt ticket 1 and the size
+      stopped at 2 tickets. Repeats now leave the duplicate's matches out one at a time,
+      majority sport first.
+    - The market cap could crowd out the lone minority-sport leg, giving single-sport tickets.
+      The "all but one" rung now seeds the best other-sport leg first.
+  - `builder.test.jsx` "shows more matches on request" takes ~15 s alone (before and after this
+    change), so it timed out under full-suite load. Its timeout is now 45 s, with a comment.
+  - **Manual check 2026-12-05:** `npm run rebuild-accas` (Redis) gave 6 tickets for every size
+    (6, 8, 10, 13, 16, 20, 25, 30). Every ticket has 2 sports (football + basketball, the only
+    sports with real picks), and every size has 6 distinct match sets. `GET /api/slate` serves
+    all 48.
+- Rugby stretch: not started. `SPORTS` has no rugby. Real mixed-sport tickets beyond
+  football + basketball need predictions for those sports, mainly `THE_ODDS_API_KEY`. Rugby
+  also needs a permitted fixtures source and a parser.
 
 ## Current task / next priority
 - Next: the remaining DoD items (Performance page check, manual smoke, no-fake-data/secrets
@@ -467,6 +489,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 loop 3 it. 2: verify ✅ 949/949, cov 98.41 % stmts, build ok; IDs ticked: ACCA-T-08..10; manual rebuild ✅
 - 2026-12-05 loop 3 it. 1: verify ✅ 942/942, cov 98.51 % stmts, build ok; IDs ticked: ACCA-T-01..07
 - 2026-12-05 verify ✅ 934/934, cov 98.52 %, build ok; browser /analytics Calibration panel (empty state, real data); IDs ticked: ALG-CAL-01..03
 - 2026-12-05 verify ✅ 917/917, cov 98.5 %, build ok; IDs ticked: ALG-AC-07 (new)

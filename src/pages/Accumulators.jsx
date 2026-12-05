@@ -2,7 +2,7 @@
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
@@ -20,10 +20,13 @@ export const chanceText = (p) => {
   return `${pct >= 1 ? pct.toFixed(1) : pct.toPrecision(2)}% (${oneIn(p)})`
 }
 
+/** A chance can be shown only for a current ticket whose every leg has an estimate. */
+export const hasChance = (acca) => !acca.legacy && acca.combinedProb > 0
+
 /** Plain-text list of the selections, for pasting into a betting slip or a note. */
 export function selectionsText(acca) {
   return [
-    acca.legacy ? `BetPredict ${acca.size}-selection accumulator` : `BetPredict ${acca.size}-selection accumulator — estimated chance ${oneIn(acca.combinedProb)}`,
+    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${hasChance(acca) ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
     ...acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
   ].join('\n')
 }
@@ -51,6 +54,19 @@ function CopySelections({ acca }) {
   )
 }
 
+/** Sports in a ticket, e.g. "⚽ Football 3 · 🏒 Ice Hockey 2". */
+function SportMix({ sports }) {
+  if (!sports) return null
+  return (
+    <ul className="acca-mix acca-sports" aria-label="Sport mix">
+      {Object.entries(sports).map(([key, n]) => {
+        const { Icon, name } = sportMeta(key)
+        return <li key={key}><Icon {...ICON} size={12} aria-hidden="true" /> {name} <span className="num">×{n}</span></li>
+      })}
+    </ul>
+  )
+}
+
 function MarketMix({ markets }) {
   return (
     <ul className="acca-mix" aria-label="Market mix">
@@ -70,20 +86,22 @@ export function accaToSlipLegs(acca, slate) {
 export function AccumulatorCard({ acca, slate, go }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
   const slip = useSlipContext()
-  const name = `BetPredict ${acca.size}-selection · ${fmtDateShort(slate.slateDate)}`
+  const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
+  const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
+  const chance = hasChance(acca)
   const openInBuilder = () => {
-    slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`)
+    slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection${ticketName}`)
     go?.('/builder')
   }
   // Already tracked: a placed bet with exactly these selections.
   const keys = useMemo(() => accaToSlipLegs(acca, slate).map((l) => l.key).sort().join('|'), [acca, slate])
   const tracked = slip?.saved.some((s) => s.placedAt && s.legs.map((l) => l.key).sort().join('|') === keys)
   return (
-    <article className="acca" aria-label={`${acca.size}-selection accumulator`}>
+    <article className="acca" aria-label={`${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}`}>
       <header className="acca-head">
         <div>
-          <h2 className="acca-title">{acca.size}-selection accumulator</h2>
-          <p className="acca-sub">{acca.legacy || !(acca.combinedProb > 0) ? 'Chance band not available' : `Estimated chance ${riskBand(acca.combinedProb).label}`} · every leg must win</p>
+          <h2 className="acca-title">{acca.size}-selection accumulator{acca.ticket ? <span className="acca-ticket-no"> · Ticket {acca.ticket}</span> : null}</h2>
+          <p className="acca-sub">{acca.label ? `${acca.label} · ` : ''}{chance ? `Estimated chance ${riskBand(acca.combinedProb).label}` : 'Chance band not available'} · every leg must win</p>
         </div>
         <div className="acca-status">
           <ResultBadge status={grade.status} />
@@ -98,18 +116,26 @@ export function AccumulatorCard({ acca, slate, go }) {
         </p>
       )}
       <dl className="acca-figures">
-        <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? 'Not available' : chanceText(acca.combinedProb)}</dd></div>
-        <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 })}</dd></div>
+        <div><dt>Estimated chance</dt><dd className="num">{chance ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
+        <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : '—'}</dd></div>
         <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
         <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
       </dl>
+      {!acca.legacy && acca.unestimatedLegs > 0 && (
+        <p className="acca-note-line muted">
+          {acca.unestimatedLegs} of {acca.size} legs are expert picks with no probability estimate, so the ticket&apos;s chance is not shown rather than guessed.
+        </p>
+      )}
+      <SportMix sports={acca.sports} />
       <MarketMix markets={acca.markets} />
 
       <section className="acca-ai" aria-label="AI summary">
         <p className="acca-ai-label"><Sparkles {...ICON} size={14} /> AI summary{acca.ai?.model ? ` · ${acca.ai.model}` : ''}</p>
         {acca.legacy
           ? <p className="muted">Not shown: it was written from the retired placeholder model&apos;s numbers.</p>
-          : acca.ai?.summary ? <p>{acca.ai.summary}</p> : <p className="muted">No AI summary was generated for this accumulator.</p>}
+          : acca.ai?.summary ? <p>{acca.ai.summary}</p>
+            : acca.aiSkipped ? <p className="muted">No AI summary for this ticket (summaries are written for ticket 1 of each size).</p>
+              : <p className="muted">No AI summary was generated for this accumulator.</p>}
       </section>
 
       <div className="acca-actions">
@@ -154,7 +180,7 @@ export function AccumulatorCard({ acca, slate, go }) {
                       return <><span className="acca-backers">{backers.map((b) => <SourceBadge key={b} id={b} />)}</span><span className="acca-tier">{tier}</span></>
                     })()}
                   </td>
-                  <td className="ta-r num">{acca.legacy ? <span className="muted">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{probFromLabel(l.probFrom)}</span></>}</td>
+                  <td className="ta-r num">{acca.legacy || !Number.isFinite(l.prob) ? <span className="muted" title="No probability estimate">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{probFromLabel(l.probFrom)}</span></>}</td>
                   <td><ResultBadge status={grade.legResults[i]} /></td>
                 </tr>
               )
@@ -174,7 +200,7 @@ function TrackRecord({ rows }) {
       <table className="data-table">
         <thead>
           <tr>
-            <th scope="col">Size</th><th scope="col" className="ta-r">Built</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
+            <th scope="col">Size</th><th scope="col" className="ta-r">Tickets</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
             <th scope="col" className="ta-r">Pending</th><th scope="col">Accumulator hit rate</th><th scope="col">Leg hit rate</th>
           </tr>
         </thead>
@@ -200,7 +226,11 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
   const accas = slate.accumulators || []
   const asked = Number(params.get('size'))
   const size = ACCA_SIZES.includes(asked) ? asked : ACCA_SIZES[0]
-  const acca = accas.find((a) => a.size === size)
+  const tickets = accas.filter((a) => a.size === size && a.status === 'built').sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1))
+  const askedTicket = Number(params.get('ticket'))
+  const acca = tickets.find((a) => (a.ticket ?? 1) === askedTicket) ?? tickets[0] ?? accas.find((a) => a.size === size)
+  const current = acca?.ticket ?? 1
+  const shortfall = tickets[0]?.ticketsBuilt < TICKETS_PER_SIZE ? tickets[0] : null
   const meta = slate.accumulatorsMeta
 
   if (!accas.length) {
@@ -228,7 +258,7 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
                 aria-pressed={s === size}
                 className={s === size ? 'is-on' : ''}
                 disabled={!a}
-                onClick={() => setParams({ size: s === ACCA_SIZES[0] ? null : String(s) })}
+                onClick={() => setParams({ size: s === ACCA_SIZES[0] ? null : String(s), ticket: null })}
               >
                 {s}
               </button>
@@ -236,15 +266,39 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
           })}
         </div>
         <p className="toolbar-note">
-          Built {meta?.builtAt ? fmtDateTime(meta.builtAt) : 'with the daily update'} from expert and model predictions; one leg per match, mixed markets.
+          Built {meta?.builtAt ? fmtDateTime(meta.builtAt) : 'with the daily update'} from expert and model predictions; one leg per match, mixed markets and sports.
         </p>
       </div>
+
+      {tickets.length > 1 && (
+        <div className="toolbar acca-tickets-bar">
+          <div className="segmented acca-tickets" role="group" aria-label={`Tickets for ${size} selections`}>
+            {tickets.map((t) => {
+              const n = t.ticket ?? 1
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={n === current}
+                  className={n === current ? 'is-on' : ''}
+                  title={`${t.label ?? `Ticket ${n}`} · ${Object.keys(t.sports || {}).length || 1} sport${Object.keys(t.sports || {}).length === 1 ? '' : 's'}`}
+                  onClick={() => setParams({ ticket: n === 1 ? null : String(n) })}
+                >
+                  Ticket {n}
+                </button>
+              )
+            })}
+          </div>
+          {shortfall && <p className="toolbar-note">{shortfall.ticketsBuilt} of {TICKETS_PER_SIZE} tickets: {shortfall.reason}.</p>}
+        </div>
+      )}
+      {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {TICKETS_PER_SIZE} tickets: {shortfall.reason}.</p>}
 
       {acca?.status === 'built' ? (
         <AccumulatorCard acca={acca} slate={slate} go={go} />
       ) : (
         <EmptyState title={`Not enough selections for ${size} legs`}>
-          {`Only ${acca?.qualifying ?? 0} matches had a selection that qualifies (gradable, estimated at 50% or better) on this date.`}
+          {`Only ${acca?.qualifying ?? 0} matches had a selection that qualifies (gradable, and either estimated at 50% or better or picked by an expert) on this date.`}
         </EmptyState>
       )}
 
@@ -255,8 +309,10 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
       <p className="acca-notice">
         <Info {...ICON} />
         <span>
-          How this works: legs are picked by fixed rules from the predictions on this slate, ranked by expert and model agreement and then by estimated
-          probability. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
+          How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the predictions on this slate. Ticket 1
+          takes the strongest legs (expert and model agreement, then estimated probability); later tickets favour matches the earlier ones did not
+          use, and tickets mix sports when more than one sport has predictions. Legs without a probability estimate are real expert picks; a
+          ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
           come from those estimates and are not bookmaker prices. An accumulator loses if any leg loses, so more legs means a much lower chance. Past
           results do not predict future ones. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
         </span>

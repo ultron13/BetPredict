@@ -276,7 +276,7 @@ describe('Builder page', () => {
     const more = screen.getByRole('button', { name: /Show more matches/ })
     await userEvent.click(more)
     expect(screen.queryByRole('button', { name: /Show more matches/ })).toBeNull()
-  })
+  }, 45_000) // renders 30+ match pickers; ~15 s alone (before and after the ticket change), slower under the full suite
 
   it('saves, copies, lists and reopens accumulators, and offers the assistant', async () => {
     const s = testSlate()
@@ -358,7 +358,7 @@ describe('add to accumulator from a match', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open in builder' }))
     expect(go).toHaveBeenCalledWith('/builder')
     await waitFor(() => expect(api.slip.legs).toHaveLength(6))
-    expect(api.slip.name).toBe('BetPredict 6-selection')
+    expect(api.slip.name).toBe('BetPredict 6-selection · ticket 1')
   })
   it('tracks a BetPredict accumulator as placed in one click, leaving the slip alone', async () => {
     const s = testSlate()
@@ -367,7 +367,7 @@ describe('add to accumulator from a match', () => {
     await waitFor(() => expect(api).toBeTruthy())
     await userEvent.click(screen.getByRole('button', { name: 'Track as placed' }))
     await waitFor(() => expect(api.saved).toHaveLength(1))
-    expect(api.saved[0]).toMatchObject({ name: 'BetPredict 6-selection · Fri 4 Dec', stake: null, placedAt: expect.any(String) })
+    expect(api.saved[0]).toMatchObject({ name: 'BetPredict 6-selection · ticket 1 · Fri 4 Dec', stake: null, placedAt: expect.any(String) })
     expect(api.saved[0].legs).toHaveLength(6)
     expect(api.slip.legs).toEqual([]) // the slip being edited is untouched
     expect(screen.queryByRole('button', { name: 'Track as placed' })).toBeNull()
