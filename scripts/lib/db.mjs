@@ -21,13 +21,15 @@
 // Session tokens are 32 random bytes; only their SHA-256 is stored, so a copy of the
 // database does not hold usable sessions. Corrupt JSON is logged and skipped.
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
-import { sanitizeSlip } from '../../shared/slip.mjs'
+import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mjs'
 
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 export const MAX_MESSAGES = 100
 export const JOB_KEEP = 200
 export const FAILURE_KEEP = 500
 export const ROLES = ['user', 'admin']
+export const MAX_SAVED_PER_USER = 200
+export const ACCA_SOURCES = ['custom', 'betpredict']
 export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
 
 /** Validated application settings and their defaults. */
@@ -244,14 +246,20 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
 
   // ---- saved accumulators (owner-scoped)
+  // Only these fields are stored; anything else a client sends (combined odds, returns,
+  // ownerId, …) is dropped, and odds are recomputed from the legs when read.
   const accaFields = (raw) => {
     const clean = sanitizeSlip(raw)
     return {
-      name: typeof raw?.name === 'string' ? raw.name.slice(0, 60) : '',
+      name: typeof raw?.name === 'string' ? raw.name.trim().slice(0, 60) : '',
       legs: clean.legs,
       stake: clean.stake,
       currency: clean.currency,
       placedAt: typeof raw?.placedAt === 'string' && Number.isFinite(Date.parse(raw.placedAt)) ? raw.placedAt : null,
+      results: cleanResults(raw?.results, clean.legs),
+      cashOut: isValidCashOut(raw?.cashOut) ? raw.cashOut : null,
+      source: ACCA_SOURCES.includes(raw?.source) ? raw.source : 'custom',
+      clientId: typeof raw?.clientId === 'string' && /^[\w-]{1,40}$/.test(raw.clientId) ? raw.clientId : null,
     }
   }
   async function getAccumulator(ownerId, id) {
@@ -260,6 +268,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
   async function saveAccumulator(ownerId, slip) {
     if (!(await getUser(ownerId))) throw notFound('no such user')
+    if ((await kv.zCard(`user:${ownerId}:accas`)) >= MAX_SAVED_PER_USER) throw new DbError('limit', `at most ${MAX_SAVED_PER_USER} saved accumulators`)
     const t = now()
     const acca = { id: randomUUID(), ownerId, ...accaFields(slip), createdAt: t, updatedAt: t }
     await writeJson(`acca:${acca.id}`, acca)

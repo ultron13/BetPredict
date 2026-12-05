@@ -235,7 +235,7 @@ describe('AI summaries', () => {
     expect(report).toEqual({ status: 'partial', count: 1, model: 'm', error: '8: empty' })
     expect(log).toHaveBeenCalledWith(expect.stringContaining('1/2'))
     const [{ messages }] = chatImpl.mock.calls[0]
-    expect(messages[0].content).toMatch(/Never call anything certain/)
+    expect(messages[0].content).toMatch(/Never present anything as certain or free of risk/)
     expect(messages[1].content).toContain('6-selection accumulator')
   })
   it('reports ok and error outcomes', async () => {

@@ -15,6 +15,7 @@
  *                          events, then "done" or "error"
  *   POST /api/auth/register | /login | /logout, GET /api/auth/me   accounts (server/auth.mjs)
  *   GET  /api/admin/users  administrators only: the user list (no password hashes)
+ *   /api/accumulators[/:id[/duplicate]|/import]   the signed-in user's saved accumulators (CRUD)
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
@@ -32,6 +33,7 @@ import { createAssistant, validateConversation, AssistantError } from './assista
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { createAuth, csrfGuard, publicUser } from './auth.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
+import { accumulatorsRouter } from './accumulators.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -167,6 +169,11 @@ export function createApp({
     const { slates } = await loadRetained()
     res.set('Cache-Control', 'public, max-age=30').json(accumulatorHistory(slates, { status }))
   }))
+
+  // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the
+  // retained slates.
+  const loadSlates = async () => new Map((await loadRetained()).slates.filter(Boolean).map((s) => [s.slateDate, s]))
+  app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates }))
 
   app.get('/api/assistant', (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ configured: assistant.configured, model: assistant.configured ? assistant.model : null })

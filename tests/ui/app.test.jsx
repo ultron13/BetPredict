@@ -426,6 +426,7 @@ describe('responsible gambling (B3)', () => {
       expect(within(main).getAllByRole('link', { name: /Responsible gambling|BeGambleAware|support/i }).length).toBeGreaterThan(0)
       const foot = screen.getByRole('contentinfo')
       expect(within(foot).getByRole('link', { name: 'Responsible gambling and free support' })).toHaveAttribute('href', '/responsible-gambling')
+      expect(document.body.textContent).not.toMatch(/guaranteed|risk[- ]free|safe bet|\bbankers?\b|sure win/i) // ACC-07
       unmount()
     }
   })

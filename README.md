@@ -496,6 +496,11 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
 | `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `createdAt`; never the hash) or 401 |
 | `GET /api/admin/users` | Administrators only (401 signed out, 403 for members): the user list |
+| `GET /api/accumulators?category=` | Signed in: your saved accumulators, newest first, each with a server-computed `summary` (combined odds, returns, chance, band), leg `grades`, `status`, `returns` / `profit` when placed with a stake, and `categories`: `low-leg` (≤ 3 legs), `medium` (4–6), `high-variance` (≥ 7), `daily` (one date), `weekend` (every leg on a Saturday or Sunday), `custom` or `betpredict` |
+| `POST /api/accumulators` | Save `{ name, legs, stake, currency, placedAt?, source? }` → 201. Legs are sanitised; client totals (combined odds, returns, results) are ignored. At most 200 per user (409 `limit`) |
+| `GET` / `PUT` / `DELETE /api/accumulators/:id` | Read, edit (name, legs, stake, currency, placedAt, cashOut) or delete one. Another user's id is a 404, never a 403 |
+| `POST /api/accumulators/:id/duplicate` | A copy with a new id, not placed, no results |
+| `POST /api/accumulators/import` | `{ items }` (≤ 50) from this browser: each item's id is imported once, so a repeated import adds nothing |
 
 Unknown `/api/*` routes return JSON 404; failures return `500 {"error":"internal_error"}` and
 are logged as JSON lines. Built files: `/assets/*` (content-hashed) are cached for a year as immutable, `index.html` is revalidated (`no-cache`) so a deploy shows at once, and a missing asset is a 404, never the page. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),

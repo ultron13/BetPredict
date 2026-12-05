@@ -5,7 +5,7 @@ import { oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 
 const PROMPT = `You write a short, neutral summary of a sports accumulator for BetPredict.
 Use only the legs listed. In 2-3 sentences: say how many legs are backed by both an expert source and the BetPredict Model, name the market mix, and name the one or two weakest legs (lowest estimated probability).
-State the estimated chance exactly as given. Never call anything certain, safe, a "banker" or guaranteed. No staking advice, no instructions to bet. Plain text, no lists, no headings.`
+State the estimated chance exactly as given. Never present anything as certain or free of risk. No staking advice, no instructions to bet. Plain text, no lists, no headings.`
 
 export function accaPrompt(acca, sources = {}) {
   const name = (s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)

@@ -1,13 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 15) · commit see `git log -1` · tests 590/590 · coverage 98.7 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 16) · commit see `git log -1` · tests 600/600 · coverage 98.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B4 Saved accumulators API** (owner-scoped CRUD `/api/accumulators`, duplicate,
-  categories; builder saves to the server when signed in and imports local items; ACC-*).
+- Next: **B4 slice 2**: the builder and tracker use the server when signed in (save, open,
+  duplicate, delete, track), and offer once to import this browser's saved accumulators (ACC-06).
 
 ## Backlog (PROMPT.md §5)
 ### P0-A Prediction integrity
@@ -120,7 +120,13 @@ task per iteration, tests first.
   link on every page. Bug found in the browser and fixed: from the support page the sidebar let an
   unconfirmed visitor into the app.
 ### P1
-- [ ] B4 Saved accumulators API · [ ] B5 Compare accumulators
+- [ ] B4 Saved accumulators API: 2 slices
+  - [x] Slice 1 ✅ (iteration 16): `server/accumulators.mjs`: owner-scoped CRUD, duplicate, import
+    (each browser id once), list filter by category; server-computed summary, grades, status,
+    returns; newly final leg results stored so they outlive the 31-day slates; 200 per user.
+    `db` stores results, cashOut, source, clientId. Prompts reworded so no text uses the banned
+    promise words (ACC-07 scan of sources, prompts and rendered pages).
+  - [ ] Slice 2: client sync and import offer (ACC-06) · [ ] B5 Compare accumulators
 - [ ] B6 Missing assistant tools · [ ] B7 Conversation persistence
 - [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
@@ -159,6 +165,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 600/600, cov 98.62 %, build ok; IDs ticked: ACC-01..05, ACC-07
 - 2026-12-05 verify ✅ 590/590, cov 98.66 %, build ok; browser: gate → support page ✅; IDs
   ticked: UI-RG-01, UI-RG-02
 - 2026-12-05 verify ✅ 583/583, cov 98.69 %, build ok; browser: register → account menu → sign
