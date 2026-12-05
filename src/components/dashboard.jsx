@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks, Trophy } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
-import { ResultBadge } from './predictions.jsx'
+import { ResultBadge, useSlateContext } from './predictions.jsx'
+import { independentSources } from '../../shared/aggregate.mjs'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { AuthDialog } from './AccountMenu.jsx'
@@ -209,6 +210,7 @@ export function strongestConsensus(matches, limit = 6) {
 
 export function ConsensusPanel({ matches, go }) {
   const rows = strongestConsensus(matches)
+  const rho = useSlateContext().dependence?.rho ?? null
   const name = (m) => ({ home: m.home, away: m.away, draw: 'Draw' })[m.consensus.outcome]
   return (
     <Panel
@@ -224,7 +226,7 @@ export function ConsensusPanel({ matches, go }) {
             return (
               <li key={`${m.sportKey}:${m.id}`}>
                 <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
-                <span className="compact-meta"><strong>{name(m)}</strong> <span className="num">{c.counts[c.outcome]} of {c.n} sources ({Math.round(c.agreement * 100)}%)</span></span>
+                <span className="compact-meta"><strong>{name(m)}</strong> <span className="num">{c.counts[c.outcome]} of {c.n} sources{rho != null ? ` (≈ ${independentSources(c.counts[c.outcome], rho)} independent)` : ''}</span></span>
               </li>
             )
           })}
@@ -232,7 +234,10 @@ export function ConsensusPanel({ matches, go }) {
       ) : (
         <EmptyState title="No multi-source agreement today">No match has two or more expert sources picking a result on this slate.</EmptyState>
       )}
-      <p className="dash-note">Agreement between sources is not a probability: 3 of 3 sources agreeing does not mean a 100% chance.</p>
+      <p className="dash-note">
+        Agreement between sources is not a probability: 3 of 3 sources agreeing does not mean a 100% chance.{' '}
+        {rho != null ? 'Sources that pick alike count as fewer independent opinions (shown as ≈ n independent).' : 'How alike the sources pick is not measured yet, so read agreement as weaker than the count suggests.'}
+      </p>
     </Panel>
   )
 }

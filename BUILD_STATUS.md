@@ -1,12 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 35) · commit see `git log -1` · tests 875/875 + e2e 8/8 · coverage 98.50 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 36) · commit see `git log -1` · tests 892/892 + e2e 8/8 · coverage 98.50 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **A10 Consensus as a probability** and **A11 Ratings** (no outside data needed); the
+- Next: **A10 slice 2** (consensus probability: naive Bayes from the market prior with shrunk
+  track records), then **A11 Ratings** (no outside data needed); the
   remaining unticked critical tests are theirs and A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
@@ -214,6 +215,20 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [ ] A10 Consensus as a probability, slice 1 of 2 (iteration 36): `shared/aggregate.mjs`
+  (linearPool, logPool, nEff, symmetricConfusion, naiveBayes with tempering, cohenKappa,
+  favCopyRate, confusionPosterior, sourceDependence, independentSources). All three TEST.md
+  vectors were checked by hand before coding (5/3.4 = 1.4706; 0.225 : 0.07 : 0.0675 →
+  0.621, 0.193, 0.186, which TEST.md writes as 0.620; linear/log pools). `computeStats` adds
+  `dependence` (pairwise κ of the experts' result picks, settled or not; ρ = n-weighted mean over
+  pairs with ≥ 20 shared matches, clipped to [0, 1]). `buildConsensus(m, { rho })` adds `nEff`
+  and `independentSources` (null without ρ; counts unchanged). UI: "3/3 Derby (≈ 1.4
+  independent)", a note in the expert panel ("Agreement is not a probability: 3 of 3 sources
+  agreeing does not mean a 100% chance…") and on the dashboard; the dashboard's "(100%)" after
+  the count was removed, since it read as a probability. **Measured on the real retained data:
+  ρ = null**: no match yet has ≥ 2 expert result picks (Sportskeeda contributed 2 items), so the
+  UI says "not measured yet" and shows no number. Slice 2: `prob` (naive Bayes, market prior,
+  confusion matrices shrunk toward the favourite's hit rate, tempered by n_eff / n).
 - [x] Critical tests (iteration 35): CALC-01/02/03 pinned to TEST.md's exact vectors (5.40;
   2700.00; 1.33³ × 10 = 23.53, not 23.50 from the rounded product). CALC-07: one test renders the
   builder, the assistant's card and the compare view for the same slip and reads 5.40 and
@@ -375,6 +390,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 892/892, cov 98.50 %, build ok; real-data ρ: null (no match with ≥ 2 expert picks); IDs ticked: ALG-AGG-01..04
 - 2026-12-05 verify ✅ 875/875, cov 98.50 %, build ok; IDs ticked: CALC-01, 02, 03, 07, 08, UI-BTN-01
 - 2026-12-05 verify ✅ 855/855, cov 98.45 %, build ok; docs checks 50/50; DoD evidence: `grep hashSeed|rnd() providers.mjs` → none; `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities; `grep -r OPENROUTER dist/` → none; the configured OpenRouter key's value not in dist/
 - 2026-12-05 verify ✅ 805/805, cov 98.45 %, build ok; e2e ✅ 8/8 twice (desktop 1280 px, mobile 375/320 px); IDs ticked: E2E-01..07, UI-RESP-01

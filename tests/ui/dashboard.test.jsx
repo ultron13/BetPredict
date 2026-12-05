@@ -148,9 +148,12 @@ describe('ConsensusPanel', () => {
     const go = vi.fn()
     const { unmount } = render(<ConsensusPanel matches={matches} go={go} />)
     const items = screen.getAllByRole('listitem').map((li) => li.textContent)
-    expect(items[0]).toBe('Derby v StokeStoke 3 of 3 sources (100%)')
+    // Counts only: a percentage beside agreement reads like a probability (A10).
+    expect(items[0]).toBe('Derby v StokeStoke 3 of 3 sources')
     expect(items[1]).toContain('Draw 2 of 2 sources')
-    expect(items[2]).toContain('Leeds 2 of 3 sources (67%)')
+    expect(items[2]).toBe('Leeds v HullLeeds 2 of 3 sources')
+    expect(items.join(' ')).not.toMatch(/%/)
+    expect(screen.getByText(/not measured yet/)).toBeInTheDocument() // no ρ in this context
     expect(screen.getByText(/Agreement between sources is not a probability/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Compare/ }))
     expect(go).toHaveBeenCalledWith('/insights')
@@ -323,5 +326,29 @@ describe('provider rows never count retired placeholder picks', () => {
     const rows = Object.fromEntries(providerRows(s, enrichSlate(s)).map((r) => [r.id, r]))
     expect(rows.model).toMatchObject({ status: 'inactive', items: 0, at: null, note: '1 placeholder pick retired: not predictions' })
     expect(rows.sm).toMatchObject({ status: 'ok', items: 1 })
+  })
+})
+
+describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measured', () => {
+  const dependence = { rho: 0.6, matchesUsed: 140, minPair: 20 }
+  const consensus = { status: 'unanimous', counts: { home: 3, draw: 0, away: 0 }, n: 3, outcome: 'home', conflicted: [] }
+  const matches = [{ id: 'b', sportKey: 'football', home: 'Derby', away: 'Stoke', consensus: { n: 3, counts: { home: 0, draw: 0, away: 3 }, outcome: 'away', agreement: 1 } }]
+  it('the dashboard, the consensus indicator and the note show it (3 sources at ρ 0.6 → 3 / 2.2 ≈ 1.4)', async () => {
+    const { SlateContext, ConsensusIndicator, IndependenceNote } = await import('../../src/components/predictions.jsx')
+    const wrap = (ui, dep = dependence) => render(<SlateContext.Provider value={{ sources: {}, trackRecord: {}, dependence: dep }}>{ui}</SlateContext.Provider>)
+    let r = wrap(<ConsensusPanel matches={matches} go={vi.fn()} />)
+    expect(screen.getAllByRole('listitem')[0].textContent).toBe('Derby v StokeStoke 3 of 3 sources (≈ 1.4 independent)')
+    expect(screen.getByText(/count as fewer independent opinions/)).toBeInTheDocument()
+    r.unmount()
+    r = wrap(<ConsensusIndicator consensus={consensus} home="Derby" away="Stoke" />)
+    expect(document.body.textContent).toContain('3/3 Derby (≈ 1.4 independent)')
+    r.unmount()
+    r = wrap(<IndependenceNote consensus={consensus} />)
+    expect(document.body.textContent).toBe('Agreement is not a probability: 3 of 3 sources agreeing does not mean a 100% chance. These sources pick alike (measured over 140 matches), so 3 of them count as about 1.4 independent opinions.')
+    r.unmount()
+    // Not measured: no number is invented.
+    wrap(<><ConsensusIndicator consensus={consensus} home="Derby" away="Stoke" /><IndependenceNote consensus={consensus} /></>, null)
+    expect(document.body.textContent).not.toMatch(/≈/)
+    expect(document.body.textContent).toContain('not measured yet (it needs 20 matches that two sources both picked)')
   })
 })

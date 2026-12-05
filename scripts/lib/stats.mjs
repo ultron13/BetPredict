@@ -15,6 +15,8 @@ import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
 import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
+import { buildConsensus } from '../../shared/predictions.mjs'
+import { sourceDependence } from '../../shared/aggregate.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
 export function withAcc(o) {
@@ -203,6 +205,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const seenMatches = new Set()
   let pending = 0
   let totalMatches = 0
+  const expertPicks = [] // { source: outcome } per match with ≥ 2 expert picks
   const scored = []
 
   for (const slate of slates) {
@@ -214,6 +217,9 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         if (seenMatches.has(mk)) continue
         seenMatches.add(mk)
         totalMatches++
+        // Every expert's match-result pick, settled or not: dependence is about the picks.
+        const experts = buildConsensus(m).experts
+        if (experts.length >= 2) expertPicks.push(Object.fromEntries(experts.map((e) => [e.source, e.outcome])))
         if (!m.result) { pending++; day.pending++; continue }
         scored.push(m)
         const st = m.result.status
@@ -266,5 +272,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
     accumulators: accumulatorStats(slates),
     scores: forecastScores(scored),
+    // How alike the expert sources pick (A10): ρ for "≈ n independent", or null until measured.
+    dependence: sourceDependence(expertPicks),
   }
 }

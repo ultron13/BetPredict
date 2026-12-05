@@ -11,10 +11,11 @@ import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
 import { OUTCOME_LABEL, sourceKind } from '../../shared/predictions.mjs'
 import { selectionOptions } from '../../shared/slip.mjs'
+import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 
 /** Slate-wide context: source registry, track records, retrieval time. */
-export const SlateContext = createContext({ sources: {}, trackRecord: {}, generatedAt: null, slateDate: null })
+export const SlateContext = createContext({ sources: {}, trackRecord: {}, dependence: null, generatedAt: null, slateDate: null })
 export const useSlateContext = () => useContext(SlateContext)
 
 const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
@@ -111,8 +112,16 @@ export function OddsDisplay({ odds, kind }) {
 
 const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
 
+/** "≈ 1.5 independent" for n agreeing sources when the sources' dependence has been measured. */
+export function useIndependent(n) {
+  const rho = useSlateContext().dependence?.rho ?? null
+  return independentSources(n, rho)
+}
+
 /** Compact agreement indicator. Never counts the model or market as an expert vote. */
 export function ConsensusIndicator({ consensus: c, home, away }) {
+  const max = c.outcome ? c.counts[c.outcome] : 0
+  const indep = useIndependent(max)
   let body
   if (c.status === 'none') {
     body = <span className="cons cons--none">No external verdict</span>
@@ -123,11 +132,11 @@ export function ConsensusIndicator({ consensus: c, home, away }) {
       </span>
     )
   } else {
-    const max = c.counts[c.outcome]
     body = (
       <span className={`cons cons--${c.status}`}>
         <Users {...ICON} size={14} />
         <span className="num">{max}/{c.n}</span> {outcomeName(c.outcome, home, away)}
+        {indep != null && <span className="cons-indep num" title="These sources often pick alike, so together they count as fewer independent opinions."> (≈ {indep} independent)</span>}
       </span>
     )
   }
@@ -137,6 +146,21 @@ export function ConsensusIndicator({ consensus: c, home, away }) {
       {c.marketDisagrees && <span className="cons-flag" title="Bookmaker favourite differs from the expert consensus"><Landmark {...ICON} size={13} />Market differs</span>}
       {c.modelDisagrees && <span className="cons-flag" title="BetPredict Model backs a different outcome"><Bot {...ICON} size={13} />Model differs</span>}
     </span>
+  )
+}
+
+/** What agreement among several sources is worth: the agreement-not-probability note, and "≈ n independent". */
+export function IndependenceNote({ consensus: c }) {
+  const dep = useSlateContext().dependence
+  const lead = c.outcome ? c.counts[c.outcome] : null
+  const indep = independentSources(lead ?? c.n, dep?.rho ?? null)
+  return (
+    <p className="note">
+      Agreement is not a probability{lead ? `: ${lead} of ${c.n} sources agreeing does not mean a ${Math.round((lead / c.n) * 100)}% chance` : ''}.{' '}
+      {indep != null
+        ? <>These sources pick alike (measured over {dep.matchesUsed} matches), so {lead ?? c.n} of them count as about <strong className="num">{indep}</strong> independent opinions.</>
+        : <>How alike these sources pick is not measured yet (it needs {dep?.minPair ?? MIN_PAIR_MATCHES} matches that two sources both picked), so treat them as fewer than {c.n} independent opinions.</>}
+    </p>
   )
 }
 
@@ -165,6 +189,7 @@ export function SignalComparison({ match }) {
           <p className="muted">No expert gave a match-result verdict.</p>
         )}
         {c.conflicted.length > 0 && <p className="note">A source published conflicting result tips; its first tip is counted.</p>}
+        {c.n >= 2 && <IndependenceNote consensus={c} />}
       </div>
       <div className="signal">
         <h4 className="signal-title"><Landmark {...ICON} size={14} /> Bookmaker market</h4>

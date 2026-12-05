@@ -4,6 +4,8 @@
 // exactly what settlement graded.
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
+import { nEff as effectiveSources, independentSources } from './aggregate.mjs'
+
 export const SOURCE_KINDS = {
   model: 'model',          // BetPredict Model (unavailable until a fitted model exists)
   oddsapi: 'market',       // bookmaker consensus prices (The Odds API)
@@ -208,7 +210,12 @@ export function normalizeSlate(slate) {
  * Expert consensus excludes the bookmaker market and the model, which are reported
  * alongside it as separate signals.
  */
-export function buildConsensus(match) {
+/**
+ * The expert verdict on a match's result. Counts are the raw votes; `rho` (the measured
+ * dependence of the expert sources, stats.dependence.rho) adds `nEff` and
+ * `independentSources` ("≈ 1.5 independent"); without it both are null, never guessed.
+ */
+export function buildConsensus(match, { rho = null } = {}) {
   const votes = new Map()
   const conflicted = new Set()
   for (const t of match.tips || []) {
@@ -251,6 +258,9 @@ export function buildConsensus(match) {
     conflicted: [...conflicted],
     modelDisagrees: Boolean(model && reference && model !== reference),
     marketDisagrees: Boolean(market && outcome && market !== outcome),
+    rho,
+    nEff: n && rho != null ? effectiveSources(n, rho) : null,
+    independentSources: independentSources(n, rho),
   }
 }
 

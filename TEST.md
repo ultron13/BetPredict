@@ -298,10 +298,10 @@ reproduce every number below.
 | [ ] ALG-CAL-01 | PAV isotonic regression on a known sequence | the textbook monotone result |
 | [ ] ALG-CAL-02 | Platt on perfectly calibrated data | slope ≈ 1, intercept ≈ 0 |
 | [ ] ALG-CAL-03 | ECE of perfectly calibrated bins | 0 |
-| [ ] ALG-AGG-01 ★ | `nEff(m = 5, ρ = 0.6)` | 1.4706 |
-| [ ] ALG-AGG-02 | Naive Bayes: market (0.45, 0.28, 0.27) and one tipster (accuracy 0.5) picking H | (0.620, 0.193, 0.186) |
-| [ ] ALG-AGG-03 | Pool (0.50, 0.30, 0.20), (0.60, 0.25, 0.15) and (0.45, 0.30, 0.25) | linear (0.517, 0.283, 0.200); log (0.518, 0.285, 0.198) |
-| [ ] ALG-AGG-04 ★ | Consensus UI | shows "≈ n independent" and the agreement-not-probability note |
+| [x] ALG-AGG-01 ★ | `nEff(m = 5, ρ = 0.6)` | 1.4706 |
+| [x] ALG-AGG-02 | Naive Bayes: market (0.45, 0.28, 0.27) and one tipster (accuracy 0.5) picking H | (0.620, 0.193, 0.186) |
+| [x] ALG-AGG-03 | Pool (0.50, 0.30, 0.20), (0.60, 0.25, 0.15) and (0.45, 0.30, 0.25) | linear (0.517, 0.283, 0.200); log (0.518, 0.285, 0.198) |
+| [x] ALG-AGG-04 ★ | Consensus UI | shows "≈ n independent" and the agreement-not-probability note |
 | [ ] ALG-ELO-01 ★ | World Football Elo W_e | dr = 0 gives 0.5; dr = 120 gives 0.6661; G(3-goal win) = 1.75 |
 | [ ] ALG-ELO-02 | NBA carryover 0.75 × 1754 + 0.25 × 1505 | 1691.75 |
 | [ ] ALG-ELO-03 | NHL: MOVmult(1); P(OT \| EloDiff = 0) | 0.8048; 0.2438 |
