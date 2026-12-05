@@ -1,12 +1,13 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 33) · commit see `git log -1` · tests 805/805 + e2e 8/8 · coverage 98.45 % statements_
+_Last iteration: 2026-12-05 (loop 2, iteration 34) · commit see `git log -1` · tests 855/855 + e2e 8/8 · coverage 98.45 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Current task / next priority
-- Next: **B18 Docs** (A6 waits on the user's decision about
+- Next: the unticked **critical** tests: CALC-01/02/03/07 (accumulator arithmetic vectors) and
+  UI-BTN-01 (dead-control sweep); then A10/A11 (no outside data needed) (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
 - Needs the user: a football-data.org key (free registration) to see real statistics; until then
   every match shows "Not available".
@@ -213,6 +214,18 @@ task per iteration, tests first.
   SportsMole verdicts (264 matches, was 266), 7 fixtures with UTC kick-off and league, every one
   of 162 tips with provenance, no duplicate fixtures. Evidence that bettingexpert's displayed
   times are UTC (2 of 2 cards checked) is recorded, not acted on.
+- [x] B18 ✅ (iteration 34): the README is now checked against the code by
+  `tests/scripts/docs.test.mjs` (50 checks): all 35 API routes are in the API table with their
+  method (mutation-checked by deleting one row); every setting the code reads is in
+  `.env.example` and the deployment table; every `npm run …` exists; every repository path named
+  exists (one optional, reader-created file allow-listed, with a check the code still reads it);
+  every registry source has a row; every page has a row in *Sections*. **Found:** the deployment
+  table lacked `ODDS_API_FOOTBALL_LEAGUES`, `NODE_ENV`, `SECURE_COOKIES`, `ADMIN_PASSWORD`,
+  `HTTP_BACKOFF_MS` (also absent from `.env.example`); the deploy steps skipped `migrate` and
+  creating the first administrator (now steps plus a paragraph); the registry section listed no
+  sources (now a table, plus where final scores come from); *Sections* lacked Admin and
+  Responsible gambling; the quick start did not mention the assistant key. Also corrected
+  `PROMPT.md`: A1–A4 were done (iterations 1–11) but unticked. DoD evidence recorded below.
 - [x] B17 ✅ (iteration 33): `@playwright/test` 1.62.1 (its Chromium build was already cached),
   `playwright.config.mjs`, `npm run e2e` (outside verify and the coverage gate). `e2e/server.mjs`
   runs the real app on the production build with in-memory storage, a seeded admin and fetch
@@ -320,7 +333,7 @@ task per iteration, tests first.
 - [x] B14 Dashboard ✅ (iteration 30)
 - [x] B15 Tracking ✅ (iteration 31)
 - [x] B16 Dark theme and responsive ✅ (iteration 32)
-- [x] B17 E2E ✅ (iteration 33) · [ ] B18 Docs
+- [x] B17 E2E ✅ (iteration 33) · [x] B18 Docs ✅ (iteration 34)
 
 ## Bugs / blockers
 - (noted, iteration 31) Signed out, the browser console logs "401 Unauthorized" for
@@ -350,6 +363,7 @@ task per iteration, tests first.
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-05 verify ✅ 855/855, cov 98.45 %, build ok; docs checks 50/50; DoD evidence: `grep hashSeed|rnd() providers.mjs` → none; `npm audit --omit=dev --audit-level=high` → 0 vulnerabilities; `grep -r OPENROUTER dist/` → none; the configured OpenRouter key's value not in dist/
 - 2026-12-05 verify ✅ 805/805, cov 98.45 %, build ok; e2e ✅ 8/8 twice (desktop 1280 px, mobile 375/320 px); IDs ticked: E2E-01..07, UI-RESP-01
 - 2026-12-05 verify ✅ 801/801, cov 98.47 %, build ok; browser: 12 pages × 320/768/1024/1440 px (touch at 320), Tab order with focus rings; IDs ticked: UI-A11Y-01, UI-A11Y-02
 - 2026-12-05 verify ✅ 778/778, cov 98.47 %, build ok (two runs failed on 15 s UI timeouts under load before the 30 s change); browser: Tracker outcomes panel, n = 0 wording; IDs ticked: TRK-01..03

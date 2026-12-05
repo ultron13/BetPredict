@@ -30,7 +30,8 @@ Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds
 basketball, cricket) and basketball/cricket scores, `ODDS_API_FOOTBALL_LEAGUES` picks the
 football leagues it prices; `FOOTBALL_DATA_API_KEY` enables match statistics (league table, form,
 head-to-head); `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
-`CORS_ORIGIN`, `RATE_LIMIT_PER_MIN` tune the API.
+`CORS_ORIGIN`, `RATE_LIMIT_PER_MIN` tune the API; `OPENROUTER_API_KEY` turns on the AI assistant.
+Every setting is listed under *Deploying to production*.
 
 Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme, refresh, open the assistant or find a team. Dark theme is the default; the sun/moon button in the top bar switches to light (remembered per browser).
 
@@ -49,6 +50,8 @@ Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme,
 | **Performance** | Hit rate by provider / sport / market at **match level** (one headline pick per match) or **individual-prediction level**, plus a 7-day rolling trend. Periods of 7, 14 and 31 days. Every percentage on the site (hit rates, ROI, win rates) shows its sample size as `n = …`, and its **95 % Wilson interval** where it is a rate (a whisker on each bar); samples under 20 are flagged "small sample". Voids and pending picks are never in a rate and are counted separately |
 | **Data sources** | Each provider's role, access method, supported sports, the latest run's integration status / errors, items on the slate, and whether data came live from Redis or from the static snapshot |
 | **System health** | API, Redis, data freshness, statistics and retention checks |
+| **Admin** | Administrators only: refresh now, data quality, source switches, fetch runs, users and assistant settings (see *Admin console* below) |
+| **Responsible gambling** | What BetPredict is and is not, staying in control, warning signs and free support; reachable without the 18+ gate |
 
 ## Global product experience & visual language
 
@@ -490,6 +493,18 @@ the env var it needs (The Odds API: `THE_ODDS_API_KEY`; football-data.org:
   job id (`ingest.jobId`). Without the database the slate is still built, every source enabled,
   and the run is not recorded.
 
+| Id | Source | Role | Kind | Sports | Needs |
+|---|---|---|---|---|---|
+| `bettingexpert` | bettingexpert | fixtures (the day's matches and links) | scrape | 9 sports | — |
+| `sm` | SportsMole | expert previews and predicted scores | scrape | football | — |
+| `sk` | Sportskeeda | expert predictions | scrape | football, basketball, cricket | — (see the robots note below) |
+| `oddsapi` | The Odds API | bookmaker odds and scores | api | football, basketball, cricket | `THE_ODDS_API_KEY` |
+| `footballdata` | football-data.org | match statistics (table, form, head-to-head) | api | football | `FOOTBALL_DATA_API_KEY` |
+| `curated` | FootballWhispers · DailySports · JohnnyBet | hand-collected expert tips for one past date | static | football | — |
+
+Final scores for settlement come from The Odds API, manual overrides and TheSportsDB
+(`scripts/lib/results.mjs`); they are not registry sources and cannot be switched off.
+
 The robots.txt notes were checked on 2026-12-05 for the paths fetched. All are allowed for
 generic crawlers. **Sportskeeda blocks named AI crawlers** (GPTBot, ClaudeBot, CCBot,
 anthropic-ai and others) from the whole site, and BetPredict fetches with a browser user agent
@@ -733,9 +748,18 @@ npm ci
 npm run build                  # dist/ (served by the API server)
 cp .env.example .env           # set OPENROUTER_API_KEY etc.; see the table below
 npm run redis                  # or point REDIS_URL at a managed Redis
+npm run migrate                # bring the Redis key schema up to date (safe to repeat)
+npm run create-admin -- you@example.com   # the first administrator (see below)
 npm run update                 # first slate, then schedule it: bash scripts/setup-cron.sh
 NODE_ENV=production npm start  # http://<host>:3001 — run under systemd, pm2 or a container
 ```
+
+**The first administrator.** Sign-up only ever creates ordinary users, so the admin console
+(`/admin`) needs `npm run create-admin -- <email>` on the server. For a new email it creates the
+account with `ADMIN_PASSWORD` if set, otherwise a random password printed once (store it and
+change it). For an existing account it only promotes it; its password is unchanged. Run it again
+for each administrator; a second run on an admin changes nothing. Further admins can also be
+promoted from the console's **Users** panel.
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -747,6 +771,11 @@ NODE_ENV=production npm start  # http://<host>:3001 — run under systemd, pm2 o
 | `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional) |
+| `ODDS_API_FOOTBALL_LEAGUES` | the top five European leagues | Football leagues The Odds API prices (comma-separated sport keys, or `none`); each costs 2 credits per fetch |
+| `NODE_ENV` | — | `production` marks session cookies `Secure` (HTTPS only) |
+| `SECURE_COOKIES` | off | `1` marks session cookies `Secure` without `NODE_ENV=production` |
+| `ADMIN_PASSWORD` | random, printed once | Password `npm run create-admin` gives a new administrator |
+| `HTTP_BACKOFF_MS` | 800 | Wait before the first retry of a failed provider request; doubles each retry |
 
 Behind a reverse proxy (nginx, Caddy, a load balancer): terminate TLS there, set
 `TRUST_PROXY=1`, and make sure the proxy does not buffer `text/event-stream` responses (the

@@ -146,21 +146,21 @@ Why first: `modelPredict` in `scripts/lib/providers.mjs` currently produces prob
 `buildAccumulators`, `autoBuild` and the UI. That breaks rule 1. Fix it before building
 features on top of it.
 
-- [ ] **A1 De-margining.** Create `shared/odds.mjs` with `impliedRaw` and `demargin(odds,
+- [x] **A1 De-margining.** Create `shared/odds.mjs` with `impliedRaw` and `demargin(odds,
   method)` for proportional, additive, power (default), shin and oddsRatio, plus `shinTwoWay`.
   Use it in `odds-api.mjs` `eventToEntry`. Stop rounding `probs` in the pipeline. Store the
   booksum, method, bookmaker count and snapshot time. → `ALG-DM-*`
-- [ ] **A2 Proper scores and intervals.** Create `shared/metrics.mjs` with rps, brier, logLoss,
+- [x] **A2 Proper scores and intervals.** Create `shared/metrics.mjs` with rps, brier, logLoss,
   skillScore, wilson, jeffreys, clopperPearson, binomTestOneSided, betaShrink,
   benjaminiHochberg and dieboldMariano. Have `stats.mjs` emit
   `{accuracy, ci, n, logLoss, rps, brier, skillVsMarket}`. Make settlement store each
   prediction's probability vector, `createdAt` and odds snapshot. Show the intervals and
   `n` on the Performance page. → `ALG-SC-*`, `ALG-CI-*`
-- [ ] **A3 Retire the seeded model.** Remove `modelPredict`'s random probabilities and the 7 %
+- [x] **A3 Retire the seeded model.** Remove `modelPredict`'s random probabilities and the 7 %
   margin baked into `fairOdds`. Until A4, A6 or A11 provide a real model, the model is
   `unavailable`: result markets fall back to the market strip when one is priced, and the UI
   labels the source. Update the `probsSourceOf` labels. → `ALG-INT-*`
-- [ ] **A4 Score-matrix module.** Create `shared/models/score-matrix.mjs` with poissonPmf,
+- [x] **A4 Score-matrix module.** Create `shared/models/score-matrix.mjs` with poissonPmf,
   dcTau, `scoreMatrix(λ, μ, ρ, N=10)` and `marketProb(matrix, market, pick)`. It covers 1X2,
   double chance, draw no bet, O/U on half, whole and quarter lines, BTTS, correct score, team
   totals and Asian handicap with push and half outcomes. Create
@@ -282,7 +282,7 @@ features on top of it.
   checks; reduced motion. → `UI-RESP-*`, `UI-A11Y-*`
 - [x] **B17 E2E.** Add Playwright (`npm run e2e`, not part of the coverage gate) for the
   journeys in `TEST.md` §5. → `E2E-*`
-- [ ] **B18 Docs.** README setup and deployment, env vars, admin bootstrap, the source
+- [x] **B18 Docs.** README setup and deployment, env vars, admin bootstrap, the source
   registry, and the API table kept current. → none (review)
 
 `BLOCKED` items: when work needs a credential or access you do not have, build the adapter
@@ -295,18 +295,18 @@ mark the item `BLOCKED: <what is needed>` in `BUILD_STATUS.md`, and move on.
 
 - [ ] A1–A12 and B1–B18 are ✅, or `BLOCKED` only on a documented external credential or
   access.
-- [ ] `grep -rn "hashSeed\|rnd()" scripts/lib/providers.mjs` shows no seeded randomness used
+- [x] `grep -rn "hashSeed\|rnd()" scripts/lib/providers.mjs` shows no seeded randomness used
   for displayed probabilities.
 - [ ] The Performance page shows log loss, RPS and Brier, skill versus market, and Wilson
   intervals next to every rate.
-- [ ] `npm run verify` is green; `npm run e2e` is green; `npm audit --omit=dev --audit-level=high` is clean.
+- [x] `npm run verify` is green; `npm run e2e` is green; `npm audit --omit=dev --audit-level=high` is clean.
 - [ ] Every test ID marked **critical** in `TEST.md` passes.
-- [ ] The golden conversation `AI-E2E-*` passes against the scripted model.
+- [x] The golden conversation `AI-E2E-*` passes against the scripted model.
 - [ ] Manual smoke (`TEST.md` §6) recorded with a date: server and Redis up, `npm run update`
   runs, the pages load, and login → build → save → see it on the dashboard works.
 - [ ] No fake data in the production UI; no dead buttons; no secrets in `dist/`
   (`grep -r OPENROUTER dist/` finds nothing).
-- [ ] README covers setup, env vars, admin bootstrap, cron and deployment.
+- [x] README covers setup, env vars, admin bootstrap, cron and deployment.
 
 Only when **every** box above is ticked and verified **in this iteration**, output exactly:
 
