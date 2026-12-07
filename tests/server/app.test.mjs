@@ -243,3 +243,20 @@ describe('API', () => {
     expect(bad.body.error).toBe('invalid_status')
   })
 })
+
+describe('FRESH-05 a refresh shows at once, without a restart', () => {
+  it('serves the new slate and its results after the cache is cleared', async () => {
+    const slates = { '2026-12-05': slate('2026-12-05') }
+    const app = createApp({ store: fakeStore(slates), log: silent, cacheTtlMs: 60_000 })
+    expect((await request(app).get('/api/slate')).body.slateDate).toBe('2026-12-05')
+    // the refresher writes today's slate and settles the old one …
+    slates['2026-12-07'] = slate('2026-12-07')
+    slates['2026-12-05'] = slate('2026-12-05', [{ key: 'football', matches: [won] }])
+    expect((await request(app).get('/api/slate')).body.slateDate).toBe('2026-12-05') // still cached
+    app.locals.clearCache() // … and its onDone clears the cache
+    expect((await request(app).get('/api/slate')).body.slateDate).toBe('2026-12-07')
+    const dates = (await request(app).get('/api/dates')).body
+    expect(dates.map((d) => d.date)).toEqual(['2026-12-07', '2026-12-05'])
+    expect(dates[1]).toMatchObject({ won: 1 })
+  })
+})

@@ -1,36 +1,78 @@
-// Manual "Refresh now" from the admin console (ADM-04): runs the daily fetch as a child
-// process, so its Redis connection and its shutdown never touch the API's. One run at a
-// time; the admin route adds a rate limit on top.
+// Data refresh from the API process: the admin console's "Refresh now" (ADM-04) and the
+// automatic updater (server/auto-update.mjs). Each step runs as a child process, so its Redis
+// connection and its shutdown never touch the API's. One run at a time; the admin route adds
+// a rate limit on top.
+//
+// A run is a list of steps, by default fetch then settle: a fetch alone never grades
+// anything, so before 2026-12-07 a manual refresh left every finished match pending.
 import { spawn as nodeSpawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
-const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'fetch-predictions.mjs')
+const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts')
+export const STEPS = {
+  fetch: [join(SCRIPTS, 'fetch-predictions.mjs')],
+  settle: [join(SCRIPTS, 'settle.mjs')],
+}
+export const FULL_RUN = ['fetch', 'settle']
 
-export function createRefresher({ spawn = nodeSpawn, command = process.execPath, args = [SCRIPT], log = () => {}, now = () => new Date() } = {}) {
+export function createRefresher({
+  spawn = nodeSpawn, command = process.execPath, args = null, steps = STEPS,
+  log = () => {}, now = () => new Date(), onDone = () => {},
+} = {}) {
   let current = null
   let last = null
+
+  // One step's child process; resolves to { exitCode, error? }.
+  const runStep = (stepArgs) => new Promise((resolve) => {
+    let child
+    try {
+      child = spawn(command, stepArgs, { stdio: 'ignore', env: process.env })
+    } catch (e) {
+      resolve({ exitCode: -1, error: e.message })
+      return
+    }
+    if (current) current.pid = child.pid ?? null
+    let settled = false
+    const done = (exitCode, error) => { if (!settled) { settled = true; resolve({ exitCode, ...(error ? { error } : {}) }) } }
+    child.on('exit', (code) => done(code ?? -1))
+    child.on('error', (e) => done(-1, e.message))
+  })
+
   return {
     /** The run in progress, or null. */
     running: () => current,
-    /** The last finished run: { startedAt, endedAt, exitCode }. */
+    /** The last finished run: { startedAt, endedAt, exitCode, steps, by, error? }. */
     last: () => last,
-    /** Starts a run; returns it, or null when one is already running. */
-    start(by) {
+    /**
+     * Starts a run of `names` (default fetch then settle, or the single `args` command when
+     * one was configured). Returns the run, or null when one is already running. The run
+     * stops at the first failed step. `done` (on the returned run) resolves with `last`.
+     */
+    start(by, names = FULL_RUN) {
       if (current) return null
+      const plan = args ? [['custom', args]] : names.filter((n) => steps[n]).map((n) => [n, steps[n]])
       const startedAt = now().toISOString()
-      const child = spawn(command, args, { stdio: 'ignore', env: process.env })
-      current = { startedAt, by: by ?? null, pid: child.pid ?? null }
-      log('info', 'refresh_started', { by, pid: child.pid })
-      const done = (exitCode, error) => {
-        if (!current) return
-        last = { startedAt, endedAt: now().toISOString(), exitCode, ...(error ? { error } : {}) }
+      current = { startedAt, by: by ?? null, pid: null, steps: plan.map(([n]) => n) }
+      const run = current
+      log('info', 'refresh_started', { by, steps: run.steps })
+      const finished = (async () => {
+        const results = []
+        let outcome = { exitCode: 0 }
+        for (const [name, stepArgs] of plan) {
+          run.step = name
+          outcome = await runStep(stepArgs)
+          results.push({ name, ...outcome })
+          if (outcome.exitCode !== 0) break
+        }
+        last = { startedAt, endedAt: now().toISOString(), by: by ?? null, exitCode: outcome.exitCode, steps: results, ...(outcome.error ? { error: outcome.error } : {}) }
         current = null
-        log(exitCode === 0 ? 'info' : 'error', 'refresh_finished', { exitCode, error })
-      }
-      child.on('exit', (code) => done(code ?? -1))
-      child.on('error', (e) => done(-1, e.message))
-      return current
+        log(outcome.exitCode === 0 ? 'info' : 'error', 'refresh_finished', { exitCode: outcome.exitCode, error: outcome.error, steps: results.map((r) => `${r.name}:${r.exitCode}`).join(' ') })
+        try { onDone(last) } catch { /* a listener must not break the refresher */ }
+        return last
+      })()
+      Object.defineProperty(run, 'done', { value: finished, enumerable: false })
+      return run
     },
   }
 }

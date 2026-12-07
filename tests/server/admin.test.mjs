@@ -144,15 +144,45 @@ describe('ADM-04 manual refresh', () => {
     const sp = fakeSpawn()
     const log = vi.fn()
     const r = createRefresher({ spawn: sp.spawn, log })
-    r.start('u')
+    const run = r.start('u')
     sp.children[0].emit('error', new Error('ENOENT'))
     sp.children[0].emit('exit', null) // after an error: ignored
+    await run.done
     expect(r.running()).toBeNull()
-    expect(r.last()).toMatchObject({ exitCode: -1, error: 'ENOENT' })
-    expect(log).toHaveBeenCalledWith('error', 'refresh_finished', { exitCode: -1, error: 'ENOENT' })
-    r.start()
+    expect(r.last()).toMatchObject({ exitCode: -1, error: 'ENOENT', steps: [{ name: 'fetch', exitCode: -1 }] })
+    expect(sp.spawn).toHaveBeenCalledTimes(1) // a failed fetch does not go on to settle
+    expect(log).toHaveBeenCalledWith('error', 'refresh_finished', { exitCode: -1, error: 'ENOENT', steps: 'fetch:-1' })
+    const again = r.start()
     sp.finish(null)
+    await again.done
     expect(r.last().exitCode).toBe(-1)
+  })
+
+  it('FRESH regression: a refresh runs fetch then settle, and tells the API when it is done', async () => {
+    const sp = fakeSpawn()
+    const onDone = vi.fn()
+    const r = createRefresher({ spawn: sp.spawn, command: 'node', steps: { fetch: ['fetch.mjs'], settle: ['settle.mjs'] }, onDone })
+    const run = r.start('admin')
+    expect(run.steps).toEqual(['fetch', 'settle'])
+    expect(sp.spawn).toHaveBeenLastCalledWith('node', ['fetch.mjs'], expect.anything())
+    sp.finish(0)
+    await vi.waitFor(() => expect(sp.spawn).toHaveBeenCalledTimes(2))
+    expect(sp.spawn).toHaveBeenLastCalledWith('node', ['settle.mjs'], expect.anything())
+    expect(r.running()).toMatchObject({ step: 'settle' })
+    sp.finish(0)
+    const last = await run.done
+    expect(last).toMatchObject({ exitCode: 0, by: 'admin', steps: [{ name: 'fetch', exitCode: 0 }, { name: 'settle', exitCode: 0 }] })
+    expect(onDone).toHaveBeenCalledWith(last)
+    // settle only, e.g. during the day
+    const settleOnly = r.start('auto', ['settle'])
+    sp.finish(0)
+    expect((await settleOnly.done).steps).toEqual([{ name: 'settle', exitCode: 0 }])
+  })
+
+  it('reports a spawn that throws, and survives a throwing listener', async () => {
+    const r = createRefresher({ spawn: () => { throw new Error('EAGAIN') }, onDone: () => { throw new Error('listener') } })
+    expect(await r.start('x', ['settle']).done).toMatchObject({ exitCode: -1, error: 'EAGAIN' })
+    expect(r.running()).toBeNull()
   })
 })
 

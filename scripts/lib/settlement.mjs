@@ -1,16 +1,33 @@
 // Grading predictions against final scores. The pure grading rules live in
 // shared/predictions.mjs so the frontend and the pipeline can never disagree.
 import { pickHeadline, settleTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
+import { sameFixture } from '../../shared/identity.mjs'
+import { addDays } from '../../shared/dates.mjs'
 
 export { pickHeadline, settleTip }
 
-/** Look up a final score, tolerating reversed home/away ordering between sources. */
-export function lookup(results, home, away) {
+/**
+ * Look up a final score, tolerating reversed home/away ordering between sources.
+ * Exact (punctuation-free) names first. Then, when a dated `list` is given, team-name variants
+ * ("Nottm Forest" ↔ "Nottingham Forest FC", shared/identity.mjs) among the results of the
+ * slate's date and the next day (late kick-offs), plus undated ones. A fixture that fits more
+ * than one result is left pending: grading the wrong match is worse than waiting.
+ */
+export function lookup(results, home, away, { list = [], date = null } = {}) {
   const a = results.get(`${normName(home)}|${normName(away)}`)
   if (a) return { hg: a.hg, ag: a.ag }
   const b = results.get(`${normName(away)}|${normName(home)}`)
   if (b) return { hg: b.ag, ag: b.hg } // reversed: swap
-  return null
+  if (!list.length || !date) return null
+  const days = new Set([date, addDays(date, 1)])
+  const hits = []
+  for (const r of list) {
+    if (r.date && !days.has(r.date)) continue
+    const how = sameFixture({ home, away }, { home: r.home, away: r.away })
+    if (how === 'same') hits.push({ hg: r.hg, ag: r.ag })
+    else if (how === 'reversed') hits.push({ hg: r.ag, ag: r.hg })
+  }
+  return hits.length === 1 ? hits[0] : null
 }
 
 /**
@@ -48,14 +65,17 @@ export function settleMatch(match, score, now = new Date().toISOString()) {
   return true
 }
 
-/** Settle every match in a slate. Returns { settled, backfilled } counts. */
-export function settleSlate(slate, results, now) {
+/**
+ * Settle every match in a slate. Returns { settled, backfilled } counts. `list` is the dated
+ * result list from collectResults, used for name variants on the slate's own date.
+ */
+export function settleSlate(slate, results, now, list = []) {
   let settled = 0
   let backfilled = 0
   for (const sport of slate.sports) {
     for (const m of sport.matches) {
       const wasSettled = Boolean(m.result)
-      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away), now)) continue
+      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away, { list, date: slate.slateDate }), now)) continue
       if (wasSettled) backfilled++
       else settled++
     }

@@ -16,6 +16,9 @@ describe('team identity', () => {
     for (const [a, b] of [
       ['Manchester United', 'Man Utd'], ['Brighton', 'Brighton & Hove Albion'], ['Wolves', 'Wolverhampton Wanderers'],
       ['Tottenham Hotspur', 'Spurs'], ['Bayern München', 'Bayern Munich'], ['Leeds United', 'Leeds'], ['FC Barcelona', 'Barcelona'],
+      // FRESH: SportsMole short names against football-data.org full names (settlement)
+      ['Qpr', 'Queens Park Rangers FC'], ['Hearts', 'Heart of Midlothian FC'], ['Dundee Utd', 'Dundee United FC'],
+      ['Nijmegen', 'NEC'], ['Nottm Forest', 'Nottingham Forest FC'], ['Inter Milan', 'FC Internazionale Milano'], ['FC Koln', '1. FC Köln'],
     ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
   })
   it('keeps different teams apart: generic words, other clubs of a city, reserve and women sides', () => {

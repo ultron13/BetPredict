@@ -1,29 +1,73 @@
 // Final-score collection for settlement.
 //   1) the-odds-api /scores  → basketball & cricket (needs THE_ODDS_API_KEY)
 //   2) manual overrides       → public/data/results-override.json { "Home|Away": "2-1" }
-//   3) TheSportsDB            → football (free test key "123" unless THESPORTSDB_KEY is set;
-//                               the old public key "3" was permanently disabled upstream)
+//   3) football-data.org      → football, the 12 free-plan competitions (needs FOOTBALL_DATA_API_KEY;
+//                               one documented request per ≤10-day window: GET /v4/matches)
+//   4) TheSportsDB            → football (free test key "123" unless THESPORTSDB_KEY is set;
+//                               the old public key "3" was permanently disabled upstream; the free
+//                               key returns only a few events a day, so it settles little)
+//
+// Besides the exact-name map, every score is kept in `list` with its local date (SLATE_TZ),
+// so settlement can match short names ("Nottm Forest") to full ones ("Nottingham Forest FC")
+// among the results of the fixture's own day only.
 import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { normName } from '../../shared/predictions.mjs'
 import { listActiveSports, getScores, apiKey } from './odds-api.mjs'
 import { getJson } from './http.mjs'
+import { createStatsClient, memoryCache } from './match-stats.mjs'
+import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlate } from './stats.mjs'
 
 export function createResultsMap() {
   const map = new Map()
-  const put = (home, away, hg, ag) => {
+  const list = []
+  /** Adds a final score; `date` is the match's local date, or null when the source has none. */
+  const put = (home, away, hg, ag, date = null) => {
     if (hg == null || ag == null || hg === '' || ag === '') return
     if (!Number.isFinite(+hg) || !Number.isFinite(+ag)) return
-    map.set(`${normName(home)}|${normName(away)}`, { hg: +hg, ag: +ag })
+    const key = `${normName(home)}|${normName(away)}`
+    if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date })
+    map.set(key, { hg: +hg, ag: +ag })
   }
-  return { map, put }
+  return { map, list, put }
 }
 
-export async function collectResults(dates, { dataDir, log = console } = {}) {
-  const { map, put } = createResultsMap()
-  const report = { oddsapi: 0, overrides: 0, thesportsdb: 0, errors: [] }
+/** Windows of at most `size` days covering [from, to] (football-data.org's free limit is 10). */
+export function dateWindows(from, to, size = 10) {
+  const out = []
+  for (let a = from; a <= to; a = addDays(a, size)) {
+    const b = addDays(a, size - 1)
+    out.push([a, b < to ? b : to])
+  }
+  return out
+}
+
+/**
+ * Finished football matches from football-data.org for the retained dates (and the day after
+ * the newest, for late kick-offs). Returns the number of scores added.
+ */
+export async function footballDataResults(dates, put, { apiKey, fetchImpl, sleep, tz = slateZone() } = {}) {
+  if (!apiKey || !dates.length) return 0
+  const sorted = [...dates].sort()
+  const client = createStatsClient({ apiKey, cache: memoryCache(), maxRequests: 6, ...(fetchImpl ? { fetchImpl } : {}), ...(sleep ? { sleep } : {}) })
+  let added = 0
+  for (const [a, b] of dateWindows(sorted[0], addDays(sorted.at(-1), 1))) {
+    const body = await client.get(`/matches?dateFrom=${a}&dateTo=${b}&status=FINISHED`, 3600)
+    for (const m of body?.matches || []) {
+      const ft = m.score?.fullTime
+      if (m.status !== 'FINISHED' || !ft) continue
+      put(m.homeTeam?.name, m.awayTeam?.name, ft.home, ft.away, localDate(m.utcDate, tz))
+      added++
+    }
+  }
+  return added
+}
+
+export async function collectResults(dates, { dataDir, log = console, env = process.env, fetchImpl, sleep } = {}) {
+  const { map, list, put } = createResultsMap()
+  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] }
 
   if (apiKey()) {
     for (const sk of await listActiveSports(['Basketball', 'Cricket'])) {
@@ -31,7 +75,7 @@ export async function collectResults(dates, { dataDir, log = console } = {}) {
         if (!ev.completed || !Array.isArray(ev.scores)) continue
         const byName = Object.fromEntries(ev.scores.map((s) => [s.name, s.score]))
         const before = map.size
-        put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team])
+        put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team], ev.commence_time ? localDate(ev.commence_time, slateZone(env)) : null)
         report.oddsapi += map.size - before
       }
     }
@@ -53,20 +97,28 @@ export async function collectResults(dates, { dataDir, log = console } = {}) {
     }
   }
 
+  if (env.FOOTBALL_DATA_API_KEY) {
+    try {
+      report.footballdata = await footballDataResults(dates, put, { apiKey: env.FOOTBALL_DATA_API_KEY, fetchImpl, sleep, tz: slateZone(env) })
+    } catch (e) {
+      report.errors.push(`football-data.org: ${e.message}`)
+    }
+  }
+
   for (const d of dates) {
     try {
-      const key = encodeURIComponent(process.env.THESPORTSDB_KEY || '123')
+      const key = encodeURIComponent(env.THESPORTSDB_KEY || '123')
       const json = await getJson(`https://www.thesportsdb.com/api/v1/json/${key}/eventsday.php?d=${d}&s=Soccer`, { retries: 1, timeoutMs: 15000 })
       for (const ev of json?.events || []) {
         const before = map.size
-        put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore)
+        put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore, ev.dateEvent || d)
         report.thesportsdb += map.size - before
       }
     } catch (e) {
       report.errors.push(`thesportsdb ${d}: ${e.message}`)
     }
   }
-  return { results: map, report }
+  return { results: map, list, report }
 }
 
 /**

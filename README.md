@@ -453,6 +453,17 @@ scripts/fetch-predictions.mjs  ──▶  Redis (slate:DATE, 31-day TTL)  ──
    React app ◀── live API (Redis) ◀── or static JSON snapshots when the API is unreachable
 ```
 
+**Where final scores come from.** `settle.mjs` asks, in order: The Odds API `/scores`
+(basketball and cricket, with `THE_ODDS_API_KEY`), manual overrides
+(`public/data/results-override.json`), **football-data.org** (with `FOOTBALL_DATA_API_KEY`; one
+request per 10 retained days, the 12 free-plan competitions) and TheSportsDB (free key "123":
+only a few events a day). Preview sites shorten names ("Nottm Forest", "Qpr"), so a score is
+matched to a fixture by team identity (`shared/identity.mjs`), only among results of the slate's
+own date and the next day, and never when two results fit. **Without a result key most matches
+stay pending**: on 2026-12-07 the free sources settled 0 of the 42 tipped matches of 4–5 Dec.
+
+The slate date is the local date in `SLATE_TZ` (default Africa/Johannesburg), not UTC.
+
 Redis is the **source of truth** (durable store + settlement ledger). Re-running the fetch on the
 same day never rewrites history (`carryForward`): each match's frozen probability forecasts
 (`forecasts.market` / `forecasts.model`, with `createdAt` and the odds snapshot, used for proper

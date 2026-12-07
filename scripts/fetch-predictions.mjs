@@ -34,13 +34,15 @@ import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
+import { localDate, slateZone } from '../shared/dates.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 export const OUT = join(ROOT, 'public', 'data', 'predictions.json')
 const ENV_FILE = join(ROOT, '.env')
 
-const todayISO = () => new Date().toISOString().slice(0, 10)
+/** Today's slate date: the local date in SLATE_TZ (default Africa/Johannesburg), not UTC (FRESH-01). */
+export const todayISO = (now = new Date()) => localDate(now, slateZone())
 
 /** Fetch bettingexpert fixtures for every sport, recording failures per sport. */
 export async function fetchAllFixtures() {

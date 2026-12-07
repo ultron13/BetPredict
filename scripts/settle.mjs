@@ -21,19 +21,22 @@ const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore } } = {}) {
+export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, log = console } = {}) {
   await store.getClient()
   try {
     const dates = await store.listDates()
     if (!dates.length) {
-      console.log('[settle] no slates in Redis yet — run fetch-predictions.mjs first')
+      log.log('[settle] no slates in Redis yet — run fetch-predictions.mjs first')
       return { settled: 0, backfilled: 0, days: 0 }
     }
-    console.log(`[settle] retained dates: ${dates.join(', ')}`)
+    log.log(`[settle] retained dates: ${dates.join(', ')}`)
 
-    const { results, report } = await collectResults(dates, { dataDir })
-    console.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, TheSportsDB ${report.thesportsdb})`)
-    if (report.errors.length) console.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`)
+    const { results, list = [], report } = await collect(dates, { dataDir })
+    log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb})`)
+    if (!process.env.FOOTBALL_DATA_API_KEY && !process.env.THE_ODDS_API_KEY) {
+      log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
+    }
+    if (report.errors.length) log.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`)
 
     const slates = []
     let settled = 0
@@ -41,16 +44,16 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     for (const d of dates) {
       const slate = await store.getSlate(d)
       if (!slate) continue
-      const n = settleSlate(slate, results)
+      const n = settleSlate(slate, results, undefined, list)
       if (n.settled || n.backfilled) await store.saveSlate(d, slate)
       settled += n.settled
       backfilled += n.backfilled
       slates.push(slate)
     }
-    console.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
+    log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
 
     await materialise(slates, dates, dataDir)
-    console.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
+    log.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
     return { settled, backfilled, days: slates.length }
   } finally {
     await store.closeStore()

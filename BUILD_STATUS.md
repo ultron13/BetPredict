@@ -1,9 +1,43 @@
 # Build status
-_Last iteration: 2026-12-05 (loop 2, iteration 40) · commit see `git log -1` · tests 934/934 + e2e 8/8 · coverage 98.50 % statements_
+_Last iteration: 2026-12-07 (loop 4, iteration 1) · commit see `git log -1` · tests 969/969 · coverage 98.44 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Loop 4: fresh data and settled results (PROMPT_FRESH_DATA.md, max 2 iterations)
+User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and no settled results.
+- [x] Iteration 1 (2026-12-07): diagnosis and pipeline fixes. FRESH-01, 02, 05 ✅.
+  - **Root causes found** (by running `npm run fetch` and `npm run settle` and reading the code):
+    1. **Nothing runs the update.** No crontab entry (`crontab -l`: none) and no scheduler in the
+       API, so the slate stayed at 2026-12-05. `npm run fetch` itself works: 247 matches, 90 tips
+       for 2026-12-07.
+    2. **No result source covers the tipped matches.** Without `FOOTBALL_DATA_API_KEY` or
+       `THE_ODDS_API_KEY`, settlement has only TheSportsDB's free key, which returns 3 events per
+       sport per day (6 scores for 3 days): **0 of the 42 tipped matches of 4–5 Dec settled.**
+       football-data.org was used for statistics only, never for results.
+    3. **Names never matched.** Settlement compared punctuation-free names exactly, so SportsMole's
+       "Nottm Forest", "Man City", "Qpr" could never match a result source's "Nottingham Forest
+       FC". Now it falls back to `shared/identity.mjs` (`sameFixture`) among results of the
+       slate's date and the next day, and leaves a fixture pending when two results fit.
+       Aliases added: Qpr, Hearts, Nijmegen/NEC, "<club> Utd".
+    4. **The admin "Refresh now" never settled**: it ran `fetch-predictions.mjs` only. A refresh
+       is now fetch then settle (stops at a failed step), and it clears the API's slate cache
+       when it finishes.
+    5. **The slate date was the UTC date**, while the browser uses its local date: from 00:00 to
+       02:00 SAST a fetch built yesterday's slate. Now `shared/dates.mjs` (`SLATE_TZ`, default
+       Africa/Johannesburg).
+  - Not a cause: the API serves the newest Redis slate (15 s in-memory cache, `max-age=30`).
+  - football-data.org is now a result source (`GET /v4/matches?dateFrom&dateTo&status=FINISHED`,
+    one request per 10 retained days, the existing paced client). `settle` warns when no result
+    key is set.
+  - **Real run 2026-12-07:** `npm run update` built today's slate (247 matches, 90 tips) and
+    settled 0 matches: no result key is set, as the warning says. **Blocker, needs the user:** a
+    free football-data.org key in `.env` (`FOOTBALL_DATA_API_KEY`); then `npm run settle`.
+  - Next (iteration 2): the automatic refresher in the API (`AUTO_UPDATE_MINUTES`, Redis lock,
+    status), the freshness notice in the UI, FRESH-03/04/06. Also: matches without any tip can
+    never settle, yet the date index counts all of them as "pending" (247 of 247); show them as
+    "no tip to grade" instead.
 
 ## Loop 3: accumulator tickets (PROMPT_ACCA_TICKETS.md, max 2 iterations)
 - [x] Iteration 1 (2026-12-05): domain, pipeline, stats and AI cap. ACCA-T-01..07 ✅.

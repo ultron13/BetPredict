@@ -19,10 +19,13 @@ if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 
 const PORT = Number(process.env.PORT) || 3001
 const log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }))
+// A finished refresh clears the API's slate cache, so new data shows at once.
+let clearCache = () => {}
+const refresher = createRefresher({ log, onDone: () => clearCache() })
 const app = createApp({
   log,
   assistant: assistantFromEnv(process.env, { log }),
-  refresher: createRefresher({ log }),
+  refresher,
   assistantRatePerMin: Number(process.env.ASSISTANT_RATE_PER_MIN) || 10,
   distDir: join(ROOT, 'dist'),
   corsOrigin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : '*',
@@ -31,6 +34,8 @@ const app = createApp({
   // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
   secureCookie: process.env.NODE_ENV === 'production' || process.env.SECURE_COOKIES === '1',
 })
+
+clearCache = () => app.locals.clearCache()
 
 const server = app.listen(PORT, () => console.log(`[api] listening on :${PORT}`))
 server.requestTimeout = 15_000

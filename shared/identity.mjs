@@ -27,6 +27,10 @@ export const TEAM_ALIASES = {
   'bayern': 'bayern munich', 'bayern munchen': 'bayern munich',
   'gladbach': 'borussia monchengladbach', "m'gladbach": 'borussia monchengladbach',
   'leverkusen': 'bayer leverkusen', 'dortmund': 'borussia dortmund',
+  qpr: 'queens park rangers', hearts: 'heart of midlothian', nijmegen: 'nec', 'nec nijmegen': 'nec',
+  'dundee utd': 'dundee united', 'leeds utd': 'leeds united', 'newcastle utd': 'newcastle united',
+  'west ham utd': 'west ham united', 'cambridge utd': 'cambridge united', 'oxford utd': 'oxford united',
+  'peterborough utd': 'peterborough united', 'rotherham utd': 'rotherham united', 'carlisle utd': 'carlisle united',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
