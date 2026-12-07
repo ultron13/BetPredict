@@ -5,7 +5,6 @@ import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
-import { findSelection, selectionKey } from '../../shared/slip.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
@@ -75,13 +74,9 @@ function MarketMix({ markets }) {
   )
 }
 
-/** The accumulator's legs as slip selections (with their slate prices). */
-export function accaToSlipLegs(acca, slate) {
-  return acca.legs.flatMap((l) => {
-    const o = findSelection(slate, selectionKey({ ...l, date: slate.slateDate }))
-    return o ? [o] : []
-  })
-}
+export { accaToSlipLegs } from '../lib/accaLegs.js'
+import { accaToSlipLegs } from '../lib/accaLegs.js'
+
 
 export function AccumulatorCard({ acca, slate, go }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])

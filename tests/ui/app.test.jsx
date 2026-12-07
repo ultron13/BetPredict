@@ -449,6 +449,7 @@ describe('responsible gambling (B3)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Predictions' })
     await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Responsible gambling and free support' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Responsible gambling' })).toBeInTheDocument()
+    await screen.findByRole('link', { name: 'Gambling Therapy' }) // the page loads on demand (I-09)
     expect(window.location.pathname).toBe('/responsible-gambling')
     expect(screen.getByRole('link', { name: 'Gambling Therapy' })).toHaveAttribute('href', 'https://www.gamblingtherapy.org')
     expect(screen.getByText(/0800 006 008/)).toBeInTheDocument()

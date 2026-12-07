@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, Power, ChevronDown, ChevronRight } from 'lucide-react'
 import { Panel, EmptyState, LoadingSkeleton, Figure, ICON } from '../components/ui.jsx'
-import { ProviderStatus } from './Sources.jsx'
+import { ProviderStatus } from '../components/ProviderStatus.jsx'
 import { admin } from '../lib/admin.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { fmtDateTime, fmtInt } from '../lib/format.js'

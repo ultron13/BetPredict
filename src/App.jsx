@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import {
   LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
@@ -13,23 +13,28 @@ import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
 import Predictions from './pages/Predictions.jsx'
-import Sports from './pages/Sports.jsx'
-import Insights from './pages/Insights.jsx'
-import Results from './pages/Results.jsx'
-import Analytics from './pages/Analytics.jsx'
-import Sources from './pages/Sources.jsx'
-import Health from './pages/Health.jsx'
-import Accumulators from './pages/Accumulators.jsx'
-import Builder from './pages/Builder.jsx'
-import Tracker from './pages/Tracker.jsx'
-import ResponsibleGambling from './pages/ResponsibleGambling.jsx'
-import Admin from './pages/Admin.jsx'
+// I-09: the first pages most visits open are in the main chunk; the other pages and the
+// assistant load when first needed (the main chunk was 421.89 kB with all of them). The
+// command palette (3 kB) stays: typing right after Ctrl+K must never be lost while it loads.
+const Sports = lazy(() => import('./pages/Sports.jsx'))
+const Insights = lazy(() => import('./pages/Insights.jsx'))
+const Results = lazy(() => import('./pages/Results.jsx'))
+const Analytics = lazy(() => import('./pages/Analytics.jsx'))
+const Sources = lazy(() => import('./pages/Sources.jsx'))
+const Health = lazy(() => import('./pages/Health.jsx'))
+const Accumulators = lazy(() => import('./pages/Accumulators.jsx'))
+const Builder = lazy(() => import('./pages/Builder.jsx'))
+const Tracker = lazy(() => import('./pages/Tracker.jsx'))
+const ResponsibleGambling = lazy(() => import('./pages/ResponsibleGambling.jsx'))
+const Admin = lazy(() => import('./pages/Admin.jsx'))
+const loadAssistant = () => import('./components/AssistantPanel.jsx')
+const AssistantPanel = lazy(loadAssistant)
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
 import { useTheme } from './hooks/useTheme.js'
 import { assistantStatus } from './lib/assistant.js'
-import AssistantPanel, { AssistantFocusContext } from './components/AssistantPanel.jsx'
+import { AssistantFocusContext } from './lib/assistantFocus.js'
 import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.jsx'
 import { SettledBanner } from './components/SettledBanner.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
@@ -107,6 +112,17 @@ export default function App() {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   usePaletteShortcut(setPaletteOpen)
+  // Mounted from the first open on and kept, so a conversation survives closing the panel.
+  const [assistantUsed, setAssistantUsed] = useState(false)
+  if (assistantOpen && !assistantUsed) setAssistantUsed(true)
+  // Fetch the assistant's code once the browser is idle, so opening it does not wait.
+  useEffect(() => {
+    if (!features.assistant) return undefined
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 2000))
+    const cancel = window.cancelIdleCallback ?? clearTimeout
+    const id = idle(() => { loadAssistant().catch(() => {}) })
+    return () => cancel(id)
+  }, [features.assistant])
   const [focus, setFocus] = useState(null)
   const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const authApi = useAuthState()
@@ -252,7 +268,9 @@ export default function App() {
           {slate && <SettledBanner slate={slate} go={go} />}
           <main id="main" className="content" tabIndex={-1}>
             {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={localISODate()} onRefresh={data.refresh} />}
-            <ErrorBoundary key={path} onHome={() => go('/')}>{body}</ErrorBoundary>
+            <ErrorBoundary key={path} onHome={() => go('/')}>
+              <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
+            </ErrorBoundary>
           </main>
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
           <footer className="footer">
@@ -263,7 +281,8 @@ export default function App() {
             </p>
           </footer>
         </div>
-        {features.assistant && (
+        {features.assistant && assistantUsed && (
+          <Suspense fallback={null}>
           <AssistantPanel
             open={assistantOpen}
             onClose={() => setAssistantOpen(false)}
@@ -275,6 +294,7 @@ export default function App() {
             matches={matches}
             onOpenMatch={(m) => go('/predictions', { sport: m.sportKey, match: m.id })}
           />
+          </Suspense>
         )}
       </div>
     </AssistantFocusContext.Provider>

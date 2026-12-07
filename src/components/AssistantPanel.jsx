@@ -1,7 +1,7 @@
 // The AI assistant: a companion panel beside the board (a resizable bottom sheet
 // on small screens). It answers about the slate on screen, and about the match
 // the user last expanded.
-import { createContext, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2, History, Copy, Save, ArrowRight } from 'lucide-react'
 import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
@@ -14,8 +14,7 @@ import { RgLink } from './rg.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import ConversationHistory from './ConversationHistory.jsx'
 
-/** Setter MatchRow calls when a match is expanded, so the assistant knows the focus. */
-export const AssistantFocusContext = createContext(null)
+export { AssistantFocusContext } from '../lib/assistantFocus.js'
 
 function Inline({ line }) {
   return toInline(line).map((tok, i) => {

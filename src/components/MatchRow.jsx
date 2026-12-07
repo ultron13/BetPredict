@@ -5,7 +5,7 @@ import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
 } from './predictions.jsx'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
-import { AssistantFocusContext } from './AssistantPanel.jsx'
+import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
 
 /**

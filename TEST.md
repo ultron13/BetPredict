@@ -411,6 +411,8 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-08-2 | A conversation title with markup is text in the history list |
 | [x] IMP-08-3 | Saved-accumulator names with markup are text in the builder's saved list, its name field and "editing" line, both compare tables, and the bet tracker |
 | [x] IMP-08-4 | Server: the name and a renamed conversation title come back exactly as sent, as `application/json` with `nosniff` and a CSP whose `script-src` has no `'unsafe-inline'` (`tests/server/sec06.test.mjs`) |
+| [x] IMP-09-1 ★ | `npm run build`: the main JS chunk is smaller than the 417.85 kB baseline (306.60 kB); 11 pages and the assistant are separate chunks; no "dynamically imported … but also statically imported" warning |
+| [x] IMP-09-2 | No page behaves differently: `npm run e2e` 13/13 and the UI suite green; keys typed right after opening the command palette are not lost (it stays in the main chunk; `app.test.jsx` command palette) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

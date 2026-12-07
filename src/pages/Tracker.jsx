@@ -6,7 +6,7 @@ import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upl
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
-import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, slipSummary, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
+import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -135,23 +135,8 @@ function Filter({ label, value, onChange, counts, extra = [] }) {
 
 const signed = (n, c) => (Number.isFinite(n) ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}` : '—')
 
-/** The user's placed bets, graded. */
-export function useTrackedBets(slate) {
-  const { saved, recordResults } = useSlipContext()
-  const placed = useMemo(() => saved.filter((s) => s.placedAt), [saved])
-  const slates = useSlates(placed.flatMap((s) => s.legs.map((l) => l.date)), slate)
-  const graded = useMemo(() => placed.map((s) => ({ s, ...gradeWithStored(s, slates) })), [placed, slates])
-  // Store each leg's final result once known: the server keeps 31 days of slates, so
-  // without this an older bet would drop back to pending and out of the totals.
-  useEffect(() => {
-    const updates = new Map(graded.filter((g) => g.results).map((g) => [g.s.id, g.results]))
-    if (updates.size) recordResults?.(updates)
-  }, [graded, recordResults])
-  return useMemo(() => graded.map(({ s, grades }) => {
-    const settled = settleTracked(s, grades)
-    return { ...s, ...settled, grades, summary: slipSummary(s), stake: s.stake }
-  }).sort((a, b) => b.placedAt.localeCompare(a.placedAt)), [graded])
-}
+export { useTrackedBets } from '../hooks/useTrackedBets.js'
+import { useTrackedBets } from '../hooks/useTrackedBets.js'
 
 function MyBets({ slate, go }) {
   const allBets = useTrackedBets(slate)

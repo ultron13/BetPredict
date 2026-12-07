@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { Trophy, X } from 'lucide-react'
 import { ICON, IconButton } from './ui.jsx'
-import { useTrackedBets } from '../pages/Tracker.jsx'
-import { money } from '../pages/Builder.jsx'
+import { useTrackedBets } from '../hooks/useTrackedBets.js'
+import { fmtMoney as money } from '../../shared/slip.mjs'
 
 export const SEEN_KEY = 'betpredict.seen.v1'
 const SETTLED = new Set(['won', 'lost', 'void'])

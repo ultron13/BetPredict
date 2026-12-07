@@ -1,12 +1,12 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-08: SEC-06) · commit see `git log -1` · tests 1073/1073 · coverage 98.4 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-09: speed) · commit see `git log -1` · tests 1073/1073 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-09 speed** (main chunk below 417.85 kB).
+Next: **I-10 definition-of-done sweep**.
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
@@ -22,7 +22,7 @@ Next: **I-09 speed** (main chunk below 417.85 kB).
 | Duplicate fixture listings across slates | 177 counted twice | 0 (counted once; `duplicates: 177`) |
 | Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | **1 of 25** (I-02) |
 | Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 38 fixtures: 19 listed by a result source (waiting), 17 with no result source, 2 not checked yet (kick-off after the window) (I-03) |
-| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | 421.39 kB (I-09) |
+| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | **306.60 kB (gzip 100.87 kB)** (I-09; 421.89 kB before it) |
 
 ### Items
 - [x] **I-01 ★ Each fixture counts once** (IMP-01-1..8 ✅). `shared/identity.mjs`:
@@ -153,7 +153,21 @@ Next: **I-09 speed** (main chunk below 417.85 kB).
   the chat (question and reply, incl. bold, lists, citations), conversation titles, the
   builder's saved list, name field and compare tables, and the bet tracker; and on the server
   (stored and returned unchanged, as JSON with `nosniff` and a CSP without inline script).
-- [ ] I-09 Speed
+- [x] **I-09 Speed** (IMP-09-1..2 ✅). Main chunk 421.89 kB (gzip 133.00) at the start of the
+  iteration, 417.85 kB at the loop's baseline → **306.60 kB (gzip 100.87 kB)**, −27 %. Overview
+  and Predictions (the pages most visits open) and the command palette stay in it; the other
+  11 pages and the assistant panel load on demand (`React.lazy` + `Suspense`, the loading
+  skeleton meanwhile): Builder 25.7 kB, Tracker 24.7, Assistant 16.7, Admin 14.4,
+  Accumulators 12.4, Analytics 8.1, Sources 5.2, RG 4.2, Results 2.8, Insights 2.2, Sports
+  2.1, Health 2.1. The charts are hand-written, so no chart library was in the chunk. To let
+  them split, shared pieces moved out of the pages into their own modules (re-exported where
+  they were): `useTrackedBets`, `accaToSlipLegs`, `ProviderStatus` / `providerRows`,
+  `AssistantFocusContext`, `usePaletteShortcut`. Behaviour kept: the assistant mounts on first
+  open and stays mounted (a conversation survives closing it), and its code is fetched when
+  the browser is idle so opening it does not wait; the palette was tried lazy and put back,
+  because keys typed right after Ctrl+K were lost while it loaded (`app.test.jsx` caught it).
+  Tests: the UI setup waits up to 5 s in `findBy*` / `waitFor` (a lazy page's first import is
+  compiled on the spot under vitest). `npm run e2e` 13/13; verify green.
 - [ ] I-10 Definition-of-done sweep
 
 ## Excluded matches: USC v Penn State removed (2026-12-07)
@@ -728,6 +742,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-09: verify ✅ lint, 1073/1073, cov 98.41 %, build ok (main 306.60 kB); e2e 13/13; IDs ticked: IMP-09-1..2
 - 2026-12-07 loop 5 I-08: verify ✅ lint, 1073/1073, cov 98.4 %, build ok; IDs ticked: SEC-06, IMP-08-1..4; UI unchanged (no e2e needed)
 - 2026-12-07 loop 5 I-07: verify ✅ lint, 1065/1065, cov 98.4 %, build ok; e2e **13/13**; IDs ticked: E2E-08..12, IMP-07-1
 - 2026-12-07 loop 5 I-06: verify ✅ lint, 1065/1065, cov 98.4 % stmts, build ok; IDs ticked: ALG-FIT-01..03, ALG-BT-01..02, IMP-06-1..3; UI unchanged (no e2e needed)
