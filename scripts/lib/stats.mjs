@@ -19,6 +19,7 @@ import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.
 import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/predictions.mjs'
 import { sourceDependence } from '../../shared/aggregate.mjs'
 import { reliabilityBins, ece, murphy, oneVsRest, calibrationMethodFor } from '../../shared/calibration.mjs'
+import { fixtureIdentities, dedupeSlates, occurrenceKey } from '../../shared/identity.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
 export function withAcc(o) {
@@ -59,13 +60,27 @@ export function summariseSlate(slate) {
   }
 }
 
+/**
+ * Per-date summaries with each fixture counted once (I-01): a match also listed on another
+ * slate is counted on its preferred slate only, and `duplicates` says how many were left out.
+ */
+export function summariseSlates(slates) {
+  const ids = fixtureIdentities(slates)
+  const kept = dedupeSlates(slates, ids)
+  return kept.map((s, i) => {
+    const all = slates[i].sports.reduce((n, sp) => n + sp.matches.length, 0)
+    const row = summariseSlate(s)
+    return { ...row, duplicates: all - row.total }
+  })
+}
+
 const gradable = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
 
 /**
  * Accumulator record per size, graded from each slate's ledger. An accumulator is
  * won only when every non-void leg won; legs are also counted individually.
  */
-export function accumulatorStats(slates) {
+export function accumulatorStats(slates, ids = fixtureIdentities(slates)) {
   const out = {}
   const seen = new Set()
   for (const slate of slates) {
@@ -73,7 +88,7 @@ export function accumulatorStats(slates) {
     seen.add(slate.slateDate)
     for (const a of slate.accumulators || []) {
       if (a.status !== 'built') continue
-      const row = (out[a.size] ??= { built: 0, tickets: 0, days: 0, ...blank(), pending: 0, legs: blank(), _dates: new Set() })
+      const row = (out[a.size] ??= { built: 0, tickets: 0, days: 0, ...blank(), pending: 0, legs: blank(), _dates: new Set(), _legs: new Set() })
       const g = gradeAccumulator(a, slate)
       row.built++
       row.tickets++
@@ -81,12 +96,20 @@ export function accumulatorStats(slates) {
       row.days = row._dates.size
       if (g.status === 'pending') row.pending++
       else row[g.status]++
-      row.legs.won += g.won
-      row.legs.lost += g.lost
-      row.legs.void += g.void
+      // A leg is counted once per size: the same pick on the same fixture, in several
+      // tickets or on several slates (I-01), is one leg.
+      a.legs.forEach((l, i) => {
+        const r = g.legResults[i]
+        if (!GRADES.has(r)) return
+        const fixture = ids.idOf.get(occurrenceKey(slate.slateDate, l.sport, l.matchId)) ?? occurrenceKey(slate.slateDate, l.sport, l.matchId)
+        const lk = `${fixture}|${l.market}|${l.pick}`.toLowerCase()
+        if (row._legs.has(lk)) return
+        row._legs.add(lk)
+        row.legs[r]++
+      })
     }
   }
-  return Object.fromEntries(Object.entries(out).map(([k, { _dates, ...v }]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
+  return Object.fromEntries(Object.entries(out).map(([k, { _dates, _legs, ...v }]) => [k, { ...withAcc(v), legs: withAcc(v.legs) }]))
 }
 
 /**
@@ -227,7 +250,10 @@ export function withinDays(slates, days) {
 }
 
 export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS } = {}) {
-  const slates = withinDays(allSlates, days)
+  const windowed = withinDays(allSlates, days)
+  // Each fixture once (I-01): a match listed on several slates is counted on one of them.
+  const ids = fixtureIdentities(windowed)
+  const slates = dedupeSlates(windowed, ids)
   const overall = blank()
   const bySource = {}
   const bySport = {}
@@ -317,7 +343,10 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
       bySourceSport: Object.fromEntries(Object.entries(pred.bySourceSport).map(([k, v]) => [k, finalise(v)])),
     },
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
-    accumulators: accumulatorStats(slates),
+    // Fixtures listed on more than one slate and counted once.
+    duplicates: ids.duplicates.size,
+    // Tickets are graded on their own slate, so they use every slate; legs count once.
+    accumulators: accumulatorStats(windowed, ids),
     scores: forecastScores(scored),
     // How alike the expert sources pick (A10): ρ for "≈ n independent", or null until measured.
     dependence: sourceDependence(expertPicks),

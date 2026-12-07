@@ -746,8 +746,8 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 |---|---|
 | `GET /api/health` | Liveness + Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
 | `GET /api/slate?date=YYYY-MM-DD` | Slate for a date (defaults to the most recent). 400 on a malformed date |
-| `GET /api/dates` | Retained dates with won / lost / void / pending counts |
-| `GET /api/stats?days=` | Accuracy over the last `days` (7, 14 or 31; default 31; 400 otherwise): `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips) |
+| `GET /api/dates` | Retained dates with won / lost / void / pending counts; a fixture listed on several slates is counted on one date only (`duplicates` = how many were left out of that date) |
+| `GET /api/stats?days=` | Accuracy over the last `days` (7, 14 or 31; default 31; 400 otherwise): `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips); each fixture counts once even when it sat on several slates (`duplicates`), and accumulator legs count once per size |
 | `GET /api/sports?date=` | Sport list + counts for a date |
 | `GET /api/accumulators/history?status=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise) |
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |

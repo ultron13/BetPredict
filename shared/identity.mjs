@@ -125,3 +125,95 @@ export function dedupeTips(tips = []) {
     return true
   })
 }
+
+// ---------------------------------------------------------------------------
+// One fixture across slates (I-01). Preview sites publish days ahead, so the same match
+// sits on several daily slates and would be graded and counted once per slate. A fixture
+// is one sport, the same home and away team keys (in that order) and the same kick-off
+// date. When a kick-off date is not stated (SportsMole's "TBD"), entries on slates at most
+// PREVIEW_DAYS apart are taken as the same fixture. Each fixture is counted on one slate:
+// the one dated on its kick-off date, else a settled one, else the latest. Stored slates
+// are never changed: statistics dedupe on read.
+
+export const PREVIEW_DAYS = 3
+const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000)
+
+/** The kick-off date (YYYY-MM-DD, UTC) when a full UTC time is stated; otherwise null. */
+export function kickoffDate(m) {
+  const k = m?.kickoffUtc
+  return typeof k === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(k) ? k.slice(0, 10) : null
+}
+
+/** The key of one match on one slate. */
+export const occurrenceKey = (slateDate, sportKey, id) => `${slateDate}|${sportKey}|${id}`
+
+function fits(cluster, e) {
+  if (cluster.dates.has(e.slateDate)) return false // one slate never lists a fixture twice on purpose
+  if (cluster.kick && e.kick) return cluster.kick === e.kick
+  return [...cluster.dates].some((d) => Math.abs(dayNo(d) - dayNo(e.slateDate)) <= PREVIEW_DAYS)
+}
+
+const rank = (e) => [e.kick === e.slateDate ? 1 : 0, e.settled ? 1 : 0, e.slateDate]
+function better(a, b) {
+  const [x, y] = [rank(a), rank(b)]
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b
+  return a
+}
+
+/**
+ * Fixture identities over a set of slates: `idOf` maps each occurrence key to its fixture
+ * id; `duplicates` holds the occurrences to leave out when counting (all but the preferred
+ * one of each fixture).
+ */
+export function fixtureIdentities(slates) {
+  const groups = new Map()
+  const seen = new Set()
+  for (const s of slates) {
+    for (const sp of s?.sports ?? []) {
+      for (const m of sp.matches ?? []) {
+        const key = occurrenceKey(s.slateDate, sp.key, m.id)
+        if (seen.has(key)) continue // the same entry repeated: computeStats counts it once already
+        seen.add(key)
+        const g = `${sp.key}|${teamKey(m.home)}|${teamKey(m.away)}`
+        const list = groups.get(g) ?? groups.set(g, []).get(g)
+        list.push({ key, slateDate: s.slateDate, kick: kickoffDate(m), settled: Boolean(m.result) })
+      }
+    }
+  }
+  const idOf = new Map()
+  const duplicates = new Set()
+  for (const [g, list] of groups) {
+    const clusters = []
+    // Dated entries first, so an undated one joins the fixture whose date it fits.
+    for (const e of [...list].sort((a, b) => (b.kick ? 1 : 0) - (a.kick ? 1 : 0) || a.slateDate.localeCompare(b.slateDate))) {
+      const c = clusters.find((cl) => fits(cl, e))
+      if (c) {
+        c.items.push(e)
+        c.dates.add(e.slateDate)
+        c.kick ??= e.kick
+      } else clusters.push({ items: [e], dates: new Set([e.slateDate]), kick: e.kick })
+    }
+    for (const c of clusters) {
+      const keep = c.items.reduce(better)
+      const id = `${g}|${c.kick ?? keep.slateDate}`
+      for (const e of c.items) {
+        idOf.set(e.key, id)
+        if (e !== keep) duplicates.add(e.key)
+      }
+    }
+  }
+  return { idOf, duplicates }
+}
+
+/**
+ * Slates with each fixture kept on its preferred slate only. New objects are made only for
+ * slates that lose a match; the input is never modified.
+ */
+export function dedupeSlates(slates, ids = fixtureIdentities(slates)) {
+  if (!ids.duplicates.size) return slates
+  return slates.map((s) => {
+    const drop = (sp, m) => ids.duplicates.has(occurrenceKey(s.slateDate, sp.key, m.id))
+    if (!s.sports.some((sp) => sp.matches.some((m) => drop(sp, m)))) return s
+    return { ...s, sports: s.sports.map((sp) => ({ ...sp, matches: sp.matches.filter((m) => !drop(sp, m)) })) }
+  })
+}

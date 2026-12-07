@@ -28,7 +28,7 @@ import rateLimit from 'express-rate-limit'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
-import { computeStats, summariseSlate, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
+import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
@@ -140,7 +140,7 @@ export function createApp({
 
   app.get('/api/dates', route(async (_req, res) => {
     const { slates } = await loadRetained()
-    const index = slates.map(summariseSlate).sort((a, b) => b.date.localeCompare(a.date))
+    const index = summariseSlates(slates).sort((a, b) => b.date.localeCompare(a.date))
     res.set('Cache-Control', 'public, max-age=30').json(index)
   }))
 

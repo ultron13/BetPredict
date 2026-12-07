@@ -351,6 +351,19 @@ reproduce every number below.
 | [x] FRESH-05 ★ | The API serves the newest slate after a refresh without a restart; a refresh runs fetch then settle and clears the cache (`tests/server/app.test.mjs`, `tests/server/admin.test.mjs`) |
 | [x] FRESH-06 ★ | UI: settled matches show won/lost with scores on Results; a stale latest slate shows the "not today" notice (not on a picked past date); untipped matches are not counted as pending (`tests/ui/app.test.jsx`, `tests/ui/stale-notice.test.jsx`) |
 
+### 3.14 Improvements loop (`PROMPT_IMPROVE.md`)
+
+| ID | Case |
+|---|---|
+| [x] IMP-01-1 ★ | The same fixture on two slates (team-key variants, no kick-off date) gets one identity; different fixtures keep their own (`tests/scripts/fixture-once.test.mjs`) |
+| [x] IMP-01-2 ★ | `computeStats` counts it once: overall, by source, by sport, daily, prediction level; `duplicates` reported |
+| [x] IMP-01-3 | Per-date summaries (`/api/dates`, Results) count it on one date; one slate on its own is unchanged |
+| [x] IMP-01-4 | `accumulatorStats`: both tickets count and grade; the shared leg counts once |
+| [x] IMP-01-5 | The slate dated on the kick-off date is preferred |
+| [x] IMP-01-6 | Kept apart: different kick-off dates, reversed teams, another sport, slates more than 3 days apart |
+| [x] IMP-01-7 | Stored history is not rewritten (dedupe on read; inputs unchanged) |
+| [x] IMP-01-8 | A repeated entry on one slate does not create a second duplicate |
+
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 
 Drive `POST /api/assistant` (supertest) as a logged-in user, with the fixture slate from

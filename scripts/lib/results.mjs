@@ -18,7 +18,7 @@ import { listActiveSports, getScores, apiKey } from './odds-api.mjs'
 import { getJson } from './http.mjs'
 import { createStatsClient, memoryCache } from './match-stats.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
-import { computeStats, summariseSlate } from './stats.mjs'
+import { computeStats, summariseSlates } from './stats.mjs'
 
 export function createResultsMap() {
   const map = new Map()
@@ -130,10 +130,10 @@ export async function materialise(slates, dates, dataDir) {
   const history = join(dataDir, 'history')
   await mkdir(history, { recursive: true })
   const today = dates[0]
-  const index = []
+  // Each fixture counted on one date only (I-01).
+  const index = summariseSlates(slates)
   for (const slate of slates) {
     await writeFile(join(history, `${slate.slateDate}.json`), JSON.stringify(slate))
-    index.push(summariseSlate(slate))
     if (slate.slateDate === today) await writeFile(join(dataDir, 'predictions.json'), JSON.stringify(slate, null, 2))
   }
   index.sort((a, b) => b.date.localeCompare(a.date))

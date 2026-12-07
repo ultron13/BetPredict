@@ -1,9 +1,46 @@
 # Build status
-_Last iteration: 2026-12-07 (excluded matches: USC v Penn State removed) · commit see `git log -1` · tests 1007/1007 · coverage 98.44 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-01: each fixture counts once) · commit see `git log -1` · tests 1016/1016 · coverage 98.44 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Loop 5: improvements (PROMPT_IMPROVE.md)
+Next: **I-02 real kick-off times**.
+
+### Baseline (2026-12-07, before I-01; commit 4fcab6b)
+| Measure | Baseline | Now |
+|---|---|---|
+| Tests (vitest) | 1007 / 1007 | 1016 / 1016 |
+| Coverage (statements) | 98.44 % | 98.44 % |
+| `npm run e2e` | 8 / 8 passed | (run when UI changes) |
+| Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
+| Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
+| Prediction-level graded tips (`predictions.overall.n`) | 228 | **144** (I-01) |
+| Duplicate fixture listings across slates | 177 counted twice | 0 (counted once; `duplicates: 177`) |
+| Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | 24 of 25 (I-02) |
+| Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 39 fixtures (25 + 11 + 3) after dedupe (I-03) |
+| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | 417.85 kB (I-09) |
+
+### Items
+- [x] **I-01 ★ Each fixture counts once** (IMP-01-1..8 ✅). `shared/identity.mjs`:
+  `fixtureIdentities` (sport + home/away team keys + kick-off date; with no stated date, slates
+  ≤ 3 days apart), preferred slate = kick-off date, else settled, else latest; `dedupeSlates`
+  on read (stored history untouched). Used by `computeStats` (overall, bySource, bySport,
+  byMarket, daily, predictions, scores, pending: so Results and source track records too),
+  `summariseSlates` (`/api/dates`, `dates.json`, adds `duplicates`), `accumulatorStats` (tickets
+  still graded on their own slate; a leg counts once per size). Real data: n 57 → 36,
+  matches 787 → 610, tips 228 → 144. Two old tests reused "Arsenal v Chelsea" on adjacent days
+  under different ids: given distinct teams.
+- [ ] I-02 ★ Real kick-off times
+- [ ] I-03 Settlement coverage is visible
+- [ ] I-04 A bigger pool of real picks
+- [ ] I-05 Statistics now that the key is set
+- [ ] I-06 Open algorithm tests that need no download
+- [ ] I-07 ★ End-to-end journeys
+- [ ] I-08 SEC-06
+- [ ] I-09 Speed
+- [ ] I-10 Definition-of-done sweep
 
 ## Excluded matches: USC v Penn State removed (2026-12-07)
 - User report: USC v Penn State (basketball) has already been played, yet it was on every slate
@@ -577,6 +614,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-01: verify ✅ lint, 1016/1016, cov 98.44 % stmts, build ok; e2e baseline 8/8; IDs ticked: IMP-01-1..8
 - 2026-12-07 excluded matches: verify ✅ lint, 1007/1007, cov 98.44 % stmts, build ok; IDs ticked: EXCL-01..05; live rebuild ✅ (match gone from Redis, snapshot, /api/slate)
 - 2026-12-07 loop 3 follow-up: verify ✅ lint, 998/998, cov 98.43 % stmts, build ok; IDs ticked: ACCA-T-11..15
 - 2026-12-05 loop 3 it. 2: verify ✅ 949/949, cov 98.41 % stmts, build ok; IDs ticked: ACCA-T-08..10; manual rebuild ✅

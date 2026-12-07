@@ -89,7 +89,7 @@ describe('stats', () => {
       { key: 'football', matches: [dup, dup, settled('b', 'lost', { tipResults: ['lost', 'void'] }), match({ id: 'p' })] },
       { key: 'tennis', matches: [match({ id: 't', result: { status: 'won', score: '2-0' } })] },
     ])
-    const s2 = slate('2026-11-30', [{ key: 'football', matches: [settled('x', 'void'), match({ id: 'y', result: { status: 'odd' } })] }])
+    const s2 = slate('2026-11-30', [{ key: 'football', matches: [{ ...settled('x', 'void'), home: 'Leeds', away: 'Everton' }, match({ id: 'y', home: 'Fulham', away: 'Brentford', result: { status: 'odd' } })] }])
     const st = computeStats([s1, s2], new Date(NOW))
 
     expect(st.totalMatches).toBe(6) // duplicate "a" counted once

@@ -17,8 +17,9 @@ function fakeStore(slates = {}, over = {}) {
 }
 const won = match({ id: 'w', result: { status: 'won', score: '1-0', tip: { source: 'model', market: 'Match Result' } } })
 const data = {
-  '2026-12-02': slate('2026-12-02', [{ key: 'football', name: 'Football', icon: '⚽', count: 2, matches: [won, match({ id: 'p' })] }]),
-  '2026-12-01': slate('2026-12-01'),
+  '2026-12-02': slate('2026-12-02', [{ key: 'football', name: 'Football', icon: '⚽', count: 2, matches: [won, match({ id: 'p', home: 'Leeds', away: 'Everton' })] }]),
+  // distinct teams on each day: the same teams on adjacent slates are one fixture (I-01)
+  '2026-12-01': slate('2026-12-01', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({ id: 'f', home: 'Fulham', away: 'Brentford' })] }]),
 }
 const silent = () => {}
 
@@ -89,7 +90,7 @@ describe('API', () => {
   it('GET /api/dates returns the index newest first, with void/pending', async () => {
     const res = await request(createApp({ store: fakeStore(data) })).get('/api/dates')
     expect(res.body.map((d) => d.date)).toEqual(['2026-12-02', '2026-12-01'])
-    expect(res.body[0]).toEqual({ date: '2026-12-02', total: 2, settled: 1, won: 1, lost: 0, void: 0, pending: 1, untipped: 0 })
+    expect(res.body[0]).toEqual({ date: '2026-12-02', total: 2, settled: 1, won: 1, lost: 0, void: 0, pending: 1, untipped: 0, duplicates: 0 })
   })
 
   it('GET /api/sports lists sports for a date', async () => {
