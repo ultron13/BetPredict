@@ -96,7 +96,7 @@ describe('STAT-01 the adapter parses form, H2H and standings and caches them wit
     const fetchImpl = fakeApi(ROUTES)
     const s = testSlate()
     const report = await addMatchStats(s, { client: createStatsClient({ apiKey: 'key', fetchImpl }), dateISO: D, now: () => new Date('2026-12-05T06:00:00Z') })
-    expect(report).toEqual({ status: 'ok', count: 2, covered: 2, requests: 5, at: '2026-12-05T06:00:00.000Z' })
+    expect(report).toEqual({ status: 'ok', count: 2, covered: 2, kickoffs: 2, requests: 5, at: '2026-12-05T06:00:00.000Z' })
     const [ars, liv, lee] = s.sports[0].matches
     expect(ars.stats).toMatchObject({
       provider: 'football-data.org', retrievedAt: '2026-12-05T06:00:00.000Z', competition: { code: 'PL', name: 'Premier League' },

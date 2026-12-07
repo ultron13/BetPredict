@@ -3,7 +3,7 @@ import {
   fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtOdds, fmtInt, localISODate,
 } from '../../src/lib/format.js'
 import {
-  matchStatus, enrichSlate, filterMatches, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
+  matchStatus, kickoffDay, enrichSlate, filterMatches, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
 } from '../../src/lib/matches.js'
 import { rollingAccuracy, toRows, recentlySettled, ciPct, ciText } from '../../src/lib/analytics.js'
 import { fetchJson, loadWithFallback, loadHealth, slateUrls, HttpError } from '../../src/lib/api.js'
@@ -76,6 +76,22 @@ describe('matchStatus', () => {
     expect(matchStatus({ kickoff: '16:00' }, '2026-12-03', now, '2026-12-04')).toBe('awaiting')
     expect(matchStatus({ kickoff: '16:00' }, '2026-12-05', now, '2026-12-04')).toBe('upcoming')
     expect(matchStatus({ kickoff: '16:00' }, '2026-12-04', now)).toBe('awaiting')
+  })
+  it('IMP-02-6 a stated UTC kick-off decides: a match tomorrow on today\'s slate is upcoming, not awaiting', () => {
+    const at = new Date('2026-12-07T21:00:00Z')
+    const tomorrow = { kickoff: '19:45', kickoffUtc: '2026-12-08T19:45:00.000Z' }
+    expect(matchStatus(tomorrow, '2026-12-07', at, '2026-12-07')).toBe('upcoming')
+    expect(matchStatus(tomorrow, '2026-12-07', at)).toBe('upcoming')
+    expect(matchStatus({ kickoff: '20:00', kickoffUtc: '2026-12-07T20:00:00.000Z' }, '2026-12-07', at, '2026-12-07')).toBe('awaiting')
+    expect(matchStatus({ ...tomorrow, result: { status: 'won' } }, '2026-12-07', at, '2026-12-07')).toBe('won')
+  })
+})
+
+describe('kickoffDay', () => {
+  it('IMP-02-7 names the day only when the stated kick-off is on another date than the slate', () => {
+    expect(kickoffDay({ kickoffUtc: '2026-12-08T19:45:00.000Z' }, '2026-12-07')).toBe('8 Dec')
+    expect(kickoffDay({ kickoffUtc: '2026-12-07T19:45:00.000Z' }, '2026-12-07')).toBeNull()
+    expect(kickoffDay({ kickoff: 'TBD' }, '2026-12-07')).toBeNull()
   })
 })
 

@@ -363,6 +363,14 @@ reproduce every number below.
 | [x] IMP-01-6 | Kept apart: different kick-off dates, reversed teams, another sport, slates more than 3 days apart |
 | [x] IMP-01-7 | Stored history is not rewritten (dedupe on read; inputs unchanged) |
 | [x] IMP-01-8 | A repeated entry on one slate does not create a second duplicate |
+| [x] IMP-02-1 ★ | The kick-off is read from a saved Sports Mole preview (UK time → UTC) (`tests/scripts/kickoff-times.test.mjs`, fixture `tests/scripts/fixtures/sportsmole-blackburn-norwich.html`) |
+| [x] IMP-02-2 | Summer time, whole hours, 12.30pm and 12am convert; a header with no time, no header or an impossible date gives null |
+| [x] IMP-02-3 | `zonedToUtc` on both sides of the clock change, and in Johannesburg |
+| [x] IMP-02-4 | The SportsMole scraper keeps the stated kick-off; an article without one stays TBD |
+| [x] IMP-02-5 | football-data.org fills a missing kick-off, never overwrites a stated one, leaves an uncovered match as it was; report `kickoffs` |
+| [x] IMP-02-6 | A stated UTC kick-off decides the status: tomorrow's match on today's slate is upcoming (`tests/ui/lib.test.js`) |
+| [x] IMP-02-7 | `kickoffDay` names the day only when the kick-off is on another date than the slate |
+| [x] IMP-02-8 | Regression: the merged extras and the slate match keep the stated kick-off (the merge dropped it) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

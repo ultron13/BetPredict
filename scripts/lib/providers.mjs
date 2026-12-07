@@ -10,6 +10,7 @@ import { getHtml, pool } from './http.mjs'
 import { normName as norm } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
 import { ratingMethod } from '../../shared/ratings/index.mjs'
+import { zonedToUtc } from '../../shared/dates.mjs'
 
 export const BASE = 'https://www.bettingexpert.com'
 export const MAX_PER_SPORT = 30
@@ -203,6 +204,26 @@ function uniqueLinks(links, cap) {
 }
 
 // ---------- SportsMole: "We say: Home X-Y Away" ----------
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }
+/** Sports Mole states kick-offs in UK time (checked against football-data.org, 2026-12-07). */
+export const SPORTSMOLE_TZ = 'Europe/London'
+
+/**
+ * The kick-off a Sports Mole preview states in its event header ("Dec 8, 2026 7.45pm",
+ * UK time), as an ISO UTC time; null when the header states no time (I-02).
+ */
+export function parseSportsMoleKickoff(html) {
+  const block = /class="eventBlock[^"]*"[\s\S]*?<div class="date">\s*([^<]+?)\s*<\/div>/.exec(html)
+  if (!block) return null
+  const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4}) (\d{1,2})(?:[.:](\d{2}))? ?(am|pm)$/i.exec(block[1])
+  const month = m && MONTHS[m[1].toLowerCase()]
+  if (!month) return null
+  let h = Number(m[4]) % 12
+  if (m[6].toLowerCase() === 'pm') h += 12
+  const pad = (n) => String(n).padStart(2, '0')
+  return zonedToUtc(`${m[3]}-${pad(month)}-${pad(m[2])}`, `${pad(h)}:${m[5] ?? '00'}`, SPORTSMOLE_TZ)
+}
+
 export async function scrapeSportsMole() {
   const map = new Map()
   try {
@@ -212,8 +233,10 @@ export async function scrapeSportsMole() {
       const html = await getHtml(`https://www.sportsmole.co.uk${l[1]}`)
       const m = html.match(/We say:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
       if (!m) return
+      const kickoffUtc = parseSportsMoleKickoff(html)
       map.set(`${norm(l[2])}|${norm(l[3])}`, {
         source: 'sm', hg: +m[1], ag: +m[2], extra: [],
+        ...(kickoffUtc ? { kickoffUtc, kickoff: kickoffUtc.slice(11, 16) } : {}),
         home: titleCase(l[2]), away: titleCase(l[3]),
         link: `https://www.sportsmole.co.uk${l[1]}`,
       })

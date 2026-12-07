@@ -34,7 +34,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
     <article ref={ref} className={`match ${open ? 'is-open' : ''} ${target ? 'is-target' : ''} match--${m.status}`} aria-label={`${m.home} vs ${m.away}`} aria-current={target ? 'true' : undefined}>
       <div className="match-main">
         <div className="match-when">
-          <span className="num match-time">{m.kickoff}</span>
+          <span className="num match-time">{m.kickoffDay && <span className="match-day">{m.kickoffDay} </span>}{m.kickoff}</span>
           <ResultBadge status={m.status} score={settled ? m.result.score : undefined} />
         </div>
 

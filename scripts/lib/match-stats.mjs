@@ -160,6 +160,16 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
     return { status: 'error', count: 0, covered: 0, requests: client.requests(), error: e.message, at }
   }
   const pairs = football.map((m) => ({ m, fd: findFdMatch(m, day) })).filter((p) => p.fd)
+  // Kick-off times (I-02): the provider states each match's UTC start. Fill it where no
+  // source stated one; a time a source already gave is never overwritten.
+  let kickoffs = 0
+  for (const { m, fd } of pairs) {
+    const start = Date.parse(fd.utcDate)
+    if (m.kickoffUtc || !Number.isFinite(start)) continue
+    m.kickoffUtc = new Date(start).toISOString()
+    if (!m.kickoff || m.kickoff === 'TBD') m.kickoff = m.kickoffUtc.slice(11, 16)
+    kickoffs++
+  }
   pairs.sort((a, b) => Number(Boolean(b.m.hasExpert)) - Number(Boolean(a.m.hasExpert)))
   const comps = new Map() // code → { standings, finished } (or the error)
   const errors = []
@@ -194,5 +204,5 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
     count++
   }
   const status = errors.length ? (count ? 'partial' : 'error') : count || !pairs.length ? 'ok' : 'empty'
-  return { status, count, covered: pairs.length, requests: client.requests(), ...(errors.length ? { error: [...new Set(errors)].join('; ') } : {}), at }
+  return { status, count, covered: pairs.length, kickoffs, requests: client.requests(), ...(errors.length ? { error: [...new Set(errors)].join('; ') } : {}), at }
 }

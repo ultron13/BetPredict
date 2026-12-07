@@ -77,7 +77,10 @@ export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated =
   for (const m of maps) {
     for (const [key, e] of m) {
       if (!out.has(key)) out.set(key, { home: e.home, away: e.away, link: e.link, tips: [] })
-      out.get(key).tips.push(...tipsFromProvider(e, e.home, e.away))
+      const x = out.get(key)
+      x.tips.push(...tipsFromProvider(e, e.home, e.away))
+      // The first source that states a kick-off supplies it (I-02).
+      if (e.kickoffUtc && !x.kickoffUtc) Object.assign(x, { kickoffUtc: e.kickoffUtc, kickoff: e.kickoff ?? e.kickoffUtc.slice(11, 16) })
     }
   }
   if (curated && dateISO === CURATED_DATE) {
@@ -100,6 +103,7 @@ export function addOddsEntry(target, entry) {
     if (entry.totals) ex.totals = entry.totals
     if (entry.goals) ex.goals = entry.goals
     if (!ex.kickoff || ex.kickoff === 'TBD') ex.kickoff = entry.kickoff
+    if (!ex.kickoffUtc && entry.kickoffUtc) ex.kickoffUtc = entry.kickoffUtc
   } else {
     target.set(key, entry)
   }

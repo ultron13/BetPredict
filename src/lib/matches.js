@@ -2,6 +2,7 @@
 // needs precomputed once per slate (headline, consensus, status), plus filtering.
 import { pickHeadline, buildConsensus, pickOutcome, sourceKind } from '../../shared/predictions.mjs'
 import { sportMeta } from './catalog.js'
+import { fmtDayMonth } from './format.js'
 
 /**
  * Match status:
@@ -12,12 +13,22 @@ import { sportMeta } from './catalog.js'
  */
 export function matchStatus(m, slateDate, now = new Date(), todayISO) {
   if (m.result?.status) return m.result.status
+  // A stated UTC kick-off is an instant: compare it with now, whatever the slate's date
+  // (a preview published today can be for tomorrow's match).
+  const start = Date.parse(m.kickoffUtc ?? '')
+  if (Number.isFinite(start)) return start > now.getTime() ? 'upcoming' : 'awaiting'
   if (!todayISO || slateDate < todayISO) return 'awaiting'
   if (slateDate > todayISO) return 'upcoming'
   const mm = /^(\d{1,2}):(\d{2})$/.exec(m.kickoff || '')
   if (!mm) return 'scheduled'
   const mins = +mm[1] * 60 + +mm[2]
   return mins > now.getHours() * 60 + now.getMinutes() ? 'upcoming' : 'awaiting'
+}
+
+/** "8 Dec" when the stated kick-off (UTC) is on another date than the slate; otherwise null. */
+export function kickoffDay(m, slateDate) {
+  const d = /^\d{4}-\d{2}-\d{2}/.exec(m.kickoffUtc ?? '')?.[0]
+  return d && d !== slateDate ? fmtDayMonth(d) : null
 }
 
 export const SETTLED = new Set(['won', 'lost', 'void'])
@@ -51,6 +62,7 @@ export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
         hasMarket: m.tips.some((t) => sourceKind(t.source) === 'market') || m.probsSource === 'market',
         hasOdds: m.tips.some((t) => Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
         status: matchStatus(m, slate.slateDate, now, todayISO),
+        kickoffDay: kickoffDay(m, slate.slateDate),
         // Why a match has no statistics (B12): the provider's state on the run that built the slate.
         statsStatus: sport.key === 'football' ? (slate.statsMeta?.status ?? 'not_configured') : 'not_supported',
       })

@@ -30,3 +30,29 @@ export function addDays(iso, days) {
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
+
+/** Offset of `tz` from UTC at instant `ms`, in ms (local wall clock − UTC). */
+function zoneOffset(ms, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - ms
+}
+
+/**
+ * The UTC instant (ISO) of a wall-clock date ("YYYY-MM-DD") and time ("HH:MM") in `tz`;
+ * null for a date or time that does not exist on the calendar.
+ */
+export function zonedToUtc(date, time, tz) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
+  const t = /^(\d{1,2}):(\d{2})$/.exec(time ?? '')
+  if (!d || !t || +t[1] > 23 || +t[2] > 59) return null
+  const wall = Date.UTC(+d[1], +d[2] - 1, +d[3], +t[1], +t[2])
+  const check = new Date(wall)
+  if (check.getUTCFullYear() !== +d[1] || check.getUTCMonth() !== +d[2] - 1 || check.getUTCDate() !== +d[3]) return null
+  // Two passes: the offset at the first guess may differ from the offset at the answer
+  // when the clock changes in between.
+  let ms = wall - zoneOffset(wall, tz)
+  ms = wall - zoneOffset(ms, tz)
+  return new Date(ms).toISOString()
+}

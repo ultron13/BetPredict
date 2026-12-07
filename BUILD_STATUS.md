@@ -1,26 +1,26 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-01: each fixture counts once) · commit see `git log -1` · tests 1016/1016 · coverage 98.44 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-02: real kick-off times) · commit see `git log -1` · tests 1024/1024 · coverage 98.43 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-02 real kick-off times**.
+Next: **I-03 settlement coverage is visible**.
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | 1016 / 1016 |
-| Coverage (statements) | 98.44 % | 98.44 % |
-| `npm run e2e` | 8 / 8 passed | (run when UI changes) |
+| Tests (vitest) | 1007 / 1007 | 1024 / 1024 |
+| Coverage (statements) | 98.44 % | 98.43 % |
+| `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-02) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
 | Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
 | Prediction-level graded tips (`predictions.overall.n`) | 228 | **144** (I-01) |
 | Duplicate fixture listings across slates | 177 counted twice | 0 (counted once; `duplicates: 177`) |
-| Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | 24 of 25 (I-02) |
+| Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | **1 of 25** (I-02) |
 | Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 39 fixtures (25 + 11 + 3) after dedupe (I-03) |
-| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | 417.85 kB (I-09) |
+| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | 418.19 kB (I-09) |
 
 ### Items
 - [x] **I-01 ★ Each fixture counts once** (IMP-01-1..8 ✅). `shared/identity.mjs`:
@@ -32,7 +32,23 @@ Next: **I-02 real kick-off times**.
   still graded on their own slate; a leg counts once per size). Real data: n 57 → 36,
   matches 787 → 610, tips 228 → 144. Two old tests reused "Arsenal v Chelsea" on adjacent days
   under different ids: given distinct teams.
-- [ ] I-02 ★ Real kick-off times
+- [x] **I-02 ★ Real kick-off times** (IMP-02-1..8 ✅). Sources that state the time, nothing
+  guessed: (1) Sports Mole's article event header ("Dec 8, 2026 7.45pm"), UK time, converted
+  Europe/London → UTC (`parseSportsMoleKickoff`, `zonedToUtc`); UK zone verified against
+  football-data.org (Blackburn v Norwich 2026-12-08T19:45Z on both). robots.txt of
+  sportsmole.co.uk re-read 2026-12-07: preview articles are not disallowed. (2) football-data.org
+  `utcDate` from the `/matches?date=` call the statistics already make (no extra request) fills
+  covered matches still without a time. Bug found: `mergeFootballExtras` dropped every kick-off
+  field (IMP-02-8). UI: `matchStatus` uses the UTC instant when stated (a match tomorrow is not
+  "awaiting" tonight); a later day shows as "8 Dec 19:45".
+  - Live `npm run fetch` 2026-12-07: TBD on today's tipped matches 24 → 19 (football-data.org
+    only) → **1** after the merge fix. The 1 left: OKC Thunder v Brooklyn Nets (Sportskeeda, no
+    time stated; the article's slug says "mar-18-2025-26", an old preview: see bugs).
+  - 16 of the 25 tipped "today" matches kick off 8–9 Dec, one (Estoril v Maritimo) on 4 Jan 2027
+    per Sports Mole's own header.
+  - Observed, not fixed (out of scope): Venezia v Sassuolo is listed twice on today's slate
+    (bettingexpert "sassuolo-vs-venezia" card and the Sports Mole entry); published tickets keep
+    the kick-off text they were built with.
 - [ ] I-03 Settlement coverage is visible
 - [ ] I-04 A bigger pool of real picks
 - [ ] I-05 Statistics now that the key is set
@@ -614,6 +630,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-02: verify ✅ lint, 1024/1024, cov 98.43 % stmts, build ok; e2e 8/8; IDs ticked: IMP-02-1..8; live fetch TBD 24 → 1
 - 2026-12-07 loop 5 I-01: verify ✅ lint, 1016/1016, cov 98.44 % stmts, build ok; e2e baseline 8/8; IDs ticked: IMP-01-1..8
 - 2026-12-07 excluded matches: verify ✅ lint, 1007/1007, cov 98.44 % stmts, build ok; IDs ticked: EXCL-01..05; live rebuild ✅ (match gone from Redis, snapshot, /api/slate)
 - 2026-12-07 loop 3 follow-up: verify ✅ lint, 998/998, cov 98.43 % stmts, build ok; IDs ticked: ACCA-T-11..15

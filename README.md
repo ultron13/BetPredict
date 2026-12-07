@@ -634,6 +634,13 @@ or the same reasons. Injuries and team news are not collected.
   start (`kickoffUtc`). The same block on a normal card adds those fields to it. The Odds API's
   `commence_time` is kept as `kickoffUtc` too. On the cards checked, bettingexpert's displayed
   times equal the UTC start, but the other cards' times are not converted on that evidence.
+- **Kick-off times from the previews (I-02):** a Sports Mole preview states its kick-off in the
+  event header ("Dec 8, 2026 7.45pm"), in UK time (checked against football-data.org on
+  2026-12-07); it is converted from Europe/London to `kickoffUtc`. With
+  `FOOTBALL_DATA_API_KEY`, football-data.org's `utcDate` fills the kick-off of any covered match
+  still without one; a time a source stated is never overwritten. A preview for a later day
+  shows that day ("8 Dec 19:45") and stays *upcoming* until its UTC kick-off. Nothing is
+  guessed: a page that states no time leaves the match "TBD".
 - **Tips are stored once** per provider, market and pick (case and spacing ignored), with the
   market mapped to the app's names (1X2 → Match Result, BTTS → Both Teams To Score…; unknown
   names are kept), the page it came from (`sourceUrl`; the provider's site for the hand-curated
