@@ -576,6 +576,7 @@ the env var it needs (The Odds API: `THE_ODDS_API_KEY`; football-data.org:
 | `bettingexpert` | bettingexpert | fixtures (the day's matches and links) | scrape | 9 sports | — |
 | `sm` | SportsMole | expert previews and predicted scores | scrape | football | — |
 | `sk` | Sportskeeda | expert predictions | scrape | football, basketball, cricket | — (see the robots note below) |
+| `sa` | Statarea | published 1 / X / 2 tips from its free predictions page | scrape | football | — |
 | `oddsapi` | The Odds API | bookmaker odds and scores | api | football, basketball, cricket | `THE_ODDS_API_KEY` |
 | `footballdata` | football-data.org | match statistics (table, form, head-to-head) | api | football | `FOOTBALL_DATA_API_KEY` |
 | `curated` | FootballWhispers · DailySports · JohnnyBet | hand-collected expert tips for one past date | static | football | — |
@@ -587,7 +588,21 @@ The robots.txt notes were checked on 2026-12-05 for the paths fetched. All are a
 generic crawlers. **Sportskeeda blocks named AI crawlers** (GPTBot, ClaudeBot, CCBot,
 anthropic-ai and others) from the whole site, and BetPredict fetches with a browser user agent
 while its data reaches an AI assistant. Decide whether that is acceptable before production use.
-No site's terms of use have been reviewed; the registry says so for each.
+No site's terms of use had been reviewed before 2026-12-07; the registry says so for each.
+
+**Statarea** (added 2026-12-07, I-04): robots.txt is `User-agent: * / Allow: /` and blocks no
+AI crawler; its terms (`/help/terms`) forbid sharing or reproducing *purchased* information and
+say nothing about the free predictions page or automated reading. BetPredict reads only
+`/predictions/date/{date}` once a run and keeps only the published tip: **1** → "<home> to win",
+**X** → "Draw", **2** → "<away> to win", as a Match Result pick with no price and no
+confidence. Its percentages are Statarea's own model, not market odds, and are not used;
+Double Chance tips (1X, X2) are skipped because settlement does not grade that market; played
+matches are skipped; the page's clock time is in a zone it does not name, so no kick-off time is
+taken from it. Other sites checked the same day and not added: Forebet and PredictZ (HTTP 403 to
+an automated client), WinDrawWin (403 on its pages and terms), OLBG (robots.txt blocks ClaudeBot,
+anthropic-ai, GPTBot, CCBot), Vitibet (robots.txt blocks AI crawlers), footballpredictions.net
+and FreeSuperTips (terms: copying "only for personal, non-commercial use unless expressly agreed
+in writing").
 
 ### Match statistics (`scripts/lib/match-stats.mjs`)
 

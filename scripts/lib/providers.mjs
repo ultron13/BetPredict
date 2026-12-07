@@ -256,6 +256,59 @@ export async function scrapeSportsMole() {
   }
 }
 
+// ---------- Statarea: free football predictions, "TIP" 1 / X / 2 (I-04) ----------
+// www.statarea.com, checked 2026-12-07: robots.txt allows everything for every agent and
+// blocks no AI crawler; the terms restrict sharing *purchased* information only. The page
+// also shows Statarea's own percentages (its model, not market odds): not used. Double
+// Chance tips (1X, X2, 12) are not taken: settlement does not grade that market. The page
+// states a date and a clock time in a zone it does not name, so only the date is used.
+export const STATAREA_URL = 'https://www.statarea.com/predictions'
+const STATAREA_TIPS = new Set(['1', 'X', '2'])
+
+/** Upcoming matches with a 1 / X / 2 tip on a Statarea predictions page. */
+export function parseStatarea(html) {
+  const out = []
+  const blocks = String(html).split("<div class='competition").slice(1)
+  for (const block of blocks) {
+    const league = /<div class='name'>([^<]+)<\/div>/.exec(block)?.[1]
+    for (const chunk of block.split("<div class='match' id='").slice(1)) {
+      const tip = /<div class='tip'><div class='ownheader'>TIP<\/div><div class='value[^']*'><div class='type\w*'>([^<]*)<\/div>/.exec(chunk)?.[1]?.trim()
+      const date = /<div class='marker'>&nbsp;<\/div>(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}<\/div>/.exec(chunk)?.[1]
+      const side = (cls) => new RegExp(`<div class='${cls}'>([\\s\\S]*?)<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)
+      const host = side('hostteam')
+      const guest = side('guestteam')
+      if (!tip || !STATAREA_TIPS.has(tip) || !date || !host || !guest) continue
+      // A played match shows its score as a link; an upcoming one shows "-".
+      if (!/<div class='goals'>-<\/div>/.test(host[1])) continue
+      const home = decode(host[2]).slice(0, 80)
+      const away = decode(guest[2]).slice(0, 80)
+      const pick = tip === '1' ? `${home} to win` : tip === '2' ? `${away} to win` : 'Draw'
+      out.push({ home, away, date, league: league ? decode(league).slice(0, 80) : null, tip, pick })
+    }
+  }
+  return out
+}
+
+/** Statarea's tips for one date, as football extras ({ map, report }). */
+export async function scrapeStatarea(dateISO) {
+  const map = new Map()
+  const link = `${STATAREA_URL}/date/${dateISO}`
+  try {
+    const rows = parseStatarea(await getHtml(link)).filter((r) => r.date === dateISO)
+    for (const r of rows) {
+      map.set(`${norm(r.home)}|${norm(r.away)}`, {
+        source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link, league: r.league,
+        extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
+      })
+    }
+    console.log(`[fetch] Statarea: ${map.size} tips`)
+    return { map, report: report(map.size) }
+  } catch (e) {
+    console.warn(`[fetch] Statarea failed: ${e.message}`)
+    return { map, report: report(map.size, e.message) }
+  }
+}
+
 // ---------- Sportskeeda football: "Prediction: Home X-Y Away" + "Tip N:" ----------
 export async function scrapeSportskeeda() {
   const map = new Map()

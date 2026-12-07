@@ -46,6 +46,11 @@ export const PROVIDERS = [
     reportKey: 'sk', tipSources: ['sk'],
   },
   {
+    id: 'sa', name: 'Statarea', url: 'https://www.statarea.com', kind: 'expert',
+    method: 'Scraped (HTML)', sports: 'Football', supplies: 'Published 1 / X / 2 tips (its percentages are not used)',
+    reportKey: 'sa', tipSources: ['sa'],
+  },
+  {
     id: 'oddsapi', name: 'The Odds API', url: 'https://the-odds-api.com', kind: 'market',
     method: 'REST API (key)', sports: 'Basketball, Cricket', supplies: 'Bookmaker consensus odds, final scores',
     reportKey: 'oddsapi', tipSources: ['oddsapi'],
@@ -72,6 +77,7 @@ export function linkLabel(link) {
   const url = String(link ?? '') // a match may have no source link (null)
   if (url.includes('bettingexpert')) return 'bettingexpert'
   if (url.includes('sportsmole')) return 'SportsMole'
+  if (url.includes('statarea')) return 'Statarea'
   if (url.includes('sportskeeda')) return 'Sportskeeda'
   if (url.includes('the-odds-api')) return 'The Odds API'
   return 'Source'

@@ -18,6 +18,7 @@ export const SOURCE_KINDS = {
   oddsapi: 'market',       // bookmaker consensus prices (The Odds API)
   bettingexpert: 'fixtures',
   sm: 'expert',
+  sa: 'expert',
   sk: 'expert',
   fw: 'expert',
   ds: 'expert',

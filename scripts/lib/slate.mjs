@@ -4,7 +4,23 @@ import { normName as norm } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
 import { sameFixture, canonicalMarket, dedupeTips, tipKey } from '../../shared/identity.mjs'
-import { isRetiredModelTip } from '../../shared/predictions.mjs'
+import { isRetiredModelTip, isResultMarket, pickOutcome } from '../../shared/predictions.mjs'
+
+/**
+ * A source's "<team> to win" written with its own spelling ("Aris") can fail to name the
+ * fixture's team ("Aris Limassol") and would be graded void. Restate such a pick with the
+ * fixture's name for the side the source meant (its own home/away, flipped when it listed
+ * the teams the other way round). Picks that already resolve are left as written (I-04).
+ */
+export function restatePicks(tips, ex, reversed, fix) {
+  return tips.map((t) => {
+    if (!isResultMarket(t.market) || pickOutcome(t, fix.home, fix.away)) return t
+    const o = pickOutcome(t, ex.home, ex.away)
+    if (o !== 'home' && o !== 'away') return t
+    const side = (o === 'home') !== reversed ? 'home' : 'away'
+    return { ...t, pick: `${fix[side]} to win` }
+  })
+}
 
 export const SCHEMA_VERSION = 2
 
@@ -13,6 +29,7 @@ export const SOURCES = {
   oddsapi: { name: 'The Odds API', short: 'OA', color: '#0aa6ff', url: 'https://the-odds-api.com' },
   sm: { name: 'SportsMole', short: 'SM', color: '#e8462a', url: 'https://www.sportsmole.co.uk' },
   sk: { name: 'Sportskeeda', short: 'SK', color: '#13a05a', url: 'https://www.sportskeeda.com' },
+  sa: { name: 'Statarea', short: 'ST', color: '#d4a017', url: 'https://www.statarea.com' },
   model: { name: 'BetPredict Model', short: 'AI', color: '#7c5cff', url: '' },
   fw: { name: 'FootballWhispers', short: 'FW', color: '#e23744', url: 'https://footballwhispers.com' },
   ds: { name: 'DailySports', short: 'DS', color: '#2f6df6', url: 'https://dailysports.net' },
@@ -129,7 +146,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     }
     if (!hits.length) return null
     const lead = hits.find((h) => h.ex.probs) ?? hits[0]
-    const tips = hits.flatMap((h) => stamp(h.reversed ? orientTips(h.ex.tips) : h.ex.tips, h.ex))
+    const tips = hits.flatMap((h) => stamp(restatePicks(h.reversed ? orientTips(h.ex.tips) : h.ex.tips, h.ex, h.reversed, fix), h.ex))
     return { ex: { ...lead.ex, tips }, reversed: lead.reversed, kickoffUtc: hits.find((h) => h.ex.kickoffUtc)?.ex.kickoffUtc ?? null }
   }
   const marketProbs = (ex, reversed) => {

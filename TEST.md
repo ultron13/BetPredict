@@ -386,6 +386,11 @@ reproduce every number below.
 | [x] IMP-03-13 | The competition is read from the Sports Mole header and kept through the merge (`tests/scripts/kickoff-times.test.mjs`) |
 | [x] IMP-03-14 | Regression: football-data.org's `dateTo` is exclusive; settlement asks for the day after the window |
 | [x] IMP-03-15 | `settle` names an unlisted Sports Mole match's competition from its article, once |
+| [x] IMP-04-1 ★ | Statarea: the saved page parses to upcoming matches with a 1 / X / 2 tip, competition and date; played matches and Double Chance tips are skipped (`tests/scripts/statarea.test.mjs`, fixture `tests/scripts/fixtures/statarea-predictions.html`) |
+| [x] IMP-04-2 | The scraper keeps the slate date only, with provenance and no price or confidence; a failed request is an error report |
+| [x] IMP-04-3 | Registered (robots and terms notes), slate source meta, kind `expert`, Data sources row |
+| [x] IMP-04-4 | A Statarea tip joins the same fixture from another source; an unlisted match is added with its competition |
+| [x] IMP-04-5 | Regression: a result pick is restated with the fixture's team names ("Aris" → "Aris Limassol", reversed listings flipped); "Man Utd to win" had named no fixture team and would have been graded void (`tests/scripts/pipeline.test.mjs` ING-06) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

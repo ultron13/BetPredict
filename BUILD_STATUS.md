@@ -1,19 +1,20 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-03: settlement coverage) · commit see `git log -1` · tests 1039/1039 · coverage 98.41 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-04: Statarea, a bigger pool of picks) · commit see `git log -1` · tests 1045/1045 · coverage 98.38 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-04 a bigger pool of real picks**.
+Next: **I-05 statistics now that the key is set**.
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | 1039 / 1039 |
-| Coverage (statements) | 98.44 % | 98.41 % |
-| `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-03) |
+| Tests (vitest) | 1007 / 1007 | 1045 / 1045 |
+| Coverage (statements) | 98.44 % | 98.38 % |
+| `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-04) |
+| Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
 | Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
 | Prediction-level graded tips (`predictions.overall.n`) | 228 | **144** (I-01) |
@@ -73,7 +74,24 @@ Next: **I-04 a bigger pool of real picks**.
   `THE_ODDS_API_KEY` (scores for NBA/NCAA basketball), or a paid/registered football source
   (e.g. TheSportsDB's supporter key, API-Football's free registration) for the Scottish
   Premiership, FA Cup and Süper Lig. Until then those matches show "No result source".
-- [ ] I-04 A bigger pool of real picks
+- [x] **I-04 A bigger pool of real picks** (IMP-04-1..5 ✅). Added **Statarea** (`sa`):
+  robots.txt `User-agent: * / Allow: /`, no AI crawler blocked; terms (`/help/terms`) restrict
+  sharing *purchased* information only. One request a run (`/predictions/date/{date}`); only
+  the published 1 / X / 2 tip is kept as a Match Result pick (no price, no confidence; its
+  percentages are its own model and are not used; Double Chance and played matches skipped;
+  no kick-off time, its zone is not stated). Live 2026-12-07: **32 tips; matches with an expert
+  pick 25 → 52**, of which 27 had no other expert and 5 overlap with Sports Mole; all 32 picks
+  resolve to an outcome. Bug found: a source's pick written with its own spelling ("Aris",
+  "Man Utd") named no fixture team and was graded void; picks are now restated with the
+  fixture's names (IMP-04-5).
+  - **Checked and not added (2026-12-07):** Forebet, PredictZ (HTTP 403 to an automated
+    client); WinDrawWin (403 on pages and terms); OLBG (robots.txt blocks ClaudeBot,
+    anthropic-ai, GPTBot, CCBot); Vitibet (robots.txt blocks AI crawlers);
+    footballpredictions.net and FreeSuperTips (robots.txt allows, but terms allow copying
+    "only for personal, non-commercial use unless expressly agreed in writing").
+  - **Needs the user (I-04):** whether BetPredict counts as personal, non-commercial use for
+    footballpredictions.net / FreeSuperTips; `THE_ODDS_API_KEY` (bookmaker prices) remains the
+    user's decision; nothing was signed up for.
 - [ ] I-05 Statistics now that the key is set
 - [ ] I-06 Open algorithm tests that need no download
 - [ ] I-07 ★ End-to-end journeys
@@ -653,6 +671,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-04: verify ✅ lint, 1045/1045, cov 98.38 % stmts, build ok; e2e 8/8; IDs ticked: IMP-04-1..5; live fetch: Statarea 32 tips, expert-pick matches 25 → 52
 - 2026-12-07 loop 5 I-03: verify ✅ lint, 1039/1039, cov 98.41 % stmts, build ok; e2e 8/8; IDs ticked: IMP-03-1..15; live settle + Data sources screenshots ✅
 - 2026-12-07 loop 5 I-02: verify ✅ lint, 1024/1024, cov 98.43 % stmts, build ok; e2e 8/8; IDs ticked: IMP-02-1..8; live fetch TBD 24 → 1
 - 2026-12-07 loop 5 I-01: verify ✅ lint, 1016/1016, cov 98.44 % stmts, build ok; e2e baseline 8/8; IDs ticked: IMP-01-1..8

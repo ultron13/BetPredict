@@ -450,6 +450,7 @@ describe('ingestion jobs and source switches (B10)', () => {
     ['https://www.sportskeeda.com/', { status: 503, body: 'down' }],
     ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea']])],
     ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
+    ['https://www.statarea.com/', '<html><body>no predictions</body></html>'],
   ])
   const go = async (db, extra = {}) => {
     const { run } = await import('../../scripts/fetch-predictions.mjs')
@@ -485,9 +486,9 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(job.meta.sources.sk.retries).toBeGreaterThan(0)
     expect(job.error).toMatch(/^sk: /)
     // Every source has an entry, including switched-off ones.
-    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'footballdata', 'oddsapi', 'sk', 'sm'])
+    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'footballdata', 'oddsapi', 'sa', 'sk', 'sm'])
     // A run where every source that ran failed is an error and is kept among failures.
-    await db.setSetting('sources.disabled', ['sm', 'bettingexpert'])
+    await db.setSetting('sources.disabled', ['sm', 'bettingexpert', 'sa'])
     await go(db)
     expect((await db.listJobs(5, { failures: true })).map((j) => j.status)).toEqual(['error'])
   })
@@ -540,7 +541,7 @@ describe('fixture identity, provenance and history (B10 slice 2)', () => {
     const ms = buildSportMatches(football, [fix('manchester-united-vs-wolverhampton-wanderers', 'Manchester United', 'Wolverhampton Wanderers')], extras, '2026-12-04', AT)
     expect(ms).toHaveLength(2) // the City match stays its own (unlisted) match
     const [mu, city] = ms
-    expect(mu.tips.map((t) => [t.source, t.market, t.pick])).toEqual([['sm', 'Match Result', 'Man Utd to win'], ['sk', 'Correct Score', '2-0']]) // reversed listing oriented
+    expect(mu.tips.map((t) => [t.source, t.market, t.pick])).toEqual([['sm', 'Match Result', 'Manchester United to win'], ['sk', 'Correct Score', '2-0']]) // reversed listing oriented; IMP-04-5: "Man Utd to win" named no fixture team and would have been graded void
     expect(mu.hasExpert).toBe(true)
     expect(city).toMatchObject({ home: 'Manchester City', away: 'Wolves' })
   })

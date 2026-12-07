@@ -31,6 +31,13 @@ export const SOURCES = [
     terms: NOT_REVIEWED, envVar: null, tipSources: ['sk'],
   },
   {
+    id: 'sa', name: 'Statarea', role: 'expert', kind: 'scrape', sports: ['football'],
+    url: 'https://www.statarea.com', paths: ['/predictions/date/{date}'],
+    robots: 'Checked 2026-12-07: "User-agent: * / Allow: /"; no AI crawler is blocked.',
+    terms: 'Read 2026-12-07 (www.statarea.com/help/terms): users may not share or reproduce *purchased* information; nothing is said about the free predictions page or automated reading. Only the free page is read, and only its published 1 / X / 2 tip is kept.',
+    envVar: null, tipSources: ['sa'],
+  },
+  {
     id: 'oddsapi', name: 'The Odds API', role: 'market', kind: 'api', sports: ['football', 'basketball', 'cricket'],
     url: 'https://the-odds-api.com', paths: ['/v4/sports', '/v4/sports/{key}/odds', '/v4/sports/{key}/scores'],
     robots: 'Not applicable: a keyed REST API used within its request quota.',

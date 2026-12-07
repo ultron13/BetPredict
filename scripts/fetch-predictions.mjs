@@ -26,7 +26,7 @@ import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors, footballLe
 import { getHtml, takeRetries } from './lib/http.mjs'
 import { SOURCES as REGISTRY, sourceGate, sourceHost } from '../shared/sources.mjs'
 import {
-  BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport,
+  BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport, scrapeStatarea,
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, CURATED_DATE } from './lib/slate.mjs'
@@ -148,15 +148,16 @@ export async function run({
   const none = (id) => ({ map: new Map(), report: off(id) })
   takeRetries()
 
-  const [sm, sk, skBasket, skCricket] = await Promise.all([
+  const [sm, sk, skBasket, skCricket, sa] = await Promise.all([
     gate('sm') === 'enabled' ? timed('sm', scrapeSportsMole) : none('sm'),
     gate('sk') === 'enabled' ? timed('sk', scrapeSportskeeda) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball', 'https://www.sportskeeda.com/basketball/nba'])) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('cricket', ['https://www.sportskeeda.com/cricket'])) : none('sk'),
+    gate('sa') === 'enabled' ? timed('sa', () => scrapeStatarea(dateISO)) : none('sa'),
   ])
 
   const extras = {
-    football: mergeFootballExtras([sm.map, sk.map], tipsFromProvider, dateISO, { curated: gate('curated') === 'enabled' }),
+    football: mergeFootballExtras([sm.map, sk.map, sa.map], tipsFromProvider, dateISO, { curated: gate('curated') === 'enabled' }),
     basketball: skBasket.map,
     cricket: skCricket.map,
   }
@@ -177,6 +178,7 @@ export async function run({
   const reports = markDrift({
     bettingexpert: beReport,
     sm: sm.report,
+    sa: sa.report,
     sk: gate('sk') === 'enabled' ? sumReports(sk.report, skBasket.report, skCricket.report) : sk.report,
     oddsapi: oddsReport,
     // FootballWhispers / DailySports / JohnnyBet: a static curated set, not a live feed.
