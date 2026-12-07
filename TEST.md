@@ -406,6 +406,7 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-06-1 | The seeded generator is reproducible, draws Poisson counts with the right mean, and builds 20 × 19 × 3 matches with Σα = 0; `fitDC` refuses empty input, negative goals, a bad date and a team playing itself (`tests/scripts/dixon-coles.test.mjs`) |
 | [x] IMP-06-2 | A fit prices a fixture through the shared score matrix (ρ inside its bounds, 1X2 sums to 1); an unknown team is an error |
 | [x] IMP-06-3 | A noisier copy of the market scores worse (negative skill, positive DM statistic); a fitted model runs through the harness walk-forward, abstaining during burn-in |
+| [x] IMP-07-1 | The e2e server serves today's slate with built tickets (sizes 2–6 × 6 tickets; 8–30 not enough), yesterday's slate with settled matches, and a stand-in refresher (no child processes); `npm run e2e` 13/13 |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 
@@ -445,6 +446,11 @@ and 1440 × 900.
 | [x] E2E-05 ★ | Assistant: "build a 3-leg accumulator", a card appears, Open builder shows the same legs |
 | [x] E2E-06 | Admin: an admin logs in, toggles a source, sees the job list; a normal user gets 403 at `/admin` |
 | [x] E2E-07 | Mobile 375 px: navigation drawer, assistant sheet and builder usable; no horizontal scroll |
+| [x] E2E-08 ★ | Accumulators: sizes 2–30 listed, 6 pressed by default; 6 tickets for 6 selections, Ticket 3 shows a different ticket and sets `?ticket=3`; another size starts at ticket 1; 30 selections says "Not enough selections"; `?size=5&ticket=2` opens that ticket (`e2e/features.spec.mjs`) |
+| [x] E2E-09 | Results: yesterday's settled matches (won, lost, void) with graded pick, score and result; pending not listed; Won / Lost / Void / Pending 1 each; today says "No settled matches" |
+| [x] E2E-10 | Stale slate: browser clock two days ahead → "Today's slate is not published yet … 2 days ago" with "Check again"; no notice on a day picked from the history |
+| [x] E2E-11 | Admin Refresh: "Refresh now" starts a run, the panel says it started and then "Last manual run finished at …"; the button is enabled again |
+| [x] E2E-12 | 375 px: size picker, ticket switcher, a size without enough selections, Results and the stale notice, with no sideways scrolling (`e2e/mobile.spec.mjs`) |
 
 ## 6. Manual smoke check (record the date and result in BUILD_STATUS.md)
 

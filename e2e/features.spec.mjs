@@ -1,0 +1,97 @@
+// I-07 (PROMPT_IMPROVE.md): journeys for the features added since B17: the accumulator size
+// picker and ticket switcher, Results with settled matches, the stale-slate notice and the
+// admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
+import { test, expect } from '@playwright/test'
+import { adult, signIn } from './helpers.mjs'
+import { ADMIN, SETTLED, YESTERDAY } from './server.mjs'
+
+const SIZES = [2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30]
+
+test('E2E-08 accumulators: sizes 2 to 30 with 6 by default; tickets switch; a size without enough selections says so', async ({ page }) => {
+  await adult(page)
+  await page.goto('/accumulators')
+  const sizes = page.getByRole('group', { name: 'Accumulator size' })
+  await expect(sizes.getByRole('button')).toHaveText(SIZES.map(String))
+  await expect(sizes.getByRole('button', { name: '6 selections', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { level: 2, name: /^6-selection accumulator · Ticket 1$/ })).toBeVisible()
+
+  // Six tickets for 6 selections; ticket 3 is a different ticket of the same size.
+  const tickets = page.getByRole('group', { name: 'Tickets for 6 selections' })
+  await expect(tickets.getByRole('button')).toHaveCount(6)
+  const legsOf = async () => page.getByRole('table', { name: /Selections in the 6-selection accumulator/ }).getByRole('row').allTextContents()
+  const first = await legsOf()
+  await tickets.getByRole('button', { name: 'Ticket 3' }).click()
+  await expect(page).toHaveURL(/[?&]ticket=3/)
+  await expect(tickets.getByRole('button', { name: 'Ticket 3' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('article', { name: '6-selection accumulator, ticket 3' })).toBeVisible()
+  expect(await legsOf()).not.toEqual(first)
+
+  // Another size starts again at ticket 1.
+  await sizes.getByRole('button', { name: '4 selections', exact: true }).click()
+  await expect(page).toHaveURL(/[?&]size=4/)
+  await expect(page).not.toHaveURL(/ticket=/)
+  await expect(page.getByRole('article', { name: '4-selection accumulator, ticket 1' })).toBeVisible()
+  await expect(page.getByRole('table', { name: /Selections in the 4-selection accumulator/ }).locator('tbody tr')).toHaveCount(4)
+
+  // 30 selections: the slate has 7 matches, so no ticket, and the page says why.
+  await sizes.getByRole('button', { name: '30 selections', exact: true }).click()
+  await expect(page.getByText('Not enough selections for 30 legs', { exact: true })).toBeVisible()
+  await expect(page.getByRole('group', { name: /Tickets for 30 selections/ })).toHaveCount(0)
+
+  // A shared link opens the same ticket.
+  await page.goto('/accumulators?size=5&ticket=2')
+  await expect(page.getByRole('article', { name: '5-selection accumulator, ticket 2' })).toBeVisible()
+})
+
+test('E2E-09 Results: yesterday\'s settled matches with score, graded pick and result; the day\'s record counts them', async ({ page }) => {
+  await adult(page)
+  await page.goto('/results')
+  await page.getByRole('navigation', { name: 'Retained days' }).getByRole('button', { name: 'Previous day' }).click()
+  await expect(page).toHaveURL(new RegExp(`date=${YESTERDAY}`))
+  const rows = page.locator('table').filter({ has: page.getByRole('columnheader', { name: 'Graded pick' }) }).locator('tbody tr')
+  await expect(rows).toHaveCount(SETTLED.length) // the pending match is not listed
+  for (const r of SETTLED) {
+    const row = page.getByRole('row', { name: new RegExp(`${r.home} v ${r.away}`) })
+    await expect(row).toContainText(r.pick)
+    await expect(row).toContainText(r.score)
+    await expect(row).toContainText(new RegExp(r.status, 'i'))
+  }
+  const figures = page.locator('.figures--inline')
+  await expect(figures).toContainText(/Won\s*1/)
+  await expect(figures).toContainText(/Lost\s*1/)
+  await expect(figures).toContainText(/Void\s*1/)
+  await expect(figures).toContainText(/Pending\s*1/)
+  // Today has nothing settled yet, and says so.
+  await page.goto('/results')
+  await expect(page.getByText('No settled matches for this day', { exact: true })).toBeVisible()
+})
+
+test('E2E-10 stale slate: with the browser clock two days ahead, the notice says the newest slate is old', async ({ page }) => {
+  await adult(page)
+  await page.goto('/')
+  await expect(page.getByText("Today's slate is not published yet.")).toHaveCount(0)
+  await page.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000))
+  await page.goto('/')
+  const notice = page.getByRole('status').filter({ hasText: "Today's slate is not published yet." })
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('2 days ago')
+  await expect(notice.getByRole('button', { name: 'Check again' })).toBeVisible()
+  // A day picked from the history is old on purpose: no notice.
+  await page.goto(`/predictions?date=${YESTERDAY}`)
+  await expect(page.getByText("Today's slate is not published yet.")).toHaveCount(0)
+})
+
+test('E2E-11 admin Refresh: a run starts, the button waits, and the panel reports it finished', async ({ page }) => {
+  await adult(page)
+  await page.goto('/admin')
+  await signIn(page, ADMIN)
+  const panel = page.getByRole('region', { name: 'Refresh' })
+  await expect(panel).toContainText(/No manual refresh since the server started|Last manual run finished/)
+  const button = panel.getByRole('button', { name: 'Refresh now' })
+  await button.click()
+  await expect(panel).toContainText('Refresh started.')
+  await expect(panel).toContainText(/Running since|Last manual run finished/)
+  // The panel checks every 5 s while a run is going; the stand-in run takes about 1 s.
+  await expect(panel).toContainText('Last manual run finished at', { timeout: 15_000 })
+  await expect(button).toBeEnabled()
+})

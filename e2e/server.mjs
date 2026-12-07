@@ -1,8 +1,10 @@
 // End-to-end test server (backlog B17). The real Express app and the production build,
 // with every outside dependency replaced, so a run never touches Redis, the network or
 // OpenRouter:
-//   store      a slate dated today (UTC), built from the unit-test fixtures
+//   store      a slate dated today (UTC) with its accumulator tickets, and yesterday's slate
+//              with settled matches, built from the unit-test fixtures
 //   db         the in-memory database, with one administrator and one finished fetch run
+//   refresher  a stand-in for the fetch + settle child processes: a run takes about a second
 //   assistant  a scripted model that answers in OpenRouter's streamed (SSE) format
 // Usage: node e2e/server.mjs   (after `npm run build`; port E2E_PORT, default 4317)
 import { resolve } from 'node:path'
@@ -11,10 +13,12 @@ import { createAssistant } from '../server/assistant.mjs'
 import { hashPassword } from '../server/auth.mjs'
 import { createDb, memoryKv } from '../scripts/lib/db.mjs'
 import { slate, match, tip } from '../tests/fixtures.mjs'
+import { buildAccumulators } from '../shared/accumulators.mjs'
 
 export const PORT = Number(process.env.E2E_PORT || 4317)
 export const ADMIN = { email: 'admin@e2e.test', password: 'e2e-admin-password' }
 export const TODAY = new Date().toISOString().slice(0, 10)
+export const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
 
 // Football: home-win prices 1.50, 1.60, … so a slip's combined odds are easy to check by hand.
 const FOOTBALL = [['Arsenal', 'Chelsea'], ['Brighton', 'Everton'], ['Fulham', 'Burnley'], ['Leeds', 'Wolves'], ['Spurs', 'Villa'], ['Newcastle', 'Brentford']]
@@ -45,7 +49,49 @@ function e2eSlate() {
   ])
   s.generatedAt = new Date().toISOString()
   s.ingest = { finishedAt: s.generatedAt, providers: { model: { status: 'ok', count: 12, at: s.generatedAt }, sm: { status: 'ok', count: 2, at: s.generatedAt } } }
+  s.accumulators = buildAccumulators(s)
+  s.accumulatorsMeta = { builtAt: s.generatedAt, ai: { status: 'skipped', count: 0 } }
   return s
+}
+
+// Yesterday: three settled matches (won, lost, void) and one still pending.
+export const SETTLED = [
+  { home: 'Derby', away: 'Stoke', score: '2-0', status: 'won', pick: 'Derby to win' },
+  { home: 'Hull', away: 'Luton', score: '0-1', status: 'lost', pick: 'Hull to win' },
+  { home: 'Millwall', away: 'Reading', score: '1-1', status: 'void', pick: 'Millwall -0.25', market: 'Asian Handicap' },
+]
+function yesterdaySlate() {
+  const settled = SETTLED.map((r) => {
+    const t = tip('sm', r.market ?? 'Match Result', r.pick)
+    return match({
+      id: `${r.home.toLowerCase()}-vs-${r.away.toLowerCase()}`, home: r.home, away: r.away, kickoff: '15:00', link: null, hasExpert: true, tips: [t],
+      result: { status: r.status, score: r.score, tip: { source: 'sm', market: t.market, pick: r.pick }, tipResults: [r.status], settledAt: `${YESTERDAY}T22:00:00.000Z` },
+    })
+  })
+  const pending = match({ id: 'qpr-vs-oxford', home: 'QPR', away: 'Oxford', kickoff: '20:00', link: null, hasExpert: true, tips: [tip('sm', 'Match Result', 'QPR to win')] })
+  const s = slate(YESTERDAY, [{ key: 'football', name: 'Football', icon: '⚽', count: 4, matches: [...settled, pending] }])
+  s.generatedAt = `${YESTERDAY}T08:00:00.000Z`
+  return s
+}
+
+/** The admin Refresh panel's runner without child processes: one run at a time, ~1 s long. */
+export function fakeRefresher({ ms = 1000 } = {}) {
+  let current = null
+  let last = null
+  return {
+    running: () => current,
+    last: () => last,
+    start(by) {
+      if (current) return null
+      const startedAt = new Date().toISOString()
+      current = { startedAt, by: by ?? null, pid: null, steps: ['fetch', 'settle'], step: 'fetch' }
+      setTimeout(() => {
+        last = { startedAt, endedAt: new Date().toISOString(), by: by ?? null, exitCode: 0, steps: [{ name: 'fetch', exitCode: 0 }, { name: 'settle', exitCode: 0 }] }
+        current = null
+      }, ms)
+      return current
+    },
+  }
 }
 
 // ---------- scripted model ----------
@@ -82,16 +128,19 @@ export async function scriptedModel(_url, opts) {
 
 export async function startE2eServer({ port = PORT } = {}) {
   const s = e2eSlate()
+  const y = yesterdaySlate()
+  const byDate = new Map([[TODAY, s], [YESTERDAY, y]])
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   await db.createUser({ email: ADMIN.email, passwordHash: await hashPassword(ADMIN.password), role: 'admin' })
   const job = await db.createJob('fetch', {})
   await db.finishJob(job.id, { status: 'ok', meta: { sources: { model: { status: 'ok', count: 12 }, sm: { status: 'ok', count: 2 } } } })
-  const store = { listDates: async () => [TODAY], getSlate: async (d) => (d === TODAY ? s : null), getSlates: async (ds) => (ds.includes(TODAY) ? [s] : []), ping: async () => true }
+  const store = { listDates: async () => [TODAY, YESTERDAY], getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true }
   const app = createApp({
     store, db, distDir: resolve(import.meta.dirname, '../dist'), log: () => {},
     // Page loads make several API calls each; the per-minute limits are for the public internet.
     rateLimitPerMin: 100_000, assistantRatePerMin: 1000, loginLimitPerWindow: 1000,
     assistant: createAssistant({ apiKey: 'e2e', fetchImpl: scriptedModel }),
+    refresher: fakeRefresher(), refreshLimitPerWindow: 1000,
   })
   return new Promise((ok) => { const srv = app.listen(port, () => ok(srv)) })
 }

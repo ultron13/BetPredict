@@ -1,19 +1,19 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-06: algorithm tests) · commit see `git log -1` · tests 1065/1065 · coverage 98.4 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-07: e2e journeys) · commit see `git log -1` · tests 1065/1065 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-07 end-to-end journeys**.
+Next: **I-08 SEC-06** (`<script>` in saved-accumulator names and chat renders as text).
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
 | Tests (vitest) | 1007 / 1007 | 1045 / 1045 |
 | Coverage (statements) | 98.44 % | 98.38 % |
-| `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-04) |
+| `npm run e2e` | 8 / 8 passed | **13 / 13** passed (I-07: +5 journeys) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
 | Football matches with statistics on today's slate | 5 rows, 4 fixtures (one listed twice): only those kicking off on the slate date | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
@@ -136,7 +136,16 @@ Next: **I-07 end-to-end journeys**.
   `scripts/backtest.mjs` CLI: they need historical results and closing odds (A6), which wait
   on the user's football-data.co.uk decision. CLV is not reported (BetPredict never has a
   taken price). ρ is fitted after the rates (two-stage), not jointly.
-- [ ] I-07 ★ End-to-end journeys
+- [x] **I-07 ★ End-to-end journeys** (E2E-08..12, IMP-07-1 ✅). `npm run e2e`: 8/8 before, no
+  failures to fix; now **13/13** (fresh server). New `e2e/features.spec.mjs`: accumulator size
+  picker (2–30, default 6) and ticket switcher, incl. a size without enough selections and a
+  shared `?size=5&ticket=2` link (E2E-08); Results with yesterday's settled matches (E2E-09);
+  the stale-slate notice with the browser clock two days ahead (E2E-10); the admin Refresh
+  panel through a whole run (E2E-11). `e2e/mobile.spec.mjs` E2E-12 covers the same at 375 px
+  without sideways scrolling. `e2e/server.mjs` now serves built tickets, yesterday's settled
+  slate and a stand-in refresher (no child processes; its refresh limit lifted, since the
+  server is reused between local runs). Noted for I-10: an empty state's title ("Not enough
+  selections for 30 legs", "No settled matches for this day") is a paragraph, not a heading.
 - [ ] I-08 SEC-06
 - [ ] I-09 Speed
 - [ ] I-10 Definition-of-done sweep
@@ -713,6 +722,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-07: verify ✅ lint, 1065/1065, cov 98.4 %, build ok; e2e **13/13**; IDs ticked: E2E-08..12, IMP-07-1
 - 2026-12-07 loop 5 I-06: verify ✅ lint, 1065/1065, cov 98.4 % stmts, build ok; IDs ticked: ALG-FIT-01..03, ALG-BT-01..02, IMP-06-1..3; UI unchanged (no e2e needed)
 - 2026-12-07 loop 5 I-05: verify ✅ lint, build ok; e2e 8/8; IDs ticked: IMP-05-1..10; 1055/1055, cov 98.34 %; live fetch: statistics 18 of 18 covered (was 5); 18 panels checked in the browser, screenshots 1280/375; duplicate rows folded (85 → 81), tickets rebuilt
 - 2026-12-07 loop 5 I-04: verify ✅ lint, 1045/1045, cov 98.38 % stmts, build ok; e2e 8/8; IDs ticked: IMP-04-1..5; live fetch: Statarea 32 tips, expert-pick matches 25 → 52
