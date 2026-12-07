@@ -428,6 +428,10 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 
 /* ---------- charts ---------- */
 .accbars { width: 100%; border-collapse: collapse; table-layout: fixed; }
+/* A panel's children get 18 px side margins: the table fits between them, not past them. */
+.panel > .accbars { width: calc(100% - 36px); }
+.accbars-col-label { width: 30%; }
+.accbars-col-n { width: 38%; }
 .accbars th, .accbars td { padding: 6px 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
 .accbars tr:last-child > * { border-bottom: 0; }
 .accbars-label { text-align: left; font-weight: 500; padding-right: 12px; width: 30%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -440,7 +444,9 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .accbars-ci::after { right: 0; }
 .accbars-ci-text { color: var(--ink-2); }
 .accbars-value { width: 48px; text-align: right; font-weight: 600; }
-.accbars-n { width: 176px; text-align: right; white-space: nowrap; padding-left: 12px; font-size: 12px; color: var(--ink-2); }
+.accbars-n { text-align: right; padding-left: 12px; font-size: 12px; color: var(--ink-2); }
+/* Wraps between its parts on a narrow panel, never inside "n = 37" or "24–54%". */
+.accbars-n > span { white-space: nowrap; }
 .small-sample { margin-left: 6px; padding: 0 4px; border-radius: 3px; background: var(--pending-bg); color: var(--pending); font-weight: 600; font-size: 11px; }
 .chart { margin: 0; display: grid; gap: 8px; }
 .plot { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: 180px auto; column-gap: 8px; }

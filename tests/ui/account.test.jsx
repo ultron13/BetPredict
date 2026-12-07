@@ -28,11 +28,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('auth client', () => {
   it('reads the session, and maps failures to clear errors', async () => {
-    stub({ 'GET /api/auth/me': () => json({ user: USER }) })
+    stub({ 'GET /api/auth/session': () => json({ user: USER }) })
     expect(await fetchMe()).toEqual({ available: true, user: USER })
-    stub({ 'GET /api/auth/me': () => json({ error: 'unauthenticated' }, 401) })
+    stub({ 'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401) })
     expect(await fetchMe()).toEqual({ available: true, user: null })
-    stub({ 'GET /api/auth/me': () => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }) })
+    stub({ 'GET /api/auth/session': () => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }) })
     expect(await fetchMe()).toEqual({ available: false }) // a static host answering with index.html
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
     expect(await fetchMe()).toEqual({ available: false })
@@ -62,7 +62,7 @@ describe('AccountMenu', () => {
   it('signs in, shows the account and signs out', async () => {
     const user = userEvent.setup()
     stub({
-      'GET /api/auth/me': () => json({ error: 'unauthenticated' }, 401),
+      'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401),
       'POST /api/auth/login': (b) => (b.password === 'correct horse battery' ? json({ user: USER }) : json({ error: 'invalid_credentials', message: 'Email or password is incorrect.' }, 401)),
       'POST /api/auth/logout': () => new Response(null, { status: 204 }),
     })
@@ -92,7 +92,7 @@ describe('AccountMenu', () => {
   it('creates an account, checking the password length first and showing field errors', async () => {
     const user = userEvent.setup()
     const fn = stub({
-      'GET /api/auth/me': () => json({ error: 'unauthenticated' }, 401),
+      'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401),
       'POST /api/auth/register': (b) => (b.email === 'taken@example.com'
         ? json({ error: 'email_taken', field: 'email', message: 'That email is already registered. Sign in instead.' }, 409)
         : json({ user: { ...USER, email: b.email, role: 'admin' === b.role ? 'admin' : 'user' } }, 201)),
@@ -124,7 +124,7 @@ describe('AccountMenu', () => {
 
   it('switches modes and closes on Escape or the close button', async () => {
     const user = userEvent.setup()
-    stub({ 'GET /api/auth/me': () => json({ error: 'unauthenticated' }, 401) })
+    stub({ 'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401) })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
     await user.click(screen.getByRole('button', { name: 'Create an account' }))

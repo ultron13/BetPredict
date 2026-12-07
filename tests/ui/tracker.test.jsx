@@ -300,6 +300,20 @@ describe('Bet tracker', () => {
     expect(within(hist).getByText('No void accumulators in the retained window.')).toBeInTheDocument()
   })
 
+  it('IMP-10-2 regression: several tickets of one size and date are separate rows with their ticket number (were duplicate React keys)', async () => {
+    const ticket = (n) => ({ ...HISTORY[0], ticket: n, legs: [{ home: `H${n}`, away: `A${n}`, market: 'Match Result', pick: `H${n} to win`, prob: 0.6, result: 'won' }] })
+    vi.stubGlobal('fetch', vi.fn(async () => json([ticket(1), ticket(2), ticket(3)])))
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const table = await screen.findByRole('table', { name: 'BetPredict accumulator history' })
+    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    expect(within(table).getByText('6 legs · ticket 2')).toBeInTheDocument()
+    await userEvent.click(within(table).getByRole('button', { name: /Show legs of ticket 3 of the 6-selection/ }))
+    expect(within(table).getByText(/H3 v A3/)).toBeInTheDocument()
+    expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
+  })
+
   it('says when no accumulator has won, and when the API is unreachable', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([HISTORY[1]])))
     const s = testSlate()

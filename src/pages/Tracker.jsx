@@ -38,6 +38,7 @@ export function historyCsv(rows) {
   return toCsv(rows, [
     ['Date', (a) => a.date],
     ['Size', (a) => a.size],
+    ['Ticket', (a) => a.ticket ?? 1],
     ['Status', (a) => a.status],
     ['Fair odds', (a) => a.fairOdds],
     ['Estimated chance', (a) => (a.combinedProb == null ? '' : round2(a.combinedProb * 100))],
@@ -419,13 +420,13 @@ function HistoryRow({ a }) {
     <>
       <tr className={a.status === 'won' ? 'is-won' : ''}>
         <td className="num">{fmtDateShort(a.date)}</td>
-        <td className="num">{a.size} legs</td>
+        <td className="num">{a.size} legs{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
         <td><ResultBadge status={a.status} /></td>
         <td className="ta-r num">{fmtOdds(a.fairOdds)}</td>
         <td className="num">{oneIn(a.combinedProb)}</td>
         <td className="num">{a.won} won · {a.lost} lost{a.void ? ` · ${a.void} void` : ''}{a.pending ? ` · ${a.pending} pending` : ''}</td>
         <td>
-          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`} aria-expanded={open} onClick={() => setOpen(!open)} />
+          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${a.ticket ? `ticket ${a.ticket} of ` : ''}the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`} aria-expanded={open} onClick={() => setOpen(!open)} />
         </td>
       </tr>
       {open && (
@@ -487,7 +488,7 @@ function AccaHistory() {
                 <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
               </tr>
             </thead>
-            <tbody>{rows.map((a) => <HistoryRow key={`${a.date}|${a.size}`} a={a} />)}</tbody>
+            <tbody>{rows.map((a) => <HistoryRow key={`${a.date}|${a.size}|${a.ticket ?? 1}`} a={a} />)}</tbody>
           </table>
         </div>
       )}

@@ -227,9 +227,9 @@ describe('ADM-08 admin console', () => {
 describe('ADM-08 the /admin route', () => {
   /** The admin fake plus the app's own endpoints; the slate API is down on purpose. */
   function appServer(user) {
-    const { fn } = server({ 'GET /api/auth/me': () => (user ? json({ user }) : json({ error: 'unauthenticated' }, 401)) })
+    const { fn } = server({ 'GET /api/auth/session': () => (user ? json({ user }) : json({ error: 'unauthenticated' }, 401)) })
     const admin = fn.getMockImplementation()
-    fn.mockImplementation(async (url, opts) => (String(url).startsWith('/api/admin') || String(url) === '/api/auth/me' ? admin(url, opts) : json({ error: 'down' }, 503)))
+    fn.mockImplementation(async (url, opts) => (String(url).startsWith('/api/admin') || String(url) === '/api/auth/session' ? admin(url, opts) : json({ error: 'down' }, 503)))
     return fn
   }
   const nav = () => screen.getByRole('complementary', { name: 'Main navigation' })

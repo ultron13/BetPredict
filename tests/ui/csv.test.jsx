@@ -40,7 +40,10 @@ describe('tracker exports', () => {
     expect(row).toBe('Sat,2026-12-04T09:00:00Z,2,1,3.46,R,50,lost,0,-50,Arsenal v Chelsea: Match Result Arsenal to win | Arsenal v Chelsea: Match Result Arsenal to win')
   })
   it('exports accumulator history with leg results', () => {
-    const csv = historyCsv([{ date: '2026-12-03', size: 6, status: 'won', fairOdds: 11.89, combinedProb: 0.08412, won: 6, lost: 0, void: 0, pending: 0, legs: [{ ...leg, result: 'won' }] }])
-    expect(csv.trim().split('\r\n')[1]).toBe('2026-12-03,6,won,11.89,8.41,6,0,0,0,Arsenal v Chelsea: Match Result Arsenal to win (won)')
+    const csv = historyCsv([{ date: '2026-12-03', size: 6, ticket: 2, status: 'won', fairOdds: 11.89, combinedProb: 0.08412, won: 6, lost: 0, void: 0, pending: 0, legs: [{ ...leg, result: 'won' }] }])
+    expect(csv.trim().split('\r\n')[0]).toBe('Date,Size,Ticket,Status,Fair odds,Estimated chance,Won,Lost,Void,Pending,Legs')
+    expect(csv.trim().split('\r\n')[1]).toBe('2026-12-03,6,2,won,11.89,8.41,6,0,0,0,Arsenal v Chelsea: Match Result Arsenal to win (won)')
+    // a row from before tickets is ticket 1
+    expect(historyCsv([{ date: '2026-12-03', size: 6, status: 'won', fairOdds: 2, combinedProb: 0.5, won: 6, lost: 0, void: 0, pending: 0, legs: [] }]).trim().split('\r\n')[1]).toMatch(/^2026-12-03,6,1,won/)
   })
 })

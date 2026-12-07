@@ -15,6 +15,8 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
   return (
     <table className="accbars">
       <caption className="sr-only">{caption}</caption>
+      {/* Column widths: with table-layout fixed they come from here, not the (hidden) head. */}
+      <colgroup><col className="accbars-col-label" /><col /><col className="accbars-col-n" /></colgroup>
       <thead className="sr-only">
         <tr><th scope="col">Group</th><th scope="col">Hit rate</th><th scope="col">Won–lost and 95% interval</th></tr>
       </thead>
@@ -34,10 +36,11 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
               </div>
             </td>
             <td className="accbars-n num">
-              <span className="accbars-size">n = {r.settled}</span> · {r.won}–{r.lost}
-              {r.void > 0 && <span className="muted"> · {r.void} void</span>}
-              {ci && <span className="accbars-ci-text"> · {ci[0]}–{ci[1]}%</span>}
-              {r.settled < SMALL_SAMPLE && <span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span>}
+              {/* Spaces between the parts are where a narrow panel wraps the line. */}
+              <span className="accbars-size">n = {r.settled}</span> <span>· {r.won}–{r.lost}</span>
+              {r.void > 0 && <>{' '}<span className="muted">· {r.void} void</span></>}
+              {ci && <>{' '}<span className="accbars-ci-text">· {ci[0]}–{ci[1]}%</span></>}
+              {r.settled < SMALL_SAMPLE && <>{' '}<span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span></>}
             </td>
           </tr>
           )

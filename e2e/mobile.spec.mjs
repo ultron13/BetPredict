@@ -67,3 +67,17 @@ test('E2E-12 at 375 px: accumulator sizes and tickets, Results and the stale not
   await expect(page.getByText("Today's slate is not published yet.")).toBeVisible()
   await noSideways(page)
 })
+
+test('E2E-14 at 375 px: Performance keeps its rates and intervals inside the panels', async ({ page }) => {
+  await adult(page)
+  await page.goto('/analytics')
+  await expect(page.getByRole('table', { name: 'Hit rate by provider' })).toBeVisible()
+  const over = await page.evaluate(() => [...document.querySelectorAll('.panel')].flatMap((panel) => {
+    const right = panel.getBoundingClientRect().right
+    return [...panel.querySelectorAll('*')]
+      .filter((el) => !el.closest('.table-scroll, .table-wrap, .sr-only') && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > right + 1)
+      .map((el) => `${panel.querySelector('h2')?.textContent}: ${el.className || el.tagName}`)
+  }))
+  expect(over).toEqual([])
+  await noSideways(page)
+})

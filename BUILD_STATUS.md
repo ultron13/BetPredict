@@ -1,19 +1,19 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-09: speed) · commit see `git log -1` · tests 1073/1073 · coverage 98.4 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-10: definition-of-done sweep) · commit see `git log -1` · tests 1076/1076 · coverage 98.41 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-10 definition-of-done sweep**.
+All ten items are done (I-10 recorded below). Open decisions are under "Needs the user (loop 5)".
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | 1073 / 1073 |
-| Coverage (statements) | 98.44 % | 98.38 % |
-| `npm run e2e` | 8 / 8 passed | **13 / 13** passed (I-07: +5 journeys) |
+| Tests (vitest) | 1007 / 1007 | **1076 / 1076** |
+| Coverage (statements) | 98.44 % | 98.41 % (gate 85 %) |
+| `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
 | Football matches with statistics on today's slate | 5 rows, 4 fixtures (one listed twice): only those kicking off on the slate date | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
@@ -22,7 +22,11 @@ Next: **I-10 definition-of-done sweep**.
 | Duplicate fixture listings across slates | 177 counted twice | 0 (counted once; `duplicates: 177`) |
 | Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | **1 of 25** (I-02) |
 | Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 38 fixtures: 19 listed by a result source (waiting), 17 with no result source, 2 not checked yet (kick-off after the window) (I-03) |
-| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | **306.60 kB (gzip 100.87 kB)** (I-09; 421.89 kB before it) |
+| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | **306.88 kB (gzip 100.93 kB)** (I-09; 421.89 kB before it) |
+| Console errors, every page at 1280 and 375 px (26 loads) | a 401 on every load (signed-out session check) | **0**; no failed request, no sideways scrolling (I-10) |
+| React duplicate-key warnings | Predictions (Hibernian v Rangers); Bet tracker 132 per load | **0** (I-05, I-10) |
+| Same match twice in one published ticket (today) | 8 of 63 tickets | **0** (I-05) |
+| `npm audit --omit=dev --audit-level=high` | 0 | 0 |
 
 ### Items
 - [x] **I-01 ★ Each fixture counts once** (IMP-01-1..8 ✅). `shared/identity.mjs`:
@@ -168,7 +172,50 @@ Next: **I-10 definition-of-done sweep**.
   because keys typed right after Ctrl+K were lost while it loaded (`app.test.jsx` caught it).
   Tests: the UI setup waits up to 5 s in `findBy*` / `waitFor` (a lazy page's first import is
   compiled on the spot under vitest). `npm run e2e` 13/13; verify green.
-- [ ] I-10 Definition-of-done sweep
+- [x] **I-10 Definition-of-done sweep** (IMP-10-1..4 ✅), 2026-12-07, API + Vite restarted first.
+  - **Manual smoke, every page at 1280 and 375 px** (13 pages × 2, signed out, Playwright on
+    the dev servers, screenshots kept out of the repo): every page shows its heading; after
+    the fixes below, **0 console errors, 0 failed requests, no sideways scrolling**.
+    - Fixed: the signed-out session check logged a 401 on every load. New
+      `GET /api/auth/session` (200, `{ user: null }` signed out) is the app's check; `/me`
+      still answers 401 for API clients (IMP-10-1).
+    - Fixed: the Bet tracker's BetPredict history keyed rows by date + size, so 6 tickets per
+      size gave 132 duplicate-key warnings a load and six identical-looking rows; rows now
+      key and show the ticket ("6 legs · ticket 2"), the expand button names it, the CSV has a
+      Ticket column (IMP-10-2).
+    - Fixed: on Performance the hit-rate tables ran 17 px past their panels at every width
+      (`width: 100%` plus the panel's 18 px margins; column widths taken from the hidden head
+      row, so the "n · won–lost · interval" cell overflowed). Now sized to the panel, widths
+      from a `<colgroup>`, and the cell wraps between its parts (E2E-13, E2E-14).
+    - Not an app fault: with Vite's dev build (React StrictMode doubles each request), loading
+      13 pages a minute from scratch reaches the API's 120 requests/min; a production load
+      makes 7 requests.
+  - **Performance page:** Wilson 95% intervals sit next to every rate (headline, provider,
+    sport, market) and "small n" marks fewer than 20. Log loss, RPS, Brier and skill against
+    the market are in place but show "No scored forecasts yet", and that is true: none of the
+    60 settled matches in the window has a forecast frozen before kick-off (32 had no
+    probabilities at all, since there is no `THE_ODDS_API_KEY`; 28 had the retired placeholder
+    model's, which is never scored). Real figures wait on the odds key (Needs the user).
+  - **Secrets:** `.env` is ignored (`.gitignore:4`), never tracked and in no commit
+    (`git log --all -- .env`: 0); each real key value from `.env` occurs in 0 tracked files,
+    0 files in `dist/` and 0 commits (checked by value, never printed); key-shaped strings in
+    the repo: only the test sentinel in `tests/server/secrets.test.mjs`; `grep -r OPENROUTER
+    dist/`: nothing; `.env.example` has no values (IMP-10-3).
+  - **No fake data:** no seeded randomness for displayed probabilities (`hashSeed` / `rnd()`
+    absent from `scripts/lib/providers.mjs`); `Math.random` only makes local saved-slip ids;
+    no lorem / sample / placeholder content in `src/`; matches without a stated time say TBD,
+    without statistics "Not available" (IMP-10-4). `npm audit --omit=dev`: 0 vulnerabilities.
+  - Left as is (noted): an empty state's title is a styled paragraph, not a heading.
+
+### Needs the user (loop 5)
+- `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
+  and scored on Performance (log loss, RPS, Brier, skill), and basketball/cricket results.
+- A result source for the competitions football-data.org's free plan lacks (Scottish
+  Premiership, FA Cup, Süper Lig, …; I-03): e.g. TheSportsDB supporter key or API-Football.
+- football-data.co.uk (A6): historical results and closing odds for a real Dixon–Coles fit and
+  backtest (I-06 built and tested both on synthetic data only).
+- footballpredictions.net / FreeSuperTips: terms allow personal, non-commercial use only (I-04).
+- The Sportskeeda AI-crawler question (earlier loops).
 
 ## Excluded matches: USC v Penn State removed (2026-12-07)
 - User report: USC v Penn State (basketball) has already been played, yet it was on every slate
@@ -742,6 +789,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-10: verify ✅ lint, 1076/1076, cov 98.41 %, build ok (main 306.88 kB); e2e **15/15**; smoke 26 page loads, 0 console errors; secrets and fake-data sweep clean; audit 0; IDs ticked: IMP-10-1..4, E2E-13..14
 - 2026-12-07 loop 5 I-09: verify ✅ lint, 1073/1073, cov 98.41 %, build ok (main 306.60 kB); e2e 13/13; IDs ticked: IMP-09-1..2
 - 2026-12-07 loop 5 I-08: verify ✅ lint, 1073/1073, cov 98.4 %, build ok; IDs ticked: SEC-06, IMP-08-1..4; UI unchanged (no e2e needed)
 - 2026-12-07 loop 5 I-07: verify ✅ lint, 1065/1065, cov 98.4 %, build ok; e2e **13/13**; IDs ticked: E2E-08..12, IMP-07-1

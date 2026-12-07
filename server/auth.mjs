@@ -171,6 +171,9 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   }))
 
   router.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }))
+  // The app's session check (I-10): signed out is an answer, not an error, so a visitor's
+  // browser console shows no failed request. /me keeps answering 401 for API clients.
+  router.get('/session', (req, res) => res.json({ user: req.user ? publicUser(req.user) : null }))
 
   return { attachUser, requireUser, requireAdmin, router }
 }

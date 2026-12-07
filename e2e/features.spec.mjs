@@ -95,3 +95,21 @@ test('E2E-11 admin Refresh: a run starts, the button waits, and the panel report
   await expect(panel).toContainText('Last manual run finished at', { timeout: 15_000 })
   await expect(button).toBeEnabled()
 })
+
+/** Elements inside a panel that reach past its right edge (scroll boxes excepted). */
+export const panelOverflow = (page) => page.evaluate(() => [...document.querySelectorAll('.panel')].flatMap((panel) => {
+  const right = panel.getBoundingClientRect().right
+  return [...panel.querySelectorAll('*')]
+    .filter((el) => !el.closest('.table-scroll, .table-wrap, .sr-only') && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > right + 1)
+    .map((el) => `${panel.querySelector('h2')?.textContent}: ${el.className || el.tagName} +${Math.round(el.getBoundingClientRect().right - right)}px`)
+}))
+
+test('E2E-13 Performance: hit rates with their intervals stay inside their panels', async ({ page }) => {
+  await adult(page)
+  await page.goto('/analytics')
+  const byProvider = page.getByRole('table', { name: 'Hit rate by provider' })
+  await expect(byProvider).toBeVisible()
+  await expect(byProvider).toContainText(/n = \d+/)
+  await expect(byProvider).toContainText(/\d+–\d+%/) // the 95% interval next to the rate
+  expect(await panelOverflow(page)).toEqual([])
+})

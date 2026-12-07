@@ -413,6 +413,10 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-08-4 | Server: the name and a renamed conversation title come back exactly as sent, as `application/json` with `nosniff` and a CSP whose `script-src` has no `'unsafe-inline'` (`tests/server/sec06.test.mjs`) |
 | [x] IMP-09-1 ★ | `npm run build`: the main JS chunk is smaller than the 417.85 kB baseline (306.60 kB); 11 pages and the assistant are separate chunks; no "dynamically imported … but also statically imported" warning |
 | [x] IMP-09-2 | No page behaves differently: `npm run e2e` 13/13 and the UI suite green; keys typed right after opening the command palette are not lost (it stays in the main chunk; `app.test.jsx` command palette) |
+| [x] IMP-10-1 | `GET /api/auth/session`: 200 `{ user: null }` signed out (also after logout or with a forged cookie), the user signed in, `no-store`; the app uses it, so a visitor's console shows no failed request (`tests/server/auth.test.mjs`) |
+| [x] IMP-10-2 | Regression: several tickets of one size and date in the BetPredict history are separate rows showing their ticket, with distinct expand labels and no duplicate-key warning; the CSV has a Ticket column (`tests/ui/tracker.test.jsx`, `tests/ui/csv.test.jsx`) |
+| [x] IMP-10-3 | Secrets sweep (manual, recorded in BUILD_STATUS): `.env` never tracked or committed; real key values in no tracked file, `dist/` file or commit; no `OPENROUTER` in `dist/` |
+| [x] IMP-10-4 | No-fake-data sweep (manual, recorded): no seeded randomness for displayed probabilities, no sample or placeholder content in `src/`; smoke of every page at 1280 and 375 px with 0 console errors |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 
@@ -457,6 +461,8 @@ and 1440 × 900.
 | [x] E2E-10 | Stale slate: browser clock two days ahead → "Today's slate is not published yet … 2 days ago" with "Check again"; no notice on a day picked from the history |
 | [x] E2E-11 | Admin Refresh: "Refresh now" starts a run, the panel says it started and then "Last manual run finished at …"; the button is enabled again |
 | [x] E2E-12 | 375 px: size picker, ticket switcher, a size without enough selections, Results and the stale notice, with no sideways scrolling (`e2e/mobile.spec.mjs`) |
+| [x] E2E-13 | Performance at 1280 px: the hit-rate tables show n, won–lost and the 95% interval, and nothing reaches past its panel (`e2e/features.spec.mjs`) |
+| [x] E2E-14 | Performance at 375 px: the same, with no sideways scrolling (`e2e/mobile.spec.mjs`) |
 
 ## 6. Manual smoke check (record the date and result in BUILD_STATUS.md)
 

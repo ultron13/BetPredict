@@ -102,6 +102,23 @@ describe('auth API', () => {
     expect((await request(ctx.app).post('/api/auth/login').set(H).send({ password: PW })).status).toBe(400)
   })
 
+  it('IMP-10-1 session: 200 with user null when signed out (no failed request in the browser console), the user when signed in', async () => {
+    const none = await request(ctx.app).get('/api/auth/session')
+    expect(none.status).toBe(200)
+    expect(none.body).toEqual({ user: null })
+    expect(none.headers['cache-control']).toBe('no-store')
+    await register(ctx.app)
+    const login = await request(ctx.app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW })
+    const cookie = cookiePair(login)
+    const me = await request(ctx.app).get('/api/auth/session').set('Cookie', cookie)
+    expect(me.status).toBe(200)
+    expect(me.body.user).toMatchObject({ email: 'ann@example.com', role: 'user' })
+    expect(me.body.user.passwordHash).toBeUndefined()
+    await request(ctx.app).post('/api/auth/logout').set(H).set('Cookie', cookie)
+    expect((await request(ctx.app).get('/api/auth/session').set('Cookie', cookie)).body).toEqual({ user: null })
+    expect((await request(ctx.app).get('/api/auth/session').set('Cookie', `${SESSION_COOKIE}=forged`)).body).toEqual({ user: null })
+  })
+
   it('AUTH-04 / AUTH-05 me with and without a session; logout revokes it', async () => {
     expect((await request(ctx.app).get('/api/auth/me')).status).toBe(401)
     await register(ctx.app)

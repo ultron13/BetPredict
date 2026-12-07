@@ -40,7 +40,8 @@ async function post(path, body) {
  */
 export async function fetchMe({ signal } = {}) {
   try {
-    const res = await fetch('/api/auth/me', { signal, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+    // /session answers 200 with user null when signed out (no failed request in the console).
+    const res = await fetch('/api/auth/session', { signal, credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
     if (res.status === 401) return { available: true, user: null }
     const type = res.headers.get('content-type') || ''
     if (!res.ok || !type.includes('json')) return { available: false }
