@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-05: statistics) · commit see `git log -1` · tests 1052/1052 · coverage 98.38 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-05: statistics) · commit see `git log -1` · tests 1055/1055 · coverage 98.34 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -15,7 +15,7 @@ Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
 | Coverage (statements) | 98.44 % | 98.38 % |
 | `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-04) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
-| Football matches with statistics on today's slate | 5 (all football-data.org covers on the slate date) | **19 of 19 covered** (I-05: previews kicking off up to 3 days ahead) |
+| Football matches with statistics on today's slate | 5 (all football-data.org covers on the slate date) | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
 | Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
 | Prediction-level graded tips (`predictions.overall.n`) | 228 | **144** (I-01) |
@@ -93,27 +93,35 @@ Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
   - **Needs the user (I-04):** whether BetPredict counts as personal, non-commercial use for
     footballpredictions.net / FreeSuperTips; `THE_ODDS_API_KEY` (bookmaker prices) remains the
     user's decision; nothing was signed up for.
-- [x] **I-05 Statistics now that the key is set** (IMP-05-1..7 ✅). Live `npm run fetch`
-  2026-12-07: **statistics on 5 → 19 football matches**, all 19 that football-data.org's free
-  plan covers on the slate (13 Championship, 2 Serie A, 2 La Liga, 1 Primeira Liga, 1
+- [x] **I-05 Statistics now that the key is set** (IMP-05-1..10 ✅). Live `npm run fetch`
+  2026-12-07: **statistics on 5 → 18 football matches**, all 18 that football-data.org's free
+  plan covers on the slate (12 Championship, 2 Serie A, 2 La Liga, 1 Primeira Liga, 1
   Champions League); every one has both league-table rows and both teams' last-5 form; the
-  other 66 football matches show "Not available" with the reason. Manual check (fresh API +
-  Vite, 2026-12-07): every one of the 19 panels opened from `?match=<id>` shows the table;
+  other 63 football matches show "Not available" with the reason. Manual check (fresh API +
+  Vite, 2026-12-07): every one of the 18 panels opened from `?match=<id>` shows the table;
   screenshots at 1280 px (Blackburn v Norwich, Fiorentina v Cagliari, an uncovered match) and
-  375 px (no sideways scroll; the table scrolls inside its box). Kept out of the repo.
+  375 px (no sideways scroll; the table scrolls inside its box), kept out of the repo.
   Bugs fixed:
-  - the day list was the slate date only, but previews are published days ahead: 14 of the
-    19 covered matches kick off 8–9 Dec. Now one request for the date + 3 days.
+  - the day list was the slate date only, but previews are published days ahead: 13 of the
+    18 covered matches kick off 8–9 Dec. Now one request for the date + 3 days.
   - form and head-to-head used `?status=FINISHED`, which returned 104 of the Championship's
     228 results (matchdays 1–11 almost missing, checked 2026-12-07); now the season list,
     keeping finished matches. Head-to-head still reads "No meeting yet this season" for all
-    19: checked against the full list, none of these pairs has met this season.
-  - Hibernian v Rangers was on the slate twice with the same id (bettingexpert 21:00 UTC,
-    Sports Mole and Statarea 20:00 UTC): a React duplicate-key error in the console. Football
-    listings of the same teams on the same date are now one match; added matches get a free id.
+    18: checked against the full list, none of these pairs has met this season.
+  - **one fixture, two rows.** Hibernian v Rangers was on the slate twice with the same id
+    (bettingexpert 21:00 UTC; Sports Mole and Statarea 20:00 UTC), a React duplicate-key error.
+    Football listings of the same teams on the same date are now one match; added matches
+    get a free id. Venezia v Sassuolo was on it twice under two ids: an earlier run had added
+    it from Sports Mole, a later one joined those tips to bettingexpert's listing, and
+    `carryForward` kept both. It now folds such a row into the match (old id kept in
+    `formerIds`, so saved slips still grade it). 8 of today's 63 published tickets held
+    Venezia v Sassuolo **twice**; the fetch now rebuilds tickets that hold a match twice or a
+    match no longer on the slate (as for an excluded match). Live: football rows 85 → 81, no
+    fixture twice, 63 tickets rebuilt with none needing it. The free AI model was rate-limited
+    during the rebuild: 7 tickets got a written summary (11 before).
   - a fetch run dropped settlement's `resultSource` marks; now kept until the next settle.
   - Console: one page load shows only the known signed-out 401 on `/api/auth/me` (I-10).
-    Loading 19 pages within a minute trips the API's 120 requests/min limit (429): expected.
+    Loading 18 pages within a minute trips the API's 120 requests/min limit (429): expected.
 - [ ] I-06 Open algorithm tests that need no download
 - [ ] I-07 ★ End-to-end journeys
 - [ ] I-08 SEC-06
@@ -692,7 +700,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
-- 2026-12-07 loop 5 I-05: verify ✅ lint, 1052/1052, cov 98.38 % stmts, build ok; e2e 8/8; IDs ticked: IMP-05-1..7; live fetch: statistics 19 of 19 covered (was 5); 19 panels checked in the browser, screenshots 1280/375
+- 2026-12-07 loop 5 I-05: verify ✅ lint, build ok; e2e 8/8; IDs ticked: IMP-05-1..10; 1055/1055, cov 98.34 %; live fetch: statistics 18 of 18 covered (was 5); 18 panels checked in the browser, screenshots 1280/375; duplicate rows folded (85 → 81), tickets rebuilt
 - 2026-12-07 loop 5 I-04: verify ✅ lint, 1045/1045, cov 98.38 % stmts, build ok; e2e 8/8; IDs ticked: IMP-04-1..5; live fetch: Statarea 32 tips, expert-pick matches 25 → 52
 - 2026-12-07 loop 5 I-03: verify ✅ lint, 1039/1039, cov 98.41 % stmts, build ok; e2e 8/8; IDs ticked: IMP-03-1..15; live settle + Data sources screenshots ✅
 - 2026-12-07 loop 5 I-02: verify ✅ lint, 1024/1024, cov 98.43 % stmts, build ok; e2e 8/8; IDs ticked: IMP-02-1..8; live fetch TBD 24 → 1

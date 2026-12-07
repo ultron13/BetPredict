@@ -265,6 +265,9 @@ export function selectionOptions(match, sport, date) {
 }
 
 /** Matches still open for selection (not settled). */
+/** A match by id, also by an id it had in an earlier fetch run (`formerIds`, I-05). */
+export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? matches?.find((x) => x.formerIds?.includes(id)) ?? null
+
 const openMatches = (slate) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result).map((m) => ({ m, sport: s.key })))
 
 /** Find one selection on a slate by its key. */
@@ -272,8 +275,10 @@ export function findSelection(slate, key) {
   if (!slate || typeof key !== 'string') return null
   const [date, sport, matchId] = key.split('|')
   if (date !== slate.slateDate) return null
-  const m = slate.sports.find((s) => s.key === sport)?.matches.find((x) => x.id === matchId)
-  return m ? selectionOptions(m, sport, date).find((o) => o.key === key) ?? null : null
+  const m = matchById(slate.sports.find((s) => s.key === sport)?.matches, matchId)
+  if (!m) return null
+  const k = m.id === matchId ? key : [date, sport, m.id, ...key.split('|').slice(3)].join('|')
+  return selectionOptions(m, sport, date).find((o) => o.key === k) ?? null
 }
 
 /**
@@ -460,7 +465,7 @@ export function gradeWithStored(slip, slatesByDate) {
 export function gradeSlip(slip, slatesByDate) {
   const grades = (slip.legs || []).map((l) => {
     const s = slatesByDate.get(l.date)
-    const m = s?.sports.find((x) => x.key === l.sport)?.matches.find((x) => x.id === l.matchId)
+    const m = matchById(s?.sports.find((x) => x.key === l.sport)?.matches, l.matchId)
     return gradeSlipLeg(l, m)
   })
   return { status: slipStatus(grades), grades }

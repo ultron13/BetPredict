@@ -29,7 +29,7 @@ import {
   BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport, scrapeStatarea,
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
-import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, CURATED_DATE } from './lib/slate.mjs'
+import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
@@ -211,6 +211,13 @@ export async function run({
       delete payload.accumulators
       delete payload.accumulatorsMeta
     }
+  }
+  // A ticket whose leg names no match on the slate, or that holds one match twice, is wrong
+  // (I-05): rebuild like an excluded match.
+  if (payload.accumulators && ticketsNeedRebuild(payload)) {
+    console.log('[fetch] rebuilding the published accumulators: a ticket held a match twice or a match no longer on the slate')
+    delete payload.accumulators
+    delete payload.accumulatorsMeta
   }
 
   // Match statistics (B12): only with FOOTBALL_DATA_API_KEY; otherwise every match's

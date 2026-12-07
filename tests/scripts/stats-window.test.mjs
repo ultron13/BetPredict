@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createStatsClient, addMatchStats, findFdMatch, fdWindowPath, fdSeasonPath, FD_BASE } from '../../scripts/lib/match-stats.mjs'
 import { carryForward } from '../../scripts/lib/slate.mjs'
-import { match, slate } from '../fixtures.mjs'
+import { match, slate, tip } from '../fixtures.mjs'
 
 const D = '2026-12-07'
 const ELC = { code: 'ELC', name: 'Championship' }
@@ -98,5 +98,55 @@ describe('I-05 one match per fixture on the board', () => {
     const fixture = { slug: 'lakers-vs-celtics', home: 'Lakers', away: 'Celtics', kickoff: '01:00', kickoffUtc: '2026-12-07T01:00:00.000Z', link: 'y' }
     const ms = buildSportMatches(SPORTS.find((s) => s.key === 'basketball'), [fixture], ex, D)
     expect(new Set(ms.map((m) => m.id)).size).toBe(ms.length)
+  })
+})
+
+describe('I-05 a fixture whose id changed between runs stays one row', () => {
+  const sm = (over = {}) => match({ id: 'venezia-vs-sassuolo', home: 'Venezia', away: 'Sassuolo', kickoffUtc: '2026-12-07T17:30:00.000Z', link: 'https://www.sportsmole.co.uk/x', ...over })
+  const be = (over = {}) => match({ id: 'sassuolo-vs-venezia', home: 'Venezia', away: 'Sassuolo', kickoffUtc: '2026-12-07T17:30:00.000Z', link: 'https://www.bettingexpert.com/football/sassuolo-vs-venezia', ...over })
+
+  it('IMP-05-8 regression: carryForward folds an earlier run\'s row into the same fixture under its new id (Venezia v Sassuolo was on 2026-12-07 twice)', () => {
+    const prev = slate(D, [{ key: 'football', name: 'Football', matches: [sm({ resultSource: { provider: 'football-data.org', competition: 'Serie A' } })] }])
+    const next = slate(D, [{ key: 'football', name: 'Football', matches: [be()] }])
+    carryForward(prev, next)
+    const ms = next.sports[0].matches
+    expect(ms.map((m) => m.id)).toEqual(['sassuolo-vs-venezia'])
+    expect(ms[0].formerIds).toEqual(['venezia-vs-sassuolo'])
+    expect(ms[0].resultSource).toMatchObject({ competition: 'Serie A' })
+    expect(next.totals.matches).toBe(1)
+    // a settled earlier row keeps its result and graded tips
+    const settled = slate(D, [{ key: 'football', name: 'Football', matches: [sm({ result: { status: 'won', score: '2-1' }, tips: [] })] }])
+    const again = slate(D, [{ key: 'football', name: 'Football', matches: [be()] }])
+    carryForward(settled, again)
+    expect(again.sports[0].matches[0].result).toMatchObject({ score: '2-1' })
+    // another fixture of the same teams (another date) is not folded
+    const other = slate(D, [{ key: 'football', name: 'Football', matches: [sm({ kickoffUtc: '2026-12-20T15:00:00.000Z' })] }])
+    const n3 = slate(D, [{ key: 'football', name: 'Football', matches: [be()] }])
+    carryForward(other, n3)
+    expect(n3.sports[0].matches).toHaveLength(2)
+  })
+
+  it('IMP-05-9 a saved slip leg keyed by the old id still finds its match', async () => {
+    const { gradeSlip, findSelection } = await import('../../shared/slip.mjs')
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [be({ formerIds: ['venezia-vs-sassuolo'], result: { status: 'won', score: '2-1', home: 2, away: 1 } })] }])
+    const leg = { date: D, sport: 'football', matchId: 'venezia-vs-sassuolo', market: 'Match Result', pick: 'Venezia to win', odds: 2 }
+    const { grades } = gradeSlip({ legs: [leg] }, new Map([[D, s]]))
+    expect(grades[0]).toBe('won') // was 'pending' for ever: the old id named no match
+    const open = slate(D, [{ key: 'football', name: 'Football', matches: [be({ formerIds: ['venezia-vs-sassuolo'], tips: [tip('sm', 'Match Result', 'Venezia to win')] })] }])
+    expect(findSelection(open, `${D}|football|venezia-vs-sassuolo|Match Result|Venezia to win`)).toMatchObject({ matchId: 'sassuolo-vs-venezia' })
+  })
+
+  it('IMP-05-10 published tickets are rebuilt when a leg names no match on the slate or two legs are the same match', async () => {
+    const { ticketsNeedRebuild } = await import('../../scripts/lib/slate.mjs')
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [be({ formerIds: ['venezia-vs-sassuolo'] }), match({ id: 'a-vs-b', home: 'A', away: 'B' })] }])
+    const ticket = (...ids) => ({ size: ids.length, status: 'built', legs: ids.map((id) => ({ sport: 'football', matchId: id })) })
+    s.accumulators = [ticket('sassuolo-vs-venezia', 'a-vs-b')]
+    expect(ticketsNeedRebuild(s)).toBe(false)
+    s.accumulators = [ticket('sassuolo-vs-venezia', 'venezia-vs-sassuolo')] // the same match twice
+    expect(ticketsNeedRebuild(s)).toBe(true)
+    s.accumulators = [ticket('gone-vs-gone', 'a-vs-b')] // a leg on no match
+    expect(ticketsNeedRebuild(s)).toBe(true)
+    s.accumulators = [{ size: 6, status: 'not_enough', legs: [] }]
+    expect(ticketsNeedRebuild(s)).toBe(false)
   })
 })

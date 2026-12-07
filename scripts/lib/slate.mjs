@@ -332,6 +332,31 @@ export function mergeTipHistory(prevTips = [], nextTips = [], at = new Date().to
   return { tips, history }
 }
 
+/**
+ * Whether the published tickets must be rebuilt: a leg names no match on the slate (its id
+ * is gone) or one ticket holds the same match twice (I-05: 8 tickets on 2026-12-07 held
+ * Venezia v Sassuolo under both of its ids).
+ */
+export function ticketsNeedRebuild(slate) {
+  const where = new Map()
+  for (const sp of slate.sports ?? []) {
+    for (const m of sp.matches ?? []) {
+      where.set(`${sp.key}|${m.id}`, m)
+      for (const id of m.formerIds ?? []) where.set(`${sp.key}|${id}`, m)
+    }
+  }
+  return (slate.accumulators ?? []).some((a) => {
+    if (a.status !== 'built') return false
+    const seen = new Set()
+    return (a.legs ?? []).some((l) => {
+      const m = where.get(`${l.sport}|${l.matchId}`)
+      if (!m || seen.has(m)) return true
+      seen.add(m)
+      return false
+    })
+  })
+}
+
 export function carryForward(prev, next) {
   if (!prev?.sports?.length) return next
   const nextSports = new Map(next.sports.map((s) => [s.key, s]))
@@ -344,8 +369,16 @@ export function carryForward(prev, next) {
     }
     const byId = new Map(ns.matches.map((m) => [m.id, m]))
     for (const pm of ps.matches || []) {
-      const nm = byId.get(pm.id)
-      if (!nm) { ns.matches.push(pm); continue }
+      let nm = byId.get(pm.id)
+      if (!nm) {
+        // The same fixture under another id this run (I-05: a match a source added on its own
+        // earlier, now listed by bettingexpert): fold it in, keeping the old id resolvable.
+        nm = ns.matches.find((m) => sameMatch(ps.key, m, pm))
+        if (!nm) { ns.matches.push(pm); continue }
+        nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...(pm.formerIds ?? []), pm.id])].filter((id) => id !== nm.id)
+      } else if (pm.formerIds?.length) {
+        nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...pm.formerIds])]
+      }
       const f = mergeForecasts(pm.forecasts, nm.forecasts)
       if (f && Object.keys(f).length) nm.forecasts = f
       // Settlement's record of which source lists the match (I-03); the next settle updates it.
