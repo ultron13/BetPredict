@@ -1,7 +1,7 @@
 import { CircleCheck, CircleAlert, CircleX, CircleDashed, CircleMinus, CirclePause } from 'lucide-react'
 import { Panel, ExternalAnchor, ICON } from '../components/ui.jsx'
 import { KindTag } from '../components/predictions.jsx'
-import { PROVIDERS } from '../lib/catalog.js'
+import { PROVIDERS, sportMeta } from '../lib/catalog.js'
 import { fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
 
 const STATUS = {
@@ -47,7 +47,53 @@ export function providerRows(slate, matches) {
   })
 }
 
-export default function Sources({ slate, matches, origin }) {
+/**
+ * Which competitions' tipped matches a result source lists (I-03), over the 31-day window,
+ * each fixture once. A match no source lists can never be settled.
+ */
+export function SettlementCoverage({ coverage }) {
+  if (!coverage) return <p className="muted panel-pad">Settlement coverage was not reported by this server.</p>
+  const { totals, rows } = coverage
+  return (
+    <>
+      <p className="panel-pad">
+        {totals.noSource
+          ? `${fmtInt(totals.noSource)} tipped ${totals.noSource === 1 ? 'match has' : 'matches have'} no result source: no configured source (football-data.org's free plan; The Odds API for basketball and cricket when its key is set) lists ${totals.noSource === 1 ? 'it' : 'them'}, so ${totals.noSource === 1 ? 'it' : 'they'} cannot be settled. ${fmtInt(totals.noSourceFinal)} ${totals.noSourceFinal === 1 ? 'is' : 'are'} 48 h past kick-off and shown as "No result source" instead of pending.`
+          : 'Every tipped match is listed by a result source, or is still waiting for its first check.'}
+      </p>
+      <div className="table-scroll">
+        <table className="data-table" aria-label="Settlement coverage per competition">
+          <thead>
+            <tr>
+              <th scope="col">Sport</th>
+              <th scope="col">Competition</th>
+              <th scope="col" className="ta-r">Tipped</th>
+              <th scope="col" className="ta-r">Settled</th>
+              <th scope="col" className="ta-r">Listed, not settled yet</th>
+              <th scope="col" className="ta-r">No result source</th>
+              <th scope="col" className="ta-r">Not checked yet</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.sport}|${r.competition}`}>
+                <td>{sportMeta(r.sport).name || r.sport}</td>
+                <th scope="row">{r.competition}</th>
+                <td className="ta-r num">{fmtInt(r.tipped)}</td>
+                <td className="ta-r num">{fmtInt(r.settled)}</td>
+                <td className="ta-r num">{fmtInt(r.listed)}</td>
+                <td className="ta-r num">{fmtInt(r.noSource)}</td>
+                <td className="ta-r num">{fmtInt(r.unchecked)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+export default function Sources({ slate, matches, origin, stats }) {
   const rows = providerRows(slate, matches)
   const reported = Boolean(slate?.ingest)
   return (
@@ -94,6 +140,10 @@ export default function Sources({ slate, matches, origin }) {
             </tbody>
           </table>
         </div>
+      </Panel>
+
+      <Panel title="Settlement coverage" meta="Tipped matches over the last 31 days, each fixture once, by whether a result source lists them.">
+        <SettlementCoverage coverage={stats?.coverage} />
       </Panel>
 
       <div className="two-col">

@@ -209,10 +209,19 @@ describe('ADM-05 data quality', () => {
     expect(dataQuality({ dates: [D, '2026-12-03'], slates: [today, yesterday] }, now)).toEqual({
       slateDate: D, generatedAt: '2026-12-04T09:30:00.000Z', slateAgeMinutes: 150,
       matches: 4, unpriced: 3, withoutProbabilities: 3, withoutPredictions: 2, unlisted: 1,
-      unsettledPast: 1, pastMatches: 2, retainedDays: 2,
+      unsettledPast: 1, pastMatches: 2, retainedDays: 2, noResultSource: 0, coverageGaps: [],
       sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page changed' }],
     })
     expect(dataQuality({}, now)).toMatchObject({ slateDate: null, slateAgeMinutes: null, matches: 0, unsettledPast: 0 })
+  })
+  it('IMP-03-7 reports tipped matches with no result source, per competition', () => {
+    const old = slate('2026-12-01', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'hib', home: 'Hibernian', away: 'Rangers', tips: [tip('sm', 'Match Result', 'Draw')], resultSource: { provider: null, competition: 'Scottish Premiership' } }),
+      match({ id: 'bla', home: 'Blackburn', away: 'Norwich', tips: [tip('sm', 'Match Result', 'Draw')], resultSource: { provider: 'football-data.org', competition: 'Championship' } }),
+    ] }])
+    const q = dataQuality({ dates: ['2026-12-01'], slates: [old] }, new Date('2026-12-07T00:00:00Z'))
+    expect(q.noResultSource).toBe(1)
+    expect(q.coverageGaps).toEqual([expect.objectContaining({ sport: 'football', competition: 'Scottish Premiership', tipped: 1, noSource: 1, noSourceFinal: 1 })])
   })
   it('is served to admins', async () => {
     const { as, admin } = await setup()

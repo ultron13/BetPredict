@@ -4,7 +4,7 @@
 // guessed time: a page without a stated time leaves the match "TBD".
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { parseSportsMoleKickoff, scrapeSportsMole } from '../../scripts/lib/providers.mjs'
+import { parseSportsMoleKickoff, parseSportsMoleEvent, scrapeSportsMole } from '../../scripts/lib/providers.mjs'
 import { zonedToUtc } from '../../shared/dates.mjs'
 import { createStatsClient, addMatchStats, FD_BASE } from '../../scripts/lib/match-stats.mjs'
 import { stubNetwork, sportsMoleIndex } from './net.mjs'
@@ -32,6 +32,11 @@ describe('I-02 kick-off times', () => {
     expect(parseSportsMoleKickoff(header('Feb 30, 2026 3pm'))).toBeNull()
   })
 
+  it('IMP-03-13 reads the competition from the same header', () => {
+    expect(parseSportsMoleEvent(ARTICLE)).toEqual({ kickoffUtc: '2026-12-08T19:45:00.000Z', league: 'Championship' })
+    expect(parseSportsMoleEvent('<p>none</p>')).toEqual({ kickoffUtc: null, league: null })
+  })
+
   it('IMP-02-3 zonedToUtc handles both sides of the clock change', () => {
     expect(zonedToUtc('2026-03-29', '00:30', 'Europe/London')).toBe('2026-03-29T00:30:00.000Z')
     expect(zonedToUtc('2026-03-29', '03:00', 'Europe/London')).toBe('2026-03-29T02:00:00.000Z')
@@ -48,7 +53,7 @@ describe('I-02 kick-off times', () => {
       [/leeds-vs-hull/, '<p>We say: Leeds United 2-0 Hull City</p>'],
     ])
     const { map } = await scrapeSportsMole()
-    expect(map.get('blackburn|norwich')).toMatchObject({ hg: 2, ag: 2, kickoffUtc: '2026-12-08T19:45:00.000Z', kickoff: '19:45' })
+    expect(map.get('blackburn|norwich')).toMatchObject({ hg: 2, ag: 2, kickoffUtc: '2026-12-08T19:45:00.000Z', kickoff: '19:45', league: 'Championship' })
     expect(map.get('leeds|hull').kickoffUtc).toBeUndefined()
     expect(map.get('leeds|hull').kickoff).toBeUndefined()
   })
@@ -60,6 +65,9 @@ describe('I-02 kick-off times', () => {
     expect(extras.get('blackburn|norwich')).toMatchObject({ kickoffUtc: '2026-12-08T19:45:00.000Z', kickoff: '19:45' })
     const [m] = buildSportMatches(SPORTS[0], [], extras, '2026-12-07')
     expect(m).toMatchObject({ kickoffUtc: '2026-12-08T19:45:00.000Z', kickoff: '19:45' })
+    // IMP-03-13: and the competition a source stated
+    const withLeague = mergeFootballExtras([new Map([['blackburn|norwich', { ...sm.get('blackburn|norwich'), league: 'Championship' }]])], tipsFromProvider, '2026-12-07')
+    expect(buildSportMatches(SPORTS[0], [], withLeague, '2026-12-07')[0].league).toBe('Championship')
   })
 
   it('IMP-02-5 football-data.org fills a missing kick-off, never overwrites a stated one, and leaves others TBD', async () => {

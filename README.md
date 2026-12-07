@@ -641,6 +641,19 @@ or the same reasons. Injuries and team news are not collected.
   still without one; a time a source stated is never overwritten. A preview for a later day
   shows that day ("8 Dec 19:45") and stays *upcoming* until its UTC kick-off. Nothing is
   guessed: a page that states no time leaves the match "TBD".
+- **Settlement coverage (I-03):** `npm run settle` asks football-data.org for every fixture
+  (any status) from the oldest retained date to 3 days after the newest (`dateTo` is
+  exclusive, so the request sends the day after), and records on each unsettled tipped match
+  whether a result source lists it (`resultSource: { provider, competition, checkedAt }`;
+  basketball and cricket count as covered only with `THE_ODDS_API_KEY`). A match kicking off
+  after that window stays unchecked. 48 h after kick-off (or after the slate day when no time is
+  stated) a match no source lists is **"No result source"**, not pending: on the board, in
+  `/api/dates` (`noSource`) and `/api/stats` (`noSource`, `daily[].noSource`). `/api/stats`
+  `coverage` and the **Data sources** page list tipped matches per sport and competition
+  (tipped, settled, listed, no result source, not checked yet; each fixture once); the admin
+  data-quality panel shows the count and the competitions with gaps. An unlisted match whose
+  page is a Sports Mole preview gets its competition from that page's header (at most 25
+  articles a run). TheSportsDB's free key is still asked but counts as covering nothing.
 - **Tips are stored once** per provider, market and pick (case and spacing ignored), with the
   market mapped to the app's names (1X2 → Match Result, BTTS → Both Teams To Score…; unknown
   names are kept), the page it came from (`sourceUrl`; the provider's site for the hand-curated

@@ -371,6 +371,21 @@ reproduce every number below.
 | [x] IMP-02-6 | A stated UTC kick-off decides the status: tomorrow's match on today's slate is upcoming (`tests/ui/lib.test.js`) |
 | [x] IMP-02-7 | `kickoffDay` names the day only when the kick-off is on another date than the slate |
 | [x] IMP-02-8 | Regression: the merged extras and the slate match keep the stated kick-off (the merge dropped it) |
+| [x] IMP-03-1 ★ | Settlement marks each unsettled tipped match with the result source that lists it, or none; settled and untipped matches are left alone; an unchanged mark keeps its first `checkedAt` (`tests/shared/coverage.test.mjs`) |
+| [x] IMP-03-2 | Football is not marked when football-data.org was not asked; The Odds API covers basketball only when configured |
+| [x] IMP-03-3 ★ | "No result source" only 48 h after kick-off (after the slate day when no time is stated); never for a listed, settled or unchecked match |
+| [x] IMP-03-4 | Coverage per sport and competition, each fixture once, worst first |
+| [x] IMP-03-5 | `settle` marks the slates and saves them; a second run with the same answer saves nothing (`tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-03-6 ★ | Not pending in `computeStats`, the per-date summary or daily rows; `noSource` and `coverage` served |
+| [x] IMP-03-7 | Admin data quality: `noResultSource` and the competitions with gaps (`tests/server/admin.test.mjs`) |
+| [x] IMP-03-8 | UI: status `no_source` 48 h on; not counted as pending in the KPIs (`tests/ui/lib.test.js`) |
+| [x] IMP-03-9 | The Data sources page lists every competition with its gaps; says so when not reported or no gaps; badge label (`tests/ui/coverage.test.jsx`) |
+| [x] IMP-03-10 | The admin data-quality panel shows the count and the competitions (`tests/ui/admin.test.jsx`) |
+| [x] IMP-03-11 | "West Brom" and "Athletic Bilbao" match football-data.org's names (`tests/shared/identity.test.mjs`) |
+| [x] IMP-03-12 | A match kicking off after the checked window stays unchecked; an earlier run's mark is taken back |
+| [x] IMP-03-13 | The competition is read from the Sports Mole header and kept through the merge (`tests/scripts/kickoff-times.test.mjs`) |
+| [x] IMP-03-14 | Regression: football-data.org's `dateTo` is exclusive; settlement asks for the day after the window |
+| [x] IMP-03-15 | `settle` names an unlisted Sports Mole match's competition from its article, once |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

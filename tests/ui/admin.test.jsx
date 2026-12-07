@@ -17,7 +17,7 @@ const JOBS = [
   { id: 'j1', type: 'fetch', status: 'ok', startedAt: '2026-12-05T06:00:00.000Z', durationMs: 41200, error: null },
   { id: 'j2', type: 'fetch', status: 'error', startedAt: '2026-12-04T06:00:00.000Z', durationMs: 9000, error: 'sk: HTTP 503' },
 ]
-const QUALITY = { slateDate: '2026-12-05', generatedAt: '2026-12-05T06:01:00.000Z', slateAgeMinutes: 95, matches: 266, unpriced: 264, withoutProbabilities: 264, withoutPredictions: 224, unlisted: 42, unsettledPast: 3, pastMatches: 270, retainedDays: 2, sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page may have changed' }] }
+const QUALITY = { slateDate: '2026-12-05', generatedAt: '2026-12-05T06:01:00.000Z', slateAgeMinutes: 95, matches: 266, unpriced: 264, withoutProbabilities: 264, withoutPredictions: 224, unlisted: 42, unsettledPast: 3, pastMatches: 270, retainedDays: 2, noResultSource: 7, coverageGaps: [{ sport: 'football', competition: 'Scottish Premiership', tipped: 6, settled: 0, listed: 0, noSource: 6, noSourceFinal: 6, unchecked: 0 }], sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page may have changed' }] }
 const USERS = [
   { id: 'me', email: 'admin@example.com', role: 'admin', disabled: false, createdAt: '2026-12-01T10:00:00.000Z' },
   { id: 'u2', email: 'ann@example.com', role: 'user', disabled: false, createdAt: '2026-12-02T10:00:00.000Z' },
@@ -74,6 +74,9 @@ describe('ADM-08 admin console', () => {
     expect(within(quality).getByText('224')).toBeInTheDocument()
     expect(within(quality).getByText(/of 270 over 2 retained days/)).toBeInTheDocument()
     expect(within(quality).getByText(/sk: page may have changed/)).toBeInTheDocument()
+    // IMP-03-10: tipped matches no result source lists, and where
+    expect(within(quality).getByText('Tipped, no result source')).toBeInTheDocument()
+    expect(within(quality).getByText(/Scottish Premiership \(football\): 6 of 6 tipped/)).toBeInTheDocument()
     expect(await within(panel('Fetch runs')).findByText('sk: HTTP 503')).toBeInTheDocument()
     expect(await within(panel('Users')).findByText('ann@example.com')).toBeInTheDocument()
     expect(await within(panel('Assistant tool usage')).findByText('build_accumulator')).toBeInTheDocument()

@@ -1,0 +1,112 @@
+// Settlement coverage (I-03). A tipped match settles only if some result source lists it:
+// football-data.org (football, its free-plan competitions), The Odds API (basketball and
+// cricket, with THE_ODDS_API_KEY). TheSportsDB's free key is also asked, but it returns a
+// few events a day, so it is not counted as covering anything. Settlement records on each
+// unsettled tipped match whether a source lists it (`resultSource`); 48 h after kick-off a
+// match no source lists is "no result source" instead of pending, and the gaps are counted
+// per competition. Nothing is inferred: a match never checked stays pending.
+import { sameTeam, kickoffDate, dedupeSlates, PREVIEW_DAYS } from './identity.mjs'
+import { pickHeadline, normalizeMatch } from './predictions.mjs'
+
+export const NO_SOURCE_HOURS = 48
+export const ODDS_API_RESULT_SPORTS = new Set(['basketball', 'cricket'])
+export const UNKNOWN_COMPETITION = 'Competition not stated'
+
+const DAY = 86_400_000
+const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / DAY)
+
+/** Whether a match has a tip that can be graded. */
+export const isTipped = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
+
+/** A provider fixture for a slate match: same teams in order, on the kick-off date or within the preview window. */
+function findFixture(m, slateDate, fixtures) {
+  const kd = kickoffDate(m)
+  return fixtures.find((f) => {
+    if (!sameTeam(m.home, f.home) || !sameTeam(m.away, f.away)) return false
+    const fd = String(f.utcDate ?? '').slice(0, 10)
+    if (kd) return fd === kd
+    const gap = dayNo(fd) - dayNo(slateDate)
+    return gap >= -1 && gap <= PREVIEW_DAYS
+  }) ?? null
+}
+
+/**
+ * Record on each unsettled tipped match whether a result source lists it. `fixtures` are
+ * football-data.org's fixtures of the window (any status) and `fdChecked` says that request
+ * succeeded (`fdTo` is the window's last date); without it football is left unmarked, and so
+ * is a match kicking off after `fdTo`. Returns the number of matches whose
+ * mark changed (an unchanged mark keeps its first `checkedAt`).
+ */
+export function markResultSources(slate, { fixtures = [], fdChecked = false, fdTo = null, oddsApi = false } = {}, now = new Date()) {
+  let n = 0
+  const checkedAt = now.toISOString()
+  for (const sp of slate.sports ?? []) {
+    for (const m of sp.matches ?? []) {
+      if (m.result || !isTipped(m)) continue
+      let source
+      if (sp.key === 'football') {
+        if (!fdChecked) continue
+        // Kicking off after the window asked for: not checked yet.
+        const kd = kickoffDate(m)
+        if (fdTo && kd && kd > fdTo) {
+          if (m.resultSource) { delete m.resultSource; n++ } // an earlier run's mark no longer applies
+          continue
+        }
+        const f = findFixture(m, slate.slateDate, fixtures)
+        source = f ? { provider: 'football-data.org', competition: f.competition ?? m.league ?? null } : { provider: null, competition: m.league ?? null }
+      } else {
+        source = { provider: oddsApi && ODDS_API_RESULT_SPORTS.has(sp.key) ? 'the-odds-api' : null, competition: m.league ?? null }
+      }
+      const was = m.resultSource
+      if (was && was.provider === source.provider && was.competition === source.competition) continue // unchanged
+      m.resultSource = { ...source, checkedAt }
+      n++
+    }
+  }
+  return n
+}
+
+/** The instant from which an unsettled, unlisted match counts as "no result source". */
+function noSourceFrom(m, slateDate) {
+  const k = Date.parse(m.kickoffUtc ?? '')
+  const start = Number.isFinite(k) ? k : Date.parse(`${slateDate}T00:00:00Z`) + DAY
+  return start + NO_SOURCE_HOURS * 3_600_000
+}
+
+/** True when no result source lists the match and its kick-off was 48 h or more ago. */
+export function isNoResultSource(m, slateDate, now = new Date()) {
+  if (m?.result || !m?.resultSource || m.resultSource.provider !== null) return false
+  return now.getTime() >= noSourceFrom(m, slateDate)
+}
+
+/**
+ * Tipped matches per sport and competition over the given slates, each fixture once (I-01):
+ * tipped, settled, listed by a result source, no result source (and how many of those are
+ * past the 48 h mark), and unchecked. Rows with the most gaps first.
+ */
+export function settlementCoverage(slates, now = new Date()) {
+  const rows = new Map()
+  const blank = () => ({ tipped: 0, settled: 0, listed: 0, noSource: 0, noSourceFinal: 0, unchecked: 0 })
+  const totals = blank()
+  for (const s of dedupeSlates(slates.filter(Boolean))) {
+    for (const sp of s.sports ?? []) {
+      for (const m of sp.matches ?? []) {
+        if (!isTipped(m) && !m.result) continue
+        const competition = m.resultSource?.competition ?? m.league ?? UNKNOWN_COMPETITION
+        const key = `${sp.key}|${competition}`
+        const r = rows.get(key) ?? rows.set(key, { sport: sp.key, competition, ...blank() }).get(key)
+        const bump = (k) => { r[k]++; totals[k]++ }
+        bump('tipped')
+        if (m.result) bump('settled')
+        else if (!m.resultSource) bump('unchecked')
+        else if (m.resultSource.provider) bump('listed')
+        else {
+          bump('noSource')
+          if (isNoResultSource(m, s.slateDate, now)) bump('noSourceFinal')
+        }
+      }
+    }
+  }
+  const list = [...rows.values()].sort((a, b) => b.noSource - a.noSource || b.tipped - a.tipped || a.competition.localeCompare(b.competition))
+  return { rows: list, totals }
+}

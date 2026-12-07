@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T15:33:34.186Z",
+  "generatedAt": "2026-12-07T15:51:28.629Z",
   "slateDate": "2026-12-07",
   "totals": {
     "sports": 8,
@@ -58,39 +58,39 @@
     }
   },
   "ingest": {
-    "startedAt": "2026-12-07T15:33:25.684Z",
-    "finishedAt": "2026-12-07T15:33:34.186Z",
+    "startedAt": "2026-12-07T15:51:03.958Z",
+    "finishedAt": "2026-12-07T15:51:28.629Z",
     "providers": {
       "bettingexpert": {
         "status": "ok",
         "count": 225,
-        "at": "2026-12-07T15:33:34.183Z"
+        "at": "2026-12-07T15:51:28.628Z"
       },
       "sm": {
         "status": "ok",
         "count": 23,
-        "at": "2026-12-07T15:33:27.664Z"
+        "at": "2026-12-07T15:51:07.443Z"
       },
       "sk": {
         "status": "ok",
         "count": 2,
-        "at": "2026-12-07T15:33:34.184Z"
+        "at": "2026-12-07T15:51:28.628Z"
       },
       "oddsapi": {
         "status": "not_configured",
         "count": 0,
-        "at": "2026-12-07T15:33:27.666Z"
+        "at": "2026-12-07T15:51:07.762Z"
       },
       "curated": {
         "status": "inactive",
         "count": 0,
-        "at": "2026-12-07T15:33:25.684Z",
+        "at": "2026-12-07T15:51:03.958Z",
         "note": "Curated tips apply to 2026-06-09 only"
       },
       "model": {
         "status": "unavailable",
         "count": 0,
-        "at": "2026-12-07T15:33:34.186Z",
+        "at": "2026-12-07T15:51:28.629Z",
         "note": "No fitted model yet: BetPredict publishes no model probabilities until one is validated."
       },
       "footballdata": {
@@ -99,14 +99,14 @@
         "covered": 5,
         "kickoffs": 0,
         "requests": 0,
-        "at": "2026-12-07T15:33:34.268Z"
+        "at": "2026-12-07T15:51:28.715Z"
       }
     },
     "tipsBySource": {
       "sm": 92,
       "sk": 1
     },
-    "jobId": "d0cc18a8-9cbd-411a-827b-557303dce64d"
+    "jobId": "ea8a32a1-a582-48d3-b93d-76c193c0877e"
   },
   "sports": [
     {
@@ -316,7 +316,7 @@
         {
           "id": "goztepe-vs-kasimpasa",
           "sport": "football",
-          "league": null,
+          "league": "Turkish Super Lig",
           "home": "Kasimpasa",
           "away": "Goztepe",
           "kickoff": "18:00",
@@ -335,7 +335,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/kasimpasa/preview/kasimpasa-vs-goztepe-sk-prediction-team-news-lineups_610576.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -346,7 +346,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/kasimpasa/preview/kasimpasa-vs-goztepe-sk-prediction-team-news-lineups_610576.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -357,7 +357,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/kasimpasa/preview/kasimpasa-vs-goztepe-sk-prediction-team-news-lineups_610576.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -368,10 +368,15 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/kasimpasa/preview/kasimpasa-vs-goztepe-sk-prediction-team-news-lineups_610576.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
-          ]
+          ],
+          "resultSource": {
+            "provider": null,
+            "competition": "Turkish Super Lig",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "fatih-karagumruk-vs-van-spor-kulubu",
@@ -446,7 +451,7 @@
         {
           "id": "sassuolo-vs-venezia",
           "sport": "football",
-          "league": null,
+          "league": "Serie A",
           "home": "Venezia",
           "away": "Sassuolo",
           "kickoff": "18:30",
@@ -465,7 +470,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/venezia/preview/venezia-vs-sassuolo-prediction-team-news-lineups_610578.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             },
             {
@@ -476,7 +481,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/venezia/preview/venezia-vs-sassuolo-prediction-team-news-lineups_610578.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             },
             {
@@ -487,7 +492,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/venezia/preview/venezia-vs-sassuolo-prediction-team-news-lineups_610578.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             },
             {
@@ -498,13 +503,13 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/venezia/preview/venezia-vs-sassuolo-prediction-team-news-lineups_610578.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             }
           ],
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-07T15:33:34.268Z",
+            "retrievedAt": "2026-12-07T15:51:28.715Z",
             "competition": {
               "code": "SA",
               "name": "Serie A"
@@ -645,6 +650,11 @@
               "draws": 0,
               "awayWins": 0
             }
+          },
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Serie A",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
           }
         },
         {
@@ -775,213 +785,9 @@
           "tips": []
         },
         {
-          "id": "fiorentina-vs-cagliari",
-          "sport": "football",
-          "league": null,
-          "home": "Fiorentina",
-          "away": "Cagliari",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Draw",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "1-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-07T19:45:00.000Z",
-          "stats": {
-            "provider": "football-data.org",
-            "retrievedAt": "2026-12-07T15:33:34.268Z",
-            "competition": {
-              "code": "SA",
-              "name": "Serie A"
-            },
-            "home": {
-              "team": "ACF Fiorentina",
-              "table": {
-                "position": 16,
-                "played": 13,
-                "won": 2,
-                "drawn": 3,
-                "lost": 8,
-                "points": 9,
-                "goalsFor": 17,
-                "goalsAgainst": 29,
-                "goalDifference": -12,
-                "group": "Matchday",
-                "tableSize": 20
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-11-29",
-                    "venue": "A",
-                    "opponent": "Udinese",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-23",
-                    "venue": "A",
-                    "opponent": "Monza",
-                    "goalsFor": 0,
-                    "goalsAgainst": 3,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-08",
-                    "venue": "H",
-                    "opponent": "Juventus",
-                    "goalsFor": 2,
-                    "goalsAgainst": 2,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-02",
-                    "venue": "A",
-                    "opponent": "Sassuolo",
-                    "goalsFor": 4,
-                    "goalsAgainst": 2,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-10-29",
-                    "venue": "H",
-                    "opponent": "Atalanta",
-                    "goalsFor": 2,
-                    "goalsAgainst": 2,
-                    "result": "D"
-                  }
-                ],
-                "won": 1,
-                "drawn": 2,
-                "lost": 2,
-                "goalsFor": 8,
-                "goalsAgainst": 10
-              }
-            },
-            "away": {
-              "team": "Cagliari Calcio",
-              "table": {
-                "position": 12,
-                "played": 13,
-                "won": 5,
-                "drawn": 1,
-                "lost": 7,
-                "points": 16,
-                "goalsFor": 10,
-                "goalsAgainst": 18,
-                "goalDifference": -8,
-                "group": "Matchday",
-                "tableSize": 20
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-11-30",
-                    "venue": "H",
-                    "opponent": "Milan",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "A",
-                    "opponent": "Como 1907",
-                    "goalsFor": 0,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "H",
-                    "opponent": "Frosinone",
-                    "goalsFor": 1,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-01",
-                    "venue": "A",
-                    "opponent": "Lazio",
-                    "goalsFor": 1,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-10-27",
-                    "venue": "A",
-                    "opponent": "Roma",
-                    "goalsFor": 2,
-                    "goalsAgainst": 4,
-                    "result": "L"
-                  }
-                ],
-                "won": 1,
-                "drawn": 0,
-                "lost": 4,
-                "goalsFor": 4,
-                "goalsAgainst": 9
-              }
-            },
-            "h2h": {
-              "matches": [],
-              "homeWins": 0,
-              "draws": 0,
-              "awayWins": 0
-            }
-          }
-        },
-        {
           "id": "hibernian-vs-rangers",
           "sport": "football",
-          "league": null,
+          "league": "Scottish Premiership",
           "home": "Hibernian",
           "away": "Rangers",
           "kickoff": "20:00",
@@ -999,7 +805,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hibernian/preview/hibernian-vs-rangers-prediction-team-news-lineups_610588.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1010,7 +816,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hibernian/preview/hibernian-vs-rangers-prediction-team-news-lineups_610588.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1021,7 +827,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hibernian/preview/hibernian-vs-rangers-prediction-team-news-lineups_610588.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1032,16 +838,21 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hibernian/preview/hibernian-vs-rangers-prediction-team-news-lineups_610588.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-07T20:00:00.000Z"
+          "kickoffUtc": "2026-12-07T20:00:00.000Z",
+          "resultSource": {
+            "provider": null,
+            "competition": "Scottish Premiership",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "alverca-vs-moreirense",
           "sport": "football",
-          "league": null,
+          "league": "Primeira Liga",
           "home": "Alverca",
           "away": "Moreirense",
           "kickoff": "20:15",
@@ -1059,7 +870,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/alverca/preview/alverca-vs-moreirense-prediction-team-news-lineups_610587.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1070,7 +881,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/alverca/preview/alverca-vs-moreirense-prediction-team-news-lineups_610587.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1081,7 +892,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/alverca/preview/alverca-vs-moreirense-prediction-team-news-lineups_610587.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1092,14 +903,14 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/alverca/preview/alverca-vs-moreirense-prediction-team-news-lineups_610587.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
           "kickoffUtc": "2026-12-07T20:15:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-07T15:33:34.268Z",
+            "retrievedAt": "2026-12-07T15:51:28.715Z",
             "competition": {
               "code": "PPL",
               "name": "Primeira Liga"
@@ -1240,12 +1051,421 @@
               "draws": 0,
               "awayWins": 0
             }
+          },
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Primeira Liga",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
+        },
+        {
+          "id": "fiorentina-vs-cagliari",
+          "sport": "football",
+          "league": "Serie A",
+          "home": "Fiorentina",
+          "away": "Cagliari",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Draw",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/fiorentina/preview/fiorentina-vs-cagliari-prediction-team-news-lineups_610583.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-07T19:45:00.000Z",
+          "stats": {
+            "provider": "football-data.org",
+            "retrievedAt": "2026-12-07T15:51:28.715Z",
+            "competition": {
+              "code": "SA",
+              "name": "Serie A"
+            },
+            "home": {
+              "team": "ACF Fiorentina",
+              "table": {
+                "position": 16,
+                "played": 13,
+                "won": 2,
+                "drawn": 3,
+                "lost": 8,
+                "points": 9,
+                "goalsFor": 17,
+                "goalsAgainst": 29,
+                "goalDifference": -12,
+                "group": "Matchday",
+                "tableSize": 20
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-11-29",
+                    "venue": "A",
+                    "opponent": "Udinese",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-23",
+                    "venue": "A",
+                    "opponent": "Monza",
+                    "goalsFor": 0,
+                    "goalsAgainst": 3,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-08",
+                    "venue": "H",
+                    "opponent": "Juventus",
+                    "goalsFor": 2,
+                    "goalsAgainst": 2,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-02",
+                    "venue": "A",
+                    "opponent": "Sassuolo",
+                    "goalsFor": 4,
+                    "goalsAgainst": 2,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-10-29",
+                    "venue": "H",
+                    "opponent": "Atalanta",
+                    "goalsFor": 2,
+                    "goalsAgainst": 2,
+                    "result": "D"
+                  }
+                ],
+                "won": 1,
+                "drawn": 2,
+                "lost": 2,
+                "goalsFor": 8,
+                "goalsAgainst": 10
+              }
+            },
+            "away": {
+              "team": "Cagliari Calcio",
+              "table": {
+                "position": 12,
+                "played": 13,
+                "won": 5,
+                "drawn": 1,
+                "lost": 7,
+                "points": 16,
+                "goalsFor": 10,
+                "goalsAgainst": 18,
+                "goalDifference": -8,
+                "group": "Matchday",
+                "tableSize": 20
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-11-30",
+                    "venue": "H",
+                    "opponent": "Milan",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "A",
+                    "opponent": "Como 1907",
+                    "goalsFor": 0,
+                    "goalsAgainst": 2,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "H",
+                    "opponent": "Frosinone",
+                    "goalsFor": 1,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-01",
+                    "venue": "A",
+                    "opponent": "Lazio",
+                    "goalsFor": 1,
+                    "goalsAgainst": 2,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-10-27",
+                    "venue": "A",
+                    "opponent": "Roma",
+                    "goalsFor": 2,
+                    "goalsAgainst": 4,
+                    "result": "L"
+                  }
+                ],
+                "won": 1,
+                "drawn": 0,
+                "lost": 4,
+                "goalsFor": 4,
+                "goalsAgainst": 9
+              }
+            },
+            "h2h": {
+              "matches": [],
+              "homeWins": 0,
+              "draws": 0,
+              "awayWins": 0
+            }
+          },
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Serie A",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
+        },
+        {
+          "id": "villarreal-vs-sabah",
+          "sport": "football",
+          "league": "Champions League",
+          "home": "Villarreal",
+          "away": "Sabah",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Villarreal to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-0",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "No",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-08T17:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "UEFA Champions League",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
+        },
+        {
+          "id": "millwall-vs-sheffutd",
+          "sport": "football",
+          "league": "Championship",
+          "home": "Millwall",
+          "away": "Sheff Utd",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Draw",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
+        },
+        {
+          "id": "swansea-vs-bolton",
+          "sport": "football",
+          "league": "Championship",
+          "home": "Swansea",
+          "away": "Bolton",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Swansea to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "3-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
           }
         },
         {
           "id": "sevilla-vs-malaga",
           "sport": "football",
-          "league": null,
+          "league": "La Liga",
           "home": "Sevilla",
           "away": "Malaga",
           "kickoff": "20:00",
@@ -1263,7 +1483,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sevilla/preview/sevilla-vs-malaga-prediction-team-news-lineups_610607.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1274,7 +1494,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sevilla/preview/sevilla-vs-malaga-prediction-team-news-lineups_610607.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1285,7 +1505,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sevilla/preview/sevilla-vs-malaga-prediction-team-news-lineups_610607.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1296,14 +1516,14 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sevilla/preview/sevilla-vs-malaga-prediction-team-news-lineups_610607.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
           "kickoffUtc": "2026-12-07T20:00:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-07T15:33:34.268Z",
+            "retrievedAt": "2026-12-07T15:51:28.715Z",
             "competition": {
               "code": "PD",
               "name": "Primera Division"
@@ -1444,312 +1664,17 @@
               "draws": 0,
               "awayWins": 0
             }
+          },
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Primera Division",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
           }
-        },
-        {
-          "id": "villarreal-vs-sabah",
-          "sport": "football",
-          "league": null,
-          "home": "Villarreal",
-          "away": "Sabah",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Villarreal to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-0",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "No",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T17:45:00.000Z"
-        },
-        {
-          "id": "millwall-vs-sheffutd",
-          "sport": "football",
-          "league": null,
-          "home": "Millwall",
-          "away": "Sheff Utd",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Draw",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "1-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
-        },
-        {
-          "id": "westbrom-vs-cardiff",
-          "sport": "football",
-          "league": null,
-          "home": "West Brom",
-          "away": "Cardiff",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "West Brom to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
-        },
-        {
-          "id": "swansea-vs-bolton",
-          "sport": "football",
-          "league": null,
-          "home": "Swansea",
-          "away": "Bolton",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Swansea to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "3-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
-        },
-        {
-          "id": "qpr-vs-wolves",
-          "sport": "football",
-          "league": null,
-          "home": "Qpr",
-          "away": "Wolves",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Wolves to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "0-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "No",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
         },
         {
           "id": "wrexham-vs-charlton",
           "sport": "football",
-          "league": null,
+          "league": "Championship",
           "home": "Wrexham",
           "away": "Charlton",
           "kickoff": "19:45",
@@ -1767,7 +1692,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1778,7 +1703,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1789,7 +1714,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1800,20 +1725,25 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
-          "id": "blackburn-vs-norwich",
+          "id": "qpr-vs-wolves",
           "sport": "football",
-          "league": null,
-          "home": "Blackburn",
-          "away": "Norwich",
+          "league": "Championship",
+          "home": "Qpr",
+          "away": "Wolves",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
+          "link": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -1822,23 +1752,88 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Draw",
+              "pick": "Wolves to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "2-2",
+              "pick": "0-2",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "No",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
+        },
+        {
+          "id": "westbrom-vs-cardiff",
+          "sport": "football",
+          "league": "Championship",
+          "home": "West Brom",
+          "away": "Cardiff",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "West Brom to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1848,8 +1843,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1859,17 +1854,22 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "birmingham-vs-watford",
           "sport": "football",
-          "league": null,
+          "league": "Championship",
           "home": "Birmingham",
           "away": "Watford",
           "kickoff": "20:00",
@@ -1887,7 +1887,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1898,7 +1898,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1909,7 +1909,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1920,20 +1920,25 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T20:00:00.000Z"
+          "kickoffUtc": "2026-12-08T20:00:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
-          "id": "lincoln-vs-stoke",
+          "id": "blackburn-vs-norwich",
           "sport": "football",
-          "league": null,
-          "home": "Lincoln",
-          "away": "Stoke",
+          "league": "Championship",
+          "home": "Blackburn",
+          "away": "Norwich",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
+          "link": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -1942,23 +1947,23 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Stoke to win",
+              "pick": "Draw",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-2",
+              "pick": "2-2",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1968,8 +1973,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -1979,17 +1984,22 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "westham-vs-middlesbrough",
           "sport": "football",
-          "league": null,
+          "league": "Championship",
           "home": "West Ham",
           "away": "Middlesbrough",
           "kickoff": "20:00",
@@ -2007,7 +2017,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2018,7 +2028,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2029,7 +2039,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2040,16 +2050,21 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T20:00:00.000Z"
+          "kickoffUtc": "2026-12-08T20:00:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "preston-vs-portsmouth",
           "sport": "football",
-          "league": null,
+          "league": "Championship",
           "home": "Preston",
           "away": "Portsmouth",
           "kickoff": "19:45",
@@ -2067,7 +2082,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2078,7 +2093,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2089,7 +2104,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2100,20 +2115,25 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T19:45:00.000Z"
+          "kickoffUtc": "2026-12-09T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
-          "id": "derby-vs-bristolcity",
+          "id": "lincoln-vs-stoke",
           "sport": "football",
-          "league": null,
-          "home": "Derby",
-          "away": "Bristol City",
+          "league": "Championship",
+          "home": "Lincoln",
+          "away": "Stoke",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+          "link": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -2122,34 +2142,34 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Draw",
+              "pick": "Stoke to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-1",
+              "pick": "1-2",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Under 2.5",
+              "pick": "Over 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2159,17 +2179,22 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T19:45:00.000Z"
+          "kickoffUtc": "2026-12-09T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "southampton-vs-burnley",
           "sport": "football",
-          "league": null,
+          "league": "Championship",
           "home": "Southampton",
           "away": "Burnley",
           "kickoff": "20:00",
@@ -2187,7 +2212,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2198,7 +2223,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2209,7 +2234,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2220,20 +2245,25 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T20:00:00.000Z"
+          "kickoffUtc": "2026-12-09T20:00:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
-          "id": "estoril-vs-maritimo",
+          "id": "derby-vs-bristolcity",
           "sport": "football",
-          "league": null,
-          "home": "Estoril",
-          "away": "Maritimo",
-          "kickoff": "20:15",
-          "link": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+          "league": "Championship",
+          "home": "Derby",
+          "away": "Bristol City",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -2242,34 +2272,34 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Maritimo to win",
+              "pick": "Draw",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-2",
+              "pick": "1-1",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Over 2.5",
+              "pick": "Under 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2279,17 +2309,22 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2027-01-04T20:15:00.000Z"
+          "kickoffUtc": "2026-12-09T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "palmeiras-vs-toluca",
           "sport": "football",
-          "league": null,
+          "league": "Club World Cup",
           "home": "Palmeiras",
           "away": "Toluca",
           "kickoff": "17:00",
@@ -2307,7 +2342,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             },
             {
@@ -2318,7 +2353,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             },
             {
@@ -2329,7 +2364,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             },
             {
@@ -2340,76 +2375,21 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T14:29:13.759Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T17:00:00.000Z"
-        },
-        {
-          "id": "alnassr-vs-alwasl",
-          "sport": "football",
-          "league": null,
-          "home": "Al Nassr",
-          "away": "Al Wasl",
-          "kickoff": "16:00",
-          "link": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Al Nassr to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
-              "firstSeenAt": "2026-12-07T13:06:10.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-27T16:00:00.000Z"
+          "kickoffUtc": "2026-12-09T17:00:00.000Z",
+          "resultSource": {
+            "provider": null,
+            "competition": "Club World Cup",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "rayovallecano-vs-athleticbilbao",
           "sport": "football",
-          "league": null,
+          "league": "La Liga",
           "home": "Rayo Vallecano",
           "away": "Athletic Bilbao",
           "kickoff": "19:00",
@@ -2427,7 +2407,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2438,7 +2418,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2449,7 +2429,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             },
             {
@@ -2460,11 +2440,136 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T19:00:00.000Z"
+          "kickoffUtc": "2026-12-09T19:00:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Primera Division",
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
+        },
+        {
+          "id": "alnassr-vs-alwasl",
+          "sport": "football",
+          "league": "AFC Champions League",
+          "home": "Al Nassr",
+          "away": "Al Wasl",
+          "kickoff": "16:00",
+          "link": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Al Nassr to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-27T16:00:00.000Z"
+        },
+        {
+          "id": "estoril-vs-maritimo",
+          "sport": "football",
+          "league": "Primeira Liga",
+          "home": "Estoril",
+          "away": "Maritimo",
+          "kickoff": "20:15",
+          "link": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Maritimo to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
+              "firstSeenAt": "2026-12-07T13:06:10.336Z"
+            }
+          ],
+          "kickoffUtc": "2027-01-04T20:15:00.000Z"
         },
         {
           "id": "corvinul-hunedoara-vs-sepsi-osk",
@@ -2708,7 +2813,7 @@
           ],
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-07T15:33:34.268Z",
+            "retrievedAt": "2026-12-07T15:51:28.715Z",
             "competition": {
               "code": "SA",
               "name": "Serie A"
@@ -2850,7 +2955,12 @@
               "awayWins": 0
             }
           },
-          "kickoffUtc": "2026-12-07T17:30:00.000Z"
+          "kickoffUtc": "2026-12-07T17:30:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Serie A",
+            "checkedAt": "2026-12-07T15:48:21.171Z"
+          }
         }
       ]
     },
@@ -3316,10 +3426,15 @@
               "oddsKind": "quoted",
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/basketball/okc-thunder-vs-brooklyn-nets-preview-starting-lineups-tonight-betting-tips-game-prediction-mar-18-2025-26-nba-season",
-              "retrievedAt": "2026-12-07T15:33:25.684Z",
+              "retrievedAt": "2026-12-07T15:51:03.958Z",
               "firstSeenAt": "2026-12-07T13:06:10.336Z"
             }
-          ]
+          ],
+          "resultSource": {
+            "provider": null,
+            "competition": null,
+            "checkedAt": "2026-12-07T15:51:32.254Z"
+          }
         },
         {
           "id": "lavrio-vs-ne-megaridas",

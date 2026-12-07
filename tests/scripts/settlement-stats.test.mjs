@@ -79,7 +79,7 @@ describe('stats', () => {
   it('summarises a slate for the dates index', () => {
     const s = slate('2026-12-01', [{ key: 'football', matches: [settled('a', 'won'), settled('b', 'lost'), settled('c', 'void'), match({ id: 'd' }), match({ id: 'e', tips: [] })] }])
     // FRESH: a match with no tip can never settle, so it is untipped, not pending
-    expect(summariseSlate(s)).toEqual({ date: '2026-12-01', total: 5, settled: 2, won: 1, lost: 1, void: 1, pending: 1, untipped: 1 })
+    expect(summariseSlate(s)).toEqual({ date: '2026-12-01', total: 5, settled: 2, won: 1, lost: 1, void: 1, pending: 1, untipped: 1, noSource: 0 })
   })
 
   it('computes match-level and prediction-level accuracy without double counting', () => {

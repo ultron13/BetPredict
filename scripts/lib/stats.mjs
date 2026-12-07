@@ -20,6 +20,7 @@ import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/pred
 import { sourceDependence } from '../../shared/aggregate.mjs'
 import { reliabilityBins, ece, murphy, oneVsRest, calibrationMethodFor } from '../../shared/calibration.mjs'
 import { fixtureIdentities, dedupeSlates, occurrenceKey } from '../../shared/identity.mjs'
+import { isNoResultSource, settlementCoverage } from '../../shared/coverage.mjs'
 
 const blank = () => ({ won: 0, lost: 0, void: 0 })
 export function withAcc(o) {
@@ -39,8 +40,10 @@ const finalise = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) =>
 const GRADES = new Set(['won', 'lost', 'void'])
 
 /** Per-date summary used by /api/dates and data/dates.json. */
-export function summariseSlate(slate) {
+export function summariseSlate(slate, now = new Date()) {
   const ms = slate.sports.flatMap((s) => s.matches)
+  // I-03: no result source lists it and it kicked off 48 h ago: it will never settle.
+  const noSrc = (m) => isNoResultSource(m, slate.slateDate, now)
   const count = (st) => ms.filter((m) => m.result?.status === st).length
   const won = count('won')
   const lost = count('lost')
@@ -55,8 +58,9 @@ export function summariseSlate(slate) {
     // Waiting for a result: unsettled matches that have something to grade. A match without
     // any gradable tip can never settle, so it is `untipped`, not pending (FRESH, 2026-12-07:
     // 247 of 247 matches showed as pending).
-    pending: ms.filter((m) => !m.result && gradable(m)).length,
+    pending: ms.filter((m) => !m.result && gradable(m) && !noSrc(m)).length,
     untipped: ms.filter((m) => !m.result && !gradable(m)).length,
+    noSource: ms.filter(noSrc).length,
   }
 }
 
@@ -64,12 +68,12 @@ export function summariseSlate(slate) {
  * Per-date summaries with each fixture counted once (I-01): a match also listed on another
  * slate is counted on its preferred slate only, and `duplicates` says how many were left out.
  */
-export function summariseSlates(slates) {
+export function summariseSlates(slates, now = new Date()) {
   const ids = fixtureIdentities(slates)
   const kept = dedupeSlates(slates, ids)
   return kept.map((s, i) => {
     const all = slates[i].sports.reduce((n, sp) => n + sp.matches.length, 0)
-    const row = summariseSlate(s)
+    const row = summariseSlate(s, now)
     return { ...row, duplicates: all - row.total }
   })
 }
@@ -262,6 +266,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const daily = []
   const seenMatches = new Set()
   let pending = 0
+  let noSource = 0
   let totalMatches = 0
   const expertPicks = [] // { source: outcome } per match with ≥ 2 expert picks
   const confusion = {} // source → actual outcome → pick → n (settled match-result picks)
@@ -269,7 +274,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const scored = []
 
   for (const slate of slates) {
-    const day = { date: slate.slateDate, ...blank(), pending: 0 }
+    const day = { date: slate.slateDate, ...blank(), pending: 0, noSource: 0 }
     for (const sport of slate.sports) {
       bySport[sport.key] ??= blank()
       for (const m of sport.matches) {
@@ -280,7 +285,10 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         // Every expert's match-result pick, settled or not: dependence is about the picks.
         const experts = buildConsensus(m).experts
         if (experts.length >= 2) expertPicks.push(Object.fromEntries(experts.map((e) => [e.source, e.outcome])))
-        if (!m.result) { pending++; day.pending++; continue }
+        if (!m.result) {
+          if (isNoResultSource(m, slate.slateDate, now)) { noSource++; day.noSource++ } else { pending++; day.pending++ }
+          continue
+        }
         const actual = actualOutcome(m, sport.key)
         if (actual) {
           for (const e of experts) {
@@ -330,6 +338,8 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     windowDays: Math.min(days, RETAIN_DAYS),
     totalMatches,
     pending,
+    // Tipped matches no result source lists, 48 h past kick-off: never settle (I-03).
+    noSource,
     overall: withAcc(overall),
     bySource: finalise(bySource),
     bySport: finalise(bySport),
@@ -343,6 +353,8 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
       bySourceSport: Object.fromEntries(Object.entries(pred.bySourceSport).map(([k, v]) => [k, finalise(v)])),
     },
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
+    // Which competitions' tipped matches a result source lists (I-03).
+    coverage: settlementCoverage(windowed, now),
     // Fixtures listed on more than one slate and counted once.
     duplicates: ids.duplicates.size,
     // Tickets are graded on their own slate, so they use every slate; legs count once.

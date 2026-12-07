@@ -3,6 +3,7 @@
 import { pickHeadline, buildConsensus, pickOutcome, sourceKind } from '../../shared/predictions.mjs'
 import { sportMeta } from './catalog.js'
 import { fmtDayMonth } from './format.js'
+import { isNoResultSource } from '../../shared/coverage.mjs'
 
 /**
  * Match status:
@@ -13,6 +14,8 @@ import { fmtDayMonth } from './format.js'
  */
 export function matchStatus(m, slateDate, now = new Date(), todayISO) {
   if (m.result?.status) return m.result.status
+  // No result source lists it, 48 h past kick-off: it will never settle (I-03).
+  if (isNoResultSource(m, slateDate, now)) return 'no_source'
   // A stated UTC kick-off is an instant: compare it with now, whatever the slate's date
   // (a preview published today can be for tomorrow's match).
   const start = Date.parse(m.kickoffUtc ?? '')
@@ -95,6 +98,7 @@ export const STATUS_OPTIONS = [
   ['all', 'Any status'],
   ['upcoming', 'Upcoming'],
   ['awaiting', 'Awaiting result'],
+  ['no_source', 'No result source'],
   ['settled', 'Settled (any)'],
   ['won', 'Won'],
   ['lost', 'Lost'],
@@ -172,7 +176,7 @@ export function filterFacets(matches) {
 
 /** Overview KPIs, all derived from the slate in view. */
 export function slateKpis(matches) {
-  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0 }
+  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0 }
   for (const m of matches) {
     const live = m.tips.filter((t) => !t.retired)
     k.predictions += live.length
@@ -182,6 +186,7 @@ export function slateKpis(matches) {
     if (!live.length && !SETTLED.has(m.status)) k.untipped++
     if (m.status === 'upcoming' || m.status === 'scheduled') k.upcoming++
     else if (m.status === 'awaiting') k.awaiting++
+    else if (m.status === 'no_source') k.noSource++
     else k[m.status]++
   }
   k.settled = k.won + k.lost + k.void

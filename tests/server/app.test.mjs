@@ -90,7 +90,7 @@ describe('API', () => {
   it('GET /api/dates returns the index newest first, with void/pending', async () => {
     const res = await request(createApp({ store: fakeStore(data) })).get('/api/dates')
     expect(res.body.map((d) => d.date)).toEqual(['2026-12-02', '2026-12-01'])
-    expect(res.body[0]).toEqual({ date: '2026-12-02', total: 2, settled: 1, won: 1, lost: 0, void: 0, pending: 1, untipped: 0, duplicates: 0 })
+    expect(res.body[0]).toEqual({ date: '2026-12-02', total: 2, settled: 1, won: 1, lost: 0, void: 0, pending: 1, untipped: 0, noSource: 0, duplicates: 0 })
   })
 
   it('GET /api/sports lists sports for a date', async () => {

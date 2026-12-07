@@ -81,6 +81,7 @@ export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated =
       x.tips.push(...tipsFromProvider(e, e.home, e.away))
       // The first source that states a kick-off supplies it (I-02).
       if (e.kickoffUtc && !x.kickoffUtc) Object.assign(x, { kickoffUtc: e.kickoffUtc, kickoff: e.kickoff ?? e.kickoffUtc.slice(11, 16) })
+      if (e.league && !x.league) x.league = e.league // the competition a source stated (I-03)
     }
   }
   if (curated && dateISO === CURATED_DATE) {
@@ -160,7 +161,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     return {
       id: fix.slug,
       sport: sport.key,
-      league: fix.league ?? null,
+      league: fix.league ?? hit?.ex.league ?? null,
       home: fix.home,
       away: fix.away,
       kickoff: fix.kickoff,
@@ -194,7 +195,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       const fix = { slug: key.replace('|', '-vs-'), home: ex.home, away: ex.away, kickoff, link: ex.link }
       const model = modelPredict(fix, sport, dateISO)
       matches.push({
-        id: fix.slug, sport: sport.key, league: null,
+        id: fix.slug, sport: sport.key, league: ex.league ?? null,
         home: ex.home, away: ex.away, kickoff, link: ex.link,
         probs: ex.probs || model.probs || null,
         probsSource: ex.probs ? 'market' : model.probs ? 'model' : 'unavailable',

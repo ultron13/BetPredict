@@ -30,6 +30,8 @@ export const TEAM_ALIASES = {
   qpr: 'queens park rangers', hearts: 'heart of midlothian', nijmegen: 'nec', 'nec nijmegen': 'nec',
   'dundee utd': 'dundee united', 'leeds utd': 'leeds united', 'newcastle utd': 'newcastle united',
   'west ham utd': 'west ham united', 'cambridge utd': 'cambridge united', 'oxford utd': 'oxford united',
+  // football-data.org spells these out (IMP-03-11); "Athletic Club" keys to "athletic".
+  'west brom': 'west bromwich albion', 'athletic bilbao': 'athletic',
   'peterborough utd': 'peterborough united', 'rotherham utd': 'rotherham united', 'carlisle utd': 'carlisle united',
 }
 

@@ -79,14 +79,20 @@ describe('result collection', () => {
     const fetchImpl = vi.fn(async (url, init) => {
       calls.push({ url, token: init.headers['X-Auth-Token'] })
       return new Response(JSON.stringify({ matches: [
-        { status: 'FINISHED', utcDate: '2026-12-05T22:30:00Z', homeTeam: { name: 'Celtic FC' }, awayTeam: { name: 'St Johnstone FC' }, score: { fullTime: { home: 4, away: 0 } } },
+        { status: 'FINISHED', utcDate: '2026-12-05T22:30:00Z', competition: { name: 'Scottish Premiership' }, homeTeam: { name: 'Celtic FC' }, awayTeam: { name: 'St Johnstone FC' }, score: { fullTime: { home: 4, away: 0 } } },
         { status: 'POSTPONED', utcDate: '2026-12-05T15:00:00Z', homeTeam: { name: 'A' }, awayTeam: { name: 'B' }, score: { fullTime: { home: null, away: null } } },
         { status: 'FINISHED', utcDate: '2026-12-05T15:00:00Z', homeTeam: { name: 'C' }, awayTeam: { name: 'D' } },
       ] }), { status: 200 })
     })
     const { put, list } = createResultsMap()
-    expect(await footballDataResults(['2026-12-05', '2026-12-04'], put, { apiKey: 'k', fetchImpl })).toBe(1)
-    expect(calls).toEqual([{ url: 'https://api.football-data.org/v4/matches?dateFrom=2026-12-04&dateTo=2026-12-06&status=FINISHED', token: 'k' }])
+    const fixtures = []
+    expect(await footballDataResults(['2026-12-05', '2026-12-04'], put, { apiKey: 'k', fetchImpl, fixtures })).toBe(1)
+    // I-03: every status, through the preview window after the newest date (to 8 Dec);
+    // IMP-03-14 regression: football-data.org's dateTo is exclusive, so it is the day after
+    expect(calls).toEqual([{ url: 'https://api.football-data.org/v4/matches?dateFrom=2026-12-04&dateTo=2026-12-09', token: 'k' }])
+    expect(fixtures).toHaveLength(3)
+    expect(fixtures[0]).toEqual({ home: 'Celtic FC', away: 'St Johnstone FC', utcDate: '2026-12-05T22:30:00Z', competition: 'Scottish Premiership', status: 'FINISHED' })
+    expect(fixtures[1]).toMatchObject({ status: 'POSTPONED', competition: null })
     expect(list[0]).toMatchObject({ home: 'Celtic FC', hg: 4, date: '2026-12-06' }) // 22:30 UTC is after midnight in Johannesburg
     expect(await footballDataResults([], put, { apiKey: 'k', fetchImpl })).toBe(0)
     expect(await footballDataResults(['2026-12-05'], put, {})).toBe(0)
@@ -103,6 +109,8 @@ describe('result collection', () => {
     expect(f.mock.calls.some(([u]) => String(u).includes('football-data'))).toBe(false)
     const on = await collectResults(['2026-12-05'], { env: { FOOTBALL_DATA_API_KEY: 'k' }, fetchImpl: globalThis.fetch })
     expect(on.report.errors[0]).toMatch(/^football-data\.org: HTTP 403/)
+    expect(off.report.fdChecked).toBe(false)
+    expect(on.report.fdChecked).toBe(false) // a failed request checks nothing (I-03)
     expect(on.list).toEqual([])
   })
 })
@@ -135,6 +143,56 @@ describe('FRESH-02 settle grades earlier slates and rewrites their history', () 
     const dates = JSON.parse(await readFile(join(dataDir, 'dates.json'), 'utf8'))
     expect(dates.find((d) => d.date === '2026-12-05')).toMatchObject({ won: 1 })
     expect(warn.mock.calls.some(([m]) => /result-source error/.test(m))).toBe(true)
+  })
+
+  it('IMP-03-5 marks which tipped matches a result source lists and saves those slates', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
+    const slates = {
+      '2026-12-07': slate('2026-12-07', [{ key: 'football', matches: [sm('Hibernian', 'Rangers', 'Rangers to win'), sm('Blackburn', 'Norwich', 'Draw')] }]),
+    }
+    const saved = []
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-07'],
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: async (d, s) => { saved.push(d); slates[d] = s },
+    }
+    const collect = async () => ({
+      results: new Map(), list: [],
+      fixtures: [{ home: 'Blackburn Rovers FC', away: 'Norwich City FC', utcDate: '2026-12-08T19:45:00Z', competition: 'Championship', status: 'TIMED' }],
+      report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, oddsApiChecked: false },
+    })
+    await run({ dataDir, store, collect, log: { log: () => {}, warn: () => {} } })
+    expect(saved).toEqual(['2026-12-07'])
+    const [hib, bla] = slates['2026-12-07'].sports[0].matches
+    expect(hib.resultSource).toMatchObject({ provider: null })
+    expect(bla.resultSource).toMatchObject({ provider: 'football-data.org', competition: 'Championship' })
+    saved.length = 0
+    await run({ dataDir, store, collect, log: { log: () => {}, warn: () => {} } })
+    expect(saved).toEqual([]) // nothing changed on the second run
+  })
+
+  it('IMP-03-15 names the competition of an unlisted Sports Mole match from its article, at most once per run per match', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
+    const hib = { ...sm('Hibernian', 'Rangers', 'Rangers to win'), link: 'https://www.sportsmole.co.uk/football/hibernian/preview/hibernian-vs-rangers-prediction_1.html' }
+    const other = { ...sm('Motherwell', 'Kilmarnock', 'Draw'), link: 'https://www.bettingexpert.com/football/motherwell-vs-kilmarnock' }
+    const slates = { '2026-12-05': slate('2026-12-05', [{ key: 'football', matches: [hib, other] }]) }
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-05'],
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: async (d, s) => { slates[d] = s },
+    }
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-08' } })
+    const fetchHtml = vi.fn(async () => '<div class="eventBlock"><div class="header"><span>Scottish Premiership</span></div><div class="info"><div class="date">Dec 5, 2026 3pm</div></div></div>')
+    await run({ dataDir, store, collect, fetchHtml, log: { log: () => {}, warn: () => {} } })
+    const [h, o] = slates['2026-12-05'].sports[0].matches
+    expect(h.resultSource).toMatchObject({ provider: null, competition: 'Scottish Premiership' })
+    expect(h.league).toBe('Scottish Premiership')
+    expect(o.resultSource).toMatchObject({ provider: null, competition: null }) // not a Sports Mole page: not fetched
+    expect(fetchHtml).toHaveBeenCalledTimes(1)
+    await run({ dataDir, store, collect, fetchHtml, log: { log: () => {}, warn: () => {} } })
+    expect(fetchHtml).toHaveBeenCalledTimes(1) // already named
   })
 
   it('says so when no slate exists yet', async () => {

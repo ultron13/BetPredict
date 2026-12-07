@@ -15,13 +15,45 @@ import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
 import { settleSlate } from './lib/settlement.mjs'
 import { collectResults, materialise } from './lib/results.mjs'
+import { markResultSources } from '../shared/coverage.mjs'
+import { getHtml } from './lib/http.mjs'
+import { parseSportsMoleEvent } from './lib/providers.mjs'
+
+/** Sports Mole articles read per run to name an unlisted match's competition (I-03). */
+export const COMPETITION_LOOKUPS = 25
+
+/**
+ * Name the competition of unlisted matches whose only page is a Sports Mole preview, from
+ * that page's event header (the page the tip came from). Returns how many were named.
+ */
+export async function nameCompetitions(slate, fetchHtml, budget, log = console) {
+  let named = 0
+  for (const sp of slate.sports ?? []) {
+    for (const m of sp.matches ?? []) {
+      if (budget.left <= 0) return named
+      const rs = m.resultSource
+      if (!rs || rs.provider !== null || rs.competition || !/^https:\/\/www\.sportsmole\.co\.uk\//.test(m.link ?? '')) continue
+      budget.left--
+      try {
+        const { league } = parseSportsMoleEvent(await fetchHtml(m.link))
+        if (!league) continue
+        m.league ??= league
+        rs.competition = league
+        named++
+      } catch (e) {
+        log.warn(`[settle] could not read the competition of ${m.home} v ${m.away}: ${e.message}`)
+      }
+    }
+  }
+  return named
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, log = console } = {}) {
+export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, log = console } = {}) {
   await store.getClient()
   try {
     const dates = await store.listDates()
@@ -31,7 +63,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     }
     log.log(`[settle] retained dates: ${dates.join(', ')}`)
 
-    const { results, list = [], report } = await collect(dates, { dataDir })
+    const { results, list = [], report, fixtures = [] } = await collect(dates, { dataDir })
     log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb})`)
     if (!process.env.FOOTBALL_DATA_API_KEY && !process.env.THE_ODDS_API_KEY) {
       log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
@@ -39,13 +71,17 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     if (report.errors.length) log.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`)
 
     const slates = []
+    const budget = { left: COMPETITION_LOOKUPS }
     let settled = 0
     let backfilled = 0
     for (const d of dates) {
       const slate = await store.getSlate(d)
       if (!slate) continue
       const n = settleSlate(slate, results, undefined, list)
-      if (n.settled || n.backfilled) await store.saveSlate(d, slate)
+      // I-03: which unsettled tipped matches a result source lists at all.
+      const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked) })
+      const named = await nameCompetitions(slate, fetchHtml, budget, log)
+      if (n.settled || n.backfilled || marked || named) await store.saveSlate(d, slate)
       settled += n.settled
       backfilled += n.backfilled
       slates.push(slate)

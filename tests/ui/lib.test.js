@@ -87,6 +87,16 @@ describe('matchStatus', () => {
   })
 })
 
+describe('no result source', () => {
+  it('IMP-03-8 a tipped match no result source lists is "no_source" 48 h after kick-off, and not pending in the KPIs', () => {
+    const m = { kickoffUtc: '2026-12-04T20:00:00.000Z', resultSource: { provider: null }, tips: [] }
+    expect(matchStatus(m, '2026-12-04', new Date('2026-12-05T20:00:00Z'), '2026-12-05')).toBe('awaiting')
+    expect(matchStatus(m, '2026-12-04', new Date('2026-12-06T20:00:00Z'), '2026-12-06')).toBe('no_source')
+    const k = slateKpis([{ status: 'no_source', tips: [{ source: 'sm' }] }, { status: 'awaiting', tips: [{ source: 'sm' }] }])
+    expect(k).toMatchObject({ pending: 1, noSource: 1, awaiting: 1 })
+  })
+})
+
 describe('kickoffDay', () => {
   it('IMP-02-7 names the day only when the stated kick-off is on another date than the slate', () => {
     expect(kickoffDay({ kickoffUtc: '2026-12-08T19:45:00.000Z' }, '2026-12-07')).toBe('8 Dec')

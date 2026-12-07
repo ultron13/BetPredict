@@ -1,0 +1,36 @@
+// I-03: settlement coverage on the Data sources page and in the admin data-quality panel.
+import { describe, it, expect } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import { SettlementCoverage } from '../../src/pages/Sources.jsx'
+import { ResultBadge } from '../../src/components/predictions.jsx'
+
+const COVERAGE = {
+  totals: { tipped: 60, settled: 36, listed: 9, noSource: 15, noSourceFinal: 12, unchecked: 0 },
+  rows: [
+    { sport: 'football', competition: 'Scottish Premiership', tipped: 6, settled: 0, listed: 0, noSource: 6, noSourceFinal: 6, unchecked: 0 },
+    { sport: 'basketball', competition: 'Competition not stated', tipped: 3, settled: 0, listed: 0, noSource: 3, noSourceFinal: 1, unchecked: 0 },
+    { sport: 'football', competition: 'Championship', tipped: 20, settled: 12, listed: 8, noSource: 0, noSourceFinal: 0, unchecked: 0 },
+  ],
+}
+
+describe('I-03 settlement coverage in the UI', () => {
+  it('IMP-03-9 the Data sources page lists every competition with its gaps, worst first', () => {
+    render(<SettlementCoverage coverage={COVERAGE} />)
+    const table = screen.getByRole('table', { name: /settlement coverage/i })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent(/Scottish Premiership.*6.*0.*0.*6/)
+    expect(rows[1]).toHaveTextContent('Basketball')
+    expect(screen.getByText(/15 tipped matches have no result source/)).toBeInTheDocument()
+  })
+  it('says so when coverage was not reported or there are no gaps', () => {
+    const { rerender } = render(<SettlementCoverage coverage={null} />)
+    expect(screen.getByText(/not reported/i)).toBeInTheDocument()
+    rerender(<SettlementCoverage coverage={{ totals: { ...COVERAGE.totals, noSource: 0 }, rows: [COVERAGE.rows[2]] }} />)
+    expect(screen.getByText(/Every tipped match is listed by a result source/)).toBeInTheDocument()
+  })
+  it('labels a match with no result source', () => {
+    render(<ResultBadge status="no_source" />)
+    expect(screen.getByText('No result source')).toBeInTheDocument()
+  })
+})

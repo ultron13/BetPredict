@@ -28,6 +28,10 @@ describe('team identity', () => {
       ['', 'Arsenal'], ['FC', 'FC'],
     ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
   })
+  it('IMP-03-11 matches the short forms football-data.org spells out (found settling 7 Dec)', () => {
+    expect(sameTeam('West Brom', 'West Bromwich Albion FC')).toBe(true)
+    expect(sameTeam('Athletic Bilbao', 'Athletic Club')).toBe(true)
+  })
 })
 
 describe('ING-06 the same fixture from two sources', () => {

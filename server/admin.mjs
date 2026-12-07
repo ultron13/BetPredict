@@ -14,6 +14,7 @@
 //   PUT   /settings           { 'assistant.model'?, 'assistant.enabled'?, 'assistant.ratePerMin'?, 'assistant.maxToolRounds'? }
 //   GET   /usage              assistant tool-usage counters
 import express from 'express'
+import { settlementCoverage } from '../shared/coverage.mjs'
 import rateLimit from 'express-rate-limit'
 import { SOURCES, SOURCE_IDS } from '../shared/sources.mjs'
 import { DbError, SETTINGS } from '../scripts/lib/db.mjs'
@@ -24,6 +25,7 @@ const adminUser = (u) => ({ id: u.id, email: u.email, role: u.role, disabled: Bo
 
 /** Data quality of the retained slates (ADM-05). Counts only; nothing is estimated. */
 export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
+  const coverage = settlementCoverage(slates.filter(Boolean), now)
   const latest = slates.find((s) => s?.slateDate === dates[0]) ?? null
   const today = now.toISOString().slice(0, 10)
   const matchesOf = (s) => (s?.sports ?? []).flatMap((sp) => sp.matches ?? [])
@@ -47,6 +49,9 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
     unsettledPast,
     pastMatches: pastTotal,
     retainedDays: dates.length,
+    // I-03: tipped matches no result source lists (48 h past kick-off), and where.
+    noResultSource: coverage.totals.noSourceFinal,
+    coverageGaps: coverage.rows.filter((r) => r.noSource > 0),
     sourcesWithProblems: Object.entries(providers).filter(([, r]) => ['error', 'degraded', 'partial'].includes(r?.status)).map(([id, r]) => ({ id, status: r.status, error: r.error ?? null })),
   }
 }

@@ -1,26 +1,26 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-02: real kick-off times) · commit see `git log -1` · tests 1024/1024 · coverage 98.43 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-03: settlement coverage) · commit see `git log -1` · tests 1039/1039 · coverage 98.41 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-03 settlement coverage is visible**.
+Next: **I-04 a bigger pool of real picks**.
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | 1024 / 1024 |
-| Coverage (statements) | 98.44 % | 98.43 % |
-| `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-02) |
+| Tests (vitest) | 1007 / 1007 | 1039 / 1039 |
+| Coverage (statements) | 98.44 % | 98.41 % |
+| `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-03) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
 | Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
 | Prediction-level graded tips (`predictions.overall.n`) | 228 | **144** (I-01) |
 | Duplicate fixture listings across slates | 177 counted twice | 0 (counted once; `duplicates: 177`) |
 | Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | **1 of 25** (I-02) |
-| Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 39 fixtures (25 + 11 + 3) after dedupe (I-03) |
-| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | 418.19 kB (I-09) |
+| Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 38 fixtures: 19 listed by a result source (waiting), 17 with no result source, 2 not checked yet (kick-off after the window) (I-03) |
+| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | 421.39 kB (I-09) |
 
 ### Items
 - [x] **I-01 ★ Each fixture counts once** (IMP-01-1..8 ✅). `shared/identity.mjs`:
@@ -49,7 +49,30 @@ Next: **I-03 settlement coverage is visible**.
   - Observed, not fixed (out of scope): Venezia v Sassuolo is listed twice on today's slate
     (bettingexpert "sassuolo-vs-venezia" card and the Sports Mole entry); published tickets keep
     the kick-off text they were built with.
-- [ ] I-03 Settlement coverage is visible
+- [x] **I-03 Settlement coverage is visible** (IMP-03-1..15 ✅). `shared/coverage.mjs`:
+  settlement marks each unsettled tipped match with the source that lists it
+  (`resultSource`); 48 h past kick-off an unlisted one is "No result source", not pending
+  (board, `/api/dates`, `/api/stats`); per-competition table on Data sources, count and gaps in
+  the admin data-quality panel. Bugs found and fixed on the way: football-data.org's `dateTo` is
+  **exclusive** (verified: 9–9 Dec → 0 matches, 9–10 Dec → 14), so every settlement window had
+  skipped its last day (IMP-03-14); "West Brom" / "Athletic Bilbao" never matched
+  football-data.org's names (IMP-03-11). Live `npm run settle` after the fixes: 2 more matches
+  settled.
+  - **Real gaps, 4–7 Dec** (Data sources page, screenshots at 1280 and 375 px, 2026-12-07):
+    Scottish Premiership 6, FA Cup 5, Turkish Süper Lig 2, basketball (Sportskeeda, competition
+    not stated) 2, Club World Cup 1, Primeira Liga 1 (Sporting v Maritimo: not on
+    football-data.org's list, probably a cup tie listed under the league); 2 not checked yet
+    (Al Nassr v Al Wasl 27 Dec, Estoril v Maritimo 4 Jan). Listed and waiting: Championship 12,
+    Serie A 3, Primera Division 2, Primeira Liga 1, Champions League 1.
+  - **Free result sources checked (2026-12-07), none added:** LiveScore (robots.txt disallows
+    `/api/`); ESPN's site API (undocumented, no robots.txt or terms granting use); BBC Sport
+    (robots.txt allows `/sport/` for `*`, but its terms were not confirmed to permit reuse:
+    not added); TheSportsDB (already used; free key returns a few events a day).
+  - Console on the Data sources page: one 401 from the signed-out session check (not new; I-10).
+- **Needs the user (I-03):** a result source for the gaps is a key decision, not taken here:
+  `THE_ODDS_API_KEY` (scores for NBA/NCAA basketball), or a paid/registered football source
+  (e.g. TheSportsDB's supporter key, API-Football's free registration) for the Scottish
+  Premiership, FA Cup and Süper Lig. Until then those matches show "No result source".
 - [ ] I-04 A bigger pool of real picks
 - [ ] I-05 Statistics now that the key is set
 - [ ] I-06 Open algorithm tests that need no download
@@ -630,6 +653,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-03: verify ✅ lint, 1039/1039, cov 98.41 % stmts, build ok; e2e 8/8; IDs ticked: IMP-03-1..15; live settle + Data sources screenshots ✅
 - 2026-12-07 loop 5 I-02: verify ✅ lint, 1024/1024, cov 98.43 % stmts, build ok; e2e 8/8; IDs ticked: IMP-02-1..8; live fetch TBD 24 → 1
 - 2026-12-07 loop 5 I-01: verify ✅ lint, 1016/1016, cov 98.44 % stmts, build ok; e2e baseline 8/8; IDs ticked: IMP-01-1..8
 - 2026-12-07 excluded matches: verify ✅ lint, 1007/1007, cov 98.44 % stmts, build ok; IDs ticked: EXCL-01..05; live rebuild ✅ (match gone from Redis, snapshot, /api/slate)

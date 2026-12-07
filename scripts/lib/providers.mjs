@@ -209,20 +209,26 @@ const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8,
 export const SPORTSMOLE_TZ = 'Europe/London'
 
 /**
- * The kick-off a Sports Mole preview states in its event header ("Dec 8, 2026 7.45pm",
- * UK time), as an ISO UTC time; null when the header states no time (I-02).
+ * The kick-off and competition a Sports Mole preview states in its event header
+ * ("Championship" … "Dec 8, 2026 7.45pm", UK time): the kick-off as an ISO UTC time, null
+ * when no time is stated (I-02); the competition as written, or null (I-03).
  */
-export function parseSportsMoleKickoff(html) {
-  const block = /class="eventBlock[^"]*"[\s\S]*?<div class="date">\s*([^<]+?)\s*<\/div>/.exec(html)
-  if (!block) return null
-  const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4}) (\d{1,2})(?:[.:](\d{2}))? ?(am|pm)$/i.exec(block[1])
+export function parseSportsMoleEvent(html) {
+  const ev = /class="eventBlock[^"]*"([\s\S]*?)<div class="date">\s*([^<]+?)\s*<\/div>/.exec(html)
+  if (!ev) return { kickoffUtc: null, league: null }
+  const lg = /<div class="header">\s*<span>\s*([^<]+?)\s*<\/span>/.exec(ev[1])
+  const league = lg ? decode(lg[1]).slice(0, 80) || null : null
+  const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4}) (\d{1,2})(?:[.:](\d{2}))? ?(am|pm)$/i.exec(ev[2])
   const month = m && MONTHS[m[1].toLowerCase()]
-  if (!month) return null
+  if (!month) return { kickoffUtc: null, league }
   let h = Number(m[4]) % 12
   if (m[6].toLowerCase() === 'pm') h += 12
   const pad = (n) => String(n).padStart(2, '0')
-  return zonedToUtc(`${m[3]}-${pad(month)}-${pad(m[2])}`, `${pad(h)}:${m[5] ?? '00'}`, SPORTSMOLE_TZ)
+  return { kickoffUtc: zonedToUtc(`${m[3]}-${pad(month)}-${pad(m[2])}`, `${pad(h)}:${m[5] ?? '00'}`, SPORTSMOLE_TZ), league }
 }
+
+/** The kick-off a Sports Mole preview states, as an ISO UTC time; null when none (I-02). */
+export const parseSportsMoleKickoff = (html) => parseSportsMoleEvent(html).kickoffUtc
 
 export async function scrapeSportsMole() {
   const map = new Map()
@@ -233,10 +239,11 @@ export async function scrapeSportsMole() {
       const html = await getHtml(`https://www.sportsmole.co.uk${l[1]}`)
       const m = html.match(/We say:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
       if (!m) return
-      const kickoffUtc = parseSportsMoleKickoff(html)
+      const { kickoffUtc, league } = parseSportsMoleEvent(html)
       map.set(`${norm(l[2])}|${norm(l[3])}`, {
         source: 'sm', hg: +m[1], ag: +m[2], extra: [],
         ...(kickoffUtc ? { kickoffUtc, kickoff: kickoffUtc.slice(11, 16) } : {}),
+        ...(league ? { league } : {}),
         home: titleCase(l[2]), away: titleCase(l[3]),
         link: `https://www.sportsmole.co.uk${l[1]}`,
       })

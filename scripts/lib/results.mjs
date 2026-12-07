@@ -19,6 +19,7 @@ import { getJson } from './http.mjs'
 import { createStatsClient, memoryCache } from './match-stats.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
+import { PREVIEW_DAYS } from '../../shared/identity.mjs'
 
 export function createResultsMap() {
   const map = new Map()
@@ -45,17 +46,22 @@ export function dateWindows(from, to, size = 10) {
 }
 
 /**
- * Finished football matches from football-data.org for the retained dates (and the day after
- * the newest, for late kick-offs). Returns the number of scores added.
+ * Football matches from football-data.org for the retained dates and the PREVIEW_DAYS after
+ * the newest (late kick-offs, previews published ahead), any status. Finished ones give
+ * scores (returns how many); every one is pushed to `fixtures`, so settlement can tell a
+ * match not played yet from one this source does not list at all (I-03).
  */
-export async function footballDataResults(dates, put, { apiKey, fetchImpl, sleep, tz = slateZone() } = {}) {
+export async function footballDataResults(dates, put, { apiKey, fetchImpl, sleep, tz = slateZone(), fixtures = [], report = {} } = {}) {
   if (!apiKey || !dates.length) return 0
   const sorted = [...dates].sort()
   const client = createStatsClient({ apiKey, cache: memoryCache(), maxRequests: 6, ...(fetchImpl ? { fetchImpl } : {}), ...(sleep ? { sleep } : {}) })
   let added = 0
-  for (const [a, b] of dateWindows(sorted[0], addDays(sorted.at(-1), 1))) {
-    const body = await client.get(`/matches?dateFrom=${a}&dateTo=${b}&status=FINISHED`, 3600)
+  report.fdTo = addDays(sorted.at(-1), PREVIEW_DAYS)
+  for (const [a, b] of dateWindows(sorted[0], report.fdTo)) {
+    // dateTo is exclusive (checked 2026-12-07: 9–9 Dec returns no match, 9–10 Dec returns 9 Dec's).
+    const body = await client.get(`/matches?dateFrom=${a}&dateTo=${addDays(b, 1)}`, 3600)
     for (const m of body?.matches || []) {
+      fixtures.push({ home: m.homeTeam?.name, away: m.awayTeam?.name, utcDate: m.utcDate, competition: m.competition?.name ?? null, status: m.status })
       const ft = m.score?.fullTime
       if (m.status !== 'FINISHED' || !ft) continue
       put(m.homeTeam?.name, m.awayTeam?.name, ft.home, ft.away, localDate(m.utcDate, tz))
@@ -67,9 +73,11 @@ export async function footballDataResults(dates, put, { apiKey, fetchImpl, sleep
 
 export async function collectResults(dates, { dataDir, log = console, env = process.env, fetchImpl, sleep } = {}) {
   const { map, list, put } = createResultsMap()
-  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] }
+  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: false, oddsApiChecked: false }
+  const fixtures = []
 
   if (apiKey()) {
+    report.oddsApiChecked = true
     for (const sk of await listActiveSports(['Basketball', 'Cricket'])) {
       for (const ev of (await getScores(sk, 3)) || []) {
         if (!ev.completed || !Array.isArray(ev.scores)) continue
@@ -99,7 +107,8 @@ export async function collectResults(dates, { dataDir, log = console, env = proc
 
   if (env.FOOTBALL_DATA_API_KEY) {
     try {
-      report.footballdata = await footballDataResults(dates, put, { apiKey: env.FOOTBALL_DATA_API_KEY, fetchImpl, sleep, tz: slateZone(env) })
+      report.footballdata = await footballDataResults(dates, put, { apiKey: env.FOOTBALL_DATA_API_KEY, fetchImpl, sleep, tz: slateZone(env), fixtures, report })
+      report.fdChecked = true
     } catch (e) {
       report.errors.push(`football-data.org: ${e.message}`)
     }
@@ -118,7 +127,7 @@ export async function collectResults(dates, { dataDir, log = console, env = proc
       report.errors.push(`thesportsdb ${d}: ${e.message}`)
     }
   }
-  return { results: map, list, report }
+  return { results: map, list, report, fixtures }
 }
 
 /**

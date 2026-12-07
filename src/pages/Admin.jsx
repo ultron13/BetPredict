@@ -163,6 +163,16 @@ function QualityPanel({ load }) {
               <Figure label="Without a prediction" value={fmtInt(q.withoutPredictions)} />
               <Figure label="Past matches without a result" value={fmtInt(q.unsettledPast)} note={`of ${fmtInt(q.pastMatches)} over ${q.retainedDays} retained ${q.retainedDays === 1 ? 'day' : 'days'}`} />
             </dl>
+            {q.noResultSource != null && (
+              <dl className="figures">
+                <Figure label="Tipped, no result source" value={fmtInt(q.noResultSource)} tone={q.noResultSource ? 'warn' : undefined} note="48 h past kick-off; no source lists them, so they never settle" />
+              </dl>
+            )}
+            {q.coverageGaps?.length > 0 && (
+              <ul className="admin-list" aria-label="Competitions without a result source">
+                {q.coverageGaps.map((g) => <li key={`${g.sport}|${g.competition}`}>{g.competition} ({g.sport}): {g.noSource} of {g.tipped} tipped</li>)}
+              </ul>
+            )}
             {q.sourcesWithProblems.length > 0 && (
               <ul className="admin-list">
                 {q.sourcesWithProblems.map((s) => <li key={s.id}><ProviderStatus status={s.status} /> {s.id}{s.error ? `: ${s.error}` : ''}</li>)}
