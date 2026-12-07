@@ -81,6 +81,7 @@ export function createApp({
   secureCookie = false,
   loginLimitPerWindow = 10,
   refresher = null,
+  autoUpdater = null,
   refreshLimitPerWindow = 3,
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
@@ -284,7 +285,7 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, refreshLimitPerWindow, log, onSettingsChanged: () => cache.delete('ai-settings') }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, autoUpdater, refreshLimitPerWindow, log, onSettingsChanged: () => cache.delete('ai-settings') }))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 

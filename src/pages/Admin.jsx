@@ -100,6 +100,17 @@ function SourcesPanel() {
   )
 }
 
+/** One sentence on the API's automatic updater (server/auto-update.mjs). */
+export function autoLine(auto) {
+  if (!auto.enabled) return 'Automatic update is off (AUTO_UPDATE_MINUTES=0).'
+  const t = auto.lastTick
+  const last = !t ? 'no check yet'
+    : t.error ? `last check failed at ${fmtDateTime(t.at)}: ${t.error}`
+      : t.ran ? `last run (${t.steps.join(' + ')}) at ${fmtDateTime(t.at)}`
+        : `last check at ${fmtDateTime(t.at)} skipped (${t.reason})`
+  return `Automatic update every ${auto.minutes} min; ${last}${auto.nextAt ? `; next at ${fmtDateTime(auto.nextAt)}` : ''}.`
+}
+
 function RefreshPanel({ onFinished }) {
   const load = useLoad(admin.refreshState)
   const act = useAction(load.reload)
@@ -115,7 +126,7 @@ function RefreshPanel({ onFinished }) {
   return (
     <Panel
       title="Refresh" id="admin-refresh"
-      meta="Runs the daily fetch now: one run at a time, at most 3 per 10 minutes."
+      meta="Fetches today's slate, then settles finished matches: one run at a time, at most 3 per 10 minutes."
       actions={(
         <button type="button" className="btn" disabled={act.busy || Boolean(running) || load.data?.available === false}
           onClick={() => act.run(admin.refresh, 'Refresh started.')}>
@@ -128,9 +139,10 @@ function RefreshPanel({ onFinished }) {
         <p className="admin-line">
           {load.data?.available === false ? 'This server cannot run the fetch.'
             : running ? `Running since ${fmtDateTime(running.startedAt)}.`
-              : load.data?.last ? `Last manual run ${load.data.last.exitCode === 0 ? 'finished' : 'failed'} at ${fmtDateTime(load.data.last.endedAt)}${load.data.last.exitCode === 0 ? '' : ` (exit code ${load.data.last.exitCode})`}.`
+              : load.data?.last ? `Last ${load.data.last.by === 'auto' ? 'automatic' : 'manual'} run ${load.data.last.exitCode === 0 ? 'finished' : 'failed'} at ${fmtDateTime(load.data.last.endedAt)}${load.data.last.exitCode === 0 ? '' : ` (exit code ${load.data.last.exitCode})`}.`
                 : 'No manual refresh since the server started.'}
         </p>
+        {load.data?.auto && <p className="admin-line muted">{autoLine(load.data.auto)}</p>}
       </PanelBody>
     </Panel>
   )

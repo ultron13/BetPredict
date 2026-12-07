@@ -25,6 +25,12 @@ Open http://localhost:5173. The top bar shows **Live** when data comes from the 
 **Snapshot** when the app has fallen back to the static JSON in `public/data` (e.g. the API is
 down or Redis holds no slates yet — run `npm run update`). Re-run `npm run update` later in the
 day to settle finished matches; `bash scripts/setup-cron.sh` schedules it daily.
+The API also keeps the data fresh on its own: every `AUTO_UPDATE_MINUTES` (default 60; `0`
+turns it off) it fetches today's slate when the newest one is from an earlier day (or older
+than the interval) and otherwise settles finished matches. One run at a time, with a Redis lock
+across servers; the admin console's **Refresh** panel shows the last run, its error and the next
+check. When the newest slate is not today's, every page says so ("Today's slate is not
+published yet") instead of showing old matches as today's.
 
 Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds (football,
 basketball, cricket) and basketball/cricket scores, `ODDS_API_FOOTBALL_LEAGUES` picks the
@@ -827,7 +833,9 @@ promoted from the console's **Users** panel.
 | `ACCA_AI_MAX` | 8 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
 | `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
-| `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional) |
+| `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |
+| `AUTO_UPDATE_MINUTES` | `60` | API's automatic fetch/settle interval; `0` = off |
+| `SLATE_TZ` | `Africa/Johannesburg` | Time zone of the slate date |
 | `ODDS_API_FOOTBALL_LEAGUES` | the top five European leagues | Football leagues The Odds API prices (comma-separated sport keys, or `none`); each costs 2 credits per fetch |
 | `NODE_ENV` | — | `production` marks session cookies `Secure` (HTTPS only) |
 | `SECURE_COOKIES` | off | `1` marks session cookies `Secure` without `NODE_ENV=production` |

@@ -257,7 +257,15 @@ describe('App — live API', () => {
     vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(empty) : String(u).startsWith('/api/dates') ? json([summariseSlate(empty)]) : html())))
     renderAt('/results')
     expect(await screen.findByText('No settled matches for this day')).toBeInTheDocument()
-    expect(screen.getByText(/1 match is still pending/)).toBeInTheDocument()
+    expect(screen.getByText(/1 tipped match is still pending\./)).toBeInTheDocument()
+  })
+
+  it('FRESH: Results separates matches with no tip from pending ones', async () => {
+    const day = slate('2026-12-04', [{ key: 'football', matches: [match(), match({ id: 'x', tips: [] }), match({ id: 'y', tips: [] })] }])
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(day) : String(u).startsWith('/api/dates') ? json([summariseSlate(day)]) : html())))
+    renderAt('/results')
+    expect(await screen.findByText(/1 tipped match is still pending; 2 have no tip to grade\./)).toBeInTheDocument()
+    expect(screen.getByText('No final score yet; 2 more have no tip to grade')).toBeInTheDocument()
   })
 
   it('Performance switches between match and prediction level', async () => {
@@ -448,3 +456,33 @@ describe('responsible gambling (B3)', () => {
   })
 })
 
+
+describe('FRESH-06 freshness and settled results', () => {
+  it('says when the newest slate is not today\'s, and not when a past date was picked', async () => {
+    mockServer() // the newest slate is 2026-12-04; the test clock is later
+    const { unmount } = renderAt('/')
+    const notice = await screen.findByText(/Today's slate is not published yet/)
+    expect(notice.closest('[role="status"]')).toHaveTextContent(/You are looking at .*4 December 2026/)
+    const fn = globalThis.fetch
+    const before = fn.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    await waitFor(() => expect(fn.mock.calls.length).toBeGreaterThan(before))
+    unmount()
+    renderAt('/?date=2026-12-03')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+    await screen.findByText('Hit rate, 31 days')
+    expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
+  })
+
+  it('shows settled matches as won and lost with their scores on Results', async () => {
+    mockServer()
+    renderAt('/results')
+    const won = await screen.findByRole('row', { name: /Bolton v Wigan/ })
+    expect(won).toHaveTextContent(/won/i)
+    expect(won).toHaveTextContent('2-0')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+    const lost = await screen.findByRole('row', { name: /Derby v Stoke/ })
+    expect(lost).toHaveTextContent(/lost/i)
+    expect(lost).toHaveTextContent('0-1')
+  })
+})

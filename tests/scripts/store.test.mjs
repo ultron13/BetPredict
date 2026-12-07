@@ -17,7 +17,12 @@ vi.mock('redis', () => ({
       },
       async quit() { c.isOpen = false },
       async ping() { return 'PONG' },
-      async set(k, v, o) { state.kv.set(k, { v, ex: o?.EX }) },
+      async set(k, v, o) {
+        if (o?.NX && state.kv.has(k)) return null
+        state.kv.set(k, { v, ex: o?.EX, px: o?.PX })
+        return 'OK'
+      },
+      async del(k) { return state.kv.delete(k) ? 1 : 0 },
       async get(k) { return state.kv.get(k)?.v ?? null },
       async mGet(keys) { return keys.map((k) => state.kv.get(k)?.v ?? null) },
       async zAdd(k, items) { const z = state.zset.get(k) || new Map(); for (const i of items) z.set(i.value, i.score); state.zset.set(k, z) },
@@ -97,5 +102,16 @@ describe('store', () => {
     await store.close()
     expect(store.RETAIN_DAYS).toBe(31)
     expect(store.TTL_SECONDS).toBe(2678400)
+  })
+})
+
+describe('FRESH-03 refresh lock', () => {
+  it('lets one holder take the lock, and only that holder release it', async () => {
+    expect(await store.acquireLock('refresh', 'a', 60_000)).toBe(true)
+    expect(state.kv.get('lock:refresh')).toMatchObject({ v: 'a', px: 60_000 })
+    expect(await store.acquireLock('refresh', 'b', 60_000)).toBe(false)
+    expect(await store.releaseLock('refresh', 'b')).toBe(false)
+    expect(await store.releaseLock('refresh', 'a')).toBe(true)
+    expect(await store.acquireLock('refresh', 'b', 1000)).toBe(true)
   })
 })

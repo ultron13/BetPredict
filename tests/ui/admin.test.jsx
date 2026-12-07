@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import Admin from '../../src/pages/Admin.jsx'
+import Admin, { autoLine } from '../../src/pages/Admin.jsx'
 import App from '../../src/App.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
 
@@ -251,5 +251,15 @@ describe('ADM-08 the /admin route', () => {
     window.history.replaceState(null, '', '/admin')
     render(<App />)
     expect(await screen.findByText('Sign in with an administrator account to open this page.')).toBeInTheDocument()
+  })
+})
+
+describe('FRESH-04 the automatic updater in the Refresh panel', () => {
+  it('describes off, never run, failed, skipped and successful states', () => {
+    expect(autoLine({ enabled: false })).toBe('Automatic update is off (AUTO_UPDATE_MINUTES=0).')
+    expect(autoLine({ enabled: true, minutes: 60, lastTick: null, nextAt: null })).toBe('Automatic update every 60 min; no check yet.')
+    expect(autoLine({ enabled: true, minutes: 60, lastTick: { at: '2026-12-07T10:00:00Z', ran: false, error: 'redis down' } })).toMatch(/last check failed at .*: redis down\.$/)
+    expect(autoLine({ enabled: true, minutes: 60, lastTick: { at: '2026-12-07T10:00:00Z', ran: false, reason: 'locked' } })).toMatch(/skipped \(locked\)/)
+    expect(autoLine({ enabled: true, minutes: 30, lastTick: { at: '2026-12-07T10:00:00Z', ran: true, steps: ['fetch', 'settle'] }, nextAt: '2026-12-07T10:30:00Z' })).toMatch(/every 30 min; last run \(fetch \+ settle\) at .*; next at .*\.$/)
   })
 })

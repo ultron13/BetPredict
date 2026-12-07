@@ -75,6 +75,22 @@ export async function pruneOld(today = new Date().toISOString().slice(0, 10)) {
   await c.zRemRangeByScore(INDEX, 0, cutoff)
 }
 
+/**
+ * A short-lived lock shared by every process on this Redis (the API's automatic refresher):
+ * true when `owner` got it. It expires after `ttlMs`, so a crashed holder cannot block forever.
+ */
+export async function acquireLock(name, owner, ttlMs) {
+  const c = await getClient()
+  return (await c.set(`lock:${name}`, owner, { NX: true, PX: ttlMs })) === 'OK'
+}
+
+/** Releases the lock if `owner` still holds it (a lock that expired and was taken by another is left alone). */
+export async function releaseLock(name, owner) {
+  const c = await getClient()
+  if ((await c.get(`lock:${name}`)) !== owner) return false
+  return (await c.del(`lock:${name}`)) === 1
+}
+
 export async function ping() {
   const c = await getClient()
   return (await c.ping()) === 'PONG'

@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-07 (loop 4, iteration 1) · commit see `git log -1` · tests 969/969 · coverage 98.44 % statements_
+_Last iteration: 2026-12-07 (loop 4, iteration 2) · commit see `git log -1` · tests 991/991 · coverage 98.42 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -34,10 +34,28 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   - **Real run 2026-12-07:** `npm run update` built today's slate (247 matches, 90 tips) and
     settled 0 matches: no result key is set, as the warning says. **Blocker, needs the user:** a
     free football-data.org key in `.env` (`FOOTBALL_DATA_API_KEY`); then `npm run settle`.
-  - Next (iteration 2): the automatic refresher in the API (`AUTO_UPDATE_MINUTES`, Redis lock,
-    status), the freshness notice in the UI, FRESH-03/04/06. Also: matches without any tip can
-    never settle, yet the date index counts all of them as "pending" (247 of 247); show them as
-    "no tip to grade" instead.
+- [x] Iteration 2 (2026-12-07): automatic refresh, freshness notice, honest pending counts.
+  FRESH-03, 04, 06 ✅.
+  - `server/auto-update.mjs`: every `AUTO_UPDATE_MINUTES` (default 60, `0` off), a chain of
+    timeouts (no overlap): fetch + settle when the newest slate is from an earlier local day or
+    older than the interval, else settle only. In-process guard plus a Redis lock
+    (`acquireLock`/`releaseLock` in `scripts/lib/store.mjs`, `SET NX PX`, 30 min, released only
+    by its owner). Errors are caught, logged (`auto_update_failed`) and shown in
+    `GET /api/admin/refresh` → `auto` and in the admin Refresh panel. No crontab is installed.
+  - `StaleSlateNotice`: on the latest slate only, "Today's slate is not published yet. You are
+    looking at … (N days ago)" with **Check again**; built from the existing `--pending` tokens.
+  - Matches with no gradable tip are `untipped`, not pending: `summariseSlate` (dates index),
+    `slateKpis` and the Results page ("24 tipped matches are still pending; 223 have no tip to
+    grade"). The Overview's "Pending" (upcoming + awaiting fixtures) is unchanged.
+  - **Manual check 2026-12-07** (servers restarted, Playwright 1280 and 375 px): the API's first
+    automatic tick ran `settle` only (today's slate was 13 min old), exit 0. `/` and `/results`
+    show Monday 7 December 2026, "Updated 13 min ago"; `/results?date=2026-12-05` shows 42 tipped
+    pending, 224 without a tip; no console errors. With the browser clock at 2026-12-09 the notice
+    shows "(2 days ago)", no horizontal overflow at 375 px.
+  - **Still blocked on the user:** settled results need a result source. With no
+    `FOOTBALL_DATA_API_KEY` (or `THE_ODDS_API_KEY`) the free TheSportsDB key settles none of the
+    tipped matches, so the Results tables stay empty. Add the free key to `.env` and the next
+    automatic tick (or `npm run settle`) grades 4–7 Dec.
 
 ## Loop 3: accumulator tickets (PROMPT_ACCA_TICKETS.md, max 2 iterations)
 - [x] Iteration 1 (2026-12-05): domain, pipeline, stats and AI cap. ACCA-T-01..07 ✅.

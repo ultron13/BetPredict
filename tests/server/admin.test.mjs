@@ -25,12 +25,12 @@ function fakeSpawn() {
   return { spawn, children, finish: (code = 0) => children.at(-1).emit('exit', code) }
 }
 
-async function setup({ refresher, fetchImpl, refreshLimitPerWindow } = {}) {
+async function setup({ refresher, autoUpdater, fetchImpl, refreshLimitPerWindow } = {}) {
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a' }), match({ id: 'b', tips: [] })] }])
   const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
   const app = createApp({
-    store, db, log: () => {}, refresher, refreshLimitPerWindow, cacheTtlMs: 0,
+    store, db, log: () => {}, refresher, autoUpdater, refreshLimitPerWindow, cacheTtlMs: 0,
     assistant: createAssistant({ apiKey: 'k', model: 'env/model', fetchImpl: fetchImpl ?? vi.fn() }),
   })
   const signUp = async (email, role) => {
@@ -140,7 +140,7 @@ describe('ADM-04 manual refresh', () => {
   it('without a refresher the server says so; a spawn error ends the run', async () => {
     const { as, admin } = await setup()
     expect((await as(admin).post('/api/admin/refresh')).status).toBe(503)
-    expect((await as(admin).get('/api/admin/refresh')).body).toEqual({ available: false, running: null, last: null })
+    expect((await as(admin).get('/api/admin/refresh')).body).toEqual({ available: false, running: null, last: null, auto: null })
     const sp = fakeSpawn()
     const log = vi.fn()
     const r = createRefresher({ spawn: sp.spawn, log })
@@ -177,6 +177,12 @@ describe('ADM-04 manual refresh', () => {
     const settleOnly = r.start('auto', ['settle'])
     sp.finish(0)
     expect((await settleOnly.done).steps).toEqual([{ name: 'settle', exitCode: 0 }])
+  })
+
+  it('FRESH-04 the refresh status shows the automatic updater and its last error', async () => {
+    const autoUpdater = { status: () => ({ enabled: true, minutes: 60, nextAt: '2026-12-07T11:00:00.000Z', lastTick: { at: '2026-12-07T10:00:00.000Z', ran: true, exitCode: 1, error: 'boom' } }) }
+    const { as, admin } = await setup({ refresher: createRefresher({ spawn: fakeSpawn().spawn }), autoUpdater })
+    expect((await as(admin).get('/api/admin/refresh')).body.auto).toMatchObject({ enabled: true, lastTick: { exitCode: 1, error: 'boom' } })
   })
 
   it('reports a spawn that throws, and survives a throwing listener', async () => {

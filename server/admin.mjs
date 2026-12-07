@@ -5,7 +5,7 @@
 //   PUT   /sources/:id        { enabled } → stored in the sources.disabled setting (next run)
 //   GET   /jobs               ?failures=1&limit=N  fetch-job records, newest first
 //   GET   /jobs/:id
-//   GET   /refresh            { running, last }
+//   GET   /refresh            { available, running, last, auto } (auto: the automatic updater's status)
 //   POST  /refresh            202 { running } | 409 refresh_running | 429 (rate limited)
 //   GET   /quality            data-quality counts for the latest slate and retained days
 //   GET   /users              users with role and disabled flag
@@ -51,7 +51,7 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
   }
 }
 
-export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = () => {}, onSettingsChanged = () => {} }) {
+export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = () => {}, onSettingsChanged = () => {} }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
   r.use(requireAdmin, express.json({ limit: '4kb' }))
@@ -95,7 +95,7 @@ export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, refr
     keyGenerator: (req) => `admin:${req.user.id}`,
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many refreshes. Wait a few minutes.' }),
   })
-  r.get('/refresh', (_req, res) => res.json({ available: Boolean(refresher), running: refresher?.running() ?? null, last: refresher?.last() ?? null }))
+  r.get('/refresh', (_req, res) => res.json({ available: Boolean(refresher), running: refresher?.running() ?? null, last: refresher?.last() ?? null, auto: autoUpdater?.status() ?? null }))
   r.post('/refresh', refreshLimit, (req, res) => {
     if (!refresher) return res.status(503).json({ error: 'refresh_unavailable', message: 'This server cannot run the fetch.' })
     const run = refresher.start(req.user.id)

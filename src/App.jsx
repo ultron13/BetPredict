@@ -8,6 +8,7 @@ import { useAppData } from './hooks/useAppData.js'
 import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS } from './lib/matches.js'
 import { fmtDateLong, fmtAgo, localISODate } from './lib/format.js'
+import StaleSlateNotice from './components/StaleSlateNotice.jsx'
 import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
@@ -249,7 +250,10 @@ export default function App() {
             </div>
           </header>
           {slate && <SettledBanner slate={slate} go={go} />}
-          <main id="main" className="content" tabIndex={-1}><ErrorBoundary key={path} onHome={() => go('/')}>{body}</ErrorBoundary></main>
+          <main id="main" className="content" tabIndex={-1}>
+            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={localISODate()} onRefresh={data.refresh} />}
+            <ErrorBoundary key={path} onHome={() => go('/')}>{body}</ErrorBoundary>
+          </main>
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
           <footer className="footer">
             <p>

@@ -160,12 +160,14 @@ export function filterFacets(matches) {
 
 /** Overview KPIs, all derived from the slate in view. */
 export function slateKpis(matches) {
-  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0 }
+  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0 }
   for (const m of matches) {
     const live = m.tips.filter((t) => !t.retired)
     k.predictions += live.length
     k.external += live.filter((t) => sourceKind(t.source) !== 'model').length
     if (m.hasExpert) k.expertMatches++
+    // Unsettled with no tip: nothing will ever be graded for it.
+    if (!live.length && !SETTLED.has(m.status)) k.untipped++
     if (m.status === 'upcoming' || m.status === 'scheduled') k.upcoming++
     else if (m.status === 'awaiting') k.awaiting++
     else k[m.status]++

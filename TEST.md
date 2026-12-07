@@ -331,10 +331,10 @@ reproduce every number below.
 |---|---|
 | [x] FRESH-01 ★ | The slate date is the Africa/Johannesburg local date (`SLATE_TZ`), also at 23:30 UTC; the fetch uses it (`tests/shared/dates.test.mjs`) |
 | [x] FRESH-02 ★ | `settle` grades finished matches on earlier slates, matching short names ("Nottm Forest") on the slate's own date only, never when two results fit, and rewrites their history files (`tests/scripts/settle-fresh.test.mjs`) |
-| [ ] FRESH-03 ★ | The refresher fetches when the slate is from an earlier day, settles only when it is today's, does nothing when disabled, and never runs twice at once |
-| [ ] FRESH-04 | A refresher failure is logged and reported in the status endpoint; the server stays up |
+| [x] FRESH-03 ★ | The refresher fetches when the slate is from an earlier day (local date) or older than the interval, settles only when today's is fresh, does nothing when disabled, and never runs twice at once (in process or across servers via the Redis lock) (`tests/server/auto-update.test.mjs`, `tests/scripts/store.test.mjs`) |
+| [x] FRESH-04 | A refresher failure is logged and reported in `GET /api/admin/refresh` → `auto` and the admin panel; a store error is caught and the lock released (`tests/server/auto-update.test.mjs`, `tests/server/admin.test.mjs`, `tests/ui/admin.test.jsx`) |
 | [x] FRESH-05 ★ | The API serves the newest slate after a refresh without a restart; a refresh runs fetch then settle and clears the cache (`tests/server/app.test.mjs`, `tests/server/admin.test.mjs`) |
-| [ ] FRESH-06 ★ | UI: settled legs show won/lost/void; a stale slate shows the "not today" notice |
+| [x] FRESH-06 ★ | UI: settled matches show won/lost with scores on Results; a stale latest slate shows the "not today" notice (not on a picked past date); untipped matches are not counted as pending (`tests/ui/app.test.jsx`, `tests/ui/stale-notice.test.jsx`) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

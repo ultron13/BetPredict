@@ -13,6 +13,7 @@
 // (percent, 1 dp) and `settled` (= n) are kept for display and older clients.
 import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
+import { pickHeadline, normalizeMatch } from '../../shared/predictions.mjs'
 import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
 import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/predictions.mjs'
@@ -50,9 +51,15 @@ export function summariseSlate(slate) {
     won,
     lost,
     void: voided,
-    pending: ms.filter((m) => !m.result).length,
+    // Waiting for a result: unsettled matches that have something to grade. A match without
+    // any gradable tip can never settle, so it is `untipped`, not pending (FRESH, 2026-12-07:
+    // 247 of 247 matches showed as pending).
+    pending: ms.filter((m) => !m.result && gradable(m)).length,
+    untipped: ms.filter((m) => !m.result && !gradable(m)).length,
   }
 }
+
+const gradable = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
 
 /**
  * Accumulator record per size, graded from each slate's ledger. An accumulator is
