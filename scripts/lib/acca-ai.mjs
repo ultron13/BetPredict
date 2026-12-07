@@ -1,7 +1,7 @@
 // AI-written summaries for the day's accumulators. The model only describes the
 // legs it is given; it never chooses, adds or removes a selection.
 import { chat } from './openrouter.mjs'
-import { oneIn, probFromLabel } from '../../shared/accumulators.mjs'
+import { oneIn, probFromLabel, ACCA_SIZES } from '../../shared/accumulators.mjs'
 
 const PROMPT = `You write a short, neutral summary of a sports accumulator for BetPredict.
 Use only the legs listed. In 2-3 sentences: say how many legs are backed by both an expert source and the BetPredict Model, name the market mix, and name the one or two weakest legs (lowest estimated probability).
@@ -13,8 +13,8 @@ export function accaPrompt(acca, sources = {}) {
   return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}`
 }
 
-/** Default number of tickets summarised per day (ticket 1 of each of the 8 sizes). */
-export const ACCA_AI_MAX = 8
+/** Default number of tickets summarised per day: ticket 1 of each size (11 since 2-, 4- and 5-leg tickets were added). */
+export const ACCA_AI_MAX = ACCA_SIZES.length
 
 /**
  * Add `ai: { summary, model }` to built accumulators, in place, one request at a time
@@ -22,6 +22,34 @@ export const ACCA_AI_MAX = 8
  * first; the rest get `ai: null` and `aiSkipped: true`. Returns a report for
  * slate.accumulatorsMeta.
  */
+// Free reasoning models spend part of max_tokens thinking: a reply can come back empty or
+// cut mid-sentence ("… some legs have no"). One retry with more room; a reply still cut off
+// is trimmed to its last complete sentence, never shown half-finished.
+const TOKENS = [1500, 4000]
+
+/** The text up to and including its last full stop, question or exclamation mark; null if none. */
+export function lastFullSentence(text) {
+  const m = String(text).match(/^[\s\S]*[.!?](?=\s|$)/)
+  return m ? m[0].trim() : null
+}
+
+async function summariseOne(chatImpl, { apiKey, model, messages }) {
+  let last = null
+  for (const maxTokens of TOKENS) {
+    try {
+      const out = await chatImpl({ apiKey, model, maxTokens, timeoutMs: 60_000, messages })
+      if (!out.truncated) return out
+      last = out
+    } catch (e) {
+      if (e.code !== 'empty') throw e
+      last = last ?? null
+    }
+  }
+  const trimmed = last && lastFullSentence(last.text)
+  if (!trimmed) { const e = new Error('empty'); e.code = 'empty'; throw e }
+  return { ...last, text: trimmed }
+}
+
 export async function summariseAccumulators(accas, { apiKey, model, sources, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
@@ -33,7 +61,7 @@ export async function summariseAccumulators(accas, { apiKey, model, sources, cha
   const errors = []
   for (const a of built) {
     try {
-      const out = await chatImpl({ apiKey, model, maxTokens: 1500, timeoutMs: 60_000, messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: accaPrompt(a, sources) }] })
+      const out = await summariseOne(chatImpl, { apiKey, model, messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: accaPrompt(a, sources) }] })
       a.ai = { summary: out.text, model: out.model }
       ok++
     } catch (e) {

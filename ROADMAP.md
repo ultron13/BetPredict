@@ -3,12 +3,21 @@
 Where the app is today and what it takes to run it for a **global, paying audience**.
 Ordered by priority. ⚠️ = legally/financially significant — do not skip.
 
-## Current state (✅ done)
-- Multi-sport predictions (9 sports) aggregated from real sources (bettingexpert, The
-  Odds API, SportsMole, Sportskeeda) + a transparent model.
-- Daily refresh via cron; predictions settled against real scores.
-- Redis store with 31-day retention; results tracked + accuracy stats.
-- Express API serving live from Redis; React SPA with history + accuracy UI.
+## Current state (✅ done; updated 2026-12-07, details in `README.md` and `BUILD_STATUS.md`)
+- Multi-sport predictions aggregated from real sources (bettingexpert, The Odds API,
+  SportsMole, Sportskeeda), with a source registry and admin on/off switches. The BetPredict
+  Model is honestly marked **unavailable** until a fitted model exists (no placeholder numbers).
+- Fresh data: the API fetches and settles automatically (`AUTO_UPDATE_MINUTES`, Redis lock),
+  on the local slate date (`SLATE_TZ`); football results from football-data.org; a stale-slate
+  notice in the UI.
+- Redis store with 31-day retention; results, accuracy with sample sizes, proper scores and
+  calibration (Platt / beta / isotonic, reliability diagrams, walk-forward).
+- BetPredict accumulators: up to 6 different tickets for each of 11 sizes (2–30 legs), mixed
+  markets and sports, graded from the ledger, with capped AI summaries.
+- Accumulator builder, bet tracker, accounts, and an assistant with slip tools (OpenRouter).
+- Express API live from Redis; React SPA; admin console (refresh, data quality, users, settings).
+- 18+ gate and responsible-gambling page; WCAG-minded UI down to 320 px.
+- Vitest (≈ 1,000 tests, ~98 % statements), Playwright end-to-end journeys, CI workflow.
 
 ---
 
@@ -92,9 +101,11 @@ Gambling content is heavily regulated and varies by country/US-state.
 - **Editorial layer**: written previews to complement data (SEO + engagement).
 
 ## 7. Engineering hygiene
-- **Tests**: ✅ Vitest unit + API + component tests with an 85% coverage gate (done). Still to do: API
-  integration tests, E2E (Playwright), scraper contract tests against fixture snapshots.
-- **CI/CD**: lint + typecheck + test on PR, preview deploys, automated rollouts/rollbacks.
+- **Tests**: ✅ Vitest unit + API (supertest on the real app) + component tests with an 85% coverage
+  gate, and ✅ Playwright end-to-end journeys (`npm run e2e`). Still to do: scraper contract tests
+  against fixture snapshots; e2e in CI.
+- **CI/CD**: ✅ lint, coverage, build and `npm audit` on pushes to main and on pull requests (`.github/workflows/ci.yml`).
+  Still to do: typecheck, preview deploys, automated rollouts/rollbacks.
 - **TypeScript** across frontend + scripts + API for safety at scale.
 - **Infra as code** (Terraform), containerization, blue/green or canary deploys.
 - **API contract**: OpenAPI spec + versioning (`/api/v1`), pagination on list endpoints.
@@ -106,4 +117,4 @@ Gambling content is heavily regulated and varies by country/US-state.
 2. Canonical team/event ID mapping (fixes settlement & dedup — the biggest data-quality win).
 3. Containerize API + workers; managed Redis + Postgres; CDN in front.
 4. Observability + alerting (Sentry, health checks, stale-data alerts).
-5. TypeScript + Vitest + Playwright + CI/CD pipeline.
+5. TypeScript, and CD (Vitest, Playwright and CI are done).

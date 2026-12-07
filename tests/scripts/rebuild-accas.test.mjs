@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mkdtemp, writeFile, readFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { run, rebuild } from '../../scripts/rebuild-accas.mjs'
+import { run, rebuild, parseSizes } from '../../scripts/rebuild-accas.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
 /** A slate whose legs are expert picks (no estimate), plus one retired-model tip per match. */
@@ -48,7 +48,7 @@ describe('rebuild-accas (ACCA-T-10)', () => {
     expect(store.db.get('2026-12-03').accumulators).toHaveLength(1) // other dates untouched
     const snap = JSON.parse(await readFile(join(dir, 'predictions.json'), 'utf8'))
     expect(snap.accumulators.filter((a) => a.size === 6)).toHaveLength(6)
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/tickets per size 6×6/))
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/tickets per size 2×\d, 4×\d, 5×\d, 6×6/))
     expect(store.closeStore).toHaveBeenCalled()
   })
 
@@ -84,5 +84,65 @@ describe('rebuild-accas (ACCA-T-10)', () => {
     const s = rebuild(stored(), { now: new Date('2026-12-05T00:00:00Z') })
     expect(s.sports[0].matches[0].tips[1]).toMatchObject({ source: 'model', prob: 0.9 })
     expect(s.accumulators.some((a) => a.legs.some((l) => l.backers.includes('model')))).toBe(false)
+  })
+})
+
+describe('rebuild-accas --sizes (2-, 4- and 5-leg tickets added to a published slate)', () => {
+  it('parses the size list and rejects sizes that do not exist', () => {
+    expect(parseSizes(['2026-12-04'])).toBeNull()
+    expect(parseSizes(['--sizes', '2,4,5'])).toEqual([2, 4, 5])
+    expect(parseSizes(['--sizes=5'])).toEqual([5])
+    expect(() => parseSizes(['--sizes', '3'])).toThrow(/comma-separated list of 2, 4, 5, 6/)
+    expect(() => parseSizes(['--sizes'])).toThrow()
+  })
+
+  it('adds only the named sizes and keeps the other tickets and their AI summaries', () => {
+    const s = stored()
+    s.accumulators = rebuild(stored()).accumulators.filter((a) => a.size >= 6) // as published before
+    const six = s.accumulators.find((a) => a.size === 6 && a.ticket === 1)
+    six.ai = { summary: 'Kept.', model: 'm' }
+    s.accumulatorsMeta = { builtAt: '2026-12-04T06:00:00.000Z', ai: { status: 'ok', count: 8 } }
+    rebuild(s, { sizes: [5, 2, 4], now: new Date('2026-12-07T12:00:00Z') })
+    expect([...new Set(s.accumulators.map((a) => a.size))].slice(0, 4)).toEqual([2, 4, 5, 6])
+    expect(s.accumulators.filter((a) => a.size === 2 && a.status === 'built')).toHaveLength(6)
+    expect(s.accumulators.find((a) => a.size === 6 && a.ticket === 1).ai).toEqual({ summary: 'Kept.', model: 'm' })
+    expect(s.accumulatorsMeta).toEqual({ builtAt: '2026-12-04T06:00:00.000Z', ai: { status: 'ok', count: 8 }, rebuiltSizes: [2, 4, 5], rebuiltAt: '2026-12-07T12:00:00.000Z' })
+  })
+
+  it('with --ai summarises only the new sizes\' tickets', async () => {
+    const store = memoryStore([stored('2026-12-04')])
+    const dir = await mkdtemp(join(tmpdir(), 'bp-rebuild-'))
+    const summarise = vi.fn(async (list) => ({ status: 'ok', count: list.length }))
+    await run({ sizes: [2], ai: true, aiKey: 'k', dataDir: dir, store, summarise, log: () => {} })
+    const [list, opts] = summarise.mock.calls[0]
+    expect(list.every((a) => a.size === 2)).toBe(true)
+    expect(opts.max).toBe(1)
+    expect(store.db.get('2026-12-04').accumulatorsMeta.aiRebuiltSizes).toEqual({ status: 'ok', count: list.length })
+  })
+
+  it('EXCL-04 drops excluded matches before rebuilding, so no ticket holds one', () => {
+    const s = rebuild(stored())
+    expect(s.accumulators.some((a) => a.legs.some((l) => l.matchId === 'm0'))).toBe(true)
+    rebuild(s, { excluded: [{ id: 'm0', sport: 'football' }] })
+    expect(s.sports[0].matches.map((m) => m.id)).not.toContain('m0')
+    expect(s.accumulators.some((a) => a.legs.some((l) => l.matchId === 'm0'))).toBe(false)
+    expect(s.accumulatorsMeta.excludedMatches).toEqual(['football|m0'])
+  })
+
+  it('EXCL-04b with --sizes, also rebuilds every size whose kept tickets held an excluded match', () => {
+    const s = rebuild(stored())
+    rebuild(s, { sizes: [2], excluded: [{ id: 'm0', sport: 'football' }], now: new Date('2026-12-07T12:00:00Z') })
+    expect(s.accumulators.some((a) => a.legs.some((l) => l.matchId === 'm0'))).toBe(false)
+    expect(s.accumulatorsMeta.rebuiltSizes).toContain(2)
+    expect(s.accumulatorsMeta.rebuiltSizes.length).toBeGreaterThan(1)
+  })
+
+  it('EXCL-04c run() applies the list it is given to the stored slate and saves it', async () => {
+    const store = memoryStore([stored('2026-12-04')])
+    const dir = await mkdtemp(join(tmpdir(), 'bp-rebuild-'))
+    await run({ dataDir: dir, store, log: () => {}, excluded: [{ id: 'm1', sport: 'football' }] })
+    const saved = store.db.get('2026-12-04')
+    expect(saved.sports[0].matches.map((m) => m.id)).not.toContain('m1')
+    expect(saved.accumulators.some((a) => a.legs.some((l) => l.matchId === 'm1'))).toBe(false)
   })
 })

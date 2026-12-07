@@ -117,22 +117,24 @@ describe('describeAccumulators', () => {
     const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])
     s.accumulators = buildAccumulators(s, { sizes: [6, 8] })
     const text = describeAccumulators(s)
-    expect(text).toMatch(/6-selection ticket 1: chance [\d.]+% \(about 1 in \d+\), fair odds [\d.]+; football 6; pending 0-0-6 \(won-lost-pending\)/)
+    expect(text).toMatch(/6-selection ticket 1: chance [\d.]+%, fair odds [\d.]+; football 6; pending 0-0-6$/m)
+    expect(text).toContain('won-lost-pending')
     expect(text).toContain('backed by [BetPredict Model], leg pending')
     expect(text).not.toContain('8-selection')
     expect(describeAccumulators(slate())).toBe('BetPredict accumulators: none were built for this slate.')
   })
-  it('ACCA-T-09 stays within its character budget with 48 tickets and lists every ticket', () => {
+  it('ACCA-T-09 stays within its character budget with 66 tickets (11 sizes) and lists every ticket', () => {
     const sport = (key, n) => ({ key, name: key, matches: Array.from({ length: n }, (_, i) => match({
       id: `${key}${i}`, home: `${key}Home${i}`, away: `${key}Away${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
       tips: [tip('model', 'Match Result', `${key}Home${i} to win`, { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 })],
     })) })
     const s = slate('2026-12-04', [sport('football', 40), sport('ice-hockey', 30), sport('handball', 30)])
     s.accumulators = buildAccumulators(s)
-    expect(s.accumulators.filter((a) => a.status === 'built')).toHaveLength(48)
+    expect(s.accumulators.filter((a) => a.status === 'built')).toHaveLength(66)
     const text = describeAccumulators(s)
     expect(text.length).toBeLessThanOrEqual(ACCA_CONTEXT_CHARS)
-    expect(text.match(/-selection ticket \d: /g)).toHaveLength(48)
+    expect(text.match(/-selection ticket \d: /g)).toHaveLength(66)
+    expect(text).toMatch(/2-selection ticket 1: /)
     expect(text).toMatch(/30-selection ticket 6: /)
     expect(text).toContain('Legs of the other tickets are not listed')
     // Legs without an estimate are described as such, never as a percentage.

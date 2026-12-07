@@ -1,9 +1,45 @@
 # Build status
-_Last iteration: 2026-12-07 (loop 4, iteration 2) · commit see `git log -1` · tests 991/991 · coverage 98.42 % statements_
+_Last iteration: 2026-12-07 (excluded matches: USC v Penn State removed) · commit see `git log -1` · tests 1007/1007 · coverage 98.44 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Excluded matches: USC v Penn State removed (2026-12-07)
+- User report: USC v Penn State (basketball) has already been played, yet it was on every slate
+  since 2026-12-04 (48, 48 and 28 tickets). Cause: the Sportskeeda basketball scraper follows any
+  "prediction" link on the section pages and never checks the article's date, so a stale preview
+  (kick-off "TBD") was read as a new game each day. The article sits behind a bot check here, so a
+  date-based filter could not be built and tested against the real page.
+- [x] `config/excluded-matches.json` + `scripts/lib/exclusions.mjs`, applied by the fetch (after
+  carry-forward; published tickets holding the match are rebuilt) and by `rebuild-accas`.
+  EXCL-01..05 ✅.
+- [x] Live: `npm run rebuild-accas -- 2026-12-07 --ai` → 255 matches, 97 tips, 54 tickets
+  (2–20 × 6; 25 and 30 insufficient), none with the match; AI 11/11; `/api/slate` agrees.
+- Open: the 2026-12-04 and 2026-12-05 history still hold the match in 48 tickets each; it can
+  never settle, so those tickets stay pending. Rewriting published history is the user's call.
+- Follow-up worth doing: a date check on Sportskeeda articles once their markup can be read.
+
+## Loop 3 follow-up: shorter tickets and less repetition (2026-12-07)
+- [x] Sizes **2, 4 and 5** added (`ACCA_SIZES` is now 11 sizes; `ACCA_DEFAULT_SIZE` = 6 keeps
+  the page and old links on 6). `ACCA_AI_MAX` defaults to `ACCA_SIZES.length` (11). ACCA-T-11 ✅.
+- [x] **Repetition fixes** (ACCA-T-12..14 ✅):
+  - Equal-strength legs were ordered by sport and id, so the alphabetically first game opened
+    every ticket. Ties now break by an FNV-1a hash of date + pick (stable per slate, varies by day).
+  - A sport with one open match was forced into every ticket by the sport cap. The cap now
+    applies only when two sports each have ≥ 2 open matches.
+  - No match in more than half of a size's tickets while the pool can spare it; among equal
+    legs, the matches used least by earlier sizes that day come first.
+- [x] **AI summaries cut mid-sentence** (ACCA-T-15 ✅): one retry at 4,000 tokens, then trim to
+  the last full sentence (`lastFullSentence`). The assistant's ticket lines drop "1 in N" and
+  explain fair odds once in the header.
+- [x] `npm run rebuild-accas -- --sizes 2,4,5 [--ai]` adds sizes to a published slate and keeps
+  the other tickets and their summaries.
+- **Published slate 2026-12-07:** 6 tickets for each of 2–20 legs; 25 and 30 are
+  `insufficient` (not enough qualifying matches); AI status ok, 11 summaries.
+  - Honest limit: `usc-vs-pennstate` (the one basketball match with a strong leg) still opens
+    ticket 1 of sizes 2, 4, 5 and 6, because it is the strongest leg, not a tie. ACCA-T-12 stops
+    it being *forced* in, not chosen on strength.
 
 ## Loop 4: fresh data and settled results (PROMPT_FRESH_DATA.md, max 2 iterations)
 User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and no settled results.
@@ -541,6 +577,8 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 excluded matches: verify ✅ lint, 1007/1007, cov 98.44 % stmts, build ok; IDs ticked: EXCL-01..05; live rebuild ✅ (match gone from Redis, snapshot, /api/slate)
+- 2026-12-07 loop 3 follow-up: verify ✅ lint, 998/998, cov 98.43 % stmts, build ok; IDs ticked: ACCA-T-11..15
 - 2026-12-05 loop 3 it. 2: verify ✅ 949/949, cov 98.41 % stmts, build ok; IDs ticked: ACCA-T-08..10; manual rebuild ✅
 - 2026-12-05 loop 3 it. 1: verify ✅ 942/942, cov 98.51 % stmts, build ok; IDs ticked: ACCA-T-01..07
 - 2026-12-05 verify ✅ 934/934, cov 98.52 %, build ok; browser /analytics Calibration panel (empty state, real data); IDs ticked: ALG-CAL-01..03

@@ -49,7 +49,7 @@ Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme,
 | **Predictions** | Dense match ledger: kick-off & status, teams, home/draw/away probability strip (labelled *market-implied* or *model estimate*), top pick, expert agreement, sources. Each row expands into the full per-provider breakdown. Filters: sport, team search, status, source, prediction type, market, top-pick outcome, agreement, odds availability — all in the URL, so views can be bookmarked or shared |
 | **Sports** | Per-sport coverage and settled record |
 | **Expert insights** | Matches with an external match-result verdict; expert vote vs bookmaker market vs model, disagreements first |
-| **Accumulators** | BetPredict's own 6–30 selection accumulators built from the slate's expert and model predictions, with an AI summary, per-leg grades and a 31-day track record per size |
+| **Accumulators** | BetPredict's own 2–30 selection accumulators (up to 6 tickets per size) built from the slate's expert and model predictions, with an AI summary, per-leg grades and a 31-day track record per size |
 | **Accumulator builder** | The user's own accumulator: add selections (from the picker, any match's prediction breakdown, a BetPredict accumulator or the assistant), change a leg's market, enter your bookmaker's price and a stake, see combined odds, returns and estimated chance, save / reopen / duplicate / delete, graded when matches settle |
 | **Bet tracker** | *My bets*: saved accumulators you mark as placed (**Save & track as placed** in the builder, **Track as placed** on a BetPredict accumulator, or the ticket button on a saved one; a bet tracked without a stake counts in the hit rate only until you add one with **Add stake** in the table), graded from final scores (each leg's result is stored on the bet once it settles, so bets older than the server's 31-day window stay graded), with won / lost / pending / void counts. A *reporting period* (all time, 7, 30 or 90 days, by time placed) narrows every figure, table, chart and export. If you cashed a bet out early, the banknote button records the amount received: the bet then counts as *cashed out* at that amount in profit / loss and ROI (not in the hit rate), hit rate with sample size, staked, returned, profit / loss and ROI (void legs count at 1.00). *Highlights* show your biggest win, the longest odds you landed, your best winning streak and your current run. A running profit / loss line charts settled, staked bets in the order placed. A *By size* table compares singles with 2–4, 5–9 and 10+ leg accumulators. **Print report** prints the tracker (or saves it as PDF) in a clean light layout. When tracked bets settle while you are away, a notice on your next visit says which won or lost. **Back up** downloads all saved accumulators (with their tracked-bet status) as JSON; **Restore** merges such a file back, so bets survive clearing the browser or move to another device. Click a column header to sort the bets table (missing values last). Open tabs stay in step: tracking or editing in one tab shows in the others at once and is never overwritten by them. Both tables export to CSV (the rows currently shown, in the order shown). *Saved accumulator outcomes*: every accumulator you saved, placed or not, counted by result (won, lost, void, pending) and by category (low-leg 1–3, medium 4–6, high-variance 7+, daily, weekend, your own, from BetPredict), with the win rate and its sample size. *BetPredict accumulator history*: every daily BetPredict accumulator in the 31-day window, winners first, with leg-by-leg results |
 | **Results & history** | Daily won/lost chart across the retained window, per-day settled table with scores and settlement times |
@@ -190,7 +190,7 @@ screen-reader runs, forced-colours checks and the scripted end-to-end journey (B
 
 BetPredict builds its **own** accumulators from the day's slate. It does not use bookmaker
 booking codes or partner feeds. The daily fetch (`scripts/fetch-predictions.mjs`) builds **up to
-6 different tickets** for each size, **6, 8, 10, 13, 16, 20, 25 and 30 selections**, and stores
+6 different tickets** for each size, **2, 4, 5, 6, 8, 10, 13, 16, 20, 25 and 30 selections** (the page opens on 6), and stores
 them on the slate as one flat `accumulators` list (`size`, `ticket` 1–6). The *Accumulators* page
 (`/accumulators?size=N&ticket=K`) has size buttons and a **Ticket 1–6** switcher. Each ticket has
 its own Copy selections, Open in builder and Track as placed.
@@ -208,12 +208,16 @@ its own Copy selections, Open in builder and Track as placed.
     shows **no** chance, fair odds or band ("Not available") rather than a guessed one.
   - An estimate below 50% excludes the leg.
 - Legs are ranked **expert + model agree > expert only > model only**, then by probability,
-  then by how many sources back them.
+  then by how many sources back them. Equally strong legs are not ordered by name (that put
+  the same game at the top of every ticket): ties break by a hash of the date and the pick, so
+  the order differs from day to day but never between two runs on the same slate.
 - No market group (Result, Both teams to score, Totals…) may take more than half the legs, so
   every ticket mixes markets.
 - **Sports mix:** no sport may take more than two-thirds of a ticket's legs. If the pool cannot
   fill the ticket that way, the cap relaxes to "all but one leg", so a second sport still gets
   in, and only then lifts; the ticket records `sportCapRelaxed`.
+  - The cap applies only when at least two sports have two or more open matches. A sport with
+    a single match is never forced in (it would sit in every ticket); it competes on strength.
   - Today almost every real pick is football, because without `THE_ODDS_API_KEY` the other
     sports have no predictions. So expect mostly-football tickets until more sources are
     configured.
@@ -223,10 +227,22 @@ its own Copy selections, Open in builder and Track as placed.
     would still repeat an earlier ticket's match set, it leaves those matches out one at a time.
   - No two tickets of a size share the same match set. `overlapMax` records the largest number
     of matches a ticket shares with an earlier one.
+  - No match appears in more than half of a size's tickets while the pool can spare it.
+  - **Sizes differ too:** among equally strong legs, the matches used least by the sizes built
+    so far that day come first, so ticket 1 of the 2-, 4- and 5-leg sizes is not the same games.
   - When the pool cannot make 6 different tickets, fewer are built. Each one records
     `ticketsBuilt` and a `reason`, which the page shows ("4 of 6 tickets: …").
 - If the slate cannot fill even one ticket of a size, that size is stored as `insufficient`
   with the number of qualifying matches.
+
+**Excluded matches** (`config/excluded-matches.json`): a match listed there (by `sport` and
+slate `id`, with a `reason` and the date `added`) is dropped from the slate on every fetch and
+every `rebuild-accas`, including when the stored slate already carried it. The counts are
+corrected, and published tickets that held it are rebuilt (and summarised again); the slate's
+`accumulatorsMeta.excludedMatches` records what was removed. Use it for a game that has already
+been played but whose stale preview a source still links as today's. Earlier days' history is
+not rewritten. Since 2026-12-07 the list holds **USC v Penn State** (basketball): a stale
+Sportskeeda preview with kick-off "TBD" that had been read as a new game every day since 2026-12-04.
 
 Each built ticket records:
 
@@ -243,16 +259,22 @@ Slates stored before tickets existed are read as ticket 1 of 1.
 2–3 sentence neutral summary of a ticket.
 - **What it covers:** agreement, the market mix and the weakest legs.
 - **How many:** requests go one at a time to stay within free-tier rate limits. At most
-  `ACCA_AI_MAX` tickets (default 8: ticket 1 of each size) get one. The rest are marked
+  `ACCA_AI_MAX` tickets (default 11: ticket 1 of each size) get one. The rest are marked
   `aiSkipped`, and the page says so.
 - **Wording:** the prompt forbids "certain/safe/banker" language and staking advice.
+- **Cut-off replies:** free reasoning models spend part of `max_tokens` thinking, so a reply can
+  come back empty or stop mid-sentence. It is retried once with more room (1,500 → 4,000
+  tokens); a reply still cut off is trimmed to its last full sentence, never stored half-finished.
 - **Failures and status:** if a request fails, that ticket simply has no summary.
   `accumulatorsMeta.ai` reports `ok`, `partial`, `error` or `skipped`.
 
-**Rebuilding without re-scraping:** `npm run rebuild-accas [-- YYYY-MM-DD] [--ai]` loads a stored
+**Rebuilding without re-scraping:** `npm run rebuild-accas [-- YYYY-MM-DD] [--ai] [--sizes 2,4,5]` loads a stored
 slate (from Redis, or `public/data/predictions.json` when Redis is down). It rebuilds the tickets
 with the current rules and saves the slate, then re-materialises the snapshot. It fetches no
 provider. AI summaries are written only with `--ai`.
+`--sizes` rebuilds only the listed sizes and keeps every other ticket and its AI summary (tickets
+of one size never depend on another's), e.g. to add the 2-, 4- and 5-leg tickets to a slate
+published before they existed; with `--ai` only the new tickets are summarised.
 
 **Grading** reuses the settlement ledger. Each leg takes the grade that `scripts/settle.mjs`
 already gave that tip. An accumulator is lost if any leg lost, and won when no leg is pending,
@@ -830,7 +852,7 @@ promoted from the console's **Users** panel.
 | `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
-| `ACCA_AI_MAX` | 8 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
+| `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
 | `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |
@@ -883,6 +905,23 @@ the builder, the admin page (source switch, fetch runs, a normal user refused), 
 (375 px journeys; every page at 320 px without sideways scrolling, 44 px top-bar targets).
 Chromium must be installed once: `npx playwright install chromium`. Failures keep a trace and
 screenshot in `e2e/.results/` (ignored by git). A different port: `E2E_PORT=4400 npm run e2e`.
+
+### Agent skills (Claude Code)
+
+The repo ships seven agent skills: agent-browser, ai-research-reproduction, brainstorming,
+claude-handoff, find-skills, frontend-design and research. They exist in two copies:
+
+- `.agents/skills/` holds the unmodified upstream copies, installed with `npx skills` and pinned in
+  `skills-lock.json` (source repo and hash).
+- `.claude/skills/` holds the copies Claude Code loads. These have project additions: checks
+  before installing tools, what to do when nobody can answer during an autonomous loop, a summary
+  shape for handoffs, where earlier research lives (`docs/research/`, `research_notes/`), and
+  how to extend the existing design system.
+
+**Do not run `npx skills update` on the project.** It replaces `.claude/skills/*` with symlinks to
+`.agents/skills/` and drops every project addition. To take an upstream change, update
+`.agents/skills/` and the lock file, then merge the diff into `.claude/skills/` by hand. The
+copies were checked against upstream on 2026-12-07 and were current.
 
 ## Stack
 

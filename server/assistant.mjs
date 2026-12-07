@@ -8,7 +8,7 @@
  */
 import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
 import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
-import { gradeAccumulator, oneIn, probFromLabel } from '../shared/accumulators.mjs'
+import { gradeAccumulator, probFromLabel } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
 import { TOOL_DEFS, TOOL_NAMES, runTool, slipView } from './slip-tools.mjs'
 
@@ -76,13 +76,13 @@ export function describeAccumulators(slate) {
   const built = (slate.accumulators || []).filter((a) => a.status === 'built')
     .sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
   if (!built.length) return 'BetPredict accumulators: none were built for this slate.'
-  const head = ['BetPredict accumulators (built from the predictions above; up to 6 tickets per size; chance = estimated chance, the product of leg probabilities, assuming independent legs; "not available" when a leg has no estimate):']
+  const head = ['BetPredict accumulators (built from the predictions above; up to 6 tickets per size; chance = estimated chance, the product of leg probabilities, assuming independent legs; fair odds = 1 / chance, so fair odds 21 means about 1 in 21; "not available" when a leg has no estimate; each line ends with the ticket status and its legs as won-lost-pending):']
   // One short line per ticket first, so every ticket is visible within the budget.
   const summary = built.map((a) => {
     const g = gradeAccumulator(a, slate)
-    const chance = !a.legacy && a.combinedProb > 0 ? `chance ${(a.combinedProb * 100).toPrecision(2)}% (${oneIn(a.combinedProb)}), fair odds ${a.fairOdds}` : 'chance not available'
+    const chance = !a.legacy && a.combinedProb > 0 ? `chance ${(a.combinedProb * 100).toPrecision(2)}%, fair odds ${a.fairOdds}` : 'chance not available'
     const sports = Object.entries(a.sports || {}).map(([k, n]) => `${k} ${n}`).join(', ')
-    return `${a.size}-selection ticket ${a.ticket ?? 1}: ${chance}${sports ? `; ${sports}` : ''}; ${g.status} ${g.won}-${g.lost}-${g.pending} (won-lost-pending)`
+    return `${a.size}-selection ticket ${a.ticket ?? 1}: ${chance}${sports ? `; ${sports}` : ''}; ${g.status} ${g.won}-${g.lost}-${g.pending}`
   })
   const lines = [...head, ...summary]
   let used = lines.join('\n').length

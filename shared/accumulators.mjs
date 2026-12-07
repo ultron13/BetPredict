@@ -17,7 +17,9 @@ import { isResultMarket, pickOutcome, sourceKind } from './predictions.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 import { riskBand, oneInN } from './acca-math.mjs'
 
-export const ACCA_SIZES = [6, 8, 10, 13, 16, 20, 25, 30]
+export const ACCA_SIZES = [2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30]
+// The size the Accumulators page opens on (links without ?size= keep meaning 6 legs).
+export const ACCA_DEFAULT_SIZE = 6
 /** A leg must be likelier than not by its estimate to join a daily accumulator (eligibility, not risk). */
 export const MIN_LEG_PROB = 0.5
 /** Where a leg's probability came from, in words. */
@@ -151,10 +153,17 @@ export function legCandidates(match, sportKey) {
   return out
 }
 
-// Tier first, then the estimate (legs without one after those with one), then how many
-// sources back the pick, then ids so the order is total and deterministic.
-const rank = (a, b) => TIER[b.tier] - TIER[a.tier] || (b.prob ?? -1) - (a.prob ?? -1) || b.backers.length - a.backers.length
-  || a.sport.localeCompare(b.sport) || a.matchId.localeCompare(b.matchId) || a.market.localeCompare(b.market) || a.pick.localeCompare(b.pick)
+// Strength: tier first, then the estimate (legs without one after those with one), then
+// how many sources back the pick. Equal-strength legs are not ordered by name: that put the
+// same game (alphabetically first sport) at the top of every ticket. See `buildAccumulators`.
+const strength = (a, b) => TIER[b.tier] - TIER[a.tier] || (b.prob ?? -1) - (a.prob ?? -1) || b.backers.length - a.backers.length
+
+/** FNV-1a: a stable 32-bit hash, so ties break in an order that differs by date but never by run. */
+function hash(str) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193)
+  return h >>> 0
+}
 
 /** Matches still to be played (settled ones cannot join a new accumulator). */
 const open = (m) => !m.result
@@ -218,8 +227,11 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
  * size then ticket. Every leg is a real candidate (legCandidates), one per match, with
  * no settled matches. Rules per ticket:
  *   - no market group over half the legs;
- *   - no sport over two-thirds of the legs, so tickets mix sports when the pool allows
- *     (relaxed, and flagged sportCapRelaxed, only when the pool cannot fill otherwise);
+ *   - no sport over two-thirds of the legs, so tickets mix sports when at least two sports
+ *     have two or more open matches (relaxed, and flagged sportCapRelaxed, only when the
+ *     pool cannot fill otherwise); a sport with a single match is never forced in;
+ *   - no match in more than half of a size's tickets while the pool can spare it, and
+ *     equally strong legs used least today first, so sizes do not repeat the same games;
  *   - ticket k prefers matches used least by tickets 1…k−1 of its size, so tickets differ;
  *     two tickets share at most floor(size / 2) matches unless the pool runs out
  *     (overlapMax records the largest overlap), and never share the same match set.
@@ -228,11 +240,23 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
  */
 export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE } = {}) {
   const date = slate.slateDate || 'slate'
+  const tie = new Map()
+  const tieOf = (c) => {
+    if (!tie.has(c)) tie.set(c, hash(`${date}|${legKey(c)}|${c.market}|${c.pick}`))
+    return tie.get(c)
+  }
   const candidates = slate.sports
     .flatMap((s) => s.matches.filter(open).flatMap((m) => legCandidates(m, s.key)))
-    .sort(rank)
+    .sort((a, b) => strength(a, b) || tieOf(a) - tieOf(b))
   const matchesAvailable = new Set(candidates.map(legKey)).size
-  const pos = new Map(candidates.map((c, i) => [c, i]))
+  // Sports that can take turns in the mix: at least two open matches. A sport with a single
+  // match is not forced into tickets (it would sit in every one of them); it competes on
+  // strength like any other leg.
+  const matchesBySport = countBy([...new Map(candidates.map((c) => [legKey(c), c])).values()], (c) => c.sport)
+  const mixable = Object.values(matchesBySport).filter((n) => n >= 2).length >= 2
+  // How often each match is used today, across every size built so far.
+  const dayUse = {}
+  const maxPerSize = Math.ceil(tickets / 2)
 
   return sizes.flatMap((size) => {
     const built = []
@@ -240,9 +264,14 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
     while (built.length < tickets) {
       const usage = {}
       for (const t of built) for (const l of t.legs) usage[legKey(l)] = (usage[legKey(l)] || 0) + 1
-      const ordered = built.length
-        ? [...candidates].sort((a, b) => (usage[legKey(a)] || 0) - (usage[legKey(b)] || 0) || pos.get(a) - pos.get(b))
-        : candidates
+      // Least used in this size first (so tickets differ), then the strongest, then the
+      // least used today (so sizes differ), then the date-seeded tie-break.
+      const byUse = (a, b) => (usage[legKey(a)] || 0) - (usage[legKey(b)] || 0) || strength(a, b)
+        || (dayUse[legKey(a)] || 0) - (dayUse[legKey(b)] || 0) || tieOf(a) - tieOf(b)
+      const sorted = [...candidates].sort(byUse)
+      // No match in more than half of this size's tickets, while the pool can spare it.
+      const spread = sorted.filter((c) => (usage[legKey(c)] || 0) < maxPerSize)
+      const ordered = new Set(spread.map(legKey)).size >= size ? spread : sorted
       // Sport cap ladder: two-thirds of the legs; failing that, all but one leg (so a
       // second sport still gets in); failing that, none.
       const fill = (pool) => {
@@ -254,7 +283,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
         const major = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
         const other = pool.find((c) => c.sport !== major)
         const seeded = other ? [other, ...pool.filter((c) => c !== other)] : pool
-        for (const cap of [Math.floor((2 * size) / 3), size - 1, size]) {
+        for (const cap of mixable ? [Math.floor((2 * size) / 3), size - 1, size] : [size]) {
           picked = fillTicket(cap === size - 1 ? seeded : pool, size, Math.max(1, cap))
           if (picked.length === size) break
           relaxed = true
@@ -286,6 +315,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
       }
       const overlapMax = Math.max(0, ...built.map((t) => overlap(t.legs, legs)))
       built.push(ticketEntry({ date, size, n: built.length + 1, legs, sportCapRelaxed, overlapMax }))
+      for (const l of legs) dayUse[legKey(l)] = (dayUse[legKey(l)] || 0) + 1
     }
     if (built.length < tickets) {
       reason ??= `only ${matchesAvailable} qualifying matches`

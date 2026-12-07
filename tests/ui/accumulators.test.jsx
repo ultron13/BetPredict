@@ -9,6 +9,9 @@ import { riskBand } from '../../shared/acca-math.mjs'
 import { accumulatorStats } from '../../scripts/lib/stats.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
+// The default ticket: 6 selections, ticket 1 (2-, 4- and 5-leg tickets come before it in the list).
+const six = (s) => s.accumulators.find((a) => a.size === 6 && (a.ticket ?? 1) === 1)
+
 function testSlate() {
   const matches = Array.from({ length: 8 }, (_, i) => match({
     id: `m${i}`, home: `Home${i}`, away: `Away${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
@@ -16,7 +19,7 @@ function testSlate() {
   }))
   const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches }])
   s.accumulators = buildAccumulators(s)
-  s.accumulators[0].ai = { summary: 'Six legs with one expert agreement.', model: 'test-model' }
+  six(s).ai = { summary: 'Six legs with one expert agreement.', model: 'test-model' }
   s.accumulatorsMeta = { builtAt: '2026-12-04T06:00:00Z', ai: { status: 'partial', count: 1 } }
   return s
 }
@@ -42,8 +45,8 @@ describe('Accumulators page', () => {
     const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
     expect(within(card).getByText('Six legs with one expert agreement.')).toBeInTheDocument()
     expect(within(card).getByText(/test-model/)).toBeInTheDocument()
-    expect(within(card).getByText(chanceText(s.accumulators[0].combinedProb))).toBeInTheDocument()
-    expect(within(card).getByText(`Strongest legs · Estimated chance ${riskBand(s.accumulators[0].combinedProb).label} · every leg must win`)).toBeInTheDocument()
+    expect(within(card).getByText(chanceText(six(s).combinedProb))).toBeInTheDocument()
+    expect(within(card).getByText(`Strongest legs · Estimated chance ${riskBand(six(s).combinedProb).label} · every leg must win`)).toBeInTheDocument()
     // Expert-backed and expert + model agree: one leg each.
     expect(within(card).getAllByText('1 of 6', { selector: 'dd' })).toHaveLength(2)
     const rows = within(card).getAllByRole('row').slice(1)
@@ -69,14 +72,14 @@ describe('Accumulators page', () => {
     expect(within(card).getByRole('note')).toHaveTextContent(/retired placeholder model/)
     expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
     expect(within(card).getByText('Strongest legs · Chance band not available · every leg must win')).toBeInTheDocument()
-    expect(within(card).queryByText(chanceText(s.accumulators[0].combinedProb))).toBeNull()
+    expect(within(card).queryByText(chanceText(six(s).combinedProb))).toBeNull()
     expect(within(card).queryByText('Six legs with one expert agreement.')).toBeNull()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull() // no per-leg chances
     const rows = within(card).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(6) // the selections stay as a record
     expect(within(rows[0]).getByText('Expert only')).toBeInTheDocument() // the retired model is not a backer
     expect(within(rows[1]).getByText('Retired model only')).toBeInTheDocument()
-    expect(selectionsText(s.accumulators[0])).not.toMatch(/estimated chance/)
+    expect(selectionsText(six(s))).not.toMatch(/estimated chance/)
   })
 
   it('explains a size the slate could not fill', () => {
@@ -92,7 +95,9 @@ describe('Accumulators page', () => {
     expect(screen.getByText('No AI summary was generated for this accumulator.')).toBeInTheDocument()
     const record = screen.getByRole('region', { name: 'Track record' })
     expect(within(record).getByText('6 legs')).toBeInTheDocument()
-    expect(within(record).getAllByText('Not settled yet')).toHaveLength(2)
+    expect(within(record).getByText('2 legs')).toBeInTheDocument()
+    // Built from 8 matches: sizes 2, 4, 5, 6 and 8.
+    expect(within(record).getAllByText('Not settled yet')).toHaveLength(5)
   })
 
   it('says when no accumulator has been graded yet', () => {
@@ -111,9 +116,9 @@ describe('Accumulators page', () => {
     renderPage(s)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await userEvent.click(screen.getByRole('button', { name: 'Copy selections' }))
-    expect(writeText).toHaveBeenCalledWith(selectionsText(s.accumulators[0]))
+    expect(writeText).toHaveBeenCalledWith(selectionsText(six(s)))
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
-    expect(selectionsText(s.accumulators[0]).split('\n')[0]).toContain(oneIn(s.accumulators[0].combinedProb))
+    expect(selectionsText(six(s)).split('\n')[0]).toContain(oneIn(six(s).combinedProb))
   })
 
   it('says when copying is not available', async () => {
@@ -182,6 +187,6 @@ describe('Accumulators page', () => {
     expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
     expect(within(card).getByText(/6 of 6 legs are expert picks with no probability estimate/)).toBeInTheDocument()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull()
-    expect(selectionsText(s.accumulators[0])).not.toMatch(/estimated chance/)
+    expect(selectionsText(six(s))).not.toMatch(/estimated chance/)
   })
 })

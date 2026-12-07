@@ -6,7 +6,10 @@
  * re-materialise the static JSON. AI summaries are only written with `--ai`, because
  * they are the one step that calls an external service (OpenRouter).
  *
- * Run:  npm run rebuild-accas [-- YYYY-MM-DD] [--ai]
+ * Run:  npm run rebuild-accas [-- YYYY-MM-DD] [--ai] [--sizes 2,4,5]
+ *
+ * --sizes rebuilds only those sizes and keeps every other ticket (and its AI summary) as it
+ * is: tickets of one size never depend on another size's, so adding a size is safe.
  */
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -18,28 +21,65 @@ import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
+import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-/** The slate's accumulators rebuilt from its own predictions (the stored slate keeps its raw tips). */
-export function rebuild(slate, { now = new Date() } = {}) {
+/**
+ * The slate's accumulators rebuilt from its own predictions (the stored slate keeps its raw
+ * tips). With `sizes`, only those sizes are rebuilt; the rest, and the AI report, are kept.
+ */
+export function rebuild(slate, { now = new Date(), sizes = null, excluded = [] } = {}) {
+  // Excluded matches (config/excluded-matches.json) leave the slate first; a size whose
+  // kept tickets held one is rebuilt too, so no ticket keeps an excluded leg.
+  const { removed, sizesHit } = dropExcludedMatches(slate, excluded)
+  const note = removed.length ? { excludedMatches: removed } : {}
+  if (sizes?.length) {
+    const only = ACCA_SIZES.filter((n) => sizes.includes(n) || sizesHit.includes(n))
+    const fresh = buildAccumulators(normalizeSlate(slate), { sizes: only })
+    const kept = (slate.accumulators || []).filter((a) => !only.includes(a.size))
+    slate.accumulators = [...kept, ...fresh].sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
+    slate.accumulatorsMeta = { ...(slate.accumulatorsMeta || {}), rebuiltSizes: only, rebuiltAt: now.toISOString(), ...note }
+    return slate
+  }
   slate.accumulators = buildAccumulators(normalizeSlate(slate))
-  slate.accumulatorsMeta = { builtAt: now.toISOString(), rebuilt: true, ai: { status: 'skipped', count: 0, note: 'rebuilt without AI summaries' } }
+  slate.accumulatorsMeta = { builtAt: now.toISOString(), rebuilt: true, ai: { status: 'skipped', count: 0, note: 'rebuilt without AI summaries' }, ...note }
   return slate
+}
+
+/** `--sizes 2,4,5` (or `--sizes=2,4,5`) → [2, 4, 5]; null when absent. Unknown sizes are an error. */
+export function parseSizes(args) {
+  const i = args.findIndex((a) => a === '--sizes' || a.startsWith('--sizes='))
+  if (i < 0) return null
+  const raw = args[i].includes('=') ? args[i].split('=')[1] : args[i + 1]
+  const sizes = String(raw ?? '').split(',').filter(Boolean).map(Number)
+  const bad = sizes.filter((n) => !ACCA_SIZES.includes(n))
+  if (!sizes.length || bad.length) throw new Error(`--sizes takes a comma-separated list of ${ACCA_SIZES.join(', ')}`)
+  return sizes
 }
 
 const perSize = (accas) => ACCA_SIZES.map((n) => `${n}×${accas.filter((a) => a.size === n && a.status === 'built').length}`).join(', ')
 
 export async function run({
-  date = null, ai = false, dataDir = DATA, now = new Date(), log = console.log,
+  date = null, ai = false, sizes = null, excluded = null, dataDir = DATA, now = new Date(), log = console.log,
   store = { getClient, getSlate, listDates, saveSlate, closeStore },
   summarise = summariseAccumulators, aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
 } = {}) {
+  const list = excluded ?? await loadExcludedMatches()
   const addAi = async (slate) => {
     if (!ai) return
+    if (sizes) {
+      // Only the new tickets: summarise them and add the count to the kept report.
+      const rebuilt = slate.accumulatorsMeta.rebuiltSizes ?? sizes
+      const fresh = slate.accumulators.filter((a) => rebuilt.includes(a.size))
+      const max = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
+      const r = await summarise(fresh, { apiKey: aiKey, model: aiModel, sources: slate.sources, log, max: Number.isInteger(max) ? max : rebuilt.length })
+      slate.accumulatorsMeta.aiRebuiltSizes = r
+      return
+    }
     const max = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
     slate.accumulatorsMeta.ai = await summarise(slate.accumulators, { apiKey: aiKey, model: aiModel, sources: slate.sources, log, ...(Number.isInteger(max) ? { max } : {}) })
   }
@@ -57,7 +97,7 @@ export async function run({
     if (target && dates.includes(target)) {
       const slate = await store.getSlate(target)
       if (slate) {
-        rebuild(slate, { now })
+        rebuild(slate, { now, sizes, excluded: list })
         await addAi(slate)
         await store.saveSlate(target, slate)
         const slates = (await Promise.all(dates.map((d) => (d === target ? slate : store.getSlate(d))))).filter(Boolean)
@@ -72,7 +112,7 @@ export async function run({
     if (!existsSync(file)) throw new Error(`no slate for ${target ?? 'the latest date'} in Redis and no ${file}`)
     const slate = JSON.parse(await readFile(file, 'utf8'))
     if (date && slate.slateDate !== date) throw new Error(`the snapshot holds ${slate.slateDate}, not ${date}; start Redis to rebuild other dates`)
-    rebuild(slate, { now })
+    rebuild(slate, { now, sizes, excluded: list })
     await addAi(slate)
     await writeFile(file, JSON.stringify(slate, null, 2))
     const hist = join(dataDir, 'history', `${slate.slateDate}.json`)
@@ -89,6 +129,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
   const args = process.argv.slice(2)
   const date = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a)) ?? null
-  run({ date, ai: args.includes('--ai') }).catch((e) => { console.error('[rebuild-accas] fatal:', e.message); process.exit(1) })
+  let sizes
+  try { sizes = parseSizes(args) } catch (e) { console.error('[rebuild-accas]', e.message); process.exit(2) }
+  run({ date, ai: args.includes('--ai'), sizes }).catch((e) => { console.error('[rebuild-accas] fatal:', e.message); process.exit(1) })
 }
 /* v8 ignore stop */

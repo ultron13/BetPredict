@@ -3,7 +3,7 @@ import {
   ACCA_SIZES, MIN_LEG_PROB, marketGroup, probFromLabel, isGradable, estimateProb, legCandidates, buildAccumulators,
   gradeLeg, gradeAccumulator, oneIn,
 } from '../../shared/accumulators.mjs'
-import { summariseAccumulators, accaPrompt } from '../../scripts/lib/acca-ai.mjs'
+import { summariseAccumulators, accaPrompt, lastFullSentence } from '../../scripts/lib/acca-ai.mjs'
 import { accumulatorStats } from '../../scripts/lib/stats.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
 
@@ -153,9 +153,9 @@ describe('buildAccumulators', () => {
     const ms = manyMatches(7)
     ms[0].result = { status: 'won' }
     const out = buildAccumulators(slateOf(ms))
-    expect(out.map((a) => a.size)).toEqual(ACCA_SIZES)
-    expect(out[0].status).toBe('built')
-    expect(out[1]).toMatchObject({ status: 'insufficient', qualifying: 6 })
+    expect([...new Set(out.map((a) => a.size))]).toEqual(ACCA_SIZES)
+    expect(bySize(out, 6)[0].status).toBe('built')
+    expect(out.find((a) => a.size === 8)).toMatchObject({ status: 'insufficient', qualifying: 6 })
   })
   it('counts as insufficient when the market cap, not the match count, blocks a size', () => {
     // Only result legs qualify (totals at 40%), so a 6-leg accumulator can hold 3 at most.
@@ -218,6 +218,26 @@ describe('labels', () => {
 describe('AI summaries', () => {
   const accas = () => buildAccumulators(slateOf(manyMatches(8, { expertOn: (i) => i < 2 })), { sizes: [6, 8, 10], tickets: 1 })
 
+  it('regression: retries a cut-off or empty reply with more room, and never stores half a sentence', async () => {
+    const empty = Object.assign(new Error('empty'), { code: 'empty' })
+    // 1st ticket: cut off, then complete on retry. 2nd: cut off twice → trimmed. 3rd: empty twice → no summary.
+    const replies = [
+      { text: 'Two legs. The only', truncated: true }, { text: 'Two legs. All fine.', truncated: false },
+      { text: 'Eight legs. Still cut', truncated: true }, { text: 'Eight legs! Longer. Still cut', truncated: true },
+      empty, empty,
+    ]
+    const chatImpl = vi.fn(async () => { const r = replies.shift(); if (r instanceof Error) throw r; return { ...r, model: 'm' } })
+    const list = buildAccumulators(slateOf(manyMatches(8, { expertOn: (i) => i < 2 })), { sizes: [2, 4, 6], tickets: 1 })
+    const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl })
+    expect(chatImpl.mock.calls.map(([o]) => o.maxTokens)).toEqual([1500, 4000, 1500, 4000, 1500, 4000])
+    const built = list.filter((a) => a.status === 'built')
+    expect(built.map((a) => a.ai?.summary ?? null)).toEqual(['Two legs. All fine.', 'Eight legs! Longer.', null])
+    expect(report.status).toBe('partial')
+    expect(lastFullSentence('No stop here')).toBeNull()
+    expect(lastFullSentence('One. Two? Thr')).toBe('One. Two?')
+    expect(lastFullSentence('Odds 1.5 are fine. Then')).toBe('Odds 1.5 are fine.')
+  })
+
   it('skips without a key and never calls the model', async () => {
     const chatImpl = vi.fn()
     expect(await summariseAccumulators(accas(), { apiKey: '', chatImpl })).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })
@@ -228,9 +248,10 @@ describe('AI summaries', () => {
     const chatImpl = vi.fn()
       .mockResolvedValueOnce({ text: 'Six legs.', model: 'm1' })
       .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'empty' }))
+      .mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'empty' })) // the one retry
     const log = vi.fn()
     const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', sources: slate().sources, chatImpl, log })
-    expect(chatImpl).toHaveBeenCalledTimes(2)
+    expect(chatImpl).toHaveBeenCalledTimes(3)
     expect(list[0].ai).toEqual({ summary: 'Six legs.', model: 'm1' })
     expect(list[1].ai).toBeNull()
     expect(list[2].ai).toBeUndefined()
@@ -290,7 +311,8 @@ describe('accumulator tickets (ACCA-T)', () => {
       expect(t.every((a) => !/safe|banker|sure|guarant/i.test(a.label))).toBe(true)
     }
     expect(new Set(out.map((a) => a.id)).size).toBe(out.length)
-    expect(out[0].id).toBe('2026-12-04-6-1')
+    expect(out[0].id).toBe('2026-12-04-2-1')
+    expect(bySize(out, 6)[0].id).toBe('2026-12-04-6-1')
     expect(buildAccumulators(big())).toEqual(out)
   })
 
@@ -314,23 +336,64 @@ describe('accumulator tickets (ACCA-T)', () => {
       if (!a.sportCapRelaxed) expect(Math.max(...Object.values(a.sports))).toBeLessThanOrEqual(Math.floor((2 * a.size) / 3))
       expect(Object.values(a.sports).reduce((x, y) => x + y, 0)).toBe(a.size)
     }
-    // A pool that is almost all one sport still gets the other sport in, and says the cap was relaxed.
-    const lopsided = buildAccumulators(multiSlate({ football: 40, basketball: 1 }))
-    expect(lopsided[0].sportCapRelaxed).toBe(true)
-    expect(lopsided[0].sports).toEqual({ football: 5, basketball: 1 })
-    // Every ticket of every size keeps the one basketball match, even when tickets must
-    // leave matches out to stay different.
-    expect(lopsided.filter((a) => a.status === 'built').every((a) => a.sports.basketball === 1)).toBe(true)
-    expect(lopsided.filter((a) => a.status === 'built').length).toBeGreaterThan(30)
+    // A second sport with at least two matches is mixed in; the cap is relaxed only as needed.
+    const lopsided = buildAccumulators(multiSlate({ football: 40, basketball: 2 }))
+    expect(lopsided.find((a) => a.size === 6)).toMatchObject({ sportCapRelaxed: false, sports: { football: 4, basketball: 2 } })
+    expect(lopsided.find((a) => a.size === 2)).toMatchObject({ sportCapRelaxed: false, sports: { football: 1, basketball: 1 } })
+    // Two basketball matches cannot sit in every ticket without being in more than half of
+    // them: the spread wins, and a ticket left with one sport says its cap was relaxed.
+    const built = lopsided.filter((a) => a.status === 'built')
+    expect(built.every((a) => a.sports.basketball >= 1 || a.sportCapRelaxed)).toBe(true)
+    expect(built.filter((a) => a.sports.basketball).length).toBeGreaterThan(built.length / 2)
     // The market cap cannot crowd the other sport out: football's result legs rank first,
-    // the lone basketball leg is also a result leg, and it still gets in.
+    // the basketball legs are result legs too, and one still gets in.
     const fb = Array.from({ length: 20 }, (_, i) => match({
       id: `f${i}`, home: `F${i}`, away: `G${i}`, probs: { home: 0.8, draw: 0.1, away: 0.1 },
       tips: [tip('sm', 'Match Result', `F${i} to win`), tip('model', 'Match Result', `F${i} to win`, { prob: 0.8 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.55 })],
     }))
-    const bb = [match({ id: 'b0', home: 'B0', away: 'C0', probs: { home: 0.51, draw: 0, away: 0.49 }, tips: [tip('model', 'Match Result', 'B0 to win', { prob: 0.51 })] })]
+    const bb = [0, 1].map((i) => match({ id: `b${i}`, home: `B${i}`, away: `C${i}`, probs: { home: 0.51, draw: 0, away: 0.49 }, tips: [tip('model', 'Match Result', `B${i} to win`, { prob: 0.51 })] }))
     const crowded = buildAccumulators(slate('2026-12-04', [{ key: 'football', name: 'Football', matches: fb }, { key: 'basketball', name: 'Basketball', matches: bb }]), { sizes: [6, 10] })
-    expect(crowded.filter((a) => a.status === 'built').every((a) => a.sports.basketball === 1 && a.markets.Result <= Math.ceil(a.size / 2))).toBe(true)
+    expect(crowded.filter((a) => a.status === 'built').every((a) => a.sports.basketball >= 1 && a.markets.Result <= Math.ceil(a.size / 2))).toBe(true)
+  })
+
+  it('ACCA-T-12 regression: a lone match of another sport is not forced into every ticket', () => {
+    // 2026-12-07: USC v Penn State, the only basketball pick, was in all 54 tickets.
+    const out = buildAccumulators(multiSlate({ football: 40, basketball: 1 }))
+    const built = out.filter((a) => a.status === 'built')
+    expect(built.length).toBe(6 * ACCA_SIZES.length)
+    const withLone = built.filter((a) => a.sports.basketball)
+    expect(withLone.length).toBeLessThanOrEqual(built.length / 2)
+    // Single-sport tickets are honest about it: one sport, no relaxed-cap claim needed.
+    expect(built.filter((a) => !a.sports.basketball).every((a) => Object.keys(a.sports).length === 1)).toBe(true)
+  })
+
+  it('ACCA-T-13 no match is in more than half of a size\'s tickets, while the pool allows', () => {
+    for (const s of [big(), multiSlate({ football: 40, basketball: 1 }), multiSlate({ football: 30, basketball: 3, handball: 2 })]) {
+      const out = buildAccumulators(s)
+      const matches = s.sports.reduce((n, sp) => n + sp.matches.length, 0)
+      for (const size of ACCA_SIZES) {
+        const t = bySize(out, size)
+        // A cap of 3 tickets per match needs at least 2 × size matches.
+        if (t.length < TICKETS_PER_SIZE || 2 * size > matches) continue
+        const use = {}
+        for (const a of t) for (const l of a.legs) use[`${l.sport}|${l.matchId}`] = (use[`${l.sport}|${l.matchId}`] || 0) + 1
+        expect([size, Math.max(...Object.values(use))]).toEqual([size, expect.toSatisfy((n) => n <= Math.ceil(TICKETS_PER_SIZE / 2))])
+      }
+    }
+  })
+
+  it('ACCA-T-14 ticket 1 of each size draws on different games when legs are equally strong', () => {
+    // 40 equally strong football legs: the small sizes' first tickets should not all start
+    // with the same games.
+    const out = buildAccumulators(multiSlate({ football: 40 }))
+    const firsts = [2, 4, 5, 6].map((n) => out.find((a) => a.size === n && a.ticket === 1).legs.map((l) => l.matchId))
+    const all = firsts.flat()
+    expect(new Set(all).size).toBeGreaterThan(all.length / 2)
+    // Still deterministic for a slate, and a different date gives a different order.
+    expect(buildAccumulators(multiSlate({ football: 40 }))).toEqual(out)
+    const other = multiSlate({ football: 40 })
+    other.slateDate = '2026-12-05'
+    expect(buildAccumulators(other).find((a) => a.size === 2).legs.map((l) => l.matchId)).not.toEqual(firsts[0])
   })
 
   it('ACCA-T-04 uses only real candidates, one leg per match, never settled matches', () => {
@@ -387,13 +450,15 @@ describe('accumulator tickets (ACCA-T)', () => {
 
   it('ACCA-T-07 summarises at most ACCA_AI_MAX tickets, ticket 1 of each size first', async () => {
     const list = buildAccumulators(big())
-    expect(list.filter((a) => a.status === 'built')).toHaveLength(48)
+    const n = ACCA_SIZES.length // 11 sizes: 2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30
+    expect(list.filter((a) => a.status === 'built')).toHaveLength(6 * n)
     const chatImpl = vi.fn(async () => ({ text: 'Summary.', model: 'm' }))
     const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl })
-    expect(chatImpl).toHaveBeenCalledTimes(8)
-    expect(report).toEqual({ status: 'ok', count: 8, model: 'm' })
+    expect(chatImpl).toHaveBeenCalledTimes(n)
+    expect(report).toEqual({ status: 'ok', count: n, model: 'm' })
     expect(list.filter((a) => a.ai).every((a) => a.ticket === 1)).toBe(true)
-    expect(list.filter((a) => a.aiSkipped)).toHaveLength(40)
+    expect(list.filter((a) => a.ai).map((a) => a.size)).toEqual(ACCA_SIZES)
+    expect(list.filter((a) => a.aiSkipped)).toHaveLength(5 * n)
     const none = buildAccumulators(big(), { sizes: [6] })
     const c2 = vi.fn()
     await summariseAccumulators(none, { apiKey: 'k', model: 'm', chatImpl: c2, max: 0 })

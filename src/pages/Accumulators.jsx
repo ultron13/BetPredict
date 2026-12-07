@@ -2,7 +2,7 @@
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
@@ -225,7 +225,7 @@ function TrackRecord({ rows }) {
 export default function Accumulators({ slate, stats, params, setParams, go }) {
   const accas = slate.accumulators || []
   const asked = Number(params.get('size'))
-  const size = ACCA_SIZES.includes(asked) ? asked : ACCA_SIZES[0]
+  const size = ACCA_SIZES.includes(asked) ? asked : ACCA_DEFAULT_SIZE
   const tickets = accas.filter((a) => a.size === size && a.status === 'built').sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1))
   const askedTicket = Number(params.get('ticket'))
   const acca = tickets.find((a) => (a.ticket ?? 1) === askedTicket) ?? tickets[0] ?? accas.find((a) => a.size === size)
@@ -258,7 +258,7 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
                 aria-pressed={s === size}
                 className={s === size ? 'is-on' : ''}
                 disabled={!a}
-                onClick={() => setParams({ size: s === ACCA_SIZES[0] ? null : String(s), ticket: null })}
+                onClick={() => setParams({ size: s === ACCA_DEFAULT_SIZE ? null : String(s), ticket: null })}
               >
                 {s}
               </button>

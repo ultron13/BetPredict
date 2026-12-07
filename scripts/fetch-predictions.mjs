@@ -31,6 +31,7 @@ import {
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
+import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
@@ -119,7 +120,7 @@ export function jobStatus(reports) {
 export async function run({
   dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
-  db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep,
+  db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep, excluded = null,
 } = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
@@ -198,6 +199,18 @@ export async function run({
   }
   carryForward(prev, payload)
 
+  // Matches excluded by hand (config/excluded-matches.json) leave the slate on every run,
+  // also when the stored slate carried them. Published tickets holding one are rebuilt.
+  const { removed, sizesHit } = dropExcludedMatches(payload, excluded ?? await loadExcludedMatches())
+  if (removed.length) {
+    console.log(`[fetch] excluded by config/excluded-matches.json: ${removed.join(', ')}`)
+    if (sizesHit.length) {
+      console.log(`[fetch] rebuilding the published accumulators: sizes ${sizesHit.join(', ')} held an excluded match`)
+      delete payload.accumulators
+      delete payload.accumulatorsMeta
+    }
+  }
+
   // Match statistics (B12): only with FOOTBALL_DATA_API_KEY; otherwise every match's
   // statistics are reported unavailable, never estimated.
   if (gate('footballdata') === 'enabled') {
@@ -222,7 +235,7 @@ export async function run({
     payload.accumulators = buildAccumulators(payload)
     const aiMax = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
-    payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport }
+    payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}) }
   }
   const built = payload.accumulators.filter((a) => a.status === 'built')
   const perSize = ACCA_SIZES.map((n) => `${n}×${built.filter((a) => a.size === n).length}`)

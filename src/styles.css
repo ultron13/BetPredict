@@ -805,7 +805,7 @@ kbd {
    grid rather than scrolling sideways behind a hidden scrollbar, so Ticket 6 and size 30 are
    always visible. */
 @media (max-width: 520px) {
-  .segmented.acca-sizes { display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; width: 100%; }
+  .segmented.acca-sizes { display: grid; grid-template-columns: repeat(6, 1fr); overflow: visible; width: 100%; }
   .segmented.acca-tickets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; width: 100%; }
   .segmented.acca-sizes button, .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
 }

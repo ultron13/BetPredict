@@ -332,8 +332,8 @@ describe('fetch-predictions run (mocked providers)', () => {
     const noPrev = vi.fn(async () => null) // never the real Redis
     const p = await run({ dateISO: '2026-12-04', out: join(dir, 'p.json'), save, load: noPrev, aiKey: '', db: memDb(), env: {} })
     expect(noPrev).toHaveBeenCalledWith('2026-12-04')
-    // Two fixtures cannot fill even a 6-selection accumulator; without a key no AI runs.
-    expect(p.accumulators.map((a) => [a.size, a.status])[0]).toEqual([6, 'insufficient'])
+    // Two fixtures cannot fill even a 2-selection accumulator; without a key no AI runs.
+    expect(p.accumulators.map((a) => [a.size, a.status])[0]).toEqual([2, 'insufficient'])
     expect(p.accumulatorsMeta.ai).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })
     expect(save).toHaveBeenCalledWith('2026-12-04', p)
     expect(JSON.parse(await readFile(join(dir, 'p.json'), 'utf8')).totals).toEqual(p.totals)
@@ -364,6 +364,17 @@ describe('fetch-predictions run (mocked providers)', () => {
     expect(summarise).not.toHaveBeenCalled()
     expect(later.accumulatorsMeta).toEqual({ builtAt: 'morning' })
     expect(later.sports[0].matches[0].forecasts.market.createdAt).toBe('morning') // the first run's forecast
+
+    // EXCL-05: an excluded match leaves the slate on every run, and published tickets that
+    // held it are rebuilt (and summarised again) rather than kept.
+    const holding = { ...structuredClone(published), accumulators: [{ size: 6, status: 'built', legs: [{ sport: 'basketball', matchId: 'celtics-vs-knicks' }] }] }
+    const cleaned = await run({ dateISO: '2026-12-04', out: join(dir, 'p4.json'), save, load: async () => holding, aiKey: 'k', aiModel: 'm', summarise, db: memDb(), env: {}, excluded: [{ id: 'celtics-vs-knicks', sport: 'basketball' }] })
+    expect(cleaned.sports.map((x) => x.key)).toEqual(['football'])
+    expect(cleaned.totals.matches).toBe(1)
+    expect(cleaned.accumulators.some((acc) => acc.legs?.some((l) => l.matchId === 'celtics-vs-knicks'))).toBe(false)
+    expect(cleaned.accumulatorsMeta.excludedMatches).toEqual(['basketball|celtics-vs-knicks'])
+    expect(summarise).toHaveBeenCalled()
+    summarise.mockClear()
 
     // All bettingexpert sports failing → error; some failing → partial.
     stubNetwork([['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['a-vs-b', '1:00', 'A', 'B']])]])

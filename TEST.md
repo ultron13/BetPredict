@@ -320,10 +320,25 @@ reproduce every number below.
 | [x] ACCA-T-04 ★ | Every leg is one of `legCandidates`; one leg per match; no settled matches |
 | [x] ACCA-T-05 | A small pool gives fewer tickets with `ticketsBuilt` and `reason`; none are padded. A leg without an estimate makes the ticket's chance, fair odds and band null (05b) |
 | [x] ACCA-T-06 ★ | Old single-accumulator slates normalise to ticket 1 of 1 and still grade; `accumulatorStats` counts `tickets` and `days` |
-| [x] ACCA-T-07 | AI summaries are requested for at most `ACCA_AI_MAX` tickets (default 8, ticket 1 of each size); the rest are marked `aiSkipped` |
+| [x] ACCA-T-07 | AI summaries are requested for at most `ACCA_AI_MAX` tickets (default 11 = `ACCA_SIZES.length`, ticket 1 of each size); the rest are marked `aiSkipped` |
 | [x] ACCA-T-08 ★ | UI: the ticket switcher changes the legs table; the URL `ticket` is honoured; Copy, Open in builder and Track as placed act on the selected ticket |
-| [x] ACCA-T-09 | The assistant's accumulator context stays under `ACCA_CONTEXT_CHARS` (8,000) with 48 tickets, lists every ticket, and says "no probability estimate" rather than a % |
-| [x] ACCA-T-10 | `rebuild-accas` rebuilds from a stored slate without any `fetch` call |
+| [x] ACCA-T-09 | The assistant's accumulator context stays under `ACCA_CONTEXT_CHARS` (8,000) with 66 tickets (11 sizes), lists every ticket, and says "no probability estimate" rather than a % |
+| [x] ACCA-T-10 | `rebuild-accas` rebuilds from a stored slate without any `fetch` call; `--sizes 2,4,5` rebuilds only those sizes and keeps the other tickets and their AI summaries |
+| [x] ACCA-T-11 | Sizes 2, 4 and 5 (added 2026-12-07) follow every ticket rule (ACCA-T-01..03 loop over `ACCA_SIZES`); the page still opens on 6; the assistant lists all 66 tickets within its budget |
+| [x] ACCA-T-12 | Regression: a sport with a single open match is not forced into every ticket; the sport cap applies only when two sports have ≥ 2 open matches |
+| [x] ACCA-T-13 | No match is in more than half of a size's tickets while the pool can spare it |
+| [x] ACCA-T-14 | Ticket 1 of each size draws on different games when legs are equally strong (date-seeded tie-break and day-wide use, not alphabetical order) |
+| [x] ACCA-T-15 | Regression: an AI summary cut off or empty is retried once with more room; a reply still cut off is trimmed to its last full sentence |
+
+### 3.12b Excluded matches (`config/excluded-matches.json`; `tests/scripts/exclusions.test.mjs`)
+
+| ID | Case |
+|---|---|
+| [x] EXCL-01 | A listed match leaves its sport; sport `count`, `totals` and `ingest.tipsBySource` are corrected |
+| [x] EXCL-02 | The ticket sizes holding it are reported; matching is by sport and id; an empty sport is removed |
+| [x] EXCL-03 | The list is read from JSON; a missing file is an empty list; an entry without `id` or `sport` is an error; the shipped list holds USC v Penn State |
+| [x] EXCL-04 | `rebuild-accas` drops excluded matches first; with `--sizes` it also rebuilds every size whose kept tickets held one (`tests/scripts/rebuild-accas.test.mjs`) |
+| [x] EXCL-05 | The fetch drops them after carrying the stored slate forward, and rebuilds published tickets that held one (`tests/scripts/pipeline.test.mjs`) |
 
 ### 3.13 Fresh data and settled results (`PROMPT_FRESH_DATA.md`)
 

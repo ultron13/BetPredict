@@ -1,0 +1,11 @@
+{
+  "_doc": "Matches never shown or used on a slate (fetch, rebuild-accas). Key: sport + match id as it appears on the slate. Add a reason and the date. See README → BetPredict accumulators.",
+  "matches": [
+    {
+      "id": "usc-vs-pennstate",
+      "sport": "basketball",
+      "reason": "Already played: a stale Sportskeeda preview (kickoff TBD) kept being read as a new game on every slate since 2026-12-04",
+      "added": "2026-12-07"
+    }
+  ]
+}

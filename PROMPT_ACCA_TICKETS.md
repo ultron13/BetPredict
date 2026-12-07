@@ -5,6 +5,11 @@ Follow the iteration protocol in `PROMPT.md` §0: orient, baseline, tests first,
 non-negotiable rules in §4. This file replaces PROMPT.md's backlog for this loop only: work
 only on the task below.
 
+> **Done (loop 3, 2026-12-05); extended 2026-12-07.** Sizes 2, 4 and 5 were added (11 sizes, 66
+> tickets; the page still opens on 6), so `ACCA_AI_MAX` now defaults to 11. Repetition fixes and
+> the AI-summary retry are ACCA-T-11..15 in `TEST.md`. The numbers below are the original brief;
+> `README.md` → *BetPredict accumulators* describes the current rules.
+
 ## Goal
 
 Today the Accumulators page (`/accumulators?size=N`) shows **one** ticket per size (6, 8, 10,
