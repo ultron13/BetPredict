@@ -15,7 +15,7 @@ Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
 | Coverage (statements) | 98.44 % | 98.38 % |
 | `npm run e2e` | 8 / 8 passed | 8 / 8 passed (I-04) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
-| Football matches with statistics on today's slate | 5 (all football-data.org covers on the slate date) | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
+| Football matches with statistics on today's slate | 5 rows, 4 fixtures (one listed twice): only those kicking off on the slate date | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
 | Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
 | Prediction-level graded tips (`predictions.overall.n`) | 228 | **144** (I-01) |
@@ -94,7 +94,7 @@ Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
     footballpredictions.net / FreeSuperTips; `THE_ODDS_API_KEY` (bookmaker prices) remains the
     user's decision; nothing was signed up for.
 - [x] **I-05 Statistics now that the key is set** (IMP-05-1..10 ✅). Live `npm run fetch`
-  2026-12-07: **statistics on 5 → 18 football matches**, all 18 that football-data.org's free
+  2026-12-07: **statistics on 4 → 18 football fixtures** (5 rows before: one listed twice), all 18 that football-data.org's free
   plan covers on the slate (12 Championship, 2 Serie A, 2 La Liga, 1 Primeira Liga, 1
   Champions League); every one has both league-table rows and both teams' last-5 form; the
   other 63 football matches show "Not available" with the reason. Manual check (fresh API +
@@ -102,8 +102,8 @@ Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
   screenshots at 1280 px (Blackburn v Norwich, Fiorentina v Cagliari, an uncovered match) and
   375 px (no sideways scroll; the table scrolls inside its box), kept out of the repo.
   Bugs fixed:
-  - the day list was the slate date only, but previews are published days ahead: 13 of the
-    18 covered matches kick off 8–9 Dec. Now one request for the date + 3 days.
+  - the day list was the slate date only, but previews are published days ahead: 14 of the
+    18 covered matches kick off 8–9 Dec (4 on the 7th). Now one request for the date + 3 days.
   - form and head-to-head used `?status=FINISHED`, which returned 104 of the Championship's
     228 results (matchdays 1–11 almost missing, checked 2026-12-07); now the season list,
     keeping finished matches. Head-to-head still reads "No meeting yet this season" for all
