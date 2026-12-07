@@ -291,11 +291,13 @@ reproduce every number below.
 |---|---|---|
 | [ ] ALG-DATA-01 ★ | Parse a trimmed football-data.co.uk CSV fixture | teams, dates, FTHG and FTAG, PSCH/PSCD/PSCA read; missing columns become null |
 | [ ] ALG-DATA-02 | The loader sends a non-AI user agent, caches, and makes at most one request per file per day | checked with `stubNetwork` |
-| [ ] ALG-FIT-01 ★ | Synthetic league (20 teams × 3 seasons, seeded generator, true HFA 0.25) | fitted HFA within ±0.06; Σα = 0; runs in < 2 s |
-| [ ] ALG-FIT-02 | Time decay: ξ = 0 gives the same result as the unweighted fit; a larger ξ moves estimates toward recent form | as stated |
-| [ ] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |
-| [ ] ALG-BT-01 ★ | Leakage guard: an input timestamped after kickoff | the harness throws |
-| [ ] ALG-BT-02 | Backtest of the market against itself | skill 0; Diebold–Mariano not significant |
+| [x] ALG-FIT-01 ★ | Synthetic league (20 teams × 3 seasons, seeded generator, true HFA 0.25) | fitted HFA within ±0.06; Σα = 0; runs in < 2 s |
+| [x] ALG-FIT-02 | Time decay: ξ = 0 gives the same result as the unweighted fit; a larger ξ moves estimates toward recent form | as stated |
+| [x] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |
+| [x] ALG-BT-01 ★ | Leakage guard: an input timestamped after kickoff | the harness throws |
+| [x] ALG-BT-02 | Backtest of the market against itself | skill 0; Diebold–Mariano not significant |
+
+ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `scripts/lib/models/dixon-coles.mjs`), not football-data.co.uk (A6 waits on the user): `tests/scripts/dixon-coles.test.mjs`. ALG-FIT-01 holds on seeds 11–13; across seeds 1–40 the fitted home advantage averaged 0.255 (sd 0.032) and 3 of 40 fell outside ±0.06, as that spread predicts. A fit takes about 25 ms.
 | [x] ALG-CAL-01 | PAV isotonic regression on a known sequence | the textbook monotone result |
 | [x] ALG-CAL-02 | Platt on perfectly calibrated data | slope ≈ 1, intercept ≈ 0 |
 | [x] ALG-CAL-03 | ECE of perfectly calibrated bins | 0 |
@@ -401,6 +403,9 @@ reproduce every number below.
 | [x] IMP-05-8 | Regression: `carryForward` folds an earlier run's row into the same fixture under its new id (`formerIds`), keeping a result; another date stays apart (Venezia v Sassuolo was on 2026-12-07 twice) |
 | [x] IMP-05-9 | A saved slip leg keyed by the old id still finds and grades its match |
 | [x] IMP-05-10 | Published tickets are rebuilt when a leg names no match on the slate or one ticket holds the same match twice (8 tickets did on 2026-12-07) |
+| [x] IMP-06-1 | The seeded generator is reproducible, draws Poisson counts with the right mean, and builds 20 × 19 × 3 matches with Σα = 0; `fitDC` refuses empty input, negative goals, a bad date and a team playing itself (`tests/scripts/dixon-coles.test.mjs`) |
+| [x] IMP-06-2 | A fit prices a fixture through the shared score matrix (ρ inside its bounds, 1X2 sums to 1); an unknown team is an error |
+| [x] IMP-06-3 | A noisier copy of the market scores worse (negative skill, positive DM statistic); a fitted model runs through the harness walk-forward, abstaining during burn-in |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

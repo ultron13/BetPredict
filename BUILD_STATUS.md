@@ -1,12 +1,12 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-05: statistics) · commit see `git log -1` · tests 1055/1055 · coverage 98.34 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-06: algorithm tests) · commit see `git log -1` · tests 1065/1065 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
+Next: **I-07 end-to-end journeys**.
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
@@ -122,7 +122,20 @@ Next: **I-06 algorithm tests** (ALG-FIT-01..03, ALG-BT-01..02).
   - a fetch run dropped settlement's `resultSource` marks; now kept until the next settle.
   - Console: one page load shows only the known signed-out 401 on `/api/auth/me` (I-10).
     Loading 18 pages within a minute trips the API's 120 requests/min limit (429): expected.
-- [ ] I-06 Open algorithm tests that need no download
+- [x] **I-06 Open algorithm tests that need no download** (ALG-FIT-01..03, ALG-BT-01..02,
+  IMP-06-1..3 ✅). New `scripts/lib/models/dixon-coles.mjs`: `fitDC` (time-weighted
+  likelihood, Gauss–Seidel Newton steps, ρ by golden-section search on [−0.2, 0.2] with the
+  rates held, ridge prior with per-team prior means, Σα = Σβ = 0), `dcRates`, `outcomeProbs`,
+  and a seeded synthetic league. New `scripts/lib/backtest.mjs`: `walkForwardBacktest` (each
+  match forecast from earlier results only; log loss, RPS, Brier, skill against the market,
+  Diebold–Mariano; a forecast whose `asOf` is at or after kick-off, or missing, throws
+  `LeakageError`). Results: fitted home advantage 0.242 / 0.240 / 0.227 on seeds 11–13 (true
+  0.25; 40 seeds: mean 0.255, sd 0.032); ~25 ms per fit (37 sweeps); ξ 0 → 0.002 → 0.005
+  moves a team whose attack jumped to 0.6 from 0.20 → 0.39 → 0.55. **Not done here, and
+  why:** no real fit, ξ tuning, nightly job, Redis cache or `modelPredict` dispatch, and no
+  `scripts/backtest.mjs` CLI: they need historical results and closing odds (A6), which wait
+  on the user's football-data.co.uk decision. CLV is not reported (BetPredict never has a
+  taken price). ρ is fitted after the rates (two-stage), not jointly.
 - [ ] I-07 ★ End-to-end journeys
 - [ ] I-08 SEC-06
 - [ ] I-09 Speed
@@ -664,7 +677,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
 - [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
 ### P2 / P2-A
 - [ ] B10 Source registry and jobs · [ ] B11 Admin · [ ] B12 Match statistics · [ ] B13 Markets
-- [ ] A6 Data loader · [ ] A7 Fitted Dixon–Coles · [ ] A8 Backtest · [x] A9 Calibration
+- [ ] A6 Data loader · [~] A7 Fitted Dixon–Coles (fit + tests on synthetic data, I-06; wiring waits on A6) · [~] A8 Backtest (harness + leakage guard, I-06; CLI waits on A6) · [x] A9 Calibration
 - [x] A10 Consensus as probability · [x] A11 Ratings · [x] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)
@@ -700,6 +713,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-06: verify ✅ lint, 1065/1065, cov 98.4 % stmts, build ok; IDs ticked: ALG-FIT-01..03, ALG-BT-01..02, IMP-06-1..3; UI unchanged (no e2e needed)
 - 2026-12-07 loop 5 I-05: verify ✅ lint, build ok; e2e 8/8; IDs ticked: IMP-05-1..10; 1055/1055, cov 98.34 %; live fetch: statistics 18 of 18 covered (was 5); 18 panels checked in the browser, screenshots 1280/375; duplicate rows folded (85 → 81), tickets rebuilt
 - 2026-12-07 loop 5 I-04: verify ✅ lint, 1045/1045, cov 98.38 % stmts, build ok; e2e 8/8; IDs ticked: IMP-04-1..5; live fetch: Statarea 32 tips, expert-pick matches 25 → 52
 - 2026-12-07 loop 5 I-03: verify ✅ lint, 1039/1039, cov 98.41 % stmts, build ok; e2e 8/8; IDs ticked: IMP-03-1..15; live settle + Data sources screenshots ✅
