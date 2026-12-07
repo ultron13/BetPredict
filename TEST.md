@@ -107,7 +107,7 @@ Run the same contract suite against the in-memory double and the Redis adapter (
 | [x] SEC-03 ★ | `dist/` and API responses contain no secrets (`OPENROUTER_API_KEY`, `THE_ODDS_API_KEY`) | grep and response scan are clean |
 | [x] SEC-04 | Logs contain no password, cookie, token or API key (capture the logger) | redacted |
 | [x] SEC-05 | Bodies over the limit, or with prototype-pollution keys (`__proto__`) | 413 / ignored |
-| [ ] SEC-06 | Saved-accumulator names and chat text with `<script>` | rendered as text, never as HTML |
+| [x] SEC-06 | Saved-accumulator names and chat text with `<script>` | rendered as text, never as HTML (`tests/ui/sec06.test.jsx`, `tests/server/sec06.test.mjs`) |
 
 ### 3.5 Saved accumulators and compare: B4, B5 (`tests/server/accumulators-api.test.mjs`, `tests/ui/builder.test.jsx`)
 
@@ -407,6 +407,10 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-06-2 | A fit prices a fixture through the shared score matrix (ρ inside its bounds, 1X2 sums to 1); an unknown team is an error |
 | [x] IMP-06-3 | A noisier copy of the market scores worse (negative skill, positive DM statistic); a fitted model runs through the harness walk-forward, abstaining during burn-in |
 | [x] IMP-07-1 | The e2e server serves today's slate with built tickets (sizes 2–6 × 6 tickets; 8–30 not enough), yesterday's slate with settled matches, and a stand-in refresher (no child processes); `npm run e2e` 13/13 |
+| [x] IMP-08-1 ★ | Chat: a question and a reply with `<script>`, `<img onerror>` and a `javascript:` link show the characters typed, inside bold, lists and citations; no element is created, no handler runs; the question is sent unchanged (`tests/ui/sec06.test.jsx`) |
+| [x] IMP-08-2 | A conversation title with markup is text in the history list |
+| [x] IMP-08-3 | Saved-accumulator names with markup are text in the builder's saved list, its name field and "editing" line, both compare tables, and the bet tracker |
+| [x] IMP-08-4 | Server: the name and a renamed conversation title come back exactly as sent, as `application/json` with `nosniff` and a CSP whose `script-src` has no `'unsafe-inline'` (`tests/server/sec06.test.mjs`) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

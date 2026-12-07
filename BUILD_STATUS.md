@@ -1,17 +1,17 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-07: e2e journeys) · commit see `git log -1` · tests 1065/1065 · coverage 98.4 % statements_
+_Last iteration: 2026-12-07 (Loop 5 I-08: SEC-06) · commit see `git log -1` · tests 1073/1073 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-Next: **I-08 SEC-06** (`<script>` in saved-accumulator names and chat renders as text).
+Next: **I-09 speed** (main chunk below 417.85 kB).
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | 1045 / 1045 |
+| Tests (vitest) | 1007 / 1007 | 1073 / 1073 |
 | Coverage (statements) | 98.44 % | 98.38 % |
 | `npm run e2e` | 8 / 8 passed | **13 / 13** passed (I-07: +5 journeys) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
@@ -146,7 +146,13 @@ Next: **I-08 SEC-06** (`<script>` in saved-accumulator names and chat renders as
   slate and a stand-in refresher (no child processes; its refresh limit lifted, since the
   server is reused between local runs). Noted for I-10: an empty state's title ("Not enough
   selections for 30 legs", "No settled matches for this day") is a paragraph, not a heading.
-- [ ] I-08 SEC-06
+- [x] **I-08 SEC-06** (SEC-06, IMP-08-1..4 ✅). No change to the app was needed: nothing in
+  `src/` sets raw HTML (no `dangerouslySetInnerHTML` or `innerHTML`), and the assistant's
+  reply formatting (`toBlocks` / `toInline`) builds React elements from plain-text tokens, so
+  React escapes every name and message. The tests pin it down on each place such text shows:
+  the chat (question and reply, incl. bold, lists, citations), conversation titles, the
+  builder's saved list, name field and compare tables, and the bet tracker; and on the server
+  (stored and returned unchanged, as JSON with `nosniff` and a CSP without inline script).
 - [ ] I-09 Speed
 - [ ] I-10 Definition-of-done sweep
 
@@ -394,8 +400,8 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   `scripts/create-admin.mjs` (`npm run create-admin`), client `src/lib/auth.js`, `useAuth`,
   `AccountMenu` (sign-in / create-account dialog with field errors, account menu, sign out;
   hidden when the API is unreachable). The assistant client sends the CSRF header. Live check:
-  account created, menu shown, signed out in the browser; test account deleted. SEC-06 waits for
-  server-saved names (B4).
+  account created, menu shown, signed out in the browser; test account deleted. SEC-06 done in
+  loop 5 I-08.
 - [x] B3 Age gate and RG ✅ (iteration 15): `AgeGated` / `AgeGate` (first-visit 18+, remembered,
   under-18 path, support page always reachable, gate re-shown when navigating on unconfirmed),
   `/responsible-gambling` page (standalone: renders without a slate), `RgNotice` / `RgLink` on the
@@ -722,6 +728,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-07 loop 5 I-08: verify ✅ lint, 1073/1073, cov 98.4 %, build ok; IDs ticked: SEC-06, IMP-08-1..4; UI unchanged (no e2e needed)
 - 2026-12-07 loop 5 I-07: verify ✅ lint, 1065/1065, cov 98.4 %, build ok; e2e **13/13**; IDs ticked: E2E-08..12, IMP-07-1
 - 2026-12-07 loop 5 I-06: verify ✅ lint, 1065/1065, cov 98.4 % stmts, build ok; IDs ticked: ALG-FIT-01..03, ALG-BT-01..02, IMP-06-1..3; UI unchanged (no e2e needed)
 - 2026-12-07 loop 5 I-05: verify ✅ lint, build ok; e2e 8/8; IDs ticked: IMP-05-1..10; 1055/1055, cov 98.34 %; live fetch: statistics 18 of 18 covered (was 5); 18 panels checked in the browser, screenshots 1280/375; duplicate rows folded (85 → 81), tickets rebuilt
