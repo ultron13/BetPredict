@@ -546,10 +546,15 @@ describe('fixture identity, provenance and history (B10 slice 2)', () => {
     expect(city).toMatchObject({ home: 'Manchester City', away: 'Wolves' })
   })
 
-  it('ING-06 kick-offs known in UTC must agree within 15 minutes', () => {
+  it('ING-06 kick-offs known in UTC must agree within 15 minutes (football: on the same date, IMP-05-6)', () => {
     const extras = new Map([['a|b', entry('Arsenal', 'Chelsea', [tip('oddsapi', 'Match Result', 'Arsenal to win')], { kickoffUtc: '2026-12-04T17:30:00.000Z' })]])
-    const far = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea', { kickoffUtc: '2026-12-04T15:00:00.000Z' })], extras, '2026-12-04', AT)
-    expect(far).toHaveLength(2) // a different meeting (e.g. a rescheduled or second fixture)
+    const far = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea', { kickoffUtc: '2026-12-06T15:00:00.000Z' })], extras, '2026-12-04', AT)
+    expect(far).toHaveLength(2) // a different meeting: another date
+    expect(new Set(far.map((m) => m.id)).size).toBe(2) // and never the same id
+    // Football has no double-headers: a time the sources disagree on (a time-zone slip, a
+    // rescheduled kick-off) on the same date is still the one match.
+    const sameDay = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea', { kickoffUtc: '2026-12-04T15:00:00.000Z' })], extras, '2026-12-04', AT)
+    expect(sameDay).toHaveLength(1)
     const near = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea', { kickoffUtc: '2026-12-04T17:20:00.000Z' })], extras, '2026-12-04', AT)
     expect(near).toHaveLength(1)
     expect(near[0].kickoffUtc).toBe('2026-12-04T17:20:00.000Z')

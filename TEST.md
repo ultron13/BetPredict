@@ -391,6 +391,13 @@ reproduce every number below.
 | [x] IMP-04-3 | Registered (robots and terms notes), slate source meta, kind `expert`, Data sources row |
 | [x] IMP-04-4 | A Statarea tip joins the same fixture from another source; an unlisted match is added with its competition |
 | [x] IMP-04-5 | Regression: a result pick is restated with the fixture's team names ("Aris" → "Aris Limassol", reversed listings flipped); "Man Utd to win" had named no fixture team and would have been graded void (`tests/scripts/pipeline.test.mjs` ING-06) |
+| [x] IMP-05-1 | Statistics ask football-data.org for the slate date and the 3 days after in one request (`dateTo` exclusive) (`tests/scripts/stats-window.test.mjs`) |
+| [x] IMP-05-2 ★ | A preview on today's slate for a match kicking off tomorrow gets its statistics (was: slate date only; 5 of 19 covered matches had them) |
+| [x] IMP-05-3 | The provider's match must be on the stated kick-off date; an undated match prefers the slate date |
+| [x] IMP-05-4 | A fetch run keeps a match's settlement mark (`resultSource`), which the next settle updates |
+| [x] IMP-05-5 | Regression: form and head-to-head read the whole season list and keep the finished matches (`?status=FINISHED` returned 104 of 228 Championship results) |
+| [x] IMP-05-6 | Regression: football sources stating different times on the same date (21:00 v 20:00 UTC) are one match, never two rows with the same id (React duplicate-key warning); other dates stay apart |
+| [x] IMP-05-7 | An added match never takes an id already on the slate |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

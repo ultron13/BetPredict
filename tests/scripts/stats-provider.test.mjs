@@ -5,7 +5,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  createStatsClient, addMatchStats, memoryCache, teamForm, headToHead, tableRow, findFdMatch, FD_BASE, StatsError,
+  createStatsClient, addMatchStats, memoryCache, teamForm, headToHead, tableRow, findFdMatch, FD_BASE, StatsError, fdWindowPath, fdSeasonPath,
 } from '../../scripts/lib/match-stats.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { runTool } from '../../server/slip-tools.mjs'
@@ -50,10 +50,10 @@ function fakeApi(routes, { headers = {} } = {}) {
   })
 }
 const ROUTES = {
-  [`/matches?date=${D}`]: DAY,
-  '/competitions/PL/matches?status=FINISHED': FINISHED_PL,
+  [fdWindowPath(D)]: DAY,
+  [fdSeasonPath('PL')]: FINISHED_PL,
   '/competitions/PL/standings': STANDINGS_PL,
-  '/competitions/CL/matches?status=FINISHED': { matches: [fin('2026-11-25', LIV, MCI, 1, 1)] },
+  [fdSeasonPath('CL')]: { matches: [fin('2026-11-25', LIV, MCI, 1, 1)] },
   // /competitions/CL/standings → 404: no table for a knockout stage
 }
 const testSlate = () => slate(D, [{ key: 'football', name: 'Football', matches: [
@@ -119,10 +119,10 @@ describe('STAT-01 the adapter parses form, H2H and standings and caches them wit
     expect(fetchImpl).toHaveBeenCalledTimes(5)
     const ttl = Object.fromEntries(set.mock.calls.filter(([k]) => k.startsWith('cache:stats:')).map(([k, , o]) => [k, o.ttlSec]))
     expect(ttl).toEqual({
-      [`cache:stats:fd:/matches?date=${D}`]: 3600,
-      'cache:stats:fd:/competitions/PL/matches?status=FINISHED': 21600,
+      [`cache:stats:fd:${fdWindowPath(D)}`]: 3600,
+      [`cache:stats:fd:${fdSeasonPath('PL')}`]: 21600,
       'cache:stats:fd:/competitions/PL/standings': 21600,
-      'cache:stats:fd:/competitions/CL/matches?status=FINISHED': 21600,
+      [`cache:stats:fd:${fdSeasonPath('CL')}`]: 21600,
     }) // the 404 is not cached
     const again = testSlate()
     const report = await addMatchStats(again, { client: createStatsClient({ apiKey: 'key', fetchImpl, cache }), dateISO: D })
@@ -171,7 +171,7 @@ describe('STAT-01 the adapter parses form, H2H and standings and caches them wit
     await expect(bad.get('/x', 1)).rejects.toBeInstanceOf(StatsError)
     const tableDown = await addMatchStats(testSlate(), { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ ...ROUTES, '/competitions/PL/standings': () => new Response('{}', { status: 500 }) }) }), dateISO: D })
     expect(tableDown).toMatchObject({ status: 'partial', count: 2, error: 'PL table: HTTP 500 for /competitions/PL/standings' })
-    const none = await addMatchStats(testSlate(), { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ [`/matches?date=${D}`]: { matches: [] } }) }), dateISO: D })
+    const none = await addMatchStats(testSlate(), { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ [fdWindowPath(D)]: { matches: [] } }) }), dateISO: D })
     expect(none).toMatchObject({ status: 'ok', count: 0, covered: 0 })
   })
 })
@@ -226,7 +226,7 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     expect((await runTool('get_match_statistics', { match: 'lakers' }, { slate: nba, slip: { legs: [] }, sources: nba.sources })).form).toBe('unavailable: statistics are collected for football only')
     // A cup side without a table, and a team without results, are named as such.
     const liv = testSlate()
-    await addMatchStats(liv, { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ ...ROUTES, '/competitions/CL/matches?status=FINISHED': { matches: [] } }) }), dateISO: D })
+    await addMatchStats(liv, { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ ...ROUTES, [fdSeasonPath('CL')]: { matches: [] } }) }), dateISO: D })
     const cup = await runTool('get_match_statistics', { match: 'liverpool' }, { slate: liv, slip: { legs: [] }, sources: liv.sources })
     expect(cup.league_table_and_form.home).toMatchObject({ table: 'unavailable (no league table, e.g. a cup)', last_5: 'unavailable: no results this season' })
   })

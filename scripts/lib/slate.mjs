@@ -3,7 +3,21 @@
 import { normName as norm } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
-import { sameFixture, canonicalMarket, dedupeTips, tipKey } from '../../shared/identity.mjs'
+import { sameFixture, canonicalMarket, dedupeTips, tipKey, kickoffDate } from '../../shared/identity.mjs'
+
+/**
+ * Football has no double-headers: the same teams with kick-offs on the same date are one
+ * match even when the sources' stated times disagree (bettingexpert 21:00 UTC, Sports Mole and
+ * Statarea 20:00 UTC for Hibernian v Rangers on 2026-12-07, I-05). Other sports keep the
+ * 15-minute rule. Returns 'same', 'reversed' or null like sameFixture.
+ */
+export function sameMatch(sportKey, a, b) {
+  const rel = sameFixture(a, b)
+  if (rel || sportKey !== 'football') return rel
+  const da = kickoffDate(a)
+  if (!da || da !== kickoffDate(b)) return null
+  return sameFixture({ home: a.home, away: a.away }, { home: b.home, away: b.away })
+}
 import { isRetiredModelTip, isResultMarket, pickOutcome } from '../../shared/predictions.mjs'
 
 /**
@@ -139,7 +153,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     const hits = []
     for (const [key, ex] of sportExtras) {
       if (matchedKeys.has(key)) continue
-      const rel = sameFixture(fix, ex)
+      const rel = sameMatch(sport.key, fix, ex)
       if (!rel) continue
       matchedKeys.add(key)
       hits.push({ ex, reversed: rel === 'reversed' })
@@ -198,18 +212,27 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
   // their own fixtures so those sources' predictions always appear.
   if (sportExtras) {
     const added = []
+    const ids = new Set(matches.map((m) => m.id))
+    // An added match never takes an id already on the slate (a duplicate React key, and the
+    // ledger keys matches by id).
+    const freeId = (slug) => {
+      let id = slug
+      for (let n = 2; ids.has(id); n++) id = `${slug}-${n}`
+      ids.add(id)
+      return id
+    }
     for (const [key, ex] of sportExtras) {
       if (matchedKeys.has(key) || !ex.tips.length) continue
       // Two sources covering the same unlisted match make one match, not two.
-      const same = added.find((a) => sameFixture(a.entry, ex))
+      const same = added.find((a) => sameMatch(sport.key, a.entry, ex))
       if (same) {
-        const tips = stamp(sameFixture(same.entry, ex) === 'reversed' ? orientTips(ex.tips) : ex.tips, ex)
+        const tips = stamp(sameMatch(sport.key, same.entry, ex) === 'reversed' ? orientTips(ex.tips) : ex.tips, ex)
         same.match.tips = dedupeTips([...same.match.tips, ...tips])
         same.match.hasExpert ||= tips.some((t) => t.source !== 'oddsapi')
         continue
       }
       const kickoff = ex.kickoff || 'TBD'
-      const fix = { slug: key.replace('|', '-vs-'), home: ex.home, away: ex.away, kickoff, link: ex.link }
+      const fix = { slug: freeId(key.replace('|', '-vs-')), home: ex.home, away: ex.away, kickoff, link: ex.link }
       const model = modelPredict(fix, sport, dateISO)
       matches.push({
         id: fix.slug, sport: sport.key, league: ex.league ?? null,
@@ -325,6 +348,8 @@ export function carryForward(prev, next) {
       if (!nm) { ns.matches.push(pm); continue }
       const f = mergeForecasts(pm.forecasts, nm.forecasts)
       if (f && Object.keys(f).length) nm.forecasts = f
+      // Settlement's record of which source lists the match (I-03); the next settle updates it.
+      if (pm.resultSource && !nm.resultSource) nm.resultSource = pm.resultSource
       if (pm.result) {
         // Settled: the tips stay exactly as graded (result.tipResults is aligned with them).
         nm.result = pm.result

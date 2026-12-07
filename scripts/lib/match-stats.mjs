@@ -1,9 +1,12 @@
 // Match statistics from football-data.org v4 (backlog B12): league table, recent form,
 // goals for and against, and this season's meetings. Only documented endpoints are used
 // (docs.football-data.org, read 2026-12-05):
-//   GET /v4/matches?date=YYYY-MM-DD                         the day's matches, all covered competitions
+//   GET /v4/matches?dateFrom=D&dateTo=D+4                   the slate date and the 3 days after
+//                                                           (dateTo is exclusive), all covered competitions
 //   GET /v4/competitions/{code}/standings                   league table (404 for cups)
-//   GET /v4/competitions/{code}/matches?status=FINISHED     this season's results
+//   GET /v4/competitions/{code}/matches                     this season's matches; the finished
+//                                                           ones are kept here (?status=FINISHED
+//                                                           returned 104 of 228 ELC results, 2026-12-07)
 // Form and head-to-head are computed from those results, so both are "this season, this
 // competition" and are labelled so. Nothing is estimated: a field the data cannot fill is
 // `null` and the UI says "Not available". Without FOOTBALL_DATA_API_KEY nothing is requested.
@@ -11,7 +14,15 @@
 // Free plan: 10 requests a minute, 12 competitions. The client paces itself on the
 // X-RequestsAvailable / X-RequestCounter-Reset headers, caches every response, and stops at
 // a request budget, keeping what it has.
-import { sameTeam, kickoffsAgree } from '../../shared/identity.mjs'
+import { sameTeam, kickoffsAgree, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
+import { addDays } from '../../shared/dates.mjs'
+
+/**
+ * The day list asked for: the slate date and PREVIEW_DAYS after it, since previews are
+ * published days ahead (I-05). football-data.org's dateTo is exclusive (checked 2026-12-07).
+ */
+export const fdSeasonPath = (code) => `/competitions/${code}/matches`
+export const fdWindowPath = (dateISO) => `/matches?dateFrom=${dateISO}&dateTo=${addDays(dateISO, PREVIEW_DAYS + 1)}`
 
 export const FD_BASE = 'https://api.football-data.org/v4'
 export const FD_PROVIDER = 'football-data.org'
@@ -136,13 +147,20 @@ export function tableRow(standings, teamId) {
   return null
 }
 
-/** The provider's match for a slate match: both teams the same way round, kick-offs agreeing when both are UTC. */
-export function findFdMatch(m, fdMatches) {
-  return fdMatches.find((x) => sameTeam(m.home, x.homeTeam?.name) && sameTeam(m.away, x.awayTeam?.name)
-    && (!m.kickoffUtc || kickoffsAgree(m.kickoffUtc, x.utcDate)))
-    ?? fdMatches.find((x) => sameTeam(m.home, x.homeTeam?.shortName) && sameTeam(m.away, x.awayTeam?.shortName)
-    && (!m.kickoffUtc || kickoffsAgree(m.kickoffUtc, x.utcDate)))
-    ?? null
+/**
+ * The provider's match for a slate match: both teams the same way round. With a UTC kick-off
+ * the provider's start must be on the same date and agree within 15 minutes; without one, a
+ * match on the slate date (`dateISO`) is preferred over a later one.
+ */
+export function findFdMatch(m, fdMatches, dateISO = null) {
+  const kd = kickoffDate(m)
+  const fits = (x, side) => sameTeam(m.home, x.homeTeam?.[side]) && sameTeam(m.away, x.awayTeam?.[side])
+    && (!kd || (String(x.utcDate).slice(0, 10) === kd && kickoffsAgree(m.kickoffUtc, x.utcDate)))
+  for (const side of ['name', 'shortName']) {
+    const hits = fdMatches.filter((x) => fits(x, side))
+    if (hits.length) return hits.find((x) => String(x.utcDate).slice(0, 10) === dateISO) ?? hits[0]
+  }
+  return null
 }
 
 /**
@@ -155,11 +173,11 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
   const at = now().toISOString()
   let day
   try {
-    day = (await client.get(`/matches?date=${dateISO}`, TTL.day)).matches ?? []
+    day = (await client.get(fdWindowPath(dateISO), TTL.day)).matches ?? []
   } catch (e) {
     return { status: 'error', count: 0, covered: 0, requests: client.requests(), error: e.message, at }
   }
-  const pairs = football.map((m) => ({ m, fd: findFdMatch(m, day) })).filter((p) => p.fd)
+  const pairs = football.map((m) => ({ m, fd: findFdMatch(m, day, dateISO) })).filter((p) => p.fd)
   // Kick-off times (I-02): the provider states each match's UTC start. Fill it where no
   // source stated one; a time a source already gave is never overwritten.
   let kickoffs = 0
@@ -179,7 +197,7 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
     if (!comps.has(code)) {
       const c = { standings: null, finished: null }
       try {
-        c.finished = (await client.get(`/competitions/${code}/matches?status=FINISHED`, TTL.results)).matches ?? []
+        c.finished = ((await client.get(fdSeasonPath(code), TTL.results)).matches ?? []).filter((x) => x.status === 'FINISHED')
       } catch (e) { errors.push(`${code} results: ${e.message}`) }
       try {
         c.standings = await client.get(`/competitions/${code}/standings`, TTL.standings)

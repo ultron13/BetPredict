@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { parseSportsMoleKickoff, parseSportsMoleEvent, scrapeSportsMole } from '../../scripts/lib/providers.mjs'
 import { zonedToUtc } from '../../shared/dates.mjs'
-import { createStatsClient, addMatchStats, FD_BASE } from '../../scripts/lib/match-stats.mjs'
+import { createStatsClient, addMatchStats, FD_BASE, fdWindowPath } from '../../scripts/lib/match-stats.mjs'
 import { stubNetwork, sportsMoleIndex } from './net.mjs'
 import { mergeFootballExtras, buildSportMatches } from '../../scripts/lib/slate.mjs'
 import { tipsFromProvider, SPORTS } from '../../scripts/lib/providers.mjs'
@@ -78,7 +78,7 @@ describe('I-02 kick-off times', () => {
     ] }
     const fetchImpl = vi.fn(async (url) => {
       const path = String(url).slice(FD_BASE.length)
-      if (path === `/matches?date=${D}`) return new Response(JSON.stringify(day), { status: 200 })
+      if (path === fdWindowPath(D)) return new Response(JSON.stringify(day), { status: 200 })
       return new Response('{}', { status: 404 })
     })
     const s = slate(D, [{ key: 'football', name: 'Football', matches: [
