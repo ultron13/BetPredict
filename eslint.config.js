@@ -3,7 +3,8 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 
 export default [
-  { ignores: ['dist', 'coverage', 'node_modules', '.playwright-mcp', 'public/data', 'research_notes'] },
+  // .claude and .agents hold installed agent skills (vendored tooling, not app code).
+  { ignores: ['dist', 'coverage', 'node_modules', '.playwright-mcp', 'public/data', 'research_notes', '.claude', '.agents'] },
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx,mjs}'],

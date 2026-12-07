@@ -203,16 +203,21 @@ export function normalizeAccumulators(accas) {
 
 /**
  * Normalise a slate on read. `legacyModel` is true when the slate holds tips of the
- * retired placeholder; its built accumulators are flagged `legacy` (their chances and
- * fair odds came from the seeded numbers).
+ * retired placeholder; its accumulators built before tickets existed are flagged `legacy`
+ * (their chances and fair odds came from the seeded numbers).
  */
 export function normalizeSlate(slate) {
   if (!slate) return slate
   const legacyModel = (slate.sports || []).some((s) => (s.matches || []).some((m) => (m.tips || []).some(isRetiredModelTip)))
   const out = { ...slate, legacyModel, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
   if (Array.isArray(slate.accumulators)) {
-    out.accumulators = normalizeAccumulators(slate.accumulators)
-    if (legacyModel) out.accumulators = out.accumulators.map((a) => (a.status === 'built' ? { ...a, legacy: true } : a))
+    // Only accumulators from before tickets existed (no `ticket` on the stored entry) can have
+    // been built from the placeholder's numbers; tickets are always built from the
+    // normalised slate, so a rebuilt slate that still holds old tips does not taint them.
+    out.accumulators = normalizeAccumulators(slate.accumulators).map((a, i) => {
+      const stored = slate.accumulators[i]
+      return legacyModel && stored.status === 'built' && stored.ticket == null ? { ...a, legacy: true } : a
+    })
   }
   return out
 }

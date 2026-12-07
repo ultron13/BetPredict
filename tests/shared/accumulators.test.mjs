@@ -401,3 +401,20 @@ describe('accumulator tickets (ACCA-T)', () => {
     expect(none.every((a) => a.aiSkipped)).toBe(true)
   })
 })
+
+describe('legacy flag on rebuilt slates', () => {
+  it('marks only pre-ticket accumulators as built from the retired model, not tickets rebuilt on the same slate', () => {
+    // A slate that still holds a retired placeholder tip (no modelVersion) next to real expert picks.
+    const ms = Array.from({ length: 8 }, (_, i) => match({
+      id: `r${i}`, home: `H${i}`, away: `A${i}`, probs: null,
+      tips: [i % 2 ? tip('sm', 'Total Goals', 'Over 2.5') : tip('sm', 'Match Result', `H${i} to win`), { ...tip('model', 'Match Result', `A${i} to win`, { prob: 0.9 }), modelVersion: undefined }],
+    }))
+    const raw = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])
+    const tickets = buildAccumulators(normalizeSlate(raw), { sizes: [6] })
+    raw.accumulators = [{ id: 'acca-8', size: 8, status: 'built', legs: [] }, ...tickets]
+    const n = normalizeSlate(raw)
+    expect(n.legacyModel).toBe(true)
+    expect(n.accumulators.find((a) => a.id === 'acca-8').legacy).toBe(true)
+    expect(n.accumulators.filter((a) => a.size === 6).every((a) => !a.legacy)).toBe(true)
+  })
+})

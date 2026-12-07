@@ -801,6 +801,14 @@ kbd {
 .segmented button { flex-shrink: 0; white-space: nowrap; }
 .data-table td.num:first-child { white-space: nowrap; }
 @media (max-width: 520px) { .segmented button { padding: 5px 9px; } }
+/* The accumulator size and ticket pickers are short, fixed sets: on a phone they wrap into a
+   grid rather than scrolling sideways behind a hidden scrollbar, so Ticket 6 and size 30 are
+   always visible. */
+@media (max-width: 520px) {
+  .segmented.acca-sizes { display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; width: 100%; }
+  .segmented.acca-tickets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; width: 100%; }
+  .segmented.acca-sizes button, .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
+}
 /* The palette's own frame shows focus; the input inside needs no second ring. */
 .palette-search input:focus-visible { box-shadow: none; }
 .palette-search:focus-within { box-shadow: inset 0 -2px 0 var(--link); }
