@@ -157,16 +157,36 @@ export const exactDecimal = (a) => (a < 0 ? 1 + 100 / Math.abs(a) : 1 + a / 100)
 /** American odds as a displayed decimal price (2 dp). */
 export const americanToDecimal = (a) => round2(exactDecimal(a))
 
-/** Parse "Tip N: Market - Pick." lines in Sportskeeda articles. */
+/**
+ * Stated tips in a Sportskeeda article, at most three. Two formats: "Tip 1: Match Result -
+ * Arsenal to win" (older) and "Tip 1 - Result: Barcelona to win" / "Tip 2 - Goals -
+ * Over/Under 2.5 - Over 2.5 goals" (from late 2026, I-17). Scripts (the JSON-LD copy of the
+ * article) are ignored; inline tags are dropped, block tags end a line.
+ */
 export function extractTipLines(html) {
-  return html.split(/Tip\s*\d+\s*:\s*/i).slice(1, 6)
+  const text = String(html)
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<\/?(p|div|h\d|li|ul|ol|br|hr|tr|td|section|article)\b[^>]*>/gi, '\n')
+    .replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ')
+  const segs = text.split('\n').flatMap((line) => line.split(/Tip\s*\d+\s*(?::|\s[-–]\s)\s*/i).slice(1))
+  return segs.slice(0, 5)
     .map((seg) => {
-      const text = seg.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
-      const di = text.lastIndexOf(' - ')
-      if (di < 0) return null
-      const market = text.slice(0, di).trim()
-      const pick = text.slice(di + 3).split(' (')[0].split('. ')[0].trim().replace(/\.$/, '')
+      const t = seg.replace(/\s+/g, ' ').trim()
+      let market
+      let pick
+      const colon = /^([^:]{1,45}):\s*(.+)$/.exec(t)
+      if (colon && !colon[1].includes(' - ')) [market, pick] = [colon[1], colon[2]]
+      else {
+        const di = t.lastIndexOf(' - ')
+        if (di < 0) return null
+        ;[market, pick] = [t.slice(0, di), t.slice(di + 3)]
+      }
+      market = market.trim()
+      pick = pick.split(' (')[0].split('. ')[0].trim().replace(/\.$/, '')
       if (!market || !pick || market.length > 45) return null
+      // "Goals - Over/Under 2.5" / "Over 2.5 goals" → Total Goals / Over 2.5
+      const ou = /^(over|under)\s*(\d+(?:\.\d)?)\b/i.exec(pick)
+      if (ou && /goals|over\/under/i.test(market)) [market, pick] = ['Total Goals', `${ou[1][0].toUpperCase()}${ou[1].slice(1).toLowerCase()} ${ou[2]}`]
       return { market, pick: pick.slice(0, 60), odds: null, oddsKind: null, confidence: null }
     })
     .filter(Boolean)
@@ -384,23 +404,51 @@ export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZ
 }
 
 // ---------- Sportskeeda football: "Prediction: Home X-Y Away" + "Tip N:" ----------
+// Where Sportskeeda lists its football prediction articles (I-17): the news sitemap (robots.txt
+// names it), the predictions tag page (newest 10) and the football landing page (which stopped
+// linking them in late 2026). Any one answering is enough.
+export const SPORTSKEEDA_FOOTBALL_LISTINGS = [
+  'https://www.sportskeeda.com/news-sitemap.xml',
+  'https://www.sportskeeda.com/football/prediction',
+  'https://www.sportskeeda.com/football',
+]
+export const SPORTSKEEDA_MAX_ARTICLES = 60
+
+/** Football prediction articles linked from listing pages, once per fixture, in listing order. */
+export function sportskeedaFootballLinks(htmls, cap = SPORTSKEEDA_MAX_ARTICLES) {
+  const seen = new Set()
+  const out = []
+  for (const html of htmls) {
+    for (const m of String(html).matchAll(/(?:https:\/\/www\.sportskeeda\.com)?(\/football\/([a-z0-9-]+?)-vs-([a-z0-9-]+?)-prediction-betting-tips[a-z0-9-]*)/g)) {
+      const key = `${m[2]}|${m[3]}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ path: m[1], home: m[2], away: m[3] })
+    }
+  }
+  return out.slice(0, cap)
+}
+
 export async function scrapeSportskeeda() {
   const map = new Map()
   try {
-    const idx = await getHtml('https://www.sportskeeda.com/football')
-    const links = uniqueLinks([...idx.matchAll(/href="(\/football\/([a-z0-9-]+)-vs-([a-z0-9-]+)-prediction-betting-tips[^"]*)"/g)], 40)
+    const listings = await Promise.allSettled(SPORTSKEEDA_FOOTBALL_LISTINGS.map((u) => getHtml(u)))
+    if (!listings.some((r) => r.status === 'fulfilled')) throw listings[0].reason
+    const links = sportskeedaFootballLinks(listings.filter((r) => r.status === 'fulfilled').map((r) => r.value))
     await pool(links, 6, async (l) => {
-      const html = await getHtml(`https://www.sportskeeda.com${l[1]}`)
-      const m = html.match(/Prediction:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
+      let html
+      try { html = await getHtml(`https://www.sportskeeda.com${l.path}`) } catch { return } // one article failing skips it
+      const text = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, '')
+      const m = text.match(/Prediction:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
       const extra = extractTipLines(html)
       if (!m && !extra.length) return
-      map.set(`${norm(l[2])}|${norm(l[3])}`, {
+      map.set(`${norm(l.home)}|${norm(l.away)}`, {
         source: 'sk', hg: m ? +m[1] : null, ag: m ? +m[2] : null, extra,
-        home: titleCase(l[2]), away: titleCase(l[3]),
-        link: `https://www.sportskeeda.com${l[1]}`,
+        home: titleCase(l.home), away: titleCase(l.away),
+        link: `https://www.sportskeeda.com${l.path}`,
       })
     })
-    console.log(`[fetch] Sportskeeda: ${map.size} verdicts`)
+    console.log(`[fetch] Sportskeeda: ${map.size} verdicts from ${links.length} articles`)
     return { map, report: report(map.size) }
   } catch (e) {
     console.warn(`[fetch] Sportskeeda failed: ${e.message}`)

@@ -26,7 +26,7 @@ export const SOURCES = [
   },
   {
     id: 'sk', name: 'Sportskeeda', role: 'expert', kind: 'scrape', sports: ['football', 'basketball', 'cricket'],
-    url: 'https://www.sportskeeda.com', paths: ['/football', '/basketball', '/basketball/nba', '/cricket', '/{sport}/{match}-prediction-…'],
+    url: 'https://www.sportskeeda.com', paths: ['/news-sitemap.xml', '/football/prediction', '/football', '/basketball', '/basketball/nba', '/cricket', '/{sport}/{match}-prediction-…'],
     robots: 'These paths are allowed for generic crawlers (User-agent: *), but the site blocks named AI crawlers from everything (GPTBot, ClaudeBot, CCBot, anthropic-ai and others). BetPredict fetches as a generic client and its data reaches an AI assistant: decide whether that is acceptable before production use.',
     terms: NOT_REVIEWED, envVar: null, tipSources: ['sk'],
   },
