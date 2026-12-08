@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (Loop 9 I-18: Sports Mole competition previews) · commit see `git log -1` · tests 1104/1104 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (I-19: today's games only, 7 Dec deleted) · commit see `git log -1` · tests 1108/1108 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -11,7 +11,7 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1104 / 1104** |
+| Tests (vitest) | 1007 / 1007 | **1108 / 1108** |
 | Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
 | `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips); 8 Dec: 65 → **92 of 345** (I-14: SoccerVital) |
@@ -293,6 +293,27 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   3-2, Over 2.5, BTTS Yes, kick-off 20:00 UTC, Champions League, linking to the article; the
   match now carries tips from all four expert sources (Statarea, Sportskeeda, Sports Mole,
   SoccerVital).
+
+### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
+- [x] **I-19 Today's games only; yesterday's slate deleted; tickets never hold a started game**
+  (IMP-19-1..4 ✅). Asked first; the user chose **delete the 7 Dec slate** and **only today,
+  not finished**. Done:
+  - 7 Dec slate (346 games) deleted from Redis (key and index); backup kept at
+    `logs/backup-slate-2026-12-07.json` (git-ignored). Its results and tickets no longer count
+    in Results or the hit rates. Retained: 8, 5, 4 Dec.
+  - `dropOtherDayMatches` (fetch): a game whose stated kick-off is on another *local* day leaves
+    the slate (previews published ahead put 25–28 there: 9 Dec to 4 Jan); undated games stay.
+    50 of the 54 tickets posted at midnight had such a leg (17 legs on 4 Jan); they were
+    rebuilt from today's games.
+  - `buildAccumulators(…, { now })`: found on the first rebuild, 22 legs were games that had
+    kicked off at 10:00 UTC; a game that has started is now never a leg (the midnight build is
+    unaffected). Live after the rebuild (14:56 SAST): 66 tickets, 834 legs, 0 started, 0 on
+    another day; 11 AI summaries. Undated legs (no stated time) cannot be checked.
+  - `visibleMatches`: on today's slate finished games are left out of every page except
+    Results; other days' slates are shown whole.
+  - Live refresh across all sources: SoccerVital 58, Statarea 53, Sportskeeda 35 football +
+    2 basketball, Sports Mole 43; today's slate 359 games (67 dated today, 292 undated
+    bettingexpert fixtures), 96 with an expert pick, 0 settled.
 
 ### Needs the user (loop 5)
 - `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
@@ -876,6 +897,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 I-19: verify ✅ lint, 1108/1108, cov 98.38 %, build ok; e2e 15/15; IDs ticked: IMP-19-1..4
 - 2026-12-08 loop 9 I-18: verify ✅ lint, 1104/1104, cov 98.39 %, build ok; e2e 15/15; IDs ticked: IMP-18-1..2
 - 2026-12-08 loop 8 I-17: verify ✅ lint, 1102/1102, cov 98.38 %, build ok; IDs ticked: IMP-17-1..4
 - 2026-12-08 loop 7 I-16: verify ✅ lint, 1098/1098, cov 98.37 %, build ok; e2e 15/15; IDs ticked: IMP-16-1

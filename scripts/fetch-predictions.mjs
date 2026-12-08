@@ -31,7 +31,7 @@ import {
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
-import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
+import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches } from './lib/exclusions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
@@ -214,6 +214,10 @@ export async function run({
       delete payload.accumulatorsMeta
     }
   }
+  // A day's slate holds that day's games (I-19): games a preview gave another local date leave
+  // it; a ticket holding one is rebuilt below (its leg no longer names a match on the slate).
+  const otherDay = dropOtherDayMatches(payload, dateISO)
+  if (otherDay.removed.length) console.log(`[fetch] ${otherDay.removed.length} game(s) dated another day left the ${dateISO} slate`)
   // A ticket whose leg names no match on the slate, or that holds one match twice, is wrong
   // (I-05): rebuild like an excluded match.
   if (payload.accumulators && ticketsNeedRebuild(payload)) {
@@ -250,7 +254,7 @@ export async function run({
       payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
     }
   } else {
-    payload.accumulators = buildAccumulators(payload)
+    payload.accumulators = buildAccumulators(payload, { now: new Date() }) // never a game already started (I-19)
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}) }
   }

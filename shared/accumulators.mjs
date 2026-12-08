@@ -238,7 +238,12 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
  * A size that cannot fill a single ticket is one 'insufficient' entry; a size with fewer
  * than TICKETS_PER_SIZE tickets records ticketsBuilt and the reason on each ticket.
  */
-export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE } = {}) {
+// `now` (I-19): a game that has kicked off by then is never a leg (tickets rebuilt during the
+// day must not hold games already being played or finished). Without it, only settled games
+// are left out (the midnight build, and tests that fix the slate in time).
+export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE, now = null } = {}) {
+  const cutoff = now ? new Date(now).getTime() : null
+  const notStarted = (m) => cutoff == null || !m.kickoffUtc || !(Date.parse(m.kickoffUtc) <= cutoff)
   const date = slate.slateDate || 'slate'
   const tie = new Map()
   const tieOf = (c) => {
@@ -246,7 +251,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
     return tie.get(c)
   }
   const candidates = slate.sports
-    .flatMap((s) => s.matches.filter(open).flatMap((m) => legCandidates(m, s.key)))
+    .flatMap((s) => s.matches.filter((m) => open(m) && notStarted(m)).flatMap((m) => legCandidates(m, s.key)))
     .sort((a, b) => strength(a, b) || tieOf(a) - tieOf(b))
   const matchesAvailable = new Set(candidates.map(legKey)).size
   // Sports that can take turns in the mix: at least two open matches. A sport with a single

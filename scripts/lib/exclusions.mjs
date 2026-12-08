@@ -5,6 +5,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { localDate, slateZone } from '../../shared/dates.mjs'
 
 export const EXCLUDED_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'config', 'excluded-matches.json')
 
@@ -33,14 +34,13 @@ export async function loadExcludedMatches(file = EXCLUDED_FILE) {
  * empty), the sport counts, `totals` and `ingest.tipsBySource`. Accumulators are not changed;
  * `sizesHit` names the ticket sizes holding an excluded match, for the caller to rebuild.
  */
-export function dropExcludedMatches(slate, list) {
+/** Removes the matches `drop(sportKey, match)` names; recounts; reports removed keys and ticket sizes hit. */
+function removeMatches(slate, drop) {
   const out = { removed: [], sizesHit: [] }
-  if (!list?.length) return out
-  const banned = new Set(list.map((m) => key(m.sport, m.id)))
   const bySource = slate.ingest?.tipsBySource
   for (const sport of slate.sports || []) {
     sport.matches = sport.matches.filter((m) => {
-      if (!banned.has(key(sport.key, m.id))) return true
+      if (!drop(sport.key, m)) return true
       out.removed.push(key(sport.key, m.id))
       for (const t of m.tips || []) if (bySource?.[t.source]) bySource[t.source]--
       return false
@@ -58,4 +58,22 @@ export function dropExcludedMatches(slate, list) {
   const sizes = new Set((slate.accumulators || []).filter((a) => a.legs?.some((l) => gone.has(key(l.sport, l.matchId)))).map((a) => a.size))
   out.sizesHit = [...sizes].sort((a, b) => a - b)
   return out
+}
+
+export function dropExcludedMatches(slate, list) {
+  if (!list?.length) return { removed: [], sizesHit: [] }
+  const banned = new Set(list.map((m) => key(m.sport, m.id)))
+  return removeMatches(slate, (sport, m) => banned.has(key(sport, m.id)))
+}
+
+/**
+ * A day's slate holds that day's games (I-19): a match whose stated kick-off falls on another
+ * local date (`tz`) is removed (previews published ahead put them there; tickets holding one
+ * are then rebuilt). A match with no stated kick-off stays: nothing says it is another day's.
+ */
+export function dropOtherDayMatches(slate, dateISO, tz = slateZone()) {
+  return removeMatches(slate, (_sport, m) => {
+    const day = m.kickoffUtc ? localDate(m.kickoffUtc, tz) : null
+    return day != null && day !== dateISO
+  })
 }

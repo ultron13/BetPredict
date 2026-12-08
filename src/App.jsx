@@ -6,7 +6,7 @@ import {
 import { useRouter } from './hooks/useRouter.js'
 import { useAppData } from './hooks/useAppData.js'
 import { useFocusTrap } from './hooks/useFocusTrap.js'
-import { enrichSlate, filtersFromParams, FILTER_DEFAULTS } from './lib/matches.js'
+import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
 import { fmtDateLong, fmtAgo, localISODate } from './lib/format.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
 import { SlateContext } from './components/predictions.jsx'
@@ -191,7 +191,7 @@ export default function App() {
   } else {
     body = (
       <Page
-        matches={matches}
+        matches={visibleMatches(matches, { slateDate: slate.slateDate, today: localISODate(), path })}
         slate={slate}
         stats={data.stats}
         dates={dates}

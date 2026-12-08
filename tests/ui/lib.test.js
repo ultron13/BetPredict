@@ -260,3 +260,14 @@ describe('api', () => {
     expect((await loadHealth()).reachable).toBe(false)
   })
 })
+
+describe('IMP-19 today\'s view leaves out finished games', async () => {
+  const { visibleMatches } = await import('../../src/lib/matches.js')
+  const ms = [{ id: 'a', status: 'upcoming' }, { id: 'b', status: 'won' }, { id: 'c', status: 'lost' }, { id: 'd', status: 'void' }, { id: 'e', status: 'awaiting' }]
+  it('IMP-19-3 on today\'s slate only unfinished games are listed; Results and other days keep them all', () => {
+    expect(visibleMatches(ms, { slateDate: '2026-12-08', today: '2026-12-08', path: '/predictions' }).map((m) => m.id)).toEqual(['a', 'e'])
+    expect(visibleMatches(ms, { slateDate: '2026-12-08', today: '2026-12-08', path: '/' }).map((m) => m.id)).toEqual(['a', 'e'])
+    expect(visibleMatches(ms, { slateDate: '2026-12-08', today: '2026-12-08', path: '/results' })).toBe(ms)
+    expect(visibleMatches(ms, { slateDate: '2026-12-05', today: '2026-12-08', path: '/predictions' })).toBe(ms)
+  })
+})

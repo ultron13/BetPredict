@@ -445,6 +445,10 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-17-4 | One listing failing still scrapes; all listings failing is an error |
 | [x] IMP-18-1 | `sportsMoleLinks` takes preview links with or without a competition segment, once per fixture (`tests/scripts/sportsmole.test.mjs`) |
 | [x] IMP-18-2 | The Barcelona v Man City preview (under `/champions-league/preview/`) gives 3-2, its kick-off and competition; a 404 preview is skipped |
+| [x] IMP-19-1 | `dropOtherDayMatches` removes games whose kick-off is on another local day (00:45 SAST next day counts as tomorrow), keeps undated ones, recounts (`tests/scripts/today-only.test.mjs`) |
+| [x] IMP-19-2 | Posted tickets with an other-day leg are rebuilt and the new ones hold only that day's games |
+| [x] IMP-19-3 | `visibleMatches`: today's slate lists only unfinished games except on Results; other days are whole (`tests/ui/lib.test.js`) |
+| [x] IMP-19-4 | `buildAccumulators` with `now` never uses a game that has kicked off; undated games still can be |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

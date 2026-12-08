@@ -36,6 +36,15 @@ export function kickoffDay(m, slateDate) {
 
 export const SETTLED = new Set(['won', 'lost', 'void'])
 
+/**
+ * The matches a page lists (I-19, user decision 2026-12-08): on today's slate finished games
+ * are left out everywhere except Results; other days' slates are shown whole.
+ */
+export function visibleMatches(matches, { slateDate, today, path }) {
+  if (slateDate !== today || path === '/results') return matches
+  return matches.filter((m) => !SETTLED.has(m.status))
+}
+
 export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
   if (!slate) return []
   const out = []
