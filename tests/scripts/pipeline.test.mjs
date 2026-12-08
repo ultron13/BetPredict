@@ -365,6 +365,20 @@ describe('fetch-predictions run (mocked providers)', () => {
     expect(later.accumulatorsMeta).toEqual({ builtAt: 'morning' })
     expect(later.sports[0].matches[0].forecasts.market.createdAt).toBe('morning') // the first run's forecast
 
+    // IMP-12-2: tickets posted while the AI was rate-limited get their missing summaries on a
+    // later run; the tickets, their legs and the posting time stay as published.
+    const missing = { ...structuredClone(published), accumulators: [{ id: 'a6', size: 6, status: 'built', legs: [{ sport: published.sports[0].key, matchId: published.sports[0].matches[0].id }], ai: null }], accumulatorsMeta: { builtAt: 'midnight', ai: { status: 'error', count: 0, model: 'm', error: '6: rate_limited' } } }
+    const refill = vi.fn(async (list) => { list[0].ai = { summary: 'Six legs.', model: 'm' }; return { status: 'ok', count: 1, model: 'm' } })
+    const filled = await run({ dateISO: '2026-12-04', out: join(dir, 'p3b.json'), save, load: async () => missing, aiKey: 'k', aiModel: 'm', summarise: refill, db: memDb(), env: {} })
+    expect(refill).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ onlyMissing: true }))
+    expect(filled.accumulators[0]).toMatchObject({ id: 'a6', legs: [{ matchId: published.sports[0].matches[0].id }], ai: { summary: 'Six legs.' } })
+    expect(filled.accumulatorsMeta).toMatchObject({ builtAt: 'midnight', ai: { status: 'ok', count: 1, retriedAt: expect.any(String) } })
+    // no key on this run: nothing is attempted and the earlier report stands
+    refill.mockClear()
+    const noKey = await run({ dateISO: '2026-12-04', out: join(dir, 'p3c.json'), save, load: async () => structuredClone(missing), aiKey: '', summarise: refill, db: memDb(), env: {} })
+    expect(refill).not.toHaveBeenCalled()
+    expect(noKey.accumulatorsMeta.ai.status).toBe('error')
+
     // EXCL-05: an excluded match leaves the slate on every run, and published tickets that
     // held it are rebuilt (and summarised again) rather than kept.
     const holding = { ...structuredClone(published), accumulators: [{ size: 6, status: 'built', legs: [{ sport: 'basketball', matchId: 'celtics-vs-knicks' }] }] }

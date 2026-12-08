@@ -1,10 +1,10 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T05:05:07.866Z",
+  "generatedAt": "2026-12-08T05:55:44.179Z",
   "slateDate": "2026-12-08",
   "totals": {
     "sports": 8,
-    "matches": 318,
+    "matches": 319,
     "tips": 122
   },
   "sources": {
@@ -64,44 +64,44 @@
     }
   },
   "ingest": {
-    "startedAt": "2026-12-08T05:04:31.183Z",
-    "finishedAt": "2026-12-08T05:05:07.866Z",
+    "startedAt": "2026-12-08T05:55:19.168Z",
+    "finishedAt": "2026-12-08T05:55:44.179Z",
     "providers": {
       "bettingexpert": {
         "status": "ok",
         "count": 225,
-        "at": "2026-12-08T05:05:07.864Z"
+        "at": "2026-12-08T05:55:44.178Z"
       },
       "sm": {
         "status": "ok",
         "count": 17,
-        "at": "2026-12-08T05:04:41.090Z"
+        "at": "2026-12-08T05:55:26.122Z"
       },
       "sa": {
         "status": "ok",
         "count": 53,
-        "at": "2026-12-08T05:04:33.399Z"
+        "at": "2026-12-08T05:55:21.629Z"
       },
       "sk": {
         "status": "ok",
         "count": 2,
-        "at": "2026-12-08T05:05:07.865Z"
+        "at": "2026-12-08T05:55:44.178Z"
       },
       "oddsapi": {
         "status": "not_configured",
         "count": 0,
-        "at": "2026-12-08T05:04:41.094Z"
+        "at": "2026-12-08T05:55:26.126Z"
       },
       "curated": {
         "status": "inactive",
         "count": 0,
-        "at": "2026-12-08T05:04:31.183Z",
+        "at": "2026-12-08T05:55:19.168Z",
         "note": "Curated tips apply to 2026-06-09 only"
       },
       "model": {
         "status": "unavailable",
         "count": 0,
-        "at": "2026-12-08T05:05:07.866Z",
+        "at": "2026-12-08T05:55:44.179Z",
         "note": "No fitted model yet: BetPredict publishes no model probabilities until one is validated."
       },
       "footballdata": {
@@ -109,8 +109,8 @@
         "count": 19,
         "covered": 19,
         "kickoffs": 5,
-        "requests": 6,
-        "at": "2026-12-08T05:05:08.107Z"
+        "requests": 0,
+        "at": "2026-12-08T05:55:44.471Z"
       }
     },
     "tipsBySource": {
@@ -118,7 +118,7 @@
       "sm": 68,
       "sk": 1
     },
-    "jobId": "0269f8a9-cebe-40a2-8e54-cfb68ef44c66"
+    "jobId": "9c9dbb2a-e2ae-4d9e-a2ed-986d9b3d3982"
   },
   "sports": [
     {
@@ -277,7 +277,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -350,7 +350,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -381,7 +381,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T03:03:22.293Z"
             }
           ],
@@ -482,7 +482,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -555,7 +555,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T03:03:22.293Z"
             }
           ],
@@ -586,7 +586,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T03:03:22.293Z"
             }
           ],
@@ -659,7 +659,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T01:02:05.657Z"
             }
           ],
@@ -707,7 +707,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -718,7 +718,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -729,7 +729,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -740,7 +740,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/villarreal/preview/villarreal-vs-sabah-prediction-team-news-lineups_610661.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -752,7 +752,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "CL",
               "name": "UEFA Champions League"
@@ -896,13 +896,13 @@
           }
         },
         {
-          "id": "millwall-vs-sheffutd",
+          "id": "wrexham-vs-charlton",
           "sport": "football",
           "league": "Championship",
-          "home": "Millwall",
-          "away": "Sheff Utd",
+          "home": "Wrexham",
+          "away": "Charlton",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+          "link": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -911,23 +911,23 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Draw",
+              "pick": "Wrexham to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-1",
+              "pick": "1-0",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -937,657 +937,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sa",
-              "market": "Match Result",
-              "pick": "Sheffield Utd to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-08T00:01:38.232Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z",
-          "resultSource": {
-            "provider": "football-data.org",
-            "competition": "Championship",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
-          },
-          "stats": {
-            "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
-            "competition": {
-              "code": "ELC",
-              "name": "Championship"
-            },
-            "home": {
-              "team": "Millwall FC",
-              "table": {
-                "position": 17,
-                "played": 19,
-                "won": 6,
-                "drawn": 3,
-                "lost": 10,
-                "points": 21,
-                "goalsFor": 26,
-                "goalsAgainst": 32,
-                "goalDifference": -6,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-05",
-                    "venue": "A",
-                    "opponent": "Watford",
-                    "goalsFor": 2,
-                    "goalsAgainst": 1,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "H",
-                    "opponent": "Burnley",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-25",
-                    "venue": "A",
-                    "opponent": "Stoke",
-                    "goalsFor": 1,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "H",
-                    "opponent": "QPR",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "A",
-                    "opponent": "West Brom",
-                    "goalsFor": 0,
-                    "goalsAgainst": 3,
-                    "result": "L"
-                  }
-                ],
-                "won": 1,
-                "drawn": 0,
-                "lost": 4,
-                "goalsFor": 3,
-                "goalsAgainst": 8
-              }
-            },
-            "away": {
-              "team": "Sheffield United FC",
-              "table": {
-                "position": 10,
-                "played": 19,
-                "won": 7,
-                "drawn": 7,
-                "lost": 5,
-                "points": 28,
-                "goalsFor": 28,
-                "goalsAgainst": 22,
-                "goalDifference": 6,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-04",
-                    "venue": "H",
-                    "opponent": "West Ham",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "A",
-                    "opponent": "QPR",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "H",
-                    "opponent": "Southampton",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "H",
-                    "opponent": "Watford",
-                    "goalsFor": 4,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "A",
-                    "opponent": "Charlton",
-                    "goalsFor": 1,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  }
-                ],
-                "won": 1,
-                "drawn": 3,
-                "lost": 1,
-                "goalsFor": 8,
-                "goalsAgainst": 5
-              }
-            },
-            "h2h": {
-              "matches": [],
-              "homeWins": 0,
-              "draws": 0,
-              "awayWins": 0
-            }
-          }
-        },
-        {
-          "id": "westham-vs-middlesbrough",
-          "sport": "football",
-          "league": "Championship",
-          "home": "West Ham",
-          "away": "Middlesbrough",
-          "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Draw",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "1-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T20:00:00.000Z",
-          "resultSource": {
-            "provider": "football-data.org",
-            "competition": "Championship",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
-          },
-          "stats": {
-            "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
-            "competition": {
-              "code": "ELC",
-              "name": "Championship"
-            },
-            "home": {
-              "team": "West Ham United FC",
-              "table": {
-                "position": 9,
-                "played": 19,
-                "won": 7,
-                "drawn": 7,
-                "lost": 5,
-                "points": 28,
-                "goalsFor": 40,
-                "goalsAgainst": 26,
-                "goalDifference": 14,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-04",
-                    "venue": "A",
-                    "opponent": "Sheffield Utd",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "H",
-                    "opponent": "Stoke",
-                    "goalsFor": 1,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "A",
-                    "opponent": "Portsmouth",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "H",
-                    "opponent": "Preston NE",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "A",
-                    "opponent": "Blackburn",
-                    "goalsFor": 1,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  }
-                ],
-                "won": 1,
-                "drawn": 2,
-                "lost": 2,
-                "goalsFor": 4,
-                "goalsAgainst": 5
-              }
-            },
-            "away": {
-              "team": "Middlesbrough FC",
-              "table": {
-                "position": 4,
-                "played": 19,
-                "won": 10,
-                "drawn": 6,
-                "lost": 3,
-                "points": 36,
-                "goalsFor": 35,
-                "goalsAgainst": 23,
-                "goalDifference": 12,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-05",
-                    "venue": "H",
-                    "opponent": "Derby County",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-27",
-                    "venue": "A",
-                    "opponent": "Southampton",
-                    "goalsFor": 0,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "H",
-                    "opponent": "Swansea",
-                    "goalsFor": 2,
-                    "goalsAgainst": 1,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "H",
-                    "opponent": "Bristol City",
-                    "goalsFor": 2,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "A",
-                    "opponent": "Watford",
-                    "goalsFor": 0,
-                    "goalsAgainst": 0,
-                    "result": "D"
-                  }
-                ],
-                "won": 2,
-                "drawn": 2,
-                "lost": 1,
-                "goalsFor": 5,
-                "goalsAgainst": 4
-              }
-            },
-            "h2h": {
-              "matches": [],
-              "homeWins": 0,
-              "draws": 0,
-              "awayWins": 0
-            }
-          }
-        },
-        {
-          "id": "westbrom-vs-cardiff",
-          "sport": "football",
-          "league": "Championship",
-          "home": "West Brom",
-          "away": "Cardiff",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "West Brom to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sa",
-              "market": "Match Result",
-              "pick": "West Brom to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z",
-          "resultSource": {
-            "provider": "football-data.org",
-            "competition": "Championship",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
-          },
-          "stats": {
-            "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
-            "competition": {
-              "code": "ELC",
-              "name": "Championship"
-            },
-            "home": {
-              "team": "West Bromwich Albion FC",
-              "table": {
-                "position": 2,
-                "played": 19,
-                "won": 11,
-                "drawn": 5,
-                "lost": 3,
-                "points": 38,
-                "goalsFor": 31,
-                "goalsAgainst": 18,
-                "goalDifference": 13,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-05",
-                    "venue": "A",
-                    "opponent": "Portsmouth",
-                    "goalsFor": 2,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "H",
-                    "opponent": "Bristol City",
-                    "goalsFor": 1,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-25",
-                    "venue": "A",
-                    "opponent": "Bolton",
-                    "goalsFor": 3,
-                    "goalsAgainst": 1,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "A",
-                    "opponent": "Swansea",
-                    "goalsFor": 2,
-                    "goalsAgainst": 2,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "H",
-                    "opponent": "Millwall",
-                    "goalsFor": 3,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  }
-                ],
-                "won": 4,
-                "drawn": 1,
-                "lost": 0,
-                "goalsFor": 11,
-                "goalsAgainst": 3
-              }
-            },
-            "away": {
-              "team": "Cardiff City FC",
-              "table": {
-                "position": 18,
-                "played": 19,
-                "won": 5,
-                "drawn": 6,
-                "lost": 8,
-                "points": 21,
-                "goalsFor": 31,
-                "goalsAgainst": 38,
-                "goalDifference": -7,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-05",
-                    "venue": "H",
-                    "opponent": "Lincoln City",
-                    "goalsFor": 3,
-                    "goalsAgainst": 2,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-29",
-                    "venue": "A",
-                    "opponent": "Swansea",
-                    "goalsFor": 0,
-                    "goalsAgainst": 3,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "H",
-                    "opponent": "Preston NE",
-                    "goalsFor": 0,
-                    "goalsAgainst": 4,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "A",
-                    "opponent": "Norwich",
-                    "goalsFor": 1,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-07",
-                    "venue": "H",
-                    "opponent": "Burnley",
-                    "goalsFor": 5,
-                    "goalsAgainst": 4,
-                    "result": "W"
-                  }
-                ],
-                "won": 2,
-                "drawn": 0,
-                "lost": 3,
-                "goalsFor": 9,
-                "goalsAgainst": 15
-              }
-            },
-            "h2h": {
-              "matches": [],
-              "homeWins": 0,
-              "draws": 0,
-              "awayWins": 0
-            }
-          }
-        },
-        {
-          "id": "qpr-vs-wolves",
-          "sport": "football",
-          "league": "Championship",
-          "home": "Qpr",
-          "away": "Wolves",
-          "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Wolves to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "0-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
-              "firstSeenAt": "2026-12-07T22:00:36.170Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -1597,8 +948,19 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sa",
+              "market": "Match Result",
+              "pick": "Wrexham to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -1610,23 +972,23 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
             },
             "home": {
-              "team": "Queens Park Rangers FC",
+              "team": "Wrexham AFC",
               "table": {
-                "position": 8,
+                "position": 13,
                 "played": 19,
-                "won": 7,
+                "won": 6,
                 "drawn": 8,
-                "lost": 4,
-                "points": 29,
-                "goalsFor": 27,
-                "goalsAgainst": 21,
-                "goalDifference": 6,
+                "lost": 5,
+                "points": 26,
+                "goalsFor": 22,
+                "goalsAgainst": 22,
+                "goalDifference": 0,
                 "group": null,
                 "tableSize": 24
               },
@@ -1634,22 +996,6 @@
                 "games": [
                   {
                     "date": "2026-12-05",
-                    "venue": "A",
-                    "opponent": "Stoke",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "H",
-                    "opponent": "Sheffield Utd",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-24",
                     "venue": "A",
                     "opponent": "Norwich",
                     "goalsFor": 1,
@@ -1657,9 +1003,25 @@
                     "result": "D"
                   },
                   {
+                    "date": "2026-11-28",
+                    "venue": "H",
+                    "opponent": "Portsmouth",
+                    "goalsFor": 1,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "A",
+                    "opponent": "Bristol City",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
                     "date": "2026-11-21",
                     "venue": "A",
-                    "opponent": "Millwall",
+                    "opponent": "Lincoln City",
                     "goalsFor": 1,
                     "goalsAgainst": 0,
                     "result": "W"
@@ -1667,31 +1029,31 @@
                   {
                     "date": "2026-11-07",
                     "venue": "H",
-                    "opponent": "Lincoln City",
-                    "goalsFor": 2,
+                    "opponent": "Wolverhampton",
+                    "goalsFor": 1,
                     "goalsAgainst": 1,
-                    "result": "W"
+                    "result": "D"
                   }
                 ],
                 "won": 2,
-                "drawn": 2,
-                "lost": 1,
+                "drawn": 3,
+                "lost": 0,
                 "goalsFor": 5,
-                "goalsAgainst": 4
+                "goalsAgainst": 3
               }
             },
             "away": {
-              "team": "Wolverhampton Wanderers FC",
+              "team": "Charlton Athletic FC",
               "table": {
-                "position": 1,
+                "position": 16,
                 "played": 19,
-                "won": 11,
+                "won": 6,
                 "drawn": 5,
-                "lost": 3,
-                "points": 38,
-                "goalsFor": 35,
-                "goalsAgainst": 20,
-                "goalDifference": 15,
+                "lost": 8,
+                "points": 23,
+                "goalsFor": 20,
+                "goalsAgainst": 27,
+                "goalDifference": -7,
                 "group": null,
                 "tableSize": 24
               },
@@ -1700,49 +1062,49 @@
                   {
                     "date": "2026-12-05",
                     "venue": "H",
-                    "opponent": "Southampton",
-                    "goalsFor": 4,
+                    "opponent": "Birmingham",
+                    "goalsFor": 2,
                     "goalsAgainst": 1,
                     "result": "W"
                   },
                   {
                     "date": "2026-11-28",
                     "venue": "A",
-                    "opponent": "Lincoln City",
+                    "opponent": "Blackburn",
                     "goalsFor": 0,
-                    "goalsAgainst": 0,
-                    "result": "D"
+                    "goalsAgainst": 1,
+                    "result": "L"
                   },
                   {
                     "date": "2026-11-24",
                     "venue": "H",
-                    "opponent": "Derby County",
-                    "goalsFor": 3,
+                    "opponent": "Lincoln City",
+                    "goalsFor": 4,
                     "goalsAgainst": 0,
                     "result": "W"
                   },
                   {
                     "date": "2026-11-21",
-                    "venue": "H",
-                    "opponent": "Charlton",
-                    "goalsFor": 2,
-                    "goalsAgainst": 1,
-                    "result": "W"
+                    "venue": "A",
+                    "opponent": "Wolverhampton",
+                    "goalsFor": 1,
+                    "goalsAgainst": 2,
+                    "result": "L"
                   },
                   {
                     "date": "2026-11-07",
-                    "venue": "A",
-                    "opponent": "Wrexham",
-                    "goalsFor": 1,
+                    "venue": "H",
+                    "opponent": "Sheffield Utd",
+                    "goalsFor": 2,
                     "goalsAgainst": 1,
-                    "result": "D"
+                    "result": "W"
                   }
                 ],
                 "won": 3,
-                "drawn": 2,
-                "lost": 0,
-                "goalsFor": 10,
-                "goalsAgainst": 3
+                "drawn": 0,
+                "lost": 2,
+                "goalsFor": 9,
+                "goalsAgainst": 5
               }
             },
             "h2h": {
@@ -1774,7 +1136,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -1785,7 +1147,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -1796,7 +1158,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -1807,7 +1169,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -1818,7 +1180,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/birmingham-city/preview/birmingham-vs-watford-prediction-team-news-lineups_610668.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -1830,7 +1192,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
@@ -1994,7 +1356,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2005,7 +1367,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2016,7 +1378,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2027,7 +1389,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2038,7 +1400,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/swansea-city/preview/swansea-vs-bolton-prediction-team-news-lineups_610648.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -2050,7 +1412,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
@@ -2194,13 +1556,13 @@
           }
         },
         {
-          "id": "wrexham-vs-charlton",
+          "id": "westbrom-vs-cardiff",
           "sport": "football",
           "league": "Championship",
-          "home": "Wrexham",
-          "away": "Charlton",
+          "home": "West Brom",
+          "away": "Cardiff",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
+          "link": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -2209,56 +1571,56 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Wrexham to win",
+              "pick": "West Brom to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-0",
+              "pick": "2-1",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Under 2.5",
+              "pick": "Over 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Both Teams To Score",
-              "pick": "No",
+              "pick": "Yes",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sa",
               "market": "Match Result",
-              "pick": "Wrexham to win",
+              "pick": "West Brom to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/wrexham/preview/wrexham-vs-charlton-prediction-team-news-lineups_610664.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/cardiff-city/preview/west-brom-vs-cardiff-prediction-team-news-lineups_610655.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -2270,23 +1632,23 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
             },
             "home": {
-              "team": "Wrexham AFC",
+              "team": "West Bromwich Albion FC",
               "table": {
-                "position": 13,
+                "position": 2,
                 "played": 19,
-                "won": 6,
-                "drawn": 8,
-                "lost": 5,
-                "points": 26,
-                "goalsFor": 22,
-                "goalsAgainst": 22,
-                "goalDifference": 0,
+                "won": 11,
+                "drawn": 5,
+                "lost": 3,
+                "points": 38,
+                "goalsFor": 31,
+                "goalsAgainst": 18,
+                "goalDifference": 13,
                 "group": null,
                 "tableSize": 24
               },
@@ -2295,62 +1657,62 @@
                   {
                     "date": "2026-12-05",
                     "venue": "A",
-                    "opponent": "Norwich",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
+                    "opponent": "Portsmouth",
+                    "goalsFor": 2,
+                    "goalsAgainst": 0,
+                    "result": "W"
                   },
                   {
                     "date": "2026-11-28",
                     "venue": "H",
-                    "opponent": "Portsmouth",
+                    "opponent": "Bristol City",
                     "goalsFor": 1,
                     "goalsAgainst": 0,
                     "result": "W"
                   },
                   {
-                    "date": "2026-11-24",
+                    "date": "2026-11-25",
                     "venue": "A",
-                    "opponent": "Bristol City",
-                    "goalsFor": 1,
+                    "opponent": "Bolton",
+                    "goalsFor": 3,
                     "goalsAgainst": 1,
-                    "result": "D"
+                    "result": "W"
                   },
                   {
                     "date": "2026-11-21",
                     "venue": "A",
-                    "opponent": "Lincoln City",
-                    "goalsFor": 1,
-                    "goalsAgainst": 0,
-                    "result": "W"
+                    "opponent": "Swansea",
+                    "goalsFor": 2,
+                    "goalsAgainst": 2,
+                    "result": "D"
                   },
                   {
                     "date": "2026-11-07",
                     "venue": "H",
-                    "opponent": "Wolverhampton",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
+                    "opponent": "Millwall",
+                    "goalsFor": 3,
+                    "goalsAgainst": 0,
+                    "result": "W"
                   }
                 ],
-                "won": 2,
-                "drawn": 3,
+                "won": 4,
+                "drawn": 1,
                 "lost": 0,
-                "goalsFor": 5,
+                "goalsFor": 11,
                 "goalsAgainst": 3
               }
             },
             "away": {
-              "team": "Charlton Athletic FC",
+              "team": "Cardiff City FC",
               "table": {
-                "position": 16,
+                "position": 18,
                 "played": 19,
-                "won": 6,
-                "drawn": 5,
+                "won": 5,
+                "drawn": 6,
                 "lost": 8,
-                "points": 23,
-                "goalsFor": 20,
-                "goalsAgainst": 27,
+                "points": 21,
+                "goalsFor": 31,
+                "goalsAgainst": 38,
                 "goalDifference": -7,
                 "group": null,
                 "tableSize": 24
@@ -2360,31 +1722,31 @@
                   {
                     "date": "2026-12-05",
                     "venue": "H",
-                    "opponent": "Birmingham",
-                    "goalsFor": 2,
-                    "goalsAgainst": 1,
+                    "opponent": "Lincoln City",
+                    "goalsFor": 3,
+                    "goalsAgainst": 2,
                     "result": "W"
                   },
                   {
-                    "date": "2026-11-28",
+                    "date": "2026-11-29",
                     "venue": "A",
-                    "opponent": "Blackburn",
+                    "opponent": "Swansea",
                     "goalsFor": 0,
-                    "goalsAgainst": 1,
+                    "goalsAgainst": 3,
                     "result": "L"
                   },
                   {
                     "date": "2026-11-24",
                     "venue": "H",
-                    "opponent": "Lincoln City",
-                    "goalsFor": 4,
-                    "goalsAgainst": 0,
-                    "result": "W"
+                    "opponent": "Preston NE",
+                    "goalsFor": 0,
+                    "goalsAgainst": 4,
+                    "result": "L"
                   },
                   {
                     "date": "2026-11-21",
                     "venue": "A",
-                    "opponent": "Wolverhampton",
+                    "opponent": "Norwich",
                     "goalsFor": 1,
                     "goalsAgainst": 2,
                     "result": "L"
@@ -2392,17 +1754,17 @@
                   {
                     "date": "2026-11-07",
                     "venue": "H",
-                    "opponent": "Sheffield Utd",
-                    "goalsFor": 2,
-                    "goalsAgainst": 1,
+                    "opponent": "Burnley",
+                    "goalsFor": 5,
+                    "goalsAgainst": 4,
                     "result": "W"
                   }
                 ],
-                "won": 3,
+                "won": 2,
                 "drawn": 0,
-                "lost": 2,
+                "lost": 3,
                 "goalsFor": 9,
-                "goalsAgainst": 5
+                "goalsAgainst": 15
               }
             },
             "h2h": {
@@ -2434,7 +1796,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2445,7 +1807,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2456,7 +1818,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2467,7 +1829,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2478,7 +1840,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/norwich-city/preview/blackburn-vs-norwich-prediction-team-news-lineups_610640.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -2490,7 +1852,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
@@ -2634,13 +1996,222 @@
           }
         },
         {
-          "id": "preston-vs-portsmouth",
+          "id": "qpr-vs-wolves",
           "sport": "football",
           "league": "Championship",
-          "home": "Preston",
-          "away": "Portsmouth",
+          "home": "Qpr",
+          "away": "Wolves",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
+          "link": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Wolves to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "0-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "No",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/wolves/preview/qpr-vs-wolves-prediction-team-news-lineups_610644.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T22:01:02.536Z"
+          },
+          "stats": {
+            "provider": "football-data.org",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
+            "competition": {
+              "code": "ELC",
+              "name": "Championship"
+            },
+            "home": {
+              "team": "Queens Park Rangers FC",
+              "table": {
+                "position": 8,
+                "played": 19,
+                "won": 7,
+                "drawn": 8,
+                "lost": 4,
+                "points": 29,
+                "goalsFor": 27,
+                "goalsAgainst": 21,
+                "goalDifference": 6,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-12-05",
+                    "venue": "A",
+                    "opponent": "Stoke",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "H",
+                    "opponent": "Sheffield Utd",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "A",
+                    "opponent": "Norwich",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "A",
+                    "opponent": "Millwall",
+                    "goalsFor": 1,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "H",
+                    "opponent": "Lincoln City",
+                    "goalsFor": 2,
+                    "goalsAgainst": 1,
+                    "result": "W"
+                  }
+                ],
+                "won": 2,
+                "drawn": 2,
+                "lost": 1,
+                "goalsFor": 5,
+                "goalsAgainst": 4
+              }
+            },
+            "away": {
+              "team": "Wolverhampton Wanderers FC",
+              "table": {
+                "position": 1,
+                "played": 19,
+                "won": 11,
+                "drawn": 5,
+                "lost": 3,
+                "points": 38,
+                "goalsFor": 35,
+                "goalsAgainst": 20,
+                "goalDifference": 15,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-12-05",
+                    "venue": "H",
+                    "opponent": "Southampton",
+                    "goalsFor": 4,
+                    "goalsAgainst": 1,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "A",
+                    "opponent": "Lincoln City",
+                    "goalsFor": 0,
+                    "goalsAgainst": 0,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "H",
+                    "opponent": "Derby County",
+                    "goalsFor": 3,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "H",
+                    "opponent": "Charlton",
+                    "goalsFor": 2,
+                    "goalsAgainst": 1,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "A",
+                    "opponent": "Wrexham",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  }
+                ],
+                "won": 3,
+                "drawn": 2,
+                "lost": 0,
+                "goalsFor": 10,
+                "goalsAgainst": 3
+              }
+            },
+            "h2h": {
+              "matches": [],
+              "homeWins": 0,
+              "draws": 0,
+              "awayWins": 0
+            }
+          }
+        },
+        {
+          "id": "millwall-vs-sheffutd",
+          "sport": "football",
+          "league": "Championship",
+          "home": "Millwall",
+          "away": "Sheff Utd",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -2653,8 +2224,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2664,8 +2235,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2675,8 +2246,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2686,12 +2257,23 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/millwall/preview/millwall-vs-sheff-utd-prediction-team-news-lineups_610662.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sa",
+              "market": "Match Result",
+              "pick": "Sheffield Utd to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-08T00:01:38.232Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T19:45:00.000Z",
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
             "provider": "football-data.org",
             "competition": "Championship",
@@ -2699,32 +2281,241 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
             },
             "home": {
-              "team": "Preston North End FC",
+              "team": "Millwall FC",
               "table": {
-                "position": 23,
+                "position": 17,
                 "played": 19,
-                "won": 3,
-                "drawn": 5,
-                "lost": 11,
-                "points": 14,
-                "goalsFor": 20,
-                "goalsAgainst": 33,
-                "goalDifference": -13,
+                "won": 6,
+                "drawn": 3,
+                "lost": 10,
+                "points": 21,
+                "goalsFor": 26,
+                "goalsAgainst": 32,
+                "goalDifference": -6,
                 "group": null,
                 "tableSize": 24
               },
               "form": {
                 "games": [
                   {
-                    "date": "2026-12-06",
+                    "date": "2026-12-05",
                     "venue": "A",
+                    "opponent": "Watford",
+                    "goalsFor": 2,
+                    "goalsAgainst": 1,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "H",
                     "opponent": "Burnley",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-25",
+                    "venue": "A",
+                    "opponent": "Stoke",
+                    "goalsFor": 1,
+                    "goalsAgainst": 2,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "H",
+                    "opponent": "QPR",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "A",
+                    "opponent": "West Brom",
+                    "goalsFor": 0,
+                    "goalsAgainst": 3,
+                    "result": "L"
+                  }
+                ],
+                "won": 1,
+                "drawn": 0,
+                "lost": 4,
+                "goalsFor": 3,
+                "goalsAgainst": 8
+              }
+            },
+            "away": {
+              "team": "Sheffield United FC",
+              "table": {
+                "position": 10,
+                "played": 19,
+                "won": 7,
+                "drawn": 7,
+                "lost": 5,
+                "points": 28,
+                "goalsFor": 28,
+                "goalsAgainst": 22,
+                "goalDifference": 6,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-12-04",
+                    "venue": "H",
+                    "opponent": "West Ham",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "A",
+                    "opponent": "QPR",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "H",
+                    "opponent": "Southampton",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "H",
+                    "opponent": "Watford",
+                    "goalsFor": 4,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "A",
+                    "opponent": "Charlton",
+                    "goalsFor": 1,
+                    "goalsAgainst": 2,
+                    "result": "L"
+                  }
+                ],
+                "won": 1,
+                "drawn": 3,
+                "lost": 1,
+                "goalsFor": 8,
+                "goalsAgainst": 5
+              }
+            },
+            "h2h": {
+              "matches": [],
+              "homeWins": 0,
+              "draws": 0,
+              "awayWins": 0
+            }
+          }
+        },
+        {
+          "id": "westham-vs-middlesbrough",
+          "sport": "football",
+          "league": "Championship",
+          "home": "West Ham",
+          "away": "Middlesbrough",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Draw",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/west-ham-united/preview/west-ham-vs-middlesbrough-prediction-team-news-lineups_610663.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-08T20:00:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T22:01:02.536Z"
+          },
+          "stats": {
+            "provider": "football-data.org",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
+            "competition": {
+              "code": "ELC",
+              "name": "Championship"
+            },
+            "home": {
+              "team": "West Ham United FC",
+              "table": {
+                "position": 9,
+                "played": 19,
+                "won": 7,
+                "drawn": 7,
+                "lost": 5,
+                "points": 28,
+                "goalsFor": 40,
+                "goalsAgainst": 26,
+                "goalDifference": 14,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-12-04",
+                    "venue": "A",
+                    "opponent": "Sheffield Utd",
                     "goalsFor": 1,
                     "goalsAgainst": 1,
                     "result": "D"
@@ -2732,55 +2523,55 @@
                   {
                     "date": "2026-11-28",
                     "venue": "H",
-                    "opponent": "Norwich",
+                    "opponent": "Stoke",
                     "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "A",
-                    "opponent": "Cardiff",
-                    "goalsFor": 4,
                     "goalsAgainst": 0,
                     "result": "W"
                   },
                   {
-                    "date": "2026-11-21",
+                    "date": "2026-11-24",
                     "venue": "A",
-                    "opponent": "West Ham",
+                    "opponent": "Portsmouth",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "H",
+                    "opponent": "Preston NE",
                     "goalsFor": 1,
                     "goalsAgainst": 1,
                     "result": "D"
                   },
                   {
                     "date": "2026-11-07",
-                    "venue": "H",
-                    "opponent": "Southampton",
+                    "venue": "A",
+                    "opponent": "Blackburn",
                     "goalsFor": 1,
-                    "goalsAgainst": 0,
-                    "result": "W"
+                    "goalsAgainst": 2,
+                    "result": "L"
                   }
                 ],
-                "won": 2,
-                "drawn": 3,
-                "lost": 0,
-                "goalsFor": 8,
-                "goalsAgainst": 3
+                "won": 1,
+                "drawn": 2,
+                "lost": 2,
+                "goalsFor": 4,
+                "goalsAgainst": 5
               }
             },
             "away": {
-              "team": "Portsmouth FC",
+              "team": "Middlesbrough FC",
               "table": {
-                "position": 14,
+                "position": 4,
                 "played": 19,
-                "won": 7,
-                "drawn": 5,
-                "lost": 7,
-                "points": 26,
-                "goalsFor": 22,
-                "goalsAgainst": 22,
-                "goalDifference": 0,
+                "won": 10,
+                "drawn": 6,
+                "lost": 3,
+                "points": 36,
+                "goalsFor": 35,
+                "goalsAgainst": 23,
+                "goalDifference": 12,
                 "group": null,
                 "tableSize": 24
               },
@@ -2789,49 +2580,49 @@
                   {
                     "date": "2026-12-05",
                     "venue": "H",
-                    "opponent": "West Brom",
-                    "goalsFor": 0,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "A",
-                    "opponent": "Wrexham",
-                    "goalsFor": 0,
-                    "goalsAgainst": 1,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "H",
-                    "opponent": "West Ham",
-                    "goalsFor": 1,
-                    "goalsAgainst": 0,
-                    "result": "W"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "A",
-                    "opponent": "Bolton",
+                    "opponent": "Derby County",
                     "goalsFor": 1,
                     "goalsAgainst": 1,
                     "result": "D"
                   },
                   {
-                    "date": "2026-11-07",
-                    "venue": "H",
-                    "opponent": "Stoke",
-                    "goalsFor": 1,
+                    "date": "2026-11-27",
+                    "venue": "A",
+                    "opponent": "Southampton",
+                    "goalsFor": 0,
                     "goalsAgainst": 2,
                     "result": "L"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "H",
+                    "opponent": "Swansea",
+                    "goalsFor": 2,
+                    "goalsAgainst": 1,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "H",
+                    "opponent": "Bristol City",
+                    "goalsFor": 2,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "A",
+                    "opponent": "Watford",
+                    "goalsFor": 0,
+                    "goalsAgainst": 0,
+                    "result": "D"
                   }
                 ],
-                "won": 1,
-                "drawn": 1,
-                "lost": 3,
-                "goalsFor": 3,
-                "goalsAgainst": 6
+                "won": 2,
+                "drawn": 2,
+                "lost": 1,
+                "goalsFor": 5,
+                "goalsAgainst": 4
               }
             },
             "h2h": {
@@ -2863,7 +2654,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2874,7 +2665,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2885,7 +2676,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -2896,7 +2687,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/stoke-city/preview/lincoln-vs-stoke-prediction-team-news-lineups_610685.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -2908,7 +2699,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
@@ -3052,13 +2843,13 @@
           }
         },
         {
-          "id": "derby-vs-bristolcity",
+          "id": "preston-vs-portsmouth",
           "sport": "football",
           "league": "Championship",
-          "home": "Derby",
-          "away": "Bristol City",
+          "home": "Preston",
+          "away": "Portsmouth",
           "kickoff": "19:45",
-          "link": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+          "link": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -3071,8 +2862,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3082,8 +2873,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3093,8 +2884,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3104,8 +2895,8 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/preston-north-end/preview/preston-vs-portsmouth-prediction-team-news-lineups_610686.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -3117,87 +2908,22 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
             },
             "home": {
-              "team": "Derby County FC",
+              "team": "Preston North End FC",
               "table": {
-                "position": 24,
+                "position": 23,
                 "played": 19,
-                "won": 2,
-                "drawn": 6,
+                "won": 3,
+                "drawn": 5,
                 "lost": 11,
-                "points": 12,
-                "goalsFor": 15,
-                "goalsAgainst": 36,
-                "goalDifference": -21,
-                "group": null,
-                "tableSize": 24
-              },
-              "form": {
-                "games": [
-                  {
-                    "date": "2026-12-05",
-                    "venue": "A",
-                    "opponent": "Middlesbrough",
-                    "goalsFor": 1,
-                    "goalsAgainst": 1,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-28",
-                    "venue": "H",
-                    "opponent": "Watford",
-                    "goalsFor": 0,
-                    "goalsAgainst": 0,
-                    "result": "D"
-                  },
-                  {
-                    "date": "2026-11-24",
-                    "venue": "A",
-                    "opponent": "Wolverhampton",
-                    "goalsFor": 0,
-                    "goalsAgainst": 3,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-21",
-                    "venue": "A",
-                    "opponent": "Southampton",
-                    "goalsFor": 0,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
-                    "date": "2026-11-06",
-                    "venue": "H",
-                    "opponent": "Bolton",
-                    "goalsFor": 3,
-                    "goalsAgainst": 1,
-                    "result": "W"
-                  }
-                ],
-                "won": 1,
-                "drawn": 2,
-                "lost": 2,
-                "goalsFor": 4,
-                "goalsAgainst": 7
-              }
-            },
-            "away": {
-              "team": "Bristol City FC",
-              "table": {
-                "position": 19,
-                "played": 19,
-                "won": 5,
-                "drawn": 4,
-                "lost": 10,
-                "points": 19,
-                "goalsFor": 19,
-                "goalsAgainst": 32,
+                "points": 14,
+                "goalsFor": 20,
+                "goalsAgainst": 33,
                 "goalDifference": -13,
                 "group": null,
                 "tableSize": 24
@@ -3205,17 +2931,82 @@
               "form": {
                 "games": [
                   {
+                    "date": "2026-12-06",
+                    "venue": "A",
+                    "opponent": "Burnley",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "H",
+                    "opponent": "Norwich",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "A",
+                    "opponent": "Cardiff",
+                    "goalsFor": 4,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "A",
+                    "opponent": "West Ham",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "H",
+                    "opponent": "Southampton",
+                    "goalsFor": 1,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  }
+                ],
+                "won": 2,
+                "drawn": 3,
+                "lost": 0,
+                "goalsFor": 8,
+                "goalsAgainst": 3
+              }
+            },
+            "away": {
+              "team": "Portsmouth FC",
+              "table": {
+                "position": 14,
+                "played": 19,
+                "won": 7,
+                "drawn": 5,
+                "lost": 7,
+                "points": 26,
+                "goalsFor": 22,
+                "goalsAgainst": 22,
+                "goalDifference": 0,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
                     "date": "2026-12-05",
                     "venue": "H",
-                    "opponent": "Swansea",
-                    "goalsFor": 2,
-                    "goalsAgainst": 4,
+                    "opponent": "West Brom",
+                    "goalsFor": 0,
+                    "goalsAgainst": 2,
                     "result": "L"
                   },
                   {
                     "date": "2026-11-28",
                     "venue": "A",
-                    "opponent": "West Brom",
+                    "opponent": "Wrexham",
                     "goalsFor": 0,
                     "goalsAgainst": 1,
                     "result": "L"
@@ -3223,33 +3014,33 @@
                   {
                     "date": "2026-11-24",
                     "venue": "H",
-                    "opponent": "Wrexham",
+                    "opponent": "West Ham",
+                    "goalsFor": 1,
+                    "goalsAgainst": 0,
+                    "result": "W"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "A",
+                    "opponent": "Bolton",
                     "goalsFor": 1,
                     "goalsAgainst": 1,
                     "result": "D"
                   },
                   {
-                    "date": "2026-11-21",
-                    "venue": "A",
-                    "opponent": "Middlesbrough",
-                    "goalsFor": 0,
-                    "goalsAgainst": 2,
-                    "result": "L"
-                  },
-                  {
                     "date": "2026-11-07",
                     "venue": "H",
-                    "opponent": "Norwich",
-                    "goalsFor": 0,
-                    "goalsAgainst": 5,
+                    "opponent": "Stoke",
+                    "goalsFor": 1,
+                    "goalsAgainst": 2,
                     "result": "L"
                   }
                 ],
-                "won": 0,
+                "won": 1,
                 "drawn": 1,
-                "lost": 4,
+                "lost": 3,
                 "goalsFor": 3,
-                "goalsAgainst": 13
+                "goalsAgainst": 6
               }
             },
             "h2h": {
@@ -3261,13 +3052,13 @@
           }
         },
         {
-          "id": "alnassr-vs-alwasl",
+          "id": "palmeiras-vs-toluca",
           "sport": "football",
-          "league": "AFC Champions League",
-          "home": "Al Nassr",
-          "away": "Al Wasl",
-          "kickoff": "16:00",
-          "link": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+          "league": "Club World Cup",
+          "home": "Palmeiras",
+          "away": "Toluca",
+          "kickoff": "17:00",
+          "link": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -3276,49 +3067,54 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Al Nassr to win",
+              "pick": "Palmeiras to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "2-1",
+              "pick": "2-0",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Over 2.5",
+              "pick": "Under 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Both Teams To Score",
-              "pick": "Yes",
+              "pick": "No",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
-          "kickoffUtc": "2026-12-27T16:00:00.000Z"
+          "kickoffUtc": "2026-12-09T17:00:00.000Z",
+          "resultSource": {
+            "provider": null,
+            "competition": "Club World Cup",
+            "checkedAt": "2026-12-07T22:01:02.536Z"
+          }
         },
         {
           "id": "southampton-vs-burnley",
@@ -3341,7 +3137,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3352,7 +3148,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3363,7 +3159,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3374,7 +3170,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/southampton/preview/southampton-vs-burnley-prediction-team-news-lineups_610687.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -3386,7 +3182,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "ELC",
               "name": "Championship"
@@ -3530,13 +3326,13 @@
           }
         },
         {
-          "id": "estoril-vs-maritimo",
+          "id": "derby-vs-bristolcity",
           "sport": "football",
-          "league": "Primeira Liga",
-          "home": "Estoril",
-          "away": "Maritimo",
-          "kickoff": "20:15",
-          "link": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+          "league": "Championship",
+          "home": "Derby",
+          "away": "Bristol City",
+          "kickoff": "19:45",
+          "link": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -3545,34 +3341,34 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Maritimo to win",
+              "pick": "Draw",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-2",
+              "pick": "1-1",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Over 2.5",
+              "pick": "Under 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3582,12 +3378,161 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bristol-city/preview/derby-vs-bristol-city-prediction-team-news-lineups_610657.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
-          "kickoffUtc": "2027-01-04T20:15:00.000Z"
+          "kickoffUtc": "2026-12-09T19:45:00.000Z",
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "Championship",
+            "checkedAt": "2026-12-07T22:01:02.536Z"
+          },
+          "stats": {
+            "provider": "football-data.org",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
+            "competition": {
+              "code": "ELC",
+              "name": "Championship"
+            },
+            "home": {
+              "team": "Derby County FC",
+              "table": {
+                "position": 24,
+                "played": 19,
+                "won": 2,
+                "drawn": 6,
+                "lost": 11,
+                "points": 12,
+                "goalsFor": 15,
+                "goalsAgainst": 36,
+                "goalDifference": -21,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-12-05",
+                    "venue": "A",
+                    "opponent": "Middlesbrough",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "H",
+                    "opponent": "Watford",
+                    "goalsFor": 0,
+                    "goalsAgainst": 0,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "A",
+                    "opponent": "Wolverhampton",
+                    "goalsFor": 0,
+                    "goalsAgainst": 3,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "A",
+                    "opponent": "Southampton",
+                    "goalsFor": 0,
+                    "goalsAgainst": 2,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-06",
+                    "venue": "H",
+                    "opponent": "Bolton",
+                    "goalsFor": 3,
+                    "goalsAgainst": 1,
+                    "result": "W"
+                  }
+                ],
+                "won": 1,
+                "drawn": 2,
+                "lost": 2,
+                "goalsFor": 4,
+                "goalsAgainst": 7
+              }
+            },
+            "away": {
+              "team": "Bristol City FC",
+              "table": {
+                "position": 19,
+                "played": 19,
+                "won": 5,
+                "drawn": 4,
+                "lost": 10,
+                "points": 19,
+                "goalsFor": 19,
+                "goalsAgainst": 32,
+                "goalDifference": -13,
+                "group": null,
+                "tableSize": 24
+              },
+              "form": {
+                "games": [
+                  {
+                    "date": "2026-12-05",
+                    "venue": "H",
+                    "opponent": "Swansea",
+                    "goalsFor": 2,
+                    "goalsAgainst": 4,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-28",
+                    "venue": "A",
+                    "opponent": "West Brom",
+                    "goalsFor": 0,
+                    "goalsAgainst": 1,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-24",
+                    "venue": "H",
+                    "opponent": "Wrexham",
+                    "goalsFor": 1,
+                    "goalsAgainst": 1,
+                    "result": "D"
+                  },
+                  {
+                    "date": "2026-11-21",
+                    "venue": "A",
+                    "opponent": "Middlesbrough",
+                    "goalsFor": 0,
+                    "goalsAgainst": 2,
+                    "result": "L"
+                  },
+                  {
+                    "date": "2026-11-07",
+                    "venue": "H",
+                    "opponent": "Norwich",
+                    "goalsFor": 0,
+                    "goalsAgainst": 5,
+                    "result": "L"
+                  }
+                ],
+                "won": 0,
+                "drawn": 1,
+                "lost": 4,
+                "goalsFor": 3,
+                "goalsAgainst": 13
+              }
+            },
+            "h2h": {
+              "matches": [],
+              "homeWins": 0,
+              "draws": 0,
+              "awayWins": 0
+            }
+          }
         },
         {
           "id": "rayovallecano-vs-athleticbilbao",
@@ -3610,7 +3555,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3621,7 +3566,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3632,7 +3577,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
@@ -3643,7 +3588,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/athletic-bilbao/preview/rayo-vallecano-vs-athletic-bilbao-prediction-team-news-lineups_606481.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -3655,7 +3600,7 @@
           },
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "PD",
               "name": "Primera Division"
@@ -3799,13 +3744,13 @@
           }
         },
         {
-          "id": "palmeiras-vs-toluca",
+          "id": "estoril-vs-maritimo",
           "sport": "football",
-          "league": "Club World Cup",
-          "home": "Palmeiras",
-          "away": "Toluca",
-          "kickoff": "17:00",
-          "link": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
+          "league": "Primeira Liga",
+          "home": "Estoril",
+          "away": "Maritimo",
+          "kickoff": "20:15",
+          "link": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -3814,54 +3759,109 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Palmeiras to win",
+              "pick": "Maritimo to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "2-0",
+              "pick": "1-2",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Under 2.5",
+              "pick": "Over 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             },
             {
               "source": "sm",
               "market": "Both Teams To Score",
-              "pick": "No",
+              "pick": "Yes",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/palmeiras/preview/palmeiras-vs-toluca-prediction-team-news-lineups_610667.html",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/estoril-praia/preview/estoril-vs-maritimo-prediction-team-news-lineups_608570.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
-          "kickoffUtc": "2026-12-09T17:00:00.000Z",
-          "resultSource": {
-            "provider": null,
-            "competition": "Club World Cup",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
-          }
+          "kickoffUtc": "2027-01-04T20:15:00.000Z"
+        },
+        {
+          "id": "alnassr-vs-alwasl",
+          "sport": "football",
+          "league": "AFC Champions League",
+          "home": "Al Nassr",
+          "away": "Al Wasl",
+          "kickoff": "16:00",
+          "link": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Al Nassr to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/al-nassr/preview/al-nassr-vs-al-wasl-prediction-team-news-lineups_607643.html",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
+              "firstSeenAt": "2026-12-07T22:00:36.170Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-27T16:00:00.000Z"
         },
         {
           "id": "barcelona-vs-manchestercity",
@@ -3884,7 +3884,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -3896,7 +3896,7 @@
           "kickoffUtc": "2026-12-08T20:00:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "CL",
               "name": "UEFA Champions League"
@@ -4060,7 +4060,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4072,7 +4072,7 @@
           "kickoffUtc": "2026-12-08T20:00:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "CL",
               "name": "UEFA Champions League"
@@ -4236,7 +4236,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4248,7 +4248,7 @@
           "kickoffUtc": "2026-12-08T20:00:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "CL",
               "name": "UEFA Champions League"
@@ -4412,7 +4412,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4424,7 +4424,7 @@
           "kickoffUtc": "2026-12-08T20:00:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "CL",
               "name": "UEFA Champions League"
@@ -4588,7 +4588,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4600,7 +4600,7 @@
           "kickoffUtc": "2026-12-08T20:00:00.000Z",
           "stats": {
             "provider": "football-data.org",
-            "retrievedAt": "2026-12-08T05:05:08.107Z",
+            "retrievedAt": "2026-12-08T05:55:44.471Z",
             "competition": {
               "code": "CL",
               "name": "UEFA Champions League"
@@ -4764,7 +4764,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4795,7 +4795,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4826,7 +4826,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4857,7 +4857,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4888,7 +4888,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4919,7 +4919,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4950,7 +4950,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -4981,7 +4981,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5012,7 +5012,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5043,7 +5043,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5074,7 +5074,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T02:02:42.996Z"
             }
           ],
@@ -5105,7 +5105,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T02:02:42.996Z"
             }
           ],
@@ -5136,7 +5136,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T03:03:22.293Z"
             }
           ],
@@ -5167,7 +5167,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5198,7 +5198,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5229,7 +5229,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5260,7 +5260,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5291,7 +5291,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5322,7 +5322,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5353,7 +5353,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5384,7 +5384,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5415,7 +5415,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5446,7 +5446,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5477,7 +5477,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5508,7 +5508,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T02:02:42.996Z"
             }
           ],
@@ -5539,7 +5539,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5570,7 +5570,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5601,7 +5601,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5632,7 +5632,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5663,7 +5663,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5694,7 +5694,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5725,7 +5725,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T02:02:42.996Z"
             }
           ],
@@ -5756,7 +5756,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5787,7 +5787,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -5818,7 +5818,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.statarea.com/predictions/date/2026-12-08",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-08T02:02:42.996Z"
             }
           ],
@@ -5904,17 +5904,17 @@
       "key": "basketball",
       "name": "Basketball",
       "icon": "🏀",
-      "count": 56,
+      "count": 57,
       "matches": [
         {
-          "id": "mega-mozzart-vs-partizan",
+          "id": "caja-laboral-baskonia-vs-obradoiro-cab",
           "sport": "basketball",
-          "league": "ABA League Grp. B",
-          "home": "Mega Mozzart",
-          "away": "Partizan",
-          "kickoff": "18:00",
-          "kickoffUtc": "2026-12-20T18:00:00.000Z",
-          "link": "https://www.bettingexpert.com/basketball/mega-mozzart-vs-partizan",
+          "league": "Liga Endesa",
+          "home": "Kosner Baskonia",
+          "away": "Obradoiro CAB",
+          "kickoff": "12:00",
+          "kickoffUtc": "2026-12-08T12:00:00.000Z",
+          "link": "https://www.bettingexpert.com/basketball/caja-laboral-baskonia-vs-obradoiro-cab",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -5980,10 +5980,11 @@
         {
           "id": "bc-balkan-vs-bahcesehir-koleji",
           "sport": "basketball",
-          "league": null,
+          "league": "EuroCup Grp. D",
           "home": "Bahcesehir Koleji",
           "away": "BC Balkan",
           "kickoff": "17:00",
+          "kickoffUtc": "2026-12-08T17:00:00.000Z",
           "link": "https://www.bettingexpert.com/basketball/bc-balkan-vs-bahcesehir-koleji",
           "probs": null,
           "probsSource": "unavailable",
@@ -6120,10 +6121,11 @@
         {
           "id": "bilbao-basket-vs-sk-slavia-prague",
           "sport": "basketball",
-          "league": null,
+          "league": "CL Grp. G",
           "home": "SK Slavia Prague",
           "away": "Bilbao Basket",
           "kickoff": "18:00",
+          "kickoffUtc": "2026-12-08T18:00:00.000Z",
           "link": "https://www.bettingexpert.com/basketball/bilbao-basket-vs-sk-slavia-prague",
           "probs": null,
           "probsSource": "unavailable",
@@ -6360,7 +6362,7 @@
               "oddsKind": "quoted",
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/basketball/okc-thunder-vs-brooklyn-nets-preview-starting-lineups-tonight-betting-tips-game-prediction-mar-18-2025-26-nba-season",
-              "retrievedAt": "2026-12-08T05:04:31.183Z",
+              "retrievedAt": "2026-12-08T05:55:19.168Z",
               "firstSeenAt": "2026-12-07T22:00:36.170Z"
             }
           ],
@@ -6369,6 +6371,21 @@
             "competition": null,
             "checkedAt": "2026-12-07T22:01:02.536Z"
           }
+        },
+        {
+          "id": "mega-mozzart-vs-partizan",
+          "sport": "basketball",
+          "league": "ABA League Grp. B",
+          "home": "Mega Mozzart",
+          "away": "Partizan",
+          "kickoff": "18:00",
+          "kickoffUtc": "2026-12-20T18:00:00.000Z",
+          "link": "https://www.bettingexpert.com/basketball/mega-mozzart-vs-partizan",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": false,
+          "tips": []
         },
         {
           "id": "indiana-pacers-vs-miami-heat",
@@ -6984,10 +7001,11 @@
         {
           "id": "carolina-hurricanes-vs-new-york-rangers",
           "sport": "ice-hockey",
-          "league": null,
+          "league": "NHL",
           "home": "Carolina Hurricanes",
           "away": "New York Rangers",
           "kickoff": "01:00",
+          "kickoffUtc": "2026-12-09T01:00:00.000Z",
           "link": "https://www.bettingexpert.com/ice-hockey/carolina-hurricanes-vs-new-york-rangers",
           "probs": null,
           "probsSource": "unavailable",
@@ -9217,7 +9235,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 2,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This 2-selection football accumulator mixes Match Result and Total Goals markets. None of the legs are backed by both an expert source and the BetPredict Model. Both West Brom to win and Qpr v Wolves Under 2.5 have no probability estimate, and the estimated chance that every leg wins is not available (some legs have no estimate).",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-2-2",
@@ -9279,7 +9300,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 2,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This 2-selection accumulator covers football Match Result and Total Goals markets, with zero legs backed by both an expert source and the BetPredict Model. The estimated chance that every leg wins is not available (some legs have no estimate), and since neither leg has a published probability, the weakest legs cannot be identified.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-2-3",
@@ -9626,7 +9650,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 4,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This four-leg accumulator has zero selections backed by both an expert source and the BetPredict Model, and its estimated chance of every leg winning is not available (some legs have no estimate). The market mix spans Match Result and Total Goals. Because no probability estimates are provided for any leg, the weakest selections cannot be identified.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-4-2",
@@ -10225,7 +10252,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 5,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This five-leg football accumulator mixes Match Result and Total Goals markets, and its estimated chance of every leg winning is not available (some legs have no estimate). Zero legs are backed by both an expert source and the BetPredict Model, and because no probability estimates exist for any selection, the weakest legs by estimated probability cannot be identified.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-5-2",
@@ -10927,7 +10957,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 6,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This 6-selection football accumulator mixes Match Result, Both Teams To Score, and Total Goals markets, and its estimated chance of every leg winning is not available (some legs have no estimate). No legs are backed by both an expert source and the BetPredict Model, and with no probability estimates provided for any selection, the weakest legs cannot be identified. Nothing is certain and all bets carry risk.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-6-2",
@@ -11750,7 +11783,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 8,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This 8-leg accumulator combines Match Result, Total Goals, and Both Teams To Score markets. No leg carries a BetPredict Model estimate, so zero selections are backed by both an expert source and the model, and the estimated chance that every leg wins is not available (some legs have no estimate). Since all eight legs lack probability estimates, the weakest selections cannot be named.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-8-2",
@@ -12777,7 +12813,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 10,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This 10-leg football accumulator combines Match Result, Total Goals Over/Under 2.5, and Both Teams To Score markets, with the estimated chance that every leg wins stated as not available (some legs have no estimate). No legs are backed by both an expert source and the BetPredict Model, and since no probability estimates are provided for any selection, the weakest legs cannot be identified by estimated probability.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-10-2",
@@ -14025,7 +14064,10 @@
       "agreeLegs": 0,
       "unestimatedLegs": 13,
       "ticketsBuilt": 6,
-      "ai": null
+      "ai": {
+        "summary": "This 13-selection football accumulator has zero legs backed by both an expert source and the BetPredict Model, and the estimated chance that every leg wins is not available because some legs have no probability estimate. The market mix covers Match Result, Total Goals, and Both Teams To Score. With no individual probability estimates provided, the weakest legs cannot be identified.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-13-2",
@@ -15580,7 +15622,10 @@
       "unestimatedLegs": 16,
       "ticketsBuilt": 5,
       "reason": "only 54 qualifying matches",
-      "ai": null
+      "ai": {
+        "summary": "This 16-leg football accumulator mixes Match Result, Total Goals, and Both Teams To Score markets. None of the legs are backed by both an expert source and the BetPredict Model, and no probability estimates are listed for any selection, so the weakest legs cannot be determined from estimated probability. The estimated chance that every leg wins is not available (some legs have no estimate), and nothing about this ticket is certain or risk-free.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-16-2",
@@ -17161,7 +17206,10 @@
       "unestimatedLegs": 20,
       "ticketsBuilt": 4,
       "reason": "only 54 qualifying matches",
-      "ai": null
+      "ai": {
+        "summary": "This 20-leg football accumulator has an estimated chance of every leg winning listed as not available because some legs have no estimate. None of the legs are backed by both an expert source and the BetPredict Model, and the market mix spans Match Result, Total Goals, and Both Teams To Score. Since no probability estimates are provided for any selection, the weakest legs by estimated probability cannot be identified.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-20-2",
@@ -18729,7 +18777,10 @@
       "unestimatedLegs": 25,
       "ticketsBuilt": 3,
       "reason": "only 54 qualifying matches",
-      "ai": null
+      "ai": {
+        "summary": "This 25-selection football accumulator uses a mix of Match Result, Both Teams To Score, and Total Goals markets. No legs are backed by both an expert source and the BetPredict Model, and because no probability estimates are provided for any selection, the weakest legs cannot be named. The estimated chance that every leg wins is not available (some legs have no estimate), and nothing about this accumulator is certain or free of risk.",
+        "model": "nvidia/nemotron-3.5-super-vl:free"
+      }
     },
     {
       "id": "2026-12-08-25-2",
@@ -19653,10 +19704,10 @@
   "accumulatorsMeta": {
     "builtAt": "2026-12-07T22:00:57.269Z",
     "ai": {
-      "status": "error",
-      "count": 0,
+      "status": "ok",
+      "count": 11,
       "model": "nvidia/nemotron-3.5-super-vl:free",
-      "error": "2: rate_limited; 4: rate_limited; 5: rate_limited; 6: rate_limited; 8: rate_limited; 10: rate_limited; 13: rate_limited; 16: rate_limited; 20: rate_limited; 25: rate_limited; 2: rate_limited"
+      "retriedAt": "2026-12-08T05:57:26.124Z"
     },
     "excludedMatches": [
       "basketball|usc-vs-pennstate"

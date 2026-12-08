@@ -238,6 +238,18 @@ describe('AI summaries', () => {
     expect(lastFullSentence('Odds 1.5 are fine. Then')).toBe('Odds 1.5 are fine.')
   })
 
+  it('IMP-12-1 onlyMissing: asks only for tickets without a summary and keeps the ones already written', async () => {
+    const list = accas()
+    const built = list.filter((a) => a.status === 'built')
+    built[0].ai = { summary: 'Already here.', model: 'm0' }
+    const chatImpl = vi.fn(async () => ({ text: 'New summary.', model: 'm1' }))
+    const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl, onlyMissing: true })
+    expect(chatImpl).toHaveBeenCalledTimes(built.length - 1)
+    expect(built[0].ai).toEqual({ summary: 'Already here.', model: 'm0' })
+    expect(built.slice(1).every((a) => a.ai?.summary === 'New summary.')).toBe(true)
+    expect(report).toMatchObject({ status: 'ok', count: built.length })
+  })
+
   it('skips without a key and never calls the model', async () => {
     const chatImpl = vi.fn()
     expect(await summariseAccumulators(accas(), { apiKey: '', chatImpl })).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })

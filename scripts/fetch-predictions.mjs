@@ -238,11 +238,17 @@ export async function run({
 
   // BetPredict's own accumulators: deterministic selection from the slate, then an
   // AI-written summary of each (the AI never picks legs). Built once per date.
+  const aiMax = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
   if (payload.accumulators) {
     console.log('[fetch] keeping the accumulators already published for this date')
+    // Posted while the AI failed (free models are often rate-limited at midnight): fill in the
+    // missing summaries now. The tickets, their legs and builtAt stay as published.
+    if (aiKey && ['error', 'partial'].includes(payload.accumulatorsMeta?.ai?.status)) {
+      const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, onlyMissing: true, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
+      payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
+    }
   } else {
     payload.accumulators = buildAccumulators(payload)
-    const aiMax = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}) }
   }

@@ -31,7 +31,8 @@ than the interval) and otherwise settles finished matches. One run at a time, wi
 across servers; the admin console's **Refresh** panel shows the last run, its error and the next
 check. **Daily tickets:** besides the interval it wakes at 00:01 local time (`SLATE_TZ`), so
 every day's accumulator tickets are built at midnight and posted in the app (Overview and
-Accumulators say how many and when; they stay fixed for that date). A failed run is retried
+Accumulators say how many and when; they stay fixed for that date). Summaries the AI could
+not write at midnight (free models are often rate-limited) are asked for again on later runs. A failed run is retried
 after 5 minutes. If the API is not running at midnight, the tickets are built on its first
 check after start-up, or by the cron job (`setup-cron.sh` now defaults to 00:01). When the newest slate is not today's, every page says so ("Today's slate is not
 published yet") instead of showing old matches as today's.

@@ -50,16 +50,18 @@ async function summariseOne(chatImpl, { apiKey, model, messages }) {
   return { ...last, text: trimmed }
 }
 
-export async function summariseAccumulators(accas, { apiKey, model, sources, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX } = {}) {
+export async function summariseAccumulators(accas, { apiKey, model, sources, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX, onlyMissing = false } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
   const limit = Number.isInteger(max) && max >= 0 ? max : ACCA_AI_MAX
   const built = ordered.slice(0, limit)
   for (const a of ordered.slice(limit)) Object.assign(a, { ai: null, aiSkipped: true })
   if (!apiKey) return { status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' }
-  let ok = 0
+  // onlyMissing (a later run on posted tickets): keep the summaries already written.
+  let ok = onlyMissing ? built.filter((a) => a.ai?.summary).length : 0
   const errors = []
   for (const a of built) {
+    if (onlyMissing && a.ai?.summary) continue
     try {
       const out = await summariseOne(chatImpl, { apiKey, model, messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: accaPrompt(a, sources) }] })
       a.ai = { summary: out.text, model: out.model }
@@ -69,7 +71,7 @@ export async function summariseAccumulators(accas, { apiKey, model, sources, cha
       errors.push(`${a.size}: ${e.code || e.message}`)
     }
   }
-  log(`[fetch] AI summaries: ${ok}/${built.length}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
+  log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
   const status = ok === built.length ? 'ok' : ok > 0 ? 'partial' : 'error'
   return { status, count: ok, model, ...(errors.length ? { error: errors.join('; ') } : {}) }
 }

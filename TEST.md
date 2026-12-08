@@ -425,6 +425,8 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-11-6 | No tickets for the date: "No tickets posted for this date." plus the schedule, never an invented time |
 | [x] IMP-11-7 | Accumulators page shows the posted count and time and the midnight schedule (`tests/ui/accumulators.test.jsx`) |
 | [x] IMP-11-8 | Admin Refresh line names the next daily ticket build (`tests/ui/admin.test.jsx`) |
+| [x] IMP-12-1 | `summariseAccumulators` with `onlyMissing` asks only for tickets without a summary and keeps those already written (`tests/shared/accumulators.test.mjs`) |
+| [x] IMP-12-2 | A later fetch on tickets posted with a failed AI report fills the missing summaries, keeps the tickets, legs and `builtAt`, adds `retriedAt`; without a key nothing is attempted (`tests/scripts/pipeline.test.mjs`) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 
