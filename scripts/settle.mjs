@@ -9,6 +9,7 @@
  *
  * Run:  node scripts/settle.mjs        (daily, after fetch-predictions.mjs)
  */
+import { stampMixedResults } from '../shared/mixed.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -94,6 +95,9 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       backfilled += n.backfilled
       slates.push(slate)
     }
+    // Mixed tickets (I-21): legs on later days' slates take those slates' grades.
+    const byDate = new Map(slates.map((s) => [s.slateDate, s]))
+    for (const s of slates) if (stampMixedResults(s, byDate)) await store.saveSlate(s.slateDate, s)
     if (svFinals) log.log(`[settle] SoccerVital match pages gave ${svFinals} final score(s)`)
     log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
 

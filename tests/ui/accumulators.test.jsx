@@ -24,13 +24,13 @@ function testSlate() {
   return s
 }
 
-function renderPage(s, { size, ticket, stats, slip = null, go } = {}) {
-  const params = new URLSearchParams({ ...(size ? { size: String(size) } : {}), ...(ticket ? { ticket: String(ticket) } : {}) })
+function renderPage(s, { size, ticket, stats, slip = null, go, extra = {}, query = {} } = {}) {
+  const params = new URLSearchParams({ ...(size ? { size: String(size) } : {}), ...(ticket ? { ticket: String(ticket) } : {}), ...query })
   const setParams = vi.fn()
   const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
   render(
     <SlipContext.Provider value={slip}>
-      <SlateContext.Provider value={ctx}><Accumulators slate={s} stats={stats} params={params} setParams={setParams} go={go} /></SlateContext.Provider>
+      <SlateContext.Provider value={ctx}><Accumulators slate={s} stats={stats} params={params} setParams={setParams} go={go} {...extra} /></SlateContext.Provider>
     </SlipContext.Provider>,
   )
   return setParams
@@ -199,5 +199,31 @@ describe('IMP-11 the Accumulators page says when the day\'s tickets were posted'
     const note = screen.getByText(/tickets posted/)
     expect(note).toHaveTextContent(`${n} tickets posted ${new Date('2026-12-04T06:00:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
     expect(note).toHaveTextContent('New tickets are posted every day at midnight')
+  })
+})
+
+describe('IMP-21 the Mixed view shows tickets over three days', () => {
+  it('IMP-21-5 Mixed lists the latest batch, its days and posting time; legs on later days show their date; batches can be picked', async () => {
+    const { addMixedBatch } = await import('../../shared/mixed.mjs')
+    const s = testSlate()
+    const tomorrow = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: Array.from({ length: 6 }, (_, i) => match({
+      id: `n${i}`, home: `Next${i}`, away: `Other${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+      tips: [tip('model', 'Match Result', `Next${i} to win`, { prob: 0.6 })],
+    })) }])
+    const one = addMixedBatch([], [s, tomorrow], { now: new Date('2026-12-04T05:00:00Z') }).batches
+    tomorrow.sports[0].matches.push(...['x', 'y', 'z'].map((id) => match({ id, home: `${id}H`, away: `${id}A`, probs: { home: 0.6, draw: 0.2, away: 0.2 }, tips: [tip('model', 'Match Result', `${id}H to win`, { prob: 0.6 })] })))
+    s.mixed = { batches: addMixedBatch(one, [s, tomorrow], { now: new Date('2026-12-04T09:00:00Z') }).batches }
+    const setDate = vi.fn()
+    const setParams = renderPage(s, { query: { view: 'mixed' }, extra: { today: '2026-12-04', days: ['2026-12-05', '2026-12-06'], upcoming: [], setDate, aheadSlates: new Map([['2026-12-05', tomorrow]]) } })
+    expect(screen.getByRole('button', { name: /^Mixed/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('batch 2 of 2')
+    expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('3 new since the last batch')
+    expect(screen.getAllByRole('cell', { name: /^Sat 5 Dec/ }).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/of 6 tickets/)).toBeNull() // mixed batches hold 3 a size
+    await userEvent.click(screen.getByRole('button', { name: 'Batch 1' }))
+    expect(setParams).toHaveBeenLastCalledWith({ batch: '1', size: null, ticket: null })
+    await userEvent.click(screen.getByRole('button', { name: /^Today/ }))
+    expect(setDate).toHaveBeenLastCalledWith('2026-12-04')
+    expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: null, batch: null })
   })
 })

@@ -69,7 +69,7 @@ describe('IMP-20 the daily fetch saves tomorrow\'s slate', () => {
     const save = vi.fn(async (d, p, opts) => { stored.set(d, structuredClone(p)); return opts })
     const dir = await mkdtemp(join(tmpdir(), 'bp-next-'))
     const out = join(dir, 'predictions.json')
-    const today = await run({ dateISO: '2026-12-08', out, save, load: async (d) => structuredClone(stored.get(d) ?? null), aiKey: '', db: async () => db, env: {} })
+    const today = await run({ dateISO: '2026-12-08', out, save, load: async (d) => structuredClone(stored.get(d) ?? null), aiKey: '', db: async () => db, env: {}, clock: () => new Date('2026-12-08T10:00:00Z') })
     expect(today.sports.flatMap((s) => s.matches).some((x) => x.id.startsWith('n'))).toBe(false)
     const call = save.mock.calls.find(([d]) => d === '2026-12-09')
     expect(call?.[2]).toEqual({ index: false })
@@ -78,7 +78,13 @@ describe('IMP-20 the daily fetch saves tomorrow\'s slate', () => {
     expect(next.sports.flatMap((s) => s.matches).map((x) => x.id).sort()).toEqual(tomorrowGames.map((g) => g.id).sort())
     expect(next.accumulatorsMeta.provisional).toBe(true)
     expect(next.accumulators.some((a) => a.status === 'built')).toBe(true)
-    expect(JSON.parse(await readFile(join(dir, 'upcoming.json'), 'utf8')).slateDate).toBe('2026-12-09')
+    expect(JSON.parse(await readFile(join(dir, 'upcoming', '2026-12-09.json'), 'utf8')).slateDate).toBe('2026-12-09')
+    // I-21: a mixed batch over today's and tomorrow's games is posted on today's slate.
+    const [batch] = today.mixed.batches
+    expect(batch).toMatchObject({ id: '2026-12-08-mix1', days: ['2026-12-08', '2026-12-09'] })
+    expect(batch.tickets.some((t) => t.status === 'built' && Object.keys(t.days).length === 2)).toBe(true)
+    // The day after has no games: no slate, no file.
+    expect(save.mock.calls.some(([d]) => d === '2026-12-10')).toBe(false)
     // Today's save is the ordinary, indexed one.
     expect(save.mock.calls.find(([d]) => d === '2026-12-08')[2]).toBeUndefined()
   })

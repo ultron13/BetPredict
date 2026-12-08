@@ -4,7 +4,7 @@ import {
   LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
-import { useAppData } from './hooks/useAppData.js'
+import { useAppData, daysAhead } from './hooks/useAppData.js'
 import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
 import { fmtDateLong, fmtAgo, localISODate } from './lib/format.js'
@@ -210,6 +210,8 @@ export default function App() {
         origins={data.origins}
         retainedDates={data.dates}
         upcoming={data.upcoming}
+        aheadSlates={data.aheadSlates}
+        days={daysAhead()}
         today={localISODate()}
         onRefresh={data.refresh}
         onAsk={features.assistant ? () => setAssistantOpen(true) : null}

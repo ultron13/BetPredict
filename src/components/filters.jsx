@@ -48,26 +48,35 @@ export function DateNavigator({ dates, value, onChange }) {
 }
 
 /**
- * The "Today" and "Tomorrow" sections (I-20). `upcoming` is tomorrow's slate summary
- * ({ date, matches, tickets }) or null: tomorrow is offered once previews have put games on it.
+ * The "Today", "Tomorrow" and day-after sections (I-20, I-21). `days` are the next dates;
+ * `upcoming` their slate summaries ([{ date, matches, tickets }]): a day is offered once
+ * previews have put games on it. `extra` is put after the days (the Mixed view).
  */
-export function DaySwitch({ today, value, upcoming, onChange }) {
-  const onTomorrow = upcoming && value === upcoming.date
+export function DaySwitch({ today, value, days = [], upcoming = [], onChange, extra = null }) {
   return (
     <div className="segmented day-switch" role="group" aria-label="Day">
       <button type="button" aria-pressed={value === today} className={value === today ? 'is-on' : ''} onClick={() => onChange(today)}>
         Today <span className="muted">{fmtDateShort(today)}</span>
       </button>
-      <button
-        type="button"
-        aria-pressed={Boolean(onTomorrow)}
-        className={onTomorrow ? 'is-on' : ''}
-        disabled={!upcoming}
-        title={upcoming ? `${upcoming.matches} matches, ${upcoming.tickets} provisional tickets` : "No previews for tomorrow's games yet"}
-        onClick={() => onChange(upcoming.date)}
-      >
-        Tomorrow {upcoming && <><span className="muted">{fmtDateShort(upcoming.date)}</span> <span className="sporttab-count num">{upcoming.matches}</span></>}
-      </button>
+      {days.map((d, i) => {
+        const u = upcoming.find((x) => x.date === d)
+        const on = Boolean(u) && value === d
+        const label = i === 0 ? 'Tomorrow' : fmtDateShort(d)
+        return (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={on}
+            className={on ? 'is-on' : ''}
+            disabled={!u}
+            title={u ? `${u.matches} matches, ${u.tickets} provisional tickets` : `No previews for ${i === 0 ? "tomorrow's" : `${fmtDateShort(d)}'s`} games yet`}
+            onClick={() => onChange(d)}
+          >
+            {label} {i === 0 && <span className="muted">{fmtDateShort(d)}</span>} {u && <span className="sporttab-count num">{u.matches}</span>}
+          </button>
+        )
+      })}
+      {extra}
     </div>
   )
 }

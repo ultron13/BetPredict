@@ -1,0 +1,4355 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T13:29:47.284Z",
+  "slateDate": "2026-12-10",
+  "sources": {
+    "bettingexpert": {
+      "name": "bettingexpert",
+      "short": "BE",
+      "color": "#00c389",
+      "url": "https://www.bettingexpert.com"
+    },
+    "oddsapi": {
+      "name": "The Odds API",
+      "short": "OA",
+      "color": "#0aa6ff",
+      "url": "https://the-odds-api.com"
+    },
+    "sm": {
+      "name": "SportsMole",
+      "short": "SM",
+      "color": "#e8462a",
+      "url": "https://www.sportsmole.co.uk"
+    },
+    "sk": {
+      "name": "Sportskeeda",
+      "short": "SK",
+      "color": "#13a05a",
+      "url": "https://www.sportskeeda.com"
+    },
+    "sa": {
+      "name": "Statarea",
+      "short": "ST",
+      "color": "#d4a017",
+      "url": "https://www.statarea.com"
+    },
+    "sv": {
+      "name": "SoccerVital",
+      "short": "SV",
+      "color": "#2e9e6b",
+      "url": "https://www.soccervital.com"
+    },
+    "model": {
+      "name": "BetPredict Model",
+      "short": "AI",
+      "color": "#7c5cff",
+      "url": ""
+    },
+    "fw": {
+      "name": "FootballWhispers",
+      "short": "FW",
+      "color": "#e23744",
+      "url": "https://footballwhispers.com"
+    },
+    "ds": {
+      "name": "DailySports",
+      "short": "DS",
+      "color": "#2f6df6",
+      "url": "https://dailysports.net"
+    },
+    "jb": {
+      "name": "JohnnyBet",
+      "short": "JB",
+      "color": "#f5a623",
+      "url": "https://www.johnnybet.com"
+    }
+  },
+  "ingest": {
+    "startedAt": "2026-12-08T13:29:01.296Z",
+    "finishedAt": "2026-12-08T13:29:47.284Z",
+    "providers": {
+      "bettingexpert": {
+        "status": "ok",
+        "count": 225,
+        "at": "2026-12-08T13:29:47.283Z"
+      },
+      "sm": {
+        "status": "ok",
+        "count": 44,
+        "at": "2026-12-08T13:29:30.833Z"
+      },
+      "sa": {
+        "status": "ok",
+        "count": 53,
+        "at": "2026-12-08T13:29:06.982Z"
+      },
+      "sv": {
+        "status": "ok",
+        "count": 58,
+        "at": "2026-12-08T13:29:02.584Z"
+      },
+      "sk": {
+        "status": "ok",
+        "count": 39,
+        "at": "2026-12-08T13:29:47.283Z"
+      },
+      "oddsapi": {
+        "status": "not_configured",
+        "count": 0,
+        "at": "2026-12-08T13:29:30.841Z"
+      },
+      "curated": {
+        "status": "inactive",
+        "count": 0,
+        "at": "2026-12-08T13:29:01.296Z",
+        "note": "Curated tips apply to 2026-06-09 only"
+      },
+      "model": {
+        "status": "unavailable",
+        "count": 0,
+        "at": "2026-12-08T13:29:47.284Z",
+        "note": "No fitted model yet: BetPredict publishes no model probabilities until one is validated."
+      }
+    },
+    "tipsBySource": {
+      "sm": 68,
+      "sa": 53,
+      "sv": 164,
+      "sk": 82
+    },
+    "jobId": "a842b636-5663-4320-9053-292a266be67b"
+  },
+  "sports": [
+    {
+      "key": "football",
+      "name": "Football",
+      "icon": "⚽",
+      "count": 10,
+      "matches": [
+        {
+          "id": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Crystal Palace to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "marseille-vs-celtavigo",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Marseille to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "3-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "celje-vs-olympiacos",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Draw",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "acmilan-vs-sunderland",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "AC Milan to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Match Result",
+              "pick": "AC Milan to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Salzburg to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "aarhus-vs-fctwente",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "FC Twente to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Freiburg to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Hearts to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "3-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "getafe-vs-interescaldes",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Getafe to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "realsociedad-vs-torreense",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Real Sociedad to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "sports": 1,
+    "matches": 10,
+    "tips": 44
+  },
+  "accumulators": [
+    {
+      "id": "2026-12-10-2-1",
+      "size": 2,
+      "ticket": 1,
+      "label": "Strongest legs",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Match Result",
+          "pick": "Getafe to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 1,
+        "Result": 1
+      },
+      "sports": {
+        "football": 2
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 2,
+      "agreeLegs": 0,
+      "unestimatedLegs": 2,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-2-2",
+      "size": 2,
+      "ticket": 2,
+      "label": "Alternative selection 2",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 2
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 2,
+      "agreeLegs": 0,
+      "unestimatedLegs": 2,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-2-3",
+      "size": 2,
+      "ticket": 3,
+      "label": "Alternative selection 3",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Result": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 2
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 2,
+      "agreeLegs": 0,
+      "unestimatedLegs": 2,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-2-4",
+      "size": 2,
+      "ticket": 4,
+      "label": "Alternative selection 4",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 2
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 2,
+      "agreeLegs": 0,
+      "unestimatedLegs": 2,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-2-5",
+      "size": 2,
+      "ticket": 5,
+      "label": "Alternative selection 5",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 1,
+        "Result": 1
+      },
+      "sports": {
+        "football": 2
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 2,
+      "agreeLegs": 0,
+      "unestimatedLegs": 2,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-2-6",
+      "size": 2,
+      "ticket": 6,
+      "label": "Alternative selection 6",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 2
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 1,
+      "expertLegs": 2,
+      "agreeLegs": 0,
+      "unestimatedLegs": 2,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-4-1",
+      "size": 4,
+      "ticket": 1,
+      "label": "Strongest legs",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Match Result",
+          "pick": "Getafe to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 2,
+        "Result": 2
+      },
+      "sports": {
+        "football": 4
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 4,
+      "agreeLegs": 0,
+      "unestimatedLegs": 4,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-4-2",
+      "size": 4,
+      "ticket": 2,
+      "label": "Alternative selection 2",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Match Result",
+          "pick": "Freiburg to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 2,
+        "Totals": 1,
+        "Result": 1
+      },
+      "sports": {
+        "football": 4
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 4,
+      "agreeLegs": 0,
+      "unestimatedLegs": 4,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-4-3",
+      "size": 4,
+      "ticket": 3,
+      "label": "Alternative selection 3",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Result": 1,
+        "Both teams to score": 1,
+        "Totals": 2
+      },
+      "sports": {
+        "football": 4
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 2,
+      "expertLegs": 4,
+      "agreeLegs": 0,
+      "unestimatedLegs": 4,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-4-4",
+      "size": 4,
+      "ticket": 4,
+      "label": "Alternative selection 4",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 2,
+        "Result": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 4
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 2,
+      "expertLegs": 4,
+      "agreeLegs": 0,
+      "unestimatedLegs": 4,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-4-5",
+      "size": 4,
+      "ticket": 5,
+      "label": "Alternative selection 5",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Match Result",
+          "pick": "Draw",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 2,
+        "Result": 2
+      },
+      "sports": {
+        "football": 4
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 2,
+      "expertLegs": 4,
+      "agreeLegs": 0,
+      "unestimatedLegs": 4,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-4-6",
+      "size": 4,
+      "ticket": 6,
+      "label": "Alternative selection 6",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Match Result",
+          "pick": "Getafe to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 2,
+        "Result": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 4
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 3,
+      "expertLegs": 4,
+      "agreeLegs": 0,
+      "unestimatedLegs": 4,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-5-1",
+      "size": 5,
+      "ticket": 1,
+      "label": "Strongest legs",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 2,
+        "Result": 1,
+        "Both teams to score": 2
+      },
+      "sports": {
+        "football": 5
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 5,
+      "agreeLegs": 0,
+      "unestimatedLegs": 5,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-5-2",
+      "size": 5,
+      "ticket": 2,
+      "label": "Alternative selection 2",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Result": 1,
+        "Totals": 2,
+        "Both teams to score": 2
+      },
+      "sports": {
+        "football": 5
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 5,
+      "agreeLegs": 0,
+      "unestimatedLegs": 5,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-5-3",
+      "size": 5,
+      "ticket": 3,
+      "label": "Alternative selection 3",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 2,
+        "Result": 2,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 5
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 5,
+      "agreeLegs": 0,
+      "unestimatedLegs": 5,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-5-4",
+      "size": 5,
+      "ticket": 4,
+      "label": "Alternative selection 4",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 3,
+        "Totals": 2
+      },
+      "sports": {
+        "football": 5
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 5,
+      "agreeLegs": 0,
+      "unestimatedLegs": 5,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-5-5",
+      "size": 5,
+      "ticket": 5,
+      "label": "Alternative selection 5",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Result": 1,
+        "Both teams to score": 1
+      },
+      "sports": {
+        "football": 5
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 5,
+      "agreeLegs": 0,
+      "unestimatedLegs": 5,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-5-6",
+      "size": 5,
+      "ticket": 6,
+      "label": "Alternative selection 6",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 3,
+        "Result": 1,
+        "Totals": 1
+      },
+      "sports": {
+        "football": 5
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 5,
+      "agreeLegs": 0,
+      "unestimatedLegs": 5,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-6-1",
+      "size": 6,
+      "ticket": 1,
+      "label": "Strongest legs",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 2,
+        "Result": 2,
+        "Both teams to score": 2
+      },
+      "sports": {
+        "football": 6
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 6,
+      "agreeLegs": 0,
+      "unestimatedLegs": 6,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-6-2",
+      "size": 6,
+      "ticket": 2,
+      "label": "Alternative selection 2",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Both teams to score": 2,
+        "Result": 1
+      },
+      "sports": {
+        "football": 6
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 2,
+      "expertLegs": 6,
+      "agreeLegs": 0,
+      "unestimatedLegs": 6,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-6-3",
+      "size": 6,
+      "ticket": 3,
+      "label": "Alternative selection 3",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Both teams to score": 2,
+        "Result": 1
+      },
+      "sports": {
+        "football": 6
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 6,
+      "agreeLegs": 0,
+      "unestimatedLegs": 6,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-6-4",
+      "size": 6,
+      "ticket": 4,
+      "label": "Alternative selection 4",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 3,
+        "Totals": 2,
+        "Result": 1
+      },
+      "sports": {
+        "football": 6
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 6,
+      "agreeLegs": 0,
+      "unestimatedLegs": 6,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-6-5",
+      "size": 6,
+      "ticket": 5,
+      "label": "Alternative selection 5",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 3,
+        "Result": 1,
+        "Totals": 2
+      },
+      "sports": {
+        "football": 6
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 4,
+      "expertLegs": 6,
+      "agreeLegs": 0,
+      "unestimatedLegs": 6,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-6-6",
+      "size": 6,
+      "ticket": 6,
+      "label": "Alternative selection 6",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Result": 1,
+        "Both teams to score": 2
+      },
+      "sports": {
+        "football": 6
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 5,
+      "expertLegs": 6,
+      "agreeLegs": 0,
+      "unestimatedLegs": 6,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-8-1",
+      "size": 8,
+      "ticket": 1,
+      "label": "Strongest legs",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Result": 2,
+        "Both teams to score": 3
+      },
+      "sports": {
+        "football": 8
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 8,
+      "agreeLegs": 0,
+      "unestimatedLegs": 8,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-8-2",
+      "size": 8,
+      "ticket": 2,
+      "label": "Alternative selection 2",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Both teams to score": 3,
+        "Totals": 3,
+        "Result": 2
+      },
+      "sports": {
+        "football": 8
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 6,
+      "expertLegs": 8,
+      "agreeLegs": 0,
+      "unestimatedLegs": 8,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-8-3",
+      "size": 8,
+      "ticket": 3,
+      "label": "Alternative selection 3",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 4,
+        "Both teams to score": 3,
+        "Result": 1
+      },
+      "sports": {
+        "football": 8
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 6,
+      "expertLegs": 8,
+      "agreeLegs": 0,
+      "unestimatedLegs": 8,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-8-4",
+      "size": 8,
+      "ticket": 4,
+      "label": "Alternative selection 4",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Result": 2,
+        "Both teams to score": 3,
+        "Totals": 3
+      },
+      "sports": {
+        "football": 8
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 6,
+      "expertLegs": 8,
+      "agreeLegs": 0,
+      "unestimatedLegs": 8,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-8-5",
+      "size": 8,
+      "ticket": 5,
+      "label": "Alternative selection 5",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Both teams to score": 4,
+        "Result": 1
+      },
+      "sports": {
+        "football": 8
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 6,
+      "expertLegs": 8,
+      "agreeLegs": 0,
+      "unestimatedLegs": 8,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-8-6",
+      "size": 8,
+      "ticket": 6,
+      "label": "Alternative selection 6",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 3,
+        "Result": 2,
+        "Both teams to score": 3
+      },
+      "sports": {
+        "football": 8
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 7,
+      "expertLegs": 8,
+      "agreeLegs": 0,
+      "unestimatedLegs": 8,
+      "ticketsBuilt": 6
+    },
+    {
+      "id": "2026-12-10-10-1",
+      "size": 10,
+      "ticket": 1,
+      "label": "Strongest legs",
+      "status": "built",
+      "legs": [
+        {
+          "matchId": "acmilan-vs-sunderland",
+          "sport": "football",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm",
+            "sk"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "hearts-vs-boracbanjaluka",
+          "sport": "football",
+          "home": "Hearts",
+          "away": "Borac Banja Luka",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "aarhus-vs-fctwente",
+          "sport": "football",
+          "home": "Aarhus",
+          "away": "FC Twente",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
+          "market": "Match Result",
+          "pick": "FC Twente to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "salzburg-vs-spartaprague",
+          "sport": "football",
+          "home": "Salzburg",
+          "away": "Sparta Prague",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "getafe-vs-interescaldes",
+          "sport": "football",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "celje-vs-olympiacos",
+          "sport": "football",
+          "home": "Celje",
+          "away": "Olympiacos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "marseille-vs-celtavigo",
+          "sport": "football",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "market": "Match Result",
+          "pick": "Marseille to win",
+          "group": "Result",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "jagiellonia-vs-crystalpalace",
+          "sport": "football",
+          "home": "Jagiellonia",
+          "away": "Crystal Palace",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "realsociedad-vs-torreense",
+          "sport": "football",
+          "home": "Real Sociedad",
+          "away": "Torreense",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+          "market": "Total Goals",
+          "pick": "Over 2.5",
+          "group": "Totals",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        },
+        {
+          "matchId": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "market": "Both Teams To Score",
+          "pick": "Yes",
+          "group": "Both teams to score",
+          "backers": [
+            "sm"
+          ],
+          "tier": "expert",
+          "prob": null,
+          "probFrom": null
+        }
+      ],
+      "combinedProb": null,
+      "fairOdds": null,
+      "band": null,
+      "oneInN": null,
+      "markets": {
+        "Totals": 4,
+        "Both teams to score": 4,
+        "Result": 2
+      },
+      "sports": {
+        "football": 10
+      },
+      "sportCapRelaxed": false,
+      "overlapMax": 0,
+      "expertLegs": 10,
+      "agreeLegs": 0,
+      "unestimatedLegs": 10,
+      "ticketsBuilt": 1,
+      "reason": "only 10 qualifying matches, too few for more different tickets"
+    },
+    {
+      "id": "2026-12-10-13-1",
+      "size": 13,
+      "ticket": 1,
+      "status": "insufficient",
+      "qualifying": 10,
+      "legs": []
+    },
+    {
+      "id": "2026-12-10-16-1",
+      "size": 16,
+      "ticket": 1,
+      "status": "insufficient",
+      "qualifying": 10,
+      "legs": []
+    },
+    {
+      "id": "2026-12-10-20-1",
+      "size": 20,
+      "ticket": 1,
+      "status": "insufficient",
+      "qualifying": 10,
+      "legs": []
+    },
+    {
+      "id": "2026-12-10-25-1",
+      "size": 25,
+      "ticket": 1,
+      "status": "insufficient",
+      "qualifying": 10,
+      "legs": []
+    },
+    {
+      "id": "2026-12-10-30-1",
+      "size": 30,
+      "ticket": 1,
+      "status": "insufficient",
+      "qualifying": 10,
+      "legs": []
+    }
+  ],
+  "accumulatorsMeta": {
+    "builtAt": "2026-12-08T13:29:48.128Z",
+    "provisional": true,
+    "ai": {
+      "status": "skipped",
+      "count": 0,
+      "note": "Summaries are written for the final tickets at 00:01"
+    }
+  }
+}

@@ -2,10 +2,15 @@
 // page can load on demand while the dashboard still uses this (I-09).
 import { findSelection, selectionKey } from '../../shared/slip.mjs'
 
-/** The accumulator's legs as slip selections (with their slate prices). */
-export function accaToSlipLegs(acca, slate) {
+/**
+ * The accumulator's legs as slip selections (with their slate prices). A mixed ticket's leg
+ * on another day (I-21) is found in that day's slate from `others` (a Map date → slate).
+ */
+export function accaToSlipLegs(acca, slate, others = null) {
   return acca.legs.flatMap((l) => {
-    const o = findSelection(slate, selectionKey({ ...l, date: slate.slateDate }))
+    const day = l.date && l.date !== slate.slateDate ? others?.get(l.date) : slate
+    if (!day) return []
+    const o = findSelection(day, selectionKey({ ...l, date: day.slateDate }))
     return o ? [o] : []
   })
 }

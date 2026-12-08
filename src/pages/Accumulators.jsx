@@ -9,7 +9,7 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
-import { fmtDateShort, fmtPct } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -77,21 +77,22 @@ function MarketMix({ markets }) {
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import TicketsPosted from '../components/TicketsPosted.jsx'
+import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
 import { DaySwitch } from '../components/filters.jsx'
 
 
-export function AccumulatorCard({ acca, slate, go }) {
+export function AccumulatorCard({ acca, slate, go, others = null }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
   const slip = useSlipContext()
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
   const openInBuilder = () => {
-    slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection${ticketName}`)
+    slip.loadLegs(accaToSlipLegs(acca, slate, others), `BetPredict ${acca.size}-selection${ticketName}`)
     go?.('/builder')
   }
   // Already tracked: a placed bet with exactly these selections.
-  const keys = useMemo(() => accaToSlipLegs(acca, slate).map((l) => l.key).sort().join('|'), [acca, slate])
+  const keys = useMemo(() => accaToSlipLegs(acca, slate, others).map((l) => l.key).sort().join('|'), [acca, slate, others])
   const tracked = slip?.saved.some((s) => s.placedAt && s.legs.map((l) => l.key).sort().join('|') === keys)
   return (
     <article className="acca" aria-label={`${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}`}>
@@ -167,7 +168,7 @@ export function AccumulatorCard({ acca, slate, go }) {
                 <tr key={`${l.sport}|${l.matchId}`}>
                   <td className="ta-r num muted">{i + 1}</td>
                   <td><span className="acca-sport"><Icon {...ICON} size={14} /><span className="sr-only">{name}</span></span> {l.home} v {l.away}</td>
-                  <td className="num">{l.kickoff || 'TBC'}</td>
+                  <td className="num">{l.date && l.date !== slate.slateDate ? `${fmtDateShort(l.date)} ` : ''}{l.kickoff || 'TBC'}</td>
                   <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
                   <td>
                     {(() => {
@@ -219,27 +220,73 @@ function TrackRecord({ rows }) {
   )
 }
 
-export default function Accumulators({ slate, stats, params, setParams, go, upcoming, today, setDate }) {
-  const accas = slate.accumulators || []
+/** The mixed batches' bar (I-21): which batch, when it was posted, the days it covers. */
+function MixedBar({ batches, batch, setParams }) {
+  return (
+    <div className="toolbar acca-tickets-bar">
+      {batches.length > 1 && (
+        <div className="segmented" role="group" aria-label="Mixed batch">
+          {batches.map((b) => (
+            <button key={b.id} type="button" aria-pressed={b === batch} className={b === batch ? 'is-on' : ''} onClick={() => setParams({ batch: b === batches.at(-1) ? null : String(b.batch), size: null, ticket: null })}>
+              Batch {b.batch}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="toolbar-note">
+        Mixed tickets over {batch.days.map(fmtDateShort).join(', ')}: batch {batch.batch} of {batches.length}, posted{' '}
+        <time dateTime={batch.builtAt}>{fmtDateTime(batch.builtAt)}</time> from {batch.matches} games{batch.batch > 1 ? ` (${batch.newMatches} new since the last batch)` : ''}.
+        Posted batches never change; a new batch is added when new predictions arrive.
+      </p>
+    </div>
+  )
+}
+
+export default function Accumulators({ slate, stats, params, setParams, go, upcoming, today, days, setDate, aheadSlates }) {
+  // I-21: the mixed view shows today's batches of tickets over today and the next days.
+  const batches = slate.mixed?.batches || []
+  const mixedView = params.get('view') === 'mixed'
+  const batch = batches.find((b) => b.batch === Number(params.get('batch'))) ?? batches.at(-1)
+  const accas = (mixedView ? batch?.tickets : slate.accumulators) || []
   const asked = Number(params.get('size'))
   const size = ACCA_SIZES.includes(asked) ? asked : ACCA_DEFAULT_SIZE
   const tickets = accas.filter((a) => a.size === size && a.status === 'built').sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1))
   const askedTicket = Number(params.get('ticket'))
   const acca = tickets.find((a) => (a.ticket ?? 1) === askedTicket) ?? tickets[0] ?? accas.find((a) => a.size === size)
   const current = acca?.ticket ?? 1
-  const shortfall = tickets[0]?.ticketsBuilt < TICKETS_PER_SIZE ? tickets[0] : null
+  const perSize = mixedView ? MIXED_TICKETS_PER_SIZE : TICKETS_PER_SIZE
+  const shortfall = tickets[0]?.ticketsBuilt < perSize ? tickets[0] : null
 
-  const days = today && setDate
-    ? <div className="toolbar"><DaySwitch today={today} value={slate.slateDate} upcoming={upcoming} onChange={(d) => { setParams({ size: null, ticket: null }); setDate(d) }} /></div>
+  const reset = { size: null, ticket: null, view: null, batch: null }
+  const mixedButton = (
+    <button
+      type="button"
+      aria-pressed={mixedView}
+      className={mixedView ? 'is-on' : ''}
+      disabled={slate.slateDate === today && !batches.length}
+      title="Tickets mixing today's, tomorrow's and the day after's games"
+      onClick={() => { setDate(today); setParams({ ...reset, view: 'mixed' }) }}
+    >
+      Mixed <span className="muted">3 days</span>
+    </button>
+  )
+  const daySwitch = today && setDate
+    ? <div className="toolbar"><DaySwitch today={today} value={mixedView ? null : slate.slateDate} days={days} upcoming={upcoming} onChange={(d) => { setParams(reset); setDate(d) }} extra={mixedButton} /></div>
     : null
 
   if (!accas.length) {
     return (
       <div className="page">
-        {days}
+        {daySwitch}
+        {mixedView ? (
+          <EmptyState title="No mixed tickets yet">
+            Mixed tickets are built when today and at least one of the next two days have predictions. A new batch is added as new predictions arrive.
+          </EmptyState>
+        ) : (
         <EmptyState title="No accumulators for this date">
           Accumulators are built by the daily update from that day's expert and model predictions. Slates from before this feature have none.
         </EmptyState>
+        )}
         <RgNotice go={go} />
       </div>
     )
@@ -247,7 +294,8 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
 
   return (
     <div className="page">
-      {days}
+      {daySwitch}
+      {mixedView && <MixedBar batches={batches} batch={batch} setParams={setParams} />}
       <div className="toolbar">
         <div className="segmented acca-sizes" role="group" aria-label="Accumulator size">
           {ACCA_SIZES.map((s) => {
@@ -267,7 +315,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
             )
           })}
         </div>
-        <TicketsPosted slate={slate} className="toolbar-note" />
+        {!mixedView && <TicketsPosted slate={slate} className="toolbar-note" />}
         <p className="toolbar-note">Built from expert and model predictions; one leg per match, mixed markets and sports.</p>
       </div>
 
@@ -290,13 +338,13 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
               )
             })}
           </div>
-          {shortfall && <p className="toolbar-note">{shortfall.ticketsBuilt} of {TICKETS_PER_SIZE} tickets: {shortfall.reason}.</p>}
+          {shortfall && <p className="toolbar-note">{shortfall.ticketsBuilt} of {perSize} tickets: {shortfall.reason}.</p>}
         </div>
       )}
-      {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {TICKETS_PER_SIZE} tickets: {shortfall.reason}.</p>}
+      {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {perSize} tickets: {shortfall.reason}.</p>}
 
       {acca?.status === 'built' ? (
-        <AccumulatorCard acca={acca} slate={slate} go={go} />
+        <AccumulatorCard acca={acca} slate={slate} go={go} others={mixedView ? aheadSlates : null} />
       ) : (
         <EmptyState title={`Not enough selections for ${size} legs`}>
           {`Only ${acca?.qualifying ?? 0} matches had a selection that qualifies (gradable, and either estimated at 50% or better or picked by an expert) on this date.`}

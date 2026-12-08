@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (I-20: Today / Tomorrow sections) · commit see `git log -1` · tests 1114/1114 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (I-21: mixed 3-day tickets) · commit see `git log -1` · tests 1119/1119 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -295,6 +295,25 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   SoccerVital).
 
 ### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
+- [x] **I-21 Mixed tickets over today, tomorrow and the day after** (IMP-21-1..5 ✅). User,
+  2026-12-08: "mix the accumulators with today, tomorrow and the day after tomorrow into multiple
+  accumulators; if the predictions are there add them already, and add new ones when the day
+  gets there".
+  - The fetch now also saves the **day after tomorrow** (unindexed, provisional tickets, like
+    I-20); static fallbacks move to `public/data/upcoming/<date>.json` (old ones pruned).
+  - `shared/mixed.mjs`: `addMixedBatch` builds a batch (3 tickets per size) from the open,
+    not-started games of the three days; `buildAccumulators(…, { mixBy: 'date' })` caps today
+    at two-thirds of the legs the way sports are capped. Batches are stored on today's slate
+    (`mixed.batches`), carried forward and **never changed**; a new batch is added when at least
+    3 games are new since the last one (at most 6 a day). A batch needs games on two days.
+  - Settlement: `stampMixedResults` writes the leg's grade from its own day's slate
+    (`leg.result`); `gradeLeg` uses it for legs not on the ticket's slate.
+  - UI: the day switch shows Today · Tomorrow · the day after · **Mixed**; Mixed has a batch
+    picker, the days and posting time, and dated kick-offs for later days' legs; Open in builder
+    / Track as placed find each leg in its own day's slate.
+  - Live 2026-12-08 15:29: 9 Dec 16 games, 10 Dec 10 games; mixed batch 1, 33 tickets from 117
+    games. Today supplies most legs (strongest first); 10 Dec appears in the 16+ leg tickets
+    and the 2-leg ticket. Mixed tickets are not yet in the Track record table.
 - [x] **I-20 Today and Tomorrow sections** (IMP-20-1..6 ✅). User, 2026-12-08: "there should be
   a section for predictions generated, e.g. today and tomorrow, once it generated new bets".
   - Games a preview dates **tomorrow** (dropped from today's slate by I-19) now make tomorrow's
@@ -912,6 +931,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 I-21: verify ✅ lint, 1119/1119, build ok; IDs ticked: IMP-21-1..5
 - 2026-12-08 I-20: verify ✅ lint, 1114/1114, build ok; IDs ticked: IMP-20-1..6
 - 2026-12-08 I-19: verify ✅ lint, 1108/1108, cov 98.38 %, build ok; e2e 15/15; IDs ticked: IMP-19-1..4
 - 2026-12-08 loop 9 I-18: verify ✅ lint, 1104/1104, cov 98.39 %, build ok; e2e 15/15; IDs ticked: IMP-18-1..2

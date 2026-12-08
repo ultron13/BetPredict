@@ -177,7 +177,7 @@ const countBy = (xs, f) => xs.reduce((o, x) => ((o[f(x)] = (o[f(x)] || 0) + 1), 
  * Fill one ticket greedily from `ordered` candidates: one leg per match, no market group
  * over half the legs, no sport over `sportCap` legs. Returns the legs (possibly short).
  */
-function fillTicket(ordered, size, sportCap) {
+function fillTicket(ordered, size, sportCap, mixBy = 'sport') {
   const groupCap = Math.ceil(size / 2)
   const used = new Set()
   const groups = {}
@@ -186,10 +186,10 @@ function fillTicket(ordered, size, sportCap) {
   for (const c of ordered) {
     if (legs.length === size) break
     const key = legKey(c)
-    if (used.has(key) || (groups[c.group] || 0) >= groupCap || (sports[c.sport] || 0) >= sportCap) continue
+    if (used.has(key) || (groups[c.group] || 0) >= groupCap || (sports[c[mixBy]] || 0) >= sportCap) continue
     used.add(key)
     groups[c.group] = (groups[c.group] || 0) + 1
-    sports[c.sport] = (sports[c.sport] || 0) + 1
+    sports[c[mixBy]] = (sports[c[mixBy]] || 0) + 1
     legs.push(c)
   }
   return legs
@@ -214,6 +214,7 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
     oneInN: oneInN(combinedProb),
     markets: countBy(legs, (l) => l.group),
     sports: countBy(legs, (l) => l.sport),
+    ...(legs.some((l) => l.date) ? { days: countBy(legs, (l) => l.date) } : {}),
     sportCapRelaxed,
     overlapMax,
     expertLegs: legs.filter((l) => l.tier !== 'model').length,
@@ -241,7 +242,9 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
 // `now` (I-19): a game that has kicked off by then is never a leg (tickets rebuilt during the
 // day must not hold games already being played or finished). Without it, only settled games
 // are left out (the midnight build, and tests that fix the slate in time).
-export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE, now = null } = {}) {
+// `mixBy` (I-21): the leg field the mix cap spreads ('sport'; 'date' for tickets over several
+// days, whose matches carry `day`, copied to each leg as `date`).
+export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE, now = null, mixBy = 'sport' } = {}) {
   const cutoff = now ? new Date(now).getTime() : null
   const notStarted = (m) => cutoff == null || !m.kickoffUtc || !(Date.parse(m.kickoffUtc) <= cutoff)
   const date = slate.slateDate || 'slate'
@@ -251,13 +254,13 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
     return tie.get(c)
   }
   const candidates = slate.sports
-    .flatMap((s) => s.matches.filter((m) => open(m) && notStarted(m)).flatMap((m) => legCandidates(m, s.key)))
+    .flatMap((s) => s.matches.filter((m) => open(m) && notStarted(m)).flatMap((m) => legCandidates(m, s.key).map((c) => (m.day ? { ...c, date: m.day } : c))))
     .sort((a, b) => strength(a, b) || tieOf(a) - tieOf(b))
   const matchesAvailable = new Set(candidates.map(legKey)).size
   // Sports that can take turns in the mix: at least two open matches. A sport with a single
   // match is not forced into tickets (it would sit in every one of them); it competes on
   // strength like any other leg.
-  const matchesBySport = countBy([...new Map(candidates.map((c) => [legKey(c), c])).values()], (c) => c.sport)
+  const matchesBySport = countBy([...new Map(candidates.map((c) => [legKey(c), c])).values()], (c) => c[mixBy])
   const mixable = Object.values(matchesBySport).filter((n) => n >= 2).length >= 2
   // How often each match is used today, across every size built so far.
   const dayUse = {}
@@ -284,12 +287,12 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
         let picked = []
         // For the "all but one" rung, the best leg of another sport goes first, so the
         // market cap cannot crowd it out.
-        const counts = countBy(pool, (c) => c.sport)
+        const counts = countBy(pool, (c) => c[mixBy])
         const major = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0]
-        const other = pool.find((c) => c.sport !== major)
+        const other = pool.find((c) => c[mixBy] !== major)
         const seeded = other ? [other, ...pool.filter((c) => c !== other)] : pool
         for (const cap of mixable ? [Math.floor((2 * size) / 3), size - 1, size] : [size]) {
-          picked = fillTicket(cap === size - 1 ? seeded : pool, size, Math.max(1, cap))
+          picked = fillTicket(cap === size - 1 ? seeded : pool, size, Math.max(1, cap), mixBy)
           if (picked.length === size) break
           relaxed = true
         }
@@ -306,8 +309,8 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
       let dup = built.find((t) => sameMatchSet(t.legs, legs))
       while (dup) {
         // Leave out the majority sport's matches first, so the sport mix survives.
-        const top = Object.entries(countBy(dup.legs, (l) => l.sport)).sort((a, b) => b[1] - a[1])[0][0]
-        const order = [...dup.legs].reverse().sort((a, b) => (b.sport === top) - (a.sport === top))
+        const top = Object.entries(countBy(dup.legs, (l) => l[mixBy])).sort((a, b) => b[1] - a[1])[0][0]
+        const order = [...dup.legs].reverse().sort((a, b) => (b[mixBy] === top) - (a[mixBy] === top))
         const next = order.map(legKey).find((k) => !excluded.has(k))
         if (!next) break
         excluded.add(next)
@@ -335,6 +338,8 @@ export { normalizeAccumulators } from './predictions.mjs'
 /** Grade one leg from the ledger: 'won' | 'lost' | 'void' | 'pending'. */
 export function gradeLeg(leg, matchesById) {
   const m = matchesById.get(`${leg.sport}|${leg.matchId}`)
+  // A leg on another day's slate (a mixed ticket, I-21) carries the grade settlement gave it.
+  if (!m && ['won', 'lost', 'void'].includes(leg.result)) return leg.result
   if (!m?.result) return 'pending'
   const i = (m.tips || []).findIndex((t) => t.market === leg.market && t.pick === leg.pick)
   const g = i >= 0 ? m.result.tipResults?.[i] : undefined

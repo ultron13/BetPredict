@@ -5,21 +5,25 @@ import userEvent from '@testing-library/user-event'
 import { DaySwitch } from '../../src/components/filters.jsx'
 import TicketsPosted from '../../src/components/TicketsPosted.jsx'
 import { slateUrls } from '../../src/lib/api.js'
-import { upcomingSummary } from '../../src/hooks/useAppData.js'
+import { upcomingSummary, daysAhead } from '../../src/hooks/useAppData.js'
 
 describe('IMP-20 Today / Tomorrow', () => {
-  it('IMP-20-4 DaySwitch picks today or tomorrow; tomorrow is off until its slate exists', async () => {
+  it('IMP-20-4 DaySwitch picks today, tomorrow or the day after; a day is off until its slate exists', async () => {
     const onChange = vi.fn()
-    const { rerender } = render(<DaySwitch today="2026-12-08" value="2026-12-08" upcoming={{ date: '2026-12-09', matches: 12, tickets: 9 }} onChange={onChange} />)
+    const days = ['2026-12-09', '2026-12-10']
+    const up = [{ date: '2026-12-09', matches: 12, tickets: 9 }]
+    const { rerender } = render(<DaySwitch today="2026-12-08" value="2026-12-08" days={days} upcoming={up} onChange={onChange} />)
     expect(screen.getByRole('button', { name: /^Today/ })).toHaveAttribute('aria-pressed', 'true')
     const tomorrow = screen.getByRole('button', { name: /^Tomorrow/ })
     expect(tomorrow).toHaveTextContent('12')
     await userEvent.click(tomorrow)
     expect(onChange).toHaveBeenLastCalledWith('2026-12-09')
-    rerender(<DaySwitch today="2026-12-08" value="2026-12-09" upcoming={{ date: '2026-12-09', matches: 12, tickets: 9 }} onChange={onChange} />)
+    expect(screen.getByRole('button', { name: /Thu 10 Dec/ })).toBeDisabled() // no previews for the day after yet
+    rerender(<DaySwitch today="2026-12-08" value="2026-12-10" days={days} upcoming={[...up, { date: '2026-12-10', matches: 4, tickets: 2 }]} onChange={onChange} />)
+    expect(screen.getByRole('button', { name: /Thu 10 Dec/ })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('button', { name: /^Today/ }))
     expect(onChange).toHaveBeenLastCalledWith('2026-12-08')
-    rerender(<DaySwitch today="2026-12-08" value="2026-12-08" upcoming={null} onChange={onChange} />)
+    rerender(<DaySwitch today="2026-12-08" value="2026-12-08" days={days} onChange={onChange} />)
     expect(screen.getByRole('button', { name: /^Tomorrow/ })).toBeDisabled()
   })
 
@@ -30,9 +34,10 @@ describe('IMP-20 Today / Tomorrow', () => {
   })
 
   it('IMP-20-6 a dated slate falls back to upcoming.json; the summary counts matches and built tickets', () => {
-    expect(slateUrls('2026-12-09').statics).toContain('/data/upcoming.json')
+    expect(slateUrls('2026-12-09').statics).toContain('/data/upcoming/2026-12-09.json')
     expect(upcomingSummary({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [{ status: 'built' }, { status: 'insufficient' }] }))
       .toEqual({ date: '2026-12-09', matches: 5, tickets: 1 })
     expect(upcomingSummary(null)).toBeNull()
+    expect(daysAhead(2, new Date(2026, 11, 31, 12))).toEqual(['2027-01-01', '2027-01-02'])
   })
 })

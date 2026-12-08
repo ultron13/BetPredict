@@ -16,7 +16,7 @@
  *
  * Sources & provenance: see README.md. The model is an opinion, not a guarantee.
  */
-import { writeFile, mkdir } from 'node:fs/promises'
+import { writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
@@ -31,6 +31,7 @@ import {
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
+import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
 import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate } from './lib/exclusions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
@@ -40,8 +41,8 @@ import { localDate, slateZone, addDays } from '../shared/dates.mjs'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 export const OUT = join(ROOT, 'public', 'data', 'predictions.json')
-/** Tomorrow's slate (I-20), next to OUT: the static fallback for the "Tomorrow" section. */
-export const UPCOMING_FILE = 'upcoming.json'
+/** The next days' slates (I-20, I-21), in a folder next to OUT: upcoming/<date>.json, the static fallback. */
+export const UPCOMING_DIR = 'upcoming'
 const ENV_FILE = join(ROOT, '.env')
 
 /** Today's slate date: the local date in SLATE_TZ (default Africa/Johannesburg), not UTC (FRESH-01). */
@@ -122,7 +123,7 @@ export function jobStatus(reports) {
 export async function run({
   dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
-  db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep, excluded = null,
+  db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep, excluded = null, clock = () => new Date(),
 } = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
@@ -221,9 +222,10 @@ export async function run({
   // it; a ticket holding one is rebuilt below (its leg no longer names a match on the slate).
   const otherDay = dropOtherDayMatches(payload, dateISO)
   if (otherDay.removed.length) console.log(`[fetch] ${otherDay.removed.length} game(s) dated another day left the ${dateISO} slate`)
-  // Those dated tomorrow make tomorrow's slate (I-20), cut before statistics and tickets.
-  const nextISO = addDays(dateISO, 1)
-  const nextFresh = nextDaySlate(structuredClone(payload), otherDay.taken, nextISO)
+  // Those dated tomorrow and the day after make those days' slates (I-20, I-21), cut before
+  // statistics and tickets.
+  const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
+  const aheadFresh = ahead.map((iso) => nextDaySlate(structuredClone(payload), otherDay.taken, iso))
   // A ticket whose leg names no match on the slate, or that holds one match twice, is wrong
   // (I-05): rebuild like an excluded match.
   if (payload.accumulators && ticketsNeedRebuild(payload)) {
@@ -260,7 +262,7 @@ export async function run({
       payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
     }
   } else {
-    payload.accumulators = buildAccumulators(payload, { now: new Date() }) // never a game already started (I-19)
+    payload.accumulators = buildAccumulators(payload, { now: clock() }) // never a game already started (I-19)
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}) }
   }
@@ -269,9 +271,22 @@ export async function run({
   console.log(`[fetch] accumulator tickets built (size×tickets): ${perSize.join(', ')}`)
 
   await mkdir(dirname(out), { recursive: true })
+  const upcomingDir = join(dirname(out), UPCOMING_DIR)
+  await mkdir(upcomingDir, { recursive: true })
+  const nexts = []
+  for (const [i, nextISO] of ahead.entries()) {
+    nexts.push(await saveNextDay({ fresh: aheadFresh[i], nextISO, load, save, excluded: excludedList, file: join(upcomingDir, `${nextISO}.json`), now: clock() }))
+  }
+  for (const f of await readdir(upcomingDir)) if (!ahead.some((d) => f === `${d}.json`)) await rm(join(upcomingDir, f)).catch(() => {})
+  const next = nexts[0]
+
+  // Mixed tickets over today and the next days (I-21): posted batches stay; a new batch when
+  // enough new games have appeared since the last one.
+  const mixed = addMixedBatch(payload.mixed?.batches ?? [], [payload, ...nexts], { now: clock() })
+  if (mixed.batches.length) payload.mixed = { batches: mixed.batches }
+  if (mixed.added) console.log(`[fetch] mixed batch ${mixed.added.batch}: ${mixed.added.tickets.filter((t) => t.status === 'built').length} tickets over ${mixed.added.days.join(', ')} (${mixed.added.newMatches} new games)`)
   await writeFile(out, JSON.stringify(payload, null, 2))
   console.log(`[fetch] wrote ${out}`)
-  const next = await saveNextDay({ fresh: nextFresh, nextISO, load, save, excluded: excludedList, file: join(dirname(out), UPCOMING_FILE) })
 
   if (jobs && jobId) {
     const status = jobStatus(reports)
@@ -320,7 +335,7 @@ export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], f
   await writeFile(file, JSON.stringify(next, null, 2))
   try {
     await save(nextISO, next, { index: false })
-    console.log(`[fetch] saved tomorrow's slate ${nextISO}: ${next.totals.matches} matches, ${built} provisional tickets`)
+    console.log(`[fetch] saved the ${nextISO} slate ahead: ${next.totals.matches} matches, ${built} provisional tickets`)
   } catch (e) {
     console.warn(`[fetch] could not save tomorrow's slate (${e.message})`)
   }

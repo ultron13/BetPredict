@@ -405,6 +405,8 @@ export function carryForward(prev, next) {
     matches: next.sports.reduce((s, x) => s + x.matches.length, 0),
     tips: next.sports.reduce((s, x) => s + x.matches.reduce((a, m) => a + (m.tips?.length || 0), 0), 0),
   }
+  // Mixed batches (I-21) are posted for good, like the day's tickets.
+  if (prev.mixed?.batches?.length) next.mixed = prev.mixed
   // Provisional tickets (tomorrow's, built a day ahead: I-20) are rebuilt on every run.
   if (prev.accumulators?.some((a) => a.status === 'built') && !prev.accumulatorsMeta?.provisional) {
     next.accumulators = prev.accumulators

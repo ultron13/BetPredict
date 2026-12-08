@@ -6,7 +6,7 @@ import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
 
-export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params, upcoming, today }) {
+export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params, upcoming, today, days }) {
   // ?match=<id> (from the assistant's fixture cards): that row opens and scrolls into view.
   const target = params?.get?.('match') || null
   // The input updates immediately; the (cheap but wide) list filter follows deferred.
@@ -24,7 +24,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
   return (
     <div className="page page--predictions">
       <div className="toolbar">
-        {today && <DaySwitch today={today} value={date} upcoming={upcoming} onChange={setDate} />}
+        {today && <DaySwitch today={today} value={date} days={days} upcoming={upcoming} onChange={setDate} />}
         <DateNavigator dates={dates} value={date} onChange={setDate} />
       </div>
       <SportSelector counts={counts} value={filters.sport} onChange={(sport) => setFilters({ sport })} />
