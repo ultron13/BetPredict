@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (I-19: today's games only, 7 Dec deleted) · commit see `git log -1` · tests 1108/1108 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (I-20: Today / Tomorrow sections) · commit see `git log -1` · tests 1114/1114 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -295,6 +295,21 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   SoccerVital).
 
 ### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
+- [x] **I-20 Today and Tomorrow sections** (IMP-20-1..6 ✅). User, 2026-12-08: "there should be
+  a section for predictions generated, e.g. today and tomorrow, once it generated new bets".
+  - Games a preview dates **tomorrow** (dropped from today's slate by I-19) now make tomorrow's
+    slate (`nextDaySlate`), merged with what earlier runs stored for it. It is saved with
+    `saveSlate(date, slate, { index: false })`: readable by date, but not in the dated index, so
+    stats, settlement, the auto-update and the midnight build still treat today as newest. Also
+    written to `public/data/upcoming.json` (static fallback).
+  - Its tickets are **provisional** (`accumulatorsMeta.provisional`, built with `now`, no AI
+    summaries) and rebuilt on every run; `carryForward` never keeps provisional tickets, so the
+    00:01 build posts the final ones for the day (memory: daily tickets at midnight).
+  - UI: `DaySwitch` ("Today · Tomorrow n") on Predictions and Accumulators; Tomorrow is off until
+    its slate exists; the ticket note says the tickets are provisional and when the final ones come.
+  - Live `npm run fetch` 2026-12-08 15:17: today 360 games (28 dated other days left it);
+    tomorrow 16 games (football 15, ice hockey 1), 42 provisional tickets. Checked in the
+    browser (static snapshot; the API was not running).
 - [x] **I-19 Today's games only; yesterday's slate deleted; tickets never hold a started game**
   (IMP-19-1..4 ✅). Asked first; the user chose **delete the 7 Dec slate** and **only today,
   not finished**. Done:
@@ -897,6 +912,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 I-20: verify ✅ lint, 1114/1114, build ok; IDs ticked: IMP-20-1..6
 - 2026-12-08 I-19: verify ✅ lint, 1108/1108, cov 98.38 %, build ok; e2e 15/15; IDs ticked: IMP-19-1..4
 - 2026-12-08 loop 9 I-18: verify ✅ lint, 1104/1104, cov 98.39 %, build ok; e2e 15/15; IDs ticked: IMP-18-1..2
 - 2026-12-08 loop 8 I-17: verify ✅ lint, 1102/1102, cov 98.38 %, build ok; IDs ticked: IMP-17-1..4

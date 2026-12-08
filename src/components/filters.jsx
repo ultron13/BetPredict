@@ -47,6 +47,31 @@ export function DateNavigator({ dates, value, onChange }) {
   )
 }
 
+/**
+ * The "Today" and "Tomorrow" sections (I-20). `upcoming` is tomorrow's slate summary
+ * ({ date, matches, tickets }) or null: tomorrow is offered once previews have put games on it.
+ */
+export function DaySwitch({ today, value, upcoming, onChange }) {
+  const onTomorrow = upcoming && value === upcoming.date
+  return (
+    <div className="segmented day-switch" role="group" aria-label="Day">
+      <button type="button" aria-pressed={value === today} className={value === today ? 'is-on' : ''} onClick={() => onChange(today)}>
+        Today <span className="muted">{fmtDateShort(today)}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={Boolean(onTomorrow)}
+        className={onTomorrow ? 'is-on' : ''}
+        disabled={!upcoming}
+        title={upcoming ? `${upcoming.matches} matches, ${upcoming.tickets} provisional tickets` : "No previews for tomorrow's games yet"}
+        onClick={() => onChange(upcoming.date)}
+      >
+        Tomorrow {upcoming && <><span className="muted">{fmtDateShort(upcoming.date)}</span> <span className="sporttab-count num">{upcoming.matches}</span></>}
+      </button>
+    </div>
+  )
+}
+
 /** Sport tabs with live match counts; "All" first. */
 export function SportSelector({ counts, value, onChange }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0)

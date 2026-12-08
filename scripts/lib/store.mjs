@@ -40,9 +40,15 @@ export async function getClient() {
   return connecting
 }
 
-export async function saveSlate(date, payload) {
+/**
+ * `index: false` (I-20): tomorrow's slate, saved a day ahead, is readable by date but not listed
+ * (the newest listed date stays today for stats, settlement and the midnight build); the
+ * day's own run saves it again, listed.
+ */
+export async function saveSlate(date, payload, { index = true } = {}) {
   const c = await getClient()
   await c.set(KEY(date), JSON.stringify(payload), { EX: TTL_SECONDS })
+  if (!index) return
   await c.zAdd(INDEX, [{ score: epochDay(date), value: date }])
   await pruneOld()
 }

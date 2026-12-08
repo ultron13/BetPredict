@@ -77,6 +77,7 @@ function MarketMix({ markets }) {
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import TicketsPosted from '../components/TicketsPosted.jsx'
+import { DaySwitch } from '../components/filters.jsx'
 
 
 export function AccumulatorCard({ acca, slate, go }) {
@@ -218,7 +219,7 @@ function TrackRecord({ rows }) {
   )
 }
 
-export default function Accumulators({ slate, stats, params, setParams, go }) {
+export default function Accumulators({ slate, stats, params, setParams, go, upcoming, today, setDate }) {
   const accas = slate.accumulators || []
   const asked = Number(params.get('size'))
   const size = ACCA_SIZES.includes(asked) ? asked : ACCA_DEFAULT_SIZE
@@ -228,9 +229,14 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
   const current = acca?.ticket ?? 1
   const shortfall = tickets[0]?.ticketsBuilt < TICKETS_PER_SIZE ? tickets[0] : null
 
+  const days = today && setDate
+    ? <div className="toolbar"><DaySwitch today={today} value={slate.slateDate} upcoming={upcoming} onChange={(d) => { setParams({ size: null, ticket: null }); setDate(d) }} /></div>
+    : null
+
   if (!accas.length) {
     return (
       <div className="page">
+        {days}
         <EmptyState title="No accumulators for this date">
           Accumulators are built by the daily update from that day's expert and model predictions. Slates from before this feature have none.
         </EmptyState>
@@ -241,6 +247,7 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
 
   return (
     <div className="page">
+      {days}
       <div className="toolbar">
         <div className="segmented acca-sizes" role="group" aria-label="Accumulator size">
           {ACCA_SIZES.map((s) => {

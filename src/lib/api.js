@@ -49,7 +49,8 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
 
 export const slateUrls = (date) => ({
   api: date ? `/api/slate?date=${encodeURIComponent(date)}` : '/api/slate',
-  statics: date ? [`/data/history/${date}.json`, '/data/predictions.json'] : ['/data/predictions.json'],
+  // upcoming.json: tomorrow's slate (I-20), which is in no history file yet.
+  statics: date ? [`/data/history/${date}.json`, '/data/predictions.json', '/data/upcoming.json'] : ['/data/predictions.json'],
 })
 
 /** Health check: never throws. */

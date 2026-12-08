@@ -1,12 +1,12 @@
 import { useDeferredValue, useMemo } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { MatchList } from '../components/MatchRow.jsx'
-import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
+import { DateNavigator, DaySwitch, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
 import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
 
-export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params }) {
+export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params, upcoming, today }) {
   // ?match=<id> (from the assistant's fixture cards): that row opens and scrolls into view.
   const target = params?.get?.('match') || null
   // The input updates immediately; the (cheap but wide) list filter follows deferred.
@@ -24,6 +24,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
   return (
     <div className="page page--predictions">
       <div className="toolbar">
+        {today && <DaySwitch today={today} value={date} upcoming={upcoming} onChange={setDate} />}
         <DateNavigator dates={dates} value={date} onChange={setDate} />
       </div>
       <SportSelector counts={counts} value={filters.sport} onChange={(sport) => setFilters({ sport })} />

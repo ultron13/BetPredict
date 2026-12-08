@@ -31,15 +31,17 @@ import {
 } from './lib/providers.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
-import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches } from './lib/exclusions.mjs'
+import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate } from './lib/exclusions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
-import { localDate, slateZone } from '../shared/dates.mjs'
+import { localDate, slateZone, addDays } from '../shared/dates.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
 export const OUT = join(ROOT, 'public', 'data', 'predictions.json')
+/** Tomorrow's slate (I-20), next to OUT: the static fallback for the "Tomorrow" section. */
+export const UPCOMING_FILE = 'upcoming.json'
 const ENV_FILE = join(ROOT, '.env')
 
 /** Today's slate date: the local date in SLATE_TZ (default Africa/Johannesburg), not UTC (FRESH-01). */
@@ -205,7 +207,8 @@ export async function run({
 
   // Matches excluded by hand (config/excluded-matches.json) leave the slate on every run,
   // also when the stored slate carried them. Published tickets holding one are rebuilt.
-  const { removed, sizesHit } = dropExcludedMatches(payload, excluded ?? await loadExcludedMatches())
+  const excludedList = excluded ?? await loadExcludedMatches()
+  const { removed, sizesHit } = dropExcludedMatches(payload, excludedList)
   if (removed.length) {
     console.log(`[fetch] excluded by config/excluded-matches.json: ${removed.join(', ')}`)
     if (sizesHit.length) {
@@ -218,6 +221,9 @@ export async function run({
   // it; a ticket holding one is rebuilt below (its leg no longer names a match on the slate).
   const otherDay = dropOtherDayMatches(payload, dateISO)
   if (otherDay.removed.length) console.log(`[fetch] ${otherDay.removed.length} game(s) dated another day left the ${dateISO} slate`)
+  // Those dated tomorrow make tomorrow's slate (I-20), cut before statistics and tickets.
+  const nextISO = addDays(dateISO, 1)
+  const nextFresh = nextDaySlate(structuredClone(payload), otherDay.taken, nextISO)
   // A ticket whose leg names no match on the slate, or that holds one match twice, is wrong
   // (I-05): rebuild like an excluded match.
   if (payload.accumulators && ticketsNeedRebuild(payload)) {
@@ -265,6 +271,7 @@ export async function run({
   await mkdir(dirname(out), { recursive: true })
   await writeFile(out, JSON.stringify(payload, null, 2))
   console.log(`[fetch] wrote ${out}`)
+  const next = await saveNextDay({ fresh: nextFresh, nextISO, load, save, excluded: excludedList, file: join(dirname(out), UPCOMING_FILE) })
 
   if (jobs && jobId) {
     const status = jobStatus(reports)
@@ -285,8 +292,39 @@ export async function run({
   } finally {
     await closeStore().catch(() => {})
   }
-  console.log(`[fetch] ${payload.totals.sports} sports, ${payload.totals.matches} matches, ${payload.totals.tips} tips`)
+  console.log(`[fetch] ${payload.totals.sports} sports, ${payload.totals.matches} matches, ${payload.totals.tips} tips${next ? `; tomorrow ${next.totals.matches} matches` : ''}`)
   return payload
+}
+
+/**
+ * Tomorrow's slate (I-20): the games previews dated tomorrow, merged with what earlier runs
+ * stored for that date, with provisional tickets (rebuilt every run; the day's own 00:01 build
+ * replaces them) and no AI summaries (those come with the final tickets). Saved outside the
+ * dated index and written to `file`. Resolves to the slate, or null when there is none.
+ */
+export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], file, now = new Date() }) {
+  let prev = null
+  try {
+    prev = await load(nextISO)
+  } catch (e) {
+    console.warn(`[fetch] could not read the stored ${nextISO} slate (${e.message})`)
+  }
+  if (!fresh && !prev?.sports?.length) return null
+  const next = fresh ?? { ...prev, sports: [], totals: { sports: 0, matches: 0, tips: 0 } }
+  carryForward(prev, next)
+  dropExcludedMatches(next, excluded)
+  dropOtherDayMatches(next, nextISO)
+  next.accumulators = buildAccumulators(next, { now })
+  next.accumulatorsMeta = { builtAt: now.toISOString(), provisional: true, ai: { status: 'skipped', count: 0, note: 'Summaries are written for the final tickets at 00:01' } }
+  const built = next.accumulators.filter((a) => a.status === 'built').length
+  await writeFile(file, JSON.stringify(next, null, 2))
+  try {
+    await save(nextISO, next, { index: false })
+    console.log(`[fetch] saved tomorrow's slate ${nextISO}: ${next.totals.matches} matches, ${built} provisional tickets`)
+  } catch (e) {
+    console.warn(`[fetch] could not save tomorrow's slate (${e.message})`)
+  }
+  return next
 }
 
 /* v8 ignore start -- CLI entry */

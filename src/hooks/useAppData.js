@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadHealth, loadWithFallback, slateUrls } from '../lib/api.js'
+import { localISODate } from '../lib/format.js'
 
 const isArray = (d) => Array.isArray(d)
 const isStats = (d) => d && typeof d === 'object' && 'overall' in d
 const isSlate = (d) => d && Array.isArray(d.sports) && typeof d.slateDate === 'string'
+
+/** What the "Tomorrow" section needs to know of tomorrow's slate (I-20): null when there is none. */
+export function upcomingSummary(s) {
+  if (!s?.slateDate) return null
+  return { date: s.slateDate, matches: s.totals?.matches ?? 0, tickets: (s.accumulators || []).filter((a) => a.status === 'built').length }
+}
+
+const tomorrowISO = () => {
+  const d = new Date()
+  d.setDate(d.getDate() + 1)
+  return localISODate(d)
+}
 
 /**
  * Loads the dates index, stats and health once (and on refresh), plus the slate
@@ -14,6 +27,7 @@ export function useAppData(date) {
   const [meta, setMeta] = useState({ status: 'loading', dates: [], stats: null, health: null, origins: {} })
   const [slate, setSlate] = useState({ status: 'loading', data: null, origin: null, error: null })
   const [reloadKey, setReloadKey] = useState(0)
+  const [upcoming, setUpcoming] = useState(null)
   const cache = useRef(new Map())
 
   useEffect(() => {
@@ -37,6 +51,17 @@ export function useAppData(date) {
         loadedAt: new Date().toISOString(),
       })
     })
+    return () => ctrl.abort()
+  }, [reloadKey])
+
+  // Tomorrow's slate, saved a day ahead outside the dated index (I-20).
+  useEffect(() => {
+    const ctrl = new AbortController()
+    const day = tomorrowISO()
+    const { api, statics } = slateUrls(day)
+    loadWithFallback(api, statics, { signal: ctrl.signal, accept: (d) => isSlate(d) && d.slateDate === day })
+      .then(({ data }) => { if (!ctrl.signal.aborted) setUpcoming(upcomingSummary(data)) })
+      .catch(() => { if (!ctrl.signal.aborted) setUpcoming(null) })
     return () => ctrl.abort()
   }, [reloadKey])
 
@@ -65,5 +90,5 @@ export function useAppData(date) {
     setReloadKey((k) => k + 1)
   }, [])
 
-  return { ...meta, metaStatus: meta.status, slate, refresh }
+  return { ...meta, metaStatus: meta.status, slate, upcoming, refresh }
 }

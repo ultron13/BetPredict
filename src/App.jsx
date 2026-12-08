@@ -152,7 +152,8 @@ export default function App() {
 
   const filters = filtersFromParams(params)
   const setFilters = useCallback((patch) => setParams(patch, FILTER_DEFAULTS), [setParams])
-  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date ? null : d }), [setParams, data.dates])
+  // Today's date (the newest retained one) is the default view and leaves the URL clean.
+  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date || d === localISODate() ? null : d }), [setParams, data.dates])
   const go = useCallback((p, extra = {}) => {
     const keep = Object.fromEntries(CARRY.map((k) => [k, params.get(k)]))
     navigate(p, { ...keep, ...extra })
@@ -208,6 +209,8 @@ export default function App() {
         slateOrigin={data.slate.origin}
         origins={data.origins}
         retainedDates={data.dates}
+        upcoming={data.upcoming}
+        today={localISODate()}
         onRefresh={data.refresh}
         onAsk={features.assistant ? () => setAssistantOpen(true) : null}
       />

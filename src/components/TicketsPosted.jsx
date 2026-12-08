@@ -12,6 +12,15 @@ export function postedTickets(slate) {
 
 export default function TicketsPosted({ slate, className = 'dash-line' }) {
   const { count, at } = postedTickets(slate)
+  // Tomorrow's tickets, built a day ahead from the previews (I-20): rebuilt until midnight.
+  if (count && slate?.accumulatorsMeta?.provisional) {
+    return (
+      <p className={className}>
+        {count} provisional ticket{count === 1 ? '' : 's'} from tomorrow's previews
+        {at ? <>, built <time dateTime={at}>{fmtDateTime(at)}</time></> : ''}. They change as new previews arrive. The final tickets are posted at midnight.
+      </p>
+    )
+  }
   if (!count) return <p className={className}>No tickets posted for this date. {SCHEDULE}</p>
   return (
     <p className={className}>

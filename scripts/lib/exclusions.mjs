@@ -36,12 +36,13 @@ export async function loadExcludedMatches(file = EXCLUDED_FILE) {
  */
 /** Removes the matches `drop(sportKey, match)` names; recounts; reports removed keys and ticket sizes hit. */
 function removeMatches(slate, drop) {
-  const out = { removed: [], sizesHit: [] }
+  const out = { removed: [], sizesHit: [], taken: [] }
   const bySource = slate.ingest?.tipsBySource
   for (const sport of slate.sports || []) {
     sport.matches = sport.matches.filter((m) => {
       if (!drop(sport.key, m)) return true
       out.removed.push(key(sport.key, m.id))
+      out.taken.push({ sport: { key: sport.key, name: sport.name, icon: sport.icon }, match: m })
       for (const t of m.tips || []) if (bySource?.[t.source]) bySource[t.source]--
       return false
     })
@@ -63,7 +64,8 @@ function removeMatches(slate, drop) {
 export function dropExcludedMatches(slate, list) {
   if (!list?.length) return { removed: [], sizesHit: [] }
   const banned = new Set(list.map((m) => key(m.sport, m.id)))
-  return removeMatches(slate, (sport, m) => banned.has(key(sport, m.id)))
+  const { removed, sizesHit } = removeMatches(slate, (sport, m) => banned.has(key(sport, m.id)))
+  return { removed, sizesHit }
 }
 
 /**
@@ -76,4 +78,33 @@ export function dropOtherDayMatches(slate, dateISO, tz = slateZone()) {
     const day = m.kickoffUtc ? localDate(m.kickoffUtc, tz) : null
     return day != null && day !== dateISO
   })
+}
+
+/**
+ * Tomorrow's slate from the games `dropOtherDayMatches` took off today's (I-20): those whose
+ * kick-off is on `nextISO` locally, grouped by sport, with today's provenance fields. Null when
+ * none is dated tomorrow. It has no tickets: the caller builds provisional ones.
+ */
+export function nextDaySlate(today, taken, nextISO, tz = slateZone()) {
+  const sports = new Map()
+  for (const { sport, match } of taken) {
+    if (!match.kickoffUtc || localDate(match.kickoffUtc, tz) !== nextISO) continue
+    if (!sports.has(sport.key)) sports.set(sport.key, { ...sport, count: 0, matches: [] })
+    const s = sports.get(sport.key)
+    s.matches.push(match)
+    s.count = s.matches.length
+  }
+  if (!sports.size) return null
+  const { accumulators: _a, accumulatorsMeta: _m, sports: _s, totals: _t, ...rest } = today
+  const list = [...sports.values()]
+  return {
+    ...rest,
+    slateDate: nextISO,
+    sports: list,
+    totals: {
+      sports: list.length,
+      matches: list.reduce((n, s) => n + s.matches.length, 0),
+      tips: list.reduce((n, s) => n + s.matches.reduce((a, m) => a + (m.tips?.length || 0), 0), 0),
+    },
+  }
 }
