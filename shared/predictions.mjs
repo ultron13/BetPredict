@@ -19,6 +19,7 @@ export const SOURCE_KINDS = {
   bettingexpert: 'fixtures',
   sm: 'expert',
   sa: 'expert',
+  sv: 'expert',
   sk: 'expert',
   fw: 'expert',
   ds: 'expert',

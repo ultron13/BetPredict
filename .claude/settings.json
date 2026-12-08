@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "paypal@anthropic-plugin-directory": true,
+    "ux-superpowers@anthropic-plugin-directory": true
+  }
+}

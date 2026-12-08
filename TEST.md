@@ -428,6 +428,12 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-12-1 | `summariseAccumulators` with `onlyMissing` asks only for tickets without a summary and keeps those already written (`tests/shared/accumulators.test.mjs`) |
 | [x] IMP-12-2 | A later fetch on tickets posted with a failed AI report fills the missing summaries, keeps the tickets, legs and `builtAt`, adds `retriedAt`; without a key nothing is attempted (`tests/scripts/pipeline.test.mjs`) |
 | [x] IMP-13-1 | An empty state's title is an h2 on its own and an h3 inside a titled panel; an untitled panel does not shift it (`tests/ui/components.test.jsx`) |
+| [x] IMP-14-1 | `parseSoccerVital` on the saved 8 Dec page: page date, teams, competition, UTC kick-off, 1X2 tip, goals tip, predicted score, match link (`tests/scripts/soccervital.test.mjs`) |
+| [x] IMP-14-2 | The day-page URL for a date (`?date=DD-MM-YYYY`) |
+| [x] IMP-14-3 | Scrape keeps the local slate date's matches not yet kicked off (both overlapping UTC pages); tips: 1/X/2 → Match Result, O/U → Total Goals 2.5, score → Correct Score; no odds, no Double Chance |
+| [x] IMP-14-4 | A page for another date is ignored; an HTTP error becomes the source report |
+| [x] IMP-14-5 | Registered (`sv`) with robots, terms and the user's decision; enabled; labelled; on Data sources |
+| [x] IMP-14-6 | SoccerVital tips join a fixture from another source and set its kick-off |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

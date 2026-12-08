@@ -10,7 +10,7 @@ import { getHtml, pool } from './http.mjs'
 import { normName as norm } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
 import { ratingMethod } from '../../shared/ratings/index.mjs'
-import { zonedToUtc } from '../../shared/dates.mjs'
+import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mjs'
 
 export const BASE = 'https://www.bettingexpert.com'
 export const MAX_PER_SPORT = 30
@@ -305,6 +305,80 @@ export async function scrapeStatarea(dateISO) {
     return { map, report: report(map.size) }
   } catch (e) {
     console.warn(`[fetch] Statarea failed: ${e.message}`)
+    return { map, report: report(map.size, e.message) }
+  }
+}
+
+// ---------- SoccerVital: 1X2 tip, goals tip and predicted score per match (I-14) ----------
+// www.soccervital.com, checked 2026-12-08: robots.txt disallows only /thisgo/ for every
+// agent. Its terms forbid reproducing or copying "any portion of the Service"; the user was
+// told and chose to use it (personal use). The day page (/soccer-games/?date=DD-MM-YYYY, a
+// UTC day) lists each match with a kick-off in UTC, 1 / X / 2 odds (not used: whose prices
+// they are is not stated), a 1X2 tip, an Over/Under 2.5 goals tip ("O"/"U": the FAQ says
+// over means more than two goals) and a predicted score. Double Chance tips (1X, X2) are not
+// taken: settlement does not grade that market.
+export const SOCCERVITAL_URL = 'https://www.soccervital.com'
+const SV_RESULT = { 1: 'home', X: 'draw', 2: 'away' }
+
+/** The day page for an ISO date. */
+export const soccerVitalUrl = (dateISO) => `${SOCCERVITAL_URL}/soccer-games/?date=${dateISO.slice(8, 10)}-${dateISO.slice(5, 7)}-${dateISO.slice(0, 4)}`
+
+/** { date: the page's own date (ISO) or null, rows: [{ home, away, league, kickoffUtc, tip, goals, hg, ag, link }] }. */
+export function parseSoccerVital(html) {
+  const s = String(html)
+  const d = /datepicker\('setDate', '(\d{2})-(\d{2})-(\d{4})'\)/.exec(s)
+  const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null
+  const rows = []
+  if (!date) return { date, rows }
+  for (const group of s.split('<tr class="headupe">').slice(1)) {
+    const league = /title="([^"]+?) soccer results and prediction"/.exec(group)?.[1]
+    for (const r of group.match(/<tr class="twom"[\s\S]*?<\/tr>/g) ?? []) {
+      const link = /<a href="(https:\/\/www\.soccervital\.com\/[^"]+)" class="timegame"/.exec(r)?.[1] ?? null
+      const time = /class="timegame"[^>]*>(\d{1,2}:\d{2})</.exec(r)?.[1]
+      const home = /class="hometeam">([^<]+)</.exec(r)?.[1]
+      const away = /class="awayteam">([^<]+)</.exec(r)?.[1]
+      const cells = [...r.matchAll(/<td class="center32">([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim())
+      const score = /^(\d{1,2}):(\d{1,2})$/.exec(cells[5] ?? '')
+      if (!time || !home || !away || cells.length < 6) continue
+      rows.push({
+        home: decode(home).trim().slice(0, 80), away: decode(away).trim().slice(0, 80),
+        league: league ? decode(league).slice(0, 80) : null,
+        kickoffUtc: zonedToUtc(date, time.padStart(5, '0'), 'UTC'),
+        tip: cells[3], goals: cells[4], hg: score ? Number(score[1]) : null, ag: score ? Number(score[2]) : null, link,
+      })
+    }
+  }
+  return { date, rows }
+}
+
+/**
+ * SoccerVital's tips for the local slate date, as football extras ({ map, report }): both UTC
+ * days that overlap it are read, and only matches that have not kicked off by `now` are kept
+ * (a tip first seen after kick-off is not a prediction).
+ */
+export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZone() } = {}) {
+  const map = new Map()
+  try {
+    const pages = await Promise.all([addDays(dateISO, -1), dateISO].map(async (d) => ({ d, page: parseSoccerVital(await getHtml(soccerVitalUrl(d))) })))
+    for (const { d, page } of pages) {
+      if (page.date !== d) continue // the site answered with another day
+      for (const r of page.rows) {
+        if (!r.kickoffUtc || localDate(r.kickoffUtc, tz) !== dateISO || Date.parse(r.kickoffUtc) <= now.getTime()) continue
+        const side = SV_RESULT[r.tip]
+        const extra = []
+        if (side) extra.push({ market: 'Match Result', pick: side === 'home' ? `${r.home} to win` : side === 'away' ? `${r.away} to win` : 'Draw', odds: null, oddsKind: null, confidence: null })
+        if (r.goals === 'O' || r.goals === 'U') extra.push({ market: 'Total Goals', pick: r.goals === 'O' ? 'Over 2.5' : 'Under 2.5', odds: null, oddsKind: null, confidence: null })
+        if (!extra.length && r.hg == null) continue
+        map.set(`${norm(r.home)}|${norm(r.away)}`, {
+          source: 'sv', hg: r.hg, ag: r.ag, home: r.home, away: r.away, link: r.link ?? soccerVitalUrl(d), league: r.league,
+          kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16), extra,
+        })
+      }
+    }
+    console.log(`[fetch] SoccerVital: ${map.size} matches with tips`)
+    return { map, report: report(map.size) }
+  } catch (e) {
+    console.warn(`[fetch] SoccerVital failed: ${e.message}`)
     return { map, report: report(map.size, e.message) }
   }
 }

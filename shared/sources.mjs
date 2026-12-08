@@ -38,6 +38,13 @@ export const SOURCES = [
     envVar: null, tipSources: ['sa'],
   },
   {
+    id: 'sv', name: 'SoccerVital', role: 'expert', kind: 'scrape', sports: ['football'],
+    url: 'https://www.soccervital.com', paths: ['/soccer-games/?date={DD-MM-YYYY}'],
+    robots: 'Checked 2026-12-08: "User-Agent: * / Disallow: /thisgo/"; the day pages are allowed and no AI crawler is named.',
+    terms: 'Read 2026-12-08 (www.soccervital.com/terms/, last modified 20/05/2021): "You agree not to reproduce, duplicate, copy, sell, resell or exploit any portion of the Service." Told this, the user chose to use it, switched on, for personal use (2026-12-08). Only the stated 1 / X / 2 tip, the Over/Under 2.5 tip and the predicted score are kept; its odds are not used.',
+    envVar: null, tipSources: ['sv'],
+  },
+  {
     id: 'oddsapi', name: 'The Odds API', role: 'market', kind: 'api', sports: ['football', 'basketball', 'cricket'],
     url: 'https://the-odds-api.com', paths: ['/v4/sports', '/v4/sports/{key}/odds', '/v4/sports/{key}/scores'],
     robots: 'Not applicable: a keyed REST API used within its request quota.',

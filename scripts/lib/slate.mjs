@@ -44,6 +44,7 @@ export const SOURCES = {
   sm: { name: 'SportsMole', short: 'SM', color: '#e8462a', url: 'https://www.sportsmole.co.uk' },
   sk: { name: 'Sportskeeda', short: 'SK', color: '#13a05a', url: 'https://www.sportskeeda.com' },
   sa: { name: 'Statarea', short: 'ST', color: '#d4a017', url: 'https://www.statarea.com' },
+  sv: { name: 'SoccerVital', short: 'SV', color: '#2e9e6b', url: 'https://www.soccervital.com' },
   model: { name: 'BetPredict Model', short: 'AI', color: '#7c5cff', url: '' },
   fw: { name: 'FootballWhispers', short: 'FW', color: '#e23744', url: 'https://footballwhispers.com' },
   ds: { name: 'DailySports', short: 'DS', color: '#2f6df6', url: 'https://dailysports.net' },

@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (Loop 6 I-13: empty-state headings) · commit see `git log -1` · tests 1086/1086 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (Loop 7 I-14: SoccerVital source) · commit see `git log -1` · tests 1093/1093 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -11,10 +11,10 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1086 / 1086** |
+| Tests (vitest) | 1007 / 1007 | **1093 / 1093** |
 | Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
 | `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
-| Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
+| Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips); 8 Dec: 65 → **92 of 345** (I-14: SoccerVital) |
 | Football matches with statistics on today's slate | 5 rows, 4 fixtures (one listed twice): only those kicking off on the slate date | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
 | Matches counted, 31 days (`totalMatches`) | 787 | **610** (I-01) |
@@ -234,6 +234,21 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   users could not reach them by heading. `EmptyState` now renders an h2 under a page's h1 and
   an h3 inside a titled panel (a `HeadingLevel` context set by `Panel`); same look
   (`.state-title` margin reset). e2e 15/15.
+
+### Loop 7 (user: "improve the app and also add predictions from soccervital.com"), 2026-12-08
+- [x] **I-14 SoccerVital as a prediction source** (IMP-14-1..6 ✅). Checked first: robots.txt
+  `User-Agent: * / Disallow: /thisgo/` (day pages allowed); terms (`/terms/`, 20/05/2021):
+  "You agree not to reproduce, duplicate, copy, sell, resell or exploit any portion of the
+  Service". Asked the user: **"Build it and turn it on"** (personal use; recorded in the
+  registry's `terms`). `parseSoccerVital` / `scrapeSoccerVital` (`sv`): the day page
+  `/soccer-games/?date=DD-MM-YYYY` is a UTC day with UTC kick-offs (UEFA's 21:00 CET slot shows
+  20:00, the Championship's 19:45 GMT 19:45); both UTC days overlapping the local slate date
+  are read, a page that answers with another date is ignored, matches already kicked off are
+  skipped (a tip first seen after kick-off is not a prediction). Kept: 1 / X / 2 → Match
+  Result, O/U → Total Goals Over/Under 2.5, predicted score → Correct Score; not kept: its
+  odds (whose prices is not stated) and Double Chance (1X, X2: not graded). Live: 62 matches
+  with SoccerVital tips; matches with an expert pick on today's slate 65 → **92** (35 of the 62
+  also had another expert); 47 of 47 kick-offs that meet another source's agree.
 
 ### Needs the user (loop 5)
 - `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
@@ -817,6 +832,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 loop 7 I-14: verify ✅ lint, 1093/1093, cov 98.39 %, build ok; e2e 15/15; IDs ticked: IMP-14-1..6
 - 2026-12-08 loop 6 I-13: verify ✅ lint, 1086/1086, cov 98.41 %, build ok; e2e 15/15; IDs ticked: IMP-13-1
 - 2026-12-08 loop 6 I-12: verify ✅ lint, 1085/1085, cov 98.4 %, build ok; IDs ticked: IMP-12-1..2
 - 2026-12-08 loop 5 I-11: verify ✅ lint, 1084/1084, cov 98.4 %, build ok; e2e 15/15; IDs ticked: IMP-11-1..8

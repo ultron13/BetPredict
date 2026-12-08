@@ -465,6 +465,7 @@ describe('ingestion jobs and source switches (B10)', () => {
     ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea']])],
     ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
     ['https://www.statarea.com/', '<html><body>no predictions</body></html>'],
+    ['https://www.soccervital.com/', '<html><body>no games</body></html>'],
   ])
   const go = async (db, extra = {}) => {
     const { run } = await import('../../scripts/fetch-predictions.mjs')
@@ -500,9 +501,9 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(job.meta.sources.sk.retries).toBeGreaterThan(0)
     expect(job.error).toMatch(/^sk: /)
     // Every source has an entry, including switched-off ones.
-    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'footballdata', 'oddsapi', 'sa', 'sk', 'sm'])
+    expect(Object.keys(job.meta.sources).sort()).toEqual(['bettingexpert', 'curated', 'footballdata', 'oddsapi', 'sa', 'sk', 'sm', 'sv'])
     // A run where every source that ran failed is an error and is kept among failures.
-    await db.setSetting('sources.disabled', ['sm', 'bettingexpert', 'sa'])
+    await db.setSetting('sources.disabled', ['sm', 'bettingexpert', 'sa', 'sv'])
     await go(db)
     expect((await db.listJobs(5, { failures: true })).map((j) => j.status)).toEqual(['error'])
   })

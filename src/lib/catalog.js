@@ -51,6 +51,11 @@ export const PROVIDERS = [
     reportKey: 'sa', tipSources: ['sa'],
   },
   {
+    id: 'sv', name: 'SoccerVital', url: 'https://www.soccervital.com', kind: 'expert',
+    method: 'Scraped (HTML)', sports: 'Football', supplies: '1 / X / 2 tips, Over/Under 2.5 tips and predicted scores (its odds are not used)',
+    reportKey: 'sv', tipSources: ['sv'],
+  },
+  {
     id: 'oddsapi', name: 'The Odds API', url: 'https://the-odds-api.com', kind: 'market',
     method: 'REST API (key)', sports: 'Basketball, Cricket', supplies: 'Bookmaker consensus odds, final scores',
     reportKey: 'oddsapi', tipSources: ['oddsapi'],
@@ -78,6 +83,7 @@ export function linkLabel(link) {
   if (url.includes('bettingexpert')) return 'bettingexpert'
   if (url.includes('sportsmole')) return 'SportsMole'
   if (url.includes('statarea')) return 'Statarea'
+  if (url.includes('soccervital')) return 'SoccerVital'
   if (url.includes('sportskeeda')) return 'Sportskeeda'
   if (url.includes('the-odds-api')) return 'The Odds API'
   return 'Source'
