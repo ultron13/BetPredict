@@ -443,6 +443,8 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |
 | [x] IMP-17-3 | The Barcelona v Manchester City article found via the sitemap gives 2-1 and three stated tips; a 404 article is skipped |
 | [x] IMP-17-4 | One listing failing still scrapes; all listings failing is an error |
+| [x] IMP-18-1 | `sportsMoleLinks` takes preview links with or without a competition segment, once per fixture (`tests/scripts/sportsmole.test.mjs`) |
+| [x] IMP-18-2 | The Barcelona v Man City preview (under `/champions-league/preview/`) gives 3-2, its kick-off and competition; a 404 preview is skipped |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

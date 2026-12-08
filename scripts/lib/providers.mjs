@@ -217,12 +217,6 @@ export function tipsFromProvider(entry, home, away) {
   return tips
 }
 
-/** Unique "a-vs-b" links in source order, capped. */
-function uniqueLinks(links, cap) {
-  const seen = new Set()
-  return links.filter((l) => { const k = `${l[2]}|${l[3]}`; if (seen.has(k)) return false; seen.add(k); return true }).slice(0, cap)
-}
-
 // ---------- SportsMole: "We say: Home X-Y Away" ----------
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }
 /** Sports Mole states kick-offs in UK time (checked against football-data.org, 2026-12-07). */
@@ -250,25 +244,44 @@ export function parseSportsMoleEvent(html) {
 /** The kick-off a Sports Mole preview states, as an ISO UTC time; null when none (I-02). */
 export const parseSportsMoleKickoff = (html) => parseSportsMoleEvent(html).kickoffUtc
 
+export const SPORTSMOLE_MAX_ARTICLES = 60
+
+/**
+ * Preview links on Sports Mole's index, once per fixture: /football/<club>/preview/… and, for
+ * cup and European games, /football/<club>/<competition>/preview/… (I-18: on 8 Dec 24 of 42
+ * previews, every Champions League one, used the second form and were skipped).
+ */
+export function sportsMoleLinks(html, cap = SPORTSMOLE_MAX_ARTICLES) {
+  const seen = new Set()
+  const out = []
+  for (const m of String(html).matchAll(/href="(\/football\/[a-z0-9-]+\/(?:[a-z0-9-]+\/)?preview\/([a-z0-9-]+?)-vs-([a-z0-9-]+?)-prediction[^"]*\.html)"/g)) {
+    const key = `${m[2]}|${m[3]}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ path: m[1], home: m[2], away: m[3] })
+  }
+  return out.slice(0, cap)
+}
+
 export async function scrapeSportsMole() {
   const map = new Map()
   try {
-    const idx = await getHtml('https://www.sportsmole.co.uk/football/preview/')
-    const links = uniqueLinks([...idx.matchAll(/href="(\/football\/[a-z0-9-]+\/preview\/([a-z0-9-]+)-vs-([a-z0-9-]+)-prediction[^"]*\.html)"/g)], 40)
+    const links = sportsMoleLinks(await getHtml('https://www.sportsmole.co.uk/football/preview/'))
     await pool(links, 6, async (l) => {
-      const html = await getHtml(`https://www.sportsmole.co.uk${l[1]}`)
+      let html
+      try { html = await getHtml(`https://www.sportsmole.co.uk${l.path}`) } catch { return } // one preview failing skips it
       const m = html.match(/We say:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
       if (!m) return
       const { kickoffUtc, league } = parseSportsMoleEvent(html)
-      map.set(`${norm(l[2])}|${norm(l[3])}`, {
+      map.set(`${norm(l.home)}|${norm(l.away)}`, {
         source: 'sm', hg: +m[1], ag: +m[2], extra: [],
         ...(kickoffUtc ? { kickoffUtc, kickoff: kickoffUtc.slice(11, 16) } : {}),
         ...(league ? { league } : {}),
-        home: titleCase(l[2]), away: titleCase(l[3]),
-        link: `https://www.sportsmole.co.uk${l[1]}`,
+        home: titleCase(l.home), away: titleCase(l.away),
+        link: `https://www.sportsmole.co.uk${l.path}`,
       })
     })
-    console.log(`[fetch] SportsMole: ${map.size} verdicts`)
+    console.log(`[fetch] SportsMole: ${map.size} verdicts from ${links.length} previews`)
     return { map, report: report(map.size) }
   } catch (e) {
     console.warn(`[fetch] SportsMole failed: ${e.message}`)

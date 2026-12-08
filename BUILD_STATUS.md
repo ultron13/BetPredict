@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (Loop 8 I-17: Sportskeeda football discovery) · commit see `git log -1` · tests 1102/1102 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (Loop 9 I-18: Sports Mole competition previews) · commit see `git log -1` · tests 1104/1104 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -11,7 +11,7 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1102 / 1102** |
+| Tests (vitest) | 1007 / 1007 | **1104 / 1104** |
 | Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
 | `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips); 8 Dec: 65 → **92 of 345** (I-14: SoccerVital) |
@@ -281,6 +281,18 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   Barcelona v Manchester City has Match Result Barcelona, Over 2.5, BTTS Yes, 2-1, each linking
   to the article. The open Sportskeeda question (it blocks named AI crawlers; BetPredict
   fetches as a generic client) still stands under Needs the user.
+
+### Loop 9 (user: "add predictions from sportsmole.co.uk/football/barcelona/champions-league/preview/barcelona-vs-man-city-…_610623.html"), 2026-12-08
+- [x] **I-18 Sports Mole previews under a competition path** (IMP-18-1..2 ✅). Sports Mole
+  was already a source, but its link pattern took only `/football/<club>/preview/…`; on 8 Dec
+  24 of the 42 previews on the index (every Champions League one, the named article included)
+  sit under `/football/<club>/<competition>/preview/…` and were skipped. `sportsMoleLinks`
+  takes both forms (robots.txt allows them), up to 60; one failed preview is skipped.
+  Live: Sports Mole verdicts 18 → **41**; matches with an expert pick 109 → **119**;
+  Barcelona v Man City: "We say: Barcelona 3-2 Manchester City" → Match Result Barcelona,
+  3-2, Over 2.5, BTTS Yes, kick-off 20:00 UTC, Champions League, linking to the article; the
+  match now carries tips from all four expert sources (Statarea, Sportskeeda, Sports Mole,
+  SoccerVital).
 
 ### Needs the user (loop 5)
 - `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
@@ -864,6 +876,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 loop 9 I-18: verify ✅ lint, 1104/1104, cov 98.39 %, build ok; e2e 15/15; IDs ticked: IMP-18-1..2
 - 2026-12-08 loop 8 I-17: verify ✅ lint, 1102/1102, cov 98.38 %, build ok; IDs ticked: IMP-17-1..4
 - 2026-12-08 loop 7 I-16: verify ✅ lint, 1098/1098, cov 98.37 %, build ok; e2e 15/15; IDs ticked: IMP-16-1
 - 2026-12-08 loop 7 I-15: verify ✅ lint, 1097/1097, cov 98.37 %, build ok; IDs ticked: IMP-15-1..4

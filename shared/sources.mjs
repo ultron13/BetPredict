@@ -20,7 +20,7 @@ export const SOURCES = [
   },
   {
     id: 'sm', name: 'SportsMole', role: 'expert', kind: 'scrape', sports: ['football'],
-    url: 'https://www.sportsmole.co.uk', paths: ['/football/preview/', '/football/{league}/preview/{match}-prediction-….html'],
+    url: 'https://www.sportsmole.co.uk', paths: ['/football/preview/', '/football/{club}/preview/{match}-prediction-….html', '/football/{club}/{competition}/preview/{match}-prediction-….html'],
     robots: 'The preview index and preview articles are allowed for all user agents (only /preview/preview-index/ and utility paths are disallowed).',
     terms: NOT_REVIEWED, envVar: null, tipSources: ['sm'],
   },
