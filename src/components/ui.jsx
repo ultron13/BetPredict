@@ -1,4 +1,5 @@
 // Small presentation primitives shared by every page.
+import { createContext, useContext } from 'react'
 import { RefreshCw, TriangleAlert, Inbox, ExternalLink } from 'lucide-react'
 import { ciText, nText } from '../lib/analytics.js'
 
@@ -31,6 +32,10 @@ export function ExternalAnchor({ href, label, children, className = '' }) {
   )
 }
 
+// The heading level for a title inside the current section: 2 under a page's h1, 3 inside a
+// titled panel (whose own title is an h2).
+const HeadingLevel = createContext(2)
+
 export function Panel({ title, meta, actions, children, className = '', id }) {
   return (
     <section className={`panel ${className}`} aria-labelledby={id}>
@@ -43,16 +48,17 @@ export function Panel({ title, meta, actions, children, className = '', id }) {
           {actions && <div className="panel-actions">{actions}</div>}
         </header>
       )}
-      {children}
+      {title ? <HeadingLevel.Provider value={3}>{children}</HeadingLevel.Provider> : children}
     </section>
   )
 }
 
 export function EmptyState({ title, children, action }) {
+  const H = useContext(HeadingLevel) === 3 ? 'h3' : 'h2'
   return (
     <div className="state state--empty" role="status">
       <Inbox {...ICON} size={22} />
-      <p className="state-title">{title}</p>
+      <H className="state-title">{title}</H>
       {children && <p className="state-body">{children}</p>}
       {action}
     </div>

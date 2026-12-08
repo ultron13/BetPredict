@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (Loop 6 I-12: AI summaries for posted tickets) · commit see `git log -1` · tests 1085/1085 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (Loop 6 I-13: empty-state headings) · commit see `git log -1` · tests 1086/1086 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -11,7 +11,7 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1085 / 1085** |
+| Tests (vitest) | 1007 / 1007 | **1086 / 1086** |
 | Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
 | `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
@@ -206,7 +206,7 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
     absent from `scripts/lib/providers.mjs`); `Math.random` only makes local saved-slip ids;
     no lorem / sample / placeholder content in `src/`; matches without a stated time say TBD,
     without statistics "Not available" (IMP-10-4). `npm audit --omit=dev`: 0 vulnerabilities.
-  - Left as is (noted): an empty state's title is a styled paragraph, not a heading.
+  - Left as is (noted): an empty state's title is a styled paragraph, not a heading (fixed in I-13).
 
 - [x] **I-11 ★ Daily tickets, built at midnight and posted in the app** (IMP-11-1..8 ✅),
   user request 2026-12-08 ("in the app", "built midnight"). `server/auto-update.mjs`:
@@ -229,6 +229,11 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   onlyMissing: true })`); tickets, legs and `builtAt` stay as posted, and the report gains
   `retriedAt`. With the hourly refresh this retries every hour until it succeeds. Live: one run
   filled 11 of 11 (ticket 1 of each size, `ACCA_AI_MAX`); status error → ok.
+- [x] **I-13 Empty-state titles are headings** (IMP-13-1 ✅; noted in I-07 and I-10). The 22
+  empty states ("No accumulator for this date", …) had a styled `<p>` title, so screen-reader
+  users could not reach them by heading. `EmptyState` now renders an h2 under a page's h1 and
+  an h3 inside a titled panel (a `HeadingLevel` context set by `Panel`); same look
+  (`.state-title` margin reset). e2e 15/15.
 
 ### Needs the user (loop 5)
 - `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
@@ -812,6 +817,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 loop 6 I-13: verify ✅ lint, 1086/1086, cov 98.41 %, build ok; e2e 15/15; IDs ticked: IMP-13-1
 - 2026-12-08 loop 6 I-12: verify ✅ lint, 1085/1085, cov 98.4 %, build ok; IDs ticked: IMP-12-1..2
 - 2026-12-08 loop 5 I-11: verify ✅ lint, 1084/1084, cov 98.4 %, build ok; e2e 15/15; IDs ticked: IMP-11-1..8
 - 2026-12-07 loop 5 I-10: verify ✅ lint, 1076/1076, cov 98.41 %, build ok (main 306.88 kB); e2e **15/15**; smoke 26 page loads, 0 console errors; secrets and fake-data sweep clean; audit 0; IDs ticked: IMP-10-1..4, E2E-13..14

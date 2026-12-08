@@ -379,3 +379,19 @@ describe('a match without a source link (B17 finding)', () => {
     expect(screen.queryByRole('link', { name: /^Open on / })).toBeNull()
   })
 })
+
+// I-13: an empty state's title is a heading at the right level, so screen-reader users can jump
+// to it: under a page's h1 it is an h2; inside a titled panel (h2) it is an h3.
+describe('IMP-13 empty-state titles are headings', () => {
+  it('IMP-13-1 is an h2 on its own and an h3 inside a titled panel; an untitled panel does not shift it', () => {
+    const { unmount } = render(<EmptyState title="Nothing here">Body</EmptyState>)
+    expect(screen.getByRole('heading', { level: 2, name: 'Nothing here' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Body')
+    unmount()
+    const r = render(<Panel title="Box" id="box"><EmptyState title="Empty box" /></Panel>)
+    expect(screen.getByRole('heading', { level: 3, name: 'Empty box' })).toBeInTheDocument()
+    r.unmount()
+    render(<Panel><EmptyState title="Bare" /></Panel>)
+    expect(screen.getByRole('heading', { level: 2, name: 'Bare' })).toBeInTheDocument()
+  })
+})
