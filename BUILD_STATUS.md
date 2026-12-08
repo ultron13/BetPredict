@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (Loop 7 I-14: SoccerVital source) · commit see `git log -1` · tests 1093/1093 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (Loop 7 I-15: tip provenance, SoccerVital results) · commit see `git log -1` · tests 1097/1097 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -11,7 +11,7 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1093 / 1093** |
+| Tests (vitest) | 1007 / 1007 | **1097 / 1097** |
 | Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
 | `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips); 8 Dec: 65 → **92 of 345** (I-14: SoccerVital) |
@@ -249,6 +249,17 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   odds (whose prices is not stated) and Double Chance (1X, X2: not graded). Live: 62 matches
   with SoccerVital tips; matches with an expert pick on today's slate 65 → **92** (35 of the 62
   also had another expert); 47 of 47 kick-offs that meet another source's agree.
+- [x] **I-15 Each tip links to its own source; SoccerVital settles what the APIs miss**
+  (IMP-15-1..4 ✅). Found while checking I-14 live: on a match several sources cover, every
+  tip carried the *first* source's page (a SoccerVital tip linked to Statarea's), so the
+  "source" link was wrong. `mergeFootballExtras` now stamps each tip with its own entry's
+  link; live after one fetch: 176 of 176 SoccerVital tips link to their own match page.
+  Then `scripts/lib/soccervital-results.mjs`: SoccerVital match pages state the final score
+  with "FT" ("6 - 1"/"FT", Sevilla v Malaga, 7 Dec); settlement reads the page of an
+  unsettled football match with a SoccerVital tip from 2 h 15 min after kick-off, at most 40
+  pages a run, one at a time; no "FT" (not started, HT, AET) settles nothing. This covers
+  competitions football-data.org's free plan lacks (I-03's "no result source"). Not yet seen
+  live: today's first SoccerVital match kicks off 11:30 UTC; the API's hourly settle picks it up.
 
 ### Needs the user (loop 5)
 - `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
@@ -832,6 +843,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 loop 7 I-15: verify ✅ lint, 1097/1097, cov 98.37 %, build ok; IDs ticked: IMP-15-1..4
 - 2026-12-08 loop 7 I-14: verify ✅ lint, 1093/1093, cov 98.39 %, build ok; e2e 15/15; IDs ticked: IMP-14-1..6
 - 2026-12-08 loop 6 I-13: verify ✅ lint, 1086/1086, cov 98.41 %, build ok; e2e 15/15; IDs ticked: IMP-13-1
 - 2026-12-08 loop 6 I-12: verify ✅ lint, 1085/1085, cov 98.4 %, build ok; IDs ticked: IMP-12-1..2

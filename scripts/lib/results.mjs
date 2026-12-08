@@ -6,6 +6,8 @@
 //   4) TheSportsDB            → football (free test key "123" unless THESPORTSDB_KEY is set;
 //                               the old public key "3" was permanently disabled upstream; the free
 //                               key returns only a few events a day, so it settles little)
+//   5) SoccerVital match pages → football with a SoccerVital tip, read by settle.mjs per slate
+//                               (scripts/lib/soccervital-results.mjs, I-15)
 //
 // Besides the exact-name map, every score is kept in `list` with its local date (SLATE_TZ),
 // so settlement can match short names ("Nottm Forest") to full ones ("Nottingham Forest FC")
@@ -21,17 +23,19 @@ import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
 import { PREVIEW_DAYS } from '../../shared/identity.mjs'
 
+/** Adds a final score to `map` and `list`; `date` is the match's local date, or null when the source has none. */
+export function addResult(map, list, home, away, hg, ag, date = null) {
+  if (hg == null || ag == null || hg === '' || ag === '') return
+  if (!Number.isFinite(+hg) || !Number.isFinite(+ag)) return
+  const key = `${normName(home)}|${normName(away)}`
+  if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date })
+  map.set(key, { hg: +hg, ag: +ag })
+}
+
 export function createResultsMap() {
   const map = new Map()
   const list = []
-  /** Adds a final score; `date` is the match's local date, or null when the source has none. */
-  const put = (home, away, hg, ag, date = null) => {
-    if (hg == null || ag == null || hg === '' || ag === '') return
-    if (!Number.isFinite(+hg) || !Number.isFinite(+ag)) return
-    const key = `${normName(home)}|${normName(away)}`
-    if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date })
-    map.set(key, { hg: +hg, ag: +ag })
-  }
+  const put = (home, away, hg, ag, date = null) => addResult(map, list, home, away, hg, ag, date)
   return { map, list, put }
 }
 

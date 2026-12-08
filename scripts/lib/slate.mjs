@@ -110,7 +110,8 @@ export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated =
     for (const [key, e] of m) {
       if (!out.has(key)) out.set(key, { home: e.home, away: e.away, link: e.link, tips: [] })
       const x = out.get(key)
-      x.tips.push(...tipsFromProvider(e, e.home, e.away))
+      // Each tip keeps the page of the source that published it, not the first source's (I-15).
+      x.tips.push(...tipsFromProvider(e, e.home, e.away).map((t) => (t.sourceUrl || !e.link ? t : { ...t, sourceUrl: e.link })))
       // The first source that states a kick-off supplies it (I-02).
       if (e.kickoffUtc && !x.kickoffUtc) Object.assign(x, { kickoffUtc: e.kickoffUtc, kickoff: e.kickoff ?? e.kickoffUtc.slice(11, 16) })
       if (e.league && !x.league) x.league = e.league // the competition a source stated (I-03)

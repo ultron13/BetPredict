@@ -434,6 +434,10 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-14-4 | A page for another date is ignored; an HTTP error becomes the source report |
 | [x] IMP-14-5 | Registered (`sv`) with robots, terms and the user's decision; enabled; labelled; on Data sources |
 | [x] IMP-14-6 | SoccerVital tips join a fixture from another source and set its kick-off |
+| [x] IMP-15-1 | Regression: on a match two sources cover, each tip's `sourceUrl` is its own source's page (`tests/scripts/soccervital.test.mjs`) |
+| [x] IMP-15-2 | `parseSoccerVitalFinal`: a score only from a page that says FT; none for an upcoming page, HT or junk |
+| [x] IMP-15-3 | `soccerVitalFinals`: only unsettled football matches with a SoccerVital page, ≥ 2 h 15 min after kick-off, within the page budget; a failed fetch is skipped |
+| [x] IMP-15-4 | `settle` run settles a match from its SoccerVital page (`tests/scripts/settle-fresh.test.mjs`) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

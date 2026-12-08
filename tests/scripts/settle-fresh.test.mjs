@@ -200,3 +200,24 @@ describe('FRESH-02 settle grades earlier slates and rewrites their history', () 
     expect(await run({ store, log: silent })).toEqual({ settled: 0, backfilled: 0, days: 0 })
   })
 })
+
+describe('IMP-15 settlement reads SoccerVital final scores', () => {
+  it('IMP-15-4 a match no result API lists is settled from its SoccerVital page', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
+    const page = 'https://www.soccervital.com/sevilla-vs-malaga-soccer-prediction-jggaagjja.html'
+    const m = match({ id: 'sev-mal', home: 'Sevilla', away: 'Malaga', kickoffUtc: '2026-12-07T20:00:00.000Z', tips: [{ ...tip('sv', 'Match Result', 'Sevilla to win'), sourceUrl: page }] })
+    const slates = { '2026-12-07': slate('2026-12-07', [{ key: 'football', matches: [m] }]) }
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-07'],
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: async (d, s) => { slates[d] = s },
+    }
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] } })
+    const fetchHtml = vi.fn(async () => '<td id="loadresult" class="score"><div class="resultitle">6 - 1</div><div class="timeresult">FT</div></td>')
+    const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-08T06:00:00Z'), log: silent })
+    expect(out.settled).toBe(1)
+    expect(fetchHtml).toHaveBeenCalledWith(page)
+    expect(slates['2026-12-07'].sports[0].matches[0].result).toMatchObject({ status: 'won', score: '6-1' })
+  })
+})

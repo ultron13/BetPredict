@@ -14,7 +14,8 @@ import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
 import { settleSlate } from './lib/settlement.mjs'
-import { collectResults, materialise } from './lib/results.mjs'
+import { collectResults, materialise, addResult } from './lib/results.mjs'
+import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
 import { markResultSources } from '../shared/coverage.mjs'
 import { getHtml } from './lib/http.mjs'
 import { parseSportsMoleEvent } from './lib/providers.mjs'
@@ -53,7 +54,7 @@ const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, log = console } = {}) {
+export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, now = () => new Date(), log = console } = {}) {
   await store.getClient()
   try {
     const dates = await store.listDates()
@@ -72,11 +73,18 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
 
     const slates = []
     const budget = { left: COMPETITION_LOOKUPS }
+    const svBudget = { left: SV_PAGES_PER_RUN }
+    let svFinals = 0
     let settled = 0
     let backfilled = 0
     for (const d of dates) {
       const slate = await store.getSlate(d)
       if (!slate) continue
+      // I-15: final scores from SoccerVital match pages for matches the APIs do not list.
+      for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg) })) {
+        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date)
+        svFinals++
+      }
       const n = settleSlate(slate, results, undefined, list)
       // I-03: which unsettled tipped matches a result source lists at all.
       const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked) })
@@ -86,6 +94,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       backfilled += n.backfilled
       slates.push(slate)
     }
+    if (svFinals) log.log(`[settle] SoccerVital match pages gave ${svFinals} final score(s)`)
     log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
 
     await materialise(slates, dates, dataDir)

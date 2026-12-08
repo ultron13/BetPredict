@@ -107,3 +107,56 @@ describe('I-14 SoccerVital', () => {
     expect(m.kickoffUtc).toBe('2026-12-08T20:00:00.000Z')
   })
 })
+
+describe('I-15 per-source provenance and SoccerVital results', () => {
+  it('IMP-15-1 regression: on a match several sources cover, each tip links to the page of the source that published it', () => {
+    const e = (source, link, pick) => ({ source, hg: null, ag: null, home: 'Benevento', away: 'Padova', link, extra: [{ market: 'Match Result', pick, odds: null, oddsKind: null, confidence: null }] })
+    const extras = mergeFootballExtras([
+      new Map([['benevento|padova', e('sa', 'https://www.statarea.com/predictions/date/2026-12-08', 'Benevento to win')]]),
+      new Map([['benevento|padova', e('sv', 'https://www.soccervital.com/benevento-vs-padova-soccer-prediction-jggaaga86.html', 'Benevento to win')]]),
+    ], tipsFromProvider, '2026-12-08')
+    const [m] = buildSportMatches(SPORTS[0], [{ slug: 'benevento-vs-padova', home: 'Benevento', away: 'Padova', kickoff: '11:30', link: 'x' }], extras, '2026-12-08')
+    expect(m.tips.map((t) => [t.source, t.sourceUrl])).toEqual([
+      ['sa', 'https://www.statarea.com/predictions/date/2026-12-08'],
+      ['sv', 'https://www.soccervital.com/benevento-vs-padova-soccer-prediction-jggaaga86.html'],
+    ])
+  })
+})
+
+describe('I-15 SoccerVital final scores', async () => {
+  const { parseSoccerVitalFinal, soccerVitalFinals, SV_SETTLE_AFTER_MS } = await import('../../scripts/lib/soccervital-results.mjs')
+  const { tip, match, slate } = await import('../fixtures.mjs')
+  const FT = readFileSync(new URL('./fixtures/soccervital-match-ft.html', import.meta.url), 'utf8')
+  const UPCOMING = readFileSync(new URL('./fixtures/soccervital-match-upcoming.html', import.meta.url), 'utf8')
+  const svTip = (pick, url) => ({ ...tip('sv', 'Match Result', pick), sourceUrl: url })
+
+  it('IMP-15-2 reads a final score only from a page that says FT', () => {
+    expect(parseSoccerVitalFinal(FT)).toEqual({ hg: 6, ag: 1 }) // Sevilla 6 - 1 Malaga, 7 Dec
+    expect(parseSoccerVitalFinal(UPCOMING)).toBeNull() // empty score, "17:45"
+    expect(parseSoccerVitalFinal('<div class="resultitle">1 - 1</div><div class="timeresult">HT</div>')).toBeNull()
+    expect(parseSoccerVitalFinal('junk')).toBeNull()
+  })
+
+  it('IMP-15-3 checks only unsettled football matches with a SoccerVital page, long enough after kick-off, within a budget', async () => {
+    const url = (s) => `https://www.soccervital.com/${s}-soccer-prediction-x.html`
+    const done = match({ id: 'a', home: 'Sevilla', away: 'Malaga', kickoffUtc: '2026-12-07T20:00:00.000Z', tips: [svTip('Sevilla to win', url('sevilla-vs-malaga'))] })
+    const soon = match({ id: 'b', home: 'Viking', away: 'Feyenoord', kickoffUtc: '2026-12-08T17:45:00.000Z', tips: [svTip('Draw', url('viking-vs-feyenoord'))] })
+    const settled = match({ id: 'c', home: 'P', away: 'Q', kickoffUtc: '2026-12-07T12:00:00.000Z', result: { status: 'won', score: '1-0' }, tips: [svTip('P to win', url('p-vs-q'))] })
+    const other = match({ id: 'd', home: 'R', away: 'S', kickoffUtc: '2026-12-07T12:00:00.000Z', tips: [{ ...tip('sa', 'Match Result', 'R to win'), sourceUrl: 'https://www.statarea.com/predictions/date/2026-12-07' }] })
+    const noTime = match({ id: 'e', home: 'T', away: 'U', kickoffUtc: null, tips: [svTip('T to win', url('t-vs-u'))] })
+    const broken = match({ id: 'f', home: 'V', away: 'W', kickoffUtc: '2026-12-07T12:00:00.000Z', tips: [svTip('V to win', url('v-vs-w'))] })
+    const s = slate('2026-12-07', [{ key: 'football', matches: [done, soon, settled, other, noTime, broken] }])
+    const fetchHtml = vi.fn(async (u) => { if (u.includes('v-vs-w')) throw new Error('HTTP 503'); return u.includes('sevilla') ? FT : UPCOMING })
+    const now = new Date('2026-12-08T18:00:00Z') // Viking v Feyenoord kicked off 15 min ago
+    expect(SV_SETTLE_AFTER_MS).toBe(135 * 60_000)
+    const budget = { left: 10 }
+    const out = await soccerVitalFinals(s, { fetchHtml, now, budget })
+    expect(out).toEqual([{ home: 'Sevilla', away: 'Malaga', hg: 6, ag: 1, date: '2026-12-07' }])
+    expect(fetchHtml.mock.calls.map(([u]) => u).sort()).toEqual([url('sevilla-vs-malaga'), url('v-vs-w')])
+    expect(budget.left).toBe(8)
+    // an exhausted budget fetches nothing
+    fetchHtml.mockClear()
+    expect(await soccerVitalFinals(s, { fetchHtml, now, budget: { left: 0 } })).toEqual([])
+    expect(fetchHtml).not.toHaveBeenCalled()
+  })
+})
