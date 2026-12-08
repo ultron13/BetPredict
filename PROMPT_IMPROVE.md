@@ -76,6 +76,17 @@ item's *Done when* is true and shown with evidence; it never means more features
   every page at 1280 and 375 px with no console errors, no-fake-data and secrets sweep
   (`git grep` for keys, `.env` never tracked). Record each with evidence.
 
+### P3: user request (2026-12-08)
+
+- **I-11 ★ Daily tickets, built at midnight and posted in the app.** The user: "our app should
+  automatically create and post daily tickets everyday", "In the app and be build midnight".
+  The API's hourly check drifts, so the build landed anywhere up to an hour after midnight,
+  or not at all while the server was down. *Done when:* the running API wakes at 00:01 local
+  every day and that run fetches (building the new date's tickets), a failed run is retried
+  within minutes, `/api/admin/refresh` shows the next build time, the Overview and Accumulators
+  pages say how many tickets were posted and when, and the cron fallback defaults to 00:01.
+  No external posting (Telegram, email) and never placing bets.
+
 ## Rules for this loop
 
 - Never place bets, log in to or act on any betting site or account. Never handle passwords.

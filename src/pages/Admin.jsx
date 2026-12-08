@@ -108,7 +108,8 @@ export function autoLine(auto) {
     : t.error ? `last check failed at ${fmtDateTime(t.at)}: ${t.error}`
       : t.ran ? `last run (${t.steps.join(' + ')}) at ${fmtDateTime(t.at)}`
         : `last check at ${fmtDateTime(t.at)} skipped (${t.reason})`
-  return `Automatic update every ${auto.minutes} min; ${last}${auto.nextAt ? `; next at ${fmtDateTime(auto.nextAt)}` : ''}.`
+  const daily = auto.dailyBuildAt ? ` Next daily tickets built ${fmtDateTime(auto.dailyBuildAt)}.` : ''
+  return `Automatic update every ${auto.minutes} min; ${last}${auto.nextAt ? `; next at ${fmtDateTime(auto.nextAt)}` : ''}.${daily}`
 }
 
 function RefreshPanel({ onFinished }) {

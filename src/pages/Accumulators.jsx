@@ -9,7 +9,7 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
-import { fmtDateTime, fmtDateShort, fmtPct } from '../lib/format.js'
+import { fmtDateShort, fmtPct } from '../lib/format.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -76,6 +76,7 @@ function MarketMix({ markets }) {
 
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
+import TicketsPosted from '../components/TicketsPosted.jsx'
 
 
 export function AccumulatorCard({ acca, slate, go }) {
@@ -226,7 +227,6 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
   const acca = tickets.find((a) => (a.ticket ?? 1) === askedTicket) ?? tickets[0] ?? accas.find((a) => a.size === size)
   const current = acca?.ticket ?? 1
   const shortfall = tickets[0]?.ticketsBuilt < TICKETS_PER_SIZE ? tickets[0] : null
-  const meta = slate.accumulatorsMeta
 
   if (!accas.length) {
     return (
@@ -260,9 +260,8 @@ export default function Accumulators({ slate, stats, params, setParams, go }) {
             )
           })}
         </div>
-        <p className="toolbar-note">
-          Built {meta?.builtAt ? fmtDateTime(meta.builtAt) : 'with the daily update'} from expert and model predictions; one leg per match, mixed markets and sports.
-        </p>
+        <TicketsPosted slate={slate} className="toolbar-note" />
+        <p className="toolbar-note">Built from expert and model predictions; one leg per match, mixed markets and sports.</p>
       </div>
 
       {tickets.length > 1 && (

@@ -401,3 +401,24 @@ describe('ReliabilityChart (A9)', () => {
     expect(document.body.textContent).toBe('BetPredict Model: 1 scored forecast so far; the reliability diagram needs at least 10 (30 outcome probabilities).')
   })
 })
+
+// I-11: the day's tickets are posted in the app; the Overview says when, and how many.
+describe('IMP-11 today\'s tickets are posted on the Overview', () => {
+  it('IMP-11-5 says how many tickets were posted and when, and that new ones come every day at midnight', () => {
+    const s = accaSlate()
+    s.accumulatorsMeta = { builtAt: '2026-12-03T22:01:00Z' }
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    const line = screen.getByText(/tickets? posted/)
+    const n = s.accumulators.filter((a) => a.status === 'built').length
+    expect(line).toHaveTextContent(`${n} ticket${n === 1 ? '' : 's'} posted ${new Date('2026-12-03T22:01:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
+    expect(line).toHaveTextContent('New tickets are posted every day at midnight.')
+    expect(line.querySelector('time')).toHaveAttribute('dateTime', '2026-12-03T22:01:00Z')
+  })
+
+  it('IMP-11-6 with no tickets for the date it says when the next ones are posted, not a time that never happened', () => {
+    const s = slate(D)
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    expect(screen.getByText(/No tickets posted for this date/)).toHaveTextContent('No tickets posted for this date. New tickets are posted every day at midnight.')
+    expect(screen.queryByText(/tickets? posted \d/)).toBeNull()
+  })
+})

@@ -417,6 +417,14 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-10-2 | Regression: several tickets of one size and date in the BetPredict history are separate rows showing their ticket, with distinct expand labels and no duplicate-key warning; the CSV has a Ticket column (`tests/ui/tracker.test.jsx`, `tests/ui/csv.test.jsx`) |
 | [x] IMP-10-3 | Secrets sweep (manual, recorded in BUILD_STATUS): `.env` never tracked or committed; real key values in no tracked file, `dist/` file or commit; no `OPENROUTER` in `dist/` |
 | [x] IMP-10-4 | No-fake-data sweep (manual, recorded): no seeded randomness for displayed probabilities, no sample or placeholder content in `src/`; smoke of every page at 1280 and 375 px with 0 console errors |
+| [x] IMP-11-1 | `nextDailyBuild`: the next 00:01 in the slate zone, today if not yet past, else tomorrow (`tests/server/auto-update.test.mjs`) |
+| [x] IMP-11-2 | The updater wakes at 00:01 even when the hourly tick would come later, then returns to hourly; `status()` reports `dailyBuildAt` |
+| [x] IMP-11-3 | The 00:01 tick sees yesterday's slate and runs fetch + settle (the fetch builds the new date's tickets) |
+| [x] IMP-11-4 | A failed run (exit code or error) retries after 5 min; a locked skip keeps the normal interval |
+| [x] IMP-11-5 | Overview accumulator panel: "N tickets posted <time>. New tickets are posted every day at midnight." with a `<time>` (`tests/ui/dashboard.test.jsx`) |
+| [x] IMP-11-6 | No tickets for the date: "No tickets posted for this date." plus the schedule, never an invented time |
+| [x] IMP-11-7 | Accumulators page shows the posted count and time and the midnight schedule (`tests/ui/accumulators.test.jsx`) |
+| [x] IMP-11-8 | Admin Refresh line names the next daily ticket build (`tests/ui/admin.test.jsx`) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

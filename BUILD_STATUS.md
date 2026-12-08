@@ -1,18 +1,18 @@
 # Build status
-_Last iteration: 2026-12-07 (Loop 5 I-10: definition-of-done sweep) · commit see `git log -1` · tests 1076/1076 · coverage 98.41 % statements_
+_Last iteration: 2026-12-08 (Loop 5 I-11: daily tickets at midnight) · commit see `git log -1` · tests 1084/1084 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-All ten items are done (I-10 recorded below). Open decisions are under "Needs the user (loop 5)".
+All eleven items are done (I-11, the user's daily-tickets request, recorded below). Open decisions are under "Needs the user (loop 5)".
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1076 / 1076** |
-| Coverage (statements) | 98.44 % | 98.41 % (gate 85 %) |
+| Tests (vitest) | 1007 / 1007 | **1084 / 1084** |
+| Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
 | `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips) |
 | Football matches with statistics on today's slate | 5 rows, 4 fixtures (one listed twice): only those kicking off on the slate date | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
@@ -27,6 +27,7 @@ All ten items are done (I-10 recorded below). Open decisions are under "Needs th
 | React duplicate-key warnings | Predictions (Hibernian v Rangers); Bet tracker 132 per load | **0** (I-05, I-10) |
 | Same match twice in one published ticket (today) | 8 of 63 tickets | **0** (I-05) |
 | `npm audit --omit=dev --audit-level=high` | 0 | 0 |
+| Daily tickets built at midnight | only when an hourly tick happened to land after midnight (drifting; none while the API was down) | **00:01 local every day** by the API; retry after 5 min; cron fallback 00:01 (I-11) |
 
 ### Items
 - [x] **I-01 ★ Each fixture counts once** (IMP-01-1..8 ✅). `shared/identity.mjs`:
@@ -206,6 +207,18 @@ All ten items are done (I-10 recorded below). Open decisions are under "Needs th
     no lorem / sample / placeholder content in `src/`; matches without a stated time say TBD,
     without statistics "Not available" (IMP-10-4). `npm audit --omit=dev`: 0 vulnerabilities.
   - Left as is (noted): an empty state's title is a styled paragraph, not a heading.
+
+- [x] **I-11 ★ Daily tickets, built at midnight and posted in the app** (IMP-11-1..8 ✅),
+  user request 2026-12-08 ("in the app", "built midnight"). `server/auto-update.mjs`:
+  `nextDailyBuild` (00:01 in `SLATE_TZ`); the updater's next wake is the interval cut short by
+  tonight's 00:01 and, after a failed run, by `RETRY_MS` (5 min); that tick sees yesterday's
+  slate, fetches, and the fetch builds and freezes the new date's tickets. `status()` (admin
+  `GET /api/admin/refresh`) adds `dailyBuildTime` and `dailyBuildAt`; the admin Refresh line
+  says "Next daily tickets built …". `TicketsPosted` on the Overview's accumulator panel and on
+  Accumulators: "54 tickets posted 8 Dec, 00:00. New tickets are posted every day at midnight."
+  `setup-cron.sh` defaults to 00:01 (not installed; the running API does it). Live: API
+  restarted, next build 2026-12-08T22:01Z = 00:01 on 9 Dec SAST; today's 54 tickets were posted
+  00:00:57 SAST. No external posting, no betting-site action.
 
 ### Needs the user (loop 5)
 - `THE_ODDS_API_KEY` (The Odds API): bookmaker prices, so market probabilities can be frozen
@@ -789,6 +802,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-08 loop 5 I-11: verify ✅ lint, 1084/1084, cov 98.4 %, build ok; e2e 15/15; IDs ticked: IMP-11-1..8
 - 2026-12-07 loop 5 I-10: verify ✅ lint, 1076/1076, cov 98.41 %, build ok (main 306.88 kB); e2e **15/15**; smoke 26 page loads, 0 console errors; secrets and fake-data sweep clean; audit 0; IDs ticked: IMP-10-1..4, E2E-13..14
 - 2026-12-07 loop 5 I-09: verify ✅ lint, 1073/1073, cov 98.41 %, build ok (main 306.60 kB); e2e 13/13; IDs ticked: IMP-09-1..2
 - 2026-12-07 loop 5 I-08: verify ✅ lint, 1073/1073, cov 98.4 %, build ok; IDs ticked: SEC-06, IMP-08-1..4; UI unchanged (no e2e needed)

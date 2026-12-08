@@ -190,3 +190,14 @@ describe('Accumulators page', () => {
     expect(selectionsText(six(s))).not.toMatch(/estimated chance/)
   })
 })
+
+describe('IMP-11 the Accumulators page says when the day\'s tickets were posted', () => {
+  it('IMP-11-7 shows the posting time and the daily midnight schedule', () => {
+    const s = testSlate()
+    renderPage(s)
+    const n = s.accumulators.filter((a) => a.status === 'built').length
+    const note = screen.getByText(/tickets posted/)
+    expect(note).toHaveTextContent(`${n} tickets posted ${new Date('2026-12-04T06:00:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
+    expect(note).toHaveTextContent('New tickets are posted every day at midnight')
+  })
+})

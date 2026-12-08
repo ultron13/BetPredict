@@ -266,3 +266,11 @@ describe('FRESH-04 the automatic updater in the Refresh panel', () => {
     expect(autoLine({ enabled: true, minutes: 30, lastTick: { at: '2026-12-07T10:00:00Z', ran: true, steps: ['fetch', 'settle'] }, nextAt: '2026-12-07T10:30:00Z' })).toMatch(/every 30 min; last run \(fetch \+ settle\) at .*; next at .*\.$/)
   })
 })
+
+describe('IMP-11 the Refresh panel names the next daily ticket build', () => {
+  it('IMP-11-8 adds "daily tickets built at <time>" when the API reports it', () => {
+    const at = '2026-12-07T22:01:00Z'
+    const when = new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    expect(autoLine({ enabled: true, minutes: 60, lastTick: null, nextAt: null, dailyBuildAt: at })).toBe(`Automatic update every 60 min; no check yet. Next daily tickets built ${when}.`)
+  })
+})

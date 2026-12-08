@@ -3,14 +3,22 @@
 //   - no slate, the newest slate is from an earlier local day, or it is older than the
 //     interval → fetch, then settle;
 //   - otherwise → settle only (results land during the day).
+// Besides the interval it wakes at 00:01 local (DAILY_BUILD_TIME), so each day's tickets are
+// built and posted at midnight however the hourly ticks drift; a failed run retries in 5 min.
 // One run at a time: the in-process refresher refuses a second run, and a Redis lock keeps
 // two API servers on the same Redis from both running. Failures are logged and reported in
 // `status()` (GET /api/admin/refresh), then retried on the next tick; nothing is thrown.
 import { randomUUID } from 'node:crypto'
 import { FULL_RUN } from './refresh.mjs'
-import { localDate, slateZone } from '../shared/dates.mjs'
+import { localDate, slateZone, zonedToUtc, addDays } from '../shared/dates.mjs'
 
 export const DEFAULT_MINUTES = 60
+// The day's tickets are built and posted at local midnight (user decision 2026-12-08). One
+// minute past, so the local date has certainly turned: the first run of a new local day
+// fetches (decideSteps), and the fetch builds the tickets for the new date.
+export const DAILY_BUILD_TIME = '00:01'
+// After a failed run, try again this soon rather than a whole interval later.
+export const RETRY_MS = 5 * 60_000
 // Longer than a slow fetch + settle (a few minutes), short enough that a crashed holder clears.
 const LOCK_TTL_MS = 30 * 60_000
 
@@ -30,6 +38,15 @@ export function decideSteps(latest, now = new Date(), minutes = DEFAULT_MINUTES,
   return ['settle']
 }
 
+/** The next DAILY_BUILD_TIME in `tz` strictly after `now`, as an ISO instant. */
+export function nextDailyBuild(now = new Date(), tz = slateZone()) {
+  const today = localDate(now, tz)
+  const at = zonedToUtc(today, DAILY_BUILD_TIME, tz)
+  return Date.parse(at) > now.getTime() ? at : zonedToUtc(addDays(today, 1), DAILY_BUILD_TIME, tz)
+}
+
+const failed = (r) => r?.reason === 'error' || (r?.ran && r.exitCode !== 0)
+
 export function createAutoUpdater({
   refresher, store, minutes = autoUpdateMinutes(), now = () => new Date(), log = () => {},
   timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) }, firstDelayMs = 5_000,
@@ -46,7 +63,7 @@ export function createAutoUpdater({
   }
 
   const self = {
-    status: () => ({ enabled, minutes, lastTick, nextAt }),
+    status: () => ({ enabled, minutes, lastTick, nextAt, dailyBuildTime: DAILY_BUILD_TIME, dailyBuildAt: enabled ? nextDailyBuild(now()) : null }),
 
     /** One check; resolves to what it did. Never throws. */
     async tick() {
@@ -85,8 +102,12 @@ export function createAutoUpdater({
       const loop = (delay) => {
         nextAt = new Date(now().getTime() + delay).toISOString()
         timer = timers.set(async () => {
-          await self.tick()
-          if (timer) loop(minutes * 60_000)
+          const r = await self.tick()
+          if (!timer) return
+          // The interval, cut short by a retry after a failure and by tonight's build time.
+          const t = now().getTime()
+          const base = failed(r) ? Math.min(RETRY_MS, minutes * 60_000) : minutes * 60_000
+          loop(Math.min(base, Date.parse(nextDailyBuild(new Date(t))) - t))
         }, delay)
       }
       loop(firstDelayMs)

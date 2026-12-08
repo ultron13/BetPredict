@@ -29,7 +29,11 @@ The API also keeps the data fresh on its own: every `AUTO_UPDATE_MINUTES` (defau
 turns it off) it fetches today's slate when the newest one is from an earlier day (or older
 than the interval) and otherwise settles finished matches. One run at a time, with a Redis lock
 across servers; the admin console's **Refresh** panel shows the last run, its error and the next
-check. When the newest slate is not today's, every page says so ("Today's slate is not
+check. **Daily tickets:** besides the interval it wakes at 00:01 local time (`SLATE_TZ`), so
+every day's accumulator tickets are built at midnight and posted in the app (Overview and
+Accumulators say how many and when; they stay fixed for that date). A failed run is retried
+after 5 minutes. If the API is not running at midnight, the tickets are built on its first
+check after start-up, or by the cron job (`setup-cron.sh` now defaults to 00:01). When the newest slate is not today's, every page says so ("Today's slate is not
 published yet") instead of showing old matches as today's.
 
 Optional `.env` (copy `.env.example`): `THE_ODDS_API_KEY` enables bookmaker odds (football,
@@ -763,7 +767,7 @@ npm run settle                 # settle finished matches + rebuild history/stats
 npm run rebuild-accas          # rebuild today's accumulator tickets from the stored slate (no scraping)
 ```
 
-Schedule it daily (default 06:00):
+Schedule it daily (default 00:01, when the day's tickets are built; the running API also does this itself):
 
 ```bash
 bash scripts/setup-cron.sh           # install

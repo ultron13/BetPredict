@@ -17,6 +17,7 @@ import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
 import { nText } from '../lib/analytics.js'
+import TicketsPosted from './TicketsPosted.jsx'
 
 const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
 
@@ -187,6 +188,7 @@ export function FeaturedAccaPanel({ slate, go }) {
       ) : (
         <EmptyState title="No accumulator for this date">There were not enough qualifying selections, or this slate predates accumulators.</EmptyState>
       )}
+      <TicketsPosted slate={slate} className="dash-line muted" />
       <p className="dash-line dash-line--icon">
         <Trophy {...ICON} size={14} />
         <span>

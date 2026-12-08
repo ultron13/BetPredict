@@ -1,6 +1,6 @@
 // FRESH-03 / FRESH-04: the API keeps its data fresh without cron.
 import { describe, it, expect, vi } from 'vitest'
-import { createAutoUpdater, decideSteps, autoUpdateMinutes } from '../../server/auto-update.mjs'
+import { createAutoUpdater, decideSteps, autoUpdateMinutes, nextDailyBuild, DAILY_BUILD_TIME, RETRY_MS } from '../../server/auto-update.mjs'
 
 const NOW = new Date('2026-12-07T10:00:00Z') // 12:00 in Johannesburg
 
@@ -150,5 +150,64 @@ describe('FRESH-04 failures are reported, never thrown', () => {
     refresher.start = vi.fn(() => null)
     const u = createAutoUpdater({ refresher, store: storeWith('2026-12-05', 'x'), minutes: 60, now: () => NOW, log: () => {} })
     expect(await u.tick()).toEqual({ ran: false, reason: 'busy' })
+  })
+})
+
+// I-11 (user decision 2026-12-08): the day's tickets are built at local midnight and posted in
+// the app, every day, without anyone pressing Refresh. The hourly tick drifts, so the updater
+// also wakes at 00:01 local; the first run of a new local day fetches, which builds the tickets.
+describe('IMP-11 daily tickets at midnight', () => {
+  const timersFor = () => {
+    const t = { set: vi.fn((fn) => { t.fns.push(fn); return t.fns.length }), clear: vi.fn(), fns: [] }
+    return t
+  }
+
+  it('IMP-11-1 the next build is 00:01 local (Johannesburg, UTC+2), today if not yet past, else tomorrow', () => {
+    expect(DAILY_BUILD_TIME).toBe('00:01')
+    expect(nextDailyBuild(new Date('2026-12-07T10:00:00Z'))).toBe('2026-12-07T22:01:00.000Z') // 12:00 → 00:01 on 8 Dec
+    expect(nextDailyBuild(new Date('2026-12-07T21:59:30Z'))).toBe('2026-12-07T22:01:00.000Z') // 23:59:30
+    expect(nextDailyBuild(new Date('2026-12-07T22:00:30Z'))).toBe('2026-12-07T22:01:00.000Z') // 00:00:30, 8 Dec
+    expect(nextDailyBuild(new Date('2026-12-07T22:01:00Z'))).toBe('2026-12-08T22:01:00.000Z') // at 00:01 → next night
+    expect(nextDailyBuild(new Date('2026-12-07T10:00:00Z'), 'UTC')).toBe('2026-12-08T00:01:00.000Z')
+  })
+
+  it('IMP-11-2 the updater wakes at 00:01 even when the hourly tick would come later', async () => {
+    let clock = new Date('2026-12-07T21:30:00Z') // 23:30 local
+    const timers = timersFor()
+    const u = createAutoUpdater({ refresher: fakeRefresher(), store: storeWith(null), minutes: 60, now: () => clock, log: () => {}, timers, firstDelayMs: 5 })
+    vi.spyOn(u, 'tick').mockResolvedValue({ ran: true, exitCode: 0 })
+    u.start()
+    await timers.fns[0]()
+    expect(timers.set.mock.calls[1][1]).toBe(31 * 60_000) // 23:30 → 00:01, not 00:30
+    expect(u.status()).toMatchObject({ nextAt: '2026-12-07T22:01:00.000Z', dailyBuildAt: '2026-12-07T22:01:00.000Z', dailyBuildTime: '00:01' })
+    clock = new Date('2026-12-07T22:01:00Z')
+    await timers.fns[1]()
+    expect(timers.set.mock.calls[2][1]).toBe(60 * 60_000) // back to hourly after midnight
+    expect(u.status().dailyBuildAt).toBe('2026-12-08T22:01:00.000Z')
+    u.stop()
+  })
+
+  it('IMP-11-3 the 00:01 tick sees yesterday\'s slate and fetches, which builds and posts the new day\'s tickets', async () => {
+    const refresher = fakeRefresher()
+    const midnight = new Date('2026-12-07T22:01:00Z')
+    // yesterday's slate was refreshed 31 minutes ago: still a new local day, so a full run
+    const u = createAutoUpdater({ refresher, store: storeWith('2026-12-07', '2026-12-07T21:30:00Z'), minutes: 60, now: () => midnight, log: () => {} })
+    expect(await u.tick()).toMatchObject({ ran: true, steps: ['fetch', 'settle'] })
+  })
+
+  it('IMP-11-4 a failed run is retried after a few minutes, not an hour (the night\'s tickets must not wait)', async () => {
+    const timers = timersFor()
+    const u = createAutoUpdater({ refresher: fakeRefresher(), store: storeWith(null), minutes: 60, now: () => new Date('2026-12-07T22:01:00Z'), log: () => {}, timers, firstDelayMs: 5 })
+    const tick = vi.spyOn(u, 'tick').mockResolvedValueOnce({ ran: true, exitCode: 1 }).mockResolvedValueOnce({ ran: false, reason: 'error' }).mockResolvedValue({ ran: false, reason: 'locked' })
+    u.start()
+    await timers.fns[0]()
+    expect(RETRY_MS).toBe(5 * 60_000)
+    expect(timers.set.mock.calls[1][1]).toBe(RETRY_MS)
+    await timers.fns[1]()
+    expect(timers.set.mock.calls[2][1]).toBe(RETRY_MS)
+    await timers.fns[2]() // locked: another server is running it, back to the normal interval
+    expect(timers.set.mock.calls[3][1]).toBe(60 * 60_000)
+    expect(tick).toHaveBeenCalledTimes(3)
+    u.stop()
   })
 })
