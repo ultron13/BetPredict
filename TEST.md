@@ -438,6 +438,7 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-15-2 | `parseSoccerVitalFinal`: a score only from a page that says FT; none for an upcoming page, HT or junk |
 | [x] IMP-15-3 | `soccerVitalFinals`: only unsettled football matches with a SoccerVital page, ≥ 2 h 15 min after kick-off, within the page budget; a failed fetch is skipped |
 | [x] IMP-15-4 | `settle` run settles a match from its SoccerVital page (`tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 
 ## 4. Golden conversation ★ (`tests/server/golden-conversation.test.mjs`)
 

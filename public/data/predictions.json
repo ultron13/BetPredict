@@ -328,9 +328,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ITALY - SERIE B",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -567,9 +567,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ITALY - SERIE B",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -751,7 +751,12 @@
               "retrievedAt": "2026-12-08T08:19:30.157Z",
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
-          ]
+          ],
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Egypt Premier League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "doma-united-vs-rivers-united-fc",
@@ -4931,9 +4936,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "INTERNATIONAL - CHAMPIONS LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           },
           "kickoffUtc": "2026-12-08T20:00:00.000Z",
           "stats": {
@@ -5338,9 +5343,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "INTERNATIONAL - CHAMPIONS LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -5423,9 +5428,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:00:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - EFL TROPHY KNOCKOUT STAGE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -5487,9 +5492,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - EFL TROPHY KNOCKOUT STAGE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -5552,9 +5557,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:00:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - EFL TROPHY KNOCKOUT STAGE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -5616,9 +5621,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - EFL TROPHY KNOCKOUT STAGE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -5712,9 +5717,9 @@
           ],
           "kickoffUtc": "2026-12-08T18:30:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ITALY - SERIE B",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -5807,9 +5812,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "CYPRUS - CYPRUS LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6089,9 +6094,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6153,9 +6158,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6217,9 +6222,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6281,9 +6286,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6346,9 +6351,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6411,9 +6416,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6475,9 +6480,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE NORTH",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6571,9 +6576,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6636,9 +6641,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6701,9 +6706,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:00:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6766,9 +6771,9 @@
           ],
           "kickoffUtc": "2026-12-08T19:45:00.000Z",
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -6830,9 +6835,9 @@
             }
           ],
           "resultSource": {
-            "provider": null,
+            "provider": "SoccerVital",
             "competition": "ENGLAND - NATIONAL LEAGUE",
-            "checkedAt": "2026-12-07T22:01:02.536Z"
+            "checkedAt": "2026-12-08T08:32:14.204Z"
           }
         },
         {
@@ -7181,6 +7186,11 @@
               "draws": 0,
               "awayWins": 0
             }
+          },
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "UEFA Champions League",
+            "checkedAt": "2026-12-08T08:27:38.056Z"
           }
         },
         {
@@ -7374,6 +7384,11 @@
               "draws": 0,
               "awayWins": 0
             }
+          },
+          "resultSource": {
+            "provider": "football-data.org",
+            "competition": "UEFA Champions League",
+            "checkedAt": "2026-12-08T08:27:38.056Z"
           }
         },
         {
@@ -7423,7 +7438,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T14:00:00.000Z"
+          "kickoffUtc": "2026-12-08T14:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Italy Serie B",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "ascoli-vs-juvestabia",
@@ -7472,7 +7492,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T16:15:00.000Z"
+          "kickoffUtc": "2026-12-08T16:15:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Italy Serie B",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "vvvvenlo-vs-waalwijk",
@@ -7521,7 +7546,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T17:45:00.000Z"
+          "kickoffUtc": "2026-12-08T17:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Netherlands Eerste Divisie",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "algharafa-vs-alnassr",
@@ -7570,7 +7600,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T16:00:00.000Z"
+          "kickoffUtc": "2026-12-08T16:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "AFC Champions League Elite",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "alahlijeddah-vs-shababalahlidubai",
@@ -7619,7 +7654,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T18:15:00.000Z"
+          "kickoffUtc": "2026-12-08T18:15:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "AFC Champions League Elite",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "alhussein-vs-alseeb",
@@ -7657,7 +7697,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T16:00:00.000Z"
+          "kickoffUtc": "2026-12-08T16:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "AFC Champions League Two",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "banantsii-vs-olympiayerevan",
@@ -7706,7 +7751,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T10:00:00.000Z"
+          "kickoffUtc": "2026-12-08T10:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Armenia First League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "araratii-vs-araratarmeniaii",
@@ -7755,7 +7805,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T10:00:00.000Z"
+          "kickoffUtc": "2026-12-08T10:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Armenia First League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "bkmaii-vs-pyunikii",
@@ -7804,7 +7859,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T10:00:00.000Z"
+          "kickoffUtc": "2026-12-08T10:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Armenia First League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "elgeish-vs-wadidegla",
@@ -7853,7 +7913,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T15:00:00.000Z"
+          "kickoffUtc": "2026-12-08T15:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Egypt Premier League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "alittihadalexandria-vs-enppi",
@@ -7891,7 +7956,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T18:00:00.000Z"
+          "kickoffUtc": "2026-12-08T18:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Egypt Premier League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "ceramicacleopatra-vs-elmokawloon",
@@ -7929,7 +7999,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T18:00:00.000Z"
+          "kickoffUtc": "2026-12-08T18:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "Egypt Premier League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "huddersfield-vs-newcastleunitedu",
@@ -7978,7 +8053,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:00:00.000Z"
+          "kickoffUtc": "2026-12-08T19:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England EFL Trophy",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "miltonkeynesdons-vs-chelseau",
@@ -8027,7 +8107,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:00:00.000Z"
+          "kickoffUtc": "2026-12-08T19:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England EFL Trophy",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "oxfordunited-vs-brentfordu",
@@ -8076,7 +8161,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:00:00.000Z"
+          "kickoffUtc": "2026-12-08T19:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England EFL Trophy",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "stevenage-vs-gillingham",
@@ -8125,7 +8215,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:00:00.000Z"
+          "kickoffUtc": "2026-12-08T19:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England EFL Trophy",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "wigan-vs-doncaster",
@@ -8174,7 +8269,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:00:00.000Z"
+          "kickoffUtc": "2026-12-08T19:00:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England EFL Trophy",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "bradford-vs-nottinghamforestu",
@@ -8223,7 +8323,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:30:00.000Z"
+          "kickoffUtc": "2026-12-08T19:30:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England EFL Trophy",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "solihullmoors-vs-worthing",
@@ -8272,7 +8377,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England National League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "aldershottown-vs-altrincham",
@@ -8321,7 +8431,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England National League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "southend-vs-bostonunited",
@@ -8370,7 +8485,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England National League",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "bedfordtown-vs-oxfordcity",
@@ -8408,7 +8528,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England National League - North",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "brackleytown-vs-afctelfordunited",
@@ -8457,7 +8582,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England National League - North",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "harboroughtown-vs-kingslynntown",
@@ -8495,7 +8625,12 @@
               "firstSeenAt": "2026-12-08T08:14:54.024Z"
             }
           ],
-          "kickoffUtc": "2026-12-08T19:45:00.000Z"
+          "kickoffUtc": "2026-12-08T19:45:00.000Z",
+          "resultSource": {
+            "provider": "SoccerVital",
+            "competition": "England National League - North",
+            "checkedAt": "2026-12-08T08:32:14.204Z"
+          }
         },
         {
           "id": "cavalier-sc-vs-racing-united",

@@ -107,3 +107,25 @@ describe('I-03 in the statistics', () => {
     expect(st.coverage.totals).toMatchObject({ noSource: 2, noSourceFinal: 2, listed: 1 })
   })
 })
+
+// I-16: a football match football-data.org does not list, but that has a SoccerVital match
+// page, has a result source: settlement reads the final score there (I-15).
+describe('IMP-16 SoccerVital counts as a result source', () => {
+  it('IMP-16-1 marks such a match SoccerVital (also when football-data.org was not reachable), so it is never "no result source"', async () => {
+    const { markResultSources, isNoResultSource } = await import('../../shared/coverage.mjs')
+    const { tip, match, slate } = await import('../fixtures.mjs')
+    const page = 'https://www.soccervital.com/real-cartagena-vs-envigado-soccer-prediction-jggaag5gg.html'
+    const sv = match({ id: 'rc', home: 'Real Cartagena', away: 'Envigado', league: 'Colombia Primera B', kickoffUtc: '2026-12-05T22:45:00.000Z', tips: [{ ...tip('sv', 'Match Result', 'Real Cartagena to win'), sourceUrl: page }] })
+    const none = match({ id: 'x', home: 'X', away: 'Y', kickoffUtc: '2026-12-05T12:00:00.000Z', tips: [tip('sa', 'Match Result', 'X to win')] })
+    const s = slate('2026-12-05', [{ key: 'football', matches: [sv, none] }])
+    const now = new Date('2026-12-08T09:00:00Z')
+    expect(markResultSources(s, { fixtures: [], fdChecked: true, fdTo: '2026-12-08' }, now)).toBe(2)
+    expect(sv.resultSource).toMatchObject({ provider: 'SoccerVital', competition: 'Colombia Primera B' })
+    expect(none.resultSource).toMatchObject({ provider: null })
+    expect(isNoResultSource(sv, '2026-12-05', now)).toBe(false)
+    expect(isNoResultSource(none, '2026-12-05', now)).toBe(true)
+    const s2 = slate('2026-12-05', [{ key: 'football', matches: [structuredClone({ ...sv, resultSource: undefined })] }])
+    markResultSources(s2, { fdChecked: false }, now)
+    expect(s2.sports[0].matches[0].resultSource).toMatchObject({ provider: 'SoccerVital' })
+  })
+})

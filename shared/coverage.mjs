@@ -1,5 +1,6 @@
 // Settlement coverage (I-03). A tipped match settles only if some result source lists it:
-// football-data.org (football, its free-plan competitions), The Odds API (basketball and
+// football-data.org (football, its free-plan competitions), SoccerVital match pages (football
+// with a SoccerVital tip, I-16), The Odds API (basketball and
 // cricket, with THE_ODDS_API_KEY). TheSportsDB's free key is also asked, but it returns a
 // few events a day, so it is not counted as covering anything. Settlement records on each
 // unsettled tipped match whether a source lists it (`resultSource`); 48 h after kick-off a
@@ -13,6 +14,10 @@ export const ODDS_API_RESULT_SPORTS = new Set(['basketball', 'cricket'])
 export const UNKNOWN_COMPETITION = 'Competition not stated'
 
 const DAY = 86_400_000
+// A SoccerVital match page: settlement reads the final score there (I-15), so a football
+// match with a SoccerVital tip linking to one has a result source (I-16).
+const SV_PAGE = /^https:\/\/www\.soccervital\.com\/[^/?#]+\.html$/
+const hasSoccerVitalPage = (m) => (m.tips ?? []).some((t) => t.source === 'sv' && SV_PAGE.test(t.sourceUrl ?? ''))
 const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / DAY)
 
 /** Whether a match has a tip that can be graded. */
@@ -45,15 +50,17 @@ export function markResultSources(slate, { fixtures = [], fdChecked = false, fdT
       if (m.result || !isTipped(m)) continue
       let source
       if (sp.key === 'football') {
-        if (!fdChecked) continue
+        const sv = hasSoccerVitalPage(m)
+        if (!fdChecked && !sv) continue
         // Kicking off after the window asked for: not checked yet.
         const kd = kickoffDate(m)
         if (fdTo && kd && kd > fdTo) {
           if (m.resultSource) { delete m.resultSource; n++ } // an earlier run's mark no longer applies
           continue
         }
-        const f = findFixture(m, slate.slateDate, fixtures)
-        source = f ? { provider: 'football-data.org', competition: f.competition ?? m.league ?? null } : { provider: null, competition: m.league ?? null }
+        const f = fdChecked ? findFixture(m, slate.slateDate, fixtures) : null
+        source = f ? { provider: 'football-data.org', competition: f.competition ?? m.league ?? null }
+          : { provider: sv ? 'SoccerVital' : null, competition: m.league ?? null }
       } else {
         source = { provider: oddsApi && ODDS_API_RESULT_SPORTS.has(sp.key) ? 'the-odds-api' : null, competition: m.league ?? null }
       }
