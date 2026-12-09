@@ -147,3 +147,11 @@ Iteration 1: bootstrap/discovery, no code (baseline vitest 1124/1124; 0 P0, 5 P1
 - Found: B-32 (P1), B-33, B-34, B-36 (P2), B-35 (P3).
 - Not done / risks: `RALPH_LP.md` (the owner's loop spec) is untracked and was left as it is; `public/data/**` is modified by the running app's auto-update and was not committed. Next iteration: B-32 (the only open P1).
 
+## Iteration 16 (2026-12-09): B-32
+- Baseline: verify pass at `1b1e720` (1193 passed, 4 skipped); e2e not run before the change.
+- Test first: `tests/server/compute-cache.test.mjs` failed before the change: `computeStats` "expected to be called 2 times, but got 4"; `summariseSlates` "1 time, got 2"; `/api/stats` bodies differed (`updatedAt` regenerated). After the first fix, a concurrency case (8 requests on an empty cache, slow store) failed with "getSlates expected 1 call, got 8": the cache stored values only after the build, so bursts at each TTL expiry rebuilt in parallel.
+- Change: `server/app.mjs`: `cached()` stores the in-flight promise and drops failed builds; `/api/stats` (per `days`), `/api/accumulators/history` (per `status`), `/api/dates` and the assistant's stats use it. Keys are bounded by the existing validation. Cached objects are only read (checked `assistant.mjs`, `slip-tools.mjs`). Commit `b92bdb6`.
+- Verify after: verify pass (1200 passed, 4 skipped; coverage 98.21 % statements); e2e 15/15 (3.7 min; load 6–10 with the dev servers running). Latency script against a scratch API on :3095 (live data, 300 requests per route at concurrency 10, load ~5–6): `/api/stats` p50 81 ms, p95 171 ms (before: p50 2,020 ms, run not finished in 5 min); `/api/dates` p50 51 ms; the whole script finished in under a minute.
+- Found: B-37 (P2): `/api/slate` (1.29 MB) and history are serialised and compressed on every request; slate p50 993 ms, p95 2,020 ms at concurrency 10.
+- Not done / risks: before and after latency were taken at different machine loads (2–4 vs 5–6); the gain is far larger than that difference. Next: B-37 or the a11y items (B-36 first, then B-33, B-34).
+

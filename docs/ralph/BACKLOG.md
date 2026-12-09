@@ -150,7 +150,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 ### B-31 No admin audit log; no admin MFA · open
 - **Priority:** P2   **Area:** security. Split before starting: B-31-a audit log of admin user changes (role, disable) and settings changes; B-31-b TOTP for admins (needs a dependency decision).
 
-### B-32 Stats, history and dates are recomputed on every request; a single client can saturate the API · open
+### B-32 Stats, history and dates are recomputed on every request; a single client can saturate the API · done (`b92bdb6`): computed answers cached per key, in-flight builds shared
 - **Priority:** P1   **Area:** reliability / performance
 - **Where:** `server/app.mjs` `/api/stats` (`computeStats`), `/api/accumulators/history` (`accumulatorHistory`), `/api/dates` (`summariseSlates`). Only `loadRetained()` is cached (15 s); the computation over the 31 retained slates runs synchronously on every request.
 - **Evidence (sweep 15, 2026-12-09, live data, scratch API on :3095, load ~2–3):** sequential `curl` ×6: `/api/stats` 0.48–0.69 s, `/api/stats?days=7` 0.48–0.55 s, `/api/accumulators/history` 0.15–0.19 s, `/api/dates` 0.07–0.09 s, `/api/sports` 0.004 s. Under 10 concurrent clients (access log of 1,646 requests): `/api/stats` p50 2,020 ms, max 18,647 ms; `/api/accumulators/history` p50 715 ms, max 8,462 ms; and the cheap `/api/dates` reached max 4,375 ms because the event loop was blocked.
@@ -185,6 +185,14 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Evidence:** the check passes in CI and locally, while the live data overflows at 320 px (B-33); the fixture slate does not produce the scrolling day strip or the 4-day switch.
 - **Fix:** add retained days and the next-days slates to the e2e fixture so the day strip and day switch render as with live data.
 - **Verify:** with the fixture change and before the B-33 fix, the check fails on the overflow.
+
+### B-37 Large responses are serialised and compressed on every request · open
+- **Priority:** P2   **Area:** performance
+- **Where:** `server/app.mjs` `/api/slate` (1.29 MB JSON, 84 KB gzip on live data) and `/api/accumulators/history` (468 KB, 12 KB gzip): `res.json()` runs `JSON.stringify` and compression per request on a cached object.
+- **Evidence (iteration 16, scratch API on :3095, live data, 300 requests at concurrency 10, load ~5–6):** `/api/slate` p50 993 ms, p95 2,020 ms; `/api/accumulators/history` p50 262 ms, p95 319 ms; the computed routes after B-32: `/api/stats` p50 81 ms.
+- **Risk:** the Overview and Predictions pages load the slate on every visit; under concurrent use it is now the CPU hot spot.
+- **Fix:** cache the serialised body (and an ETag) with the cached object; answer `If-None-Match` with 304; optionally pre-compress.
+- **Verify:** a test that a second request does not stringify again and that `If-None-Match` gets 304; latency script before and after.
 
 ## P3
 
