@@ -224,6 +224,28 @@ describe('API', () => {
     expect((await request(createApp({ store: fakeStore(data), distDir: join(dist, 'missing') })).get('/x')).status).toBe(404)
   })
 
+  it('serves the fallback snapshots the scripts write, not the copies frozen into the build (B-27)', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'dist-'))
+    const live = await mkdtemp(join(tmpdir(), 'data-'))
+    await mkdir(join(dist, 'data'))
+    await writeFile(join(dist, 'index.html'), '<!doctype html><div id="root"></div>')
+    await writeFile(join(dist, 'data', 'predictions.json'), '{"slateDate":"2026-11-01"}')
+    await writeFile(join(dist, 'data', 'only-in-build.json'), '{"old":true}')
+    await writeFile(join(live, 'predictions.json'), '{"slateDate":"2026-12-09"}')
+    const app = createApp({ store: fakeStore(data), distDir: dist, dataDir: live })
+    const res = await request(app).get('/data/predictions.json')
+    expect(res.body.slateDate).toBe('2026-12-09')
+    expect(res.headers['cache-control']).toBe('no-cache')
+    // A file the scripts have not written (yet) still comes from the build.
+    expect((await request(app).get('/data/only-in-build.json')).body.old).toBe(true)
+    // A missing snapshot is a 404, never index.html parsed as JSON by the fallback loader.
+    const missing = await request(app).get('/data/history/1999-01-01.json')
+    expect(missing.status).toBe(404)
+    expect(missing.text).not.toContain('id="root"')
+    // Without dataDir the build's copy is served, as before.
+    expect((await request(createApp({ store: fakeStore(data), distDir: dist })).get('/data/predictions.json')).body.slateDate).toBe('2026-11-01')
+  })
+
   it('caches hashed assets for good, revalidates index.html, and 404s missing assets', async () => {
     const dist = await mkdtemp(join(tmpdir(), 'dist-'))
     await mkdir(join(dist, 'assets'))

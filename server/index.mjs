@@ -41,6 +41,7 @@ const app = createApp({
   autoUpdater,
   assistantRatePerMin: config.assistantRatePerMin,
   distDir: join(ROOT, 'dist'),
+  dataDir: join(ROOT, 'public', 'data'),
   // Production: no cross-origin readers unless CORS_ORIGIN names them (B-17).
   corsOrigin: config.corsOrigin,
   rateLimitPerMin: config.rateLimitPerMin,

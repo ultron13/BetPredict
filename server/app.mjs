@@ -75,6 +75,9 @@ export function createApp({
   store = defaultStore,
   trustProxy = /** @type {boolean | number | string[]} */ (false),
   distDir = undefined,
+  // Where fetch/settle write the static fallback snapshots (public/data). Served at /data ahead
+  // of dist/, whose copies are frozen at build time (B-27).
+  dataDir = undefined,
   corsOrigin = /** @type {boolean | string | string[]} */ ('*'),
   cacheTtlMs = 15_000,
   rateLimitPerMin = 120,
@@ -366,6 +369,10 @@ export function createApp({
     app.use('/assets', express.static(join(distDir, 'assets'), { maxAge: '1y', immutable: true, index: false }))
     // A missing asset (an old bundle name after a deploy) is a 404, never index.html.
     app.use('/assets', (_req, res) => res.status(404).type('text/plain').send('Not found'))
+    // Snapshots change through the day: revalidated on every load (ETag), never cached blind.
+    if (dataDir && existsSync(dataDir)) app.use('/data', express.static(dataDir, { maxAge: 0, index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))
+    app.use('/data', express.static(join(distDir, 'data'), { maxAge: 0, index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))
+    app.use('/data', (_req, res) => res.status(404).type('text/plain').send('Not found'))
     app.use(express.static(distDir, { maxAge: '1h', index: false }))
     // SPA fallback for non-API GETs (Express 5 dropped the bare '*' route).
     app.use((req, res, next) => {
