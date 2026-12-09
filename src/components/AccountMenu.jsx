@@ -2,7 +2,7 @@
 // when signed in, a menu shows the account and signs out. Hidden when the account
 // service is unavailable (static hosting), so nothing on screen does nothing.
 import { useEffect, useId, useRef, useState } from 'react'
-import { LogIn, LogOut, UserRound, X } from 'lucide-react'
+import { LogIn, LogOut, Settings, UserRound, X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
 import { IconButton, ICON } from './ui.jsx'
@@ -87,10 +87,108 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   )
 }
 
+/** Change password and delete account (B-21, B-22). Mounted only while open. */
+export function AccountSettingsDialog({ onClose }) {
+  const auth = useAuth()
+  const ref = useRef(null)
+  const id = useId()
+  useFocusTrap(ref, true, onClose)
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [pwError, setPwError] = useState(null) // { field, message }
+  const [pwDone, setPwDone] = useState(false)
+  const [pwBusy, setPwBusy] = useState(false)
+  const [confirm, setConfirm] = useState('')
+  const [understood, setUnderstood] = useState(false)
+  const [delError, setDelError] = useState(null)
+  const [delBusy, setDelBusy] = useState(false)
+
+  const changePassword = async (e) => {
+    e.preventDefault()
+    if (pwBusy) return
+    setPwDone(false)
+    if (next.length < MIN_PASSWORD) { setPwError({ field: 'newPassword', message: `Use a new password of at least ${MIN_PASSWORD} characters.` }); return }
+    setPwBusy(true)
+    setPwError(null)
+    try {
+      await auth.changePassword(current, next)
+      setCurrent('')
+      setNext('')
+      setPwDone(true)
+    } catch (err) {
+      setPwError({ field: err.field ?? 'currentPassword', message: err.message })
+    } finally {
+      setPwBusy(false)
+    }
+  }
+  const deleteAccount = async (e) => {
+    e.preventDefault()
+    if (delBusy || !understood || !confirm) return
+    setDelBusy(true)
+    setDelError(null)
+    try {
+      await auth.deleteAccount(confirm)
+      onClose()
+    } catch (err) {
+      setDelError(err.message)
+      setDelBusy(false)
+    }
+  }
+  const pwErrId = `${id}-pw-error`
+  const invalid = (f) => (pwError?.field === f ? { 'aria-invalid': true, 'aria-describedby': pwErrId } : {})
+
+  return (
+    <div className="palette-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref}>
+        <header className="auth-head">
+          <h2 id={`${id}-title`}>Account settings</h2>
+          <IconButton icon={X} label="Close" onClick={onClose} />
+        </header>
+        <p className="auth-lede">Signed in as {auth.user?.email}.</p>
+
+        <form onSubmit={changePassword} noValidate aria-labelledby={`${id}-pw`}>
+          <h3 id={`${id}-pw`} className="auth-section">Change password</h3>
+          {/* Lets password managers file the new password under this account. */}
+          <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
+          <label className="auth-field">
+            <span>Current password</span>
+            <input type="password" autoComplete="current-password" autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} {...invalid('currentPassword')} />
+          </label>
+          <label className="auth-field">
+            <span>New password</span>
+            <input type="password" autoComplete="new-password" minLength={MIN_PASSWORD} value={next} onChange={(e) => setNext(e.target.value)} {...invalid('newPassword')} />
+          </label>
+          <small className="muted auth-hint">At least {MIN_PASSWORD} characters. You stay signed in here; other devices are signed out.</small>
+          {pwError && <p id={pwErrId} role="alert" className="auth-error">{pwError.message}</p>}
+          {pwDone && <p role="status" className="auth-ok">Password changed. Other devices have been signed out.</p>}
+          <button type="submit" className="btn btn--primary auth-submit" disabled={pwBusy}>{pwBusy ? 'Please wait…' : 'Change password'}</button>
+        </form>
+
+        <form onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
+          <h3 id={`${id}-del`} className="auth-section">Delete account</h3>
+          <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
+          <p className="muted">This removes your account, your saved and tracked accumulators, and your assistant conversations from BetPredict. It cannot be undone.</p>
+          <label className="auth-field">
+            <span>Password to confirm</span>
+            <input type="password" autoComplete="current-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} {...(delError ? { 'aria-invalid': true } : {})} />
+          </label>
+          <label className="auth-check">
+            <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+            <span>I understand this cannot be undone</span>
+          </label>
+          {delError && <p role="alert" className="auth-error">{delError}</p>}
+          <button type="submit" className="btn btn--danger auth-submit" disabled={delBusy || !understood || !confirm}>{delBusy ? 'Please wait…' : 'Delete my account'}</button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 export default function AccountMenu() {
   const auth = useAuth()
   const [dialog, setDialog] = useState(false)
   const [menu, setMenu] = useState(false)
+  const [settings, setSettings] = useState(false)
   const menuRef = useRef(null)
   const menuId = useId()
   useEffect(() => {
@@ -120,11 +218,15 @@ export default function AccountMenu() {
         <div className="account-menu" id={menuId}>
           <p className="account-email">{auth.user.email}</p>
           <p className="muted account-role">{auth.user.role === 'admin' ? 'Administrator' : 'Member'}</p>
+          <button type="button" className="btn" onClick={() => { setMenu(false); setSettings(true) }}>
+            <Settings {...ICON} /> Account settings
+          </button>
           <button type="button" className="btn" onClick={async () => { setMenu(false); try { await auth.signOut() } catch { /* the session ends server-side on expiry */ } }}>
             <LogOut {...ICON} /> Sign out
           </button>
         </div>
       )}
+      {settings && <AccountSettingsDialog onClose={() => setSettings(false)} />}
     </div>
   )
 }

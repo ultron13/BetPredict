@@ -1,6 +1,6 @@
 // Account state for the app: who is signed in, and the actions that change it.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { fetchMe, login, logout, register } from '../lib/auth.js'
+import { changePassword as changePasswordApi, deleteAccount as deleteAccountApi, fetchMe, login, logout, register } from '../lib/auth.js'
 
 export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -28,5 +28,14 @@ export function useAuthState() {
     await logout()
     setState((s) => ({ ...s, user: null }))
   }, [])
-  return { ...state, signIn, signUp, signOut }
+  const changePassword = useCallback(async (current, next) => {
+    const user = await changePasswordApi(current, next)
+    setState((s) => ({ ...s, user }))
+    return user
+  }, [])
+  const deleteAccount = useCallback(async (password) => {
+    await deleteAccountApi(password)
+    setState((s) => ({ ...s, user: null }))
+  }, [])
+  return { ...state, signIn, signUp, signOut, changePassword, deleteAccount }
 }

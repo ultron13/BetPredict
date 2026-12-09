@@ -14,11 +14,11 @@ const MESSAGES = {
   server: 'Something went wrong on our side. Try again in a moment.',
 }
 
-async function post(path, body) {
+async function send(method, path, body) {
   let res
   try {
     res = await fetch(path, {
-      method: 'POST',
+      method,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'BetPredict' },
       body: body ? JSON.stringify(body) : undefined,
@@ -32,6 +32,7 @@ async function post(path, body) {
   const code = data?.error || (res.status === 429 ? 'rate_limited' : 'server')
   throw new AuthError(code, data?.message || MESSAGES[code] || MESSAGES.server, data?.field ?? null)
 }
+const post = (path, body) => send('POST', path, body)
 
 /**
  * The signed-in user: { available: true, user } (user null when signed out), or
@@ -55,3 +56,7 @@ export async function fetchMe({ signal } = {}) {
 export const login = async (email, password) => (await post('/api/auth/login', { email, password })).user
 export const register = async (email, password) => (await post('/api/auth/register', { email, password })).user
 export const logout = () => post('/api/auth/logout')
+/** B-21: needs the current password; other sessions end, this one is renewed. */
+export const changePassword = async (currentPassword, newPassword) => (await post('/api/auth/password', { currentPassword, newPassword })).user
+/** B-22: deletes the account and everything saved to it. */
+export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { password })

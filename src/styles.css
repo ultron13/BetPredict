@@ -961,6 +961,15 @@ kbd {
 .auth-error { color: var(--lost); font-size: 13px; }
 .auth-submit { justify-content: center; padding: 9px 12px; }
 .auth-switch, .auth-note { font-size: 13px; }
+.auth-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.auth-section { font-size: 15px; }
+.auth-ok { color: var(--won); font-size: 13px; }
+.auth-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--ink-2); min-height: 24px; }
+.auth-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--lost); }
+.auth-dialog .auth-danger { border-top: 1px solid var(--line); padding-top: 14px; }
+.btn--danger { background: transparent; border-color: var(--lost); color: var(--lost); }
+.btn--danger:hover:not(:disabled) { background: var(--lost); color: var(--surface); }
+.btn--danger:disabled { cursor: not-allowed; }
 @media (max-width: 720px) { .account-label { display: none; } }
 
 /* Responsible gambling (B3): age gate, notices and the support page */
