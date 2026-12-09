@@ -10,7 +10,7 @@
 //   users:index               zset createdAt → user id
 //   session:{sha256(token)}   JSON { userId, createdAt, expiresAt }, Redis TTL = session life
 //   user:{id}:sessions        zset expiresAt → session hash
-//   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, createdAt, updatedAt }
+//   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, cashOut, results, audit, rev, createdAt, updatedAt }
 //   user:{id}:accas           zset updatedAt → accumulator id
 //   conv:{id}                 JSON conversation { id, ownerId, messages[], slip, createdAt, updatedAt }
 //   user:{id}:convs           zset updatedAt → conversation id
@@ -33,6 +33,8 @@ export const MAX_SAVED_PER_USER = 200
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
 export const AUDITED_FIELDS = ['stake', 'cashOut', 'currency', 'placedAt']
 export const MAX_AUDIT = 50
+// B-04: what a user edits. A change to any of these moves the revision; grading does not.
+const EDITED_FIELDS = ['name', 'legs', 'stake', 'currency', 'placedAt', 'cashOut']
 export const ACCA_SOURCES = ['custom', 'betpredict']
 export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
 
@@ -326,7 +328,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const limit = () => new DbError('limit', `at most ${MAX_SAVED_PER_USER} saved accumulators`)
     if ((await kv.zCard(index)) >= MAX_SAVED_PER_USER) throw limit()
     const t = now()
-    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), audit: [], createdAt: t, updatedAt: t }
+    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), audit: [], rev: 1, createdAt: t, updatedAt: t }
     await batch([setJson(`acca:${acca.id}`, acca), ['zAdd', index, Date.parse(t), acca.id]])
     // Saves racing past the check above (B-02): the oldest MAX_SAVED_PER_USER stay; a later one
     // takes itself back out.
@@ -339,23 +341,43 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
     return acca
   }
-  async function updateAccumulator(ownerId, id, patch = {}) {
+  // Read-check-write of one accumulator runs one at a time per id (B-04), so two edits from
+  // the same revision cannot both pass the check. This serialises within one API process;
+  // several processes would need Redis WATCH (docs/ralph/BACKLOG.md B-20).
+  const locks = new Map()
+  const withLock = (key, fn) => {
+    const run = (locks.get(key) ?? Promise.resolve()).then(fn)
+    const tail = run.catch(() => {})
+    locks.set(key, tail)
+    tail.then(() => { if (locks.get(key) === tail) locks.delete(key) })
+    return run
+  }
+  /**
+   * Apply `patch`. With `ifRev`, only when the stored revision is still that one; otherwise a
+   * DbError 'conflict' carrying the current record, and nothing is written (B-04).
+   */
+  const updateAccumulator = (ownerId, id, patch = {}, { ifRev } = {}) => withLock(`acca:${id}`, async () => {
     const a = await getAccumulator(ownerId, id)
     if (!a) return null
+    const rev = a.rev ?? 0
+    if (ifRev !== undefined && ifRev !== rev) throw Object.assign(new DbError('conflict', 'changed since it was loaded'), { current: a })
     const t = now()
     const fields = accaFields({ ...a, ...patch })
+    const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(fields[f] ?? null))
     // The trail is the server's (B-08): appended from the stored values, never taken from a client.
     const changes = AUDITED_FIELDS.filter((f) => (a[f] ?? null) !== (fields[f] ?? null)).map((f) => ({ at: t, field: f, from: a[f] ?? null, to: fields[f] ?? null }))
     const audit = [...(Array.isArray(a.audit) ? a.audit : []), ...changes].slice(-MAX_AUDIT)
-    const next = { ...a, ...fields, audit, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
+    const next = { ...a, ...fields, audit, rev: edited ? rev + 1 : rev, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
     await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]])
     return next
-  }
-  async function deleteAccumulator(ownerId, id) {
+  })
+  // Under the same lock: a delete landing between an update's read and write would otherwise
+  // be undone by that write (the record and its index entry put back).
+  const deleteAccumulator = (ownerId, id) => withLock(`acca:${id}`, async () => {
     if (!(await getAccumulator(ownerId, id))) return false
     await batch([['del', `acca:${id}`], ['zRem', `user:${ownerId}:accas`, id]])
     return true
-  }
+  })
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
 
   // ---- conversations (owner-scoped)
