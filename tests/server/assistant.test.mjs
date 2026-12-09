@@ -7,6 +7,7 @@ import {
   createAssistant, assistantFromEnv, AssistantError, SYSTEM_PROMPT, MAX_TURNS, MAX_CHARS, MAX_CONTEXT_CHARS, ACCA_CONTEXT_CHARS,
 } from '../../server/assistant.mjs'
 import { createApp } from '../../server/app.mjs'
+import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -286,7 +287,10 @@ describe('assistant API routes', () => {
     ping: async () => true,
   })
   const fake = (over = {}) => ({ configured: true, model: 'm', reply: vi.fn(async () => ({ reply: 'ok', model: 'm', matchIds: [], truncated: false })), ...over })
-  const appWith = (assistant, opts = {}) => createApp({ store: store(opts.slates), assistant, log: () => {}, ...opts })
+  // An in-memory database: without one the app opens the real Redis, which CI does not have
+  // (every test here then hung), and locally these tests wrote to the developer's Redis.
+  const memDb = () => createDb(memoryKv(), { log: { warn: () => {} } })
+  const appWith = (assistant, opts = {}) => createApp({ store: store(opts.slates), assistant, db: memDb(), log: () => {}, ...opts })
 
   it('never calls the model for cross-origin "simple" requests that skip the CORS preflight', async () => {
     // Browsers send text/plain, form and multipart POSTs from any site without a preflight;
@@ -387,10 +391,10 @@ describe('assistant API routes', () => {
   })
   it('POST streams errors as an event, but rejects bad requests with JSON before streaming', async () => {
     const log = vi.fn()
-    const busy = createApp({ store: store(), assistant: fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }), log })
+    const busy = createApp({ store: store(), db: memDb(), assistant: fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }), log })
     const r = await request(busy).post('/api/assistant').set('X-Requested-With', 'BetPredict').set('Accept', 'text/event-stream').send({ messages: [user('hi')] })
     expect(r.text).toBe('event: error\ndata: {"error":"assistant_busy"}\n\n')
-    const broken = createApp({ store: store(), assistant: fake({ reply: async () => { throw new Error('bug') } }), log })
+    const broken = createApp({ store: store(), db: memDb(), assistant: fake({ reply: async () => { throw new Error('bug') } }), log })
     const b = await request(broken).post('/api/assistant').set('X-Requested-With', 'BetPredict').set('Accept', 'text/event-stream').send({ messages: [user('hi')] })
     expect(b.text).toBe('event: error\ndata: {"error":"assistant_unavailable"}\n\n')
     expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ error: 'bug' }))
