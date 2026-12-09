@@ -82,7 +82,7 @@ export function memoryKv() {
   // The write commands batch() can hold (B-02), applied synchronously: no other call can run
   // between them, as with MULTI/EXEC.
   const WRITE = {
-    set: (k, v, { ttlSec } = {}) => { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    set: (k, v, { ttlSec = undefined } = {}) => { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
     del: (k) => { strings.delete(k); zsets.delete(k) },
     zAdd: (k, score, member) => { if (!zsets.has(k)) zsets.set(k, new Map()); zsets.get(k).set(member, score) },
     zRem: (k, member) => { zsets.get(k)?.delete(member) },
@@ -102,8 +102,8 @@ export function memoryKv() {
       return 'ok'
     },
     async get(k) { return live(k)?.v ?? null },
-    async set(k, v, { ttlSec } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
-    async setNX(k, v, { ttlSec } = {}) {
+    async set(k, v, { ttlSec = undefined } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    async setNX(k, v, { ttlSec = undefined } = {}) {
       if (live(k)) return false
       strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null })
       return true
@@ -143,8 +143,8 @@ export function redisKv(c) {
       return r === 1 ? 'ok' : r === 0 ? 'missing' : 'stale'
     },
     get: (k) => c.get(k),
-    set: (k, v, { ttlSec } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
-    setNX: async (k, v, { ttlSec } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
+    set: (k, v, { ttlSec = undefined } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
+    setNX: async (k, v, { ttlSec = undefined } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
     del: (k) => c.del(k),
     zAdd: (k, score, member) => c.zAdd(k, [{ score, value: member }]),
     zRem: (k, member) => c.zRem(k, member),
@@ -235,7 +235,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const id = await kv.get(`user:email:${normEmail(email)}`)
     return id ? getUser(id) : null
   }
-  async function createUser({ email, passwordHash, role = 'user' } = {}) {
+  async function createUser({ email = undefined, passwordHash = undefined, role = 'user' } = {}) {
     const e = normEmail(email)
     if (!EMAIL.test(e) || e.length > 254) throw invalid('a valid email address is required')
     if (typeof passwordHash !== 'string' || !passwordHash) throw invalid('a password hash is required')
@@ -381,7 +381,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
    * Apply `patch`. With `ifRev`, only when the stored revision is still that one; otherwise a
    * DbError 'conflict' carrying the current record, and nothing is written (B-04).
    */
-  const updateAccumulator = (ownerId, id, patch = {}, { ifRev } = {}) => withLock(`acca:${id}`, async () => {
+  const updateAccumulator = (ownerId, id, patch = {}, { ifRev = undefined } = {}) => withLock(`acca:${id}`, async () => {
     // Another process may write between our read and our write (B-20): the write only lands
     // if the record is still at the write we read (`ver`); otherwise read again (a few times).
     for (let attempt = 0; ; attempt++) {
@@ -430,7 +430,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const c = await readJson(`conv:${id}`)
     return c && c.ownerId === ownerId ? c : null
   }
-  async function appendMessages(ownerId, id, messages, { slip } = {}) {
+  async function appendMessages(ownerId, id, messages, { slip = undefined } = {}) {
     const c = await getConversation(ownerId, id)
     if (!c) return null
     for (const m of messages) {
@@ -480,7 +480,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return job
   }
   const getJob = (id) => readJson(`job:${id}`)
-  async function finishJob(id, { status, error = null, meta = {} } = {}) {
+  async function finishJob(id, { status = undefined, error = null, meta = {} } = {}) {
     if (!JOB_STATUSES.includes(status)) throw invalid(`status must be one of ${JOB_STATUSES.join(', ')}`)
     const j = await getJob(id)
     if (!j) return null

@@ -39,7 +39,7 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
   return {
     slateDate: latest?.slateDate ?? null,
     generatedAt: latest?.generatedAt ?? null,
-    slateAgeMinutes: latest?.generatedAt ? Math.max(0, Math.round((now - Date.parse(latest.generatedAt)) / 60_000)) : null,
+    slateAgeMinutes: latest?.generatedAt ? Math.max(0, Math.round((now.getTime() - Date.parse(latest.generatedAt)) / 60_000)) : null,
     matches: ms.length,
     unpriced: ms.filter((m) => !priced(m)).length,
     withoutProbabilities: ms.filter((m) => !m.probs).length,
@@ -56,7 +56,7 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
   }
 }
 
-export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = () => {}, onSettingsChanged = () => {} }) {
+export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, onSettingsChanged = () => {} }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
   r.use(requireAdmin, express.json({ limit: '4kb' }))

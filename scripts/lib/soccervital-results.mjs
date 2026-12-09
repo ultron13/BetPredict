@@ -21,7 +21,7 @@ export function parseSoccerVitalFinal(html) {
  * [{ home, away, hg, ag, date }] in the slate's own team names. Uses and decrements
  * `budget.left` per page fetched; a failed fetch is skipped (tried again next run).
  */
-export async function soccerVitalFinals(slate, { fetchHtml, now = new Date(), budget = { left: SV_PAGES_PER_RUN }, log = () => {} } = {}) {
+export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = new Date(), budget = { left: SV_PAGES_PER_RUN }, log = (..._args) => {} } = {}) {
   const out = []
   for (const sport of slate?.sports ?? []) {
     if (sport.key !== 'football') continue

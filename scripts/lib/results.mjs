@@ -55,7 +55,7 @@ export function dateWindows(from, to, size = 10) {
  * scores (returns how many); every one is pushed to `fixtures`, so settlement can tell a
  * match not played yet from one this source does not list at all (I-03).
  */
-export async function footballDataResults(dates, put, { apiKey, fetchImpl, sleep, tz = slateZone(), fixtures = [], report = {} } = {}) {
+export async function footballDataResults(dates, put, { apiKey = undefined, fetchImpl = undefined, sleep = undefined, tz = slateZone(), fixtures = [], report = /** @type {Record<string, any>} */ ({}) } = {}) {
   if (!apiKey || !dates.length) return 0
   const sorted = [...dates].sort()
   const client = createStatsClient({ apiKey, cache: memoryCache(), maxRequests: 6, ...(fetchImpl ? { fetchImpl } : {}), ...(sleep ? { sleep } : {}) })
@@ -75,7 +75,7 @@ export async function footballDataResults(dates, put, { apiKey, fetchImpl, sleep
   return added
 }
 
-export async function collectResults(dates, { dataDir, log = console, env = process.env, fetchImpl, sleep } = {}) {
+export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined } = {}) {
   const { map, list, put } = createResultsMap()
   const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: false, oddsApiChecked: false }
   const fixtures = []

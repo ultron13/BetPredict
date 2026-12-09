@@ -118,7 +118,7 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates }) {
       a = await db.updateAccumulator(req.user.id, req.params.id, patch, { ifRev })
     } catch (e) {
       if (!(e instanceof DbError && e.code === 'conflict')) throw e
-      return res.status(409).json({ error: 'conflict', message: 'This accumulator was changed somewhere else. The latest version is shown.', current: view(e.current, await loadSlates()) })
+      return res.status(409).json({ error: 'conflict', message: 'This accumulator was changed somewhere else. The latest version is shown.', current: view(/** @type {DbError & { current?: object }} */ (e).current, await loadSlates()) })
     }
     if (!a) return notFound(res)
     res.json(await present(db, req.user.id, a, await loadSlates()))

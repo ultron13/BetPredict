@@ -239,13 +239,13 @@ const UPSTREAM = {
 }
 
 export function createAssistant({
-  apiKey,
+  apiKey = undefined,
   model = DEFAULT_MODEL,
   timeoutMs = 45_000,
   maxTokens = 2500,
-  appUrl,
-  fetchImpl,
-  log = () => {},
+  appUrl = undefined,
+  fetchImpl = undefined,
+  log = (..._args) => {},
 } = {}) {
   const configured = Boolean(apiKey)
 
@@ -253,7 +253,7 @@ export function createAssistant({
    * `options` (from the admin settings, ADM-07): `model` overrides the configured model
    * when set; `maxToolRounds` caps the tool loop (1..MAX_TOOL_ROUNDS_LIMIT).
    */
-  async function reply({ messages, slate, stats, focusId, slip, onStep, onText, retained, user = null, getDb, options = {} }) {
+  async function reply({ messages, slate, stats, focusId = undefined, slip = undefined, onStep = undefined, onText = undefined, retained = undefined, user = null, getDb = undefined, options = /** @type {{ model?: string, maxToolRounds?: number }} */ ({}) }) {
     const useModel = options.model || model
     const rounds = Number.isInteger(options.maxToolRounds) ? Math.min(Math.max(options.maxToolRounds, 1), MAX_TOOL_ROUNDS_LIMIT) : MAX_TOOL_ROUNDS
     if (!configured) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
@@ -265,7 +265,7 @@ export function createAssistant({
       if (!getDb) return
       // Names the model invents share one bucket, so the counter set stays bounded.
       const name = TOOL_NAMES.includes(tool) ? tool : 'unknown_tool'
-      Promise.resolve().then(getDb).then((db) => db.recordToolUse(name, ok)).catch((e) => log('warn', 'tool_usage_not_recorded', { tool, error: e.message }))
+      Promise.resolve().then(() => getDb()).then((db) => db.recordToolUse(name, ok)).catch((e) => log('warn', 'tool_usage_not_recorded', { tool, error: e.message }))
     }
     const slipText = `\n\nThe user's current accumulator:\n${JSON.stringify(slipView(state.slip, state.sources))}`
     const convo = [{ role: 'system', content: `${SYSTEM_PROMPT}\n\nDATA:\n${ctx.text}${slipText}` }, ...messages]
@@ -304,7 +304,8 @@ export function createAssistant({
       }
     } catch (e) {
       if (!(e instanceof OpenRouterError)) throw e
-      log('error', 'assistant_upstream_failed', { reason: e.code, status: e.status ?? null, finish: e.finish ?? null, ms: Date.now() - started, tools: actions.length })
+      const detail = /** @type {OpenRouterError & { status?: number, finish?: string }} */ (e)
+      log('error', 'assistant_upstream_failed', { reason: e.code, status: detail.status ?? null, finish: detail.finish ?? null, ms: Date.now() - started, tools: actions.length })
       const [code, status] = UPSTREAM[e.code] ?? ['assistant_unavailable', 502]
       throw new AssistantError(code, status)
     }

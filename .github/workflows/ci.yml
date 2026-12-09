@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # Type check of shared/ (tsc --checkJs, tsconfig.json; B-06).
+      # Type check of shared/, server/ and scripts/ (tsc --checkJs, tsconfig.json; B-06, B-19).
       - run: npm run typecheck
       # Fails the job if coverage drops below 85% on any metric (vite.config.js thresholds).
       - run: npm run coverage

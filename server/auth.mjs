@@ -10,12 +10,13 @@
 // - Roles: `user`, `admin`. Sign-up always creates `user`; admins come from
 //   `npm run create-admin` only.
 import { scrypt as scryptCb, randomBytes, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
 import express from 'express'
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { DbError } from '../scripts/lib/db.mjs'
 
-const scrypt = promisify(scryptCb)
+// Not util.promisify: its typing drops the options argument this code always passes.
+const scrypt = (password, salt, keylen, opts) =>
+  new Promise((resolve, reject) => scryptCb(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key))))
 
 export const SESSION_COOKIE = 'bp_session'
 export const CSRF_HEADER = 'x-requested-with'
@@ -84,7 +85,7 @@ export function csrfGuard(req, res, next) {
  * Auth wiring for an app. `getDb` resolves the database lazily (so routes that never
  * touch accounts never connect). Returns { attachUser, requireUser, requireAdmin, router }.
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {} }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {} }) {
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   const setSession = (res, s) => res.cookie(SESSION_COOKIE, s.token, cookieOpts(Date.parse(s.expiresAt) - Date.now()))
 

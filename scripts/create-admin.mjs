@@ -13,7 +13,7 @@ import { hashPassword, MIN_PASSWORD } from '../server/auth.mjs'
  * Returns { action: 'created' | 'promoted' | 'unchanged', user, password? } (`password`
  * only when one was generated). Throws on an invalid email or a short ADMIN_PASSWORD.
  */
-export async function createAdmin(db, email, { password } = {}) {
+export async function createAdmin(db, email, { password = undefined } = {}) {
   const existing = await db.getUserByEmail(email)
   if (existing) {
     if (existing.role === 'admin') return { action: 'unchanged', user: existing }
