@@ -12,7 +12,7 @@ race-safe, and the authentication and account flows complete except for email. T
 container image, metrics, startup configuration checks and secret and image scanning. All local
 gates pass (verify; e2e 15/15 at `2539131`). Sweep 15 found that the statistics endpoints recomputed
 on every request, so one client inside the rate limit could saturate the API (B-32, P1, fixed in
-iteration 16). It also found WCAG 2.2 AA failures at 320 px and in two text colours (B-33, B-34). Verdict: conditionally
+iteration 16). It also found WCAG 2.2 AA failures at 320 px and in two text colours (B-33, B-34; fixed in iteration 18). Verdict: conditionally
 production-ready for a small single-host launch under the conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
@@ -25,6 +25,7 @@ production-ready for a small single-host launch under the conditions in §10.
 | Accounts | change password and delete my account, API and UI (`d0b1362`, `1af1bf4`, B-21, B-22) |
 | Observability | request ids (`3687edd`, B-05); access log, `/api/metrics`, `/api/live` (`496e8d2`, B-24) |
 | Performance | slate and history bodies cached with ETags and gzip (`f8a9dd9`, B-37); stats, history and dates cached, shared in-flight builds (`b92bdb6`, B-32) |
+| Accessibility | no sideways scroll at 320 px (`2633c66`, B-33); AA contrast on the selected day and counts (`dc841e9`, B-34); phone e2e checks that can fail (`8e7d8e2`, B-36) |
 | Reliability / ops | Redis backup/restore scripts, rehearsed (`4ded389`, B-07); container image and compose stack (`72ed096`, B-25); offline fallback serves fresh snapshots (`e112e4d`, B-27) |
 | Types / CI | `tsc --checkJs` over `shared/` (`d6740e1`, B-06), then `server/` and `scripts/` (`10e4d3f`, B-19); CI on every branch with Redis and e2e (`8d0e28a`, B-16) |
 | Docs | full docs set (`902716b`) |
@@ -59,8 +60,8 @@ forecasts excluded.
 | Container image HIGH/CRITICAL findings | 46 | 0 (B-26) |
 | `/api/stats` under 10 concurrent clients, warm (p50 / p95) | 2,020 ms / not reached (run stopped after 5 min) | 81 / 171 ms (B-32; load ~5–6) |
 | `/api/slate` under 10 concurrent clients (p50 / p95) | 993 / 2,020 ms (iteration 16, load 5–6) | 81 / 152 ms (B-37, load 2–5) |
-| Sideways scroll at 320 px | 10–13 px on 4 pages | not fixed yet (B-33) |
-| Lowest text contrast | 1.71:1 (dark theme, selected day) | not fixed yet (B-34) |
+| Sideways scroll at 320 px | 10–13 px on 4 pages (live); 173 px on the e2e fixture | 0 px on every page, 320 and 375 px, both themes (B-33; e2e-guarded by B-36) |
+| Lowest text contrast | 1.71:1 (dark theme, selected day) | 4.92:1 (B-34; e2e-guarded) |
 
 ## 6. Tests run
 
@@ -91,7 +92,7 @@ documentation 85, operations 68.
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-33 (320 px reflow), B-34 (contrast), B-36 (e2e fixture misses overflow), B-30
+- **P2:** B-30
   (atomic lock release), B-29 (shared rate limits, before scaling out), B-31 (admin audit log,
   admin TOTP), B-15 (UI timeouts under load).
 - **P3:** B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).

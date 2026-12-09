@@ -158,7 +158,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** cache the computed responses per key (`stats:{days}`, `history:{status}`, `dates`) with the same 15 s TTL and invalidation (`clearCache` after a refresh) as `loadRetained`. Optionally serialise once.
 - **Verify:** a test that the second `/api/stats` within the TTL does not call the computation again (spy) and that `clearCache` makes it recompute; re-run the latency script (scratch `sweep/lat.mjs`) and record warm p50/p95 before and after.
 
-### B-33 Pages scroll sideways at 320 px (WCAG 1.4.10 Reflow) · open
+### B-33 Pages scroll sideways at 320 px (WCAG 1.4.10 Reflow) · done (`2633c66`): the strip contains its sr-only text; the day switch wraps
 - **Priority:** P2   **Area:** a11y
 - **Where:** the day-chip strip (`.daychip`, its `span.sr-only`) on `/predictions` and `/results`; the segmented `.day-switch` on `/accumulators`.
 - **Evidence (Playwright, 320 × 800, live data, both themes):** `scrollWidth − clientWidth` = 13 px on `/predictions`, `/insights`, `/results`; 10 px on `/accumulators`. On `/predictions` and `/results` the page's scroll width (333) equals the right edge of `span.sr-only` inside `.daychip` (an absolutely positioned element escaping the scroll strip); on `/accumulators` it equals the right edge of a `.day-switch` button (330).
@@ -166,7 +166,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** make the scrolling strip the containing block (`position: relative`) or clip the sr-only span; let the day switch shrink at 320 px.
 - **Verify:** an e2e check at 320 px with a fixture that has enough days to make the strip scroll (see B-36): `scrollWidth === clientWidth` on every page.
 
-### B-34 Text below 4.5:1 contrast on the selected day and sport-tab counts (WCAG 1.4.3) · open
+### B-34 Text below 4.5:1 contrast on the selected day and sport-tab counts (WCAG 1.4.3) · done (`dc841e9`): selected labels take the button colour; counts use ink-2; ratios ≥ 4.92:1
 - **Priority:** P2   **Area:** a11y
 - **Where:** `src/styles.css`: `.muted` inside the selected `.day-switch` button (`.is-on`); `.sporttab-count`.
 - **Evidence (computed colours, Playwright):** dark theme: `rgb(141,153,171)` on `rgb(23,128,88)` = **1.71:1** ("Wed 9 Dec" in the selected day button); light theme: `rgb(102,113,127)` on `rgb(15,27,45)` = 3.48:1 (same element); `.sporttab-count` `rgb(102,113,127)` on `rgb(236,239,243)` = 4.30:1.
@@ -179,7 +179,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Evidence:** `/sources`: 7 `a.ext-link` 20 px high (88–105 × 20) at 320 and 1280 px, below 24 px (they may qualify for the spacing exception; not measured). Controls under 44 × 44: 658 on `/predictions` and 242 on `/tracker` at 320 px (mostly tip chips and table actions).
 - **Fix:** padding on `.ext-link`; a 44 px minimum for primary touch controls at ≤ 480 px, page by page.
 
-### B-36 The 320 px e2e check misses real-data overflow · open
+### B-36 The 320 px e2e check misses real-data overflow · done (`8e7d8e2`): root cause was the measurement (innerWidth grows with isMobile), plus a fixture with a scrolling strip
 - **Priority:** P2   **Area:** testing
 - **Where:** `e2e/` 320 px every-page check and `e2e/server.mjs` fixtures.
 - **Evidence:** the check passes in CI and locally, while the live data overflows at 320 px (B-33); the fixture slate does not produce the scrolling day strip or the 4-day switch.

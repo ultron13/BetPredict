@@ -13,7 +13,7 @@ of test IDs (CALC-, ACC-, ADM-, SEC- and so on) is in [`TEST.md`](../TEST.md) at
 | API | Vitest + supertest | `tests/server/*` | the real Express app over in-memory storage; auth, CSRF, ownership, admin, metrics, config |
 | Startup | Vitest | `tests/server/config.test.mjs` | spawns `server/index.mjs` with a bad setting and expects exit 1 |
 | UI | Vitest + Testing Library (jsdom) | `tests/ui` (`ui` project) | role- and label-based queries, focus traps, accessibility attributes |
-| End-to-end | Playwright (Chromium) | `e2e/` | production build on `e2e/server.mjs` (in-memory storage, scripted model, no network); desktop 1280 px and mobile 375 px |
+| End-to-end | Playwright (Chromium) | `e2e/` | production build on `e2e/server.mjs` (in-memory storage, scripted model, no network); desktop 1280 px and mobile 375 px (320 px set per test); sideways scroll is measured as `scrollWidth − clientWidth`, because with `isMobile` Chrome widens `innerWidth` to fit overflowing content (B-36) |
 | Container | Docker + curl, Trivy | CI job `image` | builds the image, checks live/health/site, non-root, clean `SIGTERM`, no fixable HIGH/CRITICAL |
 | Secrets | gitleaks | CI job `secrets` | the whole history |
 | Docs | Vitest | `tests/scripts/docs.test.mjs` | every setting the code reads is in `.env.example` and the README; every route is in the README's API table; named paths and npm scripts exist |

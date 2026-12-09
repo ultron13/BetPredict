@@ -163,3 +163,19 @@ Iteration 1: bootstrap/discovery, no code (baseline vitest 1124/1124; 0 P0, 5 P1
 - Found: B-38 (P3): the cache keeps an entry for every date requested (including dates without a slate) until the next refresh.
 - Not done / risks: before and after loads differ (5–6 vs 2–5); the gain is an order of magnitude, far beyond that. Next: the a11y items (B-36 first so B-33 can be proven, then B-34), or B-30.
 
+## Iteration 18 (2026-12-09): B-36, B-33, B-34 (a11y, one area)
+- Baseline: verify pass at `f60df3a` (1209 passed, 4 skipped). e2e not run before the change.
+- Test first:
+  - B-36: with four older days and the next-day slates added to `e2e/server.mjs`, the 320 px check still passed. A probe (320 px, `isMobile`) found the cause: `scrollWidth − clientWidth` was 173 px on `/predictions`, `/insights`, `/results` and 4 px on `/accumulators`, while `scrollWidth − innerWidth` was 0, because Chrome widens `innerWidth` to fit overflow with `isMobile`. Switched to `clientWidth`; UI-RESP-01 then failed "/predictions scrolls sideways by 173px" and E2E-12 by 118 px at 375 px.
+  - B-34: new e2e contrast checks (both themes) failed with "\"Wed 9 Dec\" is 3.48:1" (light) and "1.71:1" (dark), the sweep 15 numbers.
+- Change:
+  - `2633c66` (B-33): `.datenav-strip` is `position: relative`, so the chips' sr-only text is clipped with the strip; the day switch's buttons may wrap on a phone.
+  - `8e7d8e2` (B-36): the fixture and measurement above.
+  - `dc841e9` (B-34): selected-button `.muted` and counts take `--on-accent`, with an outlined pill; `.sporttab-count` uses `--ink-2`.
+- Verify after: e2e 17/17 (2.7 min; 3 new checks). First verify: 1 failure, `tests/ui/a11y.test.jsx` "the assistant panel, when open, names every control too" timed out finding the textbox at load ~6. The file alone passed 29/29 and a second full verify passed (1209 passed, 4 skipped; coverage 98.21 %). This is B-15; the test uses jsdom and loads neither `styles.css` nor `e2e/`. Probe after the fix: overflow 0 on five pages at 320 and 375 px in both themes; ratios light 4.96–17.28, dark 4.92–8.26.
+- Found: none new.
+- Not done / risks:
+  - The commits were split from one verified tree. The final tree was verified; the two intermediate commits were not run separately (the contrast CSS does not change widths).
+  - Live data was not re-probed, since the dev server serves whatever the auto-update wrote.
+  - Next: B-30 (atomic lock release); sweep at iteration 20.
+

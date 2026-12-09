@@ -36,7 +36,6 @@ starting point is in ENTERPRISE_AUDIT.md.
 |---|---|
 | Fix B-15 (UI test timeouts under load) | flaky local runs erode trust in the suite |
 | Type-check `src/` and turn on `strictNullChecks` gradually | most remaining JS bugs will be null handling |
-| Fix 320 px reflow and contrast (B-33, B-34, B-36) | measured AA failures from the sweep 15 audit |
 | Screen-reader pass | the automated audit cannot judge reading order or announcements |
 | Performance budget in CI (bundle size, API p95 from `/api/metrics`) | the numbers are measured now but not guarded |
 | Managed Redis with replication | removes the single point of failure |

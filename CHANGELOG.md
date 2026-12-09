@@ -26,6 +26,10 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- No sideways scrolling at 320 px: the day strip's screen-reader text stays inside the strip and the
+  day switch wraps (B-33). The selected day's labels and sport-tab counts reach 4.5:1 in both themes (B-34).
+- The phone e2e checks could never fail (they compared with `innerWidth`, which Chrome widens with
+  `isMobile`); they now use the layout viewport and a fixture with a scrolling day strip (B-36).
 - `/api/slate` and `/api/accumulators/history` are serialised and gzipped once per cache period, with a
   strong ETag and 304 for `If-None-Match`. `/api/slate` at concurrency 10: p50 993 → 81 ms (B-37).
 - `/api/stats`, `/api/accumulators/history` and `/api/dates` no longer recompute on every request;

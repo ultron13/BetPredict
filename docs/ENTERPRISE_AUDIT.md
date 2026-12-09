@@ -66,7 +66,9 @@ Branch head `2539131` plus the documentation in this commit; load average 1.7 to
 Re-audited Performance and Accessibility (the lowest scores). Verify green at `902716b`
 (1193 passed, 4 real-Redis tests skipped without `REDIS_TEST_URL`). New items B-32 (P1), B-33,
 B-34, B-36 (P2), B-35 (P3). Both scores lowered on the measurements above. B-32 was fixed in iteration 16
-(warm `/api/stats` p50 2,020 → 81 ms at concurrency 10); scores are revisited at the next sweep.
+(warm `/api/stats` p50 2,020 → 81 ms at concurrency 10), B-37 in iteration 17 (`/api/slate` p50 993 → 81 ms), and
+B-33, B-34 and B-36 in iteration 18 (no sideways scroll on five day-strip pages at 320 and 375 px in
+both themes; lowest measured ratio 4.92:1). Scores are revisited at the next sweep (iteration 20).
 
 ## Verdict
 
