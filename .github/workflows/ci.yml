@@ -1,12 +1,21 @@
 name: CI
 on:
+  # Every branch (B-16): problems show up before a merge, not after it.
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      # A real Redis for the integration tests only (B-20), on 6380 so the app's default
+      # (6379) stays unreachable and no unit test can quietly depend on Redis again.
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,5 +28,26 @@ jobs:
       - run: npm run typecheck
       # Fails the job if coverage drops below 85% on any metric (vite.config.js thresholds).
       - run: npm run coverage
+        env:
+          REDIS_TEST_URL: redis://127.0.0.1:6380/15
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    # The browser journeys (B-16): production build, in-memory server, desktop and 375 px.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/.results
+          retention-days: 7
