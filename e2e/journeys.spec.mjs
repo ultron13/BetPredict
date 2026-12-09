@@ -156,6 +156,7 @@ test('E2E-07 two-step sign-in: set up, sign in with a code and with a recovery c
   await dlg.getByLabel('Email').fill(user.email)
   await dlg.getByLabel('Password').fill(user.password)
   await dlg.getByRole('button', { name: 'Sign in', exact: true }).first().click()
+  await expect(dlg.getByLabel('Authentication code')).toBeFocused() // B-43: after a mouse submit too
   await dlg.getByLabel('Authentication code').fill(totp.generate({ timestamp: Date.now() + 30_000 }))
   await dlg.getByRole('button', { name: 'Verify' }).click()
   await expect(page.getByRole('button', { name: `Account: ${user.email}` })).toBeVisible()

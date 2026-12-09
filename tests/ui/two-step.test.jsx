@@ -64,6 +64,25 @@ describe('B-31-b-2 sign-in with a second step', () => {
     expect(last).toEqual({ email: 'ann@example.com', password: PW, code: '123456' })
   })
 
+  it('B-43 moves focus to the code field after a mouse submit, and links the hint to it', async () => {
+    const user = userEvent.setup()
+    stub({
+      'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401),
+      'POST /api/auth/login': () => json({ error: 'mfa_required', message: 'Enter the code.' }, 401),
+    })
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: 'Sign in' }))
+    const dialog = screen.getByRole('dialog', { name: 'Sign in' })
+    await user.type(within(dialog).getByLabelText('Email'), 'ann@example.com')
+    await user.type(within(dialog).getByLabelText('Password'), PW)
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in' }))
+    const code = await within(dialog).findByLabelText('Authentication code')
+    expect(code).toHaveFocus()
+    expect(code).toHaveAttribute('type', 'text') // a new field, not the password input reused
+    expect(code).toHaveValue('')
+    expect(code).toHaveAccessibleDescription(/authenticator app, or one of your recovery codes/)
+  })
+
   it('goes back to the password step from the code step', async () => {
     const user = userEvent.setup()
     stub({
@@ -121,9 +140,11 @@ describe('B-31-b-2 account settings: two-step sign-in', () => {
 
     const list = await s.findByRole('list', { name: 'Recovery codes' })
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(CODES)
+    expect(list).toHaveFocus() // B-43: the codes, not <body>
     expect(s.getByRole('status')).toHaveTextContent('Two-step sign-in is on.')
     await user.click(s.getByRole('button', { name: 'I have saved these codes' }))
     expect(s.queryByRole('list', { name: 'Recovery codes' })).toBeNull() // shown once
+    expect(s.getByRole('heading', { name: 'Two-step sign-in' })).toHaveFocus() // B-43
     expect(s.getByText('On')).toBeInTheDocument()
     expect(s.getByRole('button', { name: 'Turn off two-step sign-in' })).toBeInTheDocument()
   })
@@ -157,5 +178,6 @@ describe('B-31-b-2 account settings: two-step sign-in', () => {
     await user.click(s.getByRole('button', { name: 'Turn off two-step sign-in' }))
     expect(await s.findByText('Off')).toBeInTheDocument()
     expect(JSON.parse(fn.mock.calls.at(-1)[1].body)).toEqual({ password: PW, code: '111111' })
+    expect(s.getByRole('heading', { name: 'Two-step sign-in' })).toHaveFocus() // B-43
   })
 })

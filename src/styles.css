@@ -979,7 +979,8 @@ kbd {
 .btn--danger { background: transparent; border-color: var(--lost); color: var(--lost); }
 .btn--danger:hover:not(:disabled) { background: var(--lost); color: var(--surface); }
 .btn--danger:disabled { cursor: not-allowed; }
-@media (max-width: 720px) { .account-label { display: none; } }
+/* B-42: hidden visually, not with display: none, so the button keeps its name "Sign in". */
+@media (max-width: 720px) { .account-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } }
 
 /* Responsible gambling (B3): age gate, notices and the support page */
 .age-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--canvas); }

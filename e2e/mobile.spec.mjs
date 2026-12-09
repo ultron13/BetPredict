@@ -119,3 +119,14 @@ for (const theme of ['light', 'dark']) {
     for (const { text, ratio } of measured) expect(ratio, `"${text}" is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
   })
 }
+
+// B-42 (WCAG 4.1.2): the top bar's Sign in button hid its only text at <= 720 px, leaving a bare
+// "button" for screen readers on every phone.
+for (const width of [375, 320]) {
+  test(`B-42 at ${width} px: the Sign in button keeps its accessible name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await adult(page)
+    await page.goto('/')
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  })
+}

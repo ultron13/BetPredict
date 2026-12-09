@@ -25,6 +25,10 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
 
   const signup = mode === 'signup'
   const codeStep = !signup && step === 'code'
+  // B-43: focus the code field when the step appears. autoFocus is not enough: the submit button
+  // is disabled while waiting, so focus falls to <body> after a mouse submit.
+  const codeRef = useRef(null)
+  useEffect(() => { if (codeStep) codeRef.current?.focus() }, [codeStep])
   const restart = () => { setStep('password'); setPassword(''); setCode(''); setError(null) }
   const submit = async (e) => {
     e.preventDefault()
@@ -47,7 +51,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const hintId = `${id}-hint`
   const described = (f) => {
     const bad = error && (error.field === f || (!error.field && f === (codeStep ? 'code' : 'password')))
-    const ids = [f === 'password' && signup ? hintId : null, bad ? errId : null].filter(Boolean).join(' ')
+    const ids = [f === 'password' && signup ? hintId : null, f === 'code' ? `${id}-code-hint` : null, bad ? errId : null].filter(Boolean).join(' ')
     return { ...(bad ? { 'aria-invalid': true } : {}), ...(ids ? { 'aria-describedby': ids } : {}) }
   }
 
@@ -67,10 +71,11 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
           {codeStep ? (
             <>
               <p className="auth-hint" id={`${id}-code-hint`}>Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
-              <label className="auth-field">
+              {/* keyed: a new input, never the password field reused with its value and focus */}
+              <label className="auth-field" key="code">
                 <span>Authentication code</span>
                 <input
-                  type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} required autoFocus
+                  ref={codeRef} type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} required
                   value={code} onChange={(e) => setCode(e.target.value)} {...described('code')}
                 />
               </label>
@@ -229,6 +234,15 @@ function TwoStepSection() {
   const [busy, setBusy] = useState(false)
   const errId = `${id}-error`
   const invalid = error ? { 'aria-invalid': true, 'aria-describedby': errId } : {}
+  // B-43: each step replaces the control that had focus, so move focus to the new content.
+  const headingRef = useRef(null)
+  const listRef = useRef(null)
+  const focusNext = useRef(null) // 'list' | 'heading', applied after the next render
+  useEffect(() => {
+    const target = focusNext.current === 'list' ? listRef.current : focusNext.current === 'heading' ? headingRef.current : null
+    focusNext.current = null
+    target?.focus()
+  })
   const run = async (e, fn) => {
     e.preventDefault()
     if (busy) return
@@ -250,12 +264,14 @@ function TwoStepSection() {
   const turnOn = (e) => run(e, async () => {
     const codes = await auth.mfaEnable(code.trim())
     setCode('')
+    focusNext.current = 'list'
     setStage({ codes })
   })
   const turnOff = (e) => run(e, async () => {
     await auth.mfaDisable(password, code.trim())
     setPassword('')
     setCode('')
+    focusNext.current = 'heading'
   })
   const err = error && <p id={errId} role="alert" className="auth-error">{error}</p>
 
@@ -265,8 +281,8 @@ function TwoStepSection() {
       <>
         <p role="status" className="auth-ok">Two-step sign-in is on.</p>
         <p className="muted">Save these recovery codes somewhere safe, such as a password manager. Each one signs you in once if you lose your phone. They are not shown again.</p>
-        <ul className="mfa-codes" aria-label="Recovery codes">{stage.codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
-        <button type="button" className="btn btn--primary auth-submit" onClick={() => setStage(null)}>I have saved these codes</button>
+        <ul className="mfa-codes" aria-label="Recovery codes" tabIndex={-1} ref={listRef}>{stage.codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+        <button type="button" className="btn btn--primary auth-submit" onClick={() => { focusNext.current = 'heading'; setStage(null) }}>I have saved these codes</button>
       </>
     )
   } else if (stage?.secret) {
@@ -281,7 +297,7 @@ function TwoStepSection() {
         </label>
         {err}
         <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !code.trim()}>{busy ? 'Please wait…' : 'Turn on'}</button>
-        <button type="button" className="btn btn--ghost" onClick={() => { setStage(null); setCode(''); setError(null) }}>Cancel</button>
+        <button type="button" className="btn btn--ghost" onClick={() => { focusNext.current = 'heading'; setStage(null); setCode(''); setError(null) }}>Cancel</button>
       </form>
     )
   } else if (on) {
@@ -316,7 +332,7 @@ function TwoStepSection() {
   }
   return (
     <section aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`} className="auth-section">Two-step sign-in</h3>
+      <h3 id={`${id}-title`} className="auth-section" tabIndex={-1} ref={headingRef}>Two-step sign-in</h3>
       <p className="muted">Status: <strong>{on ? 'On' : 'Off'}</strong></p>
       {body}
     </section>
