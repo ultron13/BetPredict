@@ -25,7 +25,6 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | Item | Notes |
 |---|---|
-| B-37 The slate (1.29 MB) and history are serialised and compressed on every request | `/api/slate` p50 993 ms at concurrency 10; cache the body with an ETag |
 | B-33 Sideways scroll at 320 px on four pages (WCAG 1.4.10) | an `sr-only` span escapes the day-chip strip; the day switch is 10 px too wide |
 | B-34 Contrast below 4.5:1 (WCAG 1.4.3) | 1.71:1 on the selected day in the dark theme; 3.48:1 light; sport-tab counts 4.30:1 |
 | B-36 The 320 px e2e check uses fixtures that do not reproduce B-33 | extend the e2e fixture first, so B-33's fix is proven |
@@ -44,6 +43,7 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | ID | Item |
 |---|---|
+| B-38 | The in-process cache keeps an entry per date requested until the next refresh |
 | B-35 | Touch targets: 20 px links on `/sources`; many controls under 44 px on phones |
 | B-13 | Mixed tickets have no AI summaries |
 | B-14 | Old 8 Dec history entries list 9 Dec games without a date (counted once by the dedupe) |
@@ -54,4 +54,4 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 B-16 e2e in CI, B-17 CORS default, B-19 wider type check, B-20 cross-process compare-and-set,
 B-23 startup configuration checks, B-24 access log, metrics and liveness, B-25 container image,
-B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached. See CHANGELOG.md.
+B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags. See CHANGELOG.md.

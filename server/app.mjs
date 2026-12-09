@@ -23,6 +23,8 @@
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
+import { promisify } from 'node:util'
+import { gzip as gzipCb } from 'node:zlib'
 import express from 'express'
 import helmet from 'helmet'
 import compression from 'compression'
@@ -43,6 +45,22 @@ import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const gzip = promisify(gzipCb)
+
+/** A response body built once (B-37): the JSON text, its gzip form and a strong ETag. */
+export async function jsonBody(value) {
+  const text = JSON.stringify(value)
+  return { text, gz: await gzip(text), etag: `"${createHash('sha256').update(text).digest('base64url').slice(0, 27)}"` }
+}
+
+/** Send a jsonBody(): 304 when the client has it, gzip when accepted, otherwise the text. */
+export function sendBody(req, res, body) {
+  res.set('ETag', body.etag).vary('Accept-Encoding').type('application/json; charset=utf-8')
+  if (req.fresh) return res.status(304).end()
+  // Already encoded, so the compression middleware leaves it alone.
+  if (req.acceptsEncodings('gzip', 'identity') === 'gzip') return res.set('Content-Encoding', 'gzip').send(body.gz)
+  return res.send(body.text)
+}
 
 /** Validate an optional ?date= query value. Returns { date } or { error }. */
 export function parseDateParam(raw) {
@@ -229,7 +247,9 @@ export function createApp({
     if (!date) return
     const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
-    res.set('Cache-Control', 'public, max-age=30').json(slate)
+    // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
+    const body = await cached(`slate-body:${date}`, () => jsonBody(slate))
+    sendBody(req, res.set('Cache-Control', 'public, max-age=30'), body)
   }))
 
   app.get('/api/sports', route(async (req, res) => {
@@ -251,8 +271,8 @@ export function createApp({
   app.get('/api/accumulators/history', route(async (req, res) => {
     const status = req.query.status
     if (status !== undefined && !HISTORY_STATUS.has(status)) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
-    const history = await cached(`history:${status ?? 'all'}`, async () => accumulatorHistory((await loadRetained()).slates, { status }))
-    res.set('Cache-Control', 'public, max-age=30').json(history)
+    const body = await cached(`history:${status ?? 'all'}`, async () => jsonBody(accumulatorHistory((await loadRetained()).slates, { status })))
+    sendBody(req, res.set('Cache-Control', 'public, max-age=30'), body)
   }))
 
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the

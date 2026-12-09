@@ -26,6 +26,8 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- `/api/slate` and `/api/accumulators/history` are serialised and gzipped once per cache period, with a
+  strong ETag and 304 for `If-None-Match`. `/api/slate` at concurrency 10: p50 993 → 81 ms (B-37).
 - `/api/stats`, `/api/accumulators/history` and `/api/dates` no longer recompute on every request;
   concurrent requests share one build. Warm `/api/stats` at concurrency 10: p50 2,020 → 81 ms (B-32).
 - The site's offline fallback served snapshots frozen at build time; it now gets the ones

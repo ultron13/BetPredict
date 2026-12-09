@@ -60,7 +60,9 @@ nothing written, the latest version in `current`) if someone else changed it fir
 
 Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/sports`,
 `/api/accumulators/history`) send `Cache-Control: public, max-age=30`, and the server keeps a
-15 s in-process cache. Anything user-specific or operational sends `no-store`.
+15 s in-process cache. `/api/slate` and `/api/accumulators/history` also send a strong `ETag`
+(a conditional request with `If-None-Match` gets 304 and no body) and are served from a body
+serialised and gzipped once per cache period (B-37). Anything user-specific or operational sends `no-store`.
 
 ## Rate limits (per client IP, per API process)
 
