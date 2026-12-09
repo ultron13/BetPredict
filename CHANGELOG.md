@@ -19,16 +19,17 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - CI jobs: `image` (build, smoke test, Trivy scan) and `secrets` (gitleaks over the whole history) (B-25, B-26).
 - Docs: ARCHITECTURE, API, DATABASE, DEPLOYMENT, OPERATIONS, SECURITY, TESTING,
   TECHNICAL_DEBT, ENTERPRISE_AUDIT, ENTERPRISE_ROADMAP, and this changelog.
+- Admin audit trail: every admin change of a user, source or setting, and every refresh an admin
+  starts, is stored with who, when and the values before and after; `GET /api/admin/audit` and an
+  "Admin changes" panel in the console (B-31-a).
+- Optional two-step sign-in (TOTP, RFC 6238) with 8 single-use recovery codes, server side:
+  `POST /api/auth/mfa/setup`, `/enable` and `/disable`, a `code` field on sign-in, and the `MFA_KEY`
+  setting that encrypts the secrets. New dependency `otpauth` (MIT). Screens follow (B-31-b-1).
 
 **Changed**
 - `CORS_ORIGIN` unset in production now means no cross-origin readers (was `*`) (B-17).
 - Type check (`tsc --checkJs`) covers `server/` and `scripts/` as well as `shared/` (B-19).
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
-
-**Added**
-- Admin audit trail: every admin change of a user, source or setting, and every refresh an admin
-  starts, is stored with who, when and the values before and after; `GET /api/admin/audit` and an
-  "Admin changes" panel in the console (B-31-a).
 
 **Fixed**
 - Rate limits are counted in Redis and shared by every API process, so replicas no longer multiply

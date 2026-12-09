@@ -185,3 +185,23 @@ Iteration 5: B-05 done (`3687edd`).
   - Admin actions taken by scripts (e.g. `create-admin`) are not in it.
   - Next: B-31-b (admin TOTP). Iteration 25 is a sweep.
 
+## Iteration 24 (2026-12-09): B-31-b-1 (B-31-b split)
+- Baseline: verify pass at `b3f84f9` (1238 passed, 11 skipped).
+- Split: B-31-b became B-31-b-1 (server, this iteration) and B-31-b-2 (screens, open P2).
+- Dependency: `otpauth` 9.6.0 (MIT; one dependency, `@noble/hashes` 2.4.0, MIT). It was chosen over `otplib` (six packages) and over hand-written TOTP (the brief prefers established libraries). Installed with `--save-exact`. `npm audit` and `npm audit --omit=dev --audit-level=high`: 0 vulnerabilities.
+- Test first: `tests/server/mfa.test.mjs` failed ("Cannot find module ../../server/mfa.mjs"); the new `config.test.mjs` case failed on `mfaKey`. Then the docs test failed on the undocumented routes and the missing `.env.example` entry, and I fixed both.
+- Change (commit `ccc2888`):
+  - `server/mfa.mjs`: TOTP checks with ±1 step and replay refusal, AES-256-GCM secret encryption, and recovery codes stored as SHA-256 hashes.
+  - `server/auth.mjs`: setup, enable and disable routes. Sign-in answers `mfa_required` and `invalid_code` only after a right password. One function checks codes and spends recovery codes.
+  - `scripts/lib/db.mjs`: validated `mfa` and `mfaPending` fields. `publicUser` and `adminUser` gain `mfaEnabled` and never carry a secret.
+  - `server/config.mjs`: `MFA_KEY` (32 bytes, hex or base64; the error never echoes the value). README and `.env.example` document it.
+- Verify after: verify pass (1255 passed, 11 skipped; coverage 98.11 %); real Redis (db15) 1266/1266; e2e 17/17 (1.7 min). The RFC 6238 SHA-1 vectors pass (T=59 → 287082; T=1111111109 → 081804).
+- Record:
+  - My docs script stopped at CHANGELOG, which had a duplicate `**Added**` heading from iteration 23, so the state commit `bee70c6` went out without the changelog line and this entry. A follow-up commit adds them and merges the duplicate heading. No history was rewritten.
+- Found: none new. B-31-b-2 is written up with a fix and a check.
+- Not done / risks:
+  - There are no screens yet, so an account that turns the feature on through the API cannot sign in through the site (SECURITY.md).
+  - The last-used step is read, then written, so two simultaneous sign-ins with one code could both pass. Sign-in is throttled.
+  - Losing `MFA_KEY` leaves only recovery codes.
+  - Next: sweep (iteration 25), then B-31-b-2.
+
