@@ -73,8 +73,16 @@ pass when run alone. Recorded as B-15.
   (B-06). It found and fixed `slateZone()` throwing where `process` is undefined.
 - (iteration 5) `3687edd` request ids on every response, in failure logs and in 500 bodies
   (B-05).
+- (merge to `main`) `51d9212` node tests get a 20 s timeout (B-15); `09c3958` the assistant
+  route tests used the real Redis, which hung CI (red on `main` since 5 Dec) and wrote to the
+  developer's Redis; they now use an in-memory db. CI green again.
+- (loop 2) `4ded389` Redis backup/restore scripts and operations runbook, rehearsed (B-07);
+  `dcbfcd5` revisions and a stale-edit check on saved accumulators, client included (B-04);
+  `d0b1362` + `1af1bf4` change password and delete my account (B-21, B-22); `fb32b1e` API docs.
 
 ## 4. Critical issues fixed
+- CI on `main` had failed on every push since 5 Dec: the assistant route tests needed a live
+  Redis. Fixed in `09c3958`.
 - No P0 found. P1 fixed:
   - Money rounding: half-cents rounded the wrong way. 1 × 1.015 showed 1.01, the exact
     figure is 1.02. Sums drifted (1000 × 0.1 ≠ 100 in floats) (B-01).
@@ -84,11 +92,22 @@ pass when run alone. Recorded as B-15.
     (B-18).
   - Stake and cash-out edits on tracked bets left no record of the earlier value (B-08).
   - There was no type check (B-06). It now runs in CI.
+  - Users could not change their password or delete their own account (B-21, B-22).
+  - An edit racing a delete could bring a deleted accumulator back. Two devices editing one
+    accumulator silently overwrote each other (B-04).
+  - There was no off-volume backup, and a restore had never been tried (B-07).
 
 ## 5. Security / architecture changes
 - Sign-ups throttled per address, 5 per hour; 429 `rate_limited` (B-03).
 - `X-Request-Id` on every response; incoming ids are validated so they cannot inject into log
   lines (B-05).
+- Password change ends every session (B-21). Self-service deletion removes everything in one
+  transaction (B-22). Both need the password and are throttled per account and IP, so a stolen
+  session cannot be used to guess it.
+- Optimistic concurrency on saved accumulators: `rev` + `ifRev`, 409 `conflict` (B-04).
+- Operations: Redis backup and restore scripts, runbook `docs/operations.md` (B-07).
+- Migrations: none. New fields (`rev`, `audit`) are additive; older records read as rev 0 and
+  an empty trail.
 - `kv.batch()` transaction primitive in the data layer (B-02, B-18). `shared/money.mjs` is the
   one place for money arithmetic (B-01). Server-written audit trail on tracked bets (B-08).
 - No migrations. Stored stakes and cash-outs are normalised to whole cents when written; existing
@@ -97,51 +116,64 @@ pass when run alone. Recorded as B-15.
 ## 6. Performance / UX changes
 - `c66600a`: on phones, the day switch wraps 2 × 2. Before, "Mixed" was hidden behind a
   sideways scroll.
+- Account settings dialog (B-21, B-22): labelled fields, `aria-invalid` and alert/status
+  messages, a focus trap, Escape to close, scrolls within the viewport on small screens, and a
+  destructive action that needs a ticked confirmation and the password. No dark patterns.
+- Edit conflicts are explained ("changed somewhere else; the latest version is shown") rather
+  than silently lost (B-04).
+- No performance work in these loops beyond the existing caching. Not measured.
 
-## 7. Test commands and results (latest: iteration 5, branch head `3687edd`)
+## 7. Test commands and results (latest: loop 2 iteration 2, branch head `fb32b1e`)
 | Check | Command | Result |
 |---|---|---|
 | Lint | `npm run lint` | pass |
-| Type check | `npm run typecheck` (`tsc -p tsconfig.json`, `shared/` only) | pass |
-| Tests + coverage | `npx vitest run --coverage` | 1149 / 1149, 86 files; statements 98.3 %, branches 93.02 %, functions 98.09 %, lines 99.19 % (third run this iteration; the two earlier runs under heavy load had 2 and 14 timeouts, see B-15) |
+| Type check | `npm run typecheck` (`shared/` only) | pass |
+| Tests + coverage | `REDIS_URL=redis://127.0.0.1:6399 npx vitest run --coverage --maxWorkers=2` (Redis unreachable, as in CI) | 1167 / 1169: two UI cases failed under load (a 30 s timeout, a 1 s `findBy`). Both pass alone, and `npx vitest run --project ui --maxWorkers=2` passed **344 / 344**. The node project passed in full in the first run. See B-15 |
 | Build | `npm run build` | pass |
 | Dependencies | `npm audit` | 0 vulnerabilities |
-| e2e | `npm run e2e` | 15 / 15 in iteration 3; not re-run since (no UI change) |
+| e2e | `npm run e2e` | 15 / 15 |
+| CI | GitHub Actions on `main` `09c3958` | pass (the loop 2 commits are not pushed) |
+| Restore drill | `scripts/redis-backup.sh` + `scripts/redis-restore.sh` | 76/76 keys identical; the API served the same slate from the restored copy |
+| Browser check | live API + Vite | password change and account deletion end to end; no leftover keys |
 
 Each new behaviour test was confirmed failing without its fix: B-01 (3), B-02 (6),
-B-03 (1), B-08 (2), B-18 (2), B-06 (1), B-05 (2). B-09 pins behaviour that was already correct.
+B-03 (1), B-08 (2), B-18 (2), B-06 (1), B-05 (2), B-04 (7 + 2 client), B-21/22 (4 API + 3 UI). B-09 pins behaviour that was already correct.
 
 ## 8. Remaining technical debt
-Open in BACKLOG.md, all P2/P3:
-- B-04 concurrent edits of one saved accumulator: last write wins (no version check).
-- B-12 registration answers 409 `email_taken`, which reveals that an account exists.
-- B-15 heavy vitest suites time out under CPU load (seen again in iteration 5: 14 timeouts at
-  load ~10, then 1149/1149 at load ~5). The e2e case is fixed.
-- B-19 type check covers `shared/` only, and is non-strict.
-- B-13 mixed tickets have no AI summaries; B-14 old 8 Dec history entries undated; B-17
+Open in BACKLOG.md:
+- B-15: UI tests still time out occasionally on a loaded developer machine (CI passes).
+- B-16: e2e is not in CI, and CI runs only on `main` pushes and PRs.
+- B-19: the type check covers `shared/` only, non-strict.
+- B-20: the accumulator edit lock is per process; several API processes need Redis WATCH or Lua.
+- B-13 mixed tickets have no AI summaries; B-14 old 8 Dec history entries are undated; B-17
   `CORS_ORIGIN` defaults to `*` (reads only, no credentials).
-- Money is exact in tracked bets and slips. Odds and probabilities for display still use
-  float rounding (`r2`), which is display only and not money.
+- Odds and probabilities for display use float rounding (`r2`): display only, not money.
 
 ## 9. Enterprise-readiness gaps
-- One Redis instance holds everything (sessions, users, slates), and there is no documented
-  backup / restore / rollback drill (B-07).
-- Request ids exist now (B-05), but there is no centralised error reporting. Logs are
-  structured JSON but not shipped anywhere.
-- e2e is not in CI, and CI runs only on pushes to `main` and on PRs (B-16).
-- No staging environment or deploy pipeline is described beyond `npm run server`.
-- Age verification is self-declared, and there are no user stake limits (B-10, B-11, blocked).
+- **No email:** no password reset, verification or neutral sign-up reply (B-12, blocked on a
+  provider decision).
+- **Single instance:** one Redis holds everything, and the API's concurrency guard assumes one
+  process (B-20). There is a rehearsed backup/restore (B-07) but no replica or automatic failover.
+- **Observability:** JSON logs and request ids exist, but nothing ships them anywhere. There are
+  no metrics, alerts or error tracker.
+- **Delivery:** no staging environment, container image or deploy pipeline beyond `npm start`;
+  e2e is not in CI (B-16).
+- **Responsible gambling:** a self-declared 18+ gate and no personal limits (B-10, B-11,
+  blocked).
 
 ## 10. Blocked items needing human decisions
 - **B-10:** Is the 18+ self-declaration enough for where you plan to operate, or do you need
   real age or identity verification? Which countries?
 - **B-11:** Should users get an optional weekly stake budget or cool-off period on tracked
   bets? These would be warnings only, since the app places no bets.
+- **B-12:** Should BetPredict send email (a paid provider)? It would enable password reset,
+  verification and a sign-up reply that does not reveal existing accounts.
 
 ## 11. Recommended next steps
-1. Answer B-10 and B-11.
-2. B-07: write and rehearse a Redis backup/restore runbook (RDB/AOF snapshot, restore into
-   a scratch container, smoke test).
-3. B-15: timeout headroom for the heavy vitest files. B-16: e2e in CI on every branch.
-4. B-19: widen the type check to `server/` and `scripts/`, then the UI.
-5. B-04: optimistic version check on saved-accumulator edits. B-12: neutral sign-up reply.
+1. Decide B-10, B-11, B-12.
+2. B-16: add e2e to CI and run CI on every branch; then push `ralph/hardening` (loop 2 commits)
+   to `main`.
+3. B-20: Redis-side compare-and-set for accumulator edits before running more than one API process.
+4. Ship logs to a store with alerts on `request_failed` and on `/api/health` 503. Schedule
+   `npm run redis:backup` with off-host copies.
+5. B-19: widen the type check to `server/` and `scripts/`.

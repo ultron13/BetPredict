@@ -90,3 +90,48 @@
   This is recorded under B-15; the timeouts are not hidden. e2e was not re-run, because the
   only UI-facing change is a response header. Last run: 15/15 in iteration 3.
 - No dependencies added.
+
+# Loop 2 (enterprise prompt, 3 iterations), started 2026-12-09 on `ralph/hardening` = `main` `09c3958`
+
+## Loop 2, iteration 1: B-07, B-04
+- **B-07** `4ded389`: `scripts/redis-backup.sh` (BGSAVE, wait for success, copy off the volume,
+  sha256, keep N) and `scripts/redis-restore.sh` (checksum, restore into a NEW container,
+  refuses the live name, rebuilds the AOF, restarts with the live flags, fails if the key
+  count moves). `docs/operations.md`: backups, restore, switch-over, rollback, incidents.
+  **Drill, run for real:** backed up the local Redis, restored it into a scratch container,
+  compared every key by type and value hash (76/76 identical), restarted the copy (76
+  keys, AOF on), and ran the API on it (same slate as live: 300 matches, 66 tickets). The
+  scratch container was then removed. Not unit-tested: these are shell scripts. The drill
+  is the verification.
+- **B-04** `dcbfcd5`: `rev` on saved accumulators (1 on save, +1 per user edit; grading does
+  not move it). `PUT` takes optional `ifRev`: stale is 409 `conflict` with `current`, and
+  nothing is written. Read-check-write and delete are serialised per accumulator in the
+  process. That also fixes a found race: a delete landing between an edit's read and write
+  was undone. Client: edits per accumulator are queued with the revision the last one
+  produced; a conflict reloads the latest version and keeps the message. Tests: B-04-1..5
+  (db, both adapters), B-04-4 (API), B-04-6/7 (client). All failed before the change; B-04-5
+  was also shown failing with only the delete lock removed.
+- Verify: lint, typecheck, build, audit 0 and e2e 15/15 passed. vitest 1159/1160: one UI
+  timeout (`builder` "shows more matches", 45 s) that passes alone in 7.4 s and does not reach
+  the changed code (B-15).
+
+## Loop 2, iteration 2: B-21, B-22; B-12 blocked
+- Found while reviewing B-12: no password change, no password reset, and no self-service
+  account deletion.
+- **B-21/B-22** `d0b1362` (API) and `1af1bf4` (UI): `POST /api/auth/password` and
+  `DELETE /api/auth/me`, both password-confirmed and throttled per account and IP like sign-in.
+  Password change ends every session and renews this one. Delete is one transaction (B-18),
+  with a last-admin guard. UI: Account settings in the account menu. Tests: 4 API (failed
+  before), 3 UI (failed before).
+  **Checked in the browser against the live API:** changed the password (old password 401, new
+  200, this tab still signed in), then deleted the account (dialog closed, signed out, login
+  401, and no Redis key left for the user id or email). The throwaway account was created for
+  this and removed by the test itself. Added a hidden username field after Chrome's password-form
+  hint.
+- `fb32b1e`: README API reference (password, delete, rev / ifRev, audit).
+- **B-12 → blocked:** needs an email provider (paid service, holds addresses). Question recorded.
+- Verify: lint, typecheck, build, audit 0 and e2e 15/15 passed. Full vitest run: 1167/1169, 2
+  UI failures under load (one 30 s timeout, one 1 s `findBy`), both passing alone. The UI
+  project rerun alone passed 344/344, and the node project passed in full in the same run, so
+  all 1169 pass. Recorded under B-15.
+- No dependencies added in loop 2.

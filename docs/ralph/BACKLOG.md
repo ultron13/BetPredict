@@ -65,7 +65,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 
 ## P2
 
-### B-04 Concurrent edits of one saved accumulator: last write wins · open
+### B-04 Concurrent edits of one saved accumulator: last write wins · done (`dcbfcd5`); multi-process locking is B-20
 - **Where:** `PUT /api/accumulators/:id`. **Fix:** optional `If-Match: updatedAt` returning
   409 on mismatch. **Verify:** server test.
 
@@ -79,16 +79,13 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   (dev-only `typescript`; justify in PROGRESS.md), add `npm run typecheck` and run it in CI.
   **Verify:** the command passes in CI.
 
-### B-07 No backup / restore / rollback runbook for Redis · open
+### B-07 No backup / restore / rollback runbook for Redis · done (`4ded389`): scripts plus docs/operations.md, rehearsed 2026-12-09
 - **Where:** README "Deploying to production". `scripts/redis-up.sh` enables AOF, but nothing
   documents snapshots, restore, or app rollback. **Fix:** a runbook (RDB/AOF backup schedule,
   restore drill, release rollback). **Verify:** steps run against the local container.
 
-### B-12 Registration reveals whether an email exists (409 `email_taken`) · open
-- Common UX trade-off. **Fix option:** a generic message plus an email flow, which needs email
-  sending (a human decision). Document for now.
 
-### B-15 Heavy tests time out under CPU load · open (e2e UI-RESP-01 fixed in `626d649`). Seen again in iteration 5: at load average ~9-11, 2 then 14 vitest cases hit the 5 s limit (all timeouts, no wrong results); the same suite passed 1149/1149 at load ~5. Fix: raise `testTimeout` for the heavy files, or run UI and node projects with fewer workers in CI
+### B-15 Heavy tests time out under CPU load · open (e2e UI-RESP-01 fixed in `626d649`; node tests 20 s in `51d9212`). Still seen in loop 2 at load ~5-6 with dev servers and a browser running: 1-2 UI cases per full run (timeouts, and one `findBy` 1 s wait), each passing alone and in a UI-only rerun. CI (a quiet runner) passes. Seen again in iteration 5: at load average ~9-11, 2 then 14 vitest cases hit the 5 s limit (all timeouts, no wrong results); the same suite passed 1149/1149 at load ~5. Fix: raise `testTimeout` for the heavy files, or run UI and node projects with fewer workers in CI
 - `tests/ui/compare.test.jsx`, `tests/scripts/dixon-coles.test.mjs`,
   `tests/scripts/create-admin.test.mjs`, `tests/shared/calibration.test.mjs` exceeded the 5 s
   default with dev servers running (2026-12-09); they pass alone. **Fix:** per-test timeouts or
@@ -109,6 +106,20 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** widen `include` a folder at a time (needs `@types/node` for server/scripts), fixing
   or annotating each finding. **Verify:** `npm run typecheck` green with the wider include.
 
+### B-20 The per-accumulator lock is per process · open
+- **Where:** `scripts/lib/db.mjs` `withLock`. One API process is fully serialised. With several
+  API processes behind a load balancer, two could still pass the same `ifRev` at once.
+- **Fix:** do the check and write in Redis (`WATCH acca:{id}` + `MULTI`, or a Lua script comparing
+  `rev`). **Verify:** a test with two db instances over one Redis.
+
+### B-21 No way to change a password · done (`d0b1362`, `1af1bf4`)
+- Signed-in users could not change their password. Now `POST /api/auth/password`, plus
+  Account settings in the UI.
+
+### B-22 Users cannot delete their own account · done (`d0b1362`, `1af1bf4`)
+- Only an admin could. Now `DELETE /api/auth/me` (password-confirmed, one transaction, last-admin
+  guard) and Account settings in the UI. Relevant to privacy law (data subject erasure).
+
 ## P3
 
 ### B-13 Mixed tickets have no AI summaries · open
@@ -122,6 +133,15 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Question:** in the jurisdictions you will operate in, is a self-declaration gate enough for
   a predictions/tips product that places no bets? Or is identity/age verification (KYC) required?
   Which jurisdictions?
+
+### B-12 Registration reveals whether an email exists; there is no password reset · blocked
+- **Where:** `POST /api/auth/register` answers 409 `email_taken`. A forgotten password cannot be
+  recovered: the app sends no email. Login is not affected (same answer and timing).
+- **Mitigation in place:** sign-ups are throttled to 5 per hour per address (B-03).
+- **Question:** should BetPredict send email (an SMTP or transactional-email provider such as
+  Postmark, SES or Resend, which is a paid service and holds user addresses)? With it: sign-up
+  always says "check your inbox", and the existing owner gets a sign-in link, plus email password
+  reset and verification.
 
 ### B-11 Personal stake budget / cool-off for tracked bets · blocked
 - **Question:** do you want users to set a weekly stake budget (a warning when tracked stakes pass
