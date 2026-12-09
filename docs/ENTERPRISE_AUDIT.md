@@ -65,8 +65,8 @@ Branch head `2539131` plus the documentation in this commit; load average 1.7 to
 
 Re-audited Performance and Accessibility (the lowest scores). Verify green at `902716b`
 (1193 passed, 4 real-Redis tests skipped without `REDIS_TEST_URL`). New items B-32 (P1), B-33,
-B-34, B-36 (P2), B-35 (P3). Both scores lowered on the measurements above. The verdict below
-now also depends on B-32: until it is fixed, one client inside the rate limit can saturate the API.
+B-34, B-36 (P2), B-35 (P3). Both scores lowered on the measurements above. B-32 was fixed in iteration 16
+(warm `/api/stats` p50 2,020 → 81 ms at concurrency 10); scores are revisited at the next sweep.
 
 ## Verdict
 
@@ -76,7 +76,6 @@ the logs. The conditions:
 
 1. Deploy to a staging host first and repeat the checks in DEPLOYMENT.md there.
 2. Schedule off-host encrypted backups, and do one restore drill on that host.
-   Fix B-32 (computed stats are not cached; one client can saturate the API).
 3. Ship logs and set up the alerts in OPERATIONS.md (at least store down, stale data and 5xx rate).
 4. Decide B-10 (jurisdictions and age checks) before any marketing, and B-12 (email) before
    inviting users who will need password resets.

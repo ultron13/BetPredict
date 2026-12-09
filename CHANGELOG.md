@@ -26,6 +26,8 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- `/api/stats`, `/api/accumulators/history` and `/api/dates` no longer recompute on every request;
+  concurrent requests share one build. Warm `/api/stats` at concurrency 10: p50 2,020 → 81 ms (B-32).
 - The site's offline fallback served snapshots frozen at build time; it now gets the ones
   fetch and settle write through the day (B-27).
 - Listing a user's saved accumulators or conversations made one Redis round trip per record;

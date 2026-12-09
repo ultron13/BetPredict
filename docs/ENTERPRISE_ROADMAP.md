@@ -22,7 +22,6 @@ starting point is in ENTERPRISE_AUDIT.md.
 
 | Item | Why | Effort |
 |---|---|---|
-| Cache computed stats, history and dates (B-32) | measured: one client inside the rate limit can saturate the API | < 1 day |
 | Staging deployment from `docker-compose.yml` behind TLS | nothing has run outside a developer machine; proves DEPLOYMENT.md | 1–2 days |
 | Off-host, encrypted backups on a schedule, plus one restore drill on staging | RPO and RTO are only as good as the last drill | 1 day |
 | Log shipping and the alerts in OPERATIONS.md | failures are only visible if someone reads stdout | 1–2 days |
@@ -37,6 +36,7 @@ starting point is in ENTERPRISE_AUDIT.md.
 |---|---|
 | Fix B-15 (UI test timeouts under load) | flaky local runs erode trust in the suite |
 | Type-check `src/` and turn on `strictNullChecks` gradually | most remaining JS bugs will be null handling |
+| Cache serialised slate and history bodies with ETags (B-37) | the slate is now the CPU hot spot under concurrency |
 | Fix 320 px reflow and contrast (B-33, B-34, B-36) | measured AA failures from the sweep 15 audit |
 | Screen-reader pass | the automated audit cannot judge reading order or announcements |
 | Performance budget in CI (bundle size, API p95 from `/api/metrics`) | the numbers are measured now but not guarded |

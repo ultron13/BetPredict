@@ -98,15 +98,22 @@ export function createApp({
   metrics = createMetrics(),
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
-  // Tiny in-process cache so bursts of traffic don't re-read Redis.
+  // Tiny in-process cache so bursts of traffic don't re-read Redis. The promise is cached, so
+  // requests arriving while an entry is being built share that one build (B-32); a failed
+  // build is dropped, so the next request tries again.
   const cache = new Map()
-  async function cached(key, fn) {
+  function cached(key, fn) {
     const hit = cache.get(key)
     if (hit && Date.now() - hit.t < cacheTtlMs) return hit.v
-    const v = await fn()
-    cache.set(key, { v, t: Date.now() })
-    return v
+    const entry = { v: null, t: Date.now() }
+    entry.v = Promise.resolve().then(fn)
+    entry.v.catch(() => { if (cache.get(key) === entry) cache.delete(key) })
+    cache.set(key, entry)
+    return entry.v
   }
+  // Answers computed from the retained slates (B-32): ~0.5 s of CPU for the stats on a month of
+  // live data, so they are cached like the slates themselves (same TTL, same clearCache()).
+  const statsFor = async (days) => cached(`stats:${days}`, async () => computeStats((await loadRetained()).slates, new Date(), { days }))
   const loadRetained = () =>
     cached('retained', async () => {
       const dates = await store.listDates()
@@ -213,8 +220,7 @@ export function createApp({
   }
 
   app.get('/api/dates', route(async (_req, res) => {
-    const { slates } = await loadRetained()
-    const index = summariseSlates(slates).sort((a, b) => b.date.localeCompare(a.date))
+    const index = await cached('dates:summary', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)))
     res.set('Cache-Control', 'public, max-age=30').json(index)
   }))
 
@@ -238,16 +244,15 @@ export function createApp({
   app.get('/api/stats', route(async (req, res) => {
     const days = req.query.days === undefined ? RETAIN_DAYS : Number(req.query.days)
     if (!STATS_PERIODS.includes(days)) return res.status(400).json({ error: 'invalid_days', message: `days must be one of ${STATS_PERIODS.join(', ')}` })
-    const { slates } = await loadRetained()
-    res.set('Cache-Control', 'public, max-age=30').json(computeStats(slates, new Date(), { days }))
+    res.set('Cache-Control', 'public, max-age=30').json(await statsFor(days))
   }))
 
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
   app.get('/api/accumulators/history', route(async (req, res) => {
     const status = req.query.status
     if (status !== undefined && !HISTORY_STATUS.has(status)) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
-    const { slates } = await loadRetained()
-    res.set('Cache-Control', 'public, max-age=30').json(accumulatorHistory(slates, { status }))
+    const history = await cached(`history:${status ?? 'all'}`, async () => accumulatorHistory((await loadRetained()).slates, { status }))
+    res.set('Cache-Control', 'public, max-age=30').json(history)
   }))
 
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the
@@ -328,7 +333,7 @@ export function createApp({
     const day = date ?? dates[0]
     const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
     const args = {
-      messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb,
+      messages, slate, stats: await statsFor(RETAIN_DAYS), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb,
       options: { model: ai.model, maxToolRounds: ai.maxToolRounds },
     }
 
