@@ -33,6 +33,7 @@ cash-outs for bets they placed elsewhere, and the app works out returns and prof
 | SSRF | the server fetches only fixed provider hosts from the pipeline scripts; no user-supplied URL is ever fetched | code review (`scripts/lib/providers.mjs`, `http.mjs`) |
 | Secrets | keys only in the server environment; never in responses, logs or the built bundle | `tests/server/secrets.test.mjs` |
 | Logging | JSON lines; no passwords, cookies, tokens or hashes; access log omits query strings; request ids validated so they cannot inject log lines | `auth.test.mjs`, `observability.test.mjs`, `app.test.mjs` |
+| Security events | every failed sign-in, wrong code, disabled-account sign-in, throttled attempt and wrong password on an account route is an `auth_failed` line with reason, action, client address and request id, never the email, password or code; `bp_auth_failures_total{reason}` with an alert rule (B-40). The client address is personal data: keep logs only as long as needed for investigations (30–90 days is typical) and set that in the log store | `auth-failures.test.mjs` |
 | Configuration | every setting checked at startup; bad values stop the process (`config_invalid`); risky ones warn | `config.test.mjs` |
 | Proxy trust | `X-Forwarded-For` trusted only with `TRUST_PROXY` set, so clients cannot choose their own IP to dodge rate limits | `app.test.mjs` (`parseTrustProxy`) |
 | Container | runs as `node` (uid 1000); no npm, yarn or corepack at runtime; OS packages upgraded at build | CI job `image` |

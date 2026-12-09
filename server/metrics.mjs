@@ -8,6 +8,9 @@
  */
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 
+/** Reasons a sign-in or password check fails (B-40); each starts at 0 so rate() works at once. */
+export const AUTH_FAILURE_REASONS = ['credentials', 'code', 'disabled', 'throttled']
+
 export const BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
 
 const esc = (v) => String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
@@ -15,6 +18,7 @@ const labels = (o) => `{${Object.entries(o).map(([k, v]) => `${k}="${esc(v)}"`).
 
 export function createMetrics({ now = () => performance.now() } = {}) {
   const series = new Map()
+  const authFailures = new Map(AUTH_FAILURE_REASONS.map((r) => [r, 0]))
   const started = Date.now()
   const loop = monitorEventLoopDelay({ resolution: 20 })
   loop.enable()
@@ -34,12 +38,20 @@ export function createMetrics({ now = () => performance.now() } = {}) {
       BUCKETS.forEach((b, i) => { if (seconds <= b) s.buckets[i] += 1 })
     },
 
+    /** One failed sign-in or password check (B-40). Unknown reasons are not counted. */
+    authFailure(reason) {
+      if (authFailures.has(reason)) authFailures.set(reason, authFailures.get(reason) + 1)
+    },
+
     /** The text exposition. `gauges` are extra [name, help, value] rows (null values are left out). */
     render(gauges = []) {
       const out = []
       out.push('# HELP bp_http_requests_total API requests by method, route template and status.')
       out.push('# TYPE bp_http_requests_total counter')
       for (const s of series.values()) out.push(`bp_http_requests_total${labels({ method: s.method, route: s.route, status: s.status })} ${s.count}`)
+      out.push('# HELP bp_auth_failures_total Failed sign-ins and password checks by reason.')
+      out.push('# TYPE bp_auth_failures_total counter')
+      for (const [reason, n] of authFailures) out.push(`bp_auth_failures_total${labels({ reason })} ${n}`)
       out.push('# HELP bp_http_request_duration_seconds API request duration.')
       out.push('# TYPE bp_http_request_duration_seconds histogram')
       for (const s of series.values()) {

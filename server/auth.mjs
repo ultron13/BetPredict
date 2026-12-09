@@ -86,7 +86,7 @@ export function csrfGuard(req, res, next) {
  * Auth wiring for an app. `getDb` resolves the database lazily (so routes that never
  * touch accounts never connect). Returns { attachUser, requireUser, requireAdmin, router }.
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), mfaKey = /** @type {Buffer | null} */ (null) }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), mfaKey = /** @type {Buffer | null} */ (null), onAuthFailure = (/** @type {string} */ _reason) => {} }) {
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   const setSession = (res, s) => res.cookie(SESSION_COOKIE, s.token, cookieOpts(Date.parse(s.expiresAt) - Date.now()))
 
@@ -116,6 +116,16 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   }
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
+
+  // Failed sign-ins and password checks are security events (B-40, OWASP A09): one warn line with
+  // the reason, the action, the client address (as TRUST_PROXY resolves it) and the request id,
+  // never the email, password or code. A wrong password and an unknown email share the reason
+  // `credentials` and carry no user id, so the log does not tell which emails are registered.
+  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'DELETE /me': 'account_delete', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable' }
+  const authFailed = (req, reason, userId = null) => {
+    onAuthFailure(reason)
+    log('warn', 'auth_failed', { reason, action: ACTIONS[`${req.method} ${req.path}`] ?? req.path, ip: req.ip, requestId: req.id, ...(userId ? { userId } : {}) })
+  }
   const router = express.Router()
   router.use(express.json({ limit: '4kb' }))
   router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
@@ -129,7 +139,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     legacyHeaders: false,
     ...sharedStore('login'),
     keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${String(req.body?.email ?? '').trim().toLowerCase().slice(0, 254)}`,
-    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many sign-in attempts. Wait a few minutes and try again.' }),
+    handler: (req, res) => { authFailed(req, 'throttled'); res.status(429).json({ error: 'rate_limited', message: 'Too many sign-in attempts. Wait a few minutes and try again.' }) },
   })
 
   // Per IP (B-03): each sign-up costs a scrypt hash and Redis keys; the general API limit
@@ -163,7 +173,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
 
   router.post('/login', loginLimit, route(async (req, res) => {
     const v = validateCredentials(req.body)
-    const fail = () => res.status(401).json({ error: 'invalid_credentials', message: 'Email or password is incorrect.' })
+    const fail = () => { authFailed(req, 'credentials'); return res.status(401).json({ error: 'invalid_credentials', message: 'Email or password is incorrect.' }) }
     if (!v.email) {
       if (v.field === 'password' && typeof req.body?.email === 'string') { await verifyPassword('x', await getDummyHash()); return fail() }
       return res.status(400).json({ error: 'invalid_request', field: v.field, message: v.message })
@@ -172,11 +182,17 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     const user = await db.getUserByEmail(v.email)
     const ok = await verifyPassword(v.password, user?.passwordHash ?? (await getDummyHash()))
     if (!user || !ok) return fail()
-    if (user.disabled) return res.status(403).json({ error: 'account_disabled', message: 'This account has been disabled. Contact the site administrator.' })
+    if (user.disabled) {
+      authFailed(req, 'disabled', user.id)
+      return res.status(403).json({ error: 'account_disabled', message: 'This account has been disabled. Contact the site administrator.' })
+    }
     // Second factor (B-31-b-1): asked for only after the password is right.
     if (user.mfa?.enabledAt) {
       if (req.body?.code == null || req.body.code === '') return res.status(401).json({ error: 'mfa_required', message: 'Enter the code from your authenticator app, or a recovery code.' })
-      if (!(await useSecondFactor(db, user, req.body.code))) return res.status(401).json({ error: 'invalid_code', message: 'That code is not valid. Codes work once and change every 30 seconds.' })
+      if (!(await useSecondFactor(db, user, req.body.code))) {
+        authFailed(req, 'code', user.id)
+        return res.status(401).json({ error: 'invalid_code', message: 'That code is not valid. Codes work once and change every 30 seconds.' })
+      }
     }
     setSession(res, await db.createSession(user.id))
     log('info', 'user_login', { userId: user.id })
@@ -199,7 +215,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     legacyHeaders: false,
     ...sharedStore('account'),
     keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${req.user.id}`,
-    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' }),
+    handler: (req, res) => { authFailed(req, 'throttled', req.user.id); res.status(429).json({ error: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' }) },
   })
   /**
    * Checks a TOTP or recovery code for `user` and records its use (the time step, or the spent
@@ -226,6 +242,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   const confirmPassword = async (req, res, field) => {
     const given = req.body?.[field]
     if (typeof given === 'string' && given.length <= MAX_PASSWORD && (await verifyPassword(given, req.user.passwordHash))) return true
+    authFailed(req, 'credentials', req.user.id)
     res.status(401).json({ error: 'invalid_credentials', field, message: 'That password is not correct.' })
     return false
   }
@@ -263,7 +280,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
 
   // ---- second factor (B-31-b-1): optional TOTP with recovery codes, for any account.
   const mfaUnavailable = (res) => res.status(503).json({ error: 'mfa_unavailable', message: 'Two-step sign-in is not set up on this server (MFA_KEY).' })
-  const badCode = (res) => res.status(400).json({ error: 'invalid_code', field: 'code', message: 'That code is not valid. Check the time on your device and try the current code.' })
+  const badCode = (req, res) => { authFailed(req, 'code', req.user.id); return res.status(400).json({ error: 'invalid_code', field: 'code', message: 'That code is not valid. Check the time on your device and try the current code.' }) }
 
   router.post('/mfa/setup', requireUser, accountLimit, route(async (req, res) => {
     if (!mfaKey) return mfaUnavailable(res)
@@ -281,7 +298,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!pending || req.user.mfa?.enabledAt) return res.status(409).json({ error: 'mfa_not_set_up', message: 'Start two-step sign-in setup first.' })
     const secret = decryptSecret(pending.secret, mfaKey)
     const check = checkCode(secret, req.body?.code)
-    if (!check.ok) return badCode(res)
+    if (!check.ok) return badCode(req, res)
     const codes = newRecoveryCodes()
     await (await getDb()).updateUser(req.user.id, {
       mfa: { secret: pending.secret, enabledAt: new Date().toISOString(), lastStep: check.step, recovery: codes.map(hashRecoveryCode) },
@@ -295,7 +312,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!(await confirmPassword(req, res, 'password'))) return
     if (!req.user.mfa?.enabledAt) return res.status(409).json({ error: 'mfa_not_enabled', message: 'Two-step sign-in is not on.' })
     const db = await getDb()
-    if (!(await useSecondFactor(db, req.user, req.body?.code))) return badCode(res)
+    if (!(await useSecondFactor(db, req.user, req.body?.code))) return badCode(req, res)
     await db.updateUser(req.user.id, { mfa: null, mfaPending: null })
     log('info', 'mfa_disabled', { userId: req.user.id })
     res.json({ user: publicUser({ ...req.user, mfa: null }) })

@@ -30,6 +30,7 @@ fetch at a time.
 | `assistant_upstream_failed` | error | OpenRouter timed out, was rate limited or failed |
 | `mfa_enabled` / `mfa_disabled` | info | an account turned two-step sign-in on or off (`userId`) |
 | `mfa_recovery_code_used` | warn | a recovery code was spent (`userId`, `left`); few left means the user should set up again |
+| `auth_failed` | warn | a sign-in or password check failed: `reason` (`credentials`, `code`, `disabled`, `throttled`), `action` (`login`, `password_change`, `account_delete`, `mfa_setup`, `mfa_enable`, `mfa_disable`), `ip`, `requestId`, and `userId` when the account is known (never for a wrong password or an unknown email). Counted in `bp_auth_failures_total{reason}` (B-40) |
 | `admin_audit_failed` | error | an admin change was applied but its audit entry could not be stored; the `entry` is in the log line. Alert on it |
 | `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check, so that check was counted in this process only (each later check tries Redis again). Logged once per limiter per process (`prefix`, `error`). Alert on it |
 | `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
@@ -73,7 +74,16 @@ groups:
       - alert: BetPredictEventLoopBlocked
         expr: bp_event_loop_delay_p99_seconds > 0.5
         for: 10m
+      - alert: BetPredictSignInFailures       # password guessing or credential stuffing (B-40)
+        expr: sum(rate(bp_auth_failures_total{reason=~"credentials|code"}[15m])) * 900 > 50
+        for: 15m
+      - alert: BetPredictSignInsThrottled
+        expr: sum(rate(bp_auth_failures_total{reason="throttled"}[15m])) * 900 > 20
+        for: 15m
 ```
+
+For a sign-in alert, look for `auth_failed` lines in the logs. Many `ip` values with one `action`
+means credential stuffing; one `ip` across many requests means one source guessing.
 
 `/api/assistant` is left out of the latency rule because model replies take seconds by design.
 
