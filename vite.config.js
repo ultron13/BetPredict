@@ -20,6 +20,10 @@ export default defineConfig({
           environment: 'node',
           env: { HTTP_BACKOFF_MS: '1' },
           include: ['tests/{shared,scripts,server}/**/*.test.{js,mjs}'],
+          // B-15: model fits and multi-request server flows take ~1 s alone but passed 5 s
+          // inside the full parallel run on 4 cores (dixon-coles, admin, create-admin). A
+          // wrong result still fails; only slowness is no longer reported as failure.
+          testTimeout: 20_000,
         },
       },
       {
