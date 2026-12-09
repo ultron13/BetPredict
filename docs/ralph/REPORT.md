@@ -121,5 +121,6 @@ UI/UX 72, CI/CD 78, documentation 85.
 **Conditionally production-ready** for a small launch on a single host behind TLS, under these
 conditions: deploy to staging first; schedule off-host encrypted backups with one
 restore drill; ship logs with the alerts in `docs/OPERATIONS.md`; decide B-10 before marketing
-and B-12 before inviting users who need password resets. It is not ready for several replicas,
-for payments, or for placing bets.
+and B-12 before inviting users who need password resets. Several replicas are
+untested: rate limits and the refresh lock are shared through Redis, but no multi-replica
+deployment has been run. It is not ready for payments or for placing bets.
