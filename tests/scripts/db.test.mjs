@@ -294,6 +294,28 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
     })
   })
 
+  describe('B-18 deleting a user is one transaction', () => {
+    it('B-18-1 a failure leaves the user whole; success removes every key', async () => {
+      const u = await db.createUser({ email: 'del@example.com', passwordHash: 'h' })
+      await db.createSession(u.id)
+      const a = await db.saveAccumulator(u.id, { name: 'x', legs: [] })
+      const c = await db.createConversation(u.id, { title: 't' })
+      // The connection drops part-way: the first three single deletes go through, then nothing does.
+      let dels = 0
+      const lost = () => { throw new Error('connection lost') }
+      const failing = createDb({ ...kv, del: (k) => (++dels > 3 ? lost() : kv.del(k)), zRem: lost, batch: async () => lost() }, { log: { warn } })
+      await expect(failing.deleteUser(u.id)).rejects.toThrow('connection lost')
+      expect(await db.getUser(u.id)).not.toBeNull()
+      expect(await db.getUserByEmail('del@example.com')).not.toBeNull()
+      expect(await db.getAccumulator(u.id, a.id)).not.toBeNull()
+      expect(await db.getConversation(u.id, c.id)).not.toBeNull()
+      expect(await db.deleteUser(u.id)).toBe(true)
+      for (const k of [`user:${u.id}`, 'user:email:del@example.com', `acca:${a.id}`, `conv:${c.id}`]) expect(await kv.get(k)).toBeNull()
+      for (const k of [`user:${u.id}:accas`, `user:${u.id}:convs`, `user:${u.id}:sessions`]) expect(await kv.zCard(k)).toBe(0)
+      expect(await db.listUsers?.() ?? []).not.toContainEqual(expect.objectContaining({ id: u.id }))
+    })
+  })
+
   describe('DB-06 settings', () => {
     it('get with defaults, set, validate types', async () => {
       const all = await db.getSettings()

@@ -257,14 +257,15 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   async function deleteUser(id) {
     const user = await getUser(id)
     if (!user) return false
-    await revokeUserSessions(id)
-    for (const aid of await kv.zRangeRev(`user:${id}:accas`, 0, -1)) await kv.del(`acca:${aid}`)
-    for (const cid of await kv.zRangeRev(`user:${id}:convs`, 0, -1)) await kv.del(`conv:${cid}`)
-    await kv.del(`user:${id}:accas`)
-    await kv.del(`user:${id}:convs`)
-    await kv.del(`user:email:${user.email}`)
-    await kv.zRem('users:index', id)
-    await kv.del(`user:${id}`)
+    // Every key gathered first, then one transaction (B-18): a failure part-way left the user
+    // half deleted, with the email still claimed.
+    const keys = [
+      ...(await kv.zRangeRev(`user:${id}:sessions`, 0, -1)).map((h) => `session:${h}`),
+      ...(await kv.zRangeRev(`user:${id}:accas`, 0, -1)).map((a) => `acca:${a}`),
+      ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
+      `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:email:${user.email}`, `user:${id}`,
+    ]
+    await batch([...keys.map((k) => ['del', k]), ['zRem', 'users:index', id]])
     return true
   }
 
