@@ -270,6 +270,11 @@ export function binomTestOneSided(k, n, p0 = 0.5) {
 }
 
 /** Beta-Binomial shrinkage of k/n toward `mu` with prior strength `kappa`: (k + κμ) / (n + κ). */
+/**
+ * @param {number} k
+ * @param {number} n
+ * @param {{ mu?: number, kappa?: number }} [opts]
+ */
 export function betaShrink(k, n, { mu = 0.5, kappa } = {}) {
   checkCounts(k, n)
   if (!(kappa >= 0)) throw new RangeError('kappa must be ≥ 0')

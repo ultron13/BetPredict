@@ -1,0 +1,18 @@
+{
+  // B-06 (ralph/hardening): type check of the shared logic (money, odds, slips, accumulators,
+  // settlement helpers) used by both server and browser. JavaScript checked as is, no emit.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "skipLibCheck": true,
+    "strict": false,
+    "noImplicitAny": false
+  },
+  "include": ["shared/**/*.mjs"]
+}

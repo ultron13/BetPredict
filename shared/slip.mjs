@@ -492,6 +492,10 @@ const logGap = (x, lo, hi) => (lo != null && x < lo ? Math.log(lo / x) : 0) + (h
  * window. When no combination gets there, an error says how close the nearest one came.
  * `minProb` (an explicit per-leg floor from the user) still filters legs.
  */
+/**
+ * @param {any} slate
+ * @param {Record<string, any>} [opts]
+ */
 export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds, ...filters } = {}) {
   const n = Math.max(1, Math.min(MAX_LEGS, Math.round(size) || 0))
   const tier = RISK_TIERS[risk] ?? null

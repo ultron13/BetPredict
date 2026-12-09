@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "lint": "eslint .",
-    "verify": "npm run lint && npm run coverage && npm run build",
+    "typecheck": "tsc -p tsconfig.json",
+    "verify": "npm run lint && npm run typecheck && npm run coverage && npm run build",
     "migrate": "node scripts/migrate.mjs",
     "create-admin": "node scripts/create-admin.mjs",
     "e2e": "playwright test"
@@ -51,6 +52,7 @@
     "globals": "^17.15.0",
     "jsdom": "^29.1.1",
     "supertest": "^7.3.2",
+    "typescript": "^5.9.3",
     "vite": "^6.0.7",
     "vitest": "^4.1.12"
   },

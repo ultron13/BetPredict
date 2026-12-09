@@ -125,6 +125,10 @@ export function favCopyRate(picks) {
  * pseudo-matches per outcome row: row i = (counts[i][j] + k·prior[i][j]) / (n_i + k).
  * With no data it is the prior; with much data, the source's own record.
  */
+/**
+ * @param {any} counts
+ * @param {{ priorAccuracy?: number, strength?: number, keys?: string[] }} [opts]
+ */
 export function confusionPosterior(counts, { priorAccuracy, strength = 20, keys = KEYS } = {}) {
   if (!(strength > 0)) throw new RangeError('strength must be > 0')
   const prior = symmetricConfusion(priorAccuracy, keys)

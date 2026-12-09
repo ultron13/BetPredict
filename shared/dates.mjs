@@ -5,7 +5,8 @@
 export const DEFAULT_TZ = 'Africa/Johannesburg'
 
 /** The configured zone (env SLATE_TZ), or the default when unset or not a valid IANA zone. */
-export function slateZone(env = process.env) {
+// globalThis.process: this module is shared with the browser, which has no `process` (B-06).
+export function slateZone(env = globalThis.process?.env) {
   const tz = env?.SLATE_TZ
   if (!tz) return DEFAULT_TZ
   try {

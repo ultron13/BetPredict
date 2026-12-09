@@ -1,5 +1,5 @@
 // FRESH-01: the slate date is the Africa/Johannesburg local date, not the UTC date.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { localDate, slateZone, addDays, DEFAULT_TZ } from '../../shared/dates.mjs'
 
 describe('FRESH-01 slate dates in the local zone', () => {
@@ -34,5 +34,16 @@ describe('FRESH-01 the fetch builds the local day\'s slate', () => {
     const { todayISO } = await import('../../scripts/fetch-predictions.mjs')
     expect(todayISO(new Date('2026-12-06T22:30:00Z'))).toBe('2026-12-07')
     expect(todayISO(new Date('2026-12-07T12:00:00Z'))).toBe('2026-12-07')
+  })
+})
+
+describe('B-06 shared code runs where there is no `process` (the browser)', () => {
+  it('B-06-1 slateZone() falls back to the default instead of throwing', () => {
+    vi.stubGlobal('process', undefined)
+    try {
+      expect(slateZone()).toBe(DEFAULT_TZ)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -267,6 +267,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
   const maxPerSize = Math.ceil(tickets / 2)
 
   return sizes.flatMap((size) => {
+    /** @type {any[]} */
     const built = []
     let reason = null
     while (built.length < tickets) {
@@ -310,7 +311,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
       while (dup) {
         // Leave out the majority sport's matches first, so the sport mix survives.
         const top = Object.entries(countBy(dup.legs, (l) => l[mixBy])).sort((a, b) => b[1] - a[1])[0][0]
-        const order = [...dup.legs].reverse().sort((a, b) => (b[mixBy] === top) - (a[mixBy] === top))
+        const order = [...dup.legs].reverse().sort((a, b) => Number(b[mixBy] === top) - Number(a[mixBy] === top))
         const next = order.map(legKey).find((k) => !excluded.has(k))
         if (!next) break
         excluded.add(next)

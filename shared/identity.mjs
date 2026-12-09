@@ -94,6 +94,7 @@ export function sameFixture(a, b, tolerance = 15) {
 }
 
 // Market names as providers write them → the vocabulary the app uses.
+/** @type {Array<[RegExp, string]>} */
 const MARKETS = [
   [/^(match result|result|1x2|full[- ]time result|ft result|match winner|winner|to win)$/, 'Match Result'],
   [/^(both teams to score|btts|both teams score|gg\/ng)$/, 'Both Teams To Score'],
