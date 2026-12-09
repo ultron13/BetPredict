@@ -1,6 +1,6 @@
 # BETPREDICT hardening: report
 
-Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 28 (2026-12-09). The
+Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 30 (2026-12-09). The
 backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 `docs/ENTERPRISE_AUDIT.md`.
 
@@ -9,7 +9,7 @@ backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 BetPredict is a non-transactional prediction aggregator and bet tracker: it holds no funds and
 places no bets.
 
-What twenty-eight iterations did:
+What thirty iterations did:
 - made the money arithmetic exact and the data writes atomic and race-safe;
 - completed the authentication and account flows, except for email;
 - added a container image, metrics, startup configuration checks, and secret and image scanning;
@@ -22,11 +22,14 @@ Sweep 25 re-audited operations and observability. The image, rebuilt with today'
 smoke steps and the Trivy scan locally. It found one gap: failed sign-ins are not logged as
 security events (B-40, P2).
 
-All gates pass at `2be9d78`: verify (1265 tests) and e2e 18/18 (at `a267129`); storage tests
-against real Redis 1266/1266 at `ccc2888`. B-40 was fixed in iteration 26 and B-31-b-2 in iteration 27. Sweep 28 audited accessibility in a
+All gates pass: verify (1266 tests) and e2e 20/20 at `91dee94` and after; storage tests against
+real Redis 1266/1266 at `ccc2888` (no storage change since). B-40 was fixed in iteration 26 and B-31-b-2 in iteration 27. Sweep 28 audited accessibility in a
 real browser and found two WCAG failures: the Sign in button has no accessible name on phones
 (B-42, P2) and focus is lost in the two-step flows (B-43, P2). Both were fixed in iteration 29,
-with checks that failed first in a real browser. No P0–P2 item is open. Verdict: conditionally production-ready for a small single-host launch under the
+with checks that failed first in a real browser. Sweep 30 re-audited accessibility on 78 live
+views (clean, with a control showing the checker catches injected faults) and repeated the
+backup and restore drill (87/87 keys identical). It found no new P0–P2 item, so no P0–P2 item is
+open. Verdict: conditionally production-ready for a small single-host launch under the
 conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
@@ -83,10 +86,11 @@ forecasts excluded.
 
 | Check | Command | Result |
 |---|---|---|
-| verify (sweep 28, `2be9d78`) | `npm run verify` | **passed**: lint, typecheck, 1265 passed + 11 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.09 % statements, build |
+| verify (sweep 30, `6492cc8`) | `npm run verify` | **passed**: lint, typecheck, 1266 passed + 11 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.08 % statements, build |
 | Real Redis (`ccc2888`, iteration 24) | `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run` | **passed** 1266/1266 |
-| e2e (`a267129`) | `npm run e2e` | **passed** 18/18; **not run** at sweep 28 (no code change since) |
+| e2e (`91dee94`) | `npm run e2e` | **passed** 20/20 (re-run at the end of sweep 30, see PROGRESS) |
 | Audit (iteration 24, after adding `otpauth`) | `npm audit`, `npm audit --omit=dev --audit-level=high` | **passed**: 0 vulnerabilities |
+| Restore drill (sweep 30) | `scripts/redis-backup.sh`, `scripts/redis-restore.sh` into a new container | **passed**: 87/87 keys byte-identical; API on the copy served identical dates, slate and history |
 | Container (sweep 25) | `docker build`, then CI's smoke steps locally; Trivy 0.58.1 | **passed**: health, live, site 200; uid 1000; `rl:*` keys in Redis; `SIGTERM` exit 0; bad `MFA_KEY` → `config_invalid`, value not printed; 0 HIGH/CRITICAL. **Not run** on GitHub (branch not pushed) |
 | Flaky | B-15 | fixed in iteration 21; 2 UI timeouts came back at load 9.0 in iteration 27, and both passed alone (recorded per §5.9) |
 
@@ -104,7 +108,8 @@ Current scores with their evidence: `docs/ENTERPRISE_AUDIT.md`.
 Sweep 20 re-scored Performance 55 → 72, Accessibility 60 → 70, Data integrity 85 → 86 and
 Testing 88 → 86. Sweep 25 re-scored Security 78 → 80 (B-29, B-31-a, B-31-b-1, image re-scan) and
 Authorization 85 → 86 (audit trail). Iterations 26–27 raised Observability 70 → 72 (B-40) and
-Authentication 75 → 80 (B-31-b-2). Sweep 28 lowered Accessibility 70 → 66 (B-42, B-43). Operations (68) and Observability (70) were re-audited and
+Authentication 75 → 80 (B-31-b-2). Sweep 28 lowered Accessibility 70 → 66 (B-42, B-43). Sweep 30 raised Accessibility 66 → 72 and
+Operations 68 → 70 on new evidence. Operations (68) and Observability (70) were re-audited and
 are unchanged.
 
 The rest: architecture 80, authentication 75, prediction logic 82, financial calculations 88,

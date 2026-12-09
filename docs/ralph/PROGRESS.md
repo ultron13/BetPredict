@@ -21,41 +21,8 @@ Iteration 18: B-33 done (`2633c66`), B-36 done (`8e7d8e2`), B-34 done (`dc841e9`
 Iteration 19: B-30 done (`0088fed`).
 Iteration 20: sweep (`a47c057`): B-39 (P3) found; Performance 55 → 72, Accessibility 60 → 70.
 
-## Iteration 21 (2026-12-09): B-15
-- Baseline: verify pass at `a47c057` (1210 passed, 7 skipped; load ~4.6).
-- Diagnosis (measured, not guessed):
-  - Alone, "starts empty and adds selections from the picker" took 7.3 s (limit 30 s; it had failed at 30.6 s under load) and the assistant-panel test 3.0 s (failing at ~10 s in a 5 s `findByRole`).
-  - A scratch timing copy of the builder test (deleted) gave: render 424 ms; each `getByRole('button', { name })` 600–1,126 ms; a click 100–180 ms.
-  - With `hidden: true` the same query took 124 ms, and 61 `getComputedStyle` calls took 19 ms. So the cost is Testing Library's visibility walk over every candidate's ancestors, not the accessible-name computation.
-- Test first: `tests/ui/queries.test.jsx` failed before the helper existed ("Failed to resolve import ./queries.js").
-  - It covers visible matches, refusal of hidden ones (aria-hidden and display: none, "every match is hidden"; a `hidden` button has no name, so it is "Unable to find"), container scope, multiple matches, a hidden duplicate counting as a second match, `getAllByRole`, and `findByRole`.
-  - My first draft used the `hidden` attribute for the duplicate and matched /hidden/ loosely. The duplicate case failed (no name, so no second match) and the loose regex hid the difference. Both are tightened.
-- Change: `tests/ui/queries.js` `visible(container)`. The "Builder page" block (39 role queries; `queryByRole` absence checks left as they were) and the assistant steps use it. The assistant steps changed in two tests: the identical lines in UI-BTN-01 matched the same replacement. That is the same change, and both pass. No limit was raised and no assertion was removed. Commit `da616d6`.
-- Verify after: the four slowest tests alone took 7.3 → 4.6 s, 3.0 → 1.4 s, 3.2 → 1.6 s and 6.0 → 4.1 s. Two back-to-back full verifies passed (1216 passed, 7 skipped; coverage 98.21 %) with the dev servers and auto-update running, at load 4.6 → 5.4. e2e not run (tests only).
-- Found: none new.
-- Not done / risks:
-  - The earlier failures were at load 6–8; the after runs reached only 5.4.
-  - Other UI tests still use `getByRole` on large pages. If one times out, convert it the same way (TESTING.md).
-  - Next: B-29 (shared rate limits) or B-31 (split: admin audit log first).
-
-## Iteration 22 (2026-12-09): B-29
-- Baseline: verify pass at `cb36e64` (1216 passed, 7 skipped; load ~4.6–5.3).
-- Test first: `tests/server/rate-store.test.mjs`, with the store written but not wired in. The cross-process cases failed: two apps with a limit of 4 gave six 200s; sign-in across two apps gave 401, 401 instead of 429, 429; no `rl:api:` key; no fallback warning. The store's own tests and the in-memory default passed. My first draft used `/api/sports`, which answers 404 with no slate (noise), so it was switched to `/api/dates`.
-- Change: `server/rate-store.mjs` (no new dependency), commit `0c297db`.
-  - `HIT_LUA` does INCR and sets the window as expiry on the first hit; `DECR_LUA` never creates a key or goes below 0.
-  - On a Redis error it falls back to `MemoryStore` and logs `rate_limit_store_fallback` once.
-  - `createApp({ rateLimitStore })` is passed to all six limiters (api, login, register, account, assistant, refresh), each with its own prefix. `index.mjs` wires Redis. Tests and e2e keep memory.
-- Verify after:
-  - verify: pass (1223 passed, 11 skipped; coverage 98.16 %).
-  - `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run`: 1234/1234 (no UI timeouts), including the new db15 test: two clients add up, later hits do not extend the window, the counter resets, decrement is safe.
-  - e2e: 17/17 (1.7 min).
-  - By hand: two real API processes (:3095, :3096) on db15 with `RATE_LIMIT_PER_MIN=5`, alternating, gave 200 ×5 then 429 ×3. No fallback warnings. Test keys deleted.
-- Found: none new.
-- Not done / risks:
-  - The running dev API (:3001) still has the old code until it is restarted.
-  - Each API request now makes one Redis round trip for the general limiter.
-  - No multi-replica deployment has been run.
-  - Next: B-31 (split; B-31-a, the admin audit log, first).
+Iteration 21: B-15 done (`da616d6`).
+Iteration 22: B-29 done (`0c297db`).
 
 ## Iteration 23 (2026-12-09): B-31-a (B-31 split)
 - Baseline: verify pass at `502776d` (1223 passed, 11 skipped).
@@ -175,4 +142,30 @@ Iteration 20: sweep (`a47c057`): B-39 (P3) found; Performance 55 → 72, Accessi
 - Score: Accessibility is not re-scored here (scores move only in sweeps); the next sweep re-measures.
 - Found: none new.
 - §7: no P0–P2 item open. Iteration 30 is a sweep; if it finds no new P0–P2 item and the gates stay green, the completion conditions can be checked.
+
+## Iteration 30 (2026-12-09): sweep
+- Baseline: verify pass at `6492cc8` (1266 passed, 11 skipped).
+- Re-audited Accessibility (66) and Operations (68), the two lowest scores.
+- Accessibility (scratch Playwright scripts, nothing added to the repo):
+  - 78 views of live data via the Vite dev server: 13 pages × 320, 375 and 1280 px × light and dark.
+  - Unnamed controls read from the accessibility tree. Also checked: contrast against the effective background, sideways scroll, unlabelled inputs, images without `alt`, one `h1` per page.
+  - Result: 0 problems.
+  - Control: the same checks on `/sources` with an injected unnamed button, 1.92:1 text and a 2000 px block caught all three.
+- Operations, restore drill:
+  - `scripts/redis-backup.sh` of the live local instance into the scratchpad, then `scripts/redis-restore.sh` into a new container `bp-drill30` on :6391.
+  - 87/87 keys byte-identical by `DUMP`.
+  - The current API on the copy (port 3096, auto-update off) answered 200 on health, live, dates, slate and stats. Dates, slate and history bodies hashed the same as live; stats differs every call because of `updatedAt`.
+  - My first API check read a wrong field (`matches` on the slate), so I restored again and compared hashes instead.
+  - The container, volume and scratch servers were removed.
+- Docs: corrected a stale debt line ("No MFA for administrators"). A cross-check found no fixed item listed as open. BACKUP_AND_RECOVERY.md has the drill record.
+- Blocked: no owner answers (B-10, B-11, B-12).
+- New P0–P2: none.
+- Re-scored: Accessibility 66 → 72, Operations 68 → 70.
+- Compacted iterations 21–22. Refreshed REPORT and TECHNICAL_DEBT.
+- Gates on this sweep's tree (docs only since `91dee94`): verify pass (1266 passed, 11 skipped; coverage 98.08 %); e2e 20/20 (2.0 min, load ~4.6).
+- §7 check:
+  1. No open P0–P2 item; the open items are P3 (B-35, B-38, B-39, B-41, B-13, B-14) or blocked on the owner (B-10, B-11, B-12).
+  2. This sweep found no new P0–P2 item.
+  3. verify and e2e are green.
+  4. REPORT, the scorecard, TECHNICAL_DEBT and ROADMAP agree with BACKLOG.
 

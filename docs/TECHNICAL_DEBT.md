@@ -16,7 +16,7 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | Item | Risk | Suggested fix |
 |---|---|---|
-| No MFA for administrators | an admin password is the only barrier to user management and data refresh | TOTP for admins (no email needed) |
+| Two-step sign-in is optional for administrators | an admin who does not turn it on is protected by the password alone (every admin change is in the audit trail) | require it for the admin role (a policy decision) |
 | Single Redis, no replica | a Redis or host loss means restore from the last backup (RPO ≤ 6 h with the documented schedule) | managed Redis with replication, or a replica plus Sentinel |
 | Not deployed anywhere yet | nothing has been verified behind real TLS, with real traffic, or with a managed Redis | a staging environment built from `docker-compose.yml` |
 

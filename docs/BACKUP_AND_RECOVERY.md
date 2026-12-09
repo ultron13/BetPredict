@@ -73,6 +73,15 @@ Slates and results for that period come back on the next `npm run update` / sett
 **Drill record:** 2026-12-09, local container, 76 keys (72 strings, 4 sorted sets). Every
 key's value matched the live instance after restore. 76 keys after a container restart. An API
 on the restored copy served the same slate as live (2026-12-09, 300 matches, 66 tickets).
+**Drill 2 (sweep 30):** 2026-12-09, current code at `6492cc8`. Backup of the live local instance
+(87 keys: 64 `job`, 11 `cache`, 7 `slate`, and `usage`, `settings`, `schema`, `jobs`) into a scratch
+folder, then restore into a new container on :6391. All 87 values were byte-identical (`DUMP`
+compared key by key). The current API on the restored copy answered 200 on health, live, dates,
+slate and stats, and its `/api/dates`, `/api/slate` and `/api/accumulators/history` bodies hashed
+the same as live. (`/api/stats` differs every call, because of its `updatedAt` time.) Not covered:
+the local instance had no user, session, audit, rate-limit or two-step keys. Those are tested
+against real Redis in the db15 suite, not in a restore drill.
+
 Rehearse again after any change to the scripts or the Redis version, and at least quarterly.
 
 ## Rolling back a release
