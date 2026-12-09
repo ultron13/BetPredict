@@ -32,17 +32,15 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   settings sets it up (key, link for an authenticator app, first code, recovery codes shown once)
   and turns it off; the admin users table shows who has it on (B-31-b-2).
 
-**Fixed**
-- The top bar's Sign in button had no accessible name on screens up to 720 px (B-42).
-- Keyboard focus no longer drops to the page in the two-step sign-in steps; the code hint is
-  linked to its field (B-43).
-
 **Changed**
 - `CORS_ORIGIN` unset in production now means no cross-origin readers (was `*`) (B-17).
 - Type check (`tsc --checkJs`) covers `server/` and `scripts/` as well as `shared/` (B-19).
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- The top bar's Sign in button had no accessible name on screens up to 720 px (B-42).
+- Keyboard focus no longer drops to the page in the two-step sign-in steps; the code hint is
+  linked to its field (B-43).
 - Rate limits are counted in Redis and shared by every API process, so replicas no longer multiply
   them (sign-in included); if Redis fails, each process counts on its own and warns once (B-29).
 - The slowest UI tests no longer time out on a loaded machine: their role queries skip Testing
