@@ -1,4 +1,7 @@
-# Operations: backup, restore, rollback and incidents
+# Backup and recovery: backups, restore, rollback
+
+Monitoring, alerts and incident handling are in [OPERATIONS.md](OPERATIONS.md); the container
+route is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 BetPredict keeps everything in one Redis: users, sessions, saved accumulators (with their audit
 trail), conversations, settings, slates and history (key layout: README, "Application data").
@@ -82,12 +85,25 @@ Rehearse again after any change to the scripts or the Redis version, and at leas
   data, restore the last backup taken before it, as above.
 - Take a backup right before each deploy: `npm run redis:backup`.
 
-## Incidents
+## Recovery objectives
 
-- Every API response carries `X-Request-Id`. 500 responses return it as `requestId`, and the
-  `request_failed` log line has the same id. Ask the user for it, then search the JSON logs for
-  it.
-- `GET /api/health` is 503 when Redis does not answer within the timeout. Check `docker ps`,
-  `docker logs betpredict-redis`, and disk space (AOF growth).
-- Settlement and mixed-leg stamping are idempotent. Re-running `npm run settle` after an
-  outage is safe, and a settled result is never flipped by a later conflicting score.
+These are what the current setup can deliver, not promises measured in production:
+
+| | Target | Basis |
+|---|---|---|
+| **RPO** (data you can lose) | ≤ 6 h for accounts and saved bets, with the 6-hourly backup above; ~1 s for a Redis crash (AOF) | backup schedule; AOF `everysec` |
+| **RTO** (time to serve again) | ~15 min on the same host from a local backup | the 2026-12-09 drill took a few minutes for 76 keys; most of the time is the switch-over checks |
+| Slates and results | rebuilt from the sources by the next fetch and settle | `npm run update` |
+
+Not covered: losing the host *and* its local backups (copy them off the host), and a region-wide
+outage (there is no second site).
+
+## Compose deployments
+
+With `docker-compose.yml` the Redis container has a compose name. Pass it to the scripts:
+`bash scripts/redis-backup.sh "$(docker compose ps -q redis)" backups 28`. The restore script
+creates a separate container as above; to switch over, point the API at it (`REDIS_URL` plus
+`docker network connect <compose network> betpredict-redis-restore`). Do **not** copy a `dump.rdb`
+into the existing `redis-data` volume: with AOF on, Redis loads the append-only file and ignores
+the snapshot. The restore script avoids this by loading into an empty volume with AOF off, then
+turning AOF on.

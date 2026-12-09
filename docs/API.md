@@ -1,0 +1,80 @@
+# API conventions
+
+The endpoint list, with every route's request and response, is the table in the README under
+"API server (live from Redis)". `tests/scripts/docs.test.mjs` fails the build if a route exists
+in the code but not in that table. This page describes what every endpoint has in common.
+
+## Basics
+
+- Base path `/api`, JSON in and out (`Content-Type: application/json`), UTF-8.
+- Dates are `YYYY-MM-DD` calendar dates in the slate time zone (`SLATE_TZ`); instants are ISO 8601 UTC.
+- Money fields (`stake`, `cashOut`) are decimal numbers with at most 2 decimal places; the
+  server stores them in whole cents and computes returns exactly (`shared/money.mjs`).
+- Probabilities are 0–1; odds are decimal odds (> 1).
+
+## Authentication and CSRF
+
+- Session cookie `bp_session` (`HttpOnly; SameSite=Lax`, `Secure` in production), set by
+  `POST /api/auth/login` and `/register`. There are no API keys or bearer tokens for users.
+- Every state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) must send
+  `X-Requested-With: BetPredict`, or it gets 403 `csrf`.
+- `/api/metrics` is the one route that uses a bearer token (`METRICS_TOKEN`), for scrapers.
+
+## Errors
+
+Every error is JSON with a stable machine-readable code and, for user-facing ones, a message
+that can be shown as is:
+
+```json
+{ "error": "invalid_request", "field": "newPassword", "message": "Use a password of at least 10 characters." }
+```
+
+| Status | `error` codes |
+|---|---|
+| 400 | `invalid_request` (with `field` when one input is at fault), `invalid_date`, `invalid_days`, `invalid_status`, `invalid_category`, `self_change` |
+| 401 | `unauthenticated`, `invalid_credentials` |
+| 403 | `csrf`, `forbidden` (not an admin), `account_disabled` |
+| 404 | `not_found`, `no_slates`, `conversation_not_found`. Another user's resource is also 404, so ids cannot be probed |
+| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators) |
+| 413 | `payload_too_large` |
+| 429 | `rate_limited` (with `RateLimit-*` headers, draft-7) |
+| 500 | `internal_error` with `requestId` |
+| 503 | `assistant_not_configured`, `assistant_disabled`, `refresh_unavailable`; `/api/health` when Redis is down |
+
+(`sign_in_required` is not an HTTP error: the assistant's tools return it to the model when a
+signed-out user asks it to save something.)
+
+## Request ids
+
+Every response has `X-Request-Id`. A well-formed incoming id (8–64 of `A-Z a-z 0-9 . _ -`, for
+example from a load balancer) is kept; anything else is replaced with a UUID. 500 bodies repeat
+it as `requestId`, and the access log and failure log lines carry it.
+
+## Concurrency
+
+Saved accumulators carry `rev`. Send `ifRev` with an edit to have it rejected (409 `conflict`,
+nothing written, the latest version in `current`) if someone else changed it first. Without
+`ifRev` the last write wins, as before.
+
+## Caching
+
+Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/sports`,
+`/api/accumulators/history`) send `Cache-Control: public, max-age=30`, and the server keeps a
+15 s in-process cache. Anything user-specific or operational sends `no-store`.
+
+## Rate limits (per client IP, per API process)
+
+| Scope | Limit |
+|---|---|
+| All `/api` | `RATE_LIMIT_PER_MIN` (120) a minute |
+| Sign-in | 10 per 15 minutes per IP and email |
+| Sign-up | 5 an hour |
+| Password change, account deletion | 10 per 15 minutes per account and IP |
+| Assistant | `ASSISTANT_RATE_PER_MIN` (10) a minute, adjustable in the admin console |
+| Admin refresh | 3 per 10 minutes per admin |
+
+## Versioning
+
+The API is unversioned and consumed only by the bundled SPA, which is deployed with it. Changes
+so far have been additive (new fields, new optional parameters). A breaking change would need a
+`/api/v2` prefix or a coordinated deploy; there are no third-party clients today.

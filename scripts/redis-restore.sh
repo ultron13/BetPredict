@@ -5,7 +5,7 @@
 #
 # Checks the .sha256, starts redis:7 on a fresh volume with the snapshot as its data, and
 # turns the append-only file back on (rewritten from the snapshot). Point the app at it with
-# REDIS_URL=redis://127.0.0.1:<host-port>; docs/operations.md says how to switch over.
+# REDIS_URL=redis://127.0.0.1:<host-port>; docs/BACKUP_AND_RECOVERY.md says how to switch over.
 set -euo pipefail
 
 SRC=${1:?usage: redis-restore.sh <backup.rdb> [target-container] [host-port]}

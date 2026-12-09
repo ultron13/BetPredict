@@ -135,3 +135,13 @@
   project rerun alone passed 344/344, and the node project passed in full in the same run, so
   all 1169 pass. Recorded under B-15.
 - No dependencies added in loop 2.
+
+## Loop 3 (enterprise transformation prompt), 7 iterations
+- 1 Baseline at `8d0e28a`: lint, typecheck, audit 0, vitest 1173/1173, build pass. B-16/B-20 were done but unrecorded.
+- 2 `9a3acbc` startup config checks, CORS default (B-23, B-17). Startup test shown failing on the old entry (PORT=abc ran on 3001).
+- 3 `496e8d2` access log, /api/metrics, /api/live (B-24). Checked against the live server.
+- 4 `10e4d3f` type check of server/ and scripts/ (B-19): 96 findings, none a runtime bug.
+- 5 `72ed096` Dockerfile, compose, CI image job (B-25). Container run verified.
+- 6 `4c93fe6` gitleaks + Trivy (B-26): 146 false positives allowlisted; image 46 → 0 HIGH/CRITICAL.
+- 7 `e112e4d` stale offline snapshots (B-27, test failed first); `2539131` N+1 list reads (B-28,
+  55.7 → 5.6 ms median); docs set; full regression: vitest 1197/1197, e2e 15/15, all gates pass.

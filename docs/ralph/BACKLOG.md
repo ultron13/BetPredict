@@ -91,7 +91,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   default with dev servers running (2026-12-09); they pass alone. **Fix:** per-test timeouts or
   a cheaper scrypt cost in tests. **Verify:** suite passes with the dev servers running.
 
-### B-16 CI lacks e2e and runs only on pushes to `main` and on PRs · open
+### B-16 CI lacks e2e and runs only on pushes to `main` and on PRs · done (`8d0e28a`)
 - **Fix:** an e2e job (Playwright, chromium) on PRs. **Verify:** workflow lint/dry run.
 
 ### B-18 User deletion writes many keys in sequence · done (`db7cd9c`)
@@ -101,12 +101,12 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** one `batch()` with every key gathered first. **Verify:** a db test with a failing
   batch leaves the user intact.
 
-### B-19 Type check covers only `shared/` · open
+### B-19 Type check covers only `shared/` · done (`10e4d3f`): server/ and scripts/ too; src/ not yet
 - **Where:** `tsconfig.json` `include`. Server, scripts and UI are unchecked.
 - **Fix:** widen `include` a folder at a time (needs `@types/node` for server/scripts), fixing
   or annotating each finding. **Verify:** `npm run typecheck` green with the wider include.
 
-### B-20 The per-accumulator lock is per process · open
+### B-20 The per-accumulator lock is per process · done (`035353e`): compare-and-set in Redis (Lua)
 - **Where:** `scripts/lib/db.mjs` `withLock`. One API process is fully serialised. With several
   API processes behind a load balancer, two could still pass the same `ifRev` at once.
 - **Fix:** do the check and write in Redis (`WATCH acca:{id}` + `MULTI`, or a Lua script comparing
@@ -120,11 +120,38 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - Only an admin could. Now `DELETE /api/auth/me` (password-confirmed, one transaction, last-admin
   guard) and Account settings in the UI. Relevant to privacy law (data subject erasure).
 
+### B-23 Malformed settings were silently replaced by defaults · done (`9a3acbc`)
+- `PORT=30O1` ran on 3001. `server/config.mjs` now checks every setting; a bad one exits 1.
+
+### B-24 No access log, no metrics, no liveness separate from readiness · done (`496e8d2`)
+- One `request` log line per API call; `GET /api/metrics` behind `METRICS_TOKEN`; `GET /api/live`.
+
+### B-25 No reproducible deployment artefact · done (`72ed096`)
+- Dockerfile (non-root, HEALTHCHECK), docker-compose.yml, CI job building and smoke-testing it.
+
+### B-26 No secret or image scanning · done (`4c93fe6`)
+- gitleaks over the history (146 false positives reviewed and allowlisted); Trivy on the image
+  (46 HIGH/CRITICAL in the base image's npm and Alpine packages → 0).
+
+### B-27 The offline fallback served snapshots frozen at build time · done (`e112e4d`)
+- fetch/settle write public/data; the server served dist/data. Now public/data first.
+
+### B-28 Listing accumulators/conversations made one Redis round trip per record · done (`2539131`)
+- Median 55.7 → 5.6 ms for 200 records on local Redis.
+
+### B-29 Rate limits are per process · open
+- Needed before running more than one API replica: a Redis-backed store.
+
+### B-30 `releaseLock` is read-then-delete · open
+- Lua compare-and-delete. Narrow window after expiry; 30 min TTL.
+
+### B-31 No admin audit log; no admin MFA · open
+
 ## P3
 
 ### B-13 Mixed tickets have no AI summaries · open
 ### B-14 8 Dec history lists 9 Dec games undated (from before I-22); counted once by the dedupe · open
-### B-17 `CORS_ORIGIN` defaults to `*` · open
+### B-17 `CORS_ORIGIN` defaults to `*` · done (`9a3acbc`): none in production unless named
 - Read-only methods, no credentials, so low risk. Document setting it in production.
 
 ## Blocked (need a human decision)

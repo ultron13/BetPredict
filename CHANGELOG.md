@@ -1,0 +1,53 @@
+# Changelog
+
+Notable changes to BetPredict. Dates are when the work landed on the `ralph/hardening` branch.
+Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
+
+## Unreleased (branch `ralph/hardening`, not yet merged to `main`)
+
+### 2026-12-09, loop 3: operations, deployment and security automation
+
+**Added**
+- Startup configuration checks (`server/config.mjs`): every setting is validated before the
+  server listens, and a malformed value stops it with `config_invalid` naming the setting (B-23).
+- Access log: one JSON `request` line per API call, without query strings (B-24).
+- `GET /api/metrics` (Prometheus text, behind `METRICS_TOKEN`) with request counts and latency
+  by route template, data freshness, store and auto-update state, and process health (B-24).
+- `GET /api/live` liveness check, separate from the `/api/health` readiness check (B-24).
+- Production container: multi-stage `Dockerfile`, non-root, no package managers at runtime,
+  `HEALTHCHECK`; `docker-compose.yml` with Redis (AOF) (B-25).
+- CI jobs: `image` (build, smoke test, Trivy scan) and `secrets` (gitleaks over the whole history) (B-25, B-26).
+- Docs: ARCHITECTURE, API, DATABASE, DEPLOYMENT, OPERATIONS, SECURITY, TESTING,
+  TECHNICAL_DEBT, ENTERPRISE_AUDIT, ENTERPRISE_ROADMAP, and this changelog.
+
+**Changed**
+- `CORS_ORIGIN` unset in production now means no cross-origin readers (was `*`) (B-17).
+- Type check (`tsc --checkJs`) covers `server/` and `scripts/` as well as `shared/` (B-19).
+- `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
+
+**Fixed**
+- The site's offline fallback served snapshots frozen at build time; it now gets the ones
+  fetch and settle write through the day (B-27).
+- Listing a user's saved accumulators or conversations made one Redis round trip per record;
+  now one pipelined batch (median 55.7 → 5.6 ms for 200 on local Redis) (B-28).
+
+### 2026-12-09, loops 1 and 2: data integrity and accounts
+
+- Exact decimal money arithmetic in integer minor units (B-01).
+- Record and index writes in one transaction; the per-user limit holds under races (B-02).
+- Sign-up throttle, 5 an hour per address (B-03).
+- Revisions and stale-edit checks on saved accumulators (B-04); compare-and-set in Redis, safe
+  across API processes (B-20).
+- `X-Request-Id` on every response (B-05).
+- `tsc --checkJs` over `shared/` (B-06).
+- Redis backup and restore scripts, rehearsed, and a runbook (B-07).
+- Audit trail for stake, cash-out, currency and placement edits on tracked bets (B-08).
+- Settlement idempotency pinned by tests (B-09).
+- e2e (Playwright) in CI; CI on every branch with a Redis service for integration tests (B-16).
+- User deletion in one transaction (B-18).
+- Change password and delete my account, in the API and the UI (B-21, B-22).
+
+## Earlier
+
+Feature work before the hardening branch (sources, settlement, accumulators, the assistant, the
+admin console, mixed tickets) is described in `BUILD_STATUS.md` and the git history up to `38957a4`.

@@ -1,5 +1,7 @@
 # BETPREDICT hardening: running report
 
+> Loop 3 (2026-12-09) results, scorecard and verdict: see docs/ENTERPRISE_AUDIT.md.
+
 Branch `ralph/hardening` (from `main` at `38957a4`). Kept current every iteration.
 
 ## 1. What the system is (discovery, iteration 1)
