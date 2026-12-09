@@ -9,7 +9,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 
 ## P1
 
-### B-01 Money figures use floating point with a half-way rounding error · open
+### B-01 Money figures use floating point with a half-way rounding error · done (`15f5381`)
 - **Where:** `shared/slip.mjs` (`r2 = Math.round(n*100)/100`, `slipSummary`, `settleSlip`,
   `settleTracked`, `trackerSummary`, `profitSeries`). Stakes are not limited to 2 decimal places
   (`isValidStake`).
@@ -24,7 +24,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   half-won/half-lost legs, extreme odds (1.01, 1000, 30 legs), stake 0/negative/3 dp rejected,
   cash-out; existing slip/tracker tests unchanged.
 
-### B-02 Multi-key writes are not atomic · open
+### B-02 Multi-key writes are not atomic · done (`f6989b9`); user deletion still sequential, see B-18
 - **Where:** `scripts/lib/db.mjs`: `saveAccumulator` (count check, then `set` and `zAdd`),
   `deleteAccumulator`, `createConversation`, user deletion, job records.
 - **Risk:** a crash or connection drop between the two writes leaves an orphan record or a
@@ -35,7 +35,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Verify:** kv contract tests for `multi` on both implementations; a db test where the second
   write fails leaves no partial state; concurrent saves at the limit cannot exceed it.
 
-### B-03 Registration has no dedicated throttle · open
+### B-03 Registration has no dedicated throttle · done (`14919aa`)
 - **Where:** `server/auth.mjs` `POST /api/auth/register`. Only the global 120/min `/api` limit
   applies; login has 10 per 15 min.
 - **Risk:** automated account creation (each one costs scrypt CPU and Redis keys).
@@ -96,6 +96,13 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 
 ### B-16 CI lacks e2e and runs only on pushes to `main` and on PRs · open
 - **Fix:** an e2e job (Playwright, chromium) on PRs. **Verify:** workflow lint/dry run.
+
+### B-18 User deletion writes many keys in sequence · open
+- **Where:** `scripts/lib/db.mjs` `deleteUser`. It revokes sessions, then deletes accas, convs,
+  indexes, the email claim and the user. A failure part-way leaves some keys behind. Re-running
+  the delete finishes it, because each step is idempotent, but the email stays claimed until then.
+- **Fix:** one `batch()` with every key gathered first. **Verify:** a db test with a failing
+  batch leaves the user intact.
 
 ## P3
 

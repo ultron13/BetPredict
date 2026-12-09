@@ -64,19 +64,36 @@ pass when run alone. Recorded as B-15.
 ## 3. Summary of changes
 - (iteration 1) Discovery only. One carried-over commit: `c66600a` (I-23, finished before
   this loop: mixed track record, phone day-switch layout).
+- (iteration 2) `15f5381` exact decimal money (B-01); `14919aa` sign-up throttle (B-03);
+  `f6989b9` atomic record+index writes and a race-safe per-user limit (B-02).
 
 ## 4. Critical issues fixed
-- None yet. No P0 found in discovery.
+- No P0 found. P1 fixed:
+  - Money rounding: half-cents rounded the wrong way. 1 × 1.015 showed 1.01, the exact
+    figure is 1.02. Sums drifted (1000 × 0.1 ≠ 100 in floats) (B-01).
+  - A saved bet could be half-written (record without index or the reverse). Concurrent saves
+    could pass the 200-per-user limit (B-02).
 
 ## 5. Security / architecture changes
-- None yet.
+- Sign-ups throttled per address, 5 per hour; 429 `rate_limited` (B-03).
+- `kv.batch()` transaction primitive in the data layer (B-02). `shared/money.mjs` is the one
+  place for money arithmetic (B-01).
+- No migrations. Stored stakes and cash-outs are normalised to whole cents when written; existing
+  records are read as before.
 
 ## 6. Performance / UX changes
 - `c66600a`: on phones, the day switch wraps 2 × 2. Before, "Mixed" was hidden behind a
   sideways scroll.
 
-## 7. Test commands and results (latest)
-- See §2.
+## 7. Test commands and results (latest: iteration 2)
+| Check | Command | Result |
+|---|---|---|
+| Lint | `npm run lint` | pass |
+| Type check | none configured | n/a (B-06) |
+| Tests + coverage | `npx vitest run --coverage` | 1140 / 1140, 85 files; statements 98.29 %, branches 93.03 %, lines 99.19 % |
+| Build | `npm run build` | pass |
+| Dependencies | `npm audit` | 0 vulnerabilities |
+| e2e | `npm run e2e` | not re-run since the baseline (15/15) |
 
 ## 8. Remaining technical debt
 - See BACKLOG.md (open items).
@@ -92,5 +109,5 @@ pass when run alone. Recorded as B-15.
   Exact questions are in BACKLOG.md.
 
 ## 11. Recommended next steps
-- Iteration 2: B-01 (exact money arithmetic), B-02 (atomic multi-key writes),
-  B-03 (registration throttle).
+- Iteration 3: B-08 (audit trail for stake/cash-out edits), B-09 (settlement idempotency
+  test), B-18 (batched user deletion); re-run e2e.
