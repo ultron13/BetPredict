@@ -90,6 +90,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   `tests/scripts/create-admin.test.mjs`, `tests/shared/calibration.test.mjs` exceeded the 5 s
   default with dev servers running (2026-12-09); they pass alone. **Fix:** per-test timeouts or
   a cheaper scrypt cost in tests. **Verify:** suite passes with the dev servers running.
+- **Sweep 20 evidence:** in iterations 17–19, 5 of 6 full verify runs on this machine (dev servers and the hourly auto-update running, load 5–8) had 1–2 UI timeouts. Always the same two cases: `tests/ui/a11y.test.jsx` "the assistant panel, when open, names every control too" (fails at ~10 s waiting for the textbox) and `tests/ui/builder.test.jsx` "starts empty and adds selections from the picker" (30 s limit). Both pass alone every time (52/52). No wrong results. Each costs a full re-run (~10 min) before a commit.
 
 ### B-16 CI lacks e2e and runs only on pushes to `main` and on PRs · done (`8d0e28a`)
 - **Fix:** an e2e job (Playwright, chromium) on PRs. **Verify:** workflow lint/dry run.
@@ -195,6 +196,14 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Verify:** a test that a second request does not stringify again and that `If-None-Match` gets 304; latency script before and after.
 
 ## P3
+
+### B-39 Performance budgets are measured but not enforced · open
+- **Priority:** P3   **Area:** performance / CI
+- **Where:** `npm run verify` / `.github/workflows/ci.yml`; RALPH_LP §5.8 names the budgets (main chunk size, API p95 per route).
+- **Evidence (sweep 20):** main chunk 316.82 kB (103.84 kB gzip), the same as at the loop's start; public routes p95 ≤ 155 ms at concurrency 10. No check would fail if either regressed.
+- **Risk:** a regression like B-32 or a doubled bundle lands unnoticed until the next sweep.
+- **Fix:** a build-size check (e.g. fail when `dist/assets/index-*.js` exceeds 350 kB) in verify; an API latency smoke test against the e2e server with a generous p95 bound.
+- **Verify:** the check fails on an artificially inflated bundle, then passes.
 
 ### B-38 The in-process cache keeps an entry for every date ever asked for · open
 - **Priority:** P3   **Area:** performance / reliability

@@ -37,7 +37,7 @@ starting point is in ENTERPRISE_AUDIT.md.
 | Fix B-15 (UI test timeouts under load) | flaky local runs erode trust in the suite |
 | Type-check `src/` and turn on `strictNullChecks` gradually | most remaining JS bugs will be null handling |
 | Screen-reader pass | the automated audit cannot judge reading order or announcements |
-| Performance budget in CI (bundle size, API p95 from `/api/metrics`) | the numbers are measured now but not guarded |
+| Performance budget in CI (bundle size, API p95), B-39 | measured at sweep 20 (316.82 kB; p95 ≤ 155 ms) but not guarded |
 | Managed Redis with replication | removes the single point of failure |
 | Stored stats aggregates | needed if the track record should go beyond 31 days |
 

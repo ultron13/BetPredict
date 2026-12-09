@@ -1,18 +1,28 @@
 # BETPREDICT hardening: report
 
-Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 15 (2026-12-09). The
+Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 20 (2026-12-09). The
 backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 `docs/ENTERPRISE_AUDIT.md`.
 
 ## 1. Executive summary
 
 BetPredict is a non-transactional prediction aggregator and bet tracker: it holds no funds and
-places no bets. Fifteen iterations made the money arithmetic exact, the data writes atomic and
-race-safe, and the authentication and account flows complete except for email. They also added a
-container image, metrics, startup configuration checks and secret and image scanning. All local
-gates pass (verify; e2e 15/15 at `2539131`). Sweep 15 found that the statistics endpoints recomputed
-on every request, so one client inside the rate limit could saturate the API (B-32, P1, fixed in
-iteration 16). It also found WCAG 2.2 AA failures at 320 px and in two text colours (B-33, B-34; fixed in iteration 18). Verdict: conditionally
+places no bets.
+
+What twenty iterations did:
+- made the money arithmetic exact and the data writes atomic and race-safe;
+- completed the authentication and account flows, except for email;
+- added a container image, metrics, startup configuration checks, and secret and image scanning.
+
+Sweep 15 found that the statistics endpoints recomputed on every request, enough for one client
+to saturate the API (B-32, P1), plus WCAG 2.2 AA failures at 320 px and in two text colours.
+Iterations 16–19 fixed these and the large-response cost (B-37) and made the lock release atomic
+(B-30). Sweep 20 re-measured: every public route's p95 is at most 155 ms at concurrency 10, and
+72 page views on live data have no reflow or contrast failures.
+
+All gates pass at `74573b4`: verify (1210 tests), e2e 17/17 at `0088fed`, and storage tests
+against real Redis. The open P2 items are B-29 and B-31 (before scaling out or adding admins)
+and B-15 (UI test timeouts on a loaded machine). Verdict: conditionally
 production-ready for a small single-host launch under the conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
@@ -62,17 +72,19 @@ forecasts excluded.
 | `/api/slate` under 10 concurrent clients (p50 / p95) | 993 / 2,020 ms (iteration 16, load 5–6) | 81 / 152 ms (B-37, load 2–5) |
 | Sideways scroll at 320 px | 10–13 px on 4 pages (live); 173 px on the e2e fixture | 0 px on every page, 320 and 375 px, both themes (B-33; e2e-guarded by B-36) |
 | Lowest text contrast | 1.71:1 (dark theme, selected day) | 4.92:1 (B-34; e2e-guarded) |
+| Every public route at concurrency 10 (sweep 20, live data, load ~4.5) | `/api/stats` p50 2,020 ms (sweep 15) | p95 ≤ 155 ms on all; warm slate 3–6 ms server-side |
+| Main JS chunk | 316.82 kB (103.84 kB gzip) | unchanged (no budget enforced: B-39) |
 
 ## 6. Tests run
 
 | Check | Command | Result |
 |---|---|---|
-| verify (sweep 15, `902716b`) | `npm run verify` | **passed**: lint, typecheck, 1193 passed + 4 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.21 % statements, build |
-| Full run (`2539131`) | `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run --coverage` | **passed** 1197/1197 |
-| e2e (`2539131`) | `npm run e2e` | **passed** 15/15; **not run** at sweep 15 (no code change) |
-| Audit | `npm audit` | **passed**: 0 vulnerabilities |
+| verify (sweep 20, `74573b4`) | `npm run verify` | **passed**: lint, typecheck, 1210 passed + 7 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.21 % statements, build |
+| Real Redis (`0088fed`, iteration 19) | `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run` | **passed** for every storage and server test, including the new lock-race test; 2 UI timeouts (B-15), passed alone |
+| e2e (`0088fed`) | `npm run e2e` | **passed** 17/17 (includes the phone reflow and contrast checks); **not run** at sweep 20 (no code change since) |
+| Audit (sweep 20) | `npm audit` | **passed**: 0 vulnerabilities |
 | Container smoke + Trivy + gitleaks | see `docs/ENTERPRISE_AUDIT.md` | **passed** locally; **not run** on GitHub (branch not pushed) |
-| Flaky | B-15: UI timeouts at load ≥ 5 | none seen at sweep 15 |
+| Flaky | B-15: UI timeouts at load ≥ 5 | 5 of 6 full runs in iterations 17–19 had 1–2 UI timeouts; each passed alone; none at sweep 20 |
 
 ## 7. Deployment readiness (executed, not only documented)
 
@@ -83,10 +95,16 @@ a filled-in `.env`, several replicas, a managed Redis.
 
 ## 8. Scorecard
 
-Current scores with their evidence: `docs/ENTERPRISE_AUDIT.md`. Sweep 15 lowered Performance
-(65 → 55, B-32) and Accessibility (68 → 60, B-33/B-34). The others are unchanged:
-architecture 80, security 78, authentication 75, authorization 85, data integrity 85, prediction
-logic 82, financial calculations 88, UI/UX 72, testing 88, CI/CD 78, observability 70,
+Current scores with their evidence: `docs/ENTERPRISE_AUDIT.md`.
+
+Sweep 20 re-scored four areas on new measurements:
+- Performance 55 → 72 (B-32, B-37; p95 ≤ 155 ms);
+- Accessibility 60 → 70 (B-33, B-34, B-36; 72-view audit clean except B-35);
+- Data integrity 85 → 86 (B-30);
+- Testing 88 → 86 (B-15 more frequent).
+
+The others are unchanged: architecture 80, security 78, authentication 75, authorization 85,
+prediction logic 82, financial calculations 88, UI/UX 72, CI/CD 78, observability 70,
 documentation 85, operations 68.
 
 ## 9. Remaining work
@@ -94,7 +112,7 @@ documentation 85, operations 68.
 - **P1:** none open and actionable.
 - **P2:** B-29 (shared rate limits, before scaling out), B-31 (admin audit log,
   admin TOTP), B-15 (UI timeouts under load).
-- **P3:** B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
+- **P3:** B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and
   verification?).
