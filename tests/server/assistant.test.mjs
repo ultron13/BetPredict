@@ -346,7 +346,7 @@ describe('assistant API routes', () => {
     const broken = appWith(fake({ reply: async () => { throw new Error('bug') } }))
     const b = await request(broken).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
     expect(b.status).toBe(500)
-    expect(b.body).toEqual({ error: 'internal_error' })
+    expect(b.body).toEqual({ error: 'internal_error', requestId: b.headers['x-request-id'] })
   })
   it('POST streams tool steps then the reply as Server-Sent Events, uncompressed', async () => {
     const a = fake({ reply: vi.fn(async ({ onStep }) => {

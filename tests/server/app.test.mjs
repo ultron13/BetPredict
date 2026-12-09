@@ -143,8 +143,22 @@ describe('API', () => {
     const store = fakeStore(data, { listDates: async () => { throw new Error('ECONNREFUSED') } })
     const res = await request(createApp({ store, log })).get('/api/stats')
     expect(res.status).toBe(500)
-    expect(res.body).toEqual({ error: 'internal_error' })
-    expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ path: '/api/stats', error: 'ECONNREFUSED' }))
+    expect(res.body).toEqual({ error: 'internal_error', requestId: res.headers['x-request-id'] })
+    expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ path: '/api/stats', error: 'ECONNREFUSED', requestId: res.headers['x-request-id'] }))
+  })
+
+  it('B-05-1 every response carries a request id; a well-formed incoming one is kept, anything else replaced', async () => {
+    const app = createApp({ store: fakeStore(data) })
+    const a = await request(app).get('/api/health')
+    const b = await request(app).get('/api/health')
+    expect(a.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/)
+    expect(b.headers['x-request-id']).not.toBe(a.headers['x-request-id'])
+    const kept = await request(app).get('/api/health').set('X-Request-Id', 'lb-7f3a9c21.req_01')
+    expect(kept.headers['x-request-id']).toBe('lb-7f3a9c21.req_01')
+    for (const bad of ['short', 'x'.repeat(65), 'has space in it', 'inject"quote"here']) {
+      const r = await request(app).get('/api/health').set('X-Request-Id', bad)
+      expect(r.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/)
+    }
   })
 
   it('uses the default JSON logger', async () => {

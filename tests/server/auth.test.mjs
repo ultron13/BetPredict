@@ -229,6 +229,6 @@ describe('security', () => {
     const app = createApp({ store, db, log: () => {} })
     const res = await request(app).get('/api/auth/me').set('Cookie', `${SESSION_COOKIE}=x`)
     expect(res.status).toBe(500)
-    expect(res.body).toEqual({ error: 'internal_error' })
+    expect(res.body).toEqual({ error: 'internal_error', requestId: res.headers['x-request-id'] })
   })
 })

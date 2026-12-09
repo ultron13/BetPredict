@@ -20,6 +20,7 @@
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
+import { randomUUID } from 'node:crypto'
 import express from 'express'
 import helmet from 'helmet'
 import compression from 'compression'
@@ -116,6 +117,15 @@ export function createApp({
   app.disable('x-powered-by')
   // Client IPs (rate limits, logs) come from X-Forwarded-For only behind a configured proxy.
   app.set('trust proxy', trustProxy)
+  // Request id (B-05): a well-formed one from a proxy is kept, anything else replaced. It is
+  // returned on every response and in 500 bodies, and logged with failures, so a user's
+  // report can be matched to the log line.
+  app.use((req, res, next) => {
+    const incoming = req.get('X-Request-Id')
+    req.id = incoming && /^[A-Za-z0-9._-]{8,64}$/.test(incoming) ? incoming : randomUUID()
+    res.setHeader('X-Request-Id', req.id)
+    next()
+  })
   app.use(helmet())
   // Event streams must reach the client as they are written, so they are never compressed.
   app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
@@ -311,8 +321,8 @@ export function createApp({
   app.use((err, req, res, _next) => {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_request', message: 'body must be valid JSON' })
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' })
-    log('error', 'request_failed', { path: req.path, error: err.message })
-    res.status(500).json({ error: 'internal_error' })
+    log('error', 'request_failed', { path: req.path, error: err.message, requestId: req.id })
+    res.status(500).json({ error: 'internal_error', requestId: req.id })
   })
 
   app.locals.clearCache = () => cache.clear()
