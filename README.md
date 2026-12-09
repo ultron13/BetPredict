@@ -881,6 +881,11 @@ Browsing, the builder and the assistant work without an account. Accounts (`serv
   with **Account settings** and **Sign out**. It is hidden when the account service cannot be reached.
 - **Account settings:** change the password (needs the current one; other devices are signed out)
   or delete the account and everything saved to it (needs the password and a confirmation).
+- **Two-step sign-in** (optional, any account; recommended for administrators; needs `MFA_KEY`):
+  in Account settings, give the password, add the key shown to an authenticator app (or open the
+  link on a phone), and enter its first code. Eight recovery codes are shown once; each signs in
+  once without the phone. Sign-in then asks for a code after the password. Turning it off needs
+  the password and a code. The admin users table shows who has it on.
   There is no email-based password reset yet: the app sends no email (BACKLOG B-12).
 
 ### Admin console (`/admin`)

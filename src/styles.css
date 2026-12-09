@@ -970,6 +970,9 @@ kbd {
 .auth-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
 .auth-section { font-size: 15px; }
 .auth-ok { color: var(--won); font-size: 13px; }
+/* B-31-b-2: the authenticator key and the recovery codes, set for reading and typing. */
+.mfa-secret { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.mfa-codes { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 4px 12px; font-size: 14px; }
 .auth-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--ink-2); min-height: 24px; }
 .auth-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--lost); }
 .auth-dialog .auth-danger { border-top: 1px solid var(--line); padding-top: 14px; }

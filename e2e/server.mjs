@@ -11,6 +11,7 @@
 //   assistant  a scripted model that answers in OpenRouter's streamed (SSE) format
 // Usage: node e2e/server.mjs   (after `npm run build`; port E2E_PORT, default 4317)
 import { resolve } from 'node:path'
+import { randomBytes } from 'node:crypto'
 import { createApp } from '../server/app.mjs'
 import { createAssistant } from '../server/assistant.mjs'
 import { hashPassword } from '../server/auth.mjs'
@@ -173,6 +174,7 @@ export async function startE2eServer({ port = PORT } = {}) {
     rateLimitPerMin: 100_000, assistantRatePerMin: 1000, loginLimitPerWindow: 1000, registerLimitPerWindow: 1000,
     assistant: createAssistant({ apiKey: 'e2e', fetchImpl: scriptedModel }),
     refresher: fakeRefresher(), refreshLimitPerWindow: 1000,
+    mfaKey: randomBytes(32), // two-step sign-in (B-31-b-2); a fresh key each run
   })
   return new Promise((ok) => { const srv = app.listen(port, () => ok(srv)) })
 }

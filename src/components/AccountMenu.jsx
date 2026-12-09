@@ -17,11 +17,15 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [step, setStep] = useState('password') // 'code' once the server asks for a second step (B-31-b-2)
   const [error, setError] = useState(null) // { field, message }
   const [busy, setBusy] = useState(false)
   useFocusTrap(ref, true, onClose)
 
   const signup = mode === 'signup'
+  const codeStep = !signup && step === 'code'
+  const restart = () => { setStep('password'); setPassword(''); setCode(''); setError(null) }
   const submit = async (e) => {
     e.preventDefault()
     if (busy) return
@@ -29,10 +33,12 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
     setBusy(true)
     setError(null)
     try {
-      await (signup ? auth.signUp(email, password) : auth.signIn(email, password))
+      await (signup ? auth.signUp(email, password) : auth.signIn(email, password, codeStep ? code.trim() : undefined))
       onClose()
     } catch (err) {
-      setError({ field: err.field ?? null, message: err.message })
+      // The second step is not an error: the password was right and a code is needed.
+      if (err.code === 'mfa_required') { setStep('code'); setError(null); return }
+      setError({ field: err.field ?? (err.code === 'invalid_code' ? 'code' : null), message: err.message })
     } finally {
       setBusy(false)
     }
@@ -40,7 +46,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const errId = `${id}-error`
   const hintId = `${id}-hint`
   const described = (f) => {
-    const bad = error && (error.field === f || (!error.field && f === 'password'))
+    const bad = error && (error.field === f || (!error.field && f === (codeStep ? 'code' : 'password')))
     const ids = [f === 'password' && signup ? hintId : null, bad ? errId : null].filter(Boolean).join(' ')
     return { ...(bad ? { 'aria-invalid': true } : {}), ...(ids ? { 'aria-describedby': ids } : {}) }
   }
@@ -58,6 +64,18 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
             : 'Sign in to keep your accumulators and conversations across devices.'}
         </p>
         <form onSubmit={submit} noValidate>
+          {codeStep ? (
+            <>
+              <p className="auth-hint" id={`${id}-code-hint`}>Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+              <label className="auth-field">
+                <span>Authentication code</span>
+                <input
+                  type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} required autoFocus
+                  value={code} onChange={(e) => setCode(e.target.value)} {...described('code')}
+                />
+              </label>
+            </>
+          ) : (<>
           <label className="auth-field">
             <span>Email</span>
             <input type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} {...described('email')} />
@@ -70,17 +88,24 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
             />
           </label>
           {signup && <small id={hintId} className="muted auth-hint">At least {MIN_PASSWORD} characters.</small>}
+          </>)}
           {error && <p id={errId} role="alert" className="auth-error">{error.message}</p>}
           <button type="submit" className="btn btn--primary auth-submit" disabled={busy}>
-            {busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
+            {busy ? 'Please wait…' : signup ? 'Create account' : codeStep ? 'Verify' : 'Sign in'}
           </button>
         </form>
+        {codeStep ? (
+          <p className="auth-switch">
+            <button type="button" className="btn btn--ghost" onClick={restart}>Use a different account</button>
+          </p>
+        ) : (
         <p className="auth-switch">
           {signup ? 'Already have an account?' : 'New to BetPredict?'}{' '}
           <button type="button" className="btn btn--ghost" onClick={() => { setMode(signup ? 'signin' : 'signup'); setError(null) }}>
             {signup ? 'Sign in' : 'Create an account'}
           </button>
         </p>
+        )}
         <p className="auth-note muted">18+ only. BetPredict is an analytics tool, not a bookmaker: it never places bets.</p>
       </div>
     </div>
@@ -164,6 +189,8 @@ export function AccountSettingsDialog({ onClose }) {
           <button type="submit" className="btn btn--primary auth-submit" disabled={pwBusy}>{pwBusy ? 'Please wait…' : 'Change password'}</button>
         </form>
 
+        <TwoStepSection />
+
         <form onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
           <h3 id={`${id}-del`} className="auth-section">Delete account</h3>
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
@@ -181,6 +208,118 @@ export function AccountSettingsDialog({ onClose }) {
         </form>
       </div>
     </div>
+  )
+}
+
+/** "JBSWY3DP…" → "JBSW Y3DP …", easier to type into an authenticator app. */
+const groupSecret = (s) => (s.match(/.{1,4}/g) ?? []).join(' ')
+
+/**
+ * Two-step sign-in (B-31-b-2): set up (password → secret and first code → recovery codes, shown
+ * once) or turn off (password and a code). The server checks everything; this only guides.
+ */
+function TwoStepSection() {
+  const auth = useAuth()
+  const id = useId()
+  const on = Boolean(auth.user?.mfaEnabled)
+  const [stage, setStage] = useState(null) // null | { secret, uri } while confirming | { codes } once on
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const errId = `${id}-error`
+  const invalid = error ? { 'aria-invalid': true, 'aria-describedby': errId } : {}
+  const run = async (e, fn) => {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await fn()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const setUp = (e) => run(e, async () => {
+    const r = await auth.mfaSetup(password)
+    setPassword('')
+    setStage({ secret: r.secret, uri: r.uri })
+  })
+  const turnOn = (e) => run(e, async () => {
+    const codes = await auth.mfaEnable(code.trim())
+    setCode('')
+    setStage({ codes })
+  })
+  const turnOff = (e) => run(e, async () => {
+    await auth.mfaDisable(password, code.trim())
+    setPassword('')
+    setCode('')
+  })
+  const err = error && <p id={errId} role="alert" className="auth-error">{error}</p>
+
+  let body
+  if (stage?.codes) {
+    body = (
+      <>
+        <p role="status" className="auth-ok">Two-step sign-in is on.</p>
+        <p className="muted">Save these recovery codes somewhere safe, such as a password manager. Each one signs you in once if you lose your phone. They are not shown again.</p>
+        <ul className="mfa-codes" aria-label="Recovery codes">{stage.codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+        <button type="button" className="btn btn--primary auth-submit" onClick={() => setStage(null)}>I have saved these codes</button>
+      </>
+    )
+  } else if (stage?.secret) {
+    body = (
+      <form onSubmit={turnOn} noValidate>
+        <p className="muted">Add BetPredict to an authenticator app (such as 1Password, Google Authenticator or Aegis) with this key, then enter the code it shows.</p>
+        <p><code className="mfa-secret">{groupSecret(stage.secret)}</code></p>
+        <p><a href={stage.uri}>Open in an authenticator app</a></p>
+        <label className="auth-field">
+          <span>Code from the app</span>
+          <input type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
+        </label>
+        {err}
+        <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !code.trim()}>{busy ? 'Please wait…' : 'Turn on'}</button>
+        <button type="button" className="btn btn--ghost" onClick={() => { setStage(null); setCode(''); setError(null) }}>Cancel</button>
+      </form>
+    )
+  } else if (on) {
+    body = (
+      <form onSubmit={turnOff} noValidate>
+        <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
+        <label className="auth-field">
+          <span>Password to turn off</span>
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
+        </label>
+        <label className="auth-field">
+          <span>Code or recovery code</span>
+          <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
+        </label>
+        {err}
+        <button type="submit" className="btn auth-submit" disabled={busy || !password || !code.trim()}>{busy ? 'Please wait…' : 'Turn off two-step sign-in'}</button>
+      </form>
+    )
+  } else {
+    body = (
+      <form onSubmit={setUp} noValidate>
+        <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
+        <p className="muted">After your password, sign-in also asks for a code from an authenticator app on your phone. Recommended for administrators.</p>
+        <label className="auth-field">
+          <span>Password to set up</span>
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
+        </label>
+        {err}
+        <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !password}>{busy ? 'Please wait…' : 'Set up two-step sign-in'}</button>
+      </form>
+    )
+  }
+  return (
+    <section aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="auth-section">Two-step sign-in</h3>
+      <p className="muted">Status: <strong>{on ? 'On' : 'Off'}</strong></p>
+      {body}
+    </section>
   )
 }
 

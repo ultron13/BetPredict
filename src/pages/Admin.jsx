@@ -262,7 +262,7 @@ function UsersPanel() {
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No users yet' }}>
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Two-step sign-in</th><th scope="col">Joined</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {(load.data ?? []).map((u) => {
                 const self = u.id === me?.id
@@ -277,6 +277,7 @@ function UsersPanel() {
                       </select>
                     </td>
                     <td>{u.disabled ? 'Disabled' : 'Active'}</td>
+                    <td>{u.mfaEnabled ? 'On' : 'Off'}</td>
                     <td>{fmtDateTime(u.createdAt)}</td>
                     <td>
                       {!self && (

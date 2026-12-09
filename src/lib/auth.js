@@ -53,10 +53,15 @@ export async function fetchMe({ signal } = {}) {
   }
 }
 
-export const login = async (email, password) => (await post('/api/auth/login', { email, password })).user
+/** With two-step sign-in on, the first call (no code) fails with code `mfa_required` (B-31-b-2). */
+export const login = async (email, password, code) => (await post('/api/auth/login', code ? { email, password, code } : { email, password })).user
 export const register = async (email, password) => (await post('/api/auth/register', { email, password })).user
 export const logout = () => post('/api/auth/logout')
 /** B-21: needs the current password; other sessions end, this one is renewed. */
 export const changePassword = async (currentPassword, newPassword) => (await post('/api/auth/password', { currentPassword, newPassword })).user
 /** B-22: deletes the account and everything saved to it. */
 export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { password })
+/** B-31-b-2: two-step sign-in. setup → { secret, uri }; enable → the 8 recovery codes, shown once. */
+export const mfaSetup = (password) => post('/api/auth/mfa/setup', { password })
+export const mfaEnable = async (code) => (await post('/api/auth/mfa/enable', { code })).recoveryCodes
+export const mfaDisable = async (password, code) => (await post('/api/auth/mfa/disable', { password, code })).user
