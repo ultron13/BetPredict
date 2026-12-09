@@ -1,6 +1,6 @@
 # BETPREDICT hardening: report
 
-Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 20 (2026-12-09). The
+Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 25 (2026-12-09). The
 backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 `docs/ENTERPRISE_AUDIT.md`.
 
@@ -9,22 +9,23 @@ backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 BetPredict is a non-transactional prediction aggregator and bet tracker: it holds no funds and
 places no bets.
 
-What twenty iterations did:
+What twenty-five iterations did:
 - made the money arithmetic exact and the data writes atomic and race-safe;
 - completed the authentication and account flows, except for email;
-- added a container image, metrics, startup configuration checks, and secret and image scanning.
+- added a container image, metrics, startup configuration checks, and secret and image scanning;
+- removed the measured CPU hot spots (`/api/stats` p50 2,020 → 37 ms, `/api/slate` 993 → 89 ms at
+  concurrency 10) and the 320 px reflow and contrast failures;
+- shared the rate limits through Redis, added an admin audit trail, and added optional two-step
+  sign-in on the server.
 
-Sweep 15 found that the statistics endpoints recomputed on every request, enough for one client
-to saturate the API (B-32, P1), plus WCAG 2.2 AA failures at 320 px and in two text colours.
-Iterations 16–19 fixed these and the large-response cost (B-37) and made the lock release atomic
-(B-30). Sweep 20 re-measured: every public route's p95 is at most 155 ms at concurrency 10, and
-72 page views on live data have no reflow or contrast failures.
+Sweep 25 re-audited operations and observability. The image, rebuilt with today's code, passed CI's
+smoke steps and the Trivy scan locally. It found one gap: failed sign-ins are not logged as
+security events (B-40, P2).
 
-All gates pass at `74573b4`: verify (1210 tests), e2e 17/17 at `0088fed`, and storage tests
-against real Redis. The open P2 item is B-31-b-2 (screens for two-step sign-in, whose server side, B-31-b-1, was done in
-iteration 24); the admin audit trail (B-31-a) was done in iteration 23. B-15 (UI test timeouts) was fixed
-in iteration 21 and B-29 (rate limits shared through Redis) in iteration 22. Verdict: conditionally
-production-ready for a small single-host launch under the conditions in §10.
+All gates pass at `9cde924`: verify (1255 tests), storage tests against real Redis (1266/1266) and
+e2e 17/17. The open P2 items are B-40 (failed-sign-in events) and B-31-b-2 (screens for two-step
+sign-in). Verdict: conditionally production-ready for a small single-host launch under the
+conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
 
@@ -80,17 +81,17 @@ forecasts excluded.
 
 | Check | Command | Result |
 |---|---|---|
-| verify (sweep 20, `74573b4`) | `npm run verify` | **passed**: lint, typecheck, 1210 passed + 7 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.21 % statements, build |
-| Real Redis (`0088fed`, iteration 19) | `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run` | **passed** for every storage and server test, including the new lock-race test; 2 UI timeouts (B-15), passed alone |
-| e2e (`0088fed`) | `npm run e2e` | **passed** 17/17 (includes the phone reflow and contrast checks); **not run** at sweep 20 (no code change since) |
-| Audit (sweep 20) | `npm audit` | **passed**: 0 vulnerabilities |
-| Container smoke + Trivy + gitleaks | see `docs/ENTERPRISE_AUDIT.md` | **passed** locally; **not run** on GitHub (branch not pushed) |
-| Flaky | B-15: UI timeouts at load ≥ 5 | 5 of 6 full runs in iterations 17–19 had 1–2 UI timeouts; none at sweep 20, and none in 3 full runs after the fix (`da616d6`, B-15; load 4.6–5.4) |
+| verify (sweep 25, `9cde924`) | `npm run verify` | **passed**: lint, typecheck, 1255 passed + 11 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.11 % statements, build |
+| Real Redis (`ccc2888`, iteration 24) | `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run` | **passed** 1266/1266 |
+| e2e (`ccc2888`) | `npm run e2e` | **passed** 17/17; **not run** at sweep 25 (no code change since) |
+| Audit (iteration 24, after adding `otpauth`) | `npm audit`, `npm audit --omit=dev --audit-level=high` | **passed**: 0 vulnerabilities |
+| Container (sweep 25) | `docker build`, then CI's smoke steps locally; Trivy 0.58.1 | **passed**: health, live, site 200; uid 1000; `rl:*` keys in Redis; `SIGTERM` exit 0; bad `MFA_KEY` → `config_invalid`, value not printed; 0 HIGH/CRITICAL. **Not run** on GitHub (branch not pushed) |
+| Flaky | B-15 | fixed in iteration 21; no UI timeouts in the 7 full runs since |
 
 ## 7. Deployment readiness (executed, not only documented)
 
 Executed: the image built and ran against a scratch Redis (live, health and site 200; migrations
-ran; non-root; clean `SIGTERM`, exit 0); a backup and restore drill (76/76 keys identical); the API
+ran; non-root; clean `SIGTERM`, exit 0; repeated at sweep 25 with the current code); a backup and restore drill (76/76 keys identical); the API
 on the restored copy. Not executed: a deployment to a real host behind TLS, the compose stack with
 a filled-in `.env`, several replicas, a managed Redis.
 
@@ -98,20 +99,18 @@ a filled-in `.env`, several replicas, a managed Redis.
 
 Current scores with their evidence: `docs/ENTERPRISE_AUDIT.md`.
 
-Sweep 20 re-scored four areas on new measurements:
-- Performance 55 → 72 (B-32, B-37; p95 ≤ 155 ms);
-- Accessibility 60 → 70 (B-33, B-34, B-36; 72-view audit clean except B-35);
-- Data integrity 85 → 86 (B-30);
-- Testing 88 → 86 (B-15 more frequent).
+Sweep 20 re-scored Performance 55 → 72, Accessibility 60 → 70, Data integrity 85 → 86 and
+Testing 88 → 86. Sweep 25 re-scored Security 78 → 80 (B-29, B-31-a, B-31-b-1, image re-scan) and
+Authorization 85 → 86 (audit trail). Operations (68) and Observability (70) were re-audited and
+are unchanged.
 
-The others are unchanged: architecture 80, security 78, authentication 75, authorization 85,
-prediction logic 82, financial calculations 88, UI/UX 72, CI/CD 78, observability 70,
-documentation 85, operations 68.
+The rest: architecture 80, authentication 75, prediction logic 82, financial calculations 88,
+UI/UX 72, CI/CD 78, documentation 85.
 
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-31-b-2 (two-step sign-in screens).
+- **P2:** B-40 (failed sign-ins as security events), B-31-b-2 (two-step sign-in screens).
 - **P3:** B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and

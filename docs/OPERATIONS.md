@@ -31,7 +31,7 @@ fetch at a time.
 | `mfa_enabled` / `mfa_disabled` | info | an account turned two-step sign-in on or off (`userId`) |
 | `mfa_recovery_code_used` | warn | a recovery code was spent (`userId`, `left`); few left means the user should set up again |
 | `admin_audit_failed` | error | an admin change was applied but its audit entry could not be stored; the `entry` is in the log line. Alert on it |
-| `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check; that limiter counts per process until restart (`prefix`, `error`). Alert on it |
+| `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check, so that check was counted in this process only (each later check tries Redis again). Logged once per limiter per process (`prefix`, `error`). Alert on it |
 | `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
 
 **Metrics.** Set `METRICS_TOKEN` and scrape `GET /api/metrics` with `Authorization: Bearer <token>`

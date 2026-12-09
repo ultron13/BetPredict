@@ -46,9 +46,9 @@ Branch head `2539131` plus the documentation in this commit; load average 1.7 to
 | Dimension | Score | Evidence | What holds it back |
 |---|---|---|---|
 | Architecture | 80 | Clear layers (`shared/` pure domain logic used by server and browser, `scripts/` pipeline, `server/` HTTP, `src/` UI); a single data-access layer with an in-memory double and a contract suite; child processes isolate the pipeline from the API (ARCHITECTURE.md) | some large modules (`shared/slip.mjs` 790 lines, `scripts/lib/providers.mjs` 559); one Redis is the only store |
-| Security | 78 | scrypt, hashed session tokens, CSRF header, owner checks that return 404, role checks, throttles on every credential route, CSP and nosniff, secrets never reach the client or logs (tested); 0 dependency advisories; history secret scan clean; image scan 0 HIGH/CRITICAL; config checks (SECURITY.md) | no password reset or verification (blocked, B-12); no admin MFA; rate limits per process; no pen test |
+| Security | 80 (sweep 25: was 78) | rate limits counted in Redis and shared by every process (B-29); optional TOTP with single-use recovery codes and encrypted secrets, checked against RFC 6238 vectors (B-31-b-1); admin audit trail (B-31-a); image rebuilt with the new dependency and scanned again: 0 HIGH/CRITICAL; scrypt, hashed session tokens, CSRF header, owner checks that return 404, role checks, throttles on every credential route, CSP and nosniff, secrets never reach the client or logs (tested); 0 dependency advisories; history secret scan clean; image scan 0 HIGH/CRITICAL; config checks (SECURITY.md) | no password reset or verification (blocked, B-12); two-step sign-in has no screens (B-31-b-2); failed sign-ins are not logged as security events (B-40); no pen test |
 | Authentication | 75 | sign-in, sign-up, sign-out, password change (ends all sessions), account deletion, disable by admin; same answer and timing for unknown email and wrong password; tests in `auth.test.mjs` | no reset, no verification, no MFA; sign-up reveals taken emails |
-| Authorization | 85 | `requireUser` and `requireAdmin` on the server; admin changes in an audit trail with before and after values (B-31-a, after sweep 20: score revisited at sweep 25); ownership checked in the data layer; horizontal (another user's id → 404) and vertical (member → 403 on every admin route, self-change refused, sign-up cannot create admins, mass assignment ignored) tests | no fine-grained permissions beyond two roles (none needed yet); two-step sign-in exists on the server but has no screens yet (B-31-b-2) |
+| Authorization | 86 (sweep 25: was 85) | `requireUser` and `requireAdmin` on the server; admin changes in an audit trail with before and after values, ids only, rejected changes not recorded (B-31-a, tested); ownership checked in the data layer; horizontal (another user's id → 404) and vertical (member → 403 on every admin route, self-change refused, sign-up cannot create admins, mass assignment ignored) tests | no fine-grained permissions beyond two roles (none needed yet); two-step sign-in exists on the server but has no screens yet (B-31-b-2) |
 | Data integrity | 86 (sweep 20: was 85) | transactions for record and index, per-user limit under races, compare-and-set edits across processes and atomic lock release (real-Redis tests), one-step user deletion, audit trail on money edits, idempotent settlement, additive migrations, rehearsed restore (DATABASE.md) | single Redis without a replica |
 | Prediction logic | 82 | proper scoring rules, calibration with walk-forward fitting, de-margined market probabilities, a model compared to the market on the same matches with a significance test, forecasts frozen before kick-off (in-play excluded), intervals and small-sample flags on every rate; extensive exact-value tests | the track record covers 31 days only; the model's edge over the market has no long-run evidence yet, and the app says so |
 | Financial calculations | 88 | exact integer minor units with BigInt odds scaling, half-up rounding tested on half-cent cases, long sums, void and half-won legs, extreme odds; stakes limited to 2 dp; settlement idempotent | display-only probabilities use floats (by design) |
@@ -83,6 +83,26 @@ Verify green at `74573b4` (1210 passed, 7 real-Redis tests skipped without `REDI
   - Performance 55 → 72 and Accessibility 60 → 70, on the measurements above.
   - Data integrity 85 → 86: atomic lock release, tested against real Redis (B-30).
   - Testing 88 → 86: B-15 timeouts are now frequent on a loaded machine.
+- The owner questions (B-10, B-11, B-12) are unanswered.
+
+## Sweep 25 (2026-12-09)
+
+Re-audited Operations (68) and Observability (70), the lowest scores. Verify green at `9cde924`
+(1255 passed, 11 skipped; coverage 98.11 %).
+- **Operations:**
+  - Every outside call has a timeout and bounded retries (`http.mjs`, `odds-api.mjs`, `openrouter.mjs`, `match-stats.mjs`).
+  - The image was rebuilt with today's code and the new dependency, and CI's smoke steps were repeated locally. Health, liveness and site answered 200; the process ran as uid 1000; rate-limit counters were in Redis; `SIGTERM` gave exit 0.
+  - A malformed `MFA_KEY` stopped startup with `config_invalid`, without printing the value.
+  - Trivy: 0 HIGH/CRITICAL.
+  - Still never operated in production, and no off-host backup schedule.
+- **Observability:**
+  - Every metric the alert rules name exists.
+  - New log events since sweep 20 are documented: `rate_limit_store_fallback`, `admin_audit_failed`, `mfa_*`. One description was wrong (the rate-limit fallback does not last "until restart") and is corrected.
+  - Gap: failed sign-ins are not security events (B-40, P2).
+- **Re-scored:**
+  - Security 78 → 80: B-29, B-31-a, B-31-b-1 and the image re-scan; B-40 and B-31-b-2 are open.
+  - Authorization 85 → 86: the admin audit trail.
+  - Operations 68 and Observability 70 are unchanged: re-verification is not new capability, and B-40 offsets the new log events.
 - The owner questions (B-10, B-11, B-12) are unanswered.
 
 ## Verdict

@@ -10,83 +10,12 @@ Iteration 3: B-08 done (`7c59725`), B-09 done (`fb8adc6`), B-18 done (`db7cd9c`)
 Iteration 4: B-06 done (`d6740e1`).
 Iteration 5: B-05 done (`3687edd`).
 
-## Loop 2, iteration 1: B-07, B-04
-- **B-07** `4ded389`: `scripts/redis-backup.sh` (BGSAVE, wait for success, copy off the volume,
-  sha256, keep N) and `scripts/redis-restore.sh` (checksum, restore into a NEW container,
-  refuses the live name, rebuilds the AOF, restarts with the live flags, fails if the key
-  count moves). `docs/operations.md`: backups, restore, switch-over, rollback, incidents.
-  **Drill, run for real:** backed up the local Redis, restored it into a scratch container,
-  compared every key by type and value hash (76/76 identical), restarted the copy (76
-  keys, AOF on), and ran the API on it (same slate as live: 300 matches, 66 tickets). The
-  scratch container was then removed. Not unit-tested: these are shell scripts. The drill
-  is the verification.
-- **B-04** `dcbfcd5`: `rev` on saved accumulators (1 on save, +1 per user edit; grading does
-  not move it). `PUT` takes optional `ifRev`: stale is 409 `conflict` with `current`, and
-  nothing is written. Read-check-write and delete are serialised per accumulator in the
-  process. That also fixes a found race: a delete landing between an edit's read and write
-  was undone. Client: edits per accumulator are queued with the revision the last one
-  produced; a conflict reloads the latest version and keeps the message. Tests: B-04-1..5
-  (db, both adapters), B-04-4 (API), B-04-6/7 (client). All failed before the change; B-04-5
-  was also shown failing with only the delete lock removed.
-- Verify: lint, typecheck, build, audit 0 and e2e 15/15 passed. vitest 1159/1160: one UI
-  timeout (`builder` "shows more matches", 45 s) that passes alone in 7.4 s and does not reach
-  the changed code (B-15).
-
-## Loop 2, iteration 2: B-21, B-22; B-12 blocked
-- Found while reviewing B-12: no password change, no password reset, and no self-service
-  account deletion.
-- **B-21/B-22** `d0b1362` (API) and `1af1bf4` (UI): `POST /api/auth/password` and
-  `DELETE /api/auth/me`, both password-confirmed and throttled per account and IP like sign-in.
-  Password change ends every session and renews this one. Delete is one transaction (B-18),
-  with a last-admin guard. UI: Account settings in the account menu. Tests: 4 API (failed
-  before), 3 UI (failed before).
-  **Checked in the browser against the live API:** changed the password (old password 401, new
-  200, this tab still signed in), then deleted the account (dialog closed, signed out, login
-  401, and no Redis key left for the user id or email). The throwaway account was created for
-  this and removed by the test itself. Added a hidden username field after Chrome's password-form
-  hint.
-- `fb32b1e`: README API reference (password, delete, rev / ifRev, audit).
-- **B-12 → blocked:** needs an email provider (paid service, holds addresses). Question recorded.
-- Verify: lint, typecheck, build, audit 0 and e2e 15/15 passed. Full vitest run: 1167/1169, 2
-  UI failures under load (one 30 s timeout, one 1 s `findBy`), both passing alone. The UI
-  project rerun alone passed 344/344, and the node project passed in full in the same run, so
-  all 1169 pass. Recorded under B-15.
-- No dependencies added in loop 2.
-
-## Loop 3 (enterprise transformation prompt), 7 iterations
-- 1 Baseline at `8d0e28a`: lint, typecheck, audit 0, vitest 1173/1173, build pass. B-16/B-20 were done but unrecorded.
-- 2 `9a3acbc` startup config checks, CORS default (B-23, B-17). Startup test shown failing on the old entry (PORT=abc ran on 3001).
-- 3 `496e8d2` access log, /api/metrics, /api/live (B-24). Checked against the live server.
-- 4 `10e4d3f` type check of server/ and scripts/ (B-19): 96 findings, none a runtime bug.
-- 5 `72ed096` Dockerfile, compose, CI image job (B-25). Container run verified.
-- 6 `4c93fe6` gitleaks + Trivy (B-26): 146 false positives allowlisted; image 46 → 0 HIGH/CRITICAL.
-- 7 `e112e4d` stale offline snapshots (B-27, test failed first); `2539131` N+1 list reads (B-28,
-  55.7 → 5.6 ms median); docs set; full regression: vitest 1197/1197, e2e 15/15, all gates pass.
-
-## Iteration 15 (2026-12-09): sweep
-- Baseline: verify pass at `902716b` (1193 passed, 4 real-Redis tests skipped: no `REDIS_TEST_URL`; load 1.4 → 5.4 during the run because the dev servers and auto-update were running); e2e not run (no code changed; last 15/15 at `2539131`).
-- Test first: not applicable (sweep: no code changes).
-- Re-audited the two lowest areas. **Performance:** latency script (scratch `sweep/lat.mjs`) against a separate API on :3095 with live data: `/api/stats` ~0.5 s CPU per request, recomputed on every call; at concurrency 10, p50 2.0 s, max 18.6 s, and `/api/dates` stalled to 4.4 s → B-32 (P1). Gzip sizes fine (slate 84 KB). **Accessibility:** Playwright script (scratch `sweep/a11y.mjs`), 12 pages × 320/1280 px × light/dark: no unnamed controls, unlabelled inputs or missing alt text; sideways scroll at 320 px on four pages (B-33), contrast 1.71:1 / 3.48:1 / 4.30:1 (B-34), 20 px links on `/sources` and widespread < 44 px targets (B-35, P3), and the existing 320 px e2e check misses the overflow (B-36).
-- Blocked items B-10, B-11, B-12: no owner answer in the repo; still blocked.
-- Re-scored: Performance 65 → 55, Accessibility 68 → 60 (evidence in ENTERPRISE_AUDIT.md). Added priorities to B-29..B-31; B-31 to be split (a: admin audit log, b: TOTP) before work starts.
-- Found: B-32 (P1), B-33, B-34, B-36 (P2), B-35 (P3).
-- Not done / risks: `RALPH_LP.md` (the owner's loop spec) is untracked and was left as it is; `public/data/**` is modified by the running app's auto-update and was not committed. Next iteration: B-32 (the only open P1).
-
-## Iteration 16 (2026-12-09): B-32
-- Baseline: verify pass at `1b1e720` (1193 passed, 4 skipped); e2e not run before the change.
-- Test first: `tests/server/compute-cache.test.mjs` failed before the change: `computeStats` "expected to be called 2 times, but got 4"; `summariseSlates` "1 time, got 2"; `/api/stats` bodies differed (`updatedAt` regenerated). After the first fix, a concurrency case (8 requests on an empty cache, slow store) failed with "getSlates expected 1 call, got 8": the cache stored values only after the build, so bursts at each TTL expiry rebuilt in parallel.
-- Change: `server/app.mjs`: `cached()` stores the in-flight promise and drops failed builds; `/api/stats` (per `days`), `/api/accumulators/history` (per `status`), `/api/dates` and the assistant's stats use it. Keys are bounded by the existing validation. Cached objects are only read (checked `assistant.mjs`, `slip-tools.mjs`). Commit `b92bdb6`.
-- Verify after: verify pass (1200 passed, 4 skipped; coverage 98.21 % statements); e2e 15/15 (3.7 min; load 6–10 with the dev servers running). Latency script against a scratch API on :3095 (live data, 300 requests per route at concurrency 10, load ~5–6): `/api/stats` p50 81 ms, p95 171 ms (before: p50 2,020 ms, run not finished in 5 min); `/api/dates` p50 51 ms; the whole script finished in under a minute.
-- Found: B-37 (P2): `/api/slate` (1.29 MB) and history are serialised and compressed on every request; slate p50 993 ms, p95 2,020 ms at concurrency 10.
-- Not done / risks: before and after latency were taken at different machine loads (2–4 vs 5–6); the gain is far larger than that difference. Next: B-37 or the a11y items (B-36 first, then B-33, B-34).
-
-## Iteration 17 (2026-12-09): B-37
-- Baseline: verify fail → flaky: `tests/ui/builder.test.jsx` "starts empty and adds selections from the picker" hit its 30 s timeout at load ~7 (dev servers and auto-update running); the file alone passed 23/23 (B-15, §5.9). e2e not run before the change.
-- Test first: `tests/server/body-cache.test.mjs` failed before the change for both routes: `JSON.stringify` ran on the second request ("expected 1 to be +0"); the ETag was Express's per-request weak one (`W/"511-…"`); no `Content-Encoding: gzip` for a gzip client (the bodies were under the compression threshold).
-- Change: `server/app.mjs`: `jsonBody()` builds the text, its gzip (async zlib) and a strong ETag once, cached as `slate-body:{date}` and `history:{status}`; `sendBody()` answers 304 for a matching `If-None-Match`, cached gzip with `Vary: Accept-Encoding` for gzip clients, the text otherwise. 404 for unknown dates unchanged. Commit `f8a9dd9`.
-- Verify after: verify pass (1209 passed, 4 skipped); e2e 15/15 (2.8 min). Latency script (scratch API :3095, live data, 300 requests at concurrency 10, load 2.3–5): `/api/slate` p50 81 ms, p95 152 ms (iteration 16: 993 / 2,020 ms at load 5–6); history 44 / 57 ms (was 262 / 319); `/api/stats` 31 / 46 ms. curl: strong ETag, gzip 84,153 bytes, 304 on `If-None-Match`.
-- Found: B-38 (P3): the cache keeps an entry for every date requested (including dates without a slate) until the next refresh.
-- Not done / risks: before and after loads differ (5–6 vs 2–5); the gain is an order of magnitude, far beyond that. Next: the a11y items (B-36 first so B-33 can be proven, then B-34), or B-30.
+Iteration 6 (loop 2, 1): B-07 done (`4ded389`), B-04 done (`dcbfcd5`).
+Iteration 7 (loop 2, 2): B-21 and B-22 done (`d0b1362`, `1af1bf4`); B-12 blocked.
+Iterations 8–14 (loop 3): B-23, B-17 (`9a3acbc`); B-24 (`496e8d2`); B-19 (`10e4d3f`); B-25 (`72ed096`); B-26 (`4c93fe6`); B-27 (`e112e4d`); B-28 (`2539131`).
+Iteration 15: sweep (`1b1e720`): B-32 (P1), B-33, B-34, B-36 (P2), B-35 (P3) found.
+Iteration 16: B-32 done (`b92bdb6`).
+Iteration 17: B-37 done (`f8a9dd9`).
 
 ## Iteration 18 (2026-12-09): B-36, B-33, B-34 (a11y, one area)
 - Baseline: verify pass at `f60df3a` (1209 passed, 4 skipped). e2e not run before the change.
@@ -204,4 +133,17 @@ Iteration 5: B-05 done (`3687edd`).
   - The last-used step is read, then written, so two simultaneous sign-ins with one code could both pass. Sign-in is throttled.
   - Losing `MFA_KEY` leaves only recovery codes.
   - Next: sweep (iteration 25), then B-31-b-2.
+
+## Iteration 25 (2026-12-09): sweep
+- Baseline: verify pass at `9cde924` (1255 passed, 11 skipped; coverage 98.11 %; load ~5). e2e not re-run (no code change since `ccc2888`, 17/17).
+- Re-audited Operations (68) and Observability (70), the lowest scores:
+  - External calls: every `fetch` has a timeout and bounded retries.
+  - Container: `docker build` of the current tree (with `otpauth`), then CI's smoke steps on scratch containers (port 3097; removed afterwards). health, live and site 200; uid 1000; one `rl:*` key in Redis; `SIGTERM` exit 0. A bad `MFA_KEY` gave exit 1 with `config_invalid` and the value was not printed. Trivy 0.58.1: 0 HIGH/CRITICAL.
+  - Docs against code: every metric the alert rules name exists. The new log events are documented. One description was wrong (`rate_limit_store_fallback` "until restart"); I corrected it.
+- Blocked items: no owner answers (B-10, B-11, B-12).
+- New: B-40 (P2): failed sign-ins are only generic request lines, with no reason, no client address and no alert.
+- Re-scored: Security 78 → 80, Authorization 85 → 86. Operations and Observability unchanged (evidence in `docs/ENTERPRISE_AUDIT.md`).
+- Compacted iterations 6–17. Refreshed REPORT, TECHNICAL_DEBT and ROADMAP.
+- §7 check: not met. B-40 and B-31-b-2 are open P2, and this sweep found a new P2, so another sweep with no new P0–P2 is needed.
+- Next: B-40 (small, security), then B-31-b-2.
 

@@ -205,6 +205,20 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** cache the serialised body (and an ETag) with the cached object; answer `If-None-Match` with 304; optionally pre-compress.
 - **Verify:** a test that a second request does not stringify again and that `If-None-Match` gets 304; latency script before and after.
 
+### B-40 Failed sign-ins are not logged as security events · open
+- **Priority:** P2   **Area:** observability / security (OWASP A09)
+- **Where:** `server/auth.mjs` sign-in (`invalid_credentials`, `invalid_code`, `mfa_required`), the account routes' password checks, and every 429 from the credential limiters; `docs/OPERATIONS.md` alerts.
+- **Evidence (sweep 25, code reading):**
+  - A failed sign-in is only a generic access-log line (`request`, status 401 or 429) with no reason and no client address. `server/app.mjs` logs `method`, `path`, `route`, `status`, `ms`, `requestId`, `userId`.
+  - `bp_http_requests_total{route="/api/auth/login",status="401"}` counts them, but no alert rule uses it.
+  - So password guessing or credential stuffing against many accounts would go unnoticed, and an investigation could not tell where it came from.
+- **Fix:**
+  - A `auth_failed` warn line with `reason` (wrong password or unknown email, without saying which; wrong code; throttled), the client address as Express sees it (`TRUST_PROXY`), the `requestId`, and the user id when known. No email or password.
+  - A counter `bp_auth_failures_total{reason}`.
+  - An alert rule in OPERATIONS.md.
+  - Document the address in the logs as personal data (retention follows the log store).
+- **Verify:** tests that each failure kind logs one line with its reason and address and no email or password, and that the counter increases; the alert expression names a real metric.
+
 ## P3
 
 ### B-39 Performance budgets are measured but not enforced · open
