@@ -99,6 +99,9 @@ export function createApp({
   corsOrigin = /** @type {boolean | string | string[]} */ ('*'),
   cacheTtlMs = 15_000,
   rateLimitPerMin = 120,
+  // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
+  // limiter counts in this process's memory.
+  rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
   healthTimeoutMs = 2000,
   assistant = createAssistant(),
   assistantRatePerMin = 10,
@@ -184,12 +187,13 @@ export function createApp({
   // Event streams must reach the client as they are written, so they are never compressed.
   app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
   app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'OPTIONS'] }))
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false }))
+  const sharedStore = (/** @type {string} */ name) => (rateLimitStore ? { store: rateLimitStore(name) } : {})
+  app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
   app.use('/api', csrfGuard)
 
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
-  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log })
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
 
@@ -309,7 +313,7 @@ export function createApp({
 
   // Model calls are slow and metered: a tighter per-IP limit and a small JSON body.
   const assistantLimit = rateLimit({
-    windowMs: 60_000, limit: async () => (await aiState()).ratePerMin, standardHeaders: 'draft-7', legacyHeaders: false,
+    windowMs: 60_000, limit: async () => (await aiState()).ratePerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('assistant'),
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many questions. Wait a minute and try again.' }),
   })
   app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
@@ -384,7 +388,7 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, autoUpdater, refreshLimitPerWindow, log, onSettingsChanged: () => cache.delete('ai-settings') }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 

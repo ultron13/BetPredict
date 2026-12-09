@@ -56,7 +56,7 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
   }
 }
 
-export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, onSettingsChanged = () => {} }) {
+export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), onSettingsChanged = () => {} }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
   r.use(requireAdmin, express.json({ limit: '4kb' }))
@@ -96,7 +96,7 @@ export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, auto
   }))
 
   const refreshLimit = rateLimit({
-    windowMs: refreshWindowMs, limit: refreshLimitPerWindow, standardHeaders: 'draft-7', legacyHeaders: false,
+    windowMs: refreshWindowMs, limit: refreshLimitPerWindow, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('refresh'),
     keyGenerator: (req) => `admin:${req.user.id}`,
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many refreshes. Wait a few minutes.' }),
   })

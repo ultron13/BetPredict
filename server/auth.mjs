@@ -85,7 +85,7 @@ export function csrfGuard(req, res, next) {
  * Auth wiring for an app. `getDb` resolves the database lazily (so routes that never
  * touch accounts never connect). Returns { attachUser, requireUser, requireAdmin, router }.
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {} }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}) }) {
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   const setSession = (res, s) => res.cookie(SESSION_COOKIE, s.token, cookieOpts(Date.parse(s.expiresAt) - Date.now()))
 
@@ -126,6 +126,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     limit: loginLimitPerWindow,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...sharedStore('login'),
     keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${String(req.body?.email ?? '').trim().toLowerCase().slice(0, 254)}`,
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many sign-in attempts. Wait a few minutes and try again.' }),
   })
@@ -137,6 +138,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     limit: registerLimitPerWindow,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...sharedStore('register'),
     keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' }),
   })
@@ -189,6 +191,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     limit: loginLimitPerWindow,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    ...sharedStore('account'),
     keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${req.user.id}`,
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' }),
   })

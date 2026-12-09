@@ -16,6 +16,7 @@ import { assistantFromEnv } from './assistant.mjs'
 import { createRefresher } from './refresh.mjs'
 import { createAutoUpdater } from './auto-update.mjs'
 import * as store from '../scripts/lib/store.mjs'
+import { redisRateStore } from './rate-store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ENV_FILE = join(ROOT, '.env')
@@ -45,6 +46,8 @@ const app = createApp({
   // Production: no cross-origin readers unless CORS_ORIGIN names them (B-17).
   corsOrigin: config.corsOrigin,
   rateLimitPerMin: config.rateLimitPerMin,
+  // Limits counted in Redis, shared by every API process on it (B-29); per process if Redis fails.
+  rateLimitStore: (name) => redisRateStore({ getClient: store.getClient, prefix: `rl:${name}:`, log }),
   trustProxy: config.trustProxy,
   // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
   secureCookie: config.secureCookie,
