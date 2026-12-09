@@ -26,6 +26,9 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- The slowest UI tests no longer time out on a loaded machine: their role queries skip Testing
+  Library's per-candidate visibility walk (about 1 s per query) and check visibility on the matches
+  only (`tests/ui/queries.js`, B-15).
 - The refresh lock is released with an atomic compare-and-delete: a holder whose lock expired
   and was re-taken can no longer delete the new holder's lock (B-30).
 - No sideways scrolling at 320 px: the day strip's screen-reader text stays inside the strip and the

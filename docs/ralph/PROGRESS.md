@@ -132,3 +132,20 @@ Iteration 5: B-05 done (`3687edd`).
   - This sweep found no new P0–P2, so condition 2 holds until iteration 23.
 - Next: B-15 (it costs a re-run every iteration), then B-29, then B-31.
 
+## Iteration 21 (2026-12-09): B-15
+- Baseline: verify pass at `a47c057` (1210 passed, 7 skipped; load ~4.6).
+- Diagnosis (measured, not guessed):
+  - Alone, "starts empty and adds selections from the picker" took 7.3 s (limit 30 s; it had failed at 30.6 s under load) and the assistant-panel test 3.0 s (failing at ~10 s in a 5 s `findByRole`).
+  - A scratch timing copy of the builder test (deleted) gave: render 424 ms; each `getByRole('button', { name })` 600–1,126 ms; a click 100–180 ms.
+  - With `hidden: true` the same query took 124 ms, and 61 `getComputedStyle` calls took 19 ms. So the cost is Testing Library's visibility walk over every candidate's ancestors, not the accessible-name computation.
+- Test first: `tests/ui/queries.test.jsx` failed before the helper existed ("Failed to resolve import ./queries.js").
+  - It covers visible matches, refusal of hidden ones (aria-hidden and display: none, "every match is hidden"; a `hidden` button has no name, so it is "Unable to find"), container scope, multiple matches, a hidden duplicate counting as a second match, `getAllByRole`, and `findByRole`.
+  - My first draft used the `hidden` attribute for the duplicate and matched /hidden/ loosely. The duplicate case failed (no name, so no second match) and the loose regex hid the difference. Both are tightened.
+- Change: `tests/ui/queries.js` `visible(container)`. The "Builder page" block (39 role queries; `queryByRole` absence checks left as they were) and the assistant steps use it. The assistant steps changed in two tests: the identical lines in UI-BTN-01 matched the same replacement. That is the same change, and both pass. No limit was raised and no assertion was removed. Commit `da616d6`.
+- Verify after: the four slowest tests alone took 7.3 → 4.6 s, 3.0 → 1.4 s, 3.2 → 1.6 s and 6.0 → 4.1 s. Two back-to-back full verifies passed (1216 passed, 7 skipped; coverage 98.21 %) with the dev servers and auto-update running, at load 4.6 → 5.4. e2e not run (tests only).
+- Found: none new.
+- Not done / risks:
+  - The earlier failures were at load 6–8; the after runs reached only 5.4.
+  - Other UI tests still use `getByRole` on large pages. If one times out, convert it the same way (TESTING.md).
+  - Next: B-29 (shared rate limits) or B-31 (split: admin audit log first).
+

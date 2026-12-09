@@ -25,7 +25,6 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | Item | Notes |
 |---|---|
-| B-15 Heavy UI tests time out on a loaded developer machine | CI passes; locally the same two UI cases (assistant panel, builder picker) failed in 5 of 6 full runs at load 5–8; they pass alone |
 | No complete admin audit log | role changes and disables are applied, but who did it and when is not recorded |
 | Type check is non-strict and excludes `src/` | catches wrong arities and unknown properties, not missing nulls; the UI is JSX and unchecked |
 | Stats cover only the 31 retained days | a longer track record needs stored aggregates (separate from B-32, which is about recomputing per request) |
@@ -51,4 +50,4 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 B-16 e2e in CI, B-17 CORS default, B-19 wider type check, B-20 cross-process compare-and-set,
 B-23 startup configuration checks, B-24 access log, metrics and liveness, B-25 container image,
-B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags, B-33 320 px reflow, B-34 contrast, B-36 phone checks that can fail, B-30 atomic lock release. See CHANGELOG.md.
+B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags, B-33 320 px reflow, B-34 contrast, B-36 phone checks that can fail, B-30 atomic lock release, B-15 UI test timeouts under load. See CHANGELOG.md.

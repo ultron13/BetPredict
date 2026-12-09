@@ -21,8 +21,8 @@ Iterations 16–19 fixed these and the large-response cost (B-37) and made the l
 72 page views on live data have no reflow or contrast failures.
 
 All gates pass at `74573b4`: verify (1210 tests), e2e 17/17 at `0088fed`, and storage tests
-against real Redis. The open P2 items are B-29 and B-31 (before scaling out or adding admins)
-and B-15 (UI test timeouts on a loaded machine). Verdict: conditionally
+against real Redis. The open P2 items are B-29 and B-31 (before scaling out or adding admins);
+B-15 (UI test timeouts on a loaded machine) was fixed in iteration 21. Verdict: conditionally
 production-ready for a small single-host launch under the conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
@@ -84,7 +84,7 @@ forecasts excluded.
 | e2e (`0088fed`) | `npm run e2e` | **passed** 17/17 (includes the phone reflow and contrast checks); **not run** at sweep 20 (no code change since) |
 | Audit (sweep 20) | `npm audit` | **passed**: 0 vulnerabilities |
 | Container smoke + Trivy + gitleaks | see `docs/ENTERPRISE_AUDIT.md` | **passed** locally; **not run** on GitHub (branch not pushed) |
-| Flaky | B-15: UI timeouts at load ≥ 5 | 5 of 6 full runs in iterations 17–19 had 1–2 UI timeouts; each passed alone; none at sweep 20 |
+| Flaky | B-15: UI timeouts at load ≥ 5 | 5 of 6 full runs in iterations 17–19 had 1–2 UI timeouts; none at sweep 20, and none in 3 full runs after the fix (`da616d6`, B-15; load 4.6–5.4) |
 
 ## 7. Deployment readiness (executed, not only documented)
 
@@ -111,7 +111,7 @@ documentation 85, operations 68.
 
 - **P1:** none open and actionable.
 - **P2:** B-29 (shared rate limits, before scaling out), B-31 (admin audit log,
-  admin TOTP), B-15 (UI timeouts under load).
+  admin TOTP).
 - **P3:** B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and

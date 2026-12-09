@@ -62,6 +62,10 @@ Branch head `2539131` plus the documentation in this commit; load average 1.7 to
 
 ## Known issues
 
-- **B-15:** on a heavily loaded developer machine (load average above ~5, for example with dev
-  servers and a browser running), one or two UI tests can exceed their timeout. They pass when
-  re-run, and CI (a quiet runner) passes.
+- **B-15:** Testing Library's `getByRole` checks each candidate's ancestors for visibility with
+  `getComputedStyle`, about 1 s per query on a page with ~60 buttons in jsdom. On a loaded
+  machine the heaviest UI tests ran past their limits. Those tests now use `visible()` from
+  `tests/ui/queries.js`: the same role-and-name match, then a visibility check on the matches
+  only (no looser; see `tests/ui/queries.test.jsx`). Use it in a new UI test that queries a large
+  page. If a UI test still times out under load, re-run its file alone. A test that fails alone
+  is a real failure.

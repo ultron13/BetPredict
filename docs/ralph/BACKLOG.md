@@ -85,7 +85,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   restore drill, release rollback). **Verify:** steps run against the local container.
 
 
-### B-15 Heavy tests time out under CPU load · open (e2e UI-RESP-01 fixed in `626d649`; node tests 20 s in `51d9212`). Still seen in loop 2 at load ~5-6 with dev servers and a browser running: 1-2 UI cases per full run (timeouts, and one `findBy` 1 s wait), each passing alone and in a UI-only rerun. CI (a quiet runner) passes. Seen again in iteration 5: at load average ~9-11, 2 then 14 vitest cases hit the 5 s limit (all timeouts, no wrong results); the same suite passed 1149/1149 at load ~5. Fix: raise `testTimeout` for the heavy files, or run UI and node projects with fewer workers in CI
+### B-15 Heavy tests time out under CPU load · done (`da616d6`): the slowest UI tests use visibility-checked role queries without the per-candidate walk; two full verify runs passed at load 4.6–5.4. Earlier notes: (e2e UI-RESP-01 fixed in `626d649`; node tests 20 s in `51d9212`). Still seen in loop 2 at load ~5-6 with dev servers and a browser running: 1-2 UI cases per full run (timeouts, and one `findBy` 1 s wait), each passing alone and in a UI-only rerun. CI (a quiet runner) passes. Seen again in iteration 5: at load average ~9-11, 2 then 14 vitest cases hit the 5 s limit (all timeouts, no wrong results); the same suite passed 1149/1149 at load ~5. Fix: raise `testTimeout` for the heavy files, or run UI and node projects with fewer workers in CI
 - `tests/ui/compare.test.jsx`, `tests/scripts/dixon-coles.test.mjs`,
   `tests/scripts/create-admin.test.mjs`, `tests/shared/calibration.test.mjs` exceeded the 5 s
   default with dev servers running (2026-12-09); they pass alone. **Fix:** per-test timeouts or
