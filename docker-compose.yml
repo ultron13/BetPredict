@@ -1,0 +1,39 @@
+# The API (with the built site and the automatic fetch/settle) and Redis on one host.
+#   cp .env.example .env   # fill in keys; REDIS_URL below wins over the file
+#   docker compose up -d --build
+#   docker compose exec api node scripts/migrate.mjs
+#   docker compose exec api node scripts/create-admin.mjs you@example.com
+# Put TLS in front (Caddy, nginx, a cloud load balancer) and set TRUST_PROXY=1 in .env.
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: betpredict:latest
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "${BETPREDICT_PORT:-3001}:3001"
+    depends_on:
+      redis:
+        condition: service_healthy
+    stop_grace_period: 10s
+    restart: unless-stopped
+
+volumes:
+  redis-data:

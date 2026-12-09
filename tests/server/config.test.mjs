@@ -65,9 +65,14 @@ describe('loadServerConfig', () => {
     expect(loadServerConfig({}).warnings.join('\n')).toMatch(/plain HTTP/)
   })
 
-  it('warns about plain redis:// to a remote host in production only', () => {
-    expect(loadServerConfig({ NODE_ENV: 'production', REDIS_URL: 'redis://10.1.2.3:6379' }).warnings.join('\n')).toMatch(/rediss/)
-    expect(loadServerConfig({ REDIS_URL: 'redis://10.1.2.3:6379' }).warnings.join('\n')).not.toMatch(/rediss/)
+  it('warns about plain redis:// to a public host in production only', () => {
+    const warns = (url, env = { NODE_ENV: 'production' }) => loadServerConfig({ ...env, REDIS_URL: url }).warnings.join('\n')
+    expect(warns('redis://cache.example.com:6379')).toMatch(/rediss/)
+    expect(warns('redis://8.8.8.8:6379')).toMatch(/rediss/)
+    expect(warns('redis://cache.example.com:6379', {})).not.toMatch(/rediss/)
+    for (const url of ['redis://redis:6379', 'redis://10.1.2.3', 'redis://172.20.0.2', 'redis://192.168.1.5', 'redis://127.0.0.1', 'redis://[::1]:6379', 'rediss://cache.example.com']) {
+      expect(warns(url), url).not.toMatch(/rediss/)
+    }
   })
 })
 

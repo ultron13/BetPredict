@@ -34,6 +34,20 @@ function validOrigin(s) {
   } catch { return false }
 }
 
+/**
+ * A host on a private network: loopback, RFC 1918 / unique-local addresses, or a single-label
+ * name such as a Docker Compose service ("redis"). Dotted names may be public.
+ */
+export function privateHost(host) {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase()
+  if (h === 'localhost' || h === '::1' || /^f[cd][0-9a-f]{2}:/.test(h)) return true
+  if (isIP(h) === 4) {
+    const [a, b] = h.split('.').map(Number)
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  }
+  return !isIP(h) && !h.includes('.')
+}
+
 function validZone(tz) {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true } catch { return false }
 }
@@ -66,8 +80,8 @@ export function loadServerConfig(env = process.env) {
   try {
     const u = new URL(redisUrl)
     if (u.protocol !== 'redis:' && u.protocol !== 'rediss:') throw new Error('scheme')
-    if (production && u.protocol === 'redis:' && !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) {
-      warnings.push('REDIS_URL uses plain redis:// to a remote host; use rediss:// (TLS) unless the network is private')
+    if (production && u.protocol === 'redis:' && !privateHost(u.hostname)) {
+      warnings.push('REDIS_URL uses plain redis:// to a public host; use rediss:// (TLS) unless the network is private')
     }
   } catch {
     errors.push('REDIS_URL must be a redis:// or rediss:// URL')

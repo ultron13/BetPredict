@@ -1,0 +1,21 @@
+# Never in the image: secrets, data, dependencies built for this machine, tooling output.
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+.agents
+node_modules
+dist
+backups
+logs
+coverage
+reports
+research_notes
+e2e
+tests
+docs
+playwright-report
+.playwright-mcp
+*.md
