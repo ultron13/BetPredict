@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T08:15:29.669Z",
+  "generatedAt": "2026-12-09T09:17:53.484Z",
   "slateDate": "2026-12-11",
   "sources": {
     "bettingexpert": {
@@ -65,59 +65,59 @@
     }
   },
   "ingest": {
-    "startedAt": "2026-12-09T08:14:22.458Z",
-    "finishedAt": "2026-12-09T08:15:29.669Z",
+    "startedAt": "2026-12-09T09:16:50.821Z",
+    "finishedAt": "2026-12-09T09:17:53.484Z",
     "providers": {
       "bettingexpert": {
         "status": "ok",
         "count": 225,
-        "at": "2026-12-09T08:15:29.628Z"
+        "at": "2026-12-09T09:17:53.481Z"
       },
       "sm": {
         "status": "ok",
         "count": 47,
-        "at": "2026-12-09T08:14:59.666Z"
+        "at": "2026-12-09T09:17:17.041Z"
       },
       "sa": {
         "status": "ok",
-        "count": 24,
-        "at": "2026-12-09T08:14:31.615Z"
+        "count": 23,
+        "at": "2026-12-09T09:17:12.613Z"
       },
       "sv": {
         "status": "ok",
         "count": 42,
-        "at": "2026-12-09T08:14:34.778Z"
+        "at": "2026-12-09T09:16:53.176Z"
       },
       "sk": {
         "status": "ok",
-        "count": 53,
-        "at": "2026-12-09T08:15:29.630Z"
+        "count": 56,
+        "at": "2026-12-09T09:17:53.481Z"
       },
       "oddsapi": {
         "status": "not_configured",
         "count": 0,
-        "at": "2026-12-09T08:15:09.393Z"
+        "at": "2026-12-09T09:17:41.582Z"
       },
       "curated": {
         "status": "inactive",
         "count": 0,
-        "at": "2026-12-09T08:14:22.458Z",
+        "at": "2026-12-09T09:16:50.821Z",
         "note": "Curated tips apply to 2026-06-09 only"
       },
       "model": {
         "status": "unavailable",
         "count": 0,
-        "at": "2026-12-09T08:15:29.669Z",
+        "at": "2026-12-09T09:17:53.484Z",
         "note": "No fitted model yet: BetPredict publishes no model probabilities until one is validated."
       }
     },
     "tipsBySource": {
       "sm": 60,
-      "sk": 114,
+      "sk": 122,
       "sv": 117,
-      "sa": 23
+      "sa": 22
     },
-    "jobId": "c7e6c2dd-5fd3-4a75-bb70-fdfb4ab8aed3"
+    "jobId": "dd07baf1-48cf-44ce-98cc-77ae21215783"
   },
   "sports": [
     {
@@ -162,7 +162,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -173,7 +173,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -184,7 +184,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -195,7 +195,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
@@ -504,7 +504,7 @@
     }
   ],
   "accumulatorsMeta": {
-    "builtAt": "2026-12-09T08:15:52.513Z",
+    "builtAt": "2026-12-09T09:17:56.828Z",
     "provisional": true,
     "ai": {
       "status": "skipped",

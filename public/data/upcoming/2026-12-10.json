@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T08:15:29.669Z",
+  "generatedAt": "2026-12-09T09:17:53.484Z",
   "slateDate": "2026-12-10",
   "sources": {
     "bettingexpert": {
@@ -65,59 +65,59 @@
     }
   },
   "ingest": {
-    "startedAt": "2026-12-09T08:14:22.458Z",
-    "finishedAt": "2026-12-09T08:15:29.669Z",
+    "startedAt": "2026-12-09T09:16:50.821Z",
+    "finishedAt": "2026-12-09T09:17:53.484Z",
     "providers": {
       "bettingexpert": {
         "status": "ok",
         "count": 225,
-        "at": "2026-12-09T08:15:29.628Z"
+        "at": "2026-12-09T09:17:53.481Z"
       },
       "sm": {
         "status": "ok",
         "count": 47,
-        "at": "2026-12-09T08:14:59.666Z"
+        "at": "2026-12-09T09:17:17.041Z"
       },
       "sa": {
         "status": "ok",
-        "count": 24,
-        "at": "2026-12-09T08:14:31.615Z"
+        "count": 23,
+        "at": "2026-12-09T09:17:12.613Z"
       },
       "sv": {
         "status": "ok",
         "count": 42,
-        "at": "2026-12-09T08:14:34.778Z"
+        "at": "2026-12-09T09:16:53.176Z"
       },
       "sk": {
         "status": "ok",
-        "count": 53,
-        "at": "2026-12-09T08:15:29.630Z"
+        "count": 56,
+        "at": "2026-12-09T09:17:53.481Z"
       },
       "oddsapi": {
         "status": "not_configured",
         "count": 0,
-        "at": "2026-12-09T08:15:09.393Z"
+        "at": "2026-12-09T09:17:41.582Z"
       },
       "curated": {
         "status": "inactive",
         "count": 0,
-        "at": "2026-12-09T08:14:22.458Z",
+        "at": "2026-12-09T09:16:50.821Z",
         "note": "Curated tips apply to 2026-06-09 only"
       },
       "model": {
         "status": "unavailable",
         "count": 0,
-        "at": "2026-12-09T08:15:29.669Z",
+        "at": "2026-12-09T09:17:53.484Z",
         "note": "No fitted model yet: BetPredict publishes no model probabilities until one is validated."
       }
     },
     "tipsBySource": {
       "sm": 60,
-      "sk": 114,
+      "sk": 122,
       "sv": 117,
-      "sa": 23
+      "sa": 22
     },
-    "jobId": "c7e6c2dd-5fd3-4a75-bb70-fdfb4ab8aed3"
+    "jobId": "dd07baf1-48cf-44ce-98cc-77ae21215783"
   },
   "sports": [
     {
@@ -147,7 +147,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/rennes/europa-league/preview/rennes-vs-dinamo-zagreb-prediction-team-news-lineups_610769.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -158,7 +158,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/rennes/europa-league/preview/rennes-vs-dinamo-zagreb-prediction-team-news-lineups_610769.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -169,7 +169,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/rennes/europa-league/preview/rennes-vs-dinamo-zagreb-prediction-team-news-lineups_610769.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -180,112 +180,8 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/rennes/europa-league/preview/rennes-vs-dinamo-zagreb-prediction-team-news-lineups_610769.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T17:45:00.000Z"
-        },
-        {
-          "id": "marseille-vs-celtavigo",
-          "sport": "football",
-          "league": "Europa League",
-          "home": "Marseille",
-          "away": "Celta Vigo",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Marseille to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "3-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sk",
-              "market": "Match Result",
-              "pick": "Marseille to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
             }
           ],
           "kickoffUtc": "2026-12-10T17:45:00.000Z"
@@ -311,7 +207,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -322,7 +218,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -333,7 +229,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -344,7 +240,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/jagiellonia-bialystok/europa-league/preview/jagiellonia-vs-crystal-palace-prediction-team-news-lineups_610730.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -355,7 +251,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/jagiellonia-bialystok-vs-crystal-palace-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
@@ -366,7 +262,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/jagiellonia-bialystok-vs-crystal-palace-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T16:40:39.336Z"
             }
           ],
@@ -393,7 +289,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/az/europa-league/preview/az-vs-sturm-graz-prediction-team-news-lineups_610803.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T23:01:58.648Z"
             },
             {
@@ -404,7 +300,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/az/europa-league/preview/az-vs-sturm-graz-prediction-team-news-lineups_610803.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T23:01:58.648Z"
             },
             {
@@ -415,7 +311,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/az/europa-league/preview/az-vs-sturm-graz-prediction-team-news-lineups_610803.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T23:01:58.648Z"
             },
             {
@@ -426,8 +322,112 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/az/europa-league/preview/az-vs-sturm-graz-prediction-team-news-lineups_610803.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T23:01:58.648Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "marseille-vs-celtavigo",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Marseille",
+          "away": "Celta Vigo",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Marseille to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "3-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/marseille/preview/marseille-vs-celta-vigo-prediction-team-news-lineups_610766.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Match Result",
+              "pick": "Marseille to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/olympique-marseille-vs-celta-vigo-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
             }
           ],
           "kickoffUtc": "2026-12-10T17:45:00.000Z"
@@ -453,7 +453,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -464,7 +464,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -475,7 +475,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -486,20 +486,20 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/celje/europa-league/preview/celje-vs-olympiacos-prediction-team-news-lineups_610759.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             }
           ],
           "kickoffUtc": "2026-12-10T17:45:00.000Z"
         },
         {
-          "id": "bleverkusen-vs-besiktas",
+          "id": "hbeersheva-vs-juventus",
           "sport": "football",
           "league": "Europa League",
-          "home": "B Leverkusen",
-          "away": "Besiktas",
-          "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
+          "home": "H Beer Sheva",
+          "away": "Juventus",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -508,49 +508,49 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "B Leverkusen to win",
+              "pick": "Juventus to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "3-1",
+              "pick": "0-2",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Over 2.5",
+              "pick": "Under 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
               "source": "sm",
               "market": "Both Teams To Score",
-              "pick": "Yes",
+              "pick": "No",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T16:40:39.336Z"
             }
           ],
-          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
         },
         {
           "id": "anderlecht-vs-hoffenheim",
@@ -573,7 +573,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/anderlecht/europa-league/preview/anderlecht-vs-hoffenheim-prediction-team-news-lineups_610810.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T01:05:56.227Z"
             },
             {
@@ -584,7 +584,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/anderlecht/europa-league/preview/anderlecht-vs-hoffenheim-prediction-team-news-lineups_610810.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T01:05:56.227Z"
             },
             {
@@ -595,7 +595,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/anderlecht/europa-league/preview/anderlecht-vs-hoffenheim-prediction-team-news-lineups_610810.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T01:05:56.227Z"
             },
             {
@@ -606,7 +606,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/anderlecht/europa-league/preview/anderlecht-vs-hoffenheim-prediction-team-news-lineups_610810.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T01:05:56.227Z"
             },
             {
@@ -617,7 +617,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/anderlecht-vs-hoffenheim-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -628,7 +628,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/anderlecht-vs-hoffenheim-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -639,7 +639,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/anderlecht-vs-hoffenheim-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -650,7 +650,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/anderlecht-vs-hoffenheim-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
@@ -682,7 +682,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/ararat-armenia/europa-league/preview/ararat-armenia-vs-nijmegen-prediction-team-news-lineups_610794.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -693,7 +693,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/ararat-armenia/europa-league/preview/ararat-armenia-vs-nijmegen-prediction-team-news-lineups_610794.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -704,7 +704,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/ararat-armenia/europa-league/preview/ararat-armenia-vs-nijmegen-prediction-team-news-lineups_610794.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -715,7 +715,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/ararat-armenia/europa-league/preview/ararat-armenia-vs-nijmegen-prediction-team-news-lineups_610794.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -726,7 +726,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/ararat-armenia-vs-nec-nijmegen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -737,7 +737,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/ararat-armenia-vs-nec-nijmegen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -748,7 +748,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/ararat-armenia-vs-nec-nijmegen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -759,7 +759,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/ararat-armenia-vs-nec-nijmegen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
@@ -774,13 +774,13 @@
           }
         },
         {
-          "id": "acmilan-vs-sunderland",
+          "id": "bleverkusen-vs-besiktas",
           "sport": "football",
           "league": "Europa League",
-          "home": "AC Milan",
-          "away": "Sunderland",
+          "home": "B Leverkusen",
+          "away": "Besiktas",
           "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "link": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -789,24 +789,24 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "AC Milan to win",
+              "pick": "B Leverkusen to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "2-1",
+              "pick": "3-1",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
               "source": "sm",
@@ -815,9 +815,9 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
               "source": "sm",
@@ -826,381 +826,9 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sk",
-              "market": "Match Result",
-              "pick": "AC Milan to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sk",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T20:00:00.000Z"
-        },
-        {
-          "id": "omonia-vs-celtic",
-          "sport": "football",
-          "league": "Europa League",
-          "home": "Omonia",
-          "away": "Celtic",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Celtic to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T14:36:51.441Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "1-3",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T14:36:51.441Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T14:36:51.441Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T14:36:51.441Z"
-            },
-            {
-              "source": "sk",
-              "market": "Match Result",
-              "pick": "Draw",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T20:44:18.954Z"
-            },
-            {
-              "source": "sk",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T20:44:18.954Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T20:44:18.954Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "1-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T20:44:18.954Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T17:45:00.000Z"
-        },
-        {
-          "id": "benfica-vs-oficrete",
-          "sport": "football",
-          "league": "Europa League",
-          "home": "Benfica",
-          "away": "Ofi Crete",
-          "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Benfica to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "3-0",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "No",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Match Result",
-              "pick": "Benfica to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "3-0",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "No",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T20:00:00.000Z"
-        },
-        {
-          "id": "hbeersheva-vs-juventus",
-          "sport": "football",
-          "league": "Europa League",
-          "home": "H Beer Sheva",
-          "away": "Juventus",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Juventus to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T16:40:39.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "0-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T16:40:39.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Under 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T16:40:39.336Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "No",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/hapoel-beer-sheva/europa-league/preview/h-beer-sheva-vs-juventus-prediction-team-news-lineups_610779.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T16:40:39.336Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T17:45:00.000Z"
-        },
-        {
-          "id": "realsociedad-vs-torreense",
-          "sport": "football",
-          "league": "Europa League",
-          "home": "Real Sociedad",
-          "away": "Torreense",
-          "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Real Sociedad to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+              "sourceUrl": "https://www.sportsmole.co.uk/football/bayer-leverkusen/europa-league/preview/b-leverkusen-vs-besiktas-prediction-team-news-lineups_610785.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
             }
           ],
           "kickoffUtc": "2026-12-10T20:00:00.000Z"
@@ -1226,7 +854,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -1237,7 +865,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -1248,7 +876,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -1259,7 +887,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/red-bull-salzburg/europa-league/preview/salzburg-vs-sparta-prague-prediction-team-news-lineups_610749.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -1270,7 +898,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-salzburg-vs-sparta-prague-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             },
             {
@@ -1281,7 +909,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-salzburg-vs-sparta-prague-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             },
             {
@@ -1292,7 +920,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-salzburg-vs-sparta-prague-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             },
             {
@@ -1303,90 +931,8 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-salzburg-vs-sparta-prague-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T20:00:00.000Z"
-        },
-        {
-          "id": "lechpoznan-vs-ferencvaros",
-          "sport": "football",
-          "league": "Europa League",
-          "home": "Lech Poznan",
-          "away": "Ferencvaros",
-          "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Ferencvaros to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T18:42:38.806Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "1-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T18:42:38.806Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T18:42:38.806Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T18:42:38.806Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/lech-poznan-vs-ferencvaros-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T21:45:05.342Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "1-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/lech-poznan-vs-ferencvaros-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T21:45:05.342Z"
             }
           ],
           "kickoffUtc": "2026-12-10T20:00:00.000Z"
@@ -1412,7 +958,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/bournemouth/europa-league/preview/bournemouth-vs-plzen-prediction-team-news-lineups_610729.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -1423,7 +969,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/bournemouth/europa-league/preview/bournemouth-vs-plzen-prediction-team-news-lineups_610729.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -1434,7 +980,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/bournemouth/europa-league/preview/bournemouth-vs-plzen-prediction-team-news-lineups_610729.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -1445,7 +991,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/bournemouth/europa-league/preview/bournemouth-vs-plzen-prediction-team-news-lineups_610729.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T14:36:51.441Z"
             },
             {
@@ -1456,7 +1002,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/bournemouth-vs-viktoria-plzen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
@@ -1467,7 +1013,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/bournemouth-vs-viktoria-plzen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
@@ -1478,7 +1024,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/bournemouth-vs-viktoria-plzen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T16:40:39.336Z"
             },
             {
@@ -1489,20 +1035,20 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/bournemouth-vs-viktoria-plzen-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T16:40:39.336Z"
             }
           ],
           "kickoffUtc": "2026-12-10T20:00:00.000Z"
         },
         {
-          "id": "levskisofia-vs-lillestrom",
+          "id": "realsociedad-vs-torreense",
           "sport": "football",
           "league": "Europa League",
-          "home": "Levski Sofia",
-          "away": "Lillestrom",
+          "home": "Real Sociedad",
+          "away": "Torreense",
           "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
+          "link": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -1511,34 +1057,198 @@
             {
               "source": "sm",
               "market": "Match Result",
-              "pick": "Levski Sofia to win",
+              "pick": "Real Sociedad to win",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/real-sociedad/europa-league/preview/real-sociedad-vs-torreense-prediction-team-news-lineups_610757.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "acmilan-vs-sunderland",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "AC Milan",
+          "away": "Sunderland",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "AC Milan to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/ac-milan/europa-league/preview/ac-milan-vs-sunderland-prediction-team-news-lineups_610728.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Match Result",
+              "pick": "AC Milan to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/ac-milan-vs-sunderland-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "benfica-vs-oficrete",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Benfica",
+          "away": "Ofi Crete",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Benfica to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T17:41:35.975Z"
             },
             {
               "source": "sm",
               "market": "Correct Score",
-              "pick": "1-0",
+              "pick": "3-0",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T17:41:35.975Z"
             },
             {
               "source": "sm",
               "market": "Total Goals",
-              "pick": "Under 2.5",
+              "pick": "Over 2.5",
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T17:41:35.975Z"
             },
             {
@@ -1548,8 +1258,52 @@
               "odds": null,
               "oddsKind": null,
               "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "sourceUrl": "https://www.sportsmole.co.uk/football/benfica/europa-league/preview/benfica-vs-ofi-crete-prediction-team-news-lineups_610780.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Match Result",
+              "pick": "Benfica to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "3-0",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "No",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/benfica-vs-ofi-crete-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T17:41:35.975Z"
             }
           ],
@@ -1576,7 +1330,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lyon/europa-league/preview/lyon-vs-union-sg-prediction-team-news-lineups_610807.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1587,7 +1341,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lyon/europa-league/preview/lyon-vs-union-sg-prediction-team-news-lineups_610807.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1598,7 +1352,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lyon/europa-league/preview/lyon-vs-union-sg-prediction-team-news-lineups_610807.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1609,8 +1363,68 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lyon/europa-league/preview/lyon-vs-union-sg-prediction-team-news-lineups_610807.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "levskisofia-vs-lillestrom",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Levski Sofia",
+          "away": "Lillestrom",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Levski Sofia to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-0",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "No",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/levski-sofia/europa-league/preview/levski-sofia-vs-lillestrom-prediction-team-news-lineups_610781.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
             }
           ],
           "kickoffUtc": "2026-12-10T20:00:00.000Z"
@@ -1636,7 +1450,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lincoln-red-imps/preview/lincoln-vs-midtjylland-prediction-team-news-lineups_610800.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1647,7 +1461,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lincoln-red-imps/preview/lincoln-vs-midtjylland-prediction-team-news-lineups_610800.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1658,7 +1472,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lincoln-red-imps/preview/lincoln-vs-midtjylland-prediction-team-news-lineups_610800.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1669,7 +1483,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/lincoln-red-imps/preview/lincoln-vs-midtjylland-prediction-team-news-lineups_610800.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1680,7 +1494,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/lincoln-red-imps-fc-vs-fc-midtjylland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -1691,7 +1505,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/lincoln-red-imps-fc-vs-fc-midtjylland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -1702,7 +1516,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/lincoln-red-imps-fc-vs-fc-midtjylland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -1713,7 +1527,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/lincoln-red-imps-fc-vs-fc-midtjylland-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
@@ -1748,7 +1562,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/copenhagen/europa-conference-league/preview/copenhagen-vs-lugano-prediction-team-news-lineups_610806.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1759,7 +1573,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/copenhagen/europa-conference-league/preview/copenhagen-vs-lugano-prediction-team-news-lineups_610806.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1770,7 +1584,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/copenhagen/europa-conference-league/preview/copenhagen-vs-lugano-prediction-team-news-lineups_610806.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1781,7 +1595,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/copenhagen/europa-conference-league/preview/copenhagen-vs-lugano-prediction-team-news-lineups_610806.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T00:03:04.530Z"
             },
             {
@@ -1792,7 +1606,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-copenhagen-vs-lugano-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -1803,7 +1617,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-copenhagen-vs-lugano-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -1814,7 +1628,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-copenhagen-vs-lugano-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -1825,7 +1639,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/fc-copenhagen-vs-lugano-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
@@ -1838,6 +1652,192 @@
             "competition": null,
             "checkedAt": "2026-12-08T22:01:52.836Z"
           }
+        },
+        {
+          "id": "omonia-vs-celtic",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Omonia",
+          "away": "Celtic",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Celtic to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T14:36:51.441Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-3",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T14:36:51.441Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T14:36:51.441Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/omonia/europa-league/preview/omonia-vs-celtic-prediction-team-news-lineups_610770.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T14:36:51.441Z"
+            },
+            {
+              "source": "sk",
+              "market": "Match Result",
+              "pick": "Draw",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T20:44:18.954Z"
+            },
+            {
+              "source": "sk",
+              "market": "Total Goals",
+              "pick": "Under 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T20:44:18.954Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T20:44:18.954Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "1-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/omonia-nicosia-vs-celtic-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T20:44:18.954Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "freiburg-vs-panathinaikos",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Freiburg",
+          "away": "Panathinaikos",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Freiburg to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/freiburg-vs-panathinaikos-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T20:44:18.954Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/freiburg-vs-panathinaikos-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T20:44:18.954Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
         },
         {
           "id": "rigafc-vs-atalanta",
@@ -1860,7 +1860,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/riga-fc/europa-conference-league/preview/riga-fc-vs-atalanta-prediction-team-news-lineups_610773.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -1871,7 +1871,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/riga-fc/europa-conference-league/preview/riga-fc-vs-atalanta-prediction-team-news-lineups_610773.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -1882,7 +1882,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/riga-fc/europa-conference-league/preview/riga-fc-vs-atalanta-prediction-team-news-lineups_610773.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -1893,7 +1893,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/riga-fc/europa-conference-league/preview/riga-fc-vs-atalanta-prediction-team-news-lineups_610773.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -1904,7 +1904,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/riga-fc-vs-atalanta-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T21:45:05.342Z"
             },
             {
@@ -1915,7 +1915,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/riga-fc-vs-atalanta-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T21:45:05.342Z"
             },
             {
@@ -1926,7 +1926,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/riga-fc-vs-atalanta-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T21:45:05.342Z"
             },
             {
@@ -1937,180 +1937,11 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/riga-fc-vs-atalanta-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T21:45:05.342Z"
             }
           ],
           "kickoffUtc": "2026-12-10T17:45:00.000Z"
-        },
-        {
-          "id": "getafe-vs-interescaldes",
-          "sport": "football",
-          "league": "Conference League",
-          "home": "Getafe",
-          "away": "Inter Escaldes",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Getafe to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T17:45:00.000Z"
-        },
-        {
-          "id": "brann-vs-braga",
-          "sport": "football",
-          "league": "Conference League",
-          "home": "Brann",
-          "away": "Braga",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Braga to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "1-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T17:41:35.975Z"
-            },
-            {
-              "source": "sk",
-              "market": "Match Result",
-              "pick": "Braga to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T11:38:16.416Z"
-            },
-            {
-              "source": "sk",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T11:38:16.416Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T11:38:16.416Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "1-2",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T11:38:16.416Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T17:45:00.000Z",
-          "resultSource": {
-            "provider": null,
-            "competition": null,
-            "checkedAt": "2026-12-08T12:04:08.961Z"
-          }
         },
         {
           "id": "trabzonspor-vs-jablonec",
@@ -2133,7 +1964,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/trabzonspor/europa-conference-league/preview/trabzonspor-vs-jablonec-prediction-team-news-lineups_610775.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -2144,7 +1975,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/trabzonspor/europa-conference-league/preview/trabzonspor-vs-jablonec-prediction-team-news-lineups_610775.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -2155,7 +1986,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/trabzonspor/europa-conference-league/preview/trabzonspor-vs-jablonec-prediction-team-news-lineups_610775.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -2166,7 +1997,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/trabzonspor/europa-conference-league/preview/trabzonspor-vs-jablonec-prediction-team-news-lineups_610775.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T15:37:42.096Z"
             },
             {
@@ -2177,7 +2008,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/trabzonspor-vs-jablonec-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T12:48:38.142Z"
             },
             {
@@ -2188,7 +2019,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/trabzonspor-vs-jablonec-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T12:48:38.142Z"
             },
             {
@@ -2199,7 +2030,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/trabzonspor-vs-jablonec-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T12:48:38.142Z"
             },
             {
@@ -2210,7 +2041,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/trabzonspor-vs-jablonec-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T12:48:38.142Z"
             }
           ],
@@ -2219,6 +2050,115 @@
             "provider": null,
             "competition": null,
             "checkedAt": "2026-12-08T12:52:24.790Z"
+          }
+        },
+        {
+          "id": "brann-vs-braga",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Brann",
+          "away": "Braga",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Braga to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/braga/europa-conference-league/preview/brann-vs-braga-prediction-team-news-lineups_610782.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T17:41:35.975Z"
+            },
+            {
+              "source": "sk",
+              "market": "Match Result",
+              "pick": "Braga to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T11:38:16.416Z"
+            },
+            {
+              "source": "sk",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T11:38:16.416Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T11:38:16.416Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/brann-vs-braga-prediction-betting-tips-10th-december-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T11:38:16.416Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z",
+          "resultSource": {
+            "provider": null,
+            "competition": null,
+            "checkedAt": "2026-12-08T12:04:08.961Z"
           }
         },
         {
@@ -2242,7 +2182,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2253,7 +2193,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2264,7 +2204,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2275,8 +2215,210 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aarhus/europa-conference-league/preview/aarhus-vs-fc-twente-prediction-team-news-lineups_610755.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "getafe-vs-interescaldes",
+          "sport": "football",
+          "league": "Conference League",
+          "home": "Getafe",
+          "away": "Inter Escaldes",
+          "kickoff": "17:45",
+          "link": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Getafe to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/getafe/europa-conference-league/preview/getafe-vs-inter-escaldes-prediction-team-news-lineups_610754.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T13:29:01.296Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T17:45:00.000Z"
+        },
+        {
+          "id": "lechpoznan-vs-ferencvaros",
+          "sport": "football",
+          "league": "Europa League",
+          "home": "Lech Poznan",
+          "away": "Ferencvaros",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Ferencvaros to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T18:42:38.806Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T18:42:38.806Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T18:42:38.806Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/lech-poznan/europa-league/preview/lech-poznan-vs-ferencvaros-prediction-team-news-lineups_610771.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T18:42:38.806Z"
+            },
+            {
+              "source": "sk",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/lech-poznan-vs-ferencvaros-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T21:45:05.342Z"
+            },
+            {
+              "source": "sk",
+              "market": "Correct Score",
+              "pick": "1-2",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportskeeda.com/football/lech-poznan-vs-ferencvaros-prediction-betting-tips-december-10th-2026",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-08T21:45:05.342Z"
+            }
+          ],
+          "kickoffUtc": "2026-12-10T20:00:00.000Z"
+        },
+        {
+          "id": "leicester-vs-sheffweds",
+          "sport": "football",
+          "league": "League One",
+          "home": "Leicester",
+          "away": "Sheff Weds",
+          "kickoff": "20:00",
+          "link": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": true,
+          "tips": [
+            {
+              "source": "sm",
+              "market": "Match Result",
+              "pick": "Leicester to win",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+            },
+            {
+              "source": "sm",
+              "market": "Correct Score",
+              "pick": "2-1",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+            },
+            {
+              "source": "sm",
+              "market": "Total Goals",
+              "pick": "Over 2.5",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
+            },
+            {
+              "source": "sm",
+              "market": "Both Teams To Score",
+              "pick": "Yes",
+              "odds": null,
+              "oddsKind": null,
+              "confidence": null,
+              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
+              "firstSeenAt": "2026-12-09T00:03:04.530Z"
             }
           ],
           "kickoffUtc": "2026-12-10T20:00:00.000Z"
@@ -2302,7 +2444,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2313,7 +2455,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2324,7 +2466,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2335,7 +2477,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/hearts/europa-conference-league/preview/hearts-vs-borac-banja-luka-prediction-team-news-lineups_610760.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T13:29:01.296Z"
             },
             {
@@ -2346,7 +2488,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/hearts-vs-borac-banja-luka-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             },
             {
@@ -2357,7 +2499,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/hearts-vs-borac-banja-luka-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             },
             {
@@ -2368,7 +2510,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/hearts-vs-borac-banja-luka-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             },
             {
@@ -2379,7 +2521,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportskeeda.com/football/hearts-vs-borac-banja-luka-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-09T07:12:46.671Z"
             }
           ],
@@ -2406,7 +2548,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sint-truiden/europa-conference-league/preview/sint-truiden-vs-ajax-prediction-team-news-lineups_610799.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -2417,7 +2559,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sint-truiden/europa-conference-league/preview/sint-truiden-vs-ajax-prediction-team-news-lineups_610799.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -2428,7 +2570,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sint-truiden/europa-conference-league/preview/sint-truiden-vs-ajax-prediction-team-news-lineups_610799.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -2439,153 +2581,11 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/sint-truiden/europa-conference-league/preview/sint-truiden-vs-ajax-prediction-team-news-lineups_610799.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
+              "retrievedAt": "2026-12-09T09:16:50.821Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
           "kickoffUtc": "2026-12-10T20:00:00.000Z"
-        },
-        {
-          "id": "leicester-vs-sheffweds",
-          "sport": "football",
-          "league": "League One",
-          "home": "Leicester",
-          "away": "Sheff Weds",
-          "kickoff": "20:00",
-          "link": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Leicester to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/leicester-city/preview/leicester-vs-sheff-weds-prediction-team-news-lineups_610805.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-09T00:03:04.530Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T20:00:00.000Z"
-        },
-        {
-          "id": "freiburg-vs-panathinaikos",
-          "sport": "football",
-          "league": "Conference League",
-          "home": "Freiburg",
-          "away": "Panathinaikos",
-          "kickoff": "17:45",
-          "link": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": true,
-          "tips": [
-            {
-              "source": "sm",
-              "market": "Match Result",
-              "pick": "Freiburg to win",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Total Goals",
-              "pick": "Over 2.5",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sm",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportsmole.co.uk/football/freiburg/europa-conference-league/preview/freiburg-vs-panathinaikos-prediction-team-news-lineups_610733.html",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T13:29:01.296Z"
-            },
-            {
-              "source": "sk",
-              "market": "Both Teams To Score",
-              "pick": "Yes",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/freiburg-vs-panathinaikos-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T20:44:18.954Z"
-            },
-            {
-              "source": "sk",
-              "market": "Correct Score",
-              "pick": "2-1",
-              "odds": null,
-              "oddsKind": null,
-              "confidence": null,
-              "sourceUrl": "https://www.sportskeeda.com/football/freiburg-vs-panathinaikos-prediction-betting-tips-december-10th-2026",
-              "retrievedAt": "2026-12-09T08:14:22.458Z",
-              "firstSeenAt": "2026-12-08T20:44:18.954Z"
-            }
-          ],
-          "kickoffUtc": "2026-12-10T17:45:00.000Z"
         }
       ]
     },
@@ -2717,6 +2717,21 @@
       "count": 13,
       "matches": [
         {
+          "id": "hungary-women-vs-spain-women",
+          "sport": "handball",
+          "league": null,
+          "home": "Hungary",
+          "away": "Spain",
+          "kickoff": "15:00",
+          "kickoffUtc": "2026-12-10T15:00:00.000Z",
+          "link": "https://www.bettingexpert.com/handball/hungary-women-vs-spain-women",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": false,
+          "tips": []
+        },
+        {
           "id": "potaissa-turda-vs-universitatea-cluj",
           "sport": "handball",
           "league": null,
@@ -2737,39 +2752,9 @@
           "league": null,
           "home": "Denmark",
           "away": "Romania",
-          "kickoff": "18:00",
-          "kickoffUtc": "2026-12-10T18:00:00.000Z",
+          "kickoff": "17:30",
+          "kickoffUtc": "2026-12-10T17:30:00.000Z",
           "link": "https://www.bettingexpert.com/handball/denmark-women-vs-romania-women",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": false,
-          "tips": []
-        },
-        {
-          "id": "hungary-women-vs-spain-women",
-          "sport": "handball",
-          "league": null,
-          "home": "Hungary",
-          "away": "Spain",
-          "kickoff": "18:00",
-          "kickoffUtc": "2026-12-10T18:00:00.000Z",
-          "link": "https://www.bettingexpert.com/handball/hungary-women-vs-spain-women",
-          "probs": null,
-          "probsSource": "unavailable",
-          "forecasts": {},
-          "hasExpert": false,
-          "tips": []
-        },
-        {
-          "id": "montenegro-women-vs-norway-women",
-          "sport": "handball",
-          "league": null,
-          "home": "Montenegro",
-          "away": "Norway",
-          "kickoff": "18:00",
-          "kickoffUtc": "2026-12-10T18:00:00.000Z",
-          "link": "https://www.bettingexpert.com/handball/montenegro-women-vs-norway-women",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -2860,6 +2845,21 @@
           "kickoff": "19:30",
           "kickoffUtc": "2026-12-10T19:30:00.000Z",
           "link": "https://www.bettingexpert.com/handball/mors-thy-handball-vs-tms-ringsted",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": false,
+          "tips": []
+        },
+        {
+          "id": "montenegro-women-vs-norway-women",
+          "sport": "handball",
+          "league": null,
+          "home": "Montenegro",
+          "away": "Norway",
+          "kickoff": "20:00",
+          "kickoffUtc": "2026-12-10T20:00:00.000Z",
+          "link": "https://www.bettingexpert.com/handball/montenegro-women-vs-norway-women",
           "probs": null,
           "probsSource": "unavailable",
           "forecasts": {},
@@ -16027,7 +16027,7 @@
     }
   ],
   "accumulatorsMeta": {
-    "builtAt": "2026-12-09T08:15:51.597Z",
+    "builtAt": "2026-12-09T09:17:56.692Z",
     "provisional": true,
     "ai": {
       "status": "skipped",
