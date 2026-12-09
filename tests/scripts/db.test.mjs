@@ -2,7 +2,7 @@
 // in-memory double and against the Redis adapter over a fake node-redis client (which is
 // itself backed by the double), so both adapters honour one behaviour.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken } from '../../scripts/lib/db.mjs'
+import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER } from '../../scripts/lib/db.mjs'
 import { migrate, MIGRATIONS } from '../../scripts/migrate.mjs'
 
 /** A minimal node-redis v4 lookalike over the in-memory kv, to exercise redisKv's mapping. */
@@ -16,6 +16,18 @@ function fakeRedisClient() {
     zRem: (k, v) => m.zRem(k, v),
     zRange: (k, a, b, o) => { if (!o?.REV) throw new Error('only REV is used'); return m.zRangeRev(k, a, b) },
     zCard: (k) => m.zCard(k),
+    // MULTI/EXEC: queued commands, applied together by exec().
+    multi() {
+      const ops = []
+      const q = {
+        set: (k, v, o = {}) => (ops.push(['set', k, v, { ttlSec: o.EX }]), q),
+        del: (k) => (ops.push(['del', k]), q),
+        zAdd: (k, [{ score, value }]) => (ops.push(['zAdd', k, score, value]), q),
+        zRem: (k, v) => (ops.push(['zRem', k, v]), q),
+        exec: () => m.batch(ops),
+      }
+      return q
+    },
   }
 }
 
@@ -218,6 +230,39 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       expect((await small.listJobs(10, { failures: true })).map((x) => x.id)).toEqual([ids[3], ids[2]])
       expect(await small.getJob(ids[0])).toBeNull()
       expect((await small.listJobs(10)).map((x) => x.id)).toEqual([ids[3], ids[2]])
+    })
+  })
+
+  describe('B-02 multi-key writes are atomic', () => {
+    it('B-02-1 batch applies every op; an unknown op applies none', async () => {
+      await kv.batch([['set', 'a', '1'], ['zAdd', 'z', 1, 'm'], ['set', 'b', '2']])
+      expect([await kv.get('a'), await kv.get('b'), await kv.zCard('z')]).toEqual(['1', '2', 1])
+      await kv.batch([['del', 'a'], ['zRem', 'z', 'm']])
+      expect([await kv.get('a'), await kv.zCard('z')]).toEqual([null, 0])
+      await expect(kv.batch([['set', 'c', '3'], ['flushall']])).rejects.toThrow(/unknown/)
+      expect(await kv.get('c')).toBeNull()
+    })
+
+    it('B-02-2 a failed save leaves no record and no index entry', async () => {
+      const u = await db.createUser({ email: 'a@example.com', passwordHash: 'h' })
+      const written = []
+      const failing = { ...kv, set: (k, ...r) => { written.push(k); return kv.set(k, ...r) }, zAdd: () => { throw new Error('connection lost') }, batch: async () => { throw new Error('connection lost') } }
+      const fdb = createDb(failing, { log: { warn } })
+      await expect(fdb.saveAccumulator(u.id, { name: 'x', legs: [] })).rejects.toThrow('connection lost')
+      await expect(fdb.createConversation(u.id, { title: 't' })).rejects.toThrow('connection lost')
+      expect(written.filter((k) => /^(acca|conv):/.test(k))).toEqual([])
+      expect(await db.listAccumulators(u.id)).toEqual([])
+    })
+
+    it('B-02-3 saves racing at the limit never pass it', async () => {
+      const u = await db.createUser({ email: 'b@example.com', passwordHash: 'h' })
+      for (let i = 0; i < MAX_SAVED_PER_USER - 1; i++) await db.saveAccumulator(u.id, { name: `a${i}`, legs: [] })
+      vi.advanceTimersByTime(1000)
+      const results = await Promise.allSettled([1, 2, 3].map((n) => db.saveAccumulator(u.id, { name: `race${n}`, legs: [] })))
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+      expect(results.filter((r) => r.status === 'rejected').every((r) => r.reason.code === 'limit')).toBe(true)
+      expect(await kv.zCard(`user:${u.id}:accas`)).toBe(MAX_SAVED_PER_USER)
+      expect(await db.listAccumulators(u.id, 500)).toHaveLength(MAX_SAVED_PER_USER)
     })
   })
 

@@ -74,7 +74,19 @@ export function memoryKv() {
   }
   const desc = (z) => [...z.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
   const range = (arr, start, stop) => arr.slice(start, stop < 0 ? arr.length + stop + 1 : stop + 1)
+  // The write commands batch() can hold (B-02), applied synchronously: no other call can run
+  // between them, as with MULTI/EXEC.
+  const WRITE = {
+    set: (k, v, { ttlSec } = {}) => { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    del: (k) => { strings.delete(k); zsets.delete(k) },
+    zAdd: (k, score, member) => { if (!zsets.has(k)) zsets.set(k, new Map()); zsets.get(k).set(member, score) },
+    zRem: (k, member) => { zsets.get(k)?.delete(member) },
+  }
   return {
+    async batch(ops) {
+      for (const [op] of ops) if (!WRITE[op]) throw new Error(`unknown batch op: ${op}`)
+      for (const [op, ...args] of ops) WRITE[op](...args)
+    },
     async get(k) { return live(k)?.v ?? null },
     async set(k, v, { ttlSec } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
     async setNX(k, v, { ttlSec } = {}) {
@@ -110,6 +122,18 @@ export function redisKv(c) {
     zCard: (k) => c.zCard(k),
     zIncrBy: (k, by, member) => c.zIncrBy(k, by, member),
     zEntries: (k) => c.zRangeWithScores(k, 0, -1, { REV: true }).then((rows) => rows.map((r) => ({ member: r.value, score: r.score }))),
+    // B-02: several writes as one MULTI/EXEC transaction.
+    async batch(ops) {
+      const m = c.multi()
+      for (const [op, k, ...a] of ops) {
+        if (op === 'set') m.set(k, a[0], a[1]?.ttlSec ? { EX: a[1].ttlSec } : {})
+        else if (op === 'del') m.del(k)
+        else if (op === 'zAdd') m.zAdd(k, [{ score: a[0], value: a[1] }])
+        else if (op === 'zRem') m.zRem(k, a[0])
+        else throw new Error(`unknown batch op: ${op}`)
+      }
+      await m.exec()
+    },
   }
 }
 
@@ -149,6 +173,12 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
   }
   const writeJson = (key, value, opts) => kv.set(key, JSON.stringify(value), opts)
+  // Several writes at once (B-02): one transaction where the kv has batch(); in order otherwise.
+  const batch = async (ops) => {
+    if (kv.batch) return kv.batch(ops)
+    for (const [op, ...a] of ops) await kv[op](...a)
+  }
+  const setJson = (key, value) => ['set', key, JSON.stringify(value)]
 
   /** Records listed by an index, newest first; vanished or corrupt ones are skipped. */
   async function listBy(index, prefix, limit = 100) {
@@ -288,25 +318,33 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
   async function saveAccumulator(ownerId, slip) {
     if (!(await getUser(ownerId))) throw notFound('no such user')
-    if ((await kv.zCard(`user:${ownerId}:accas`)) >= MAX_SAVED_PER_USER) throw new DbError('limit', `at most ${MAX_SAVED_PER_USER} saved accumulators`)
+    const index = `user:${ownerId}:accas`
+    const limit = () => new DbError('limit', `at most ${MAX_SAVED_PER_USER} saved accumulators`)
+    if ((await kv.zCard(index)) >= MAX_SAVED_PER_USER) throw limit()
     const t = now()
     const acca = { id: randomUUID(), ownerId, ...accaFields(slip), createdAt: t, updatedAt: t }
-    await writeJson(`acca:${acca.id}`, acca)
-    await kv.zAdd(`user:${ownerId}:accas`, Date.parse(t), acca.id)
+    await batch([setJson(`acca:${acca.id}`, acca), ['zAdd', index, Date.parse(t), acca.id]])
+    // Saves racing past the check above (B-02): the oldest MAX_SAVED_PER_USER stay; a later one
+    // takes itself back out.
+    if ((await kv.zCard(index)) > MAX_SAVED_PER_USER) {
+      const newestFirst = await kv.zRangeRev(index, 0, -1)
+      if (newestFirst.length - 1 - newestFirst.indexOf(acca.id) >= MAX_SAVED_PER_USER) {
+        await batch([['del', `acca:${acca.id}`], ['zRem', index, acca.id]])
+        throw limit()
+      }
+    }
     return acca
   }
   async function updateAccumulator(ownerId, id, patch = {}) {
     const a = await getAccumulator(ownerId, id)
     if (!a) return null
     const next = { ...a, ...accaFields({ ...a, ...patch }), id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: now() }
-    await writeJson(`acca:${id}`, next)
-    await kv.zAdd(`user:${ownerId}:accas`, Date.parse(next.updatedAt), id)
+    await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]])
     return next
   }
   async function deleteAccumulator(ownerId, id) {
     if (!(await getAccumulator(ownerId, id))) return false
-    await kv.del(`acca:${id}`)
-    await kv.zRem(`user:${ownerId}:accas`, id)
+    await batch([['del', `acca:${id}`], ['zRem', `user:${ownerId}:accas`, id]])
     return true
   }
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
@@ -317,8 +355,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (!(await getUser(ownerId))) throw notFound('no such user')
     const t = now()
     const c = { id: randomUUID(), ownerId, title: cleanTitle(title), messages: [], slip: null, createdAt: t, updatedAt: t }
-    await writeJson(`conv:${c.id}`, c)
-    await kv.zAdd(`user:${ownerId}:convs`, Date.parse(t), c.id)
+    await batch([setJson(`conv:${c.id}`, c), ['zAdd', `user:${ownerId}:convs`, Date.parse(t), c.id]])
     return c
   }
   async function getConversation(ownerId, id) {
@@ -351,8 +388,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
   async function deleteConversation(ownerId, id) {
     if (!(await getConversation(ownerId, id))) return false
-    await kv.del(`conv:${id}`)
-    await kv.zRem(`user:${ownerId}:convs`, id)
+    await batch([['del', `conv:${id}`], ['zRem', `user:${ownerId}:convs`, id]])
     return true
   }
 
