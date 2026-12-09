@@ -71,6 +71,8 @@ pass when run alone. Recorded as B-15.
   transaction (B-18); `626d649` e2e every-page check given headroom (B-15, part).
 - (iteration 4) `d6740e1` type check of `shared/` with `tsc --checkJs`, in `verify` and CI
   (B-06). It found and fixed `slateZone()` throwing where `process` is undefined.
+- (iteration 5) `3687edd` request ids on every response, in failure logs and in 500 bodies
+  (B-05).
 
 ## 4. Critical issues fixed
 - No P0 found. P1 fixed:
@@ -85,6 +87,8 @@ pass when run alone. Recorded as B-15.
 
 ## 5. Security / architecture changes
 - Sign-ups throttled per address, 5 per hour; 429 `rate_limited` (B-03).
+- `X-Request-Id` on every response; incoming ids are validated so they cannot inject into log
+  lines (B-05).
 - `kv.batch()` transaction primitive in the data layer (B-02, B-18). `shared/money.mjs` is the
   one place for money arithmetic (B-01). Server-written audit trail on tracked bets (B-08).
 - No migrations. Stored stakes and cash-outs are normalised to whole cents when written; existing
@@ -94,25 +98,25 @@ pass when run alone. Recorded as B-15.
 - `c66600a`: on phones, the day switch wraps 2 × 2. Before, "Mixed" was hidden behind a
   sideways scroll.
 
-## 7. Test commands and results (latest: iteration 4, branch head `d6740e1`)
+## 7. Test commands and results (latest: iteration 5, branch head `3687edd`)
 | Check | Command | Result |
 |---|---|---|
 | Lint | `npm run lint` | pass |
 | Type check | `npm run typecheck` (`tsc -p tsconfig.json`, `shared/` only) | pass |
-| Tests + coverage | `npx vitest run --coverage` | 1148 / 1148, 86 files; statements 98.3 %, branches 93.02 %, functions 98.09 %, lines 99.19 % |
+| Tests + coverage | `npx vitest run --coverage` | 1149 / 1149, 86 files; statements 98.3 %, branches 93.02 %, functions 98.09 %, lines 99.19 % (third run this iteration; the two earlier runs under heavy load had 2 and 14 timeouts, see B-15) |
 | Build | `npm run build` | pass |
 | Dependencies | `npm audit` | 0 vulnerabilities |
-| e2e | `npm run e2e` | 15 / 15 in iteration 3 after `626d649`; not re-run in iteration 4 (no UI change) |
+| e2e | `npm run e2e` | 15 / 15 in iteration 3; not re-run since (no UI change) |
 
 Each new behaviour test was confirmed failing without its fix: B-01 (3), B-02 (6),
-B-03 (1), B-08 (2), B-18 (2), B-06 (1). B-09 pins behaviour that was already correct.
+B-03 (1), B-08 (2), B-18 (2), B-06 (1), B-05 (2). B-09 pins behaviour that was already correct.
 
 ## 8. Remaining technical debt
 Open in BACKLOG.md, all P2/P3:
 - B-04 concurrent edits of one saved accumulator: last write wins (no version check).
-- B-05 no request correlation id in logs or error responses.
 - B-12 registration answers 409 `email_taken`, which reveals that an account exists.
-- B-15 heavy vitest suites can time out under CPU load; the e2e case is fixed.
+- B-15 heavy vitest suites time out under CPU load (seen again in iteration 5: 14 timeouts at
+  load ~10, then 1149/1149 at load ~5). The e2e case is fixed.
 - B-19 type check covers `shared/` only, and is non-strict.
 - B-13 mixed tickets have no AI summaries; B-14 old 8 Dec history entries undated; B-17
   `CORS_ORIGIN` defaults to `*` (reads only, no credentials).
@@ -122,8 +126,8 @@ Open in BACKLOG.md, all P2/P3:
 ## 9. Enterprise-readiness gaps
 - One Redis instance holds everything (sessions, users, slates), and there is no documented
   backup / restore / rollback drill (B-07).
-- No request ids or centralised error reporting (B-05). Logs are structured but not shipped
-  anywhere.
+- Request ids exist now (B-05), but there is no centralised error reporting. Logs are
+  structured JSON but not shipped anywhere.
 - e2e is not in CI, and CI runs only on pushes to `main` and on PRs (B-16).
 - No staging environment or deploy pipeline is described beyond `npm run server`.
 - Age verification is self-declared, and there are no user stake limits (B-10, B-11, blocked).
@@ -138,6 +142,6 @@ Open in BACKLOG.md, all P2/P3:
 1. Answer B-10 and B-11.
 2. B-07: write and rehearse a Redis backup/restore runbook (RDB/AOF snapshot, restore into
    a scratch container, smoke test).
-3. B-05: request ids in logs and error responses. B-16: e2e in CI on every branch.
+3. B-15: timeout headroom for the heavy vitest files. B-16: e2e in CI on every branch.
 4. B-19: widen the type check to `server/` and `scripts/`, then the UI.
 5. B-04: optimistic version check on saved-accumulator edits. B-12: neutral sign-up reply.

@@ -69,7 +69,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Where:** `PUT /api/accumulators/:id`. **Fix:** optional `If-Match: updatedAt` returning
   409 on mismatch. **Verify:** server test.
 
-### B-05 No request correlation id · open
+### B-05 No request correlation id · done (`3687edd`)
 - **Where:** `server/app.mjs` logging. **Risk:** an error log line cannot be tied to a request or
   user report. **Fix:** assign `X-Request-Id` (accept a well-formed incoming one), include it
   in every log line for the request and in 500 responses. **Verify:** server test.
@@ -88,7 +88,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - Common UX trade-off. **Fix option:** a generic message plus an email flow, which needs email
   sending (a human decision). Document for now.
 
-### B-15 Heavy tests time out under CPU load · open (e2e UI-RESP-01 fixed in `626d649`; vitest heavy tests passed this iteration, not yet given headroom)
+### B-15 Heavy tests time out under CPU load · open (e2e UI-RESP-01 fixed in `626d649`). Seen again in iteration 5: at load average ~9-11, 2 then 14 vitest cases hit the 5 s limit (all timeouts, no wrong results); the same suite passed 1149/1149 at load ~5. Fix: raise `testTimeout` for the heavy files, or run UI and node projects with fewer workers in CI
 - `tests/ui/compare.test.jsx`, `tests/scripts/dixon-coles.test.mjs`,
   `tests/scripts/create-admin.test.mjs`, `tests/shared/calibration.test.mjs` exceeded the 5 s
   default with dev servers running (2026-12-09); they pass alone. **Fix:** per-test timeouts or

@@ -72,3 +72,21 @@
   `slateZone`, which the UI does not import. Last run: 15/15 in iteration 3.
 - State: every P1 is done, B-10/B-11 are blocked with questions, and there is no P0. New
   finding: B-19 (widen the type check).
+
+## Iteration 5 (2026-12-09): B-05
+- Baseline at `41611f0`: all checks had passed in iteration 4.
+- **B-05** `3687edd`: every response sets `X-Request-Id`. A well-formed incoming id
+  (`[A-Za-z0-9._-]{8,64}`) is kept; anything else is replaced with a UUID, so a client cannot
+  inject into logs. `request_failed` log lines and 500 bodies carry `requestId`. Test B-05-1
+  failed before the change. Three existing tests compared the 500 body exactly; they now
+  expect the id, which is the documented change.
+- Verify (this iteration): `npm run lint` pass (after fixing one useless escape in the new
+  test); `npm run typecheck` pass; `npm run build` pass; `npm audit` 0.
+  `npx vitest run --coverage`:
+  - first run: 2 failures;
+  - second run: 14 failures, all `Test timed out in 5000ms`, at load average 9-11 while an
+    earlier verify command was still running in the background;
+  - third run, alone at load ~5: **1149/1149**, 86 files, statements 98.3 %.
+  This is recorded under B-15; the timeouts are not hidden. e2e was not re-run, because the
+  only UI-facing change is a response header. Last run: 15/15 in iteration 3.
+- No dependencies added.
