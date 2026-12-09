@@ -213,12 +213,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   /** Records listed by an index, newest first; vanished or corrupt ones are skipped. */
   async function listBy(index, prefix, limit = 100) {
     const ids = await kv.zRangeRev(index, 0, limit - 1)
-    const out = []
-    for (const id of ids) {
-      const v = await readJson(`${prefix}${id}`)
-      if (v) out.push(v)
-    }
-    return out
+    // All reads at once: node-redis pipelines concurrent commands, so a list costs one round
+    // trip instead of one per record (200 sequential GETs before). Order follows the index.
+    const rows = await Promise.all(ids.map((id) => readJson(`${prefix}${id}`)))
+    return rows.filter(Boolean)
   }
 
   // ---- schema
