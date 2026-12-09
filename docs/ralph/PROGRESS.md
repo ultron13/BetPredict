@@ -1,17 +1,9 @@
 # BETPREDICT hardening: iteration log
 
-## Iteration 1 (2026-12-09): Discovery
-- Branched `ralph/hardening` from `main` (`38957a4`). `main` is untouched from here on.
-- Carried-over work committed first as its own change: `c66600a` (I-23). It was finished before this loop
-  (mixed tickets' own track record; phone layout of the day switch). Targeted tests passed
-  before the commit, and the full baseline below ran on it.
-- Baseline (exact commands and results in REPORT.md §2): lint pass; type check not configured;
-  vitest 1124/1124; coverage 98.3 % statements; build pass; npm audit 0.
-- Audit of security, data integrity, money logic, reliability, tests, UX/RG and docs
-  → BACKLOG.md: 0 P0, 5 P1 (B-01, B-02, B-03, B-08, B-09), 7 P2, 3 P3, 2 blocked.
-- No dependencies added. No code changed beyond the state files.
-- Not done this iteration: e2e was not re-run (it last passed 15/15 earlier the same day,
-  before the loop).
+Numbering: iterations 1–5 (loop 1), 6–7 (loop 2, headed "Loop 2, iteration 1/2"), 8–14 (loop 3,
+one combined entry), then one heading per iteration from 15 (RALPH_LP.md).
+
+Iteration 1: bootstrap/discovery, no code (baseline vitest 1124/1124; 0 P0, 5 P1).
 
 ## Iteration 2 (2026-12-09): B-01, B-03, B-02
 - Baseline re-check: the branch was unchanged since iteration 1's green baseline (docs only), so
@@ -145,3 +137,13 @@
 - 6 `4c93fe6` gitleaks + Trivy (B-26): 146 false positives allowlisted; image 46 → 0 HIGH/CRITICAL.
 - 7 `e112e4d` stale offline snapshots (B-27, test failed first); `2539131` N+1 list reads (B-28,
   55.7 → 5.6 ms median); docs set; full regression: vitest 1197/1197, e2e 15/15, all gates pass.
+
+## Iteration 15 (2026-12-09): sweep
+- Baseline: verify pass at `902716b` (1193 passed, 4 real-Redis tests skipped: no `REDIS_TEST_URL`; load 1.4 → 5.4 during the run because the dev servers and auto-update were running); e2e not run (no code changed; last 15/15 at `2539131`).
+- Test first: not applicable (sweep: no code changes).
+- Re-audited the two lowest areas. **Performance:** latency script (scratch `sweep/lat.mjs`) against a separate API on :3095 with live data: `/api/stats` ~0.5 s CPU per request, recomputed on every call; at concurrency 10, p50 2.0 s, max 18.6 s, and `/api/dates` stalled to 4.4 s → B-32 (P1). Gzip sizes fine (slate 84 KB). **Accessibility:** Playwright script (scratch `sweep/a11y.mjs`), 12 pages × 320/1280 px × light/dark: no unnamed controls, unlabelled inputs or missing alt text; sideways scroll at 320 px on four pages (B-33), contrast 1.71:1 / 3.48:1 / 4.30:1 (B-34), 20 px links on `/sources` and widespread < 44 px targets (B-35, P3), and the existing 320 px e2e check misses the overflow (B-36).
+- Blocked items B-10, B-11, B-12: no owner answer in the repo; still blocked.
+- Re-scored: Performance 65 → 55, Accessibility 68 → 60 (evidence in ENTERPRISE_AUDIT.md). Added priorities to B-29..B-31; B-31 to be split (a: admin audit log, b: TOTP) before work starts.
+- Found: B-32 (P1), B-33, B-34, B-36 (P2), B-35 (P3).
+- Not done / risks: `RALPH_LP.md` (the owner's loop spec) is untracked and was left as it is; `public/data/**` is modified by the running app's auto-update and was not committed. Next iteration: B-32 (the only open P1).
+

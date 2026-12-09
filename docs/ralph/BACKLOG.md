@@ -140,12 +140,51 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - Median 55.7 → 5.6 ms for 200 records on local Redis.
 
 ### B-29 Rate limits are per process · open
+- **Priority:** P2 (P1 once more than one replica runs)   **Area:** security
 - Needed before running more than one API replica: a Redis-backed store.
 
 ### B-30 `releaseLock` is read-then-delete · open
-- Lua compare-and-delete. Narrow window after expiry; 30 min TTL.
+- **Priority:** P2   **Area:** data   **Where:** `scripts/lib/store.mjs` `releaseLock`
+- **Evidence:** `GET` then `DEL` in two commands (lines 94–98). **Fix:** Lua compare-and-delete. **Verify:** db15 test: a lock re-taken by another owner is not released. Narrow window after expiry; 30 min TTL.
 
 ### B-31 No admin audit log; no admin MFA · open
+- **Priority:** P2   **Area:** security. Split before starting: B-31-a audit log of admin user changes (role, disable) and settings changes; B-31-b TOTP for admins (needs a dependency decision).
+
+### B-32 Stats, history and dates are recomputed on every request; a single client can saturate the API · open
+- **Priority:** P1   **Area:** reliability / performance
+- **Where:** `server/app.mjs` `/api/stats` (`computeStats`), `/api/accumulators/history` (`accumulatorHistory`), `/api/dates` (`summariseSlates`). Only `loadRetained()` is cached (15 s); the computation over the 31 retained slates runs synchronously on every request.
+- **Evidence (sweep 15, 2026-12-09, live data, scratch API on :3095, load ~2–3):** sequential `curl` ×6: `/api/stats` 0.48–0.69 s, `/api/stats?days=7` 0.48–0.55 s, `/api/accumulators/history` 0.15–0.19 s, `/api/dates` 0.07–0.09 s, `/api/sports` 0.004 s. Under 10 concurrent clients (access log of 1,646 requests): `/api/stats` p50 2,020 ms, max 18,647 ms; `/api/accumulators/history` p50 715 ms, max 8,462 ms; and the cheap `/api/dates` reached max 4,375 ms because the event loop was blocked.
+- **Risk:** the default limit (120 requests/min per IP) allows one client 120 × 0.5 s = 60 s of CPU per minute on `/api/stats`, which saturates the single-threaded API for every user; a few visitors on the Performance page slow every route.
+- **Fix:** cache the computed responses per key (`stats:{days}`, `history:{status}`, `dates`) with the same 15 s TTL and invalidation (`clearCache` after a refresh) as `loadRetained`. Optionally serialise once.
+- **Verify:** a test that the second `/api/stats` within the TTL does not call the computation again (spy) and that `clearCache` makes it recompute; re-run the latency script (scratch `sweep/lat.mjs`) and record warm p50/p95 before and after.
+
+### B-33 Pages scroll sideways at 320 px (WCAG 1.4.10 Reflow) · open
+- **Priority:** P2   **Area:** a11y
+- **Where:** the day-chip strip (`.daychip`, its `span.sr-only`) on `/predictions` and `/results`; the segmented `.day-switch` on `/accumulators`.
+- **Evidence (Playwright, 320 × 800, live data, both themes):** `scrollWidth − clientWidth` = 13 px on `/predictions`, `/insights`, `/results`; 10 px on `/accumulators`. On `/predictions` and `/results` the page's scroll width (333) equals the right edge of `span.sr-only` inside `.daychip` (an absolutely positioned element escaping the scroll strip); on `/accumulators` it equals the right edge of a `.day-switch` button (330).
+- **Risk:** content cut off or sideways scrolling on small phones and at 400 % zoom.
+- **Fix:** make the scrolling strip the containing block (`position: relative`) or clip the sr-only span; let the day switch shrink at 320 px.
+- **Verify:** an e2e check at 320 px with a fixture that has enough days to make the strip scroll (see B-36): `scrollWidth === clientWidth` on every page.
+
+### B-34 Text below 4.5:1 contrast on the selected day and sport-tab counts (WCAG 1.4.3) · open
+- **Priority:** P2   **Area:** a11y
+- **Where:** `src/styles.css`: `.muted` inside the selected `.day-switch` button (`.is-on`); `.sporttab-count`.
+- **Evidence (computed colours, Playwright):** dark theme: `rgb(141,153,171)` on `rgb(23,128,88)` = **1.71:1** ("Wed 9 Dec" in the selected day button); light theme: `rgb(102,113,127)` on `rgb(15,27,45)` = 3.48:1 (same element); `.sporttab-count` `rgb(102,113,127)` on `rgb(236,239,243)` = 4.30:1.
+- **Fix:** the selected button's muted text inherits the button's foreground; darken the count colour to the existing muted token that passes on that background.
+- **Verify:** a UI or e2e test computing the contrast of those elements in both themes (≥ 4.5).
+
+### B-35 Small touch targets · open
+- **Priority:** P3 (the WCAG 2.2 AA 24 px minimum is met everywhere except the case below; 44 px is RALPH_LP's own bar and AAA)
+- **Area:** a11y
+- **Evidence:** `/sources`: 7 `a.ext-link` 20 px high (88–105 × 20) at 320 and 1280 px, below 24 px (they may qualify for the spacing exception; not measured). Controls under 44 × 44: 658 on `/predictions` and 242 on `/tracker` at 320 px (mostly tip chips and table actions).
+- **Fix:** padding on `.ext-link`; a 44 px minimum for primary touch controls at ≤ 480 px, page by page.
+
+### B-36 The 320 px e2e check misses real-data overflow · open
+- **Priority:** P2   **Area:** testing
+- **Where:** `e2e/` 320 px every-page check and `e2e/server.mjs` fixtures.
+- **Evidence:** the check passes in CI and locally, while the live data overflows at 320 px (B-33); the fixture slate does not produce the scrolling day strip or the 4-day switch.
+- **Fix:** add retained days and the next-days slates to the e2e fixture so the day strip and day switch render as with live data.
+- **Verify:** with the fixture change and before the B-33 fix, the check fails on the overflow.
 
 ## P3
 
