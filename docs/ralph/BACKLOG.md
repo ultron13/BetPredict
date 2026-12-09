@@ -186,7 +186,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** add retained days and the next-days slates to the e2e fixture so the day strip and day switch render as with live data.
 - **Verify:** with the fixture change and before the B-33 fix, the check fails on the overflow.
 
-### B-37 Large responses are serialised and compressed on every request · open
+### B-37 Large responses are serialised and compressed on every request · done (`f8a9dd9`): body, gzip and ETag cached; 304 on If-None-Match
 - **Priority:** P2   **Area:** performance
 - **Where:** `server/app.mjs` `/api/slate` (1.29 MB JSON, 84 KB gzip on live data) and `/api/accumulators/history` (468 KB, 12 KB gzip): `res.json()` runs `JSON.stringify` and compression per request on a cached object.
 - **Evidence (iteration 16, scratch API on :3095, live data, 300 requests at concurrency 10, load ~5–6):** `/api/slate` p50 993 ms, p95 2,020 ms; `/api/accumulators/history` p50 262 ms, p95 319 ms; the computed routes after B-32: `/api/stats` p50 81 ms.
@@ -195,6 +195,14 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Verify:** a test that a second request does not stringify again and that `If-None-Match` gets 304; latency script before and after.
 
 ## P3
+
+### B-38 The in-process cache keeps an entry for every date ever asked for · open
+- **Priority:** P3   **Area:** performance / reliability
+- **Where:** `server/app.mjs` `cached()`: `slate:{date}` (and `slate-body:{date}`) entries are stored for any valid date, including dates with no slate (a cached `null`), and expired entries are only replaced, never evicted.
+- **Evidence:** code reading in iteration 17. Keys are bounded by `DATE_RE` plus calendar validation, not by the retained dates; the map is emptied by `clearCache()` after each refresh (hourly with the default auto-update), so growth is at most one small entry per distinct date requested per hour.
+- **Risk:** slow memory growth under scripted requests for many dates, between refreshes. Low.
+- **Fix:** sweep expired entries on insert (or cap the map), and do not cache a `null` slate under a date outside the retained window.
+- **Verify:** a test that requesting N distinct unknown dates leaves the map bounded.
 
 ### B-13 Mixed tickets have no AI summaries · open
 ### B-14 8 Dec history lists 9 Dec games undated (from before I-22); counted once by the dedupe · open

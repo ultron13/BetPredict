@@ -24,7 +24,7 @@ production-ready for a small single-host launch under the conditions in §10.
 | Security | sign-up throttle (`14919aa`, B-03); CORS none by default in production (`9a3acbc`, B-17); startup config checks (`9a3acbc`, B-23); gitleaks and Trivy in CI, runtime image without npm (`4c93fe6`, B-26) |
 | Accounts | change password and delete my account, API and UI (`d0b1362`, `1af1bf4`, B-21, B-22) |
 | Observability | request ids (`3687edd`, B-05); access log, `/api/metrics`, `/api/live` (`496e8d2`, B-24) |
-| Performance | stats, history and dates cached, shared in-flight builds (`b92bdb6`, B-32) |
+| Performance | slate and history bodies cached with ETags and gzip (`f8a9dd9`, B-37); stats, history and dates cached, shared in-flight builds (`b92bdb6`, B-32) |
 | Reliability / ops | Redis backup/restore scripts, rehearsed (`4ded389`, B-07); container image and compose stack (`72ed096`, B-25); offline fallback serves fresh snapshots (`e112e4d`, B-27) |
 | Types / CI | `tsc --checkJs` over `shared/` (`d6740e1`, B-06), then `server/` and `scripts/` (`10e4d3f`, B-19); CI on every branch with Redis and e2e (`8d0e28a`, B-16) |
 | Docs | full docs set (`902716b`) |
@@ -58,7 +58,7 @@ forecasts excluded.
 | List 200 saved accumulators (local Redis, median / p90) | 55.7 / 95.9 ms | 5.6 / 13.1 ms (B-28) |
 | Container image HIGH/CRITICAL findings | 46 | 0 (B-26) |
 | `/api/stats` under 10 concurrent clients, warm (p50 / p95) | 2,020 ms / not reached (run stopped after 5 min) | 81 / 171 ms (B-32; load ~5–6) |
-| `/api/slate` under 10 concurrent clients (p50 / p95) | 334 ms p50 (sweep 15 access log) | 993 / 2,020 ms at load ~5–6: now the hot spot (B-37) |
+| `/api/slate` under 10 concurrent clients (p50 / p95) | 993 / 2,020 ms (iteration 16, load 5–6) | 81 / 152 ms (B-37, load 2–5) |
 | Sideways scroll at 320 px | 10–13 px on 4 pages | not fixed yet (B-33) |
 | Lowest text contrast | 1.71:1 (dark theme, selected day) | not fixed yet (B-34) |
 
@@ -91,10 +91,10 @@ documentation 85, operations 68.
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-37 (cache serialised slate and history), B-33 (320 px reflow), B-34 (contrast), B-36 (e2e fixture misses overflow), B-30
+- **P2:** B-33 (320 px reflow), B-34 (contrast), B-36 (e2e fixture misses overflow), B-30
   (atomic lock release), B-29 (shared rate limits, before scaling out), B-31 (admin audit log,
   admin TOTP), B-15 (UI timeouts under load).
-- **P3:** B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
+- **P3:** B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and
   verification?).

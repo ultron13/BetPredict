@@ -155,3 +155,11 @@ Iteration 1: bootstrap/discovery, no code (baseline vitest 1124/1124; 0 P0, 5 P1
 - Found: B-37 (P2): `/api/slate` (1.29 MB) and history are serialised and compressed on every request; slate p50 993 ms, p95 2,020 ms at concurrency 10.
 - Not done / risks: before and after latency were taken at different machine loads (2–4 vs 5–6); the gain is far larger than that difference. Next: B-37 or the a11y items (B-36 first, then B-33, B-34).
 
+## Iteration 17 (2026-12-09): B-37
+- Baseline: verify fail → flaky: `tests/ui/builder.test.jsx` "starts empty and adds selections from the picker" hit its 30 s timeout at load ~7 (dev servers and auto-update running); the file alone passed 23/23 (B-15, §5.9). e2e not run before the change.
+- Test first: `tests/server/body-cache.test.mjs` failed before the change for both routes: `JSON.stringify` ran on the second request ("expected 1 to be +0"); the ETag was Express's per-request weak one (`W/"511-…"`); no `Content-Encoding: gzip` for a gzip client (the bodies were under the compression threshold).
+- Change: `server/app.mjs`: `jsonBody()` builds the text, its gzip (async zlib) and a strong ETag once, cached as `slate-body:{date}` and `history:{status}`; `sendBody()` answers 304 for a matching `If-None-Match`, cached gzip with `Vary: Accept-Encoding` for gzip clients, the text otherwise. 404 for unknown dates unchanged. Commit `f8a9dd9`.
+- Verify after: verify pass (1209 passed, 4 skipped); e2e 15/15 (2.8 min). Latency script (scratch API :3095, live data, 300 requests at concurrency 10, load 2.3–5): `/api/slate` p50 81 ms, p95 152 ms (iteration 16: 993 / 2,020 ms at load 5–6); history 44 / 57 ms (was 262 / 319); `/api/stats` 31 / 46 ms. curl: strong ETag, gzip 84,153 bytes, 304 on `If-None-Match`.
+- Found: B-38 (P3): the cache keeps an entry for every date requested (including dates without a slate) until the next refresh.
+- Not done / risks: before and after loads differ (5–6 vs 2–5); the gain is an order of magnitude, far beyond that. Next: the a11y items (B-36 first so B-33 can be proven, then B-34), or B-30.
+
