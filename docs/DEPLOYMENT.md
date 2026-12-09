@@ -84,7 +84,8 @@ shows as a restart loop with that line in `docker logs`. Valid but risky choices
 - The API is stateless apart from a 15 s in-process cache, so several replicas can share one Redis.
   Accumulator edits use a Redis compare-and-set (B-20), and the automatic update takes a Redis
   lock, so only one replica runs a fetch.
-- Rate limits are per process (in memory). Behind N replicas a client effectively gets N × the
-  limit. A shared limit store is listed in TECHNICAL_DEBT.md.
+- Rate limits are counted in Redis and shared by every replica on it (B-29; checked with two
+  local processes on one Redis). While Redis is unreachable each replica counts on its own.
+  No multi-replica deployment has been run.
 - Redis is a single instance. There is no replica or failover; see BACKUP_AND_RECOVERY.md for
   recovery objectives.

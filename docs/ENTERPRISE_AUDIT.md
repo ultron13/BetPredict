@@ -97,5 +97,6 @@ the logs. The conditions:
 4. Decide B-10 (jurisdictions and age checks) before any marketing, and B-12 (email) before
    inviting users who will need password resets.
 
-It is **not ready** for multiple replicas (per-process rate limits), for payments or
-subscriptions, or for any role in placing bets.
+It is **not ready** for payments or
+subscriptions, or for any role in placing bets. Rate limits are now shared through Redis (B-29), but no
+multi-replica deployment has been run.

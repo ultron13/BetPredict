@@ -28,6 +28,7 @@ fetch at a time.
 | `auto_update_failed` | error | a scheduled fetch/settle failed (`exitCode`, `error`) |
 | `refresh_finished` | info / error | every run, with each step's exit code |
 | `assistant_upstream_failed` | error | OpenRouter timed out, was rate limited or failed |
+| `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check; that limiter counts per process until restart (`prefix`, `error`). Alert on it |
 | `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
 
 **Metrics.** Set `METRICS_TOKEN` and scrape `GET /api/metrics` with `Authorization: Bearer <token>`

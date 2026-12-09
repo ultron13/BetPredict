@@ -64,7 +64,11 @@ Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/sports`,
 (a conditional request with `If-None-Match` gets 304 and no body) and are served from a body
 serialised and gzipped once per cache period (B-37). Anything user-specific or operational sends `no-store`.
 
-## Rate limits (per client IP, per API process)
+## Rate limits (per client IP)
+
+Counted in Redis under `rl:<limiter>:<client>`, so the limits hold across every API process
+sharing that Redis (B-29). If Redis cannot be reached, each process counts in memory and logs
+`rate_limit_store_fallback` once; requests are still limited, not failed.
 
 | Scope | Limit |
 |---|---|

@@ -16,7 +16,6 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | Item | Risk | Suggested fix |
 |---|---|---|
-| Rate limits are per process (in memory) | behind N replicas a client gets N × every limit, including sign-in | a Redis-backed store for `express-rate-limit` before running more than one replica |
 | No MFA for administrators | an admin password is the only barrier to user management and data refresh | TOTP for admins (no email needed) |
 | Single Redis, no replica | a Redis or host loss means restore from the last backup (RPO ≤ 6 h with the documented schedule) | managed Redis with replication, or a replica plus Sentinel |
 | Not deployed anywhere yet | nothing has been verified behind real TLS, with real traffic, or with a managed Redis | a staging environment built from `docker-compose.yml` |
@@ -50,4 +49,4 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 B-16 e2e in CI, B-17 CORS default, B-19 wider type check, B-20 cross-process compare-and-set,
 B-23 startup configuration checks, B-24 access log, metrics and liveness, B-25 container image,
-B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags, B-33 320 px reflow, B-34 contrast, B-36 phone checks that can fail, B-30 atomic lock release, B-15 UI test timeouts under load. See CHANGELOG.md.
+B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags, B-33 320 px reflow, B-34 contrast, B-36 phone checks that can fail, B-30 atomic lock release, B-15 UI test timeouts under load, B-29 rate limits shared through Redis. See CHANGELOG.md.

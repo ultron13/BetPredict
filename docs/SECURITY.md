@@ -55,8 +55,9 @@ GitHub plan), DAST against a running deployment, and infrastructure-as-code scan
   verification, and sign-up reveals whether an email is registered.
 - **No multi-factor authentication.** It would be reasonable for administrators once email or
   TOTP is chosen.
-- **Rate limits are per process.** With several replicas a client gets N × each limit. A
-  Redis-backed limiter is needed before scaling out.
+- **Rate limits fall back to per-process counts while Redis is down** (B-29). Normally they
+  are shared through Redis by every replica. During an outage, N replicas allow N × each limit
+  until Redis is back.
 - **Age gate is self-declared** (B-10, blocked on a jurisdiction decision).
 - Admin actions are recorded as jobs and settings changes, but there is no complete admin audit log
   (who changed a user's role, when).

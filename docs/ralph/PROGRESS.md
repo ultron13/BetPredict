@@ -149,3 +149,22 @@ Iteration 5: B-05 done (`3687edd`).
   - Other UI tests still use `getByRole` on large pages. If one times out, convert it the same way (TESTING.md).
   - Next: B-29 (shared rate limits) or B-31 (split: admin audit log first).
 
+## Iteration 22 (2026-12-09): B-29
+- Baseline: verify pass at `cb36e64` (1216 passed, 7 skipped; load ~4.6–5.3).
+- Test first: `tests/server/rate-store.test.mjs`, with the store written but not wired in. The cross-process cases failed: two apps with a limit of 4 gave six 200s; sign-in across two apps gave 401, 401 instead of 429, 429; no `rl:api:` key; no fallback warning. The store's own tests and the in-memory default passed. My first draft used `/api/sports`, which answers 404 with no slate (noise), so it was switched to `/api/dates`.
+- Change: `server/rate-store.mjs` (no new dependency), commit `0c297db`.
+  - `HIT_LUA` does INCR and sets the window as expiry on the first hit; `DECR_LUA` never creates a key or goes below 0.
+  - On a Redis error it falls back to `MemoryStore` and logs `rate_limit_store_fallback` once.
+  - `createApp({ rateLimitStore })` is passed to all six limiters (api, login, register, account, assistant, refresh), each with its own prefix. `index.mjs` wires Redis. Tests and e2e keep memory.
+- Verify after:
+  - verify: pass (1223 passed, 11 skipped; coverage 98.16 %).
+  - `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run`: 1234/1234 (no UI timeouts), including the new db15 test: two clients add up, later hits do not extend the window, the counter resets, decrement is safe.
+  - e2e: 17/17 (1.7 min).
+  - By hand: two real API processes (:3095, :3096) on db15 with `RATE_LIMIT_PER_MIN=5`, alternating, gave 200 ×5 then 429 ×3. No fallback warnings. Test keys deleted.
+- Found: none new.
+- Not done / risks:
+  - The running dev API (:3001) still has the old code until it is restarted.
+  - Each API request now makes one Redis round trip for the general limiter.
+  - No multi-replica deployment has been run.
+  - Next: B-31 (split; B-31-a, the admin audit log, first).
+

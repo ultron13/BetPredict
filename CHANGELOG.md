@@ -26,6 +26,8 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- Rate limits are counted in Redis and shared by every API process, so replicas no longer multiply
+  them (sign-in included); if Redis fails, each process counts on its own and warns once (B-29).
 - The slowest UI tests no longer time out on a loaded machine: their role queries skip Testing
   Library's per-candidate visibility walk (about 1 s per query) and check visibility on the matches
   only (`tests/ui/queries.js`, B-15).

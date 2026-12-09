@@ -63,7 +63,7 @@ figures (normalised to whole cents on write), ownership and roles. The browser u
 
 ## Scaling boundaries (today)
 
-- Stateless API apart from the 15 s cache and per-process rate limits (see TECHNICAL_DEBT.md).
+- Stateless API apart from the 15 s in-process cache. Rate limits are counted in Redis (`server/rate-store.mjs`, B-29).
 - One Redis instance; no replica or failover.
 - The pipeline is bounded by provider quotas (The Odds API credits, football-data.org's 10
   requests a minute), not by CPU.

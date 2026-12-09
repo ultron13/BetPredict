@@ -140,7 +140,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 ### B-28 Listing accumulators/conversations made one Redis round trip per record · done (`2539131`)
 - Median 55.7 → 5.6 ms for 200 records on local Redis.
 
-### B-29 Rate limits are per process · open
+### B-29 Rate limits are per process · done (`0c297db`): Redis store for every limiter, per-process fallback; two real processes share the limit
 - **Priority:** P2 (P1 once more than one replica runs)   **Area:** security
 - Needed before running more than one API replica: a Redis-backed store.
 
