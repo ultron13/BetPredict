@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T05:46:17.132Z",
+  "generatedAt": "2026-12-09T08:15:29.669Z",
   "slateDate": "2026-12-11",
   "sources": {
     "bettingexpert": {
@@ -65,49 +65,49 @@
     }
   },
   "ingest": {
-    "startedAt": "2026-12-09T05:45:29.527Z",
-    "finishedAt": "2026-12-09T05:46:17.132Z",
+    "startedAt": "2026-12-09T08:14:22.458Z",
+    "finishedAt": "2026-12-09T08:15:29.669Z",
     "providers": {
       "bettingexpert": {
         "status": "ok",
         "count": 225,
-        "at": "2026-12-09T05:46:17.129Z"
+        "at": "2026-12-09T08:15:29.628Z"
       },
       "sm": {
         "status": "ok",
         "count": 47,
-        "at": "2026-12-09T05:45:42.210Z"
+        "at": "2026-12-09T08:14:59.666Z"
       },
       "sa": {
         "status": "ok",
         "count": 24,
-        "at": "2026-12-09T05:45:32.332Z"
+        "at": "2026-12-09T08:14:31.615Z"
       },
       "sv": {
         "status": "ok",
         "count": 42,
-        "at": "2026-12-09T05:45:31.804Z"
+        "at": "2026-12-09T08:14:34.778Z"
       },
       "sk": {
         "status": "ok",
-        "count": 50,
-        "at": "2026-12-09T05:46:17.130Z"
+        "count": 53,
+        "at": "2026-12-09T08:15:29.630Z"
       },
       "oddsapi": {
         "status": "not_configured",
         "count": 0,
-        "at": "2026-12-09T05:46:04.843Z"
+        "at": "2026-12-09T08:15:09.393Z"
       },
       "curated": {
         "status": "inactive",
         "count": 0,
-        "at": "2026-12-09T05:45:29.527Z",
+        "at": "2026-12-09T08:14:22.458Z",
         "note": "Curated tips apply to 2026-06-09 only"
       },
       "model": {
         "status": "unavailable",
         "count": 0,
-        "at": "2026-12-09T05:46:17.132Z",
+        "at": "2026-12-09T08:15:29.669Z",
         "note": "No fitted model yet: BetPredict publishes no model probabilities until one is validated."
       }
     },
@@ -117,15 +117,30 @@
       "sv": 117,
       "sa": 23
     },
-    "jobId": "e06f1d99-1a43-4694-b343-34e3331e6669"
+    "jobId": "c7e6c2dd-5fd3-4a75-bb70-fdfb4ab8aed3"
   },
   "sports": [
     {
       "key": "football",
       "name": "Football",
       "icon": "⚽",
-      "count": 1,
+      "count": 2,
       "matches": [
+        {
+          "id": "bayern-munich-women-vs-nuernberg-women",
+          "sport": "football",
+          "league": "Frauen-Bundesliga",
+          "home": "Bayern Munich",
+          "away": "Nuernberg",
+          "kickoff": "18:30",
+          "kickoffUtc": "2026-12-11T18:30:00.000Z",
+          "link": "https://www.bettingexpert.com/football/bayern-munich-women-vs-nuernberg-women",
+          "probs": null,
+          "probsSource": "unavailable",
+          "forecasts": {},
+          "hasExpert": false,
+          "tips": []
+        },
         {
           "id": "auxerre-vs-toulouse",
           "sport": "football",
@@ -147,7 +162,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T05:45:29.527Z",
+              "retrievedAt": "2026-12-09T08:14:22.458Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -158,7 +173,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T05:45:29.527Z",
+              "retrievedAt": "2026-12-09T08:14:22.458Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -169,7 +184,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T05:45:29.527Z",
+              "retrievedAt": "2026-12-09T08:14:22.458Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             },
             {
@@ -180,7 +195,7 @@
               "oddsKind": null,
               "confidence": null,
               "sourceUrl": "https://www.sportsmole.co.uk/football/aj-auxerre/preview/auxerre-vs-toulouse-prediction-team-news-lineups_610796.html",
-              "retrievedAt": "2026-12-09T05:45:29.527Z",
+              "retrievedAt": "2026-12-09T08:14:22.458Z",
               "firstSeenAt": "2026-12-08T22:01:00.592Z"
             }
           ],
@@ -395,7 +410,7 @@
   ],
   "totals": {
     "sports": 4,
-    "matches": 13,
+    "matches": 14,
     "tips": 4
   },
   "accumulators": [
@@ -489,7 +504,7 @@
     }
   ],
   "accumulatorsMeta": {
-    "builtAt": "2026-12-09T05:46:18.102Z",
+    "builtAt": "2026-12-09T08:15:52.513Z",
     "provisional": true,
     "ai": {
       "status": "skipped",
