@@ -941,6 +941,10 @@ page answers 200 for simple uptime checks). Logs are JSON lines on stdout/stderr
 closes Redis. After a deploy, browsers fetch the new `index.html` straight away and old
 bundles stay cached until they are no longer referenced.
 
+**Backups, restore and rollback:** [docs/operations.md](docs/operations.md). `npm run
+redis:backup` copies a snapshot off the Docker volume, and `npm run redis:restore` restores one into a new
+container. Both were rehearsed on 2026-12-09. Take a backup before every deploy.
+
 ## Development
 
 ```bash

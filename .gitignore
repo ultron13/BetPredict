@@ -17,3 +17,6 @@ coverage
 .playwright-mcp
 e2e/.results
 playwright-report
+
+# Redis backups (scripts/redis-backup.sh): data, never committed
+backups/
