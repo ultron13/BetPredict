@@ -2,7 +2,7 @@
 // in-memory double and against the Redis adapter over a fake node-redis client (which is
 // itself backed by the double), so both adapters honour one behaviour.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER } from '../../scripts/lib/db.mjs'
+import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER, SET_IF_VER_LUA } from '../../scripts/lib/db.mjs'
 import { migrate, MIGRATIONS } from '../../scripts/migrate.mjs'
 
 /** A minimal node-redis v4 lookalike over the in-memory kv, to exercise redisKv's mapping. */
@@ -16,6 +16,12 @@ function fakeRedisClient() {
     zRem: (k, v) => m.zRem(k, v),
     zRange: (k, a, b, o) => { if (!o?.REV) throw new Error('only REV is used'); return m.zRangeRev(k, a, b) },
     zCard: (k) => m.zCard(k),
+    // EVAL of SET_IF_VER_LUA, emulated (the real script runs in the Redis integration test).
+    eval: async (script, { keys, arguments: a }) => {
+      if (script !== SET_IF_VER_LUA) throw new Error('unexpected script')
+      const r = await m.setJsonIfVer(keys[0], Number(a[0]), a[1], keys[1], Number(a[2]), a[3])
+      return r === 'ok' ? 1 : r === 'missing' ? 0 : -1
+    },
     // MULTI/EXEC: queued commands, applied together by exec().
     multi() {
       const ops = []

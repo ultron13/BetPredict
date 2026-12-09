@@ -92,6 +92,15 @@ export function memoryKv() {
       for (const [op] of ops) if (!WRITE[op]) throw new Error(`unknown batch op: ${op}`)
       for (const [op, ...args] of ops) WRITE[op](...args)
     },
+    // B-20: compare-and-set on a JSON record's write counter `ver`, plus its index entry.
+    async setJsonIfVer(k, expectVer, json, index, score, member) {
+      const cur = live(k)
+      if (!cur) return 'missing'
+      if ((JSON.parse(cur.v).ver ?? 0) !== expectVer) return 'stale'
+      WRITE.set(k, json)
+      WRITE.zAdd(index, score, member)
+      return 'ok'
+    },
     async get(k) { return live(k)?.v ?? null },
     async set(k, v, { ttlSec } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
     async setNX(k, v, { ttlSec } = {}) {
@@ -114,9 +123,25 @@ export function memoryKv() {
   }
 }
 
+// B-20: the check and the write in one server-side step, so two API processes cannot both
+// write from the same read. `ver` counts every write. 1 written, 0 no such record, -1 stale.
+export const SET_IF_VER_LUA = `
+local cur = redis.call('GET', KEYS[1])
+if not cur then return 0 end
+local ver = cjson.decode(cur)['ver']
+if type(ver) ~= 'number' then ver = 0 end
+if ver ~= tonumber(ARGV[1]) then return -1 end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('ZADD', KEYS[2], ARGV[3], ARGV[4])
+return 1`
+
 /** Adapter over a node-redis v4 client. */
 export function redisKv(c) {
   return {
+    async setJsonIfVer(k, expectVer, json, index, score, member) {
+      const r = Number(await c.eval(SET_IF_VER_LUA, { keys: [k, index], arguments: [String(expectVer), json, String(score), member] }))
+      return r === 1 ? 'ok' : r === 0 ? 'missing' : 'stale'
+    },
     get: (k) => c.get(k),
     set: (k, v, { ttlSec } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
     setNX: async (k, v, { ttlSec } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
@@ -357,20 +382,32 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
    * DbError 'conflict' carrying the current record, and nothing is written (B-04).
    */
   const updateAccumulator = (ownerId, id, patch = {}, { ifRev } = {}) => withLock(`acca:${id}`, async () => {
-    const a = await getAccumulator(ownerId, id)
-    if (!a) return null
-    const rev = a.rev ?? 0
-    if (ifRev !== undefined && ifRev !== rev) throw Object.assign(new DbError('conflict', 'changed since it was loaded'), { current: a })
+    // Another process may write between our read and our write (B-20): the write only lands
+    // if the record is still at the write we read (`ver`); otherwise read again (a few times).
+    for (let attempt = 0; ; attempt++) {
+      const a = await getAccumulator(ownerId, id)
+      if (!a) return null
+      const rev = a.rev ?? 0
+      if (ifRev !== undefined && ifRev !== rev) throw Object.assign(new DbError('conflict', 'changed since it was loaded'), { current: a })
+      const ver = a.ver ?? 0
+      const next = { ...nextAccumulator(a, patch, rev), ver: ver + 1 }
+      const out = kv.setJsonIfVer
+        ? await kv.setJsonIfVer(`acca:${id}`, ver, JSON.stringify(next), `user:${ownerId}:accas`, Date.parse(next.updatedAt), id)
+        : (await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]]), 'ok')
+      if (out === 'ok') return next
+      if (out === 'missing') return null // deleted meanwhile: never written back
+      if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
+    }
+  })
+  function nextAccumulator(a, patch, rev) {
     const t = now()
     const fields = accaFields({ ...a, ...patch })
     const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(fields[f] ?? null))
     // The trail is the server's (B-08): appended from the stored values, never taken from a client.
     const changes = AUDITED_FIELDS.filter((f) => (a[f] ?? null) !== (fields[f] ?? null)).map((f) => ({ at: t, field: f, from: a[f] ?? null, to: fields[f] ?? null }))
     const audit = [...(Array.isArray(a.audit) ? a.audit : []), ...changes].slice(-MAX_AUDIT)
-    const next = { ...a, ...fields, audit, rev: edited ? rev + 1 : rev, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
-    await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]])
-    return next
-  })
+    return { ...a, ...fields, audit, rev: edited ? rev + 1 : rev, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
+  }
   // Under the same lock: a delete landing between an update's read and write would otherwise
   // be undone by that write (the record and its index entry put back).
   const deleteAccumulator = (ownerId, id) => withLock(`acca:${id}`, async () => {

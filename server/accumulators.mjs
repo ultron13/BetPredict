@@ -25,7 +25,7 @@ export { sizeCategory, accaCategories as categories } from '../shared/slip.mjs'
 export function view(acca, slatesByDate) {
   const { grades } = gradeWithStored(acca, slatesByDate)
   const settled = settleTracked(acca, grades)
-  const { ownerId: _o, ...rest } = acca
+  const { ownerId: _o, ver: _v, ...rest } = acca // ver: internal write counter (B-20)
   return { ...rest, summary: slipSummary(acca), grades, status: settled.status ?? slipStatus(grades), returns: settled.returns ?? null, profit: settled.profit ?? null, categories: accaCategories(acca) }
 }
 
