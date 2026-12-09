@@ -30,6 +30,9 @@ export const JOB_KEEP = 200
 export const FAILURE_KEEP = 500
 export const ROLES = ['user', 'admin']
 export const MAX_SAVED_PER_USER = 200
+// B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
+export const AUDITED_FIELDS = ['stake', 'cashOut', 'currency', 'placedAt']
+export const MAX_AUDIT = 50
 export const ACCA_SOURCES = ['custom', 'betpredict']
 export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
 
@@ -322,7 +325,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const limit = () => new DbError('limit', `at most ${MAX_SAVED_PER_USER} saved accumulators`)
     if ((await kv.zCard(index)) >= MAX_SAVED_PER_USER) throw limit()
     const t = now()
-    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), createdAt: t, updatedAt: t }
+    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), audit: [], createdAt: t, updatedAt: t }
     await batch([setJson(`acca:${acca.id}`, acca), ['zAdd', index, Date.parse(t), acca.id]])
     // Saves racing past the check above (B-02): the oldest MAX_SAVED_PER_USER stay; a later one
     // takes itself back out.
@@ -338,7 +341,12 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   async function updateAccumulator(ownerId, id, patch = {}) {
     const a = await getAccumulator(ownerId, id)
     if (!a) return null
-    const next = { ...a, ...accaFields({ ...a, ...patch }), id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: now() }
+    const t = now()
+    const fields = accaFields({ ...a, ...patch })
+    // The trail is the server's (B-08): appended from the stored values, never taken from a client.
+    const changes = AUDITED_FIELDS.filter((f) => (a[f] ?? null) !== (fields[f] ?? null)).map((f) => ({ at: t, field: f, from: a[f] ?? null, to: fields[f] ?? null }))
+    const audit = [...(Array.isArray(a.audit) ? a.audit : []), ...changes].slice(-MAX_AUDIT)
+    const next = { ...a, ...fields, audit, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
     await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]])
     return next
   }

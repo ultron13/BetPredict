@@ -266,6 +266,34 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
     })
   })
 
+  describe('B-08 tracked bets keep an audit trail of money and placement edits', () => {
+    it('B-08-1 stake, cash-out, currency and placedAt changes are appended; other edits are not; the list is capped', async () => {
+      const u = await db.createUser({ email: 'c@example.com', passwordHash: 'h' })
+      const a = await db.saveAccumulator(u.id, { name: 'x', legs: [], stake: 10, currency: 'ZAR' })
+      expect(a.audit).toEqual([])
+      vi.advanceTimersByTime(1000)
+      const b = await db.updateAccumulator(u.id, a.id, { stake: 12.5, placedAt: '2026-12-05T10:00:01.000Z' })
+      expect(b.audit).toEqual([
+        { at: '2026-12-05T10:00:01.000Z', field: 'stake', from: 10, to: 12.5 },
+        { at: '2026-12-05T10:00:01.000Z', field: 'placedAt', from: null, to: '2026-12-05T10:00:01.000Z' },
+      ])
+      const c = await db.updateAccumulator(u.id, a.id, { name: 'renamed' })
+      expect(c.audit).toHaveLength(2) // a name change is not a money or placement change
+      const d = await db.updateAccumulator(u.id, a.id, { cashOut: 20.004 })
+      expect(d.audit.at(-1)).toMatchObject({ field: 'cashOut', from: null, to: 20 })
+      // A client cannot write the trail.
+      const e = await db.updateAccumulator(u.id, a.id, { audit: [], name: 'x2' })
+      expect(e.audit).toHaveLength(3)
+      for (let i = 0; i < 60; i++) await db.updateAccumulator(u.id, a.id, { stake: 1 + i })
+      const f = await db.getAccumulator(u.id, a.id)
+      expect(f.audit).toHaveLength(50)
+      expect(f.audit.at(-1)).toMatchObject({ field: 'stake', to: 60 })
+      // Another user cannot read it.
+      const other = await db.createUser({ email: 'd@example.com', passwordHash: 'h' })
+      expect(await db.getAccumulator(other.id, a.id)).toBeNull()
+    })
+  })
+
   describe('DB-06 settings', () => {
     it('get with defaults, set, validate types', async () => {
       const all = await db.getSettings()
