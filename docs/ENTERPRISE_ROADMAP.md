@@ -26,6 +26,8 @@ starting point is in ENTERPRISE_AUDIT.md.
 | Off-host, encrypted backups on a schedule, plus one restore drill on staging | RPO and RTO are only as good as the last drill | 1 day |
 | Log shipping and the alerts in OPERATIONS.md | failures are only visible if someone reads stdout | 1–2 days |
 | Password reset and email verification (after decision 2) | users locked out today have no way back | 2–3 days |
+| Name the Sign in button on phones (B-42) | WCAG 4.1.2 failure for every signed-out phone user | an hour |
+| Manage focus in the two-step flows (B-43) | WCAG 2.4.3 failure in a modal | half a day |
 | Renew recovery codes (B-41) | users low on codes must turn two-step sign-in off and on | half a day |
 | Privacy notice and data-retention statement (POPIA in South Africa) | accounts store email addresses and betting history | with legal review |
 

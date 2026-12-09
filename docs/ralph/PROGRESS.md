@@ -17,49 +17,9 @@ Iteration 15: sweep (`1b1e720`): B-32 (P1), B-33, B-34, B-36 (P2), B-35 (P3) fou
 Iteration 16: B-32 done (`b92bdb6`).
 Iteration 17: B-37 done (`f8a9dd9`).
 
-## Iteration 18 (2026-12-09): B-36, B-33, B-34 (a11y, one area)
-- Baseline: verify pass at `f60df3a` (1209 passed, 4 skipped). e2e not run before the change.
-- Test first:
-  - B-36: with four older days and the next-day slates added to `e2e/server.mjs`, the 320 px check still passed. A probe (320 px, `isMobile`) found the cause: `scrollWidth − clientWidth` was 173 px on `/predictions`, `/insights`, `/results` and 4 px on `/accumulators`, while `scrollWidth − innerWidth` was 0, because Chrome widens `innerWidth` to fit overflow with `isMobile`. Switched to `clientWidth`; UI-RESP-01 then failed "/predictions scrolls sideways by 173px" and E2E-12 by 118 px at 375 px.
-  - B-34: new e2e contrast checks (both themes) failed with "\"Wed 9 Dec\" is 3.48:1" (light) and "1.71:1" (dark), the sweep 15 numbers.
-- Change:
-  - `2633c66` (B-33): `.datenav-strip` is `position: relative`, so the chips' sr-only text is clipped with the strip; the day switch's buttons may wrap on a phone.
-  - `8e7d8e2` (B-36): the fixture and measurement above.
-  - `dc841e9` (B-34): selected-button `.muted` and counts take `--on-accent`, with an outlined pill; `.sporttab-count` uses `--ink-2`.
-- Verify after: e2e 17/17 (2.7 min; 3 new checks). First verify: 1 failure, `tests/ui/a11y.test.jsx` "the assistant panel, when open, names every control too" timed out finding the textbox at load ~6. The file alone passed 29/29 and a second full verify passed (1209 passed, 4 skipped; coverage 98.21 %). This is B-15; the test uses jsdom and loads neither `styles.css` nor `e2e/`. Probe after the fix: overflow 0 on five pages at 320 and 375 px in both themes; ratios light 4.96–17.28, dark 4.92–8.26.
-- Found: none new.
-- Not done / risks:
-  - The commits were split from one verified tree. The final tree was verified; the two intermediate commits were not run separately (the contrast CSS does not change widths).
-  - Live data was not re-probed, since the dev server serves whatever the auto-update wrote.
-  - Next: B-30 (atomic lock release); sweep at iteration 20.
-
-## Iteration 19 (2026-12-09): B-30
-- Baseline: verify **not clean**. It ran while I wrote the new test and picked up that test (failing, as intended), plus two B-15 UI timeouts (`a11y.test.jsx` assistant panel; `builder.test.jsx` picker) at load ~7.
-- Test first: `tests/scripts/store.test.mjs` (mock) and new `tests/scripts/store-redis.integration.test.mjs` (db 15; only `lock:refresh` is touched). After the release's first command, the lock is deleted and re-taken by `b`, then the test asserts `b` still holds it. My first version hooked only `GET` and was wrong: the fix sends no `GET`, so the race never ran. It now hooks whichever command comes first and asserts the hook fired. With the old code, both fail ("expected null to be 'b'": b's lock was deleted); with the fix, both pass.
-- Change: `scripts/lib/store.mjs`: `RELEASE_LOCK_LUA` (GET == owner → DEL), used by `releaseLock`. Commit `0088fed`.
-- Verify after:
-  - verify: 1 failure (B-15, assistant panel). The two UI files alone: 52/52. A second full verify passed (1210 passed, 7 skipped; coverage 98.21 %).
-  - Full run with `REDIS_TEST_URL=redis://127.0.0.1:6379/15`: every non-UI test passed; 2 failures, both B-15 UI timeouts.
-  - e2e: 17/17 (2.0 min).
-- Found: none new. B-15 is getting worse: the assistant-panel test failed in 3 of the last 4 full runs on this machine (dev servers and auto-update running).
-- Not done / risks:
-  - Next: B-15, since flaky gates now cost a re-run every iteration and erode trust in the suite.
-  - Iteration 20 is a sweep, so B-15 moves to 21 unless the sweep re-ranks it.
-
-## Iteration 20 (2026-12-09): sweep
-- Baseline: verify pass at `74573b4` (1210 passed, 7 skipped; coverage 98.21 %; load ~5). e2e not re-run (no code change since `0088fed`, 17/17). `npm audit`: 0 vulnerabilities.
-- Re-audited Performance and Accessibility, still the lowest scores:
-  - Latency script on a scratch API (:3095, live data, 300 requests per route at concurrency 10, load ~4.5): every route p95 ≤ 155 ms; `/api/slate` p50 89 ms; warm slate 3–6 ms in the access log; cold slate 365 ms; RSS 171 MB. Main chunk 316.82 kB (unchanged).
-  - Playwright audit (12 pages × 320/375/1280 × light/dark, live dev server): only B-35. A re-probe waiting for data (4 day chips, 4-button day switch) gave overflow 0 at 320 and 375 px in both themes.
-  - Read the server diff since sweep 15: every cache key is bounded by validation or is B-38; a refresh clears all keys.
-- Blocked items: no owner answers (B-10, B-11, B-12).
-- New: B-39 (P3, budgets not enforced). B-15 evidence updated (5 of 6 runs; the same two UI cases).
-- Re-scored: Performance 55 → 72, Accessibility 60 → 70, Data integrity 85 → 86, Testing 88 → 86 (evidence in `docs/ENTERPRISE_AUDIT.md`).
-- Compacted iterations 2–5. Refreshed REPORT, TECHNICAL_DEBT and ROADMAP.
-- §7 check:
-  - Not met. B-15, B-29 and B-31 are open P2 and actionable without the owner.
-  - This sweep found no new P0–P2, so condition 2 holds until iteration 23.
-- Next: B-15 (it costs a re-run every iteration), then B-29, then B-31.
+Iteration 18: B-33 done (`2633c66`), B-36 done (`8e7d8e2`), B-34 done (`dc841e9`).
+Iteration 19: B-30 done (`0088fed`).
+Iteration 20: sweep (`a47c057`): B-39 (P3) found; Performance 55 → 72, Accessibility 60 → 70.
 
 ## Iteration 21 (2026-12-09): B-15
 - Baseline: verify pass at `a47c057` (1210 passed, 7 skipped; load ~4.6).
@@ -182,4 +142,23 @@ Iteration 17: B-37 done (`f8a9dd9`).
 - Found: B-41 (P3), recovery codes cannot be renewed.
 - Re-scored: Authentication 75 → 80.
 - §7: no P0–P2 item open now. A sweep with no new P0–P2 is still needed (iteration 28 is not a 5th, but the last sweep, 25, found B-40), so the next iteration is a sweep.
+
+## Iteration 28 (2026-12-09): sweep
+- A sweep because no P0–P2 item was open (§4). Baseline: verify pass at `2be9d78` (1265 passed, 11 skipped; coverage 98.09 %). e2e not re-run (no code change since `a267129`, 18/18).
+- Re-audited Accessibility (70), the lowest score not audited since its code changed. Operations (68) was covered at sweep 25 with nothing changed since.
+- Method: scratch Playwright scripts (Chromium) against `node e2e/server.mjs` on port 4391, stopped afterwards; nothing added to the repo.
+  - The full two-step flow at 1280 and 320 px in both themes: contrast of every text node, overflow, targets, focus after each step, `aria-describedby`.
+  - Tab order at 375 px.
+  - The Sign in button's name at five widths.
+- Code read since sweep 25: B-40 and B-31-b-2 found no issue (no secret in logs; constant-time recovery compare).
+- New:
+  - B-42 (P2): Sign in is a bare `button` at ≤ 720 px, from the CSS rule added on 2026-12-05 (`02259a4`). Sweep 20 missed it, and its claim is corrected in the scorecard.
+  - B-43 (P2): focus drops to `<body>` after a mouse submit of the password step, after "Turn on" and after "I have saved these codes"; the code hint is not linked.
+  - B-35 (P3) gained two small targets.
+- False alarms checked: the missing outline (focus is drawn with a box shadow); "unnamed" drawer links (named when open, and skipped by Tab when closed).
+- Blocked: no owner answers (B-10, B-11, B-12).
+- Re-scored: Accessibility 70 → 66.
+- Compacted iterations 18–20. Refreshed REPORT, TECHNICAL_DEBT and ROADMAP.
+- §7: not met; B-42 and B-43 are open P2.
+- Next: B-42 (smallest), then B-43.
 

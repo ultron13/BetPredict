@@ -190,6 +190,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Evidence:** `/sources`: 7 `a.ext-link` 20 px high (88–105 × 20) at 320 and 1280 px, below 24 px (they may qualify for the spacing exception; not measured). Controls under 44 × 44: 658 on `/predictions` and 242 on `/tracker` at 320 px (mostly tip chips and table actions).
 - **Fix:** padding on `.ext-link`; a 44 px minimum for primary touch controls at ≤ 480 px, page by page.
 
+- **Sweep 28:** also the "Open in an authenticator app" link (165 × 16 px) and the delete-account checkbox (18 × 18 px) in Account settings.
 ### B-36 The 320 px e2e check misses real-data overflow · done (`8e7d8e2`): root cause was the measurement (innerWidth grows with isMobile), plus a fixture with a scrolling strip
 - **Priority:** P2   **Area:** testing
 - **Where:** `e2e/` 320 px every-page check and `e2e/server.mjs` fixtures.
@@ -218,6 +219,24 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   - An alert rule in OPERATIONS.md.
   - Document the address in the logs as personal data (retention follows the log store).
 - **Verify:** tests that each failure kind logs one line with its reason and address and no email or password, and that the counter increases; the alert expression names a real metric.
+
+### B-42 The Sign in button has no accessible name on phones · open
+- **Priority:** P2   **Area:** a11y (WCAG 4.1.2 Name, Role, Value), found in sweep 28
+- **Where:** `src/components/AccountMenu.jsx` (`.account-signin`: a `LogIn` icon and `<span className="account-label">Sign in</span>`); `src/styles.css:982` hides `.account-label` with `display: none` at ≤ 720 px.
+- **Evidence (Playwright, e2e server, sweep 28):** the button's aria snapshot is `button "Sign in"` at 1280 and 721 px, and a bare `button` at 720, 375 and 320 px. Keyboard focus lands on it at 375 px with no name. Every signed-out phone user's screen reader announces only "button". The phone e2e specs never sign in, so nothing caught it. Sweep 20's "no unnamed controls" claim was wrong for this control.
+- **Fix:** keep the name when the text is hidden (`aria-label="Sign in"` on the button, or hide the label visually with the `sr-only` pattern instead of `display: none`).
+- **Verify:** a UI test that the button is named "Sign in" whatever the CSS; a phone e2e check that `getByRole('button', { name: 'Sign in' })` resolves at 375 px. Both fail before the fix.
+
+### B-43 Focus is lost in the two-step sign-in flows · open
+- **Priority:** P2   **Area:** a11y (WCAG 2.4.3 Focus Order), found in sweep 28
+- **Where:** `src/components/AccountMenu.jsx`: `AuthDialog` (code step) and `TwoStepSection` (after "Turn on", after "I have saved these codes").
+- **Evidence (Playwright at 1280 and 320 px, light and dark, sweep 28):**
+  - After the password step is submitted with a mouse click, `document.activeElement` is `<body>`, not the "Authentication code" input. Submitting with Enter does focus the input.
+  - After "Turn on" and after "I have saved these codes", focus is on `<body>`.
+  - The focused control is disabled while busy, or removed, and nothing moves focus to the new content. Keyboard and screen-reader users lose their place inside a modal.
+  - The code-step hint (`…-code-hint`) is not referenced by `aria-describedby`.
+- **Fix:** move focus on each step explicitly, with a ref and an effect on the step change: to the code input; to the recovery-codes heading or list (with `tabIndex={-1}`); and back to the section heading or status. Link the hint with `aria-describedby`.
+- **Verify:** UI tests that focus is on the expected element after each transition, triggered by click; an e2e assertion in E2E-07. Both fail before the fix.
 
 ## P3
 
