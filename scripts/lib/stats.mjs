@@ -84,13 +84,17 @@ const gradable = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
  * Accumulator record per size, graded from each slate's ledger. An accumulator is
  * won only when every non-void leg won; legs are also counted individually.
  */
-export function accumulatorStats(slates, ids = fixtureIdentities(slates)) {
+// `tickets` picks which tickets of a slate to count: its daily ones by default; I-23 counts
+// mixed batches separately (`mixedTickets`), so neither record inflates the other.
+export const mixedTickets = (slate) => (slate.mixed?.batches || []).flatMap((b) => b.tickets || [])
+
+export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tickets = (s) => s.accumulators || [] } = {}) {
   const out = {}
   const seen = new Set()
   for (const slate of slates) {
     if (seen.has(slate.slateDate)) continue
     seen.add(slate.slateDate)
-    for (const a of slate.accumulators || []) {
+    for (const a of tickets(slate)) {
       if (a.status !== 'built') continue
       const row = (out[a.size] ??= { built: 0, tickets: 0, days: 0, ...blank(), pending: 0, legs: blank(), _dates: new Set(), _legs: new Set() })
       const g = gradeAccumulator(a, slate)
@@ -105,7 +109,9 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates)) {
       a.legs.forEach((l, i) => {
         const r = g.legResults[i]
         if (!GRADES.has(r)) return
-        const fixture = ids.idOf.get(occurrenceKey(slate.slateDate, l.sport, l.matchId)) ?? occurrenceKey(slate.slateDate, l.sport, l.matchId)
+        // A mixed leg's own day (I-23); a daily leg's is its slate's.
+        const occ = occurrenceKey(l.date ?? slate.slateDate, l.sport, l.matchId)
+        const fixture = ids.idOf.get(occ) ?? occ
         const lk = `${fixture}|${l.market}|${l.pick}`.toLowerCase()
         if (row._legs.has(lk)) return
         row._legs.add(lk)
@@ -359,6 +365,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     duplicates: ids.duplicates.size,
     // Tickets are graded on their own slate, so they use every slate; legs count once.
     accumulators: accumulatorStats(windowed, ids),
+    mixedAccumulators: accumulatorStats(windowed, ids, { tickets: mixedTickets }),
     scores: forecastScores(scored),
     // How alike the expert sources pick (A10): ρ for "≈ n independent", or null until measured.
     dependence: sourceDependence(expertPicks),

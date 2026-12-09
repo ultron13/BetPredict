@@ -71,3 +71,22 @@ describe('IMP-21 mixed accumulators over three days', () => {
     expect(stampMixedResults(today, new Map([['2026-12-09', tomorrow]]))).toBe(0) // already stamped
   })
 })
+
+describe('IMP-23 mixed tickets have their own track record', () => {
+  it('IMP-23-1 accumulatorStats counts mixed tickets separately, grading later days from leg.result', async () => {
+    const { accumulatorStats, mixedTickets } = await import('../../scripts/lib/stats.mjs')
+    const today = day('2026-12-08', ids('a', 6))
+    const tomorrow = day('2026-12-09', ids('b', 6))
+    const { added } = addMixedBatch([], [today, tomorrow])
+    today.mixed = { batches: [added] }
+    const two = added.tickets.find((t) => t.status === 'built' && t.size === 2)
+    // Settle every game of both days as won.
+    for (const s of [today, tomorrow]) for (const g of s.sports[0].matches) g.result = { home: 1, away: 0, tipResults: g.tips.map(() => 'won') }
+    stampMixedResults(today, new Map([['2026-12-09', tomorrow]]))
+    const mixed = accumulatorStats([today], undefined, { tickets: mixedTickets })
+    expect(mixed[2]).toMatchObject({ built: added.tickets.filter((t) => t.status === 'built' && t.size === 2).length, won: 3, lost: 0, pending: 0 })
+    expect(mixed[2].legs.won).toBeGreaterThanOrEqual(two.legs.length)
+    // The daily record is untouched by mixed tickets.
+    expect(accumulatorStats([today])).toEqual({})
+  })
+})

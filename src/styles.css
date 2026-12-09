@@ -815,6 +815,9 @@ kbd {
   .segmented.acca-sizes { display: grid; grid-template-columns: repeat(6, 1fr); overflow: visible; width: 100%; }
   .segmented.acca-tickets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; width: 100%; }
   .segmented.acca-sizes button, .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
+  /* The day switch (Today · Tomorrow · day after · Mixed, I-20/I-21): 2 × 2, every day visible. */
+  .segmented.day-switch { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; width: 100%; }
+  .segmented.day-switch button { justify-content: center; min-height: 44px; }
 }
 /* The palette's own frame shows focus; the input inside needs no second ring. */
 .palette-search input:focus-visible { box-shadow: none; }

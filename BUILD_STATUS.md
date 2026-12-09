@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (I-22: live data integrity) · commit see `git log -1` · tests 1123/1123 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (I-23: mixed track record, phone day switch) · commit see `git log -1` · tests 1124/1124 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -295,6 +295,15 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   SoccerVital).
 
 ### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
+- [x] **I-23 Mixed tickets get their own track record; the day switch fits a phone** (IMP-23-1 ✅).
+  - `accumulatorStats(…, { tickets })`; `/api/stats` and `stats.json` add `mixedAccumulators`
+    (mixed batches, legs identified by their own day). The daily record is unchanged; the
+    Mixed view shows "Mixed track record".
+  - Found at 375 px on the live app: the 4-button day switch was 515 px inside 326 px, so
+    the day after and **Mixed** were hidden behind a sideways scroll with no scrollbar. Now a
+    2 × 2 grid on phones (the size/ticket pickers' rule); measured: 4 buttons visible, 44 px
+    tall, page 360/360 px wide.
+  - `npm run e2e` 15/15 (its fixture has no upcoming days, so the switch was checked by hand).
 - [x] **I-22 Live data integrity after the first midnight build with I-20/I-21** (IMP-22-1..4 ✅).
   Found on the 9 Dec data (07:38 SAST), all fixed:
   - **8 Dec's mixed batch on 9 Dec's slate**: `nextDaySlate` copied today's `mixed` into
@@ -947,6 +956,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-09 loop 10 I-23: verify ✅ lint, 1124/1124, build ok; e2e 15/15; IDs ticked: IMP-23-1
 - 2026-12-09 loop 10 I-22: verify ✅ lint, 1123/1123; IDs ticked: IMP-22-1..4
 - 2026-12-08 I-21: verify ✅ lint, 1119/1119, build ok; IDs ticked: IMP-21-1..5
 - 2026-12-08 I-20: verify ✅ lint, 1114/1114, build ok; IDs ticked: IMP-20-1..6

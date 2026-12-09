@@ -351,8 +351,8 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
         </EmptyState>
       )}
 
-      <Panel title="Track record" meta="Accumulators graded from the settlement ledger over the last 31 days." id="acca-record">
-        <TrackRecord rows={stats?.accumulators} />
+      <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from the settlement ledger over the last 31 days.`} id="acca-record">
+        <TrackRecord rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />
       </Panel>
 
       <p className="acca-notice">
