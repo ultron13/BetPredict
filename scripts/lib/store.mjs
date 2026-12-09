@@ -90,11 +90,19 @@ export async function acquireLock(name, owner, ttlMs) {
   return (await c.set(`lock:${name}`, owner, { NX: true, PX: ttlMs })) === 'OK'
 }
 
-/** Releases the lock if `owner` still holds it (a lock that expired and was taken by another is left alone). */
+/** Deletes KEYS[1] only if it still holds ARGV[1]: one atomic step on the server (B-30). */
+export const RELEASE_LOCK_LUA = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+return 0`
+
+/**
+ * Releases the lock if `owner` still holds it. A lock that expired and was taken by another
+ * is left alone: the check and the delete run as one script, so nothing can take the lock
+ * between them (B-30).
+ */
 export async function releaseLock(name, owner) {
   const c = await getClient()
-  if ((await c.get(`lock:${name}`)) !== owner) return false
-  return (await c.del(`lock:${name}`)) === 1
+  return Number(await c.eval(RELEASE_LOCK_LUA, { keys: [`lock:${name}`], arguments: [owner] })) === 1
 }
 
 export async function ping() {
