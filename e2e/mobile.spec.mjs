@@ -31,6 +31,8 @@ test('E2E-07 at 375 px: the menu drawer, the assistant sheet and the builder wor
 })
 
 test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at least 44 px; the menu opens', async ({ page }) => {
+  // It loads every page: 22.8-28.7 s on a quiet machine, so the 30 s default failed under load (B-15).
+  test.setTimeout(90_000)
   await page.setViewportSize({ width: 320, height: 700 })
   await adult(page)
   for (const p of PAGES) {
