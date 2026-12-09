@@ -927,7 +927,7 @@ promoted from the console's **Users** panel.
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
-| `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
+| `CORS_ORIGIN` | `*` in development, none in production | Comma-separated origins (e.g. `https://partner.example`) allowed to read the API from other sites (GET only). The site itself is same-origin and needs none. An explicit `*` in production is logged as a warning |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |
 | `AUTO_UPDATE_MINUTES` | `60` | API's automatic fetch/settle interval; `0` = off |
@@ -937,6 +937,11 @@ promoted from the console's **Users** panel.
 | `SECURE_COOKIES` | off | `1` marks session cookies `Secure` without `NODE_ENV=production` |
 | `ADMIN_PASSWORD` | random, printed once | Password `npm run create-admin` gives a new administrator |
 | `HTTP_BACKOFF_MS` | 800 | Wait before the first retry of a failed provider request; doubles each retry |
+
+**Startup checks** (`server/config.mjs`). The API checks every setting above before it listens. A
+malformed value (`PORT=30O1`, `RATE_LIMIT_PER_MIN=0`, an unknown `SLATE_TZ`, a `CORS_ORIGIN` with a
+path) is logged as `config_invalid` naming the setting, and the process exits with code 1 rather
+than running on a default nobody chose. Risky but valid choices are logged as `config_warning`.
 
 Behind a reverse proxy (nginx, Caddy, a load balancer): terminate TLS there, set
 `TRUST_PROXY=1`, and make sure the proxy does not buffer `text/event-stream` responses (the

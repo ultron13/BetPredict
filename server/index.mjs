@@ -1,42 +1,52 @@
 #!/usr/bin/env node
 /**
  * Process entry for the BetPredict API (see server/app.mjs for the routes).
- * Env: PORT (3001), REDIS_URL, CORS_ORIGIN (comma-separated; default *),
+ * Env: PORT (3001), REDIS_URL, CORS_ORIGIN (comma-separated; default * in development, none in production),
  *      RATE_LIMIT_PER_MIN (120), TRUST_PROXY (off; 1 behind one reverse proxy),
  *      OPENROUTER_API_KEY, OPENROUTER_MODEL, APP_URL, ASSISTANT_RATE_PER_MIN (10),
  *      AUTO_UPDATE_MINUTES (60; 0 = off: fetch/settle on a schedule, see server/auto-update.mjs).
+ * Every value is checked first (server/config.mjs); a bad one stops startup with exit code 1.
  */
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { createApp, parseTrustProxy } from './app.mjs'
+import { createApp } from './app.mjs'
+import { loadServerConfig } from './config.mjs'
 import { assistantFromEnv } from './assistant.mjs'
 import { createRefresher } from './refresh.mjs'
-import { createAutoUpdater, autoUpdateMinutes } from './auto-update.mjs'
+import { createAutoUpdater } from './auto-update.mjs'
 import * as store from '../scripts/lib/store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ENV_FILE = join(ROOT, '.env')
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 
-const PORT = Number(process.env.PORT) || 3001
 const log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }))
+
+const { config, errors, warnings } = loadServerConfig(process.env)
+for (const w of warnings) log('warn', 'config_warning', { detail: w })
+if (errors.length) {
+  for (const e of errors) log('error', 'config_invalid', { detail: e })
+  process.exit(1)
+}
+const PORT = config.port
 // A finished refresh clears the API's slate cache, so new data shows at once.
 let clearCache = () => {}
 const refresher = createRefresher({ log, onDone: () => clearCache() })
-const autoUpdater = createAutoUpdater({ refresher, store, minutes: autoUpdateMinutes(process.env), log })
+const autoUpdater = createAutoUpdater({ refresher, store, minutes: config.autoUpdateMinutes, log })
 const app = createApp({
   log,
   assistant: assistantFromEnv(process.env, { log }),
   refresher,
   autoUpdater,
-  assistantRatePerMin: Number(process.env.ASSISTANT_RATE_PER_MIN) || 10,
+  assistantRatePerMin: config.assistantRatePerMin,
   distDir: join(ROOT, 'dist'),
-  corsOrigin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim()) : '*',
-  rateLimitPerMin: Number(process.env.RATE_LIMIT_PER_MIN) || 120,
-  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+  // Production: no cross-origin readers unless CORS_ORIGIN names them (B-17).
+  corsOrigin: config.corsOrigin,
+  rateLimitPerMin: config.rateLimitPerMin,
+  trustProxy: config.trustProxy,
   // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
-  secureCookie: process.env.NODE_ENV === 'production' || process.env.SECURE_COOKIES === '1',
+  secureCookie: config.secureCookie,
 })
 
 clearCache = () => app.locals.clearCache()

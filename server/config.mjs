@@ -1,0 +1,114 @@
+/**
+ * API server configuration from the environment, checked once at startup.
+ *
+ * Before this, a typo such as PORT=30O1 or RATE_LIMIT_PER_MIN=abc was silently replaced by
+ * the default (`Number(x) || default`), so the server ran with settings nobody chose. Now
+ * every bad value is reported together and the process refuses to start (server/index.mjs).
+ * Unset values still take the documented defaults (README, "Deploying to production").
+ *
+ * Returns { config, errors, warnings }: `errors` stop startup, `warnings` are logged.
+ */
+import { isIP } from 'node:net'
+import { parseTrustProxy } from './app.mjs'
+import { DEFAULT_MINUTES } from './auto-update.mjs'
+
+const set = (v) => v != null && String(v).trim() !== ''
+const PROXY_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal'])
+
+/** A trust-proxy entry Express (proxy-addr) accepts: a name, an IP, or an IP/prefix. */
+function validProxyEntry(s) {
+  if (PROXY_NAMES.has(s)) return true
+  const [ip, bits, extra] = s.split('/')
+  const kind = isIP(ip)
+  if (!kind || extra !== undefined) return false
+  if (bits === undefined) return true
+  const n = Number(bits)
+  return /^\d+$/.test(bits) && n <= (kind === 4 ? 32 : 128)
+}
+
+/** An origin as browsers send it: scheme, host and optional port, nothing else. */
+function validOrigin(s) {
+  try {
+    const u = new URL(s)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.origin === s
+  } catch { return false }
+}
+
+function validZone(tz) {
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true } catch { return false }
+}
+
+export function loadServerConfig(env = process.env) {
+  const errors = []
+  const warnings = []
+  const production = env.NODE_ENV === 'production'
+
+  /** A whole number in [min, max], or the default when unset. */
+  // Each value is passed in as a property read (not looked up by name) so tests/scripts/docs.test.mjs
+  // sees every setting read here and checks it is documented.
+  const int = (name, value, def, min, max = Number.MAX_SAFE_INTEGER) => {
+    if (!set(value)) return def
+    const raw = String(value).trim()
+    const n = Number(raw)
+    if (!/^\d+$/.test(raw) || n < min || n > max) {
+      errors.push(`${name} must be a whole number from ${min} to ${max} (got "${value}")`)
+      return def
+    }
+    return n
+  }
+
+  const port = int('PORT', env.PORT, 3001, 1, 65535)
+  const rateLimitPerMin = int('RATE_LIMIT_PER_MIN', env.RATE_LIMIT_PER_MIN, 120, 1)
+  const assistantRatePerMin = int('ASSISTANT_RATE_PER_MIN', env.ASSISTANT_RATE_PER_MIN, 10, 1)
+  const autoUpdateMinutes = int('AUTO_UPDATE_MINUTES', env.AUTO_UPDATE_MINUTES, DEFAULT_MINUTES, 0)
+
+  const redisUrl = set(env.REDIS_URL) ? String(env.REDIS_URL).trim() : 'redis://127.0.0.1:6379'
+  try {
+    const u = new URL(redisUrl)
+    if (u.protocol !== 'redis:' && u.protocol !== 'rediss:') throw new Error('scheme')
+    if (production && u.protocol === 'redis:' && !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) {
+      warnings.push('REDIS_URL uses plain redis:// to a remote host; use rediss:// (TLS) unless the network is private')
+    }
+  } catch {
+    errors.push('REDIS_URL must be a redis:// or rediss:// URL')
+  }
+
+  const trustProxy = parseTrustProxy(env.TRUST_PROXY)
+  if (Array.isArray(trustProxy)) {
+    const bad = trustProxy.filter((s) => !validProxyEntry(s))
+    if (bad.length) errors.push(`TRUST_PROXY: not a hop count, address, CIDR or loopback/linklocal/uniquelocal: ${bad.join(', ')}`)
+  }
+
+  // CORS (B-17). The site and the API share one origin, so no cross-origin reader is needed
+  // unless one is named. Development keeps "*" for tools; production defaults to none.
+  let corsOrigin
+  if (!set(env.CORS_ORIGIN)) {
+    corsOrigin = production ? false : '*'
+  } else if (String(env.CORS_ORIGIN).trim() === '*') {
+    corsOrigin = '*'
+    if (production) warnings.push('CORS_ORIGIN=* lets any site read the public API (GET only, no cookies); name the origins instead')
+  } else {
+    corsOrigin = String(env.CORS_ORIGIN).split(',').map((s) => s.trim()).filter(Boolean)
+    const bad = corsOrigin.filter((s) => !validOrigin(s))
+    if (bad.length) errors.push(`CORS_ORIGIN entries must be origins like https://example.com (no path or trailing slash): ${bad.join(', ')}`)
+  }
+
+  if (set(env.APP_URL)) {
+    try { new URL(env.APP_URL) } catch { errors.push('APP_URL must be an absolute URL') }
+  }
+  if (set(env.SLATE_TZ) && !validZone(env.SLATE_TZ)) {
+    errors.push(`SLATE_TZ must be an IANA time zone such as Africa/Johannesburg (got "${env.SLATE_TZ}")`)
+  }
+
+  const secureCookie = production || env.SECURE_COOKIES === '1'
+  if (!production && env.SECURE_COOKIES !== '1') {
+    warnings.push('NODE_ENV is not production: session cookies are sent over plain HTTP (development only)')
+  }
+  if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
+
+  return {
+    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production },
+    errors,
+    warnings,
+  }
+}
