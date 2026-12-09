@@ -69,5 +69,19 @@ jobs:
           test "$(docker exec api id -u)" != 0
           docker stop api
           test "$(docker inspect --format '{{.State.ExitCode}}' api)" = 0
+      - name: Image scan (HIGH and CRITICAL with a published fix fail the build)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1
+          image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 betpredict:ci
       - if: failure()
         run: docker logs api || true
+
+  secrets:
+    # Secret scan of the whole history (gitleaks default rules, .gitleaks.toml for the two
+    # reviewed false positives). Any new finding fails the build (B-26).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.2 git /repo --no-banner --redact --config /repo/.gitleaks.toml

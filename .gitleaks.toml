@@ -1,0 +1,15 @@
+# Secret scanning (gitleaks; CI job "secrets"). The default rules, minus two known false
+# positives found when the full history was first scanned on 2026-12-09 (146 hits, none real):
+#   - GitLab's incoming-mail token rule (glimt-<25 chars>) matches the football club
+#     Bodø/Glimt in scraped preview URLs ("...bodoglimt-prediction-...").
+#   - tests/server/secrets.test.mjs uses a fake sentinel key to prove keys never reach the browser.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives"
+regexTarget = "match"
+regexes = [
+  '''glimt-(prediction|soccer-prediction|vs)-''',
+  '''sk-or-v1-SENTINELSECRET''',
+]

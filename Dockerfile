@@ -18,7 +18,14 @@ FROM node:22-alpine
 ENV NODE_ENV=production PORT=3001
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# Then drop the package managers: the app only needs node, and the npm bundled with the base
+# image carried most of the image scan's HIGH/CRITICAL findings (B-26). apk upgrade takes the
+# base image's OS fixes that have been published since it was built.
+RUN npm ci --omit=dev --no-audit --no-fund \
+  && npm cache clean --force \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm \
+  && apk upgrade --no-cache
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY scripts ./scripts
