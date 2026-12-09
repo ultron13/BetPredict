@@ -8,7 +8,10 @@ const settled = async (page) => {
   await expect(page.locator('[aria-busy="true"], .skeleton')).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
 }
-const noSideways = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+// B-36: measured against the layout viewport (clientWidth). With isMobile, Chrome widens
+// window.innerWidth to fit content that overflows, so scrollWidth - innerWidth stayed 0.
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+const noSideways = async (page) => expect(await overflow(page)).toBeLessThanOrEqual(0)
 
 test('E2E-07 at 375 px: the menu drawer, the assistant sheet and the builder work without sideways scrolling', async ({ page }) => {
   await adult(page)
@@ -39,7 +42,7 @@ test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at lea
     await page.goto(p)
     await expect(page.locator('h1')).toBeVisible()
     await settled(page)
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    const over = await overflow(page)
     expect(over, `${p} scrolls sideways by ${over}px`).toBeLessThanOrEqual(0)
   }
   await page.goto('/')
@@ -83,3 +86,4 @@ test('E2E-14 at 375 px: Performance keeps its rates and intervals inside the pan
   expect(over).toEqual([])
   await noSideways(page)
 })
+

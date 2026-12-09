@@ -1,8 +1,11 @@
 // End-to-end test server (backlog B17). The real Express app and the production build,
 // with every outside dependency replaced, so a run never touches Redis, the network or
 // OpenRouter:
-//   store      a slate dated today (UTC) with its accumulator tickets, and yesterday's slate
-//              with settled matches, built from the unit-test fixtures
+//   store      a slate dated today (UTC) with its accumulator tickets, yesterday's slate
+//              with settled matches, four older days (one settled match each) so the day
+//              strip scrolls on a phone as it does with live data, and tomorrow's and the day
+//              after's slates (local dates, not in the index), so the day switch shows all
+//              four buttons with counts (B-36); built from the unit-test fixtures
 //   db         the in-memory database, with one administrator and one finished fetch run
 //   refresher  a stand-in for the fetch + settle child processes: a run takes about a second
 //   assistant  a scripted model that answers in OpenRouter's streamed (SSE) format
@@ -74,6 +77,33 @@ function yesterdaySlate() {
   return s
 }
 
+// B-36: with only two retained days and no next-day slates, the 320 px check (UI-RESP-01) could
+// not see the overflow live data caused (B-33). Distinct teams per day: the same teams on
+// adjacent slates would be one fixture (I-01).
+const OLDER = [['Barnsley', 'Wrexham'], ['Ipswich', 'Norwich'], ['Wigan', 'Bolton'], ['Exeter', 'Plymouth']]
+export const OLDER_DAYS = OLDER.map((_, i) => new Date(Date.now() - (i + 2) * 86_400_000).toISOString().slice(0, 10))
+function olderSlate([home, away], i) {
+  const date = OLDER_DAYS[i]
+  const t = tip('sm', 'Match Result', `${home} to win`)
+  const s = slate(date, [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({
+    id: `${home.toLowerCase()}-vs-${away.toLowerCase()}`, home, away, kickoff: '15:00', link: null, hasExpert: true, tips: [t],
+    result: { status: 'won', score: '2-0', tip: { source: 'sm', market: t.market, pick: t.pick }, tipResults: ['won'], settledAt: `${date}T22:00:00.000Z` },
+  })] }])
+  s.generatedAt = `${date}T08:00:00.000Z`
+  return s
+}
+/** The browser's next local dates, as the app's daysAhead() computes them. */
+const localDay = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const AHEAD_DAYS = [localDay(1), localDay(2)]
+const AHEAD = [[['Celtic', 'Rangers'], ['Hearts', 'Hibs']], [['Ajax', 'PSV'], ['Porto', 'Benfica']]]
+function aheadSlate(date, pairs) {
+  const s = slate(date, [{ key: 'football', name: 'Football', icon: '⚽', count: pairs.length, matches: pairs.map(([home, away]) => match({
+    id: `${home.toLowerCase()}-vs-${away.toLowerCase()}`, home, away, kickoff: '15:00', link: null, hasExpert: true, tips: [tip('sm', 'Match Result', `${home} to win`)],
+  })) }])
+  s.generatedAt = `${TODAY}T08:00:00.000Z`
+  return s
+}
+
 /** The admin Refresh panel's runner without child processes: one run at a time, ~1 s long. */
 export function fakeRefresher({ ms = 1000 } = {}) {
   let current = null
@@ -129,12 +159,14 @@ export async function scriptedModel(_url, opts) {
 export async function startE2eServer({ port = PORT } = {}) {
   const s = e2eSlate()
   const y = yesterdaySlate()
-  const byDate = new Map([[TODAY, s], [YESTERDAY, y]])
+  const byDate = new Map([[TODAY, s], [YESTERDAY, y], ...OLDER.map((pair, i) => [OLDER_DAYS[i], olderSlate(pair, i)])])
+  const retained = [...byDate.keys()]
+  AHEAD_DAYS.forEach((d, i) => { if (!byDate.has(d)) byDate.set(d, aheadSlate(d, AHEAD[i])) })
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   await db.createUser({ email: ADMIN.email, passwordHash: await hashPassword(ADMIN.password), role: 'admin' })
   const job = await db.createJob('fetch', {})
   await db.finishJob(job.id, { status: 'ok', meta: { sources: { model: { status: 'ok', count: 12 }, sm: { status: 'ok', count: 2 } } } })
-  const store = { listDates: async () => [TODAY, YESTERDAY], getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true }
+  const store = { listDates: async () => retained, getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true }
   const app = createApp({
     store, db, distDir: resolve(import.meta.dirname, '../dist'), log: () => {},
     // Page loads make several API calls each; the per-minute limits are for the public internet.
