@@ -26,7 +26,6 @@ starting point is in ENTERPRISE_AUDIT.md.
 | Off-host, encrypted backups on a schedule, plus one restore drill on staging | RPO and RTO are only as good as the last drill | 1 day |
 | Log shipping and the alerts in OPERATIONS.md | failures are only visible if someone reads stdout | 1–2 days |
 | Password reset and email verification (after decision 2) | users locked out today have no way back | 2–3 days |
-| Log and alert on failed sign-ins (B-40) | password guessing is invisible today (OWASP A09) | half a day |
 | Two-step sign-in screens (B-31-b-2) | the server side is done (B-31-b-1); admins need it in the UI to use it | 1 day |
 | Privacy notice and data-retention statement (POPIA in South Africa) | accounts store email addresses and betting history | with legal review |
 

@@ -147,3 +147,20 @@ Iteration 17: B-37 done (`f8a9dd9`).
 - §7 check: not met. B-40 and B-31-b-2 are open P2, and this sweep found a new P2, so another sweep with no new P0–P2 is needed.
 - Next: B-40 (small, security), then B-31-b-2.
 
+## Iteration 26 (2026-12-09): B-40
+- Baseline: verify pass at `4449919` (1255 passed, 11 skipped).
+- Test first: `tests/server/auth-failures.test.mjs`. All 5 cases failed for the right reason: no `bp_auth_failures_total` line ("expected null to be +0") and no `auth_failed` lines ("expected [] …").
+- Change (commit `5ca5bdb`):
+  - `server/auth.mjs` `authFailed(req, reason, userId)`, called for a wrong password or unknown email (same reason, no user id), a disabled account, a wrong code (sign-in, enable, disable), a wrong password on account routes, and both limiters' 429.
+  - `server/metrics.mjs`: `bp_auth_failures_total{reason}`, with every reason starting at 0.
+  - `createApp` passes the counter in.
+  - Docs: two alert rules and the event in OPERATIONS.md; a security-events row in SECURITY.md with log retention, since client addresses are personal data; the README metric list.
+- Verify after: verify pass (1260 passed, 11 skipped; coverage 98.12 %); e2e 17/17 (2.4 min, load ~6). Real Redis not re-run: no storage change.
+- Self-review: I first wrote the second-factor branch with a stray `finishLogin()` call, which would have broken successful sign-ins with a code. I rewrote it before any test ran, and the MFA sign-in tests pass.
+- Re-scored: Observability 70 → 72.
+- Found: none new.
+- Not done / risks:
+  - Thresholds in the alert rules are starting points; there is no production traffic to tune them.
+  - Failed sign-ups (`409 email_taken`) are not counted.
+  - Next: B-31-b-2 (two-step sign-in screens), the last open P2.
+

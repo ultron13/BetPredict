@@ -25,6 +25,9 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - Optional two-step sign-in (TOTP, RFC 6238) with 8 single-use recovery codes, server side:
   `POST /api/auth/mfa/setup`, `/enable` and `/disable`, a `code` field on sign-in, and the `MFA_KEY`
   setting that encrypts the secrets. New dependency `otpauth` (MIT). Screens follow (B-31-b-1).
+- Failed sign-ins and password checks are logged as `auth_failed` security events (reason, action,
+  client address, request id; never the email, password or code) and counted in
+  `bp_auth_failures_total{reason}`, with two alert rules in OPERATIONS.md (B-40).
 
 **Changed**
 - `CORS_ORIGIN` unset in production now means no cross-origin readers (was `*`) (B-17).

@@ -205,7 +205,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** cache the serialised body (and an ETag) with the cached object; answer `If-None-Match` with 304; optionally pre-compress.
 - **Verify:** a test that a second request does not stringify again and that `If-None-Match` gets 304; latency script before and after.
 
-### B-40 Failed sign-ins are not logged as security events · open
+### B-40 Failed sign-ins are not logged as security events · done (`5ca5bdb`)
 - **Priority:** P2   **Area:** observability / security (OWASP A09)
 - **Where:** `server/auth.mjs` sign-in (`invalid_credentials`, `invalid_code`, `mfa_required`), the account routes' password checks, and every 429 from the credential limiters; `docs/OPERATIONS.md` alerts.
 - **Evidence (sweep 25, code reading):**
