@@ -84,7 +84,7 @@ export function csrfGuard(req, res, next) {
  * Auth wiring for an app. `getDb` resolves the database lazily (so routes that never
  * touch accounts never connect). Returns { attachUser, requireUser, requireAdmin, router }.
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, log = () => {} }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {} }) {
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   const setSession = (res, s) => res.cookie(SESSION_COOKIE, s.token, cookieOpts(Date.parse(s.expiresAt) - Date.now()))
 
@@ -129,7 +129,18 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many sign-in attempts. Wait a few minutes and try again.' }),
   })
 
-  router.post('/register', route(async (req, res) => {
+  // Per IP (B-03): each sign-up costs a scrypt hash and Redis keys; the general API limit
+  // (120/min) let one address create thousands of accounts an hour.
+  const registerLimit = rateLimit({
+    windowMs: registerWindowMs,
+    limit: registerLimitPerWindow,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' }),
+  })
+
+  router.post('/register', registerLimit, route(async (req, res) => {
     const v = validateCredentials(req.body)
     if (!v.email) return res.status(400).json({ error: 'invalid_request', field: v.field, message: v.message })
     const db = await getDb()

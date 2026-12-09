@@ -80,6 +80,7 @@ export function createApp({
   db,
   secureCookie = false,
   loginLimitPerWindow = 10,
+  registerLimitPerWindow = 5,
   refresher = null,
   autoUpdater = null,
   refreshLimitPerWindow = 3,
@@ -124,7 +125,7 @@ export function createApp({
 
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
-  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, log })
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
 

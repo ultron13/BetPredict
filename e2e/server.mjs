@@ -138,7 +138,7 @@ export async function startE2eServer({ port = PORT } = {}) {
   const app = createApp({
     store, db, distDir: resolve(import.meta.dirname, '../dist'), log: () => {},
     // Page loads make several API calls each; the per-minute limits are for the public internet.
-    rateLimitPerMin: 100_000, assistantRatePerMin: 1000, loginLimitPerWindow: 1000,
+    rateLimitPerMin: 100_000, assistantRatePerMin: 1000, loginLimitPerWindow: 1000, registerLimitPerWindow: 1000,
     assistant: createAssistant({ apiKey: 'e2e', fetchImpl: scriptedModel }),
     refresher: fakeRefresher(), refreshLimitPerWindow: 1000,
   })

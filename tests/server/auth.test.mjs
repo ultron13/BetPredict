@@ -148,6 +148,20 @@ describe('auth API', () => {
   })
 })
 
+describe('B-03 registration throttle', () => {
+  it('B-03-1 429 after N sign-ups from one address per window; no account is created; another address is unaffected', async () => {
+    const { app, db } = setup({ registerLimitPerWindow: 2, trustProxy: 1 })
+    const from = (ip, n) => request(app).post('/api/auth/register').set(H).set('X-Forwarded-For', ip).send({ email: `u${n}@example.com`, password: PW })
+    expect((await from('203.0.113.7', 1)).status).toBe(201)
+    expect((await from('203.0.113.7', 2)).status).toBe(201)
+    const blocked = await from('203.0.113.7', 3)
+    expect(blocked.status).toBe(429)
+    expect(blocked.body).toMatchObject({ error: 'rate_limited' })
+    expect(await db.getUserByEmail('u3@example.com')).toBeNull()
+    expect((await from('198.51.100.9', 4)).status).toBe(201)
+  })
+})
+
 describe('security', () => {
   it('SEC-01 authorisation matrix: anonymous, user and admin × protected routes', async () => {
     const { app, db } = setup()
