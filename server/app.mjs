@@ -102,6 +102,8 @@ export function createApp({
   // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
   // limiter counts in this process's memory.
   rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
+  // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
+  mfaKey = /** @type {Buffer | null} */ (null),
   healthTimeoutMs = 2000,
   assistant = createAssistant(),
   assistantRatePerMin = 10,
@@ -193,7 +195,7 @@ export function createApp({
 
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
-  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore })
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
 

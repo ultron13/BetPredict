@@ -6,6 +6,18 @@ import { loadServerConfig } from '../../server/config.mjs'
 const ENTRY = fileURLToPath(new URL('../../server/index.mjs', import.meta.url))
 
 describe('loadServerConfig', () => {
+  it('B-31-b-1: MFA_KEY is optional and must be 32 bytes in base64 or hex', () => {
+    expect(loadServerConfig({}).config.mfaKey).toBeNull()
+    expect(loadServerConfig({}).warnings.join(' ')).toMatch(/MFA_KEY is not set/)
+    const b64 = Buffer.alloc(32, 7).toString('base64')
+    expect(loadServerConfig({ MFA_KEY: b64 }).config.mfaKey).toEqual(Buffer.alloc(32, 7))
+    expect(loadServerConfig({ MFA_KEY: 'ab'.repeat(32) }).config.mfaKey).toEqual(Buffer.alloc(32, 0xab))
+    for (const bad of ['short', Buffer.alloc(16).toString('base64'), 'zz'.repeat(32)]) {
+      const r = loadServerConfig({ MFA_KEY: bad })
+      expect(r.errors.join(' ')).toMatch(/MFA_KEY must be 32 bytes/)
+      expect(r.errors.join(' ')).not.toContain(bad) // never echo a secret
+    }
+  })
   it('takes the documented defaults when nothing is set', () => {
     const { config, errors } = loadServerConfig({})
     expect(errors).toEqual([])

@@ -5,7 +5,7 @@
 // (`memoryKv`) that tests use.
 //
 // Key schema (version in `schema:version`, raised by scripts/migrate.mjs):
-//   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, createdAt, updatedAt }
+//   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, mfa?, mfaPending?, createdAt, updatedAt }
 //   user:email:{email}        user id (unique index, claimed with SET NX)
 //   users:index               zset createdAt → user id
 //   session:{sha256(token)}   JSON { userId, createdAt, expiresAt }, Redis TTL = session life
@@ -261,6 +261,20 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (patch.disabled !== undefined) {
       if (typeof patch.disabled !== 'boolean') throw invalid('disabled must be true or false')
       next.disabled = patch.disabled
+    }
+    // Second factor (B-31-b-1): the encrypted secret, last used time step and hashed recovery
+    // codes; `mfaPending` holds a secret between setup and the first valid code. null clears.
+    if (patch.mfa !== undefined) {
+      const m = patch.mfa
+      if (m !== null && !(typeof m === 'object' && typeof m.secret === 'string' && typeof m.enabledAt === 'string' && Number.isInteger(m.lastStep) && Array.isArray(m.recovery) && m.recovery.every((h) => typeof h === 'string'))) throw invalid('mfa must be null or { secret, enabledAt, lastStep, recovery[] }')
+      if (m === null) delete next.mfa
+      else next.mfa = { secret: m.secret, enabledAt: m.enabledAt, lastStep: m.lastStep, recovery: [...m.recovery] }
+    }
+    if (patch.mfaPending !== undefined) {
+      const m = patch.mfaPending
+      if (m !== null && !(typeof m === 'object' && typeof m.secret === 'string' && typeof m.createdAt === 'string')) throw invalid('mfaPending must be null or { secret, createdAt }')
+      if (m === null) delete next.mfaPending
+      else next.mfaPending = { secret: m.secret, createdAt: m.createdAt }
     }
     if (patch.passwordHash !== undefined) {
       if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')

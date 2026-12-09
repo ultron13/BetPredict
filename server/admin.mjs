@@ -21,7 +21,7 @@ import { DbError, SETTINGS } from '../scripts/lib/db.mjs'
 
 export const ADMIN_SETTINGS = ['assistant.enabled', 'assistant.model', 'assistant.ratePerMin', 'assistant.maxToolRounds']
 
-const adminUser = (u) => ({ id: u.id, email: u.email, role: u.role, disabled: Boolean(u.disabled), createdAt: u.createdAt, updatedAt: u.updatedAt })
+const adminUser = (u) => ({ id: u.id, email: u.email, role: u.role, disabled: Boolean(u.disabled), mfaEnabled: Boolean(u.mfa?.enabledAt), createdAt: u.createdAt, updatedAt: u.updatedAt })
 
 /** Data quality of the retained slates (ADM-05). Counts only; nothing is estimated. */
 export function dataQuality({ dates = [], slates = [] }, now = new Date()) {

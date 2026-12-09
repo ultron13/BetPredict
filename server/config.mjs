@@ -117,6 +117,16 @@ export function loadServerConfig(env = process.env) {
   // GET /api/metrics exists only with a token; a short one is guessable.
   const metricsToken = set(env.METRICS_TOKEN) ? String(env.METRICS_TOKEN) : null
   if (metricsToken && metricsToken.length < 24) errors.push('METRICS_TOKEN must be at least 24 characters (e.g. openssl rand -hex 24)')
+  // Encrypts second-factor secrets (B-31-b-1): 32 bytes, as 64 hex digits or base64.
+  let mfaKey = null
+  if (set(env.MFA_KEY)) {
+    const raw = String(env.MFA_KEY).trim()
+    const key = /^[0-9a-f]{64}$/i.test(raw) ? Buffer.from(raw, 'hex') : /^[A-Za-z0-9+/_-]+={0,2}$/.test(raw) ? Buffer.from(raw, 'base64') : null
+    if (key?.length === 32) mfaKey = key
+    else errors.push('MFA_KEY must be 32 bytes as 64 hex digits or base64 (e.g. openssl rand -base64 32)')
+  } else {
+    warnings.push('MFA_KEY is not set: two-step sign-in cannot be turned on')
+  }
 
   const secureCookie = production || env.SECURE_COOKIES === '1'
   if (!production && env.SECURE_COOKIES !== '1') {
@@ -125,7 +135,7 @@ export function loadServerConfig(env = process.env) {
   if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
 
   return {
-    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken },
+    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey },
     errors,
     warnings,
   }

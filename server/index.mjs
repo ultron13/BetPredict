@@ -54,6 +54,8 @@ const app = createApp({
   // One JSON line per API request; GET /api/metrics when METRICS_TOKEN is set.
   accessLog: true,
   metricsToken: config.metricsToken,
+  // Two-step sign-in for any account, admins first (B-31-b-1); off without MFA_KEY.
+  mfaKey: config.mfaKey,
 })
 
 clearCache = () => app.locals.clearCache()
