@@ -406,7 +406,9 @@ export function carryForward(prev, next) {
     tips: next.sports.reduce((s, x) => s + x.matches.reduce((a, m) => a + (m.tips?.length || 0), 0), 0),
   }
   // Mixed batches (I-21) are posted for good, like the day's tickets.
-  if (prev.mixed?.batches?.length) next.mixed = prev.mixed
+  // Only the slate's own batches (ids start with its date): never another day's (I-22).
+  const own = (prev.mixed?.batches || []).filter((b) => String(b.id).startsWith(`${next.slateDate}-`))
+  if (own.length) next.mixed = { ...prev.mixed, batches: own }
   // Provisional tickets (tomorrow's, built a day ahead: I-20) are rebuilt on every run.
   if (prev.accumulators?.some((a) => a.status === 'built') && !prev.accumulatorsMeta?.provisional) {
     next.accumulators = prev.accumulators

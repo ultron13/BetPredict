@@ -66,6 +66,17 @@ export function parseEventSchemas(html) {
   return out
 }
 
+/** Date headings of a bettingexpert fixture list: [{ at, date: 'YYYY-MM-DD' }] in page order. */
+export function dateHeadings(html) {
+  const out = []
+  for (const h of html.matchAll(/<h4[^>]*>\s*(?:[A-Za-z]+,\s*)?(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*<\/h4>/g)) {
+    const month = (MONTHS[h[2].slice(0, 3).toLowerCase()] ?? 0) - 1
+    if (month < 0) continue
+    out.push({ at: h.index, date: `${h[3]}-${String(month + 1).padStart(2, '0')}-${h[1].padStart(2, '0')}` })
+  }
+  return out
+}
+
 /** Parse a bettingexpert sport landing page into a list of fixtures. */
 export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   const out = []
@@ -74,6 +85,10 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   // Each match is an <a href="/<sport>/<slug>"> … </a> block containing a kickoff
   // div (font-os …) and two team name divs (font-ms truncate …).
   const anchorRe = new RegExp(`href="/${sport}/([a-z0-9-]+)"([\\s\\S]{0,500}?)</a>`, 'g')
+  // The list groups games under date headings ("Wednesday, 9 December 2026"); its clock
+  // times are UTC (they equal the schema.org startDate of the same games). I-22.
+  const headings = dateHeadings(html)
+  const dayAt = (i) => { let d = null; for (const h of headings) { if (h.at > i) break; d = h.date } return d }
   let m
   while ((m = anchorRe.exec(html)) !== null) {
     const slug = m[1]
@@ -85,12 +100,16 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
     const rawTime = timeMatch ? decode(timeMatch[1]) : ''
     seen.add(slug)
     const ev = events.get(`/${sport}/${slug}`)
+    const clock = /^\d{1,2}:\d{2}$/.test(rawTime) ? rawTime : null
+    const listed = clock && dayAt(m.index) ? `${dayAt(m.index)}T${clock.padStart(5, '0')}:00.000Z` : null
     out.push({
       slug,
       home: teams[0],
       away: teams[1],
-      kickoff: /^\d{1,2}:\d{2}$/.test(rawTime) ? rawTime : 'TBD',
-      ...(ev?.kickoffUtc ? { kickoffUtc: ev.kickoffUtc } : {}),
+      kickoff: clock ?? 'TBD',
+      // The heading the page shows the game under wins over its schema block (seen 2026-12-09:
+      // a game listed under 9 Dec whose schema said 3 Mar 2027).
+      ...(listed ?? ev?.kickoffUtc ? { kickoffUtc: listed ?? ev.kickoffUtc } : {}),
       ...(ev?.league ? { league: ev.league } : {}),
       link: `${BASE}/${sport}/${slug}`,
     })

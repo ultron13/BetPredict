@@ -13,6 +13,9 @@ import { buildAccumulators, legCandidates, gradeLeg, ACCA_SIZES } from './accumu
 export const MIXED_DAYS = 3
 export const MIXED_TICKETS_PER_SIZE = 3
 export const MIN_NEW_MATCHES = 3
+// I-22: a later batch needs this share of the last batch's pool to be new (or a day that
+// was not in it); 6-11 games came and went every hour, and a fixed 3 posted a batch an hour.
+export const NEW_SHARE = 0.15
 export const MAX_BATCHES = 6
 
 const SETTLED = new Set(['won', 'lost', 'void'])
@@ -49,7 +52,9 @@ export function addMixedBatch(batches = [], slates, { now = null, sizes = ACCA_S
   if (daysWithGames.size < 2 || batches.length >= MAX_BATCHES) return { batches, added: null }
   const seen = new Set(batches.flatMap((b) => b.matchKeys || []))
   const fresh = pool.keys.filter((k) => !seen.has(k))
-  if (batches.length && fresh.length < MIN_NEW_MATCHES) return { batches, added: null }
+  const last = batches.at(-1)
+  const newDay = last && [...daysWithGames].some((d) => !last.days?.includes(d))
+  if (last && !newDay && fresh.length < Math.max(MIN_NEW_MATCHES, Math.ceil(NEW_SHARE * (last.matches || 0)))) return { batches, added: null }
   const today = slates[0]?.slateDate ?? pool.days[0]
   const n = batches.length + 1
   const id = `${today}-mix${n}`
@@ -75,6 +80,13 @@ export function addMixedBatch(batches = [], slates, { now = null, sizes = ACCA_S
 export function stampMixedResults(slate, slatesByDate) {
   let changed = 0
   const index = new Map()
+  // Every slate's matches, for a game that moved to another day's slate after the batch was
+  // posted (a date stated later, I-22).
+  let anywhere = null
+  const findAnywhere = () => {
+    anywhere ??= new Map([...slatesByDate.values()].flatMap((s) => s.sports.flatMap((sp) => sp.matches.map((m) => [`${sp.key}|${m.id}`, m]))))
+    return anywhere
+  }
   const byId = (date) => {
     if (!index.has(date)) {
       const s = slatesByDate.get(date)
@@ -85,9 +97,9 @@ export function stampMixedResults(slate, slatesByDate) {
   for (const b of slate?.mixed?.batches || []) {
     for (const t of b.tickets || []) {
       for (const leg of t.legs || []) {
-        if (!leg.date || leg.date === slate.slateDate || SETTLED.has(leg.result)) continue
-        const map = byId(leg.date)
-        if (!map) continue
+        if (!leg.date || SETTLED.has(leg.result)) continue
+        let map = byId(leg.date)
+        if (!map?.has(`${leg.sport}|${leg.matchId}`)) map = findAnywhere()
         const g = gradeLeg({ ...leg, result: undefined }, map)
         if (g !== 'pending') { leg.result = g; changed++ }
       }

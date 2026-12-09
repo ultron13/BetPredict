@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-08 (I-21: mixed 3-day tickets) · commit see `git log -1` · tests 1119/1119 · coverage 98.4 % statements_
+_Last iteration: 2026-12-08 (I-22: live data integrity) · commit see `git log -1` · tests 1123/1123 · coverage 98.4 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -295,6 +295,22 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   SoccerVital).
 
 ### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
+- [x] **I-22 Live data integrity after the first midnight build with I-20/I-21** (IMP-22-1..4 ✅).
+  Found on the 9 Dec data (07:38 SAST), all fixed:
+  - **8 Dec's mixed batch on 9 Dec's slate**: `nextDaySlate` copied today's `mixed` into
+    tomorrow's slate. Now stripped; `carryForward` keeps only batches whose id starts with the
+    slate's date (removed the stray batch from the live 9 Dec slate on the next fetch).
+  - **Batch churn** (5 batches in 7 h; 6-11 games came and went each hour): a later batch now
+    needs a day not in the last batch, or new games ≥ max(3, 15 % of its pool).
+  - **Undated bettingexpert fixtures** (323 of 380 on 9 Dec; 222 of 8 Dec's games were 9 Dec's):
+    the list's `<h4>` date headings now date each game (times are UTC: equal to the schema
+    startDate, checked on 3 games). Real pages 2026-12-09: basketball 30/30, football 30/30,
+    ice hockey 30/30 dated (4 on 10 Dec). Live fetch: 130 games left 9 Dec for their own days;
+    undated 323 → 109 (sources that state no time). Today's 66 tickets kept: every leg still
+    resolves (834 legs, 0 missing).
+  - Mixed legs whose game moves to another day's slate are graded from wherever it is.
+  - Not repaired: 8 Dec's history still lists 9 Dec games undated (counted once by I-01's
+    dedupe; its tickets are history).
 - [x] **I-21 Mixed tickets over today, tomorrow and the day after** (IMP-21-1..5 ✅). User,
   2026-12-08: "mix the accumulators with today, tomorrow and the day after tomorrow into multiple
   accumulators; if the predictions are there add them already, and add new ones when the day
@@ -931,6 +947,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   renormalised before scoring (slice 3).
 
 ## Test log (newest first, keep last 10)
+- 2026-12-09 loop 10 I-22: verify ✅ lint, 1123/1123; IDs ticked: IMP-22-1..4
 - 2026-12-08 I-21: verify ✅ lint, 1119/1119, build ok; IDs ticked: IMP-21-1..5
 - 2026-12-08 I-20: verify ✅ lint, 1114/1114, build ok; IDs ticked: IMP-20-1..6
 - 2026-12-08 I-19: verify ✅ lint, 1108/1108, cov 98.38 %, build ok; e2e 15/15; IDs ticked: IMP-19-1..4
