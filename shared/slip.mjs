@@ -14,6 +14,7 @@
  *     bookmaker offers (`userOdds`), which then takes precedence;
  *   - combined odds = product of leg odds, which assumes independent legs.
  */
+import { toCents, fromCents, payoutCents, sumMoney, subMoney, normalizeMoney } from './money.mjs'
 import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './predictions.mjs'
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
@@ -48,6 +49,7 @@ export const MARKET_FILTERS = {
   asian_handicap: 'Asian handicap',
 }
 
+// Money: exact decimal arithmetic (B-01). r2 stays for non-money display figures (combined odds).
 const r2 = (n) => Math.round(n * 100) / 100
 const TIER = { agree: 3, expert: 2, model: 1, derived: 1 }
 const PRICE_RANK = { bookmaker: 3, quoted: 2, 'model-fair': 1 }
@@ -320,7 +322,7 @@ export function slipSummary({ legs = [], stake = null } = {}) {
   const complete = legs.length > 0 && priced === legs.length
   const product = complete ? prices.reduce((p, o) => p * o, 1) : null
   const s = isValidStake(stake) ? stake : null
-  const returns = product != null && s != null ? r2(s * product) : null
+  const returns = product != null && s != null ? fromCents(payoutCents(s, prices.map((o) => ['won', o]))) : null
 
   // Chance: independent across matches, joint within a match (A5).
   const groups = new Map()
@@ -354,7 +356,7 @@ export function slipSummary({ legs = [], stake = null } = {}) {
     combinedOdds: product != null ? r2(product) : null,
     stake: s,
     returns,
-    profit: returns != null ? r2(returns - s) : null,
+    profit: returns != null ? subMoney(returns, s) : null,
     chance,
     chanceMethod: chance == null ? null : repeats ? 'joint' : 'independent',
     impliedChance: complete ? impliedChance(prices) : null,
@@ -595,7 +597,8 @@ export function sanitizeSlip(raw) {
   })
   return {
     legs,
-    stake: isValidStake(raw?.stake) ? raw.stake : null,
+    // Stored in whole cents (B-01): 10.125 → 10.13; an amount that rounds to 0 is no stake.
+    stake: isValidStake(raw?.stake) && isValidStake(normalizeMoney(raw.stake)) ? normalizeMoney(raw.stake) : null,
     currency: CURRENCIES.includes(raw?.currency) ? raw.currency : '',
   }
 }
@@ -611,15 +614,15 @@ export function settleSlip(slip, grades) {
   const stake = isValidStake(slip?.stake) ? slip.stake : null
   if (stake == null || status === 'pending') return { status, returns: null, profit: null }
   if (grades.includes('lost')) return { status, returns: 0, profit: -stake }
-  let product = 1
+  const legs = []
   for (let i = 0; i < grades.length; i++) {
     const g = grades[i]
     const o = legOdds(slip.legs[i])
     if ((g === 'won' || g === 'half-won') && !isValidOdds(o)) return { status, returns: null, profit: null }
-    product *= legFactor(g, o)
+    legs.push([g, o])
   }
-  const returns = r2(stake * product)
-  return { status, returns, profit: r2(returns - stake) }
+  const returns = fromCents(payoutCents(stake, legs))
+  return { status, returns, profit: subMoney(returns, stake) }
 }
 
 /**
@@ -674,8 +677,8 @@ export function isValidCashOut(v) {
  */
 export function settleTracked(slip, grades) {
   if (isValidCashOut(slip?.cashOut) && isValidStake(slip?.stake)) {
-    const returns = r2(slip.cashOut)
-    return { status: 'cashed', returns, profit: r2(returns - slip.stake) }
+    const returns = normalizeMoney(slip.cashOut)
+    return { status: 'cashed', returns, profit: subMoney(returns, slip.stake) }
   }
   return settleSlip(slip, grades)
 }
@@ -689,15 +692,15 @@ export function trackerSummary(bets) {
   const n = (s) => bets.filter((b) => b.status === s).length
   // Cashed-out bets count in the money totals, not in the hit rate (neither won nor lost).
   const settled = bets.filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && Number.isFinite(b.returns))
-  const staked = r2(settled.reduce((t, b) => t + b.stake, 0))
-  const returned = r2(settled.reduce((t, b) => t + b.returns, 0))
+  const staked = sumMoney(settled.map((b) => b.stake))
+  const returned = sumMoney(settled.map((b) => b.returns))
   const won = n('won')
   const lost = n('lost')
   return {
     bets: bets.length, won, lost, void: n('void'), pending: n('pending'), cashed: n('cashed'),
     hitRate: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null,
     settledWithStake: settled.length,
-    staked, returned, profit: r2(returned - staked),
+    staked, returned, profit: subMoney(returned, staked),
     roi: staked > 0 ? Math.round(((returned - staked) / staked) * 1000) / 10 : null,
     bestWin: settled.filter((b) => b.status === 'won').reduce((m, b) => (b.profit > (m?.profit ?? -Infinity) ? b : m), null),
   }
@@ -708,13 +711,13 @@ export function trackerSummary(bets) {
  * order they were placed. Returns [{ id, name, status, profit, cumulative }].
  */
 export function profitSeries(bets) {
-  let total = 0
+  let total = 0 // cents
   return bets
     .filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && Number.isFinite(b.profit))
     .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
     .map((b) => {
-      total = r2(total + b.profit)
-      return { id: b.id, name: b.name, status: b.status, profit: b.profit, cumulative: total }
+      total += toCents(b.profit)
+      return { id: b.id, name: b.name, status: b.status, profit: b.profit, cumulative: fromCents(total) }
     })
 }
 

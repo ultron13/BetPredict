@@ -20,6 +20,7 @@
 //
 // Session tokens are 32 random bytes; only their SHA-256 is stored, so a copy of the
 // database does not hold usable sessions. Corrupt JSON is logged and skipped.
+import { normalizeMoney } from '../../shared/money.mjs'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mjs'
 
@@ -276,7 +277,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       currency: clean.currency,
       placedAt: typeof raw?.placedAt === 'string' && Number.isFinite(Date.parse(raw.placedAt)) ? raw.placedAt : null,
       results: cleanResults(raw?.results, clean.legs),
-      cashOut: isValidCashOut(raw?.cashOut) ? raw.cashOut : null,
+      cashOut: isValidCashOut(raw?.cashOut) ? normalizeMoney(raw.cashOut) : null, // whole cents (B-01)
       source: ACCA_SOURCES.includes(raw?.source) ? raw.source : 'custom',
       clientId: typeof raw?.clientId === 'string' && /^[\w-]{1,40}$/.test(raw.clientId) ? raw.clientId : null,
     }
