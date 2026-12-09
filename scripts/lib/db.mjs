@@ -5,18 +5,20 @@
 // (`memoryKv`) that tests use.
 //
 // Key schema (version in `schema:version`, raised by scripts/migrate.mjs):
-//   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, createdAt, updatedAt }
+//   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, mfa?, mfaPending?, createdAt, updatedAt }
 //   user:email:{email}        user id (unique index, claimed with SET NX)
 //   users:index               zset createdAt → user id
 //   session:{sha256(token)}   JSON { userId, createdAt, expiresAt }, Redis TTL = session life
 //   user:{id}:sessions        zset expiresAt → session hash
-//   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, createdAt, updatedAt }
+//   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, cashOut, results, audit, rev, createdAt, updatedAt }
 //   user:{id}:accas           zset updatedAt → accumulator id
 //   conv:{id}                 JSON conversation { id, ownerId, messages[], slip, createdAt, updatedAt }
 //   user:{id}:convs           zset updatedAt → conversation id
 //   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
 //   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
 //   settings                  JSON object of validated settings (defaults fill the gaps)
+//   admin_audit:{id}          JSON admin action { id, at, by, action, target, before, after } (B-31-a)
+//   admin_audit:index         zset at → audit id (newest AUDIT_KEEP kept)
 //
 // Session tokens are 32 random bytes; only their SHA-256 is stored, so a copy of the
 // database does not hold usable sessions. Corrupt JSON is logged and skipped.
@@ -28,11 +30,14 @@ export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 export const MAX_MESSAGES = 100
 export const JOB_KEEP = 200
 export const FAILURE_KEEP = 500
+export const AUDIT_KEEP = 1000
 export const ROLES = ['user', 'admin']
 export const MAX_SAVED_PER_USER = 200
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
 export const AUDITED_FIELDS = ['stake', 'cashOut', 'currency', 'placedAt']
 export const MAX_AUDIT = 50
+// B-04: what a user edits. A change to any of these moves the revision; grading does not.
+const EDITED_FIELDS = ['name', 'legs', 'stake', 'currency', 'placedAt', 'cashOut']
 export const ACCA_SOURCES = ['custom', 'betpredict']
 export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
 
@@ -80,7 +85,7 @@ export function memoryKv() {
   // The write commands batch() can hold (B-02), applied synchronously: no other call can run
   // between them, as with MULTI/EXEC.
   const WRITE = {
-    set: (k, v, { ttlSec } = {}) => { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    set: (k, v, { ttlSec = undefined } = {}) => { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
     del: (k) => { strings.delete(k); zsets.delete(k) },
     zAdd: (k, score, member) => { if (!zsets.has(k)) zsets.set(k, new Map()); zsets.get(k).set(member, score) },
     zRem: (k, member) => { zsets.get(k)?.delete(member) },
@@ -90,9 +95,18 @@ export function memoryKv() {
       for (const [op] of ops) if (!WRITE[op]) throw new Error(`unknown batch op: ${op}`)
       for (const [op, ...args] of ops) WRITE[op](...args)
     },
+    // B-20: compare-and-set on a JSON record's write counter `ver`, plus its index entry.
+    async setJsonIfVer(k, expectVer, json, index, score, member) {
+      const cur = live(k)
+      if (!cur) return 'missing'
+      if ((JSON.parse(cur.v).ver ?? 0) !== expectVer) return 'stale'
+      WRITE.set(k, json)
+      WRITE.zAdd(index, score, member)
+      return 'ok'
+    },
     async get(k) { return live(k)?.v ?? null },
-    async set(k, v, { ttlSec } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
-    async setNX(k, v, { ttlSec } = {}) {
+    async set(k, v, { ttlSec = undefined } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    async setNX(k, v, { ttlSec = undefined } = {}) {
       if (live(k)) return false
       strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null })
       return true
@@ -112,12 +126,28 @@ export function memoryKv() {
   }
 }
 
+// B-20: the check and the write in one server-side step, so two API processes cannot both
+// write from the same read. `ver` counts every write. 1 written, 0 no such record, -1 stale.
+export const SET_IF_VER_LUA = `
+local cur = redis.call('GET', KEYS[1])
+if not cur then return 0 end
+local ver = cjson.decode(cur)['ver']
+if type(ver) ~= 'number' then ver = 0 end
+if ver ~= tonumber(ARGV[1]) then return -1 end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('ZADD', KEYS[2], ARGV[3], ARGV[4])
+return 1`
+
 /** Adapter over a node-redis v4 client. */
 export function redisKv(c) {
   return {
+    async setJsonIfVer(k, expectVer, json, index, score, member) {
+      const r = Number(await c.eval(SET_IF_VER_LUA, { keys: [k, index], arguments: [String(expectVer), json, String(score), member] }))
+      return r === 1 ? 'ok' : r === 0 ? 'missing' : 'stale'
+    },
     get: (k) => c.get(k),
-    set: (k, v, { ttlSec } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
-    setNX: async (k, v, { ttlSec } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
+    set: (k, v, { ttlSec = undefined } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
+    setNX: async (k, v, { ttlSec = undefined } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
     del: (k) => c.del(k),
     zAdd: (k, score, member) => c.zAdd(k, [{ score, value: member }]),
     zRem: (k, member) => c.zRem(k, member),
@@ -162,7 +192,7 @@ export const defaultSettings = () => Object.fromEntries(Object.entries(SETTINGS)
  * Typed helpers over a kv adapter. Options: `log` ({ warn }), `jobKeep` (jobs kept in
  * the recent index), `failureKeep` (failed jobs kept in the failure index).
  */
-export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = FAILURE_KEEP } = {}) {
+export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = FAILURE_KEEP, auditKeep = AUDIT_KEEP } = {}) {
   const now = () => new Date().toISOString()
 
   async function readJson(key) {
@@ -186,12 +216,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   /** Records listed by an index, newest first; vanished or corrupt ones are skipped. */
   async function listBy(index, prefix, limit = 100) {
     const ids = await kv.zRangeRev(index, 0, limit - 1)
-    const out = []
-    for (const id of ids) {
-      const v = await readJson(`${prefix}${id}`)
-      if (v) out.push(v)
-    }
-    return out
+    // All reads at once: node-redis pipelines concurrent commands, so a list costs one round
+    // trip instead of one per record (200 sequential GETs before). Order follows the index.
+    const rows = await Promise.all(ids.map((id) => readJson(`${prefix}${id}`)))
+    return rows.filter(Boolean)
   }
 
   // ---- schema
@@ -208,7 +236,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const id = await kv.get(`user:email:${normEmail(email)}`)
     return id ? getUser(id) : null
   }
-  async function createUser({ email, passwordHash, role = 'user' } = {}) {
+  async function createUser({ email = undefined, passwordHash = undefined, role = 'user' } = {}) {
     const e = normEmail(email)
     if (!EMAIL.test(e) || e.length > 254) throw invalid('a valid email address is required')
     if (typeof passwordHash !== 'string' || !passwordHash) throw invalid('a password hash is required')
@@ -233,6 +261,20 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (patch.disabled !== undefined) {
       if (typeof patch.disabled !== 'boolean') throw invalid('disabled must be true or false')
       next.disabled = patch.disabled
+    }
+    // Second factor (B-31-b-1): the encrypted secret, last used time step and hashed recovery
+    // codes; `mfaPending` holds a secret between setup and the first valid code. null clears.
+    if (patch.mfa !== undefined) {
+      const m = patch.mfa
+      if (m !== null && !(typeof m === 'object' && typeof m.secret === 'string' && typeof m.enabledAt === 'string' && Number.isInteger(m.lastStep) && Array.isArray(m.recovery) && m.recovery.every((h) => typeof h === 'string'))) throw invalid('mfa must be null or { secret, enabledAt, lastStep, recovery[] }')
+      if (m === null) delete next.mfa
+      else next.mfa = { secret: m.secret, enabledAt: m.enabledAt, lastStep: m.lastStep, recovery: [...m.recovery] }
+    }
+    if (patch.mfaPending !== undefined) {
+      const m = patch.mfaPending
+      if (m !== null && !(typeof m === 'object' && typeof m.secret === 'string' && typeof m.createdAt === 'string')) throw invalid('mfaPending must be null or { secret, createdAt }')
+      if (m === null) delete next.mfaPending
+      else next.mfaPending = { secret: m.secret, createdAt: m.createdAt }
     }
     if (patch.passwordHash !== undefined) {
       if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')
@@ -326,7 +368,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const limit = () => new DbError('limit', `at most ${MAX_SAVED_PER_USER} saved accumulators`)
     if ((await kv.zCard(index)) >= MAX_SAVED_PER_USER) throw limit()
     const t = now()
-    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), audit: [], createdAt: t, updatedAt: t }
+    const acca = { id: randomUUID(), ownerId, ...accaFields(slip), audit: [], rev: 1, createdAt: t, updatedAt: t }
     await batch([setJson(`acca:${acca.id}`, acca), ['zAdd', index, Date.parse(t), acca.id]])
     // Saves racing past the check above (B-02): the oldest MAX_SAVED_PER_USER stay; a later one
     // takes itself back out.
@@ -339,23 +381,55 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
     return acca
   }
-  async function updateAccumulator(ownerId, id, patch = {}) {
-    const a = await getAccumulator(ownerId, id)
-    if (!a) return null
+  // Read-check-write of one accumulator runs one at a time per id (B-04), so two edits from
+  // the same revision cannot both pass the check. This serialises within one API process;
+  // several processes would need Redis WATCH (docs/ralph/BACKLOG.md B-20).
+  const locks = new Map()
+  const withLock = (key, fn) => {
+    const run = (locks.get(key) ?? Promise.resolve()).then(fn)
+    const tail = run.catch(() => {})
+    locks.set(key, tail)
+    tail.then(() => { if (locks.get(key) === tail) locks.delete(key) })
+    return run
+  }
+  /**
+   * Apply `patch`. With `ifRev`, only when the stored revision is still that one; otherwise a
+   * DbError 'conflict' carrying the current record, and nothing is written (B-04).
+   */
+  const updateAccumulator = (ownerId, id, patch = {}, { ifRev = undefined } = {}) => withLock(`acca:${id}`, async () => {
+    // Another process may write between our read and our write (B-20): the write only lands
+    // if the record is still at the write we read (`ver`); otherwise read again (a few times).
+    for (let attempt = 0; ; attempt++) {
+      const a = await getAccumulator(ownerId, id)
+      if (!a) return null
+      const rev = a.rev ?? 0
+      if (ifRev !== undefined && ifRev !== rev) throw Object.assign(new DbError('conflict', 'changed since it was loaded'), { current: a })
+      const ver = a.ver ?? 0
+      const next = { ...nextAccumulator(a, patch, rev), ver: ver + 1 }
+      const out = kv.setJsonIfVer
+        ? await kv.setJsonIfVer(`acca:${id}`, ver, JSON.stringify(next), `user:${ownerId}:accas`, Date.parse(next.updatedAt), id)
+        : (await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]]), 'ok')
+      if (out === 'ok') return next
+      if (out === 'missing') return null // deleted meanwhile: never written back
+      if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
+    }
+  })
+  function nextAccumulator(a, patch, rev) {
     const t = now()
     const fields = accaFields({ ...a, ...patch })
+    const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(fields[f] ?? null))
     // The trail is the server's (B-08): appended from the stored values, never taken from a client.
     const changes = AUDITED_FIELDS.filter((f) => (a[f] ?? null) !== (fields[f] ?? null)).map((f) => ({ at: t, field: f, from: a[f] ?? null, to: fields[f] ?? null }))
     const audit = [...(Array.isArray(a.audit) ? a.audit : []), ...changes].slice(-MAX_AUDIT)
-    const next = { ...a, ...fields, audit, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
-    await batch([setJson(`acca:${id}`, next), ['zAdd', `user:${ownerId}:accas`, Date.parse(next.updatedAt), id]])
-    return next
+    return { ...a, ...fields, audit, rev: edited ? rev + 1 : rev, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
   }
-  async function deleteAccumulator(ownerId, id) {
+  // Under the same lock: a delete landing between an update's read and write would otherwise
+  // be undone by that write (the record and its index entry put back).
+  const deleteAccumulator = (ownerId, id) => withLock(`acca:${id}`, async () => {
     if (!(await getAccumulator(ownerId, id))) return false
     await batch([['del', `acca:${id}`], ['zRem', `user:${ownerId}:accas`, id]])
     return true
-  }
+  })
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
 
   // ---- conversations (owner-scoped)
@@ -371,7 +445,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const c = await readJson(`conv:${id}`)
     return c && c.ownerId === ownerId ? c : null
   }
-  async function appendMessages(ownerId, id, messages, { slip } = {}) {
+  async function appendMessages(ownerId, id, messages, { slip = undefined } = {}) {
     const c = await getConversation(ownerId, id)
     if (!c) return null
     for (const m of messages) {
@@ -421,7 +495,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return job
   }
   const getJob = (id) => readJson(`job:${id}`)
-  async function finishJob(id, { status, error = null, meta = {} } = {}) {
+  async function finishJob(id, { status = undefined, error = null, meta = {} } = {}) {
     if (!JOB_STATUSES.includes(status)) throw invalid(`status must be one of ${JOB_STATUSES.join(', ')}`)
     const j = await getJob(id)
     if (!j) return null
@@ -480,6 +554,24 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       .sort((x, y) => y.calls - x.calls || x.tool.localeCompare(y.tool))
   }
 
+  // ---- admin audit trail (B-31-a): who changed what, and the values before and after
+  /**
+   * @param {{ by?: string, action?: string, target?: string | null, before?: object | null, after?: object | null }} entry
+   */
+  async function recordAdminAction({ by = undefined, action = undefined, target = null, before = null, after = null } = {}) {
+    if (typeof by !== 'string' || !by) throw invalid('the admin is required')
+    if (typeof action !== 'string' || !action || action.length > 40) throw invalid('an action is required')
+    const e = { id: randomUUID(), at: now(), by, action, target: target ?? null, before: before ?? null, after: after ?? null }
+    await batch([setJson(`admin_audit:${e.id}`, e), ['zAdd', 'admin_audit:index', Date.parse(e.at), e.id]])
+    if ((await kv.zCard('admin_audit:index')) > auditKeep) {
+      for (const old of await kv.zRangeRev('admin_audit:index', auditKeep, -1)) {
+        await batch([['del', `admin_audit:${old}`], ['zRem', 'admin_audit:index', old]])
+      }
+    }
+    return e
+  }
+  const listAdminActions = (limit = 50) => listBy('admin_audit:index', 'admin_audit:', limit)
+
   return {
     schemaVersion,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser,
@@ -489,6 +581,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     createJob, getJob, finishJob, listJobs, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,
+    recordAdminAction, listAdminActions,
   }
 }
 

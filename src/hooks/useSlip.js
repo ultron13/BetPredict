@@ -110,6 +110,13 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   // What the server holds: id → JSON of its synced fields; null while not loaded.
   const server = useRef(null)
   const creating = useRef(new Set())
+  // B-04: the server revision each accumulator is at, and the edit queue per accumulator.
+  // Edits to one accumulator go one at a time, each with the revision the previous one
+  // produced, so quick edits in this tab never conflict with each other.
+  const revs = useRef(new Map())
+  const queues = useRef(new Map())
+  // A conflict's message, kept across the reload it triggers (which otherwise clears errors).
+  const conflictNote = useRef(null)
   // Bumped to load the account list again (e.g. after the assistant saved to it).
   const [reloads, setReloads] = useState(0)
   const reloadSaved = useCallback(() => setReloads((n) => n + 1), [])
@@ -124,16 +131,20 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   useEffect(() => {
     server.current = null
     creating.current = new Set()
+    revs.current = new Map()
+    queues.current = new Map()
     if (!userId) return undefined
     let live = true
     remote.list().then((items) => {
       if (!live) return
       server.current = new Map(items.map((a) => [a.id, JSON.stringify(syncFields(a))]))
+      revs.current = new Map(items.map((a) => [a.id, a.rev]))
       setSaved(items)
       let flagged = false
       try { flagged = window.localStorage.getItem(importedKey(userId)) != null } catch { /* treat as not flagged */ }
       const offer = flagged ? 0 : savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length).length
-      setSync({ status: 'ready', error: null, offer })
+      setSync({ status: 'ready', error: conflictNote.current, offer })
+      conflictNote.current = null
     }, (e) => { if (live) setSync({ status: 'error', error: e.message, offer: 0 }) })
     return () => { live = false }
   }, [userId, remote, reloads])
@@ -149,7 +160,21 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
       if (known.has(s.id)) {
         if (known.get(s.id) === fields) continue
         known.set(s.id, fields)
-        remote.update(s.id, s).catch(fail)
+        const id = s.id
+        const queue = queues.current
+        const run = (queue.get(id) ?? Promise.resolve()).then(() => remote.update(id, s, revs.current.get(id) ?? undefined)).then(
+          (a) => { if (userRef.current === userId) revs.current.set(id, a.rev) },
+          (e) => {
+            if (e.code !== 'conflict') return fail(e)
+            // Changed on another device since this tab loaded it: take the server's version.
+            if (userRef.current !== userId) return
+            conflictNote.current = e.message
+            setSync((st) => ({ ...st, error: e.message }))
+            setReloads((n) => n + 1)
+          },
+        )
+        queue.set(id, run)
+        run.then(() => { if (queue.get(id) === run) queue.delete(id) })
       } else if (!creating.current.has(s.id)) {
         creating.current.add(s.id)
         const localId = s.id
@@ -157,6 +182,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
           creating.current.delete(localId)
           if (userRef.current !== userId) return
           known.set(a.id, JSON.stringify(syncFields(a)))
+          revs.current.set(a.id, a.rev)
           // Take the server's id, keeping anything edited meanwhile.
           setSaved((list) => list.map((x) => (x.id === localId ? { ...x, id: a.id } : x)))
           setSlip((cur) => (cur.id === localId ? { ...cur, id: a.id } : cur))
@@ -185,6 +211,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     const list = await remote.list()
     if (userRef.current !== id) return result
     server.current = new Map(list.map((a) => [a.id, JSON.stringify(syncFields(a))]))
+    revs.current = new Map(list.map((a) => [a.id, a.rev]))
     setSaved(list)
     setSync((s) => ({ ...s, offer: 0 }))
     return result

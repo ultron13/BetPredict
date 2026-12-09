@@ -46,11 +46,11 @@ async function summariseOne(chatImpl, { apiKey, model, messages }) {
     }
   }
   const trimmed = last && lastFullSentence(last.text)
-  if (!trimmed) { const e = new Error('empty'); e.code = 'empty'; throw e }
+  if (!trimmed) { throw Object.assign(new Error('empty'), { code: 'empty' }) }
   return { ...last, text: trimmed }
 }
 
-export async function summariseAccumulators(accas, { apiKey, model, sources, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX, onlyMissing = false } = {}) {
+export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = (..._args) => {}, max = ACCA_AI_MAX, onlyMissing = false } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
   const limit = Number.isInteger(max) && max >= 0 ? max : ACCA_AI_MAX

@@ -1,12 +1,21 @@
 name: CI
 on:
+  # Every branch (B-16): problems show up before a merge, not after it.
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      # A real Redis for the integration tests only (B-20), on 6380 so the app's default
+      # (6379) stays unreachable and no unit test can quietly depend on Redis again.
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,9 +24,64 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # Type check of shared/ (tsc --checkJs, tsconfig.json; B-06).
+      # Type check of shared/, server/ and scripts/ (tsc --checkJs, tsconfig.json; B-06, B-19).
       - run: npm run typecheck
       # Fails the job if coverage drops below 85% on any metric (vite.config.js thresholds).
       - run: npm run coverage
+        env:
+          REDIS_TEST_URL: redis://127.0.0.1:6380/15
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    # The browser journeys (B-16): production build, in-memory server, desktop and 375 px.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/.results
+          retention-days: 7
+
+  image:
+    # The production image builds, runs as non-root, and answers liveness and readiness (B-25).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t betpredict:ci .
+      - name: Smoke test with a scratch Redis
+        run: |
+          docker network create bp
+          docker run -d --name redis --network bp redis:7-alpine
+          docker run -d --name api --network bp -p 3001:3001 -e REDIS_URL=redis://redis:6379 -e AUTO_UPDATE_MINUTES=0 betpredict:ci
+          for i in $(seq 1 30); do curl -fsS localhost:3001/api/health && break; sleep 1; done
+          curl -fsS localhost:3001/api/live
+          curl -fsS -o /dev/null localhost:3001/
+          test "$(docker exec api id -u)" != 0
+          docker stop api
+          test "$(docker inspect --format '{{.State.ExitCode}}' api)" = 0
+      - name: Image scan (HIGH and CRITICAL with a published fix fail the build)
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1
+          image --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 betpredict:ci
+      - if: failure()
+        run: docker logs api || true
+
+  secrets:
+    # Secret scan of the whole history (gitleaks default rules, .gitleaks.toml for the two
+    # reviewed false positives). Any new finding fails the build (B-26).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.2 git /repo --no-banner --redact --config /repo/.gitleaks.toml

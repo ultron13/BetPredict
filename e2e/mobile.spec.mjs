@@ -8,7 +8,10 @@ const settled = async (page) => {
   await expect(page.locator('[aria-busy="true"], .skeleton')).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
 }
-const noSideways = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+// B-36: measured against the layout viewport (clientWidth). With isMobile, Chrome widens
+// window.innerWidth to fit content that overflows, so scrollWidth - innerWidth stayed 0.
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+const noSideways = async (page) => expect(await overflow(page)).toBeLessThanOrEqual(0)
 
 test('E2E-07 at 375 px: the menu drawer, the assistant sheet and the builder work without sideways scrolling', async ({ page }) => {
   await adult(page)
@@ -39,7 +42,7 @@ test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at lea
     await page.goto(p)
     await expect(page.locator('h1')).toBeVisible()
     await settled(page)
-    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    const over = await overflow(page)
     expect(over, `${p} scrolls sideways by ${over}px`).toBeLessThanOrEqual(0)
   }
   await page.goto('/')
@@ -83,3 +86,47 @@ test('E2E-14 at 375 px: Performance keeps its rates and intervals inside the pan
   expect(over).toEqual([])
   await noSideways(page)
 })
+
+// B-34 (WCAG 1.4.3): the day switch's labels and the sport-tab counts, measured as rendered.
+// Before the fix: 1.71:1 (dark) and 3.48:1 (light) for the selected day's date; 4.30:1 for counts.
+const contrastOf = (page, selector) => page.locator(selector).evaluateAll((els) => {
+  const rgb = (c) => c.match(/[\d.]+/g).slice(0, 4).map(Number)
+  const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+  const background = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const c = rgb(getComputedStyle(e).backgroundColor)
+      if (c.length < 4 || c[3] > 0.9) return c
+    }
+    return [255, 255, 255]
+  }
+  return els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => {
+    const a = lum(rgb(getComputedStyle(e).color))
+    const b = lum(background(e))
+    return { text: e.textContent.trim(), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }
+  })
+})
+
+for (const theme of ['light', 'dark']) {
+  test(`B-34 ${theme} theme: day-switch labels and sport-tab counts reach 4.5:1`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('betpredict.theme', t), theme)
+    await adult(page)
+    await page.goto('/accumulators')
+    await settled(page)
+    const group = page.getByRole('group', { name: 'Day' })
+    await expect(group.getByRole('button', { name: /Tomorrow/ })).toBeEnabled() // the fixture's next-day slates are there
+    const measured = [...await contrastOf(page, '.day-switch .muted'), ...await contrastOf(page, '.day-switch .sporttab-count, .sporttab-count')]
+    expect(measured.length).toBeGreaterThan(2)
+    for (const { text, ratio } of measured) expect(ratio, `"${text}" is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+  })
+}
+
+// B-42 (WCAG 4.1.2): the top bar's Sign in button hid its only text at <= 720 px, leaving a bare
+// "button" for screen readers on every phone.
+for (const width of [375, 320]) {
+  test(`B-42 at ${width} px: the Sign in button keeps its accessible name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await adult(page)
+    await page.goto('/')
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  })
+}

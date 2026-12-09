@@ -812,7 +812,9 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/health` | Liveness + Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
+| `GET /api/health` | Readiness: Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
+| `GET /api/live` | Liveness: 200 `{ status: "ok" }` whenever the process answers; checks no dependency |
+| `GET /api/metrics` | Prometheus text, only when `METRICS_TOKEN` is set (404 otherwise) and sent as `Authorization: Bearer <token>` (401 otherwise). Per process: `bp_http_requests_total` and `bp_http_request_duration_seconds` by method, route template and status; `bp_auth_failures_total` by reason (B-40); `bp_slate_age_seconds` (data freshness), `bp_slates_retained`, `bp_store_up`; `bp_auto_update_enabled`, `bp_auto_update_last_failed`, `bp_auto_update_last_tick_timestamp_seconds`; process uptime, memory and event-loop delay |
 | `GET /api/slate?date=YYYY-MM-DD` | Slate for a date (defaults to the most recent). 400 on a malformed date |
 | `GET /api/dates` | Retained dates with won / lost / void / pending counts; a fixture listed on several slates is counted on one date only (`duplicates` = how many were left out of that date) |
 | `GET /api/stats?days=` | Accuracy over the last `days` (7, 14 or 31; default 31; 400 otherwise): `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips); each fixture counts once even when it sat on several slates (`duplicates`), and accumulator legs count once per size |
@@ -821,14 +823,19 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |
 | `POST /api/assistant` | `{ messages, date?, focusId?, slip? }` → a reply grounded in that slate; with tool calls the assistant may return a changed `slip` and the `actions` it took (`ASSISTANT_RATE_PER_MIN`, default 10; 64 KB body limit). With `Accept: text/event-stream` the answer is Server-Sent Events: `delta` events (`{ round, text }`) as the model writes, a `step` event (`{ tool, ok }`) for each tool the assistant runs, then `done` (the same body as the JSON reply) or `error` (`{ error }`). Invalid requests still get JSON errors before any streaming |
 | `POST /api/auth/register` | `{ email, password }` (password 10–200 characters) → 201 `{ user }` and a session cookie; 400 with `field` on invalid input, 409 `email_taken`. A `role` in the body is ignored |
-| `POST /api/auth/login` | `{ email, password }` → `{ user }` and a session cookie; 401 `invalid_credentials` (the same answer, after the same scrypt work, for a wrong password and an unknown email); 429 after 10 attempts per IP and email in 15 minutes |
+| `POST /api/auth/login` | `{ email, password, code? }` → `{ user }` and a session cookie. With two-step sign-in on, a right password without `code` is 401 `mfa_required` (no cookie); a wrong or reused code, or a spent recovery code, is 401 `invalid_code`; 401 `invalid_credentials` (the same answer, after the same scrypt work, for a wrong password and an unknown email); 429 after 10 attempts per IP and email in 15 minutes |
 | `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
-| `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `createdAt`; never the hash) or 401 |
+| `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `mfaEnabled`, `createdAt`; never the hash or a second-factor secret) or 401 |
+| `POST /api/auth/password` | Signed in: `{ currentPassword, newPassword }` → `{ user }`. Every session ends and this browser gets a new cookie. 401 `invalid_credentials` (`field: currentPassword`), 400 with `field: newPassword`, 429 after 10 attempts per account and IP in 15 minutes |
+| `POST /api/auth/mfa/setup` | Signed in: `{ password }` → `{ secret, uri }` (base32 secret and `otpauth://` URI for an authenticator app; the only response that carries the secret). 503 `mfa_unavailable` without `MFA_KEY`; 409 `mfa_enabled` |
+| `POST /api/auth/mfa/enable` | Signed in: `{ code }` (the first code from the app) → `{ recoveryCodes }` (8 single-use codes, shown once). 400 `invalid_code`; 409 `mfa_not_set_up` |
+| `POST /api/auth/mfa/disable` | Signed in: `{ password, code }` (a current code or a recovery code) → `{ user }`. 401 for a wrong password, 400 `invalid_code`, 409 `mfa_not_enabled` |
+| `DELETE /api/auth/me` | Signed in: `{ password }` → 204, cookie cleared. The account, its sessions, saved accumulators and conversations are removed in one transaction, and the email can register again. 409 `last_admin` for the only active administrator |
 | `GET /api/auth/session` | `{ user }`, or `{ user: null }` when signed out (200 either way): the app's session check, so a visitor's console shows no failed request |
-| `/api/admin/*` | Administrators only (401 signed out, 403 for members; changes need the CSRF header). `GET /sources`, `PUT /sources/:id {enabled}` (next fetch run); `GET /jobs?failures=1`, `GET /jobs/:id`; `GET` / `POST /refresh` (runs the fetch as a child process: one at a time, 409 while running, 3 per 10 minutes per admin); `GET /quality` (slate age, unpriced matches, matches without probabilities or predictions, unlisted matches, earlier days' matches without a result, sources with problems); `GET /users`, `PATCH /users/:id {role?, disabled?}` (disabling signs the user out everywhere and blocks sign-in; an admin cannot change their own account); `GET` / `PUT /settings` (`assistant.enabled`, `assistant.model`, `assistant.ratePerMin`, `assistant.maxToolRounds`; validated as a batch, used from the assistant's next request); `GET /usage` (tool-usage counters) |
+| `/api/admin/*` | Administrators only (401 signed out, 403 for members; changes need the CSRF header). `GET /sources`, `PUT /sources/:id {enabled}` (next fetch run); `GET /jobs?failures=1`, `GET /jobs/:id`; `GET` / `POST /refresh` (runs the fetch as a child process: one at a time, 409 while running, 3 per 10 minutes per admin); `GET /quality` (slate age, unpriced matches, matches without probabilities or predictions, unlisted matches, earlier days' matches without a result, sources with problems); `GET /users`, `PATCH /users/:id {role?, disabled?}` (disabling signs the user out everywhere and blocks sign-in; an admin cannot change their own account); `GET` / `PUT /settings` (`assistant.enabled`, `assistant.model`, `assistant.ratePerMin`, `assistant.maxToolRounds`; validated as a batch, used from the assistant's next request); `GET /usage` (tool-usage counters); `GET /audit?limit=` (the admin audit trail, newest first, 1–200, default 50: who changed which user, source or setting, or started a refresh, with the values before and after; the newest 1000 entries are kept) |
 | `GET /api/accumulators?category=` | Signed in: your saved accumulators, newest first, each with a server-computed `summary` (combined odds, returns, chance, band), leg `grades`, `status`, `returns` / `profit` when placed with a stake, and `categories`: `low-leg` (≤ 3 legs), `medium` (4–6), `high-variance` (≥ 7), `daily` (one date), `weekend` (every leg on a Saturday or Sunday), `custom` or `betpredict` |
 | `POST /api/accumulators` | Save `{ name, legs, stake, currency, placedAt?, source? }` → 201. Legs are sanitised; client totals (combined odds, returns, results) are ignored. At most 200 per user (409 `limit`) |
-| `GET` / `PUT` / `DELETE /api/accumulators/:id` | Read, edit (name, legs, stake, currency, placedAt, cashOut) or delete one. Another user's id is a 404, never a 403 |
+| `GET` / `PUT` / `DELETE /api/accumulators/:id` | Read, edit (name, legs, stake, currency, placedAt, cashOut) or delete one. Another user's id is a 404, never a 403. Each record has `rev` (+1 per edit) and an `audit` trail of stake, cash-out, currency and placement changes. `PUT` with `ifRev` applies only if the record is still at that revision; otherwise 409 `conflict` with `current`, and nothing is written. The app always sends it |
 | `POST /api/accumulators/:id/duplicate` | A copy with a new id, not placed, no results |
 | `GET /api/conversations` | Signed in: your assistant conversations, most recently active first (`id`, `title`, `messageCount`, `updatedAt`; no message bodies) |
 | `GET` / `PATCH` / `DELETE /api/conversations/:id` | Read one (messages and the slip it ended with), rename it (`{ title }`) or delete it. Another user's id is a 404 |
@@ -871,7 +878,15 @@ Browsing, the builder and the assistant work without an account. Accounts (`serv
 - Logs never contain passwords, cookies, tokens or hashes (tested by capturing the logger);
   API responses and the built bundle never contain the configured API keys (tested).
 - The top bar shows **Sign in** (a dialog to sign in or create an account) or the account menu
-  with **Sign out**. It is hidden when the account service cannot be reached.
+  with **Account settings** and **Sign out**. It is hidden when the account service cannot be reached.
+- **Account settings:** change the password (needs the current one; other devices are signed out)
+  or delete the account and everything saved to it (needs the password and a confirmation).
+- **Two-step sign-in** (optional, any account; recommended for administrators; needs `MFA_KEY`):
+  in Account settings, give the password, add the key shown to an authenticator app (or open the
+  link on a phone), and enter its first code. Eight recovery codes are shown once; each signs in
+  once without the phone. Sign-in then asks for a code after the password. Turning it off needs
+  the password and a code. The admin users table shows who has it on.
+  There is no email-based password reset yet: the app sends no email (BACKLOG B-12).
 
 ### Admin console (`/admin`)
 
@@ -922,7 +937,9 @@ promoted from the console's **Users** panel.
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
-| `CORS_ORIGIN` | `*` | Comma-separated origins allowed to read the API from other sites (GET only) |
+| `MFA_KEY` | — | 32 bytes (`openssl rand -base64 32`) that encrypt two-step sign-in secrets. Unset, nobody can turn two-step sign-in on. Keep it with your other secrets and do not change it: accounts that use two-step sign-in would need their recovery codes |
+| `METRICS_TOKEN` | — | Enables `GET /api/metrics` (Prometheus text) for scrapers sending `Authorization: Bearer <token>`; at least 24 characters. Unset, the route does not exist |
+| `CORS_ORIGIN` | `*` in development, none in production | Comma-separated origins (e.g. `https://partner.example`) allowed to read the API from other sites (GET only). The site itself is same-origin and needs none. An explicit `*` in production is logged as a warning |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |
 | `AUTO_UPDATE_MINUTES` | `60` | API's automatic fetch/settle interval; `0` = off |
@@ -933,13 +950,22 @@ promoted from the console's **Users** panel.
 | `ADMIN_PASSWORD` | random, printed once | Password `npm run create-admin` gives a new administrator |
 | `HTTP_BACKOFF_MS` | 800 | Wait before the first retry of a failed provider request; doubles each retry |
 
+**Startup checks** (`server/config.mjs`). The API checks every setting above before it listens. A
+malformed value (`PORT=30O1`, `RATE_LIMIT_PER_MIN=0`, an unknown `SLATE_TZ`, a `CORS_ORIGIN` with a
+path) is logged as `config_invalid` naming the setting, and the process exits with code 1 rather
+than running on a default nobody chose. Risky but valid choices are logged as `config_warning`.
+
 Behind a reverse proxy (nginx, Caddy, a load balancer): terminate TLS there, set
 `TRUST_PROXY=1`, and make sure the proxy does not buffer `text/event-stream` responses (the
 server already sends `X-Accel-Buffering: no` for nginx), or the assistant's answer arrives all
-at once. `GET /api/health` is the health check: 200 when Redis answers, 503 otherwise (`HEAD` on a
-page answers 200 for simple uptime checks). Logs are JSON lines on stdout/stderr; `SIGTERM` drains connections and
+at once. `GET /api/health` is the readiness check: 200 when Redis answers, 503 otherwise. `GET /api/live` is the liveness check: 200 whenever the process answers, whatever Redis is doing, so an orchestrator restarts the API only when the API itself is stuck (`HEAD` on a
+page answers 200 for simple uptime checks). Logs are JSON lines on stdout/stderr, one `request` line per API call (method, path without its query string, route template, status, ms, request id, user id when signed in; health checks and scrapes are not logged); `SIGTERM` drains connections and
 closes Redis. After a deploy, browsers fetch the new `index.html` straight away and old
 bundles stay cached until they are no longer referenced.
+
+**Backups, restore and rollback:** [docs/BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md); monitoring and incidents: [docs/OPERATIONS.md](docs/OPERATIONS.md); containers: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). `npm run
+redis:backup` copies a snapshot off the Docker volume, and `npm run redis:restore` restores one into a new
+container. Both were rehearsed on 2026-12-09. Take a backup before every deploy.
 
 ## Development
 

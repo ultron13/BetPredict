@@ -97,6 +97,21 @@ describe('saved accumulators API', () => {
     expect((await as(ann).get('/api/accumulators')).body.map((x) => x.id)).toEqual([dup.body.id])
   })
 
+  it('B-04-4 PUT with ifRev: 409 conflict with the current version when stale; without ifRev it applies as before', async () => {
+    const a = (await as(ann).post('/api/accumulators', { name: 'One', legs: [leg()] })).body
+    expect(a.rev).toBe(1)
+    const ok = await as(ann).put(`/api/accumulators/${a.id}`, { name: 'Two', legs: [leg()], ifRev: 1 })
+    expect(ok.status).toBe(200)
+    expect(ok.body.rev).toBe(2)
+    const stale = await as(ann).put(`/api/accumulators/${a.id}`, { name: 'Three', legs: [leg()], ifRev: 1 })
+    expect(stale.status).toBe(409)
+    expect(stale.body).toMatchObject({ error: 'conflict', current: { id: a.id, name: 'Two', rev: 2 } })
+    expect(stale.body.current.ownerId).toBeUndefined()
+    expect((await as(ann).get(`/api/accumulators/${a.id}`)).body.name).toBe('Two')
+    expect((await as(ann).put(`/api/accumulators/${a.id}`, { name: 'Four', legs: [leg()], ifRev: 'x' })).status).toBe(400)
+    expect((await as(ann).put(`/api/accumulators/${a.id}`, { name: 'Five', legs: [leg()] })).body).toMatchObject({ name: 'Five', rev: 3 })
+  })
+
   it('ACC-05 grades from settled slates and stores final results so they outlive the slate', async () => {
     const won = (await as(ann).post('/api/accumulators', { legs: [leg()], stake: 10, placedAt: '2026-12-05T09:00:00.000Z' })).body
     expect(won).toMatchObject({ status: 'won', grades: ['won'], returns: 20, profit: 10 })

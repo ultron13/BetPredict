@@ -19,11 +19,17 @@ const JOBS = [
 ]
 const QUALITY = { slateDate: '2026-12-05', generatedAt: '2026-12-05T06:01:00.000Z', slateAgeMinutes: 95, matches: 266, unpriced: 264, withoutProbabilities: 264, withoutPredictions: 224, unlisted: 42, unsettledPast: 3, pastMatches: 270, retainedDays: 2, noResultSource: 7, coverageGaps: [{ sport: 'football', competition: 'Scottish Premiership', tipped: 6, settled: 0, listed: 0, noSource: 6, noSourceFinal: 6, unchecked: 0 }], sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page may have changed' }] }
 const USERS = [
-  { id: 'me', email: 'admin@example.com', role: 'admin', disabled: false, createdAt: '2026-12-01T10:00:00.000Z' },
+  { id: 'me', email: 'admin@example.com', role: 'admin', disabled: false, mfaEnabled: true, createdAt: '2026-12-01T10:00:00.000Z' },
   { id: 'u2', email: 'ann@example.com', role: 'user', disabled: false, createdAt: '2026-12-02T10:00:00.000Z' },
 ]
 const SETTINGS = { 'assistant.enabled': true, 'assistant.model': '', 'assistant.ratePerMin': null, 'assistant.maxToolRounds': null }
 const USAGE = [{ tool: 'build_accumulator', calls: 7, errors: 1 }]
+const AUDIT = [
+  { id: 'a3', at: '2026-12-05T09:00:00.000Z', by: 'me', byEmail: 'admin@example.com', action: 'refresh.start', target: null, targetEmail: null, before: null, after: null },
+  { id: 'a2', at: '2026-12-05T08:30:00.000Z', by: 'me', byEmail: 'admin@example.com', action: 'settings.update', target: null, targetEmail: null, before: { 'assistant.ratePerMin': null }, after: { 'assistant.ratePerMin': 7 } },
+  { id: 'a1', at: '2026-12-05T08:00:00.000Z', by: 'gone', byEmail: null, action: 'user.update', target: 'u2', targetEmail: 'ann@example.com', before: { role: 'user', disabled: false }, after: { role: 'admin', disabled: true } },
+  { id: 'a0', at: '2026-12-05T07:00:00.000Z', by: 'me', byEmail: 'admin@example.com', action: 'source.update', target: 'sm', targetEmail: null, before: { enabled: true }, after: { enabled: false } },
+]
 
 /** A stateful fake of /api/admin. Returns the fetch mock; `over` replaces handlers. */
 function server(over = {}) {
@@ -46,6 +52,7 @@ function server(over = {}) {
       return json(state.settings)
     },
     'GET /api/admin/usage': () => json(USAGE),
+    'GET /api/admin/audit?limit=20': () => json(AUDIT),
     ...over,
   }
   const fn = vi.fn(async (url, opts = {}) => {
@@ -79,6 +86,10 @@ describe('ADM-08 admin console', () => {
     expect(within(quality).getByText(/Scottish Premiership \(football\): 6 of 6 tipped/)).toBeInTheDocument()
     expect(await within(panel('Fetch runs')).findByText('sk: HTTP 503')).toBeInTheDocument()
     expect(await within(panel('Users')).findByText('ann@example.com')).toBeInTheDocument()
+    // B-31-b-2: who has two-step sign-in on
+    const rows = within(panel('Users')).getAllByRole('row')
+    expect(within(rows.find((r) => r.textContent.includes('admin@example.com'))).getByText('On')).toBeInTheDocument()
+    expect(within(rows.find((r) => r.textContent.includes('ann@example.com'))).getByText('Off')).toBeInTheDocument()
     expect(await within(panel('Assistant tool usage')).findByText('build_accumulator')).toBeInTheDocument()
     expect(await within(panel('Refresh')).findByText('No manual refresh since the server started.')).toBeInTheDocument()
     expect(await within(panel('Assistant settings')).findByRole('checkbox', { name: 'Assistant on' })).toBeChecked()
@@ -221,6 +232,43 @@ describe('ADM-08 admin console', () => {
     await within(p).findByText('build_accumulator')
     await userEvent.click(within(p).getByRole('button', { name: 'Reload' }))
     await waitFor(() => expect(calls(fn, 'GET', '/api/admin/usage')).toHaveLength(2))
+  })
+})
+
+describe('B-31-a admin changes panel', () => {
+  it('lists who changed what, with the values before and after', async () => {
+    server()
+    renderAdmin()
+    const p = panel('Admin changes')
+    const rows = await within(p).findAllByRole('row')
+    const text = rows.slice(1).map((r) => r.textContent)
+    expect(text).toHaveLength(4)
+    expect(text[0]).toMatch(/admin@example\.com.*Started a data refresh/)
+    expect(text[1]).toMatch(/assistant\.ratePerMin: default → 7/)
+    expect(text[2]).toMatch(/gone.*ann@example\.com: role user → admin, disabled no → yes/) // a deleted admin shows as an id
+    expect(text[3]).toMatch(/Source sm: on → off/)
+  })
+
+  it('has an empty state and a reload', async () => {
+    let rows = []
+    const { fn } = server({ 'GET /api/admin/audit?limit=20': () => json(rows) })
+    renderAdmin()
+    expect(await within(panel('Admin changes')).findByText('No admin changes recorded yet')).toBeInTheDocument()
+    rows = AUDIT
+    await userEvent.click(within(panel('Admin changes')).getByRole('button', { name: 'Reload' }))
+    expect(await within(panel('Admin changes')).findByText(/Started a data refresh/)).toBeInTheDocument()
+    expect(calls(fn, 'GET', '/api/admin/audit?limit=20')).toHaveLength(2)
+  })
+
+  it('shows a load failure with the server message, and tries again', async () => {
+    let fail = true
+    server({ 'GET /api/admin/audit?limit=20': () => (fail ? json({ error: 'x', message: 'Audit is unavailable.' }, 500) : json(AUDIT)) })
+    renderAdmin()
+    const p = panel('Admin changes')
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Audit is unavailable.')
+    fail = false
+    await userEvent.click(within(p).getByRole('button', { name: 'Try again' }))
+    expect(await within(p).findByText(/Started a data refresh/)).toBeInTheDocument()
   })
 })
 

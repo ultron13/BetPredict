@@ -2,7 +2,7 @@
 // in-memory double and against the Redis adapter over a fake node-redis client (which is
 // itself backed by the double), so both adapters honour one behaviour.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER } from '../../scripts/lib/db.mjs'
+import { createDb, memoryKv, redisKv, SETTINGS, MAX_MESSAGES, SESSION_TTL_SECONDS, hashToken, MAX_SAVED_PER_USER, SET_IF_VER_LUA } from '../../scripts/lib/db.mjs'
 import { migrate, MIGRATIONS } from '../../scripts/migrate.mjs'
 
 /** A minimal node-redis v4 lookalike over the in-memory kv, to exercise redisKv's mapping. */
@@ -16,6 +16,12 @@ function fakeRedisClient() {
     zRem: (k, v) => m.zRem(k, v),
     zRange: (k, a, b, o) => { if (!o?.REV) throw new Error('only REV is used'); return m.zRangeRev(k, a, b) },
     zCard: (k) => m.zCard(k),
+    // EVAL of SET_IF_VER_LUA, emulated (the real script runs in the Redis integration test).
+    eval: async (script, { keys, arguments: a }) => {
+      if (script !== SET_IF_VER_LUA) throw new Error('unexpected script')
+      const r = await m.setJsonIfVer(keys[0], Number(a[0]), a[1], keys[1], Number(a[2]), a[3])
+      return r === 'ok' ? 1 : r === 'missing' ? 0 : -1
+    },
     // MULTI/EXEC: queued commands, applied together by exec().
     multi() {
       const ops = []
@@ -291,6 +297,50 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       // Another user cannot read it.
       const other = await db.createUser({ email: 'd@example.com', passwordHash: 'h' })
       expect(await db.getAccumulator(other.id, a.id)).toBeNull()
+    })
+  })
+
+  describe('B-04 saved accumulators carry a revision; a stale edit is refused, not applied', () => {
+    it('B-04-1 rev starts at 1 and counts user edits; server-side result stamps do not move it', async () => {
+      const u = await db.createUser({ email: 'r@example.com', passwordHash: 'h' })
+      const a = await db.saveAccumulator(u.id, { name: 'x', legs: [] })
+      expect(a.rev).toBe(1)
+      expect((await db.updateAccumulator(u.id, a.id, { name: 'y' })).rev).toBe(2)
+      expect((await db.updateAccumulator(u.id, a.id, { name: 'y' })).rev).toBe(2) // nothing changed
+      expect((await db.updateAccumulator(u.id, a.id, { results: {} })).rev).toBe(2) // grading, not an edit
+    })
+
+    it('B-04-2 ifRev: the matching revision applies; a stale one throws conflict with the current record and writes nothing', async () => {
+      const u = await db.createUser({ email: 's@example.com', passwordHash: 'h' })
+      const a = await db.saveAccumulator(u.id, { name: 'one', legs: [], stake: 10 })
+      const b = await db.updateAccumulator(u.id, a.id, { stake: 20 }, { ifRev: 1 })
+      expect(b).toMatchObject({ stake: 20, rev: 2 })
+      const err = await db.updateAccumulator(u.id, a.id, { stake: 99 }, { ifRev: 1 }).catch((e) => e)
+      expect(err).toMatchObject({ code: 'conflict', current: { stake: 20, rev: 2 } })
+      expect(await db.getAccumulator(u.id, a.id)).toMatchObject({ stake: 20, rev: 2 })
+      // A record from before revisions counts as rev 0.
+      await kv.set(`acca:${a.id}`, JSON.stringify({ ...(await db.getAccumulator(u.id, a.id)), rev: undefined }))
+      expect((await db.updateAccumulator(u.id, a.id, { stake: 5 }, { ifRev: 0 })).rev).toBe(1)
+    })
+
+    it('B-04-3 two edits racing from the same revision: exactly one wins', async () => {
+      const u = await db.createUser({ email: 't@example.com', passwordHash: 'h' })
+      const a = await db.saveAccumulator(u.id, { name: 'one', legs: [] })
+      const out = await Promise.allSettled([
+        db.updateAccumulator(u.id, a.id, { name: 'from phone' }, { ifRev: 1 }),
+        db.updateAccumulator(u.id, a.id, { name: 'from laptop' }, { ifRev: 1 }),
+      ])
+      expect(out.map((o) => o.status).sort()).toEqual(['fulfilled', 'rejected'])
+      const won = out.find((o) => o.status === 'fulfilled').value
+      expect(await db.getAccumulator(u.id, a.id)).toMatchObject({ name: won.name, rev: 2 })
+    })
+
+    it('B-04-5 an edit racing a delete cannot bring the accumulator back', async () => {
+      const u = await db.createUser({ email: 'v@example.com', passwordHash: 'h' })
+      const a = await db.saveAccumulator(u.id, { name: 'one', legs: [] })
+      await Promise.all([db.updateAccumulator(u.id, a.id, { name: 'two' }), db.deleteAccumulator(u.id, a.id)])
+      expect(await db.getAccumulator(u.id, a.id)).toBeNull()
+      expect(await db.listAccumulators(u.id)).toEqual([])
     })
   })
 

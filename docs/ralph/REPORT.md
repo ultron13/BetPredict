@@ -1,147 +1,136 @@
-# BETPREDICT hardening: running report
+# BETPREDICT hardening: report
 
-Branch `ralph/hardening` (from `main` at `38957a4`). Kept current every iteration.
+Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 31 (2026-12-09). The
+backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
+`docs/ENTERPRISE_AUDIT.md`.
 
-## 1. What the system is (discovery, iteration 1)
+## 1. Executive summary
 
-**Product.** BetPredict is a prediction aggregator and personal bet tracker. It pulls each day's
-fixtures and expert previews from public sources, adds a transparent model and bookmaker odds
-where configured, and builds its own accumulator tickets. Users can build their own
-accumulators, record bets they placed **elsewhere**, and see them graded. **It holds no
-balances, takes no deposits and places no bets.** The money it handles is figures the user
-types in (stake, cash-out) and figures it derives from them (returns, profit, ROI).
+BetPredict is a non-transactional prediction aggregator and bet tracker: it holds no funds and
+places no bets.
 
-**Stack.** Node 22, ESM JavaScript, no TypeScript. React 19 + Vite 6 SPA (`src/`). Express 5
-API (`server/`). Redis 7 is the only store, holding slates and application data. Shared pure
-logic lives in `shared/` and runs on both server and client. Vitest + Testing Library cover
-unit, integration and UI tests; Playwright covers end-to-end. GitHub Actions CI
-(`.github/workflows/ci.yml`) runs lint, coverage (85 % gate), build and `npm audit`.
+What thirty iterations did:
+- made the money arithmetic exact and the data writes atomic and race-safe;
+- completed the authentication and account flows, except for email;
+- added a container image, metrics, startup configuration checks, and secret and image scanning;
+- removed the measured CPU hot spots (`/api/stats` p50 2,020 → 37 ms, `/api/slate` 993 → 89 ms at
+  concurrency 10) and the 320 px reflow and contrast failures;
+- shared the rate limits through Redis, added an admin audit trail, optional two-step sign-in
+  (server and screens) and failed-sign-in security events.
 
-**Entry points.**
-| Entry | What |
+Sweep 25 re-audited operations and observability. The image, rebuilt with today's code, passed CI's
+smoke steps and the Trivy scan locally. It found one gap: failed sign-ins are not logged as
+security events (B-40, P2).
+
+All gates pass: verify (1266 tests) and e2e 20/20 at `91dee94` and after; storage tests against
+real Redis 1266/1266 at `ccc2888` (no storage change since). B-40 was fixed in iteration 26 and B-31-b-2 in iteration 27. Sweep 28 audited accessibility in a
+real browser and found two WCAG failures: the Sign in button has no accessible name on phones
+(B-42, P2) and focus is lost in the two-step flows (B-43, P2). Both were fixed in iteration 29,
+with checks that failed first in a real browser. Sweep 30 re-audited accessibility on 78 live
+views (clean, with a control showing the checker catches injected faults) and repeated the
+backup and restore drill (87/87 keys identical). It found no new P0–P2 item, so no P0–P2 item is
+open. Sweep 31 re-measured performance (every route's p95 ≤ 155 ms at concurrency 10, unchanged
+since sweep 20) and observability (failed-sign-in events, metrics and log hygiene on a running
+API) and found nothing new. Verdict: conditionally production-ready for a small single-host launch under the
+conditions in §10.
+
+## 2. Changes since the start of the loop, by area
+
+| Area | Changes (commit) |
 |---|---|
-| `server/index.mjs` → `server/app.mjs` | API, `/api/*`. Also serves `dist/` and runs the in-process auto-update (hourly, plus 00:01 local) |
-| `scripts/fetch-predictions.mjs` | Builds today's slate, the next two days' slates and the tickets, from the sources |
-| `scripts/settle.mjs` | Collects final scores, grades tips and tickets, writes static snapshots |
-| `scripts/rebuild-accas.mjs`, `migrate.mjs`, `create-admin.mjs` | Operations tools |
-| `src/main.jsx` | SPA. Falls back to `public/data/*.json` snapshots when the API is down |
+| Money | exact integer minor units, stakes ≤ 2 dp (`15f5381`, B-01) |
+| Data | atomic refresh-lock release (`0088fed`, B-30); record + index in one transaction (`f6989b9`, B-02); audit trail on money edits (`7c59725`, B-08); settlement idempotency pinned (`fb8adc6`, B-09); user deletion in one step (`db7cd9c`, B-18); revisions and stale-edit checks (`dcbfcd5`, B-04); compare-and-set in Redis across processes (`035353e`, B-20); N+1 list reads removed (`2539131`, B-28) |
+| Security | optional two-step sign-in, server side (`ccc2888`, B-31-b-1); admin audit trail with before/after (`853b905`, B-31-a); rate limits shared through Redis (`0c297db`, B-29); sign-up throttle (`14919aa`, B-03); CORS none by default in production (`9a3acbc`, B-17); startup config checks (`9a3acbc`, B-23); gitleaks and Trivy in CI, runtime image without npm (`4c93fe6`, B-26) |
+| Accounts | change password and delete my account, API and UI (`d0b1362`, `1af1bf4`, B-21, B-22) |
+| Observability | request ids (`3687edd`, B-05); access log, `/api/metrics`, `/api/live` (`496e8d2`, B-24) |
+| Performance | slate and history bodies cached with ETags and gzip (`f8a9dd9`, B-37); stats, history and dates cached, shared in-flight builds (`b92bdb6`, B-32) |
+| Accessibility | no sideways scroll at 320 px (`2633c66`, B-33); AA contrast on the selected day and counts (`dc841e9`, B-34); phone e2e checks that can fail (`8e7d8e2`, B-36) |
+| Reliability / ops | Redis backup/restore scripts, rehearsed (`4ded389`, B-07); container image and compose stack (`72ed096`, B-25); offline fallback serves fresh snapshots (`e112e4d`, B-27) |
+| Types / CI | `tsc --checkJs` over `shared/` (`d6740e1`, B-06), then `server/` and `scripts/` (`10e4d3f`, B-19); CI on every branch with Redis and e2e (`8d0e28a`, B-16) |
+| Docs | full docs set (`902716b`) |
 
-**Data model (Redis).** `slate:{date}` + `slate:index` (31-day TTL; the next two days are
-stored without an index entry). `user:{id}`, `user:email:{email}` (claimed with `SET NX`),
-`session:{sha256(token)}` (30-day TTL, only the hash stored), `acca:{id}` +
-`user:{id}:accas` (saved/tracked accumulators, owner-scoped), `conv:{id}` (assistant
-conversations), `job:{id}` (fetch/settle runs), `settings`. Versioned migrations
-(`npm run migrate`).
+## 3. Critical issues found, and their status
 
-**Auth.** Email + password. Passwords use scrypt (N 2^15) with constant-time comparison.
-Sessions use an opaque random token in an HttpOnly, SameSite=Lax cookie (Secure in
-production); only its hash is stored. Roles are `user` and `admin`; admin routes check the
-role on the server. A CSRF guard covers state-changing requests. Login is throttled to 10 per
-15 minutes. There is a global `/api` rate limit (120 per minute) and a separate assistant limit.
+| Issue | Priority | Status |
+|---|---|---|
+| CI red on `main` since 5 Dec (tests needed a live Redis) | P0 | fixed `09c3958` |
+| Half-cent rounding errors and drifting sums in returns and profit | P1 | fixed B-01 |
+| Half-written saved bets; per-user limit passable under races | P1 | fixed B-02 |
+| Racing edit could resurrect a deleted accumulator; silent overwrites | P1 | fixed B-04, B-20 |
+| Offline fallback showed data as old as the last deploy | P1 | fixed B-27 |
+| `/api/stats` recomputed per request: ~0.5 s CPU each; one client can saturate the API | P1 | fixed B-32 (`b92bdb6`) |
+| No password reset or email verification; sign-up reveals registered emails | P1 | **blocked B-12** (email provider) |
 
-**Core workflows.** Fetch (sources → slate → tickets) → API/snapshots → UI (Predictions,
-Accumulators, Builder, Tracker, Results, Performance). Settlement grades tips from final scores.
-Tracked bets are graded from the legs' results, which are stored on the bet. The money figures
-are computed in `shared/slip.mjs` (`slipSummary`, `settleSlip`, `settleTracked`,
-`trackerSummary`, `profitSeries`).
+## 4. Security, data integrity, money and prediction logic
 
-## 2. Baseline (iteration 1, 2026-12-09, branch head `c66600a`)
+See `docs/SECURITY.md` (each control with its test) and `docs/DATABASE.md` (each integrity
+guarantee with its test). In short: scrypt, hashed sessions revoked on password change, CSRF
+header, owner checks returning 404, admin checks returning 403, throttles on every credential
+route, secrets never in responses, logs or the bundle; transactions, compare-and-set, an audit
+trail, idempotent settlement, additive migrations; money in exact minor units with half-cent
+tests; forecasts scored with proper scoring rules, intervals and small-sample flags, in-play
+forecasts excluded.
+
+## 5. Performance and UX: before and after
+
+| Measurement | Before | After |
+|---|---|---|
+| List 200 saved accumulators (local Redis, median / p90) | 55.7 / 95.9 ms | 5.6 / 13.1 ms (B-28) |
+| Container image HIGH/CRITICAL findings | 46 | 0 (B-26) |
+| `/api/stats` under 10 concurrent clients, warm (p50 / p95) | 2,020 ms / not reached (run stopped after 5 min) | 81 / 171 ms (B-32; load ~5–6) |
+| `/api/slate` under 10 concurrent clients (p50 / p95) | 993 / 2,020 ms (iteration 16, load 5–6) | 81 / 152 ms (B-37, load 2–5) |
+| Sideways scroll at 320 px | 10–13 px on 4 pages (live); 173 px on the e2e fixture | 0 px on every page, 320 and 375 px, both themes (B-33; e2e-guarded by B-36) |
+| Lowest text contrast | 1.71:1 (dark theme, selected day) | 4.92:1 (B-34; e2e-guarded) |
+| Every public route at concurrency 10 (sweep 20, live data, load ~4.5) | `/api/stats` p50 2,020 ms (sweep 15) | p95 ≤ 155 ms on all; warm slate 3–6 ms server-side |
+| Main JS chunk | 316.82 kB (103.84 kB gzip) | unchanged (no budget enforced: B-39) |
+
+## 6. Tests run
 
 | Check | Command | Result |
 |---|---|---|
-| Lint | `npm run lint` | pass (exit 0, 24 s) |
-| Type check | none configured (no `tsc`, `jsconfig`, or `@ts-check`) | **n/a**: backlog B-06 |
-| Unit/integration/UI tests | `npx vitest run` | **1124 / 1124 passed**, 84 files, 2 m 24 s |
-| Coverage | `npx vitest run --coverage` | statements 98.3 % (9128/9285), branches 93.03 %, functions 98.07 %, lines 99.2 % |
-| Build | `npm run build` | pass; main chunk 310.35 kB (gzip 102.08 kB) |
-| Dependencies | `npm audit` and `npm audit --omit=dev` | 0 vulnerabilities |
-| End-to-end | `npm run e2e` | 15 / 15 passed (run 2026-12-09 05:5x UTC, before this loop; not re-run in iteration 1) |
+| verify (sweep 30, `6492cc8`) | `npm run verify` | **passed**: lint, typecheck, 1266 passed + 11 skipped (real-Redis tests without `REDIS_TEST_URL`), coverage 98.08 % statements, build |
+| Real Redis (`ccc2888`, iteration 24) | `REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run` | **passed** 1266/1266 |
+| e2e (`91dee94`) | `npm run e2e` | **passed** 20/20 (re-run at the end of sweep 30, see PROGRESS) |
+| Audit (iteration 24, after adding `otpauth`) | `npm audit`, `npm audit --omit=dev --audit-level=high` | **passed**: 0 vulnerabilities |
+| Restore drill (sweep 30) | `scripts/redis-backup.sh`, `scripts/redis-restore.sh` into a new container | **passed**: 87/87 keys byte-identical; API on the copy served identical dates, slate and history |
+| Container (sweep 25) | `docker build`, then CI's smoke steps locally; Trivy 0.58.1 | **passed**: health, live, site 200; uid 1000; `rl:*` keys in Redis; `SIGTERM` exit 0; bad `MFA_KEY` → `config_invalid`, value not printed; 0 HIGH/CRITICAL. **Not run** on GitHub (branch not pushed) |
+| Flaky | B-15 | fixed in iteration 21; 2 UI timeouts came back at load 9.0 in iteration 27, and both passed alone (recorded per §5.9) |
 
-Earlier the same day, a full run with the dev servers and a browser also running had 5
-timeouts in heavy tests (compare, Dixon–Coles fit, create-admin, calibration). The same files
-pass when run alone. Recorded as B-15.
+## 7. Deployment readiness (executed, not only documented)
 
-## 3. Summary of changes
-- (iteration 1) Discovery only. One carried-over commit: `c66600a` (I-23, finished before
-  this loop: mixed track record, phone day-switch layout).
-- (iteration 2) `15f5381` exact decimal money (B-01); `14919aa` sign-up throttle (B-03);
-  `f6989b9` atomic record+index writes and a race-safe per-user limit (B-02).
-- (iteration 3) `7c59725` audit trail for tracked-bet money/placement edits (B-08);
-  `fb8adc6` settlement idempotency pinned by tests (B-09); `db7cd9c` user deletion in one
-  transaction (B-18); `626d649` e2e every-page check given headroom (B-15, part).
-- (iteration 4) `d6740e1` type check of `shared/` with `tsc --checkJs`, in `verify` and CI
-  (B-06). It found and fixed `slateZone()` throwing where `process` is undefined.
-- (iteration 5) `3687edd` request ids on every response, in failure logs and in 500 bodies
-  (B-05).
+Executed: the image built and ran against a scratch Redis (live, health and site 200; migrations
+ran; non-root; clean `SIGTERM`, exit 0; repeated at sweep 25 with the current code); a backup and restore drill (76/76 keys identical); the API
+on the restored copy. Not executed: a deployment to a real host behind TLS, the compose stack with
+a filled-in `.env`, several replicas, a managed Redis.
 
-## 4. Critical issues fixed
-- No P0 found. P1 fixed:
-  - Money rounding: half-cents rounded the wrong way. 1 × 1.015 showed 1.01, the exact
-    figure is 1.02. Sums drifted (1000 × 0.1 ≠ 100 in floats) (B-01).
-  - A saved bet could be half-written (record without index or the reverse). Concurrent saves
-    could pass the 200-per-user limit (B-02).
-  - A failure part-way through deleting a user left it half deleted, its email still claimed
-    (B-18).
-  - Stake and cash-out edits on tracked bets left no record of the earlier value (B-08).
-  - There was no type check (B-06). It now runs in CI.
+## 8. Scorecard
 
-## 5. Security / architecture changes
-- Sign-ups throttled per address, 5 per hour; 429 `rate_limited` (B-03).
-- `X-Request-Id` on every response; incoming ids are validated so they cannot inject into log
-  lines (B-05).
-- `kv.batch()` transaction primitive in the data layer (B-02, B-18). `shared/money.mjs` is the
-  one place for money arithmetic (B-01). Server-written audit trail on tracked bets (B-08).
-- No migrations. Stored stakes and cash-outs are normalised to whole cents when written; existing
-  records are read as before.
+Current scores with their evidence: `docs/ENTERPRISE_AUDIT.md`.
 
-## 6. Performance / UX changes
-- `c66600a`: on phones, the day switch wraps 2 × 2. Before, "Mixed" was hidden behind a
-  sideways scroll.
+Sweep 20 re-scored Performance 55 → 72, Accessibility 60 → 70, Data integrity 85 → 86 and
+Testing 88 → 86. Sweep 25 re-scored Security 78 → 80 (B-29, B-31-a, B-31-b-1, image re-scan) and
+Authorization 85 → 86 (audit trail). Iterations 26–27 raised Observability 70 → 72 (B-40) and
+Authentication 75 → 80 (B-31-b-2). Sweep 28 lowered Accessibility 70 → 66 (B-42, B-43). Sweep 30 raised Accessibility 66 → 72 and
+Operations 68 → 70 on new evidence. Operations (68) and Observability (70) were re-audited and
+are unchanged.
 
-## 7. Test commands and results (latest: iteration 5, branch head `3687edd`)
-| Check | Command | Result |
-|---|---|---|
-| Lint | `npm run lint` | pass |
-| Type check | `npm run typecheck` (`tsc -p tsconfig.json`, `shared/` only) | pass |
-| Tests + coverage | `npx vitest run --coverage` | 1149 / 1149, 86 files; statements 98.3 %, branches 93.02 %, functions 98.09 %, lines 99.19 % (third run this iteration; the two earlier runs under heavy load had 2 and 14 timeouts, see B-15) |
-| Build | `npm run build` | pass |
-| Dependencies | `npm audit` | 0 vulnerabilities |
-| e2e | `npm run e2e` | 15 / 15 in iteration 3; not re-run since (no UI change) |
+The rest: architecture 80, authentication 75, prediction logic 82, financial calculations 88,
+UI/UX 72, CI/CD 78, documentation 85.
 
-Each new behaviour test was confirmed failing without its fix: B-01 (3), B-02 (6),
-B-03 (1), B-08 (2), B-18 (2), B-06 (1), B-05 (2). B-09 pins behaviour that was already correct.
+## 9. Remaining work
 
-## 8. Remaining technical debt
-Open in BACKLOG.md, all P2/P3:
-- B-04 concurrent edits of one saved accumulator: last write wins (no version check).
-- B-12 registration answers 409 `email_taken`, which reveals that an account exists.
-- B-15 heavy vitest suites time out under CPU load (seen again in iteration 5: 14 timeouts at
-  load ~10, then 1149/1149 at load ~5). The e2e case is fixed.
-- B-19 type check covers `shared/` only, and is non-strict.
-- B-13 mixed tickets have no AI summaries; B-14 old 8 Dec history entries undated; B-17
-  `CORS_ORIGIN` defaults to `*` (reads only, no credentials).
-- Money is exact in tracked bets and slips. Odds and probabilities for display still use
-  float rounding (`r2`), which is display only and not money.
+- **P1:** none open and actionable.
+- **P2:** none open.
+- **P3:** B-41 (renew recovery codes), B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
+- **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
+  (optional stake budget and cool-off?), B-12 (which email provider, for password reset and
+  verification?).
 
-## 9. Enterprise-readiness gaps
-- One Redis instance holds everything (sessions, users, slates), and there is no documented
-  backup / restore / rollback drill (B-07).
-- Request ids exist now (B-05), but there is no centralised error reporting. Logs are
-  structured JSON but not shipped anywhere.
-- e2e is not in CI, and CI runs only on pushes to `main` and on PRs (B-16).
-- No staging environment or deploy pipeline is described beyond `npm run server`.
-- Age verification is self-declared, and there are no user stake limits (B-10, B-11, blocked).
+## 10. Verdict
 
-## 10. Blocked items needing human decisions
-- **B-10:** Is the 18+ self-declaration enough for where you plan to operate, or do you need
-  real age or identity verification? Which countries?
-- **B-11:** Should users get an optional weekly stake budget or cool-off period on tracked
-  bets? These would be warnings only, since the app places no bets.
-
-## 11. Recommended next steps
-1. Answer B-10 and B-11.
-2. B-07: write and rehearse a Redis backup/restore runbook (RDB/AOF snapshot, restore into
-   a scratch container, smoke test).
-3. B-15: timeout headroom for the heavy vitest files. B-16: e2e in CI on every branch.
-4. B-19: widen the type check to `server/` and `scripts/`, then the UI.
-5. B-04: optimistic version check on saved-accumulator edits. B-12: neutral sign-up reply.
+**Conditionally production-ready** for a small launch on a single host behind TLS, under these
+conditions: deploy to staging first; schedule off-host encrypted backups with one
+restore drill; ship logs with the alerts in `docs/OPERATIONS.md`; decide B-10 before marketing
+and B-12 before inviting users who need password resets. Several replicas are
+untested: rate limits and the refresh lock are shared through Redis, but no multi-replica
+deployment has been run. It is not ready for payments or for placing bets.

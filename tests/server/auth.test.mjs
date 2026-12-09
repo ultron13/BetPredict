@@ -232,3 +232,84 @@ describe('security', () => {
     expect(res.body).toEqual({ error: 'internal_error', requestId: res.headers['x-request-id'] })
   })
 })
+
+describe('B-21 change password', () => {
+  const NEW = 'a different long passphrase'
+  it('B-21-1 needs the current password; signs out every other session; this one continues', async () => {
+    const { app, logs } = setup()
+    const here = cookiePair(await register(app))
+    const phone = cookiePair(await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW }))
+    const change = (cookie, body) => request(app).post('/api/auth/password').set(H).set('Cookie', cookie).send(body)
+
+    expect((await request(app).post('/api/auth/password').set(H).send({ currentPassword: PW, newPassword: NEW })).status).toBe(401)
+    expect((await request(app).post('/api/auth/password').set('Cookie', here).send({ currentPassword: PW, newPassword: NEW })).status).toBe(403) // CSRF header
+    const wrong = await change(here, { currentPassword: 'not the password', newPassword: NEW })
+    expect(wrong.status).toBe(401)
+    expect(wrong.body).toMatchObject({ error: 'invalid_credentials', field: 'currentPassword' })
+    expect((await change(here, { currentPassword: PW, newPassword: 'short' })).body).toMatchObject({ error: 'invalid_request', field: 'newPassword' })
+    expect((await change(here, { currentPassword: PW, newPassword: PW })).body).toMatchObject({ error: 'invalid_request', field: 'newPassword' })
+
+    const ok = await change(here, { currentPassword: PW, newPassword: NEW })
+    expect(ok.status).toBe(200)
+    expect(ok.body.user.email).toBe('ann@example.com')
+    const fresh = cookiePair(ok)
+    expect(fresh).not.toBe(here)
+    expect((await request(app).get('/api/auth/me').set('Cookie', fresh)).status).toBe(200)
+    expect((await request(app).get('/api/auth/me').set('Cookie', phone)).status).toBe(401)
+    expect((await request(app).get('/api/auth/me').set('Cookie', here)).status).toBe(401)
+    expect((await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW })).status).toBe(401)
+    expect((await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: NEW })).status).toBe(200)
+    expect(logs.some((l) => l.includes('password_changed'))).toBe(true)
+    expect(logs.join('\n')).not.toContain(NEW) // never logged
+  })
+
+  it('B-21-2 guessing the current password is throttled like sign-in', async () => {
+    const { app } = setup({ loginLimitPerWindow: 3 })
+    const here = cookiePair(await register(app))
+    const codes = []
+    for (let i = 0; i < 4; i++) codes.push((await request(app).post('/api/auth/password').set(H).set('Cookie', here).send({ currentPassword: `guess ${i} xxxxxxx`, newPassword: NEW })).status)
+    expect(codes).toEqual([401, 401, 401, 429])
+  })
+})
+
+describe('B-22 delete my account', () => {
+  it('B-22-1 needs the password; removes the account and everything it owns; signs out everywhere', async () => {
+    const { app, db, logs } = setup()
+    const here = cookiePair(await register(app))
+    const phone = cookiePair(await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW }))
+    const user = await db.getUserByEmail('ann@example.com')
+    await db.saveAccumulator(user.id, { name: 'x', legs: [] })
+    await db.createConversation(user.id, { title: 't' })
+    const del = (cookie, body) => request(app).delete('/api/auth/me').set(H).set('Cookie', cookie).send(body)
+
+    expect((await request(app).delete('/api/auth/me').set(H).send({ password: PW })).status).toBe(401)
+    expect((await request(app).delete('/api/auth/me').set('Cookie', here).send({ password: PW })).status).toBe(403)
+    expect((await del(here, { password: 'not the password' })).body).toMatchObject({ error: 'invalid_credentials', field: 'password' })
+    expect(await db.getUser(user.id)).not.toBeNull()
+
+    const res = await del(here, { password: PW })
+    expect(res.status).toBe(204)
+    expect(sessionCookie(res)).toMatch(/Expires=Thu, 01 Jan 1970/)
+    expect(await db.getUser(user.id)).toBeNull()
+    expect(await db.listAccumulators(user.id)).toEqual([])
+    expect((await request(app).get('/api/auth/me').set('Cookie', phone)).status).toBe(401)
+    expect((await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW })).status).toBe(401)
+    expect((await register(app)).status).toBe(201) // the email is free again
+    expect(logs.some((l) => l.includes('account_deleted'))).toBe(true)
+  })
+
+  it('B-22-2 the last administrator cannot delete their own account', async () => {
+    const { app, db } = setup()
+    const here = cookiePair(await register(app))
+    const ann = await db.getUserByEmail('ann@example.com')
+    await db.updateUser(ann.id, { role: 'admin' })
+    const res = await request(app).delete('/api/auth/me').set(H).set('Cookie', here).send({ password: PW })
+    expect(res.status).toBe(409)
+    expect(res.body.error).toBe('last_admin')
+    expect(await db.getUser(ann.id)).not.toBeNull()
+    // With a second administrator it is allowed.
+    await register(app, { email: 'bob@example.com', password: PW })
+    await db.updateUser((await db.getUserByEmail('bob@example.com')).id, { role: 'admin' })
+    expect((await request(app).delete('/api/auth/me').set(H).set('Cookie', here).send({ password: PW })).status).toBe(204)
+  })
+})

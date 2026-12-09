@@ -126,7 +126,7 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
  * Every BetPredict accumulator built in the retained window, newest first, each graded
  * from its slate's ledger with per-leg results. `status` filters ('won', 'lost', …).
  */
-export function accumulatorHistory(slates, { status } = {}) {
+export function accumulatorHistory(slates, { status = undefined } = {}) {
   const out = []
   const seen = new Set()
   for (const slate of slates) {
@@ -212,6 +212,7 @@ export function forecastScores(matches) {
     }
     if (row.market && row.model) pairs.push(row)
   }
+  /** @type {Record<string, any>} */
   const out = Object.fromEntries(FORECASTERS.map((f) => [f, meanOf(per[f])]))
   out.paired = null
   if (pairs.length) {

@@ -1,0 +1,87 @@
+// B-20: saved-accumulator writes against a real Redis, as two API processes would make them.
+// Runs only with REDIS_TEST_URL set to a separate, disposable database (it is flushed), e.g.
+//   REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run tests/scripts/db-redis.integration.test.mjs
+// CI provides one (.github/workflows/ci.yml). Database 0 is refused.
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { createClient } from 'redis'
+import { createDb, redisKv } from '../../scripts/lib/db.mjs'
+
+const URL = process.env.REDIS_TEST_URL
+const dbIndex = URL ? Number(new globalThis.URL(URL).pathname.slice(1) || 0) : 0
+
+describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', () => {
+  const clients = []
+  let A
+  let B
+  let kvB
+  let pause = null // set to a promise: B's next read of an accumulator waits for it
+  beforeAll(async () => {
+    if (!(dbIndex >= 1)) throw new Error('REDIS_TEST_URL must select a database other than 0 (it is flushed)')
+    for (let i = 0; i < 2; i++) clients.push(await createClient({ url: URL }).connect())
+    const quiet = { log: { warn: () => {} } }
+    A = createDb(redisKv(clients[0]), quiet)
+    const real = redisKv(clients[1])
+    // Process B, able to stop between reading an accumulator and writing it.
+    kvB = { ...real, get: async (k) => { const v = await real.get(k); if (pause && k.startsWith('acca:')) { const p = pause; pause = null; await p } return v } }
+    B = createDb(kvB, quiet)
+  })
+  afterAll(async () => { for (const c of clients) await c.quit() })
+  beforeEach(async () => { await clients[0].flushDb() })
+
+  const setup = async () => {
+    const u = await A.createUser({ email: `u${Math.random()}@example.com`, passwordHash: 'h' })
+    const acca = await A.saveAccumulator(u.id, { name: 'one', legs: [], stake: 10 })
+    return { u, acca }
+  }
+  /** B reads, then A writes, then B tries to write from its old read. */
+  const interleave = async (bWrite, aWrite) => {
+    let release
+    pause = new Promise((r) => { release = r })
+    const b = bWrite().then((v) => ({ ok: v }), (e) => ({ err: e }))
+    await new Promise((r) => setTimeout(r, 30)) // B has read and is waiting
+    const a = await aWrite()
+    release()
+    return { a, b: await b }
+  }
+
+  it('B-20-1 the same ifRev from two processes: one applies, the other is a conflict', async () => {
+    const { u, acca } = await setup()
+    const { a, b } = await interleave(
+      () => B.updateAccumulator(u.id, acca.id, { stake: 30 }, { ifRev: 1 }),
+      () => A.updateAccumulator(u.id, acca.id, { stake: 20 }, { ifRev: 1 }),
+    )
+    expect(a).toMatchObject({ stake: 20, rev: 2 })
+    expect(b.err).toMatchObject({ code: 'conflict', current: { stake: 20, rev: 2 } })
+    expect(await A.getAccumulator(u.id, acca.id)).toMatchObject({ stake: 20, rev: 2 })
+  })
+
+  it('B-20-2 without ifRev neither write is lost: B re-reads and applies on top', async () => {
+    const { u, acca } = await setup()
+    const { b } = await interleave(
+      () => B.updateAccumulator(u.id, acca.id, { name: 'from B' }),
+      () => A.updateAccumulator(u.id, acca.id, { stake: 25 }),
+    )
+    expect(b.ok).toMatchObject({ name: 'from B', stake: 25, rev: 3 })
+    expect(await A.getAccumulator(u.id, acca.id)).toMatchObject({ name: 'from B', stake: 25, rev: 3, ver: 2 })
+  })
+
+  it('B-20-3 a grading stamp (rev unchanged) is not wiped by a racing edit', async () => {
+    const { u, acca } = await setup()
+    await interleave(
+      () => B.updateAccumulator(u.id, acca.id, { name: 'renamed' }),
+      () => A.updateAccumulator(u.id, acca.id, { results: {} , cashOut: 12 }),
+    )
+    expect(await A.getAccumulator(u.id, acca.id)).toMatchObject({ name: 'renamed', cashOut: 12 })
+  })
+
+  it('B-20-4 a delete by another process is never undone by a write that read before it', async () => {
+    const { u, acca } = await setup()
+    const { b } = await interleave(
+      () => B.updateAccumulator(u.id, acca.id, { name: 'late edit' }),
+      () => A.deleteAccumulator(u.id, acca.id),
+    )
+    expect(b.ok).toBeNull()
+    expect(await A.getAccumulator(u.id, acca.id)).toBeNull()
+    expect(await A.listAccumulators(u.id)).toEqual([])
+  })
+})

@@ -20,7 +20,7 @@ export class OpenRouterError extends Error {
  */
 export async function chat({
   apiKey, model = DEFAULT_MODEL, messages, maxTokens = 2500, temperature = 0.3,
-  timeoutMs = 45_000, appUrl, tools, toolChoice, fetchImpl = (...a) => fetch(...a),
+  timeoutMs = 45_000, appUrl, tools, toolChoice, fetchImpl = (input, init) => fetch(input, init),
 }) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
@@ -64,7 +64,7 @@ export async function chat({
  */
 export async function chatStream({
   apiKey, model = DEFAULT_MODEL, messages, maxTokens = 2500, temperature = 0.3,
-  timeoutMs = 45_000, appUrl, tools, toolChoice, onText, fetchImpl = (...a) => fetch(...a),
+  timeoutMs = 45_000, appUrl, tools, toolChoice, onText, fetchImpl = (input, init) => fetch(input, init),
 }) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)

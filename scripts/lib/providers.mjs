@@ -465,7 +465,7 @@ export async function scrapeSportskeeda() {
   const map = new Map()
   try {
     const listings = await Promise.allSettled(SPORTSKEEDA_FOOTBALL_LISTINGS.map((u) => getHtml(u)))
-    if (!listings.some((r) => r.status === 'fulfilled')) throw listings[0].reason
+    if (!listings.some((r) => r.status === 'fulfilled')) throw /** @type {PromiseRejectedResult} */ (listings[0]).reason
     const links = sportskeedaFootballLinks(listings.filter((r) => r.status === 'fulfilled').map((r) => r.value))
     await pool(links, 6, async (l) => {
       let html

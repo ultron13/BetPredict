@@ -1,0 +1,157 @@
+// B-31-b-1: a second sign-in factor (TOTP, RFC 6238) with recovery codes. Optional: an
+// account without it signs in as before.
+import { describe, it, expect } from 'vitest'
+import request from 'supertest'
+import { randomBytes } from 'node:crypto'
+import * as OTPAuth from 'otpauth'
+import { createApp } from '../../server/app.mjs'
+import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
+import { checkCode, encryptSecret, decryptSecret, newRecoveryCodes, hashRecoveryCode } from '../../server/mfa.mjs'
+
+const H = { 'X-Requested-With': 'BetPredict' }
+const PW = 'correct horse battery'
+const KEY = randomBytes(32)
+const codeFor = (secret, timestamp = Date.now()) => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), digits: 6, period: 30, algorithm: 'SHA1' }).generate({ timestamp })
+
+describe('B-31-b-1 TOTP checks', () => {
+  // RFC 6238 Appendix B, SHA-1, secret "12345678901234567890": 94287082 at T=59 s, 07081804 at
+  // T=1111111109 s. Six digits are the last six.
+  const RFC = OTPAuth.Secret.fromLatin1('12345678901234567890').base32
+  it('matches the RFC 6238 test vectors', () => {
+    expect(checkCode(RFC, '287082', { now: 59_000 })).toEqual({ ok: true, step: 1 })
+    expect(checkCode(RFC, '081804', { now: 1_111_111_109_000 })).toEqual({ ok: true, step: 37_037_036 })
+  })
+  it('accepts one step either side for clock drift, and nothing further', () => {
+    const now = 1_111_111_109_000
+    expect(checkCode(RFC, codeFor(RFC, now - 30_000), { now }).ok).toBe(true)
+    expect(checkCode(RFC, codeFor(RFC, now + 30_000), { now }).ok).toBe(true)
+    expect(checkCode(RFC, codeFor(RFC, now - 90_000), { now }).ok).toBe(false)
+  })
+  it('refuses a code from a step already used (replay), and malformed codes', () => {
+    const now = 1_111_111_109_000
+    const c = codeFor(RFC, now)
+    const first = checkCode(RFC, c, { now })
+    expect(first.ok).toBe(true)
+    expect(checkCode(RFC, c, { now, lastStep: first.step })).toEqual({ ok: false, reason: 'replayed' })
+    for (const bad of ['', '12345', '1234567', 'abcdef', null, 123456]) expect(checkCode(RFC, bad, { now }).ok).toBe(false)
+  })
+  it('encrypts the secret with AES-256-GCM: round trip, and a wrong key or a changed byte fails', () => {
+    const blob = encryptSecret('JBSWY3DPEHPK3PXP', KEY)
+    expect(blob).not.toContain('JBSWY3DPEHPK3PXP')
+    expect(decryptSecret(blob, KEY)).toBe('JBSWY3DPEHPK3PXP')
+    expect(() => decryptSecret(blob, randomBytes(32))).toThrow()
+    const tampered = blob.slice(0, -2) + (blob.at(-2) === 'A' ? 'B' : 'A') + blob.at(-1)
+    expect(() => decryptSecret(tampered, KEY)).toThrow()
+  })
+  it('makes 8 distinct recovery codes, stored only as hashes', () => {
+    const codes = newRecoveryCodes()
+    expect(codes).toHaveLength(8)
+    expect(new Set(codes).size).toBe(8)
+    for (const c of codes) expect(c).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/)
+    expect(hashRecoveryCode(codes[0])).toMatch(/^[0-9a-f]{64}$/)
+    expect(hashRecoveryCode(codes[0].toUpperCase().replace('-', ' '))).toBe(hashRecoveryCode(codes[0])) // typed loosely
+  })
+})
+
+async function setup({ mfaKey = KEY } = {}) {
+  const db = createDb(memoryKv(), { log: { warn: () => {} } })
+  const store = { listDates: async () => [], getSlate: async () => null, getSlates: async () => [], ping: async () => true }
+  const app = createApp({ store, db, log: () => {}, mfaKey, loginLimitPerWindow: 1000 })
+  const reg = await request(app).post('/api/auth/register').set(H).send({ email: 'admin@example.com', password: PW })
+  await db.updateUser(reg.body.user.id, { role: 'admin' })
+  const cookie = reg.headers['set-cookie'][0].split(';')[0]
+  const post = (p, b, c = cookie) => request(app).post(p).set(H).set('Cookie', c).send(b)
+  const login = (b) => request(app).post('/api/auth/login').set(H).send({ email: 'admin@example.com', password: PW, ...b })
+  return { app, db, id: reg.body.user.id, cookie, post, login }
+}
+/** Enrols the account; returns the secret and the recovery codes. */
+async function enrol(t) {
+  const s = await t.post('/api/auth/mfa/setup', { password: PW })
+  expect(s.status).toBe(200)
+  const e = await t.post('/api/auth/mfa/enable', { code: codeFor(s.body.secret) })
+  expect(e.status).toBe(200)
+  return { secret: s.body.secret, recovery: e.body.recoveryCodes, uri: s.body.uri }
+}
+
+describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
+  it('enrols with the password and a first valid code, and the account shows it', async () => {
+    const t = await setup()
+    expect((await t.post('/api/auth/mfa/setup', { password: 'wrong' })).status).toBe(401)
+    const { secret, recovery, uri } = await enrol(t)
+    expect(secret).toMatch(/^[A-Z2-7]{32}$/)
+    expect(uri).toMatch(/^otpauth:\/\/totp\/BetPredict:admin%40example\.com\?/)
+    expect(recovery).toHaveLength(8)
+    expect((await request(t.app).get('/api/auth/me').set('Cookie', t.cookie)).body.user.mfaEnabled).toBe(true)
+    // Stored encrypted, recovery codes hashed.
+    const raw = JSON.stringify(await t.db.getUser(t.id))
+    expect(raw).not.toContain(secret)
+    for (const c of recovery) expect(raw).not.toContain(c)
+  })
+
+  it('a wrong first code does not enable it', async () => {
+    const t = await setup()
+    await t.post('/api/auth/mfa/setup', { password: PW })
+    const r = await t.post('/api/auth/mfa/enable', { code: '000000' })
+    expect([r.status, r.body.error]).toEqual([400, 'invalid_code'])
+    expect((await t.login({})).status).toBe(200) // still password only
+  })
+
+  it('sign-in then needs a code: none, wrong, right, replayed', async () => {
+    const t = await setup()
+    const { secret } = await enrol(t)
+    const none = await t.login({})
+    expect([none.status, none.body.error]).toEqual([401, 'mfa_required'])
+    expect(none.headers['set-cookie']).toBeUndefined()
+    const wrong = await t.login({ code: '000000' })
+    expect([wrong.status, wrong.body.error]).toEqual([401, 'invalid_code'])
+    expect(wrong.headers['set-cookie']).toBeUndefined()
+    // A wrong password with a right code is still a wrong password (and does not say a code is needed).
+    const badPw = await request(t.app).post('/api/auth/login').set(H).send({ email: 'admin@example.com', password: 'nope-nope-nope', code: codeFor(secret) })
+    expect(badPw.body.error).toBe('invalid_credentials')
+    // The enrolment code's step was used; the next login waits for a fresh step in real use.
+    // Here: a code for the next step (accepted as drift) signs in once, and not twice.
+    const next = codeFor(secret, Date.now() + 30_000)
+    const ok = await t.login({ code: next })
+    expect(ok.status).toBe(200)
+    expect(ok.headers['set-cookie'][0]).toMatch(/^bp_session=/)
+    const replay = await t.login({ code: next })
+    expect([replay.status, replay.body.error]).toEqual([401, 'invalid_code'])
+  })
+
+  it('a recovery code signs in once', async () => {
+    const t = await setup()
+    const { recovery } = await enrol(t)
+    expect((await t.login({ code: recovery[0] })).status).toBe(200)
+    expect((await t.login({ code: recovery[0] })).body.error).toBe('invalid_code')
+    expect((await t.login({ code: recovery[1].toUpperCase() })).status).toBe(200)
+  })
+
+  it('turning it off needs the password and a current code', async () => {
+    const t = await setup()
+    const { secret } = await enrol(t)
+    expect((await t.post('/api/auth/mfa/disable', { password: 'wrong', code: codeFor(secret, Date.now() + 30_000) })).status).toBe(401)
+    expect((await t.post('/api/auth/mfa/disable', { password: PW, code: '000000' })).body.error).toBe('invalid_code')
+    expect((await t.post('/api/auth/mfa/disable', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).status).toBe(200)
+    expect((await t.login({})).status).toBe(200)
+    expect((await request(t.app).get('/api/auth/me').set('Cookie', t.cookie)).body.user.mfaEnabled).toBe(false)
+  })
+
+  it('cannot enrol twice, and enable without setup is refused', async () => {
+    const t = await setup()
+    expect((await t.post('/api/auth/mfa/enable', { code: '123456' })).body.error).toBe('mfa_not_set_up')
+    await enrol(t)
+    expect((await t.post('/api/auth/mfa/setup', { password: PW })).body.error).toBe('mfa_enabled')
+  })
+
+  it('without MFA_KEY the server offers no enrolment (503)', async () => {
+    const t = await setup({ mfaKey: null })
+    const r = await t.post('/api/auth/mfa/setup', { password: PW })
+    expect([r.status, r.body.error]).toEqual([503, 'mfa_unavailable'])
+  })
+
+  it('needs a signed-in user and the CSRF header', async () => {
+    const t = await setup()
+    expect((await request(t.app).post('/api/auth/mfa/setup').set(H).send({ password: PW })).status).toBe(401)
+    expect((await request(t.app).post('/api/auth/mfa/setup').set('Cookie', t.cookie).send({ password: PW })).status).toBe(403)
+  })
+})

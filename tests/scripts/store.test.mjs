@@ -24,6 +24,12 @@ vi.mock('redis', () => ({
       },
       async del(k) { return state.kv.delete(k) ? 1 : 0 },
       async get(k) { return state.kv.get(k)?.v ?? null },
+      // RELEASE_LOCK_LUA (B-30), run as one step like Redis runs a script.
+      async eval(_script, { keys, arguments: args }) {
+        if (state.kv.get(keys[0])?.v !== args[0]) return 0
+        state.kv.delete(keys[0])
+        return 1
+      },
       async mGet(keys) { return keys.map((k) => state.kv.get(k)?.v ?? null) },
       async zAdd(k, items) { const z = state.zset.get(k) || new Map(); for (const i of items) z.set(i.value, i.score); state.zset.set(k, z) },
       async zRange(k, _a, _b, o) {
@@ -113,5 +119,25 @@ describe('FRESH-03 refresh lock', () => {
     expect(await store.releaseLock('refresh', 'b')).toBe(false)
     expect(await store.releaseLock('refresh', 'a')).toBe(true)
     expect(await store.acquireLock('refresh', 'b', 1000)).toBe(true)
+  })
+
+  it('B-30: a lock that expires and is re-taken while the holder releases it is never deleted', async () => {
+    expect(await store.acquireLock('refresh', 'a', 60_000)).toBe(true)
+    const c = await store.getClient()
+    const orig = { get: c.get, eval: c.eval }
+    // After the first command the release sends, a's lock expires and b takes it.
+    let raced = false
+    for (const m of ['get', 'eval']) c[m] = async (...args) => {
+      const v = await orig[m](...args)
+      if (!raced) { raced = true; state.kv.delete('lock:refresh'); await store.acquireLock('refresh', 'b', 60_000) }
+      return v
+    }
+    try {
+      await store.releaseLock('refresh', 'a')
+    } finally {
+      Object.assign(c, orig)
+    }
+    expect(raced).toBe(true)
+    expect(state.kv.get('lock:refresh')?.v).toBe('b')
   })
 })

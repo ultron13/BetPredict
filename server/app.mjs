@@ -2,7 +2,9 @@
  * BetPredict API — serves prediction slates, history and accuracy stats live from
  * Redis, plus the built frontend (SPA). Stateless; designed to sit behind a LB.
  *
- *   GET /api/health        liveness + Redis connectivity (503 when Redis is down)
+ *   GET /api/health        readiness: Redis connectivity (503 when Redis is down)
+ *   GET /api/live          liveness: the process answers (no dependency checked)
+ *   GET /api/metrics       Prometheus metrics; only with a metrics token (Authorization: Bearer)
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
  *   GET /api/slate?date=   slate for a date (defaults to the most recent)
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
@@ -20,7 +22,9 @@
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
+import { promisify } from 'node:util'
+import { gzip as gzipCb } from 'node:zlib'
 import express from 'express'
 import helmet from 'helmet'
 import compression from 'compression'
@@ -38,8 +42,25 @@ import { adminRouter } from './admin.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
+import { createMetrics, routeLabel } from './metrics.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const gzip = promisify(gzipCb)
+
+/** A response body built once (B-37): the JSON text, its gzip form and a strong ETag. */
+export async function jsonBody(value) {
+  const text = JSON.stringify(value)
+  return { text, gz: await gzip(text), etag: `"${createHash('sha256').update(text).digest('base64url').slice(0, 27)}"` }
+}
+
+/** Send a jsonBody(): 304 when the client has it, gzip when accepted, otherwise the text. */
+export function sendBody(req, res, body) {
+  res.set('ETag', body.etag).vary('Accept-Encoding').type('application/json; charset=utf-8')
+  if (req.fresh) return res.status(304).end()
+  // Already encoded, so the compression middleware leaves it alone.
+  if (req.acceptsEncodings('gzip', 'identity') === 'gzip') return res.set('Content-Encoding', 'gzip').send(body.gz)
+  return res.send(body.text)
+}
 
 /** Validate an optional ?date= query value. Returns { date } or { error }. */
 export function parseDateParam(raw) {
@@ -70,32 +91,52 @@ export function parseTrustProxy(value) {
 
 export function createApp({
   store = defaultStore,
-  trustProxy = false,
-  distDir,
-  corsOrigin = '*',
+  trustProxy = /** @type {boolean | number | string[]} */ (false),
+  distDir = undefined,
+  // Where fetch/settle write the static fallback snapshots (public/data). Served at /data ahead
+  // of dist/, whose copies are frozen at build time (B-27).
+  dataDir = undefined,
+  corsOrigin = /** @type {boolean | string | string[]} */ ('*'),
   cacheTtlMs = 15_000,
   rateLimitPerMin = 120,
+  // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
+  // limiter counts in this process's memory.
+  rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
+  // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
+  mfaKey = /** @type {Buffer | null} */ (null),
   healthTimeoutMs = 2000,
   assistant = createAssistant(),
   assistantRatePerMin = 10,
-  db,
+  db = undefined,
   secureCookie = false,
   loginLimitPerWindow = 10,
   registerLimitPerWindow = 5,
   refresher = null,
   autoUpdater = null,
   refreshLimitPerWindow = 3,
+  // Observability: one JSON line per /api request (off in tests), and /api/metrics behind a
+  // bearer token (no token = the route does not exist).
+  accessLog = false,
+  metricsToken = null,
+  metrics = createMetrics(),
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
-  // Tiny in-process cache so bursts of traffic don't re-read Redis.
+  // Tiny in-process cache so bursts of traffic don't re-read Redis. The promise is cached, so
+  // requests arriving while an entry is being built share that one build (B-32); a failed
+  // build is dropped, so the next request tries again.
   const cache = new Map()
-  async function cached(key, fn) {
+  function cached(key, fn) {
     const hit = cache.get(key)
     if (hit && Date.now() - hit.t < cacheTtlMs) return hit.v
-    const v = await fn()
-    cache.set(key, { v, t: Date.now() })
-    return v
+    const entry = { v: null, t: Date.now() }
+    entry.v = Promise.resolve().then(fn)
+    entry.v.catch(() => { if (cache.get(key) === entry) cache.delete(key) })
+    cache.set(key, entry)
+    return entry.v
   }
+  // Answers computed from the retained slates (B-32): ~0.5 s of CPU for the stats on a month of
+  // live data, so they are cached like the slates themselves (same TTL, same clearCache()).
+  const statsFor = async (days) => cached(`stats:${days}`, async () => computeStats((await loadRetained()).slates, new Date(), { days }))
   const loadRetained = () =>
     cached('retained', async () => {
       const dates = await store.listDates()
@@ -126,16 +167,35 @@ export function createApp({
     res.setHeader('X-Request-Id', req.id)
     next()
   })
+  // Request metrics and the access log, recorded when the response is finished. The path is
+  // logged without its query string; health checks and scrapes are counted but not logged.
+  const QUIET = new Set(['/api/health', '/api/live', '/api/metrics'])
+  app.use((req, res, next) => {
+    const t0 = metrics.now()
+    res.on('finish', () => {
+      const seconds = (metrics.now() - t0) / 1000
+      const route = routeLabel(req)
+      metrics.observe(req.method, route, res.statusCode, seconds)
+      if (accessLog && route !== 'static' && !QUIET.has(req.path)) {
+        log(res.statusCode >= 500 ? 'error' : 'info', 'request', {
+          method: req.method, path: req.path, route, status: res.statusCode, ms: Math.round(seconds * 1000),
+          requestId: req.id, ...(req.user ? { userId: req.user.id } : {}),
+        })
+      }
+    })
+    next()
+  })
   app.use(helmet())
   // Event streams must reach the client as they are written, so they are never compressed.
   app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
   app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'OPTIONS'] }))
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false }))
+  const sharedStore = (/** @type {string} */ name) => (rateLimitStore ? { store: rateLimitStore(name) } : {})
+  app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
   app.use('/api', csrfGuard)
 
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
-  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log })
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, onAuthFailure: (reason) => metrics.authFailure(reason) })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
 
@@ -149,9 +209,42 @@ export function createApp({
       .json({ status: redis ? 'ok' : 'degraded', redis, time: new Date().toISOString() })
   }))
 
+  app.get('/api/live', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ status: 'ok', time: new Date().toISOString() })
+  })
+
+  // Prometheus scrape. The token is compared by hash in constant time.
+  if (metricsToken) {
+    const want = createHash('sha256').update(metricsToken).digest()
+    app.get('/api/metrics', route(async (req, res) => {
+      const got = /^Bearer (.+)$/.exec(req.get('authorization') ?? '')?.[1] ?? ''
+      if (!timingSafeEqual(createHash('sha256').update(got).digest(), want)) {
+        return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'unauthenticated' })
+      }
+      const gauges = []
+      try {
+        const { slates } = await loadRetained()
+        const newest = slates.filter(Boolean).map((s) => Date.parse(s.generatedAt)).filter(Number.isFinite).sort((a, b) => b - a)[0]
+        gauges.push(['bp_slate_age_seconds', 'Seconds since the newest retained slate was generated.', newest ? (Date.now() - newest) / 1000 : null])
+        gauges.push(['bp_slates_retained', 'Slates in the retained window.', slates.length])
+        gauges.push(['bp_store_up', '1 when the slate store answered this scrape.', 1])
+      } catch {
+        gauges.push(['bp_store_up', '1 when the slate store answered this scrape.', 0])
+      }
+      const auto = autoUpdater?.status?.()
+      if (auto) {
+        const tick = auto.lastTick
+        const failed = tick && (tick.reason === 'error' || (tick.ran && tick.exitCode !== 0))
+        gauges.push(['bp_auto_update_enabled', '1 when the automatic fetch/settle schedule is on.', auto.enabled ? 1 : 0])
+        gauges.push(['bp_auto_update_last_failed', '1 when the last automatic update failed.', tick ? (failed ? 1 : 0) : null])
+        gauges.push(['bp_auto_update_last_tick_timestamp_seconds', 'When the automatic update last ran (Unix time).', tick ? Date.parse(tick.at) / 1000 : null])
+      }
+      res.set('Cache-Control', 'no-store').type('text/plain; version=0.0.4').send(metrics.render(gauges))
+    }))
+  }
+
   app.get('/api/dates', route(async (_req, res) => {
-    const { slates } = await loadRetained()
-    const index = summariseSlates(slates).sort((a, b) => b.date.localeCompare(a.date))
+    const index = await cached('dates:summary', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)))
     res.set('Cache-Control', 'public, max-age=30').json(index)
   }))
 
@@ -160,7 +253,9 @@ export function createApp({
     if (!date) return
     const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
-    res.set('Cache-Control', 'public, max-age=30').json(slate)
+    // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
+    const body = await cached(`slate-body:${date}`, () => jsonBody(slate))
+    sendBody(req, res.set('Cache-Control', 'public, max-age=30'), body)
   }))
 
   app.get('/api/sports', route(async (req, res) => {
@@ -175,16 +270,15 @@ export function createApp({
   app.get('/api/stats', route(async (req, res) => {
     const days = req.query.days === undefined ? RETAIN_DAYS : Number(req.query.days)
     if (!STATS_PERIODS.includes(days)) return res.status(400).json({ error: 'invalid_days', message: `days must be one of ${STATS_PERIODS.join(', ')}` })
-    const { slates } = await loadRetained()
-    res.set('Cache-Control', 'public, max-age=30').json(computeStats(slates, new Date(), { days }))
+    res.set('Cache-Control', 'public, max-age=30').json(await statsFor(days))
   }))
 
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
   app.get('/api/accumulators/history', route(async (req, res) => {
     const status = req.query.status
     if (status !== undefined && !HISTORY_STATUS.has(status)) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
-    const { slates } = await loadRetained()
-    res.set('Cache-Control', 'public, max-age=30').json(accumulatorHistory(slates, { status }))
+    const body = await cached(`history:${status ?? 'all'}`, async () => jsonBody(accumulatorHistory((await loadRetained()).slates, { status })))
+    sendBody(req, res.set('Cache-Control', 'public, max-age=30'), body)
   }))
 
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the
@@ -221,7 +315,7 @@ export function createApp({
 
   // Model calls are slow and metered: a tighter per-IP limit and a small JSON body.
   const assistantLimit = rateLimit({
-    windowMs: 60_000, limit: async () => (await aiState()).ratePerMin, standardHeaders: 'draft-7', legacyHeaders: false,
+    windowMs: 60_000, limit: async () => (await aiState()).ratePerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('assistant'),
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many questions. Wait a minute and try again.' }),
   })
   app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
@@ -265,7 +359,7 @@ export function createApp({
     const day = date ?? dates[0]
     const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
     const args = {
-      messages, slate, stats: computeStats(slates), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb,
+      messages, slate, stats: await statsFor(RETAIN_DAYS), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb,
       options: { model: ai.model, maxToolRounds: ai.maxToolRounds },
     }
 
@@ -296,7 +390,7 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, autoUpdater, refreshLimitPerWindow, log, onSettingsChanged: () => cache.delete('ai-settings') }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 
@@ -306,6 +400,10 @@ export function createApp({
     app.use('/assets', express.static(join(distDir, 'assets'), { maxAge: '1y', immutable: true, index: false }))
     // A missing asset (an old bundle name after a deploy) is a 404, never index.html.
     app.use('/assets', (_req, res) => res.status(404).type('text/plain').send('Not found'))
+    // Snapshots change through the day: revalidated on every load (ETag), never cached blind.
+    if (dataDir && existsSync(dataDir)) app.use('/data', express.static(dataDir, { maxAge: 0, index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))
+    app.use('/data', express.static(join(distDir, 'data'), { maxAge: 0, index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))
+    app.use('/data', (_req, res) => res.status(404).type('text/plain').send('Not found'))
     app.use(express.static(distDir, { maxAge: '1h', index: false }))
     // SPA fallback for non-API GETs (Express 5 dropped the bare '*' route).
     app.use((req, res, next) => {

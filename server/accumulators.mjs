@@ -25,7 +25,7 @@ export { sizeCategory, accaCategories as categories } from '../shared/slip.mjs'
 export function view(acca, slatesByDate) {
   const { grades } = gradeWithStored(acca, slatesByDate)
   const settled = settleTracked(acca, grades)
-  const { ownerId: _o, ...rest } = acca
+  const { ownerId: _o, ver: _v, ...rest } = acca // ver: internal write counter (B-20)
   return { ...rest, summary: slipSummary(acca), grades, status: settled.status ?? slipStatus(grades), returns: settled.returns ?? null, profit: settled.profit ?? null, categories: accaCategories(acca) }
 }
 
@@ -109,8 +109,17 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates }) {
     if (!body) return
     const db = await getDb()
     // Leg results come from grading, never from the client.
-    const { results: _r, source: _s, clientId: _c, ...patch } = body
-    const a = await db.updateAccumulator(req.user.id, req.params.id, patch)
+    const { results: _r, source: _s, clientId: _c, ifRev, ...patch } = body
+    // Optional precondition (B-04): the revision the client last saw. Without it the edit
+    // applies as before (last write wins).
+    if (ifRev !== undefined && !(Number.isInteger(ifRev) && ifRev >= 0)) return res.status(400).json({ error: 'invalid_request', message: 'ifRev must be a whole number' })
+    let a
+    try {
+      a = await db.updateAccumulator(req.user.id, req.params.id, patch, { ifRev })
+    } catch (e) {
+      if (!(e instanceof DbError && e.code === 'conflict')) throw e
+      return res.status(409).json({ error: 'conflict', message: 'This accumulator was changed somewhere else. The latest version is shown.', current: view(/** @type {DbError & { current?: object }} */ (e).current, await loadSlates()) })
+    }
     if (!a) return notFound(res)
     res.json(await present(db, req.user.id, a, await loadSlates()))
   }))

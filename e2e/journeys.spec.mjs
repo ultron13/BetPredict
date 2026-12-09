@@ -1,6 +1,7 @@
 // TEST.md §5, E2E-01..06: the main journeys on desktop, against e2e/server.mjs.
 import { test, expect } from '@playwright/test'
-import { adult, newAccount, register, signIn, signOut, pick } from './helpers.mjs'
+import * as OTPAuth from 'otpauth'
+import { adult, newAccount, openSignIn, register, signIn, signOut, pick } from './helpers.mjs'
 import { ADMIN, HOME_ODDS } from './server.mjs'
 
 const round2 = (n) => Math.round(n * 100) / 100
@@ -120,4 +121,66 @@ test('E2E-06 admin: toggles a source and sees fetch runs; a normal user is refus
   const cookies = await page.context().cookies()
   const res = await request.get('/api/admin/users', { headers: { Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') } })
   expect(res.status()).toBe(403)
+})
+
+test('E2E-07 two-step sign-in: set up, sign in with a code and with a recovery code, turn off', async ({ page }) => {
+  // Five sign-in flows in one journey (the recovery codes carry over), about 10 s alone; under a
+  // loaded machine it reached its last step at 29.9 s of the default 30 s. No assertion is relaxed.
+  test.setTimeout(60_000)
+  await adult(page)
+  await page.goto('/')
+  const user = newAccount()
+  await register(page, user)
+  const openSettings = async () => {
+    await page.getByRole('button', { name: `Account: ${user.email}` }).click()
+    await page.getByRole('button', { name: 'Account settings' }).click()
+    return page.getByRole('dialog', { name: 'Account settings' }).getByRole('region', { name: 'Two-step sign-in' })
+  }
+  let s = await openSettings()
+  await s.getByLabel('Password to set up').fill(user.password)
+  await s.getByRole('button', { name: 'Set up two-step sign-in' }).click()
+  const secret = (await s.locator('.mfa-secret').textContent()).replace(/\s/g, '')
+  const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), digits: 6, period: 30, algorithm: 'SHA1' })
+  await s.getByLabel('Code from the app').fill(totp.generate())
+  await s.getByRole('button', { name: 'Turn on' }).click()
+  const codes = await s.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem').allTextContents()
+  expect(codes).toHaveLength(8)
+  await s.getByRole('button', { name: 'I have saved these codes' }).click()
+  await expect(s.getByText('On', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await signOut(page, user.email)
+
+  // Sign in: password, then a code. The setup used the current 30 s step, and each step works
+  // once, so use the next step's code (one step of drift is accepted).
+  let dlg = await openSignIn(page)
+  await dlg.getByLabel('Email').fill(user.email)
+  await dlg.getByLabel('Password').fill(user.password)
+  await dlg.getByRole('button', { name: 'Sign in', exact: true }).first().click()
+  await expect(dlg.getByLabel('Authentication code')).toBeFocused() // B-43: after a mouse submit too
+  await dlg.getByLabel('Authentication code').fill(totp.generate({ timestamp: Date.now() + 30_000 }))
+  await dlg.getByRole('button', { name: 'Verify' }).click()
+  await expect(page.getByRole('button', { name: `Account: ${user.email}` })).toBeVisible()
+  await signOut(page, user.email)
+
+  // Sign in with a recovery code; a spent one is refused afterwards.
+  dlg = await openSignIn(page)
+  await dlg.getByLabel('Email').fill(user.email)
+  await dlg.getByLabel('Password').fill(user.password)
+  await dlg.getByRole('button', { name: 'Sign in', exact: true }).first().click()
+  await dlg.getByLabel('Authentication code').fill(codes[0])
+  await dlg.getByRole('button', { name: 'Verify' }).click()
+  await expect(page.getByRole('button', { name: `Account: ${user.email}` })).toBeVisible()
+
+  // Turn it off with the password and another recovery code; sign-in is one step again.
+  s = await openSettings()
+  await s.getByLabel('Password to turn off').fill(user.password)
+  await s.getByLabel('Code or recovery code').fill(codes[0])
+  await s.getByRole('button', { name: 'Turn off two-step sign-in' }).click()
+  await expect(s.getByRole('alert')).toContainText('not valid') // spent
+  await s.getByLabel('Code or recovery code').fill(codes[1])
+  await s.getByRole('button', { name: 'Turn off two-step sign-in' }).click()
+  await expect(s.getByText('Off', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await signOut(page, user.email)
+  await signIn(page, user)
 })

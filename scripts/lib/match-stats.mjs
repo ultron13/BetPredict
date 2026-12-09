@@ -50,7 +50,7 @@ export function memoryCache() {
  * Keyed, cached, paced GET client. `maxRequests` bounds the network calls of one run
  * (cache hits are free). Throws StatsError; a 429 waits for the reset once and retries.
  */
-export function createStatsClient({ apiKey, fetchImpl = fetch, cache = memoryCache(), maxRequests = 30, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutMs = 20_000 } = {}) {
+export function createStatsClient({ apiKey = undefined, fetchImpl = fetch, cache = memoryCache(), maxRequests = 30, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutMs = 20_000 } = {}) {
   let requests = 0
   let waitMs = 0
   async function call(path, retried = false) {

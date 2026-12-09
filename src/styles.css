@@ -204,6 +204,9 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); padding: 2px; }
 .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 5px 12px; border-radius: 3px; cursor: pointer; font-weight: 500; color: var(--ink-2); }
 .segmented button.is-on { background: var(--accent); color: var(--on-accent); }
+/* Muted text and counts on the selected (accent) button take its text colour (B-34, 1.4.3). */
+.segmented button.is-on .muted, .segmented button.is-on .sporttab-count { color: var(--on-accent); }
+.segmented button.is-on .sporttab-count { background: transparent; box-shadow: inset 0 0 0 1px var(--on-accent); }
 
 .ext-link { position: relative; display: inline-flex; align-items: center; gap: 4px; color: var(--link); text-decoration: none; }
 .ext-link:hover { text-decoration: underline; }
@@ -268,7 +271,9 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 
 /* ---------- filters & navigation ---------- */
 .datenav { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-.datenav-strip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+/* position: relative makes the strip the containing block of each chip's absolutely positioned
+   screen-reader text, so it is clipped with the strip instead of widening the page (B-33). */
+.datenav-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
 .daychip {
   display: grid; justify-items: center; min-width: 76px; padding: 5px 10px;
   border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); cursor: pointer;
@@ -287,7 +292,7 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 }
 .sporttab:hover { color: var(--ink); }
 .sporttab.is-on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
-.sporttab-count { font-size: 12px; color: var(--ink-3); background: var(--line-soft); border-radius: 999px; padding: 0 7px; }
+.sporttab-count { font-size: 12px; color: var(--ink-2); background: var(--line-soft); border-radius: 999px; padding: 0 7px; }
 
 .toolbar--filters { align-items: flex-start; }
 .search { position: relative; display: flex; align-items: center; flex: 0 1 300px; min-width: 200px; }
@@ -817,7 +822,8 @@ kbd {
   .segmented.acca-sizes button, .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
   /* The day switch (Today · Tomorrow · day after · Mixed, I-20/I-21): 2 × 2, every day visible. */
   .segmented.day-switch { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; width: 100%; }
-  .segmented.day-switch button { justify-content: center; min-height: 44px; }
+  /* At 320 px "Tomorrow Thu 10 Dec 12" is wider than a column: let it wrap (B-33, 1.4.10). */
+  .segmented.day-switch button { justify-content: center; min-height: 44px; min-width: 0; flex-wrap: wrap; white-space: normal; text-align: center; }
 }
 /* The palette's own frame shows focus; the input inside needs no second ring. */
 .palette-search input:focus-visible { box-shadow: none; }
@@ -961,7 +967,20 @@ kbd {
 .auth-error { color: var(--lost); font-size: 13px; }
 .auth-submit { justify-content: center; padding: 9px 12px; }
 .auth-switch, .auth-note { font-size: 13px; }
-@media (max-width: 720px) { .account-label { display: none; } }
+.auth-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.auth-section { font-size: 15px; }
+.auth-ok { color: var(--won); font-size: 13px; }
+/* B-31-b-2: the authenticator key and the recovery codes, set for reading and typing. */
+.mfa-secret { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.mfa-codes { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 4px 12px; font-size: 14px; }
+.auth-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--ink-2); min-height: 24px; }
+.auth-check input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--lost); }
+.auth-dialog .auth-danger { border-top: 1px solid var(--line); padding-top: 14px; }
+.btn--danger { background: transparent; border-color: var(--lost); color: var(--lost); }
+.btn--danger:hover:not(:disabled) { background: var(--lost); color: var(--surface); }
+.btn--danger:disabled { cursor: not-allowed; }
+/* B-42: hidden visually, not with display: none, so the button keeps its name "Sign in". */
+@media (max-width: 720px) { .account-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; } }
 
 /* Responsible gambling (B3): age gate, notices and the support page */
 .age-gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--canvas); }

@@ -256,9 +256,13 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
 
 /**
  * Assemble the full payload.
- * @param fixturesBySport { [sportKey]: fixture[] | { error } }
- * @param extras { [sportKey]: Map }
- * @param providers integration report entries keyed by provider id
+ * @param {object} p
+ * @param {string} p.dateISO
+ * @param {Record<string, any>} p.fixturesBySport by sport key: fixture[] or { error }
+ * @param {Record<string, Map<any, any>>} [p.extras] by sport key
+ * @param {Record<string, any>} [p.providers] integration report entries keyed by provider id
+ * @param {string} [p.startedAt]
+ * @param {Date} [p.now]
  */
 export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date() }) {
   const sportsOut = []
@@ -282,12 +286,13 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
     ingest: {
       startedAt: startedAt ?? now.toISOString(),
       finishedAt: now.toISOString(),
-      providers: {
+      // Keyed by provider id; the fetch script adds more after this (e.g. footballdata).
+      providers: /** @type {Record<string, any>} */ ({
         ...providers,
         model: tipsBySource.model
           ? { status: 'ok', count: tipsBySource.model, at: now.toISOString() }
           : { status: 'unavailable', count: 0, at: now.toISOString(), note: MODEL_UNAVAILABLE_REASON },
-      },
+      }),
       tipsBySource,
     },
     sports: sportsOut,

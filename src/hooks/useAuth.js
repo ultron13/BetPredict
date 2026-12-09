@@ -1,6 +1,6 @@
 // Account state for the app: who is signed in, and the actions that change it.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { fetchMe, login, logout, register } from '../lib/auth.js'
+import { changePassword as changePasswordApi, deleteAccount as deleteAccountApi, fetchMe, login, logout, mfaDisable as mfaDisableApi, mfaEnable as mfaEnableApi, mfaSetup, register } from '../lib/auth.js'
 
 export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -14,8 +14,8 @@ export function useAuthState() {
     })
     return () => ctrl.abort()
   }, [])
-  const signIn = useCallback(async (email, password) => {
-    const user = await login(email, password)
+  const signIn = useCallback(async (email, password, code) => {
+    const user = await login(email, password, code)
     setState((s) => ({ ...s, user }))
     return user
   }, [])
@@ -28,5 +28,24 @@ export function useAuthState() {
     await logout()
     setState((s) => ({ ...s, user: null }))
   }, [])
-  return { ...state, signIn, signUp, signOut }
+  const changePassword = useCallback(async (current, next) => {
+    const user = await changePasswordApi(current, next)
+    setState((s) => ({ ...s, user }))
+    return user
+  }, [])
+  const deleteAccount = useCallback(async (password) => {
+    await deleteAccountApi(password)
+    setState((s) => ({ ...s, user: null }))
+  }, [])
+  const mfaEnable = useCallback(async (code) => {
+    const codes = await mfaEnableApi(code)
+    setState((s) => ({ ...s, user: s.user && { ...s.user, mfaEnabled: true } }))
+    return codes
+  }, [])
+  const mfaDisable = useCallback(async (password, code) => {
+    const user = await mfaDisableApi(password, code)
+    setState((s) => ({ ...s, user }))
+    return user
+  }, [])
+  return { ...state, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable }
 }

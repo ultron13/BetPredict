@@ -1,6 +1,8 @@
 {
-  // B-06 (ralph/hardening): type check of the shared logic (money, odds, slips, accumulators,
-  // settlement helpers) used by both server and browser. JavaScript checked as is, no emit.
+  // B-06 / B-19 (ralph/hardening): type check of the shared logic (money, odds, slips,
+  // accumulators, settlement helpers), the API server and the pipeline scripts. JavaScript
+  // checked as is, no emit. Not strict: it catches wrong arities, unknown properties, misused
+  // Node APIs and typos, not missing annotations. The UI (src/) is not included yet.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -9,10 +11,10 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": ["ES2022", "DOM"],
-    "types": [],
+    "types": ["node"],
     "skipLibCheck": true,
     "strict": false,
     "noImplicitAny": false
   },
-  "include": ["shared/**/*.mjs"]
+  "include": ["shared/**/*.mjs", "server/**/*.mjs", "scripts/**/*.mjs"]
 }

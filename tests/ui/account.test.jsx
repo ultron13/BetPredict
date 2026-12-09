@@ -137,3 +137,72 @@ describe('AccountMenu', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('B-21 / B-22 account settings', () => {
+  const signedIn = (routes) => stub({ 'GET /api/auth/session': () => json({ user: USER }), ...routes })
+  const open = async (user) => {
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: 'Account: ann@example.com' }))
+    await user.click(screen.getByRole('button', { name: 'Account settings' }))
+    return screen.getByRole('dialog', { name: 'Account settings' })
+  }
+
+  it('B-21-3 changes the password: field errors from the server, then a confirmation', async () => {
+    const user = userEvent.setup()
+    const fn = signedIn({
+      'POST /api/auth/password': (b) => (b.currentPassword === 'correct horse battery'
+        ? json({ user: USER })
+        : json({ error: 'invalid_credentials', field: 'currentPassword', message: 'That password is not correct.' }, 401)),
+    })
+    const dialog = await open(user)
+    expect(within(dialog).getByLabelText('Current password')).toHaveFocus()
+    await user.type(within(dialog).getByLabelText('Current password'), 'wrong guess here')
+    await user.type(within(dialog).getByLabelText('New password'), 'short')
+    await user.click(within(dialog).getByRole('button', { name: 'Change password' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('at least 10 characters') // checked before sending
+    expect(fn.mock.calls.filter(([u]) => u === '/api/auth/password')).toHaveLength(0)
+
+    await user.type(within(dialog).getByLabelText('New password'), ' but longer now')
+    await user.click(within(dialog).getByRole('button', { name: 'Change password' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('That password is not correct.')
+    expect(within(dialog).getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+
+    await user.clear(within(dialog).getByLabelText('Current password'))
+    await user.type(within(dialog).getByLabelText('Current password'), 'correct horse battery')
+    await user.click(within(dialog).getByRole('button', { name: 'Change password' }))
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('Password changed. Other devices have been signed out.')
+    const sent = fn.mock.calls.filter(([u]) => u === '/api/auth/password').at(-1)[1]
+    expect(sent.headers['X-Requested-With']).toBe('BetPredict')
+    expect(JSON.parse(sent.body)).toEqual({ currentPassword: 'correct horse battery', newPassword: 'short but longer now' })
+    expect(within(dialog).getByLabelText('Current password')).toHaveValue('') // fields cleared
+  })
+
+  it('B-22-3 deletes the account only after the box is ticked and the password given; then signed out', async () => {
+    const user = userEvent.setup()
+    const fn = signedIn({
+      'DELETE /api/auth/me': (b) => (b.password === 'correct horse battery' ? new Response(null, { status: 204 }) : json({ error: 'invalid_credentials', field: 'password', message: 'That password is not correct.' }, 401)),
+    })
+    const dialog = await open(user)
+    const del = within(dialog).getByRole('button', { name: 'Delete my account' })
+    expect(del).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Password to confirm'), 'correct horse battery')
+    expect(del).toBeDisabled()
+    await user.click(within(dialog).getByRole('checkbox', { name: /cannot be undone/ }))
+    expect(del).toBeEnabled()
+    await user.click(del)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(fn.mock.calls.some(([u, o]) => u === '/api/auth/me' && o.method === 'DELETE')).toBe(true)
+  })
+
+  it('B-22-4 shows why the last administrator cannot delete their account', async () => {
+    const user = userEvent.setup()
+    signedIn({ 'DELETE /api/auth/me': () => json({ error: 'last_admin', message: 'You are the only administrator. Make someone else an administrator first.' }, 409) })
+    const dialog = await open(user)
+    await user.type(within(dialog).getByLabelText('Password to confirm'), 'correct horse battery')
+    await user.click(within(dialog).getByRole('checkbox', { name: /cannot be undone/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Delete my account' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('only administrator')
+    expect(screen.getByRole('dialog', { name: 'Account settings' })).toBeInTheDocument()
+  })
+})

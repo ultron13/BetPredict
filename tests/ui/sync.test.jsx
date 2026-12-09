@@ -26,15 +26,22 @@ function fakeRemote(initial = {}) {
     create: vi.fn(async (s) => {
       calls.push(['create', s.name])
       if (remote.failNext) { const e = remote.failNext; remote.failNext = null; throw e }
-      const a = { ...syncFields(s), id: `srv${++n}`, results: {}, updatedAt: '2026-12-05T10:00:00.000Z' }
+      const a = { ...syncFields(s), id: `srv${++n}`, results: {}, rev: 1, updatedAt: '2026-12-05T10:00:00.000Z' }
       byUser.set(who, [a, ...list()])
       return fromServer(a)
     }),
-    update: vi.fn(async (id, s) => {
+    updateDelay: 0,
+    update: vi.fn(async (id, s, ifRev) => {
       calls.push(['update', id, s.name])
-      byUser.set(who, list().map((a) => (a.id === id ? { ...a, ...syncFields(s) } : a)))
+      if (remote.updateDelay) await new Promise((r) => setTimeout(r, remote.updateDelay))
+      const cur = list().find((a) => a.id === id)
+      // As the server does (B-04): a stale revision is refused.
+      if (ifRev !== undefined && ifRev !== (cur.rev ?? 0)) throw new SyncError(409, 'This accumulator was changed somewhere else. The latest version is shown.', 'conflict')
+      byUser.set(who, list().map((a) => (a.id === id ? { ...a, ...syncFields(s), rev: (a.rev ?? 0) + 1 } : a)))
       return fromServer(list().find((a) => a.id === id))
     }),
+    /** Another device edits the record on the server. */
+    editElsewhere: (id, patch) => byUser.set(who, list().map((a) => (a.id === id ? { ...a, ...patch, rev: (a.rev ?? 0) + 1 } : a))),
     remove: vi.fn(async (id) => { calls.push(['remove', id]); byUser.set(who, list().filter((a) => a.id !== id)); return null }),
     importItems: vi.fn(async (items) => {
       calls.push(['import', items.length])
@@ -110,6 +117,34 @@ describe('saved accumulators with an account', () => {
     await waitFor(() => expect(remote.calls.at(-1)).toEqual(['remove', 'srv1']))
     expect(result.current.saved.map((s) => s.id)).toEqual(['srv2'])
     expect(window.localStorage.getItem(SAVED_KEY)).toBeNull() // nothing written to the browser list
+  })
+
+  it('B-04-6 quick edits in one tab are sent one after another with the right revision: no false conflict', async () => {
+    const remote = fakeRemote({ 'u-ann': [{ id: 'srvA', name: 'A', legs: [leg(1)], stake: null, currency: '', placedAt: null, results: {}, rev: 4 }] })
+    remote.as('u-ann')
+    remote.updateDelay = 30 // each edit is still in flight when the next is made
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+    act(() => { result.current.setPlaced('srvA', true) })
+    act(() => { result.current.setSavedStake('srvA', 10, 'R') })
+    act(() => { result.current.setPlaced('srvA', false) })
+    await waitFor(() => expect(remote.update).toHaveBeenCalledTimes(3))
+    await new Promise((r) => setTimeout(r, 120))
+    expect(remote.update.mock.calls.map((c) => c[2])).toEqual([4, 5, 6])
+    expect(result.current.sync.error).toBeNull()
+    expect((await remote.list())[0].rev).toBe(7)
+  })
+
+  it('B-04-7 an edit made on another device: the stale edit is refused, the latest version loaded, and the user told', async () => {
+    const remote = fakeRemote({ 'u-ann': [{ id: 'srvA', name: 'A', legs: [leg(1)], stake: 5, currency: 'R', placedAt: null, results: {}, rev: 1 }] })
+    remote.as('u-ann')
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+    remote.editElsewhere('srvA', { stake: 50 })
+    act(() => { result.current.setSavedStake('srvA', 7, 'R') })
+    await waitFor(() => expect(result.current.sync.error).toMatch(/changed somewhere else/))
+    await waitFor(() => expect(result.current.saved[0].stake).toBe(50)) // the other device's edit stands
+    expect((await remote.list())[0]).toMatchObject({ stake: 50, rev: 2 })
   })
 
   it('an account list above the browser cap of 50 is never trimmed (which would delete on the server)', async () => {
@@ -221,7 +256,7 @@ describe('accumulators client', () => {
       return res({ id: 'b', name: 'X', legs: [], createdAt: 'c' }, 201)
     })
     vi.stubGlobal('fetch', fn)
-    expect(await remoteAccumulators.list()).toEqual([{ id: 'a', name: 'Untitled', legs: [], stake: null, currency: '', placedAt: null, cashOut: null, savedAt: 't', results: { k: 'won' }, source: 'custom' }])
+    expect(await remoteAccumulators.list()).toEqual([{ id: 'a', name: 'Untitled', legs: [], stake: null, currency: '', placedAt: null, cashOut: null, savedAt: 't', results: { k: 'won' }, source: 'custom', rev: null }])
     expect((await remoteAccumulators.create({ name: 'X', legs: [], source: 'betpredict', results: { k: 'won' } })).savedAt).toBe('c')
     const sent = JSON.parse(fn.mock.calls[1][1].body)
     expect(sent).toMatchObject({ name: 'X', source: 'betpredict' })

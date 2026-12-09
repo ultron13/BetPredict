@@ -1,0 +1,117 @@
+# Operations
+
+Running BetPredict day to day: what runs on a schedule, what to watch, what to alert on, and
+what to do when something breaks. Backups and restore are in
+[BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md); deploying is in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## What runs by itself
+
+| Job | When | Where | Safe to re-run |
+|---|---|---|---|
+| Fetch (sources → today's and the next two days' slates → tickets) | when the newest slate is from an earlier local day or older than `AUTO_UPDATE_MINUTES` (default 60), and at 00:01 local time | API process, `server/auto-update.mjs`, as a child process | yes; tickets already posted keep their legs |
+| Settle (final scores → grades → static snapshots) | every tick (hourly by default) | same | yes, idempotent (B-09 tests): a settled result is never flipped |
+| Failed run retry | 5 min after a failure | same | yes |
+| Manual refresh | admin console, 3 per 10 min | `POST /api/admin/refresh` | one at a time (409 while running) |
+| Backups | your cron (see BACKUP_AND_RECOVERY.md) | host | yes |
+
+With several API replicas, a Redis lock (`acquireLock('refresh')`, 30 min TTL) lets only one run a
+fetch at a time.
+
+## Signals
+
+**Logs.** JSON lines on stdout/stderr. The ones worth indexing:
+
+| `msg` | Level | Meaning |
+|---|---|---|
+| `request` | info / error (5xx) | one per API call: `method`, `path` (no query string), `route`, `status`, `ms`, `requestId`, `userId` |
+| `request_failed` | error | an unhandled error; the 500 body carries the same `requestId` |
+| `auto_update_failed` | error | a scheduled fetch/settle failed (`exitCode`, `error`) |
+| `refresh_finished` | info / error | every run, with each step's exit code |
+| `assistant_upstream_failed` | error | OpenRouter timed out, was rate limited or failed |
+| `mfa_enabled` / `mfa_disabled` | info | an account turned two-step sign-in on or off (`userId`) |
+| `mfa_recovery_code_used` | warn | a recovery code was spent (`userId`, `left`); few left means the user should set up again |
+| `auth_failed` | warn | a sign-in or password check failed: `reason` (`credentials`, `code`, `disabled`, `throttled`), `action` (`login`, `password_change`, `account_delete`, `mfa_setup`, `mfa_enable`, `mfa_disable`), `ip`, `requestId`, and `userId` when the account is known (never for a wrong password or an unknown email). Counted in `bp_auth_failures_total{reason}` (B-40) |
+| `admin_audit_failed` | error | an admin change was applied but its audit entry could not be stored; the `entry` is in the log line. Alert on it |
+| `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check, so that check was counted in this process only (each later check tries Redis again). Logged once per limiter per process (`prefix`, `error`). Alert on it |
+| `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
+
+**Metrics.** Set `METRICS_TOKEN` and scrape `GET /api/metrics` with `Authorization: Bearer <token>`
+from every API process. Series are listed in the README's API table.
+
+**Health.** `/api/live` (liveness) and `/api/health` (readiness, Redis), see DEPLOYMENT.md.
+
+The admin console's **Data quality** panel (`GET /api/admin/quality`) shows slate age, unpriced
+matches, matches without probabilities, unsettled past matches and failing sources, and its
+**Jobs** panel lists every fetch and settle with its failures.
+
+## Suggested alerts
+
+These rules use the metrics the API exposes today. Thresholds are starting points, not tuned
+against production traffic (there is none yet).
+
+```yaml
+groups:
+  - name: betpredict
+    rules:
+      - alert: BetPredictDown
+        expr: up{job="betpredict"} == 0
+        for: 2m
+      - alert: BetPredictStoreDown
+        expr: bp_store_up == 0
+        for: 2m
+      - alert: BetPredict5xxRate
+        expr: sum(rate(bp_http_requests_total{status=~"5.."}[5m])) / sum(rate(bp_http_requests_total[5m])) > 0.02
+        for: 10m
+      - alert: BetPredictSlowAPI
+        expr: histogram_quantile(0.95, sum by (le) (rate(bp_http_request_duration_seconds_bucket{route!="/api/assistant"}[10m]))) > 1
+        for: 15m
+      - alert: BetPredictStaleData            # no new slate for 3 h (the fetch runs hourly)
+        expr: bp_slate_age_seconds > 3 * 3600
+        for: 15m
+      - alert: BetPredictAutoUpdateFailing
+        expr: bp_auto_update_enabled == 1 and bp_auto_update_last_failed == 1
+        for: 30m                            # the retry after 5 min did not fix it
+      - alert: BetPredictEventLoopBlocked
+        expr: bp_event_loop_delay_p99_seconds > 0.5
+        for: 10m
+      - alert: BetPredictSignInFailures       # password guessing or credential stuffing (B-40)
+        expr: sum(rate(bp_auth_failures_total{reason=~"credentials|code"}[15m])) * 900 > 50
+        for: 15m
+      - alert: BetPredictSignInsThrottled
+        expr: sum(rate(bp_auth_failures_total{reason="throttled"}[15m])) * 900 > 20
+        for: 15m
+```
+
+For a sign-in alert, look for `auth_failed` lines in the logs. Many `ip` values with one `action`
+means credential stuffing; one `ip` across many requests means one source guessing.
+
+`/api/assistant` is left out of the latency rule because model replies take seconds by design.
+
+## Incidents
+
+- **A user reports an error.** Every response carries `X-Request-Id`; 500 bodies return it as
+  `requestId`. Search the logs for it: the `request` and `request_failed` lines share it.
+- **`/api/health` is 503 / `bp_store_up` is 0.** Redis is down or slow. Check `docker ps`,
+  `docker logs betpredict-redis` (or `docker compose logs redis`), and disk space (AOF growth).
+  The site keeps working from its static snapshots (`public/data/*.json`) for reading; sign-in
+  and saved bets need Redis.
+- **Stale data (`bp_slate_age_seconds` high).** Admin console → Jobs for the failing step, then
+  Sources for a provider returning errors. A provider outage is not fatal: the fetch builds the
+  slate from the sources that answer. Re-run with Refresh now.
+- **Results stay pending.** Usually missing provider keys (`FOOTBALL_DATA_API_KEY`,
+  `THE_ODDS_API_KEY`) or a provider limit. Settlement is idempotent, so re-running it after the
+  fix is safe.
+- **Assistant errors.** `assistant_upstream_failed` lines; check the OpenRouter key and quota.
+  An admin can switch the assistant off in Settings without a deploy.
+- **Restart loop after a deploy.** `config_invalid` in the logs names the bad setting.
+- **Suspected account compromise.** Admin console → Users → disable the account (ends every
+  session at once). The user's own password change also ends every session.
+
+## Routine tasks
+
+| Task | How | How often |
+|---|---|---|
+| Restore drill | BACKUP_AND_RECOVERY.md | quarterly, and after changing the scripts or the Redis version |
+| Dependency updates | `npm outdated`, `npm audit`; CI fails on high-severity production advisories | monthly |
+| Image rebuild (OS fixes) | `docker build` (runs `apk upgrade`); CI's Trivy step fails on fixable HIGH/CRITICAL | monthly, or when CI flags one |
+| Review the source registry | admin console → Sources | when a source changes its layout (jobs show failures) |

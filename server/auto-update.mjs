@@ -48,7 +48,7 @@ export function nextDailyBuild(now = new Date(), tz = slateZone()) {
 const failed = (r) => r?.reason === 'error' || (r?.ran && r.exitCode !== 0)
 
 export function createAutoUpdater({
-  refresher, store, minutes = autoUpdateMinutes(), now = () => new Date(), log = () => {},
+  refresher = undefined, store = undefined, minutes = autoUpdateMinutes(), now = () => new Date(), log = (..._args) => {},
   timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) }, firstDelayMs = 5_000,
 } = {}) {
   let lastTick = null

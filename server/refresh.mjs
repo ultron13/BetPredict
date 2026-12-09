@@ -18,8 +18,9 @@ export const FULL_RUN = ['fetch', 'settle']
 
 export function createRefresher({
   spawn = nodeSpawn, command = process.execPath, args = null, steps = STEPS,
-  log = () => {}, now = () => new Date(), onDone = () => {},
+  log = (..._args) => {}, now = () => new Date(), onDone = (..._args) => {},
 } = {}) {
+  /** @type {null | { startedAt: string, by: string | null, pid: number | null, steps: string[], step?: string }} */
   let current = null
   let last = null
 
