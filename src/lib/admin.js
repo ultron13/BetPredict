@@ -16,4 +16,5 @@ export const admin = {
   settings: () => apiCall('GET', `${A}/settings`),
   saveSettings: (patch) => apiCall('PUT', `${A}/settings`, patch),
   usage: () => apiCall('GET', `${A}/usage`),
+  audit: ({ limit = 20 } = {}) => apiCall('GET', `${A}/audit?limit=${limit}`),
 }

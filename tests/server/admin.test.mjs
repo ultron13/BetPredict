@@ -52,7 +52,7 @@ async function setup({ refresher, autoUpdater, fetchImpl, refreshLimitPerWindow 
 describe('ADM-01 access', () => {
   it('every admin route is 401 signed out and 403 for a user', async () => {
     const { app, as, user } = await setup()
-    const routes = [['get', '/api/admin/sources'], ['put', '/api/admin/sources/sk'], ['get', '/api/admin/jobs'], ['get', '/api/admin/jobs/x'], ['get', '/api/admin/refresh'], ['post', '/api/admin/refresh'], ['get', '/api/admin/quality'], ['get', '/api/admin/users'], ['patch', '/api/admin/users/x'], ['get', '/api/admin/settings'], ['put', '/api/admin/settings'], ['get', '/api/admin/usage']]
+    const routes = [['get', '/api/admin/sources'], ['put', '/api/admin/sources/sk'], ['get', '/api/admin/jobs'], ['get', '/api/admin/jobs/x'], ['get', '/api/admin/refresh'], ['post', '/api/admin/refresh'], ['get', '/api/admin/quality'], ['get', '/api/admin/users'], ['patch', '/api/admin/users/x'], ['get', '/api/admin/settings'], ['put', '/api/admin/settings'], ['get', '/api/admin/usage'], ['get', '/api/admin/audit']]
     for (const [m, p] of routes) {
       const anon = await request(app)[m](p).set(H).send({})
       expect([p, anon.status]).toEqual([p, 401])

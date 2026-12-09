@@ -357,6 +357,42 @@ function UsagePanel() {
   )
 }
 
+const yesNo = (v) => (v ? 'yes' : 'no')
+const settingValue = (v) => (v === null || v === undefined || v === '' ? 'default' : String(v))
+
+/** One audit entry as a sentence: what changed, from what to what (B-31-a). */
+export function describeAudit(e) {
+  const changes = (fmt) => Object.keys(e.after ?? {}).map((k) => `${k} ${fmt(k, e.before?.[k])} → ${fmt(k, e.after[k])}`).join(', ')
+  switch (e.action) {
+    case 'refresh.start': return 'Started a data refresh'
+    case 'source.update': return `Source ${e.target}: ${e.before?.enabled ? 'on' : 'off'} → ${e.after?.enabled ? 'on' : 'off'}`
+    case 'user.update': return `${e.targetEmail ?? e.target}: ${changes((k, v) => (k === 'disabled' ? yesNo(v) : String(v)))}`
+    case 'settings.update': return Object.keys(e.after ?? {}).map((k) => `${k}: ${settingValue(e.before?.[k])} → ${settingValue(e.after[k])}`).join('; ')
+    default: return e.action
+  }
+}
+
+function AuditPanel() {
+  const fetchAudit = useCallback(() => admin.audit(), [])
+  const load = useLoad(fetchAudit)
+  return (
+    <Panel title="Admin changes" id="admin-audit" meta="The latest changes made in this console, newest first." actions={<button type="button" className="btn btn--ghost" onClick={load.reload}><RefreshCw {...ICON} size={14} /> Reload</button>}>
+      <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No admin changes recorded yet' }}>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th scope="col">When</th><th scope="col">Admin</th><th scope="col">Change</th></tr></thead>
+            <tbody>
+              {(load.data ?? []).map((e) => (
+                <tr key={e.id}><td className="num">{fmtDateTime(e.at)}</td><td>{e.byEmail ?? e.by}</td><td>{describeAudit(e)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </PanelBody>
+    </Panel>
+  )
+}
+
 export default function Admin() {
   const quality = useLoad(admin.quality)
   const [runs, setRuns] = useState(0)
@@ -373,6 +409,7 @@ export default function Admin() {
         <SettingsPanel />
         <UsagePanel />
       </div>
+      <AuditPanel />
     </div>
   )
 }

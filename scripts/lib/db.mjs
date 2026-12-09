@@ -17,6 +17,8 @@
 //   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
 //   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
 //   settings                  JSON object of validated settings (defaults fill the gaps)
+//   admin_audit:{id}          JSON admin action { id, at, by, action, target, before, after } (B-31-a)
+//   admin_audit:index         zset at → audit id (newest AUDIT_KEEP kept)
 //
 // Session tokens are 32 random bytes; only their SHA-256 is stored, so a copy of the
 // database does not hold usable sessions. Corrupt JSON is logged and skipped.
@@ -28,6 +30,7 @@ export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 export const MAX_MESSAGES = 100
 export const JOB_KEEP = 200
 export const FAILURE_KEEP = 500
+export const AUDIT_KEEP = 1000
 export const ROLES = ['user', 'admin']
 export const MAX_SAVED_PER_USER = 200
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
@@ -189,7 +192,7 @@ export const defaultSettings = () => Object.fromEntries(Object.entries(SETTINGS)
  * Typed helpers over a kv adapter. Options: `log` ({ warn }), `jobKeep` (jobs kept in
  * the recent index), `failureKeep` (failed jobs kept in the failure index).
  */
-export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = FAILURE_KEEP } = {}) {
+export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = FAILURE_KEEP, auditKeep = AUDIT_KEEP } = {}) {
   const now = () => new Date().toISOString()
 
   async function readJson(key) {
@@ -537,6 +540,24 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       .sort((x, y) => y.calls - x.calls || x.tool.localeCompare(y.tool))
   }
 
+  // ---- admin audit trail (B-31-a): who changed what, and the values before and after
+  /**
+   * @param {{ by?: string, action?: string, target?: string | null, before?: object | null, after?: object | null }} entry
+   */
+  async function recordAdminAction({ by = undefined, action = undefined, target = null, before = null, after = null } = {}) {
+    if (typeof by !== 'string' || !by) throw invalid('the admin is required')
+    if (typeof action !== 'string' || !action || action.length > 40) throw invalid('an action is required')
+    const e = { id: randomUUID(), at: now(), by, action, target: target ?? null, before: before ?? null, after: after ?? null }
+    await batch([setJson(`admin_audit:${e.id}`, e), ['zAdd', 'admin_audit:index', Date.parse(e.at), e.id]])
+    if ((await kv.zCard('admin_audit:index')) > auditKeep) {
+      for (const old of await kv.zRangeRev('admin_audit:index', auditKeep, -1)) {
+        await batch([['del', `admin_audit:${old}`], ['zRem', 'admin_audit:index', old]])
+      }
+    }
+    return e
+  }
+  const listAdminActions = (limit = 50) => listBy('admin_audit:index', 'admin_audit:', limit)
+
   return {
     schemaVersion,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser,
@@ -546,6 +567,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     createJob, getJob, finishJob, listJobs, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,
+    recordAdminAction, listAdminActions,
   }
 }
 
