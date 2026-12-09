@@ -35,6 +35,7 @@ cash-outs for bets they placed elsewhere, and the app works out returns and prof
 | Configuration | every setting checked at startup; bad values stop the process (`config_invalid`); risky ones warn | `config.test.mjs` |
 | Proxy trust | `X-Forwarded-For` trusted only with `TRUST_PROXY` set, so clients cannot choose their own IP to dodge rate limits | `app.test.mjs` (`parseTrustProxy`) |
 | Container | runs as `node` (uid 1000); no npm, yarn or corepack at runtime; OS packages upgraded at build | CI job `image` |
+| Admin audit trail | each admin change of a user, source or setting, and each refresh started, is stored with who, when, and the values before and after (ids only, newest 1000); a failed write goes to the error log | `admin-audit.test.mjs`, `admin-audit-db.test.mjs` |
 | Data integrity | money in exact integer minor units; record and index written in one transaction; compare-and-set on accumulator edits; audit trail on stake and cash-out edits | `money.test.mjs`, `db.test.mjs`, `db-redis.integration.test.mjs` |
 
 ## Automated scanning
@@ -59,8 +60,8 @@ GitHub plan), DAST against a running deployment, and infrastructure-as-code scan
   are shared through Redis by every replica. During an outage, N replicas allow N × each limit
   until Redis is back.
 - **Age gate is self-declared** (B-10, blocked on a jurisdiction decision).
-- Admin actions are recorded as jobs and settings changes, but there is no complete admin audit log
-  (who changed a user's role, when).
+- **Admin accounts have no second factor** (B-31-b). Every admin change is in the audit trail
+  (`GET /api/admin/audit`, B-31-a), but a stolen admin password is enough to make those changes.
 
 ## Reporting a vulnerability
 

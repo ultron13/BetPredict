@@ -25,6 +25,11 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - Type check (`tsc --checkJs`) covers `server/` and `scripts/` as well as `shared/` (B-19).
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
+**Added**
+- Admin audit trail: every admin change of a user, source or setting, and every refresh an admin
+  starts, is stored with who, when and the values before and after; `GET /api/admin/audit` and an
+  "Admin changes" panel in the console (B-31-a).
+
 **Fixed**
 - Rate limits are counted in Redis and shared by every API process, so replicas no longer multiply
   them (sign-in included); if Redis fails, each process counts on its own and warns once (B-29).

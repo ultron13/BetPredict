@@ -168,3 +168,20 @@ Iteration 5: B-05 done (`3687edd`).
   - No multi-replica deployment has been run.
   - Next: B-31 (split; B-31-a, the admin audit log, first).
 
+## Iteration 23 (2026-12-09): B-31-a (B-31 split)
+- Baseline: verify pass at `502776d` (1223 passed, 11 skipped).
+- Split: B-31 became B-31-a (audit trail, this iteration) and B-31-b (admin TOTP, open P2, with a fix and a check written down).
+- Test first: `tests/scripts/admin-audit-db.test.mjs` (4) and `tests/server/admin-audit.test.mjs` failed before the change: "db.recordAdminAction is not a function", "AUDIT_KEEP expected undefined to be 1000", GET /audit 404. The "admins only" case already passed (the router checks the role first). Later UI tests (`tests/ui/admin.test.jsx`, "Admin changes" panel) and the email-resolution cases also failed first.
+  - My first panel test claimed an error state but only counted calls: a failed reload keeps the old data, as in every panel. It was split into an honest empty-and-reload test and a first-load failure test (alert with the server message, then "Try again").
+- Change (commit `853b905`):
+  - `scripts/lib/db.mjs`: `recordAdminAction` writes `admin_audit:{id}` and the index in one batch, keeps the newest 1000, and stores ids only. `listAdminActions` reads them.
+  - `server/admin.mjs`: user, source and settings changes record before and after (only the fields asked for); a refresh start is recorded before the 202. Rejected changes record nothing. A failed audit write logs `admin_audit_failed` with the entry and the change stands.
+  - `GET /audit?limit=` (1–200, default 50, `no-store`) resolves current emails when read.
+  - `src/pages/Admin.jsx`: the "Admin changes" panel. README API row updated.
+- Verify after: verify pass (1238 passed, 11 skipped; coverage 98.16 %); real Redis (db15) 1249/1249; e2e 17/17 (1.8 min).
+- Found: none new.
+- Not done / risks:
+  - The trail is not tamper-proof: an admin with Redis access can edit it.
+  - Admin actions taken by scripts (e.g. `create-admin`) are not in it.
+  - Next: B-31-b (admin TOTP). Iteration 25 is a sweep.
+

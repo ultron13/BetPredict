@@ -28,6 +28,7 @@ fetch at a time.
 | `auto_update_failed` | error | a scheduled fetch/settle failed (`exitCode`, `error`) |
 | `refresh_finished` | info / error | every run, with each step's exit code |
 | `assistant_upstream_failed` | error | OpenRouter timed out, was rate limited or failed |
+| `admin_audit_failed` | error | an admin change was applied but its audit entry could not be stored; the `entry` is in the log line. Alert on it |
 | `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check; that limiter counts per process until restart (`prefix`, `error`). Alert on it |
 | `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
 

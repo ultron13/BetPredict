@@ -148,8 +148,14 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Priority:** P2   **Area:** data   **Where:** `scripts/lib/store.mjs` `releaseLock`
 - **Evidence:** `GET` then `DEL` in two commands (lines 94–98). **Fix:** Lua compare-and-delete. **Verify:** db15 test: a lock re-taken by another owner is not released. Narrow window after expiry; 30 min TTL.
 
-### B-31 No admin audit log; no admin MFA · open
-- **Priority:** P2   **Area:** security. Split before starting: B-31-a audit log of admin user changes (role, disable) and settings changes; B-31-b TOTP for admins (needs a dependency decision).
+### B-31-a No admin audit log · done (`853b905`): `admin_audit` trail (ids, before/after, newest 1000), `GET /api/admin/audit`, "Admin changes" panel
+- **Priority:** P2   **Area:** security (split from B-31 in iteration 23).
+
+### B-31-b No second factor for admins · open
+- **Priority:** P2   **Area:** security (split from B-31 in iteration 23).
+- **Where:** `server/auth.mjs` sign-in; an admin account is protected by its password only. The admin console can change roles, disable users, switch sources off and change the assistant's settings.
+- **Fix:** optional TOTP (RFC 6238) for admins: enrol in account settings with a QR / secret and one valid code; once enrolled, sign-in needs a code; recovery codes. Decide first between a maintained library (licence check, `npm audit`) and `node:crypto` HMAC against the RFC 6238 test vectors. Enrolment stays optional unless the owner wants it enforced.
+- **Verify:** RFC 6238 vectors; sign-in without a code refused for an enrolled admin; replayed code refused; recovery code works once.
 
 ### B-32 Stats, history and dates are recomputed on every request; a single client can saturate the API · done (`b92bdb6`): computed answers cached per key, in-flight builds shared
 - **Priority:** P1   **Area:** reliability / performance

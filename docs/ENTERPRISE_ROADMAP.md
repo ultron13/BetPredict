@@ -26,7 +26,7 @@ starting point is in ENTERPRISE_AUDIT.md.
 | Off-host, encrypted backups on a schedule, plus one restore drill on staging | RPO and RTO are only as good as the last drill | 1 day |
 | Log shipping and the alerts in OPERATIONS.md | failures are only visible if someone reads stdout | 1–2 days |
 | Password reset and email verification (after decision 2) | users locked out today have no way back | 2–3 days |
-| Admin TOTP and an admin audit log | the admin console can change roles and data | 2–3 days |
+| Admin TOTP (B-31-b) | the admin console can change roles and data; the audit trail is done (B-31-a) | 2 days |
 | Privacy notice and data-retention statement (POPIA in South Africa) | accounts store email addresses and betting history | with legal review |
 
 ## P2: quality and scale
