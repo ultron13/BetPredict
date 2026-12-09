@@ -143,7 +143,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Priority:** P2 (P1 once more than one replica runs)   **Area:** security
 - Needed before running more than one API replica: a Redis-backed store.
 
-### B-30 `releaseLock` is read-then-delete · open
+### B-30 `releaseLock` is read-then-delete · done (`0088fed`): Lua compare-and-delete; mock and db15 race tests
 - **Priority:** P2   **Area:** data   **Where:** `scripts/lib/store.mjs` `releaseLock`
 - **Evidence:** `GET` then `DEL` in two commands (lines 94–98). **Fix:** Lua compare-and-delete. **Verify:** db15 test: a lock re-taken by another owner is not released. Narrow window after expiry; 30 min TTL.
 

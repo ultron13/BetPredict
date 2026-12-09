@@ -26,6 +26,8 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- The refresh lock is released with an atomic compare-and-delete: a holder whose lock expired
+  and was re-taken can no longer delete the new holder's lock (B-30).
 - No sideways scrolling at 320 px: the day strip's screen-reader text stays inside the strip and the
   day switch wraps (B-33). The selected day's labels and sport-tab counts reach 4.5:1 in both themes (B-34).
 - The phone e2e checks could never fail (they compared with `innerWidth`, which Chrome widens with

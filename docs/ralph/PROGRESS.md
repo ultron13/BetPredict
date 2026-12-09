@@ -179,3 +179,16 @@ Iteration 1: bootstrap/discovery, no code (baseline vitest 1124/1124; 0 P0, 5 P1
   - Live data was not re-probed, since the dev server serves whatever the auto-update wrote.
   - Next: B-30 (atomic lock release); sweep at iteration 20.
 
+## Iteration 19 (2026-12-09): B-30
+- Baseline: verify **not clean**. It ran while I wrote the new test and picked up that test (failing, as intended), plus two B-15 UI timeouts (`a11y.test.jsx` assistant panel; `builder.test.jsx` picker) at load ~7.
+- Test first: `tests/scripts/store.test.mjs` (mock) and new `tests/scripts/store-redis.integration.test.mjs` (db 15; only `lock:refresh` is touched). After the release's first command, the lock is deleted and re-taken by `b`, then the test asserts `b` still holds it. My first version hooked only `GET` and was wrong: the fix sends no `GET`, so the race never ran. It now hooks whichever command comes first and asserts the hook fired. With the old code, both fail ("expected null to be 'b'": b's lock was deleted); with the fix, both pass.
+- Change: `scripts/lib/store.mjs`: `RELEASE_LOCK_LUA` (GET == owner → DEL), used by `releaseLock`. Commit `0088fed`.
+- Verify after:
+  - verify: 1 failure (B-15, assistant panel). The two UI files alone: 52/52. A second full verify passed (1210 passed, 7 skipped; coverage 98.21 %).
+  - Full run with `REDIS_TEST_URL=redis://127.0.0.1:6379/15`: every non-UI test passed; 2 failures, both B-15 UI timeouts.
+  - e2e: 17/17 (2.0 min).
+- Found: none new. B-15 is getting worse: the assistant-panel test failed in 3 of the last 4 full runs on this machine (dev servers and auto-update running).
+- Not done / risks:
+  - Next: B-15, since flaky gates now cost a re-run every iteration and erode trust in the suite.
+  - Iteration 20 is a sweep, so B-15 moves to 21 unless the sweep re-ranks it.
+

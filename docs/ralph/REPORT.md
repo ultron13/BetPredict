@@ -20,7 +20,7 @@ production-ready for a small single-host launch under the conditions in §10.
 | Area | Changes (commit) |
 |---|---|
 | Money | exact integer minor units, stakes ≤ 2 dp (`15f5381`, B-01) |
-| Data | record + index in one transaction (`f6989b9`, B-02); audit trail on money edits (`7c59725`, B-08); settlement idempotency pinned (`fb8adc6`, B-09); user deletion in one step (`db7cd9c`, B-18); revisions and stale-edit checks (`dcbfcd5`, B-04); compare-and-set in Redis across processes (`035353e`, B-20); N+1 list reads removed (`2539131`, B-28) |
+| Data | atomic refresh-lock release (`0088fed`, B-30); record + index in one transaction (`f6989b9`, B-02); audit trail on money edits (`7c59725`, B-08); settlement idempotency pinned (`fb8adc6`, B-09); user deletion in one step (`db7cd9c`, B-18); revisions and stale-edit checks (`dcbfcd5`, B-04); compare-and-set in Redis across processes (`035353e`, B-20); N+1 list reads removed (`2539131`, B-28) |
 | Security | sign-up throttle (`14919aa`, B-03); CORS none by default in production (`9a3acbc`, B-17); startup config checks (`9a3acbc`, B-23); gitleaks and Trivy in CI, runtime image without npm (`4c93fe6`, B-26) |
 | Accounts | change password and delete my account, API and UI (`d0b1362`, `1af1bf4`, B-21, B-22) |
 | Observability | request ids (`3687edd`, B-05); access log, `/api/metrics`, `/api/live` (`496e8d2`, B-24) |
@@ -92,8 +92,7 @@ documentation 85, operations 68.
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-30
-  (atomic lock release), B-29 (shared rate limits, before scaling out), B-31 (admin audit log,
+- **P2:** B-29 (shared rate limits, before scaling out), B-31 (admin audit log,
   admin TOTP), B-15 (UI timeouts under load).
 - **P3:** B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11

@@ -55,9 +55,9 @@ replica. Memory use is small: the 2026-12-09 drill restored 76 keys.
 
 - Listing a user's accumulators or conversations reads the index, then every record in one pipelined
   batch (B-28: 200 records went from a 55.7 ms to a 5.6 ms median on local Redis).
-- `releaseLock` reads the owner, then deletes: not atomic. A lock that expired in between and was
-  taken by another process could be released early. The 30-minute TTL makes this unlikely; a Lua
-  compare-and-delete would close it (TECHNICAL_DEBT.md).
+- The refresh lock (`lock:refresh`, `SET NX PX`, 30 min) is released with a Lua compare-and-delete
+  (`RELEASE_LOCK_LUA`), so a holder whose lock expired and was re-taken cannot delete the new
+  holder's lock (B-30; tested against real Redis).
 - Stats are computed from the retained slates in the API process (cached 15 s), not stored aggregates.
   That is cheap at 31 days of slates; longer history would need stored aggregates.
 - No encryption at rest beyond what the host or provider gives the volume. Backups hold password
