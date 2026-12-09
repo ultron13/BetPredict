@@ -44,7 +44,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Verify:** server test: the 6th registration from one IP within the window gets 429 and no user
   is created; another IP is unaffected.
 
-### B-08 Edits to a tracked bet's stake / cash-out leave no audit trail · open
+### B-08 Edits to a tracked bet's stake / cash-out leave no audit trail · done (`7c59725`)
 - **Where:** `scripts/lib/db.mjs` `updateAccumulator`, `server/accumulators.mjs` PUT.
 - **Risk:** once stake, cash-out or placedAt change, the old values are lost. P/L history cannot be
   reconstructed or explained (prompt: stake/settlement operations need an audit trail).
@@ -53,7 +53,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Verify:** db tests: changing stake/cashOut/placedAt appends entries; name/legs-only edits do
   not; the list is capped; another user cannot read it.
 
-### B-09 Settlement idempotency is not pinned by a test · open
+### B-09 Settlement idempotency is not pinned by a test · done (`fb8adc6`): already idempotent, now pinned
 - **Where:** `scripts/lib/settlement.mjs` `settleSlate`, `shared/mixed.mjs` `stampMixedResults`,
   tracked-bet leg results.
 - **Risk:** the settle job runs every hour. A re-run must not regrade, double-count or flip
@@ -74,7 +74,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   user report. **Fix:** assign `X-Request-Id` (accept a well-formed incoming one), include it
   in every log line for the request and in 500 responses. **Verify:** server test.
 
-### B-06 No type checking · open
+### B-06 No type checking · open (**next**: the completion bar needs a passing type check)
 - **Where:** whole repo (JS). **Fix:** `tsc --noEmit --checkJs` over `shared/` first
   (dev-only `typescript`; justify in PROGRESS.md), add `npm run typecheck` and run it in CI.
   **Verify:** the command passes in CI.
@@ -88,7 +88,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - Common UX trade-off. **Fix option:** a generic message plus an email flow, which needs email
   sending (a human decision). Document for now.
 
-### B-15 Heavy tests time out under CPU load · open
+### B-15 Heavy tests time out under CPU load · open (e2e UI-RESP-01 fixed in `626d649`; vitest heavy tests passed this iteration, not yet given headroom)
 - `tests/ui/compare.test.jsx`, `tests/scripts/dixon-coles.test.mjs`,
   `tests/scripts/create-admin.test.mjs`, `tests/shared/calibration.test.mjs` exceeded the 5 s
   default with dev servers running (2026-12-09); they pass alone. **Fix:** per-test timeouts or
@@ -97,7 +97,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 ### B-16 CI lacks e2e and runs only on pushes to `main` and on PRs · open
 - **Fix:** an e2e job (Playwright, chromium) on PRs. **Verify:** workflow lint/dry run.
 
-### B-18 User deletion writes many keys in sequence · open
+### B-18 User deletion writes many keys in sequence · done (`db7cd9c`)
 - **Where:** `scripts/lib/db.mjs` `deleteUser`. It revokes sessions, then deletes accas, convs,
   indexes, the email claim and the user. A failure part-way leaves some keys behind. Re-running
   the delete finishes it, because each step is idempotent, but the email stays claimed until then.

@@ -32,3 +32,23 @@
   85 files, statements 98.29 %; `npm run build` pass; `npm audit` 0. The suite passed with the
   dev servers running (no B-15 timeouts this time).
 - No dependencies added. New finding: B-18 (user deletion is not batched).
+
+## Iteration 3 (2026-12-09): B-08, B-09, B-18 (+ B-15 e2e)
+- Baseline: unchanged since iteration 2's green run except the data snapshots the running API
+  rewrites (not committed). Full checks ran after the changes.
+- **B-08** `7c59725`: tracked bets keep `audit` entries `{ at, field, from, to }` for stake,
+  cashOut, currency and placedAt. Server-built (a client-sent `audit` is ignored), capped at
+  50, owner-only. Test B-08-1 on both kv adapters (failed before).
+- **B-09** `fb8adc6`: tests show settlement and mixed-leg stamping are already idempotent: a
+  re-run changes nothing (settledAt included) and counts 0, and a later conflicting score
+  cannot flip a result. No code change. While writing it, I checked that the result matcher keeps
+  U19, B-team and women's sides apart from the senior team (probe; no cross-match).
+- **B-18** `db7cd9c`: deleting a user gathers every key, then makes one `batch()`. Test B-18-1
+  failed before the change: a failure part-way left the user half deleted.
+- **B-15 (part)** `626d649`: e2e UI-RESP-01 loads every page and took 28.7 s of a 30 s
+  budget (all assertions passed at 120 s); it now has 90 s.
+- Verify (this iteration): `npm run lint` pass; `npx vitest run --coverage` 1147/1147, 86
+  files, statements 98.3 %; `npm run build` pass; `npm audit` 0; `npm run e2e` 15/15 (after
+  `626d649`; the run before it had 14/15, UI-RESP-01 timing out).
+- No dependencies added. All P1 items are now done. Type check is still not configured (B-06),
+  so the completion bar is not met.
