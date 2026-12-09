@@ -69,6 +69,8 @@ pass when run alone. Recorded as B-15.
 - (iteration 3) `7c59725` audit trail for tracked-bet money/placement edits (B-08);
   `fb8adc6` settlement idempotency pinned by tests (B-09); `db7cd9c` user deletion in one
   transaction (B-18); `626d649` e2e every-page check given headroom (B-15, part).
+- (iteration 4) `d6740e1` type check of `shared/` with `tsc --checkJs`, in `verify` and CI
+  (B-06). It found and fixed `slateZone()` throwing where `process` is undefined.
 
 ## 4. Critical issues fixed
 - No P0 found. P1 fixed:
@@ -79,6 +81,7 @@ pass when run alone. Recorded as B-15.
   - A failure part-way through deleting a user left it half deleted, its email still claimed
     (B-18).
   - Stake and cash-out edits on tracked bets left no record of the earlier value (B-08).
+  - There was no type check (B-06). It now runs in CI.
 
 ## 5. Security / architecture changes
 - Sign-ups throttled per address, 5 per hour; 429 `rate_limited` (B-03).
@@ -91,29 +94,50 @@ pass when run alone. Recorded as B-15.
 - `c66600a`: on phones, the day switch wraps 2 × 2. Before, "Mixed" was hidden behind a
   sideways scroll.
 
-## 7. Test commands and results (latest: iteration 3)
+## 7. Test commands and results (latest: iteration 4, branch head `d6740e1`)
 | Check | Command | Result |
 |---|---|---|
 | Lint | `npm run lint` | pass |
-| Type check | none configured | n/a (B-06, next) |
-| Tests + coverage | `npx vitest run --coverage` | 1147 / 1147, 86 files; statements 98.3 %, branches 93.02 %, lines 99.19 % |
+| Type check | `npm run typecheck` (`tsc -p tsconfig.json`, `shared/` only) | pass |
+| Tests + coverage | `npx vitest run --coverage` | 1148 / 1148, 86 files; statements 98.3 %, branches 93.02 %, functions 98.09 %, lines 99.19 % |
 | Build | `npm run build` | pass |
 | Dependencies | `npm audit` | 0 vulnerabilities |
-| e2e | `npm run e2e` | 15 / 15 (2.4 m) after `626d649`; 14/15 before it (UI-RESP-01 timeout) |
+| e2e | `npm run e2e` | 15 / 15 in iteration 3 after `626d649`; not re-run in iteration 4 (no UI change) |
+
+Each new behaviour test was confirmed failing without its fix: B-01 (3), B-02 (6),
+B-03 (1), B-08 (2), B-18 (2), B-06 (1). B-09 pins behaviour that was already correct.
 
 ## 8. Remaining technical debt
-- See BACKLOG.md (open items).
+Open in BACKLOG.md, all P2/P3:
+- B-04 concurrent edits of one saved accumulator: last write wins (no version check).
+- B-05 no request correlation id in logs or error responses.
+- B-12 registration answers 409 `email_taken`, which reveals that an account exists.
+- B-15 heavy vitest suites can time out under CPU load; the e2e case is fixed.
+- B-19 type check covers `shared/` only, and is non-strict.
+- B-13 mixed tickets have no AI summaries; B-14 old 8 Dec history entries undated; B-17
+  `CORS_ORIGIN` defaults to `*` (reads only, no credentials).
+- Money is exact in tracked bets and slips. Odds and probabilities for display still use
+  float rounding (`r2`), which is display only and not money.
 
 ## 9. Enterprise-readiness gaps
-- Single Redis for everything, with no documented backup/restore drill (B-07).
-- No type checking (B-06).
-- No request correlation ids (B-05).
-- e2e not in CI (B-16).
+- One Redis instance holds everything (sessions, users, slates), and there is no documented
+  backup / restore / rollback drill (B-07).
+- No request ids or centralised error reporting (B-05). Logs are structured but not shipped
+  anywhere.
+- e2e is not in CI, and CI runs only on pushes to `main` and on PRs (B-16).
+- No staging environment or deploy pipeline is described beyond `npm run server`.
+- Age verification is self-declared, and there are no user stake limits (B-10, B-11, blocked).
 
 ## 10. Blocked items needing human decisions
-- B-10 (age verification beyond self-declaration), B-11 (personal stake limits / cool-off).
-  Exact questions are in BACKLOG.md.
+- **B-10:** Is the 18+ self-declaration enough for where you plan to operate, or do you need
+  real age or identity verification? Which countries?
+- **B-11:** Should users get an optional weekly stake budget or cool-off period on tracked
+  bets? These would be warnings only, since the app places no bets.
 
 ## 11. Recommended next steps
-- Iteration 4: B-06 (type check over `shared/` with `tsc --checkJs`, in CI), then B-05
-  (request ids) and B-07 (backup/restore runbook).
+1. Answer B-10 and B-11.
+2. B-07: write and rehearse a Redis backup/restore runbook (RDB/AOF snapshot, restore into
+   a scratch container, smoke test).
+3. B-05: request ids in logs and error responses. B-16: e2e in CI on every branch.
+4. B-19: widen the type check to `server/` and `scripts/`, then the UI.
+5. B-04: optimistic version check on saved-accumulator edits. B-12: neutral sign-up reply.

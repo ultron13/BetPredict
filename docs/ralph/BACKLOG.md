@@ -74,7 +74,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   user report. **Fix:** assign `X-Request-Id` (accept a well-formed incoming one), include it
   in every log line for the request and in 500 responses. **Verify:** server test.
 
-### B-06 No type checking · open (**next**: the completion bar needs a passing type check)
+### B-06 No type checking · done (`d6740e1`): `shared/` checked; server/scripts/src not yet (B-19)
 - **Where:** whole repo (JS). **Fix:** `tsc --noEmit --checkJs` over `shared/` first
   (dev-only `typescript`; justify in PROGRESS.md), add `npm run typecheck` and run it in CI.
   **Verify:** the command passes in CI.
@@ -103,6 +103,11 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   the delete finishes it, because each step is idempotent, but the email stays claimed until then.
 - **Fix:** one `batch()` with every key gathered first. **Verify:** a db test with a failing
   batch leaves the user intact.
+
+### B-19 Type check covers only `shared/` · open
+- **Where:** `tsconfig.json` `include`. Server, scripts and UI are unchecked.
+- **Fix:** widen `include` a folder at a time (needs `@types/node` for server/scripts), fixing
+  or annotating each finding. **Verify:** `npm run typecheck` green with the wider include.
 
 ## P3
 

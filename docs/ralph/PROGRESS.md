@@ -52,3 +52,23 @@
   `626d649`; the run before it had 14/15, UI-RESP-01 timing out).
 - No dependencies added. All P1 items are now done. Type check is still not configured (B-06),
   so the completion bar is not met.
+
+## Iteration 4 (2026-12-09): B-06
+- Baseline: green at `8155438` (iteration 3). Only the data snapshots the running API
+  rewrites were modified (not committed).
+- **B-06** `d6740e1`: `tsconfig.json` (`allowJs`, `checkJs`, `noEmit`, non-strict) over
+  `shared/**/*.mjs`; `npm run typecheck`; added to `npm run verify` and to CI after lint.
+  It reported 22 findings. 21 were inference gaps in untyped JS, fixed with JSDoc on
+  destructured options, an explicit `any[]`, and `Number()` around boolean subtraction (same
+  result). One was a real defect: `slateZone()` defaulted to `process.env` without a guard, so it
+  throws where there is no `process`. It now uses `globalThis.process?.env`. Test B-06-1
+  fails without the fix and passes with it.
+- **Dependency added:** `typescript` ^5.9.3, dev only, no runtime code. Why: it is the
+  standard checker for JS via `checkJs`, needs no source rewrite, and the loop requires a
+  passing type check. `@types/node` was not needed for `shared/` (types: []).
+- Verify (this iteration, after the change): `npm run lint` pass; `npm run typecheck` pass;
+  `npx vitest run --coverage` 1148/1148, 86 files, statements 98.3 %; `npm run build` pass;
+  `npm audit` 0. e2e was not re-run: nothing in this change reaches the UI beyond
+  `slateZone`, which the UI does not import. Last run: 15/15 in iteration 3.
+- State: every P1 is done, B-10/B-11 are blocked with questions, and there is no P0. New
+  finding: B-19 (widen the type check).
