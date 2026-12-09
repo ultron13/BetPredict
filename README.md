@@ -812,7 +812,9 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/health` | Liveness + Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
+| `GET /api/health` | Readiness: Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
+| `GET /api/live` | Liveness: 200 `{ status: "ok" }` whenever the process answers; checks no dependency |
+| `GET /api/metrics` | Prometheus text, only when `METRICS_TOKEN` is set (404 otherwise) and sent as `Authorization: Bearer <token>` (401 otherwise). Per process: `bp_http_requests_total` and `bp_http_request_duration_seconds` by method, route template and status; `bp_slate_age_seconds` (data freshness), `bp_slates_retained`, `bp_store_up`; `bp_auto_update_enabled`, `bp_auto_update_last_failed`, `bp_auto_update_last_tick_timestamp_seconds`; process uptime, memory and event-loop delay |
 | `GET /api/slate?date=YYYY-MM-DD` | Slate for a date (defaults to the most recent). 400 on a malformed date |
 | `GET /api/dates` | Retained dates with won / lost / void / pending counts; a fixture listed on several slates is counted on one date only (`duplicates` = how many were left out of that date) |
 | `GET /api/stats?days=` | Accuracy over the last `days` (7, 14 or 31; default 31; 400 otherwise): `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips); each fixture counts once even when it sat on several slates (`duplicates`), and accumulator legs count once per size |
@@ -927,6 +929,7 @@ promoted from the console's **Users** panel.
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
+| `METRICS_TOKEN` | — | Enables `GET /api/metrics` (Prometheus text) for scrapers sending `Authorization: Bearer <token>`; at least 24 characters. Unset, the route does not exist |
 | `CORS_ORIGIN` | `*` in development, none in production | Comma-separated origins (e.g. `https://partner.example`) allowed to read the API from other sites (GET only). The site itself is same-origin and needs none. An explicit `*` in production is logged as a warning |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |
@@ -946,8 +949,8 @@ than running on a default nobody chose. Risky but valid choices are logged as `c
 Behind a reverse proxy (nginx, Caddy, a load balancer): terminate TLS there, set
 `TRUST_PROXY=1`, and make sure the proxy does not buffer `text/event-stream` responses (the
 server already sends `X-Accel-Buffering: no` for nginx), or the assistant's answer arrives all
-at once. `GET /api/health` is the health check: 200 when Redis answers, 503 otherwise (`HEAD` on a
-page answers 200 for simple uptime checks). Logs are JSON lines on stdout/stderr; `SIGTERM` drains connections and
+at once. `GET /api/health` is the readiness check: 200 when Redis answers, 503 otherwise. `GET /api/live` is the liveness check: 200 whenever the process answers, whatever Redis is doing, so an orchestrator restarts the API only when the API itself is stuck (`HEAD` on a
+page answers 200 for simple uptime checks). Logs are JSON lines on stdout/stderr, one `request` line per API call (method, path without its query string, route template, status, ms, request id, user id when signed in; health checks and scrapes are not logged); `SIGTERM` drains connections and
 closes Redis. After a deploy, browsers fetch the new `index.html` straight away and old
 bundles stay cached until they are no longer referenced.
 

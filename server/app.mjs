@@ -2,7 +2,9 @@
  * BetPredict API — serves prediction slates, history and accuracy stats live from
  * Redis, plus the built frontend (SPA). Stateless; designed to sit behind a LB.
  *
- *   GET /api/health        liveness + Redis connectivity (503 when Redis is down)
+ *   GET /api/health        readiness: Redis connectivity (503 when Redis is down)
+ *   GET /api/live          liveness: the process answers (no dependency checked)
+ *   GET /api/metrics       Prometheus metrics; only with a metrics token (Authorization: Bearer)
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
  *   GET /api/slate?date=   slate for a date (defaults to the most recent)
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
@@ -20,7 +22,7 @@
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
 import express from 'express'
 import helmet from 'helmet'
 import compression from 'compression'
@@ -38,6 +40,7 @@ import { adminRouter } from './admin.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
+import { createMetrics, routeLabel } from './metrics.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -85,6 +88,11 @@ export function createApp({
   refresher = null,
   autoUpdater = null,
   refreshLimitPerWindow = 3,
+  // Observability: one JSON line per /api request (off in tests), and /api/metrics behind a
+  // bearer token (no token = the route does not exist).
+  accessLog = false,
+  metricsToken = null,
+  metrics = createMetrics(),
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
   // Tiny in-process cache so bursts of traffic don't re-read Redis.
@@ -126,6 +134,24 @@ export function createApp({
     res.setHeader('X-Request-Id', req.id)
     next()
   })
+  // Request metrics and the access log, recorded when the response is finished. The path is
+  // logged without its query string; health checks and scrapes are counted but not logged.
+  const QUIET = new Set(['/api/health', '/api/live', '/api/metrics'])
+  app.use((req, res, next) => {
+    const t0 = metrics.now()
+    res.on('finish', () => {
+      const seconds = (metrics.now() - t0) / 1000
+      const route = routeLabel(req)
+      metrics.observe(req.method, route, res.statusCode, seconds)
+      if (accessLog && route !== 'static' && !QUIET.has(req.path)) {
+        log(res.statusCode >= 500 ? 'error' : 'info', 'request', {
+          method: req.method, path: req.path, route, status: res.statusCode, ms: Math.round(seconds * 1000),
+          requestId: req.id, ...(req.user ? { userId: req.user.id } : {}),
+        })
+      }
+    })
+    next()
+  })
   app.use(helmet())
   // Event streams must reach the client as they are written, so they are never compressed.
   app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
@@ -148,6 +174,40 @@ export function createApp({
       .status(redis ? 200 : 503)
       .json({ status: redis ? 'ok' : 'degraded', redis, time: new Date().toISOString() })
   }))
+
+  app.get('/api/live', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ status: 'ok', time: new Date().toISOString() })
+  })
+
+  // Prometheus scrape. The token is compared by hash in constant time.
+  if (metricsToken) {
+    const want = createHash('sha256').update(metricsToken).digest()
+    app.get('/api/metrics', route(async (req, res) => {
+      const got = /^Bearer (.+)$/.exec(req.get('authorization') ?? '')?.[1] ?? ''
+      if (!timingSafeEqual(createHash('sha256').update(got).digest(), want)) {
+        return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'unauthenticated' })
+      }
+      const gauges = []
+      try {
+        const { slates } = await loadRetained()
+        const newest = slates.filter(Boolean).map((s) => Date.parse(s.generatedAt)).filter(Number.isFinite).sort((a, b) => b - a)[0]
+        gauges.push(['bp_slate_age_seconds', 'Seconds since the newest retained slate was generated.', newest ? (Date.now() - newest) / 1000 : null])
+        gauges.push(['bp_slates_retained', 'Slates in the retained window.', slates.length])
+        gauges.push(['bp_store_up', '1 when the slate store answered this scrape.', 1])
+      } catch {
+        gauges.push(['bp_store_up', '1 when the slate store answered this scrape.', 0])
+      }
+      const auto = autoUpdater?.status?.()
+      if (auto) {
+        const tick = auto.lastTick
+        const failed = tick && (tick.reason === 'error' || (tick.ran && tick.exitCode !== 0))
+        gauges.push(['bp_auto_update_enabled', '1 when the automatic fetch/settle schedule is on.', auto.enabled ? 1 : 0])
+        gauges.push(['bp_auto_update_last_failed', '1 when the last automatic update failed.', tick ? (failed ? 1 : 0) : null])
+        gauges.push(['bp_auto_update_last_tick_timestamp_seconds', 'When the automatic update last ran (Unix time).', tick ? Date.parse(tick.at) / 1000 : null])
+      }
+      res.set('Cache-Control', 'no-store').type('text/plain; version=0.0.4').send(metrics.render(gauges))
+    }))
+  }
 
   app.get('/api/dates', route(async (_req, res) => {
     const { slates } = await loadRetained()

@@ -47,6 +47,9 @@ const app = createApp({
   trustProxy: config.trustProxy,
   // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
   secureCookie: config.secureCookie,
+  // One JSON line per API request; GET /api/metrics when METRICS_TOKEN is set.
+  accessLog: true,
+  metricsToken: config.metricsToken,
 })
 
 clearCache = () => app.locals.clearCache()

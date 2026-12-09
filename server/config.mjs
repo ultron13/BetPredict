@@ -100,6 +100,10 @@ export function loadServerConfig(env = process.env) {
     errors.push(`SLATE_TZ must be an IANA time zone such as Africa/Johannesburg (got "${env.SLATE_TZ}")`)
   }
 
+  // GET /api/metrics exists only with a token; a short one is guessable.
+  const metricsToken = set(env.METRICS_TOKEN) ? String(env.METRICS_TOKEN) : null
+  if (metricsToken && metricsToken.length < 24) errors.push('METRICS_TOKEN must be at least 24 characters (e.g. openssl rand -hex 24)')
+
   const secureCookie = production || env.SECURE_COOKIES === '1'
   if (!production && env.SECURE_COOKIES !== '1') {
     warnings.push('NODE_ENV is not production: session cookies are sent over plain HTTP (development only)')
@@ -107,7 +111,7 @@ export function loadServerConfig(env = process.env) {
   if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
 
   return {
-    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production },
+    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken },
     errors,
     warnings,
   }
