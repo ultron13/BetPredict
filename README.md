@@ -824,11 +824,13 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `POST /api/auth/login` | `{ email, password }` → `{ user }` and a session cookie; 401 `invalid_credentials` (the same answer, after the same scrypt work, for a wrong password and an unknown email); 429 after 10 attempts per IP and email in 15 minutes |
 | `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
 | `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `createdAt`; never the hash) or 401 |
+| `POST /api/auth/password` | Signed in: `{ currentPassword, newPassword }` → `{ user }`. Every session ends and this browser gets a new cookie. 401 `invalid_credentials` (`field: currentPassword`), 400 with `field: newPassword`, 429 after 10 attempts per account and IP in 15 minutes |
+| `DELETE /api/auth/me` | Signed in: `{ password }` → 204, cookie cleared. The account, its sessions, saved accumulators and conversations are removed in one transaction, and the email can register again. 409 `last_admin` for the only active administrator |
 | `GET /api/auth/session` | `{ user }`, or `{ user: null }` when signed out (200 either way): the app's session check, so a visitor's console shows no failed request |
 | `/api/admin/*` | Administrators only (401 signed out, 403 for members; changes need the CSRF header). `GET /sources`, `PUT /sources/:id {enabled}` (next fetch run); `GET /jobs?failures=1`, `GET /jobs/:id`; `GET` / `POST /refresh` (runs the fetch as a child process: one at a time, 409 while running, 3 per 10 minutes per admin); `GET /quality` (slate age, unpriced matches, matches without probabilities or predictions, unlisted matches, earlier days' matches without a result, sources with problems); `GET /users`, `PATCH /users/:id {role?, disabled?}` (disabling signs the user out everywhere and blocks sign-in; an admin cannot change their own account); `GET` / `PUT /settings` (`assistant.enabled`, `assistant.model`, `assistant.ratePerMin`, `assistant.maxToolRounds`; validated as a batch, used from the assistant's next request); `GET /usage` (tool-usage counters) |
 | `GET /api/accumulators?category=` | Signed in: your saved accumulators, newest first, each with a server-computed `summary` (combined odds, returns, chance, band), leg `grades`, `status`, `returns` / `profit` when placed with a stake, and `categories`: `low-leg` (≤ 3 legs), `medium` (4–6), `high-variance` (≥ 7), `daily` (one date), `weekend` (every leg on a Saturday or Sunday), `custom` or `betpredict` |
 | `POST /api/accumulators` | Save `{ name, legs, stake, currency, placedAt?, source? }` → 201. Legs are sanitised; client totals (combined odds, returns, results) are ignored. At most 200 per user (409 `limit`) |
-| `GET` / `PUT` / `DELETE /api/accumulators/:id` | Read, edit (name, legs, stake, currency, placedAt, cashOut) or delete one. Another user's id is a 404, never a 403 |
+| `GET` / `PUT` / `DELETE /api/accumulators/:id` | Read, edit (name, legs, stake, currency, placedAt, cashOut) or delete one. Another user's id is a 404, never a 403. Each record has `rev` (+1 per edit) and an `audit` trail of stake, cash-out, currency and placement changes. `PUT` with `ifRev` applies only if the record is still at that revision; otherwise 409 `conflict` with `current`, and nothing is written. The app always sends it |
 | `POST /api/accumulators/:id/duplicate` | A copy with a new id, not placed, no results |
 | `GET /api/conversations` | Signed in: your assistant conversations, most recently active first (`id`, `title`, `messageCount`, `updatedAt`; no message bodies) |
 | `GET` / `PATCH` / `DELETE /api/conversations/:id` | Read one (messages and the slip it ended with), rename it (`{ title }`) or delete it. Another user's id is a 404 |
@@ -871,7 +873,10 @@ Browsing, the builder and the assistant work without an account. Accounts (`serv
 - Logs never contain passwords, cookies, tokens or hashes (tested by capturing the logger);
   API responses and the built bundle never contain the configured API keys (tested).
 - The top bar shows **Sign in** (a dialog to sign in or create an account) or the account menu
-  with **Sign out**. It is hidden when the account service cannot be reached.
+  with **Account settings** and **Sign out**. It is hidden when the account service cannot be reached.
+- **Account settings:** change the password (needs the current one; other devices are signed out)
+  or delete the account and everything saved to it (needs the password and a confirmation).
+  There is no email-based password reset yet: the app sends no email (BACKLOG B-12).
 
 ### Admin console (`/admin`)
 
