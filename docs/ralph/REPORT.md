@@ -23,8 +23,8 @@ smoke steps and the Trivy scan locally. It found one gap: failed sign-ins are no
 security events (B-40, P2).
 
 All gates pass at `9cde924`: verify (1255 tests), storage tests against real Redis (1266/1266) and
-e2e 17/17. B-40 was fixed in iteration 26 (failed sign-ins are logged, counted and alerted on). The open P2
-item is B-31-b-2 (screens for two-step sign-in). Verdict: conditionally production-ready for a small single-host launch under the
+e2e 17/17. B-40 was fixed in iteration 26 (failed sign-ins are logged, counted and alerted on) and B-31-b-2
+in iteration 27 (two-step sign-in screens, with an end-to-end journey). No P0–P2 item is open. Verdict: conditionally production-ready for a small single-host launch under the
 conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
@@ -110,8 +110,8 @@ UI/UX 72, CI/CD 78, documentation 85.
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-31-b-2 (two-step sign-in screens).
-- **P3:** B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
+- **P2:** none open.
+- **P3:** B-41 (renew recovery codes), B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and
   verification?).

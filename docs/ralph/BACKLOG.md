@@ -154,7 +154,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 ### B-31-b-1 No second factor for admins (server) · done (`ccc2888`): optional TOTP + recovery codes, encrypted secret, `MFA_KEY`
 - **Priority:** P2   **Area:** security (split from B-31-b in iteration 24). Dependency `otpauth` 9.6.0 (MIT, one MIT dependency; `npm audit` 0).
 
-### B-31-b-2 Two-step sign-in has no screens · open
+### B-31-b-2 Two-step sign-in has no screens · done (`a267129`): code step at sign-in, setup and turn-off in settings, admin column, E2E-07
 - **Priority:** P2   **Area:** security / UX (split from B-31-b in iteration 24).
 - **Where:** `src/` sign-in dialog (`401 mfa_required` → ask for a code and resend with `code`), account settings (set up: show the secret and `otpauth://` URI, confirm with a first code, show the 8 recovery codes once; turn off with password and code), the admin users table (`mfaEnabled`).
 - **Risk until done:** the feature is API-only; an account that turns it on cannot sign in through the site.
@@ -220,6 +220,13 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Verify:** tests that each failure kind logs one line with its reason and address and no email or password, and that the counter increases; the alert expression names a real metric.
 
 ## P3
+
+### B-41 Recovery codes cannot be renewed · open
+- **Priority:** P3   **Area:** security / UX (found in iteration 27)
+- **Where:** `server/auth.mjs` (no route), account settings.
+- **Evidence:** a user who has spent most of their 8 recovery codes can only get new ones by turning two-step sign-in off and on again; the server logs `mfa_recovery_code_used` with `left`, but the user is not told how many remain.
+- **Fix:** `POST /api/auth/mfa/recovery` (password and a code) returning 8 new codes and replacing the old hashes; show the count left in settings.
+- **Verify:** server test that old codes stop working and new ones work once; UI test.
 
 ### B-39 Performance budgets are measured but not enforced · open
 - **Priority:** P3   **Area:** performance / CI

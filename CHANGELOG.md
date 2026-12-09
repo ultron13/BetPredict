@@ -28,6 +28,9 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - Failed sign-ins and password checks are logged as `auth_failed` security events (reason, action,
   client address, request id; never the email, password or code) and counted in
   `bp_auth_failures_total{reason}`, with two alert rules in OPERATIONS.md (B-40).
+- Two-step sign-in screens: the sign-in dialog asks for a code after the password; Account
+  settings sets it up (key, link for an authenticator app, first code, recovery codes shown once)
+  and turns it off; the admin users table shows who has it on (B-31-b-2).
 
 **Changed**
 - `CORS_ORIGIN` unset in production now means no cross-origin readers (was `*`) (B-17).

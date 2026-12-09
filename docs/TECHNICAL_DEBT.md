@@ -24,7 +24,7 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | Item | Notes |
 |---|---|
-| Two-step sign-in has no screens (B-31-b-2) | server side done (B-31-b-1); the sign-in form cannot ask for a code yet, and enrolment is API-only |
+| Recovery codes cannot be renewed (B-41, P3) | a user low on recovery codes must turn two-step sign-in off and on again |
 | Type check is non-strict and excludes `src/` | catches wrong arities and unknown properties, not missing nulls; the UI is JSX and unchecked |
 | Stats cover only the 31 retained days | a longer track record needs stored aggregates (separate from B-32, which is about recomputing per request) |
 | Metrics are per process and in memory | reset on restart (normal for Prometheus counters); no tracing |

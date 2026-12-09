@@ -164,3 +164,22 @@ Iteration 17: B-37 done (`f8a9dd9`).
   - Failed sign-ups (`409 email_taken`) are not counted.
   - Next: B-31-b-2 (two-step sign-in screens), the last open P2.
 
+## Iteration 27 (2026-12-09): B-31-b-2
+- Baseline: verify pass at `ac6ba65` (1260 passed, 11 skipped).
+- Test first:
+  - `tests/ui/two-step.test.jsx`: all 5 cases failed ("Unable to find a label with the text of: Authentication code"; no "Two-step sign-in" region).
+  - The new admin-column assertion failed ("Unable to find an element with the text: On").
+- Change (commit `a267129`):
+  - `src/lib/auth.js` and `useAuth`: `code` on sign-in, plus `mfaSetup`, `mfaEnable` and `mfaDisable`.
+  - `AccountMenu.jsx`: a code step on `mfa_required`, which is not shown as an error, with a way back to the password step; a Two-step sign-in section in settings (setup with password, then the grouped key, the `otpauth://` link and a first code, then the recovery codes shown once; turn-off with password and code).
+  - The admin users table gets a column. The e2e server gets an `MFA_KEY`, and E2E-07 runs the whole journey in Chromium.
+  - README and SECURITY are updated; the "API-only, do not enable" warning is gone.
+- Verify after:
+  - First full run, at load 9.0: verify failed with 2 UI timeouts (`a11y.test.jsx` "assistant panel …", `builder.test.jsx` "starts empty …"). Both pass alone (52/52), so they are flaky under §5.9; B-15 is back at load 9.
+  - In the same run, E2E-07 hit the 30 s per-test timeout. The trace showed every step passed and the last started at 29.9 s. I gave this one new test a 60 s budget, with the reason in a comment and no assertion changed.
+  - Re-run at load ~5.5: verify pass (1265 passed, 11 skipped; coverage 98.09 %); e2e 18/18 (2.1 min).
+- Self-review: an unknown error field on the code step points at the code input, not the password. Codes are trimmed before sending. The recovery list is gone after "I have saved these codes".
+- Found: B-41 (P3), recovery codes cannot be renewed.
+- Re-scored: Authentication 75 → 80.
+- §7: no P0–P2 item open now. A sweep with no new P0–P2 is still needed (iteration 28 is not a 5th, but the last sweep, 25, found B-40), so the next iteration is a sweep.
+
