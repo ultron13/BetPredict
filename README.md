@@ -291,6 +291,32 @@ The page offers **Copy selections**, which puts a plain-text list of the legs on
 and always shows the 18+ and responsible-gambling notice. It never offers a stake, a booking
 code or an outbound bet action.
 
+### Today, the next two days, and mixed tickets (I-19 – I-22)
+
+- **A day's slate holds that day's games.** A game whose stated kick-off falls on another local
+  day (`SLATE_TZ`, default Africa/Johannesburg) leaves it. bettingexpert's fixture list states
+  the day in `<h4>` headings above each group of games, and its times are UTC
+  (`dateHeadings`, `parseFixtures`). A game with no stated date stays.
+- **Tomorrow and the day after** are saved by each fetch as slates of their own, outside the
+  dated index: `saveSlate(date, slate, { index: false })` stores `slate:{date}` without adding
+  it to `slate:index`. Stats, settlement, the auto-update and the midnight build therefore still
+  see today as the newest day. `GET /api/slate?date=` serves them, and
+  `public/data/upcoming/{date}.json` is their static fallback. Their tickets are **provisional**
+  (`accumulatorsMeta.provisional`): they are rebuilt on every run, never carried forward, and
+  the day's own 00:01 build posts the final ones.
+- **Mixed tickets** (`shared/mixed.mjs`) mix today's, tomorrow's and the day after's open
+  games, which have not kicked off. The day cap works like the sport cap: no day holds more
+  than two-thirds of a ticket's legs while the pool can fill it. There are 3 tickets per size,
+  and they are posted in **batches** on today's slate (`mixed.batches`, ids `{date}-mix{n}`).
+  A posted batch never changes. A new batch is added only when a day joins the window or the
+  new games reach max(3, 15 % of the last batch's pool), at most 6 a day. Each leg carries its
+  `date`. Settlement copies a leg's grade from whichever slate now holds its game
+  (`stampMixedResults` → `leg.result`).
+- UI: *Predictions* and *Accumulators* have a **Today · Tomorrow · {day after}** switch. A day
+  is offered once previews exist for it. *Accumulators* adds **Mixed**, which has a batch
+  picker and shows later days' kick-offs with their date. Mixed tickets are not yet counted
+  in the *Track record* table.
+
 ## Accumulator builder and the assistant's tools
 
 The **Accumulator builder** (`/builder`, with a selection counter in the top bar) is the user's own
@@ -749,6 +775,7 @@ same semantics (TTL included), in tests. One contract suite runs against both.
 | `acca:{id}`, `user:{id}:accas` | saved accumulator, owner-scoped, sanitised like a browser slip |
 | `conv:{id}`, `user:{id}:convs` | assistant conversation (last 100 messages) and its slip |
 | `job:{id}`, `jobs:index`, `jobs:failures` | job runs: the latest 200 kept, failures kept up to 500 |
+| `slate:{date}`, `slate:index` | a day's slate (31-day TTL) and the sorted index of retained days; the next two days' slates are stored without an index entry (I-20) |
 | `settings` | validated settings (`assistant.enabled`, `assistant.model`, `sources.disabled`, `accumulators.minLegProb`); defaults fill gaps |
 
 Corrupt JSON is logged and skipped, never fatal. Deleting a user removes their sessions,
