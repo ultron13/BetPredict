@@ -220,14 +220,14 @@ vulnerabilities, and every saved-bet read and write checks the owner.
   - Document the address in the logs as personal data (retention follows the log store).
 - **Verify:** tests that each failure kind logs one line with its reason and address and no email or password, and that the counter increases; the alert expression names a real metric.
 
-### B-42 The Sign in button has no accessible name on phones · open
+### B-42 The Sign in button has no accessible name on phones · done (`91dee94`): label hidden visually, not with display: none
 - **Priority:** P2   **Area:** a11y (WCAG 4.1.2 Name, Role, Value), found in sweep 28
 - **Where:** `src/components/AccountMenu.jsx` (`.account-signin`: a `LogIn` icon and `<span className="account-label">Sign in</span>`); `src/styles.css:982` hides `.account-label` with `display: none` at ≤ 720 px.
 - **Evidence (Playwright, e2e server, sweep 28):** the button's aria snapshot is `button "Sign in"` at 1280 and 721 px, and a bare `button` at 720, 375 and 320 px. Keyboard focus lands on it at 375 px with no name. Every signed-out phone user's screen reader announces only "button". The phone e2e specs never sign in, so nothing caught it. Sweep 20's "no unnamed controls" claim was wrong for this control.
 - **Fix:** keep the name when the text is hidden (`aria-label="Sign in"` on the button, or hide the label visually with the `sr-only` pattern instead of `display: none`).
 - **Verify:** a UI test that the button is named "Sign in" whatever the CSS; a phone e2e check that `getByRole('button', { name: 'Sign in' })` resolves at 375 px. Both fail before the fix.
 
-### B-43 Focus is lost in the two-step sign-in flows · open
+### B-43 Focus is lost in the two-step sign-in flows · done (`91dee94`): keyed code input focused by an effect, hint linked; focus moved after each settings step
 - **Priority:** P2   **Area:** a11y (WCAG 2.4.3 Focus Order), found in sweep 28
 - **Where:** `src/components/AccountMenu.jsx`: `AuthDialog` (code step) and `TwoStepSection` (after "Turn on", after "I have saved these codes").
 - **Evidence (Playwright at 1280 and 320 px, light and dark, sweep 28):**

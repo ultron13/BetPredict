@@ -25,7 +25,8 @@ security events (B-40, P2).
 All gates pass at `2be9d78`: verify (1265 tests) and e2e 18/18 (at `a267129`); storage tests
 against real Redis 1266/1266 at `ccc2888`. B-40 was fixed in iteration 26 and B-31-b-2 in iteration 27. Sweep 28 audited accessibility in a
 real browser and found two WCAG failures: the Sign in button has no accessible name on phones
-(B-42, P2) and focus is lost in the two-step flows (B-43, P2). Verdict: conditionally production-ready for a small single-host launch under the
+(B-42, P2) and focus is lost in the two-step flows (B-43, P2). Both were fixed in iteration 29,
+with checks that failed first in a real browser. No P0–P2 item is open. Verdict: conditionally production-ready for a small single-host launch under the
 conditions in §10.
 
 ## 2. Changes since the start of the loop, by area
@@ -112,7 +113,7 @@ UI/UX 72, CI/CD 78, documentation 85.
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-42 (Sign in button unnamed on phones), B-43 (focus lost in two-step flows).
+- **P2:** none open.
 - **P3:** B-41 (renew recovery codes), B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and

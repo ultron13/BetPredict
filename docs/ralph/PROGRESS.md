@@ -162,3 +162,17 @@ Iteration 20: sweep (`a47c057`): B-39 (P3) found; Performance 55 → 72, Accessi
 - §7: not met; B-42 and B-43 are open P2.
 - Next: B-42 (smallest), then B-43.
 
+## Iteration 29 (2026-12-09): B-42, B-43 (a11y, one area)
+- Baseline: verify pass at `9aa0d38` (1265 passed, 11 skipped).
+- Root cause of B-43 at sign-in: the code field took the password field's place in the form, so React reused that `<input>`. `autoFocus` runs only on mount. Enter worked because focus was already in that input; a mouse submit left focus on the button, which is disabled while waiting, so focus fell to `<body>`.
+- Test first:
+  - `npx vitest run tests/ui/two-step.test.jsx`: 3 failed on `toHaveFocus` (code field after a click submit, the recovery list after "Turn on", the heading after turn-off).
+  - `npx playwright test -g "B-42|E2E-07 two-step"` (after `npm run build`): 3 failed. E2E-07 on `toBeFocused()` for "Authentication code"; B-42 at 375 and 320 px on "element(s) not found" for `button "Sign in"`.
+- Change (commit `91dee94`):
+  - B-42: `src/styles.css` hides `.account-label` visually (the `sr-only` pattern) at ≤ 720 px.
+  - B-43: `AccountMenu.jsx` keys the code field and focuses it in an effect, and adds the hint to `aria-describedby`. `TwoStepSection` moves focus to the recovery list (`tabIndex=-1`) after "Turn on", and to the heading after "I have saved these codes", Cancel and turning it off.
+- Verify after: verify pass (1266 passed, 11 skipped; coverage 98.08 %); e2e 20/20 (2.2 min, load ~4.5), including the 320 px no-sideways-scroll check, which matters because a visually hidden label once caused B-33.
+- Score: Accessibility is not re-scored here (scores move only in sweeps); the next sweep re-measures.
+- Found: none new.
+- §7: no P0–P2 item open. Iteration 30 is a sweep; if it finds no new P0–P2 item and the gates stay green, the completion conditions can be checked.
+

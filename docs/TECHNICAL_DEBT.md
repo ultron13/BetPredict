@@ -24,8 +24,6 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | Item | Notes |
 |---|---|
-| Sign in button unnamed on phones (B-42) | screen readers announce only "button" at ≤ 720 px (WCAG 4.1.2) |
-| Focus lost in two-step flows (B-43) | focus drops to the page after some steps in a modal (WCAG 2.4.3) |
 | Recovery codes cannot be renewed (B-41, P3) | a user low on recovery codes must turn two-step sign-in off and on again |
 | Type check is non-strict and excludes `src/` | catches wrong arities and unknown properties, not missing nulls; the UI is JSX and unchecked |
 | Stats cover only the 31 retained days | a longer track record needs stored aggregates (separate from B-32, which is about recomputing per request) |
