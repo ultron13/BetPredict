@@ -181,6 +181,52 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     res.status(204).end()
   }))
 
+  // Password-confirmed account changes (B-21, B-22), throttled per account like sign-in, so
+  // a stolen session cannot be used to guess the password.
+  const accountLimit = rateLimit({
+    windowMs: loginWindowMs,
+    limit: loginLimitPerWindow,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${req.user.id}`,
+    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' }),
+  })
+  const confirmPassword = async (req, res, field) => {
+    const given = req.body?.[field]
+    if (typeof given === 'string' && given.length <= MAX_PASSWORD && (await verifyPassword(given, req.user.passwordHash))) return true
+    res.status(401).json({ error: 'invalid_credentials', field, message: 'That password is not correct.' })
+    return false
+  }
+
+  // Change password (B-21): every session ends, then this browser gets a new one.
+  router.post('/password', requireUser, accountLimit, route(async (req, res) => {
+    if (!(await confirmPassword(req, res, 'currentPassword'))) return
+    const next = req.body?.newPassword
+    if (typeof next !== 'string' || next.length < MIN_PASSWORD) return res.status(400).json({ error: 'invalid_request', field: 'newPassword', message: `Use a password of at least ${MIN_PASSWORD} characters.` })
+    if (next.length > MAX_PASSWORD) return res.status(400).json({ error: 'invalid_request', field: 'newPassword', message: `Use a password of at most ${MAX_PASSWORD} characters.` })
+    if (next === req.body.currentPassword) return res.status(400).json({ error: 'invalid_request', field: 'newPassword', message: 'Choose a password different from the current one.' })
+    const db = await getDb()
+    const user = await db.updateUser(req.user.id, { passwordHash: await hashPassword(next) })
+    await db.revokeUserSessions(req.user.id)
+    setSession(res, await db.createSession(req.user.id))
+    log('info', 'password_changed', { userId: req.user.id })
+    res.json({ user: publicUser(user) })
+  }))
+
+  // Delete my account (B-22): the user and everything they own, in one transaction (B-18).
+  router.delete('/me', requireUser, accountLimit, route(async (req, res) => {
+    if (!(await confirmPassword(req, res, 'password'))) return
+    const db = await getDb()
+    if (req.user.role === 'admin') {
+      const admins = (await db.listUsers()).filter((u) => u.role === 'admin' && !u.disabled)
+      if (admins.length <= 1) return res.status(409).json({ error: 'last_admin', message: 'You are the only administrator. Make someone else an administrator first.' })
+    }
+    await db.deleteUser(req.user.id)
+    res.clearCookie(SESSION_COOKIE, cookieOpts(null))
+    log('info', 'account_deleted', { userId: req.user.id })
+    res.status(204).end()
+  }))
+
   router.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }))
   // The app's session check (I-10): signed out is an answer, not an error, so a visitor's
   // browser console shows no failed request. /me keeps answering 401 for API clients.
