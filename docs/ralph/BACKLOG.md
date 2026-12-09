@@ -151,11 +151,15 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 ### B-31-a No admin audit log · done (`853b905`): `admin_audit` trail (ids, before/after, newest 1000), `GET /api/admin/audit`, "Admin changes" panel
 - **Priority:** P2   **Area:** security (split from B-31 in iteration 23).
 
-### B-31-b No second factor for admins · open
-- **Priority:** P2   **Area:** security (split from B-31 in iteration 23).
-- **Where:** `server/auth.mjs` sign-in; an admin account is protected by its password only. The admin console can change roles, disable users, switch sources off and change the assistant's settings.
-- **Fix:** optional TOTP (RFC 6238) for admins: enrol in account settings with a QR / secret and one valid code; once enrolled, sign-in needs a code; recovery codes. Decide first between a maintained library (licence check, `npm audit`) and `node:crypto` HMAC against the RFC 6238 test vectors. Enrolment stays optional unless the owner wants it enforced.
-- **Verify:** RFC 6238 vectors; sign-in without a code refused for an enrolled admin; replayed code refused; recovery code works once.
+### B-31-b-1 No second factor for admins (server) · done (`ccc2888`): optional TOTP + recovery codes, encrypted secret, `MFA_KEY`
+- **Priority:** P2   **Area:** security (split from B-31-b in iteration 24). Dependency `otpauth` 9.6.0 (MIT, one MIT dependency; `npm audit` 0).
+
+### B-31-b-2 Two-step sign-in has no screens · open
+- **Priority:** P2   **Area:** security / UX (split from B-31-b in iteration 24).
+- **Where:** `src/` sign-in dialog (`401 mfa_required` → ask for a code and resend with `code`), account settings (set up: show the secret and `otpauth://` URI, confirm with a first code, show the 8 recovery codes once; turn off with password and code), the admin users table (`mfaEnabled`).
+- **Risk until done:** the feature is API-only; an account that turns it on cannot sign in through the site.
+- **Fix:** the three screens above. No QR library unless needed (authenticator apps accept the secret typed in).
+- **Verify:** UI tests for each state; an e2e journey: set up, sign out, sign in with a code, sign in with a recovery code, turn off.
 
 ### B-32 Stats, history and dates are recomputed on every request; a single client can saturate the API · done (`b92bdb6`): computed answers cached per key, in-flight builds shared
 - **Priority:** P1   **Area:** reliability / performance

@@ -24,6 +24,7 @@ through `scripts/lib/store.mjs`.
 | Stake, cash-out, currency and placement edits are traceable | server-written `audit` list on the record, last 50 (B-08) | `db.test.mjs` B-08 |
 | Money is exact | integer minor units in `shared/money.mjs`; stored stakes normalised to whole cents (B-01) | `money.test.mjs` |
 | Settlement is idempotent | a graded result is never re-graded; re-runs change nothing (B-09) | `settle-idempotent.test.mjs` |
+| A second-factor code works once; secrets are unreadable in a copy | `user.mfa` holds the AES-256-GCM-encrypted secret, the last used time step and SHA-256 hashes of the recovery codes (B-31-b-1) | `mfa.test.mjs` |
 | Admin changes are traceable | `admin_audit:{id}` + `admin_audit:index` written in one batch; ids only, before and after values (B-31-a) | `admin-audit-db.test.mjs`, `admin-audit.test.mjs` |
 | Rate limits hold across API processes | `rl:<limiter>:<client>` counters: one Lua script per hit (`INCR`, expiry set on the first hit), expiring with the window (B-29) | `rate-store.test.mjs`, integration test B-29 |
 | Only one fetch runs at a time across replicas | `SET NX PX` lock `refresh`, 30 min TTL, released by owner | `auto-update.test.mjs` |

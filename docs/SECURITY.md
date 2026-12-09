@@ -21,6 +21,7 @@ cash-outs for bets they placed elsewhere, and the app works out returns and prof
 | Area | Control | Held by |
 |---|---|---|
 | Passwords | scrypt (N 2^15, r 8, p 1), 16-byte salt, constant-time compare; 10–200 chars | `tests/server/auth.test.mjs` |
+| Two-step sign-in (optional) | TOTP (RFC 6238, SHA-1, 6 digits, 30 s, ±1 step) via `otpauth`; asked for only after a right password; each code works once (last step recorded); 8 single-use recovery codes stored as SHA-256; secret encrypted with AES-256-GCM under `MFA_KEY`; setup and turning off need the password; same throttle as sign-in (B-31-b-1) | `mfa.test.mjs` (RFC 6238 vectors, replay, recovery, tamper) |
 | Sessions | 32 random bytes in an `HttpOnly; SameSite=Lax` cookie, `Secure` in production; only the SHA-256 is stored; 30-day TTL; password change ends every session; disabling a user signs them out everywhere | `auth.test.mjs`, `admin.test.mjs` |
 | Brute force | sign-in 10 per 15 min per IP + email; sign-up 5 per hour per IP; password change and account deletion throttled like sign-in; `/api` 120 per minute per IP; assistant 10 per minute; admin refresh 3 per 10 min | `auth.test.mjs`, `app.test.mjs`, `admin.test.mjs` |
 | Account enumeration | sign-in gives the same answer after the same scrypt work for unknown emails and wrong passwords. **Sign-up still reveals a taken email** (B-12, needs email delivery) | `auth.test.mjs` |
@@ -60,8 +61,12 @@ GitHub plan), DAST against a running deployment, and infrastructure-as-code scan
   are shared through Redis by every replica. During an outage, N replicas allow N × each limit
   until Redis is back.
 - **Age gate is self-declared** (B-10, blocked on a jurisdiction decision).
-- **Admin accounts have no second factor** (B-31-b). Every admin change is in the audit trail
-  (`GET /api/admin/audit`, B-31-a), but a stolen admin password is enough to make those changes.
+- **Two-step sign-in has no screens yet** (B-31-b-2). The server supports it (B-31-b-1), but
+  it can only be turned on through the API, and the sign-in form cannot ask for a code. Do not
+  enable it on an account that signs in through the site until B-31-b-2 lands. It is optional,
+  not required for admins.
+- **A code used by two sign-ins at the same moment** could be accepted twice. The last-used step
+  is read, then written, and sign-in is throttled to 10 attempts per 15 minutes.
 
 ## Reporting a vulnerability
 

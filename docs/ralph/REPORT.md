@@ -21,7 +21,8 @@ Iterations 16–19 fixed these and the large-response cost (B-37) and made the l
 72 page views on live data have no reflow or contrast failures.
 
 All gates pass at `74573b4`: verify (1210 tests), e2e 17/17 at `0088fed`, and storage tests
-against real Redis. The open P2 item is B-31-b (admin two-factor); the admin audit trail (B-31-a) was done in iteration 23. B-15 (UI test timeouts) was fixed
+against real Redis. The open P2 item is B-31-b-2 (screens for two-step sign-in, whose server side, B-31-b-1, was done in
+iteration 24); the admin audit trail (B-31-a) was done in iteration 23. B-15 (UI test timeouts) was fixed
 in iteration 21 and B-29 (rate limits shared through Redis) in iteration 22. Verdict: conditionally
 production-ready for a small single-host launch under the conditions in §10.
 
@@ -31,7 +32,7 @@ production-ready for a small single-host launch under the conditions in §10.
 |---|---|
 | Money | exact integer minor units, stakes ≤ 2 dp (`15f5381`, B-01) |
 | Data | atomic refresh-lock release (`0088fed`, B-30); record + index in one transaction (`f6989b9`, B-02); audit trail on money edits (`7c59725`, B-08); settlement idempotency pinned (`fb8adc6`, B-09); user deletion in one step (`db7cd9c`, B-18); revisions and stale-edit checks (`dcbfcd5`, B-04); compare-and-set in Redis across processes (`035353e`, B-20); N+1 list reads removed (`2539131`, B-28) |
-| Security | admin audit trail with before/after (`853b905`, B-31-a); rate limits shared through Redis (`0c297db`, B-29); sign-up throttle (`14919aa`, B-03); CORS none by default in production (`9a3acbc`, B-17); startup config checks (`9a3acbc`, B-23); gitleaks and Trivy in CI, runtime image without npm (`4c93fe6`, B-26) |
+| Security | optional two-step sign-in, server side (`ccc2888`, B-31-b-1); admin audit trail with before/after (`853b905`, B-31-a); rate limits shared through Redis (`0c297db`, B-29); sign-up throttle (`14919aa`, B-03); CORS none by default in production (`9a3acbc`, B-17); startup config checks (`9a3acbc`, B-23); gitleaks and Trivy in CI, runtime image without npm (`4c93fe6`, B-26) |
 | Accounts | change password and delete my account, API and UI (`d0b1362`, `1af1bf4`, B-21, B-22) |
 | Observability | request ids (`3687edd`, B-05); access log, `/api/metrics`, `/api/live` (`496e8d2`, B-24) |
 | Performance | slate and history bodies cached with ETags and gzip (`f8a9dd9`, B-37); stats, history and dates cached, shared in-flight builds (`b92bdb6`, B-32) |
@@ -110,7 +111,7 @@ documentation 85, operations 68.
 ## 9. Remaining work
 
 - **P1:** none open and actionable.
-- **P2:** B-31-b (admin TOTP).
+- **P2:** B-31-b-2 (two-step sign-in screens).
 - **P3:** B-39 (performance budgets not enforced), B-38 (cache keeps an entry per requested date until the next refresh), B-35 (touch targets), B-13 (mixed-ticket AI summaries), B-14 (undated 8 Dec entries).
 - **Owner decisions:** B-10 (which jurisdictions; is a self-declared 18+ gate enough?), B-11
   (optional stake budget and cool-off?), B-12 (which email provider, for password reset and
