@@ -1,6 +1,6 @@
 # BETPREDICT hardening: report
 
-Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 30 (2026-12-09). The
+Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 31 (2026-12-09). The
 backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 `docs/ENTERPRISE_AUDIT.md`.
 
@@ -29,7 +29,9 @@ real browser and found two WCAG failures: the Sign in button has no accessible n
 with checks that failed first in a real browser. Sweep 30 re-audited accessibility on 78 live
 views (clean, with a control showing the checker catches injected faults) and repeated the
 backup and restore drill (87/87 keys identical). It found no new P0–P2 item, so no P0–P2 item is
-open. Verdict: conditionally production-ready for a small single-host launch under the
+open. Sweep 31 re-measured performance (every route's p95 ≤ 155 ms at concurrency 10, unchanged
+since sweep 20) and observability (failed-sign-in events, metrics and log hygiene on a running
+API) and found nothing new. Verdict: conditionally production-ready for a small single-host launch under the
 conditions in §10.
 
 ## 2. Changes since the start of the loop, by area

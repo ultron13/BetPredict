@@ -24,22 +24,7 @@ Iteration 20: sweep (`a47c057`): B-39 (P3) found; Performance 55 → 72, Accessi
 Iteration 21: B-15 done (`da616d6`).
 Iteration 22: B-29 done (`0c297db`).
 
-## Iteration 23 (2026-12-09): B-31-a (B-31 split)
-- Baseline: verify pass at `502776d` (1223 passed, 11 skipped).
-- Split: B-31 became B-31-a (audit trail, this iteration) and B-31-b (admin TOTP, open P2, with a fix and a check written down).
-- Test first: `tests/scripts/admin-audit-db.test.mjs` (4) and `tests/server/admin-audit.test.mjs` failed before the change: "db.recordAdminAction is not a function", "AUDIT_KEEP expected undefined to be 1000", GET /audit 404. The "admins only" case already passed (the router checks the role first). Later UI tests (`tests/ui/admin.test.jsx`, "Admin changes" panel) and the email-resolution cases also failed first.
-  - My first panel test claimed an error state but only counted calls: a failed reload keeps the old data, as in every panel. It was split into an honest empty-and-reload test and a first-load failure test (alert with the server message, then "Try again").
-- Change (commit `853b905`):
-  - `scripts/lib/db.mjs`: `recordAdminAction` writes `admin_audit:{id}` and the index in one batch, keeps the newest 1000, and stores ids only. `listAdminActions` reads them.
-  - `server/admin.mjs`: user, source and settings changes record before and after (only the fields asked for); a refresh start is recorded before the 202. Rejected changes record nothing. A failed audit write logs `admin_audit_failed` with the entry and the change stands.
-  - `GET /audit?limit=` (1–200, default 50, `no-store`) resolves current emails when read.
-  - `src/pages/Admin.jsx`: the "Admin changes" panel. README API row updated.
-- Verify after: verify pass (1238 passed, 11 skipped; coverage 98.16 %); real Redis (db15) 1249/1249; e2e 17/17 (1.8 min).
-- Found: none new.
-- Not done / risks:
-  - The trail is not tamper-proof: an admin with Redis access can edit it.
-  - Admin actions taken by scripts (e.g. `create-admin`) are not in it.
-  - Next: B-31-b (admin TOTP). Iteration 25 is a sweep.
+Iteration 23: B-31-a done (`853b905`).
 
 ## Iteration 24 (2026-12-09): B-31-b-1 (B-31-b split)
 - Baseline: verify pass at `b3f84f9` (1238 passed, 11 skipped).
@@ -165,6 +150,27 @@ Iteration 22: B-29 done (`0c297db`).
 - Gates on this sweep's tree (docs only since `91dee94`): verify pass (1266 passed, 11 skipped; coverage 98.08 %); e2e 20/20 (2.0 min, load ~4.6).
 - §7 check:
   1. No open P0–P2 item; the open items are P3 (B-35, B-38, B-39, B-41, B-13, B-14) or blocked on the owner (B-10, B-11, B-12).
+  2. This sweep found no new P0–P2 item.
+  3. verify and e2e are green.
+  4. REPORT, the scorecard, TECHNICAL_DEBT and ROADMAP agree with BACKLOG.
+
+## Iteration 31 (2026-12-09): sweep (after completion)
+- The loop restarted after iteration 30 printed the completion promise, so §7 called for a sweep first.
+- Baseline: verify pass at `766a243` (1266 passed, 11 skipped; coverage 98.08 %).
+- Method: re-measured Performance and Observability (72 each); sweep 30 had covered the lowest two. The current API ran on port 3098 against a restored copy of the live data (`bp-sweep31` on :6392, from the sweep-30 backup).
+- Performance (the latency script from sweep 20): every route's p95 ≤ 155 ms at concurrency 10 (load ~4); no regression.
+- Rate limiting: the first run hit 429 at 120/min, which is correct. I cleared `rl:*` in the scratch copy only and restarted with a high limit for measuring.
+- Observability checks:
+  - 2 failed sign-ins gave 2 `auth_failed` lines and `bp_auth_failures_total{reason="credentials"} 2`.
+  - Metrics answered 401 without the token.
+  - 1809/1809 request lines had a `requestId`.
+  - No email, password or token appeared in the log.
+- Cleanup: the scratch API, container and volume were removed.
+- New P0–P2: none. Scores unchanged. Blocked: no owner answers.
+- Compacted iteration 23. Refreshed REPORT.
+- Gates: verify green at `766a243`; e2e 20/20 on the same code (sweep 30; only docs changed since).
+- §7 check:
+  1. No open P0–P2 item.
   2. This sweep found no new P0–P2 item.
   3. verify and e2e are green.
   4. REPORT, the scorecard, TECHNICAL_DEBT and ROADMAP agree with BACKLOG.

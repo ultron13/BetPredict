@@ -153,6 +153,29 @@ scores, Accessibility (66) and Operations (68).
 - **Re-scored:** Accessibility 66 → 72, Operations 68 → 70. The others are unchanged.
 - The owner questions (B-10, B-11, B-12) are unanswered.
 
+## Sweep 31 (2026-12-09)
+
+The loop restarted after its completion check, so per §7 a sweep came first. Verify green at `766a243`
+(1266 passed, 11 skipped). Performance (72) and Observability (72) were re-measured; sweep 30
+covered the two lowest.
+- **Method:** the current API (auto-update off) against a restored copy of the live data (the
+  sweep-30 backup in a new container; 86 keys, one cache key with a TTL having expired), never
+  the live instance.
+- **Performance:**
+  - Each route cold, then 300 requests at concurrency 10 (load ~4).
+  - p95: `/api/slate` 155 ms, `/api/accumulators/history` 80 ms, `/api/stats` 53 ms, `/api/dates` 26 ms, `/api/sports` 36 ms, `/api/health` 40 ms.
+  - The same as sweep 20's ≤ 155 ms: no regression from iterations 21–30.
+  - The 120/min limit returned 429 to the measuring client until it was raised for the run, as it should. Shared counters (B-29) were seen in Redis.
+- **Observability:**
+  - A wrong password and an unknown email each wrote one `auth_failed` line (same reason, address, request id, no user id).
+  - `bp_auth_failures_total{reason="credentials"}` read 2, with the other reasons at 0.
+  - `/api/metrics` answered 401 without the token.
+  - All 1809 `request` lines carried a `requestId`.
+  - The log held no email, password or metrics token.
+- **Found:** no new P0–P2 item.
+- **Scores:** unchanged. These are re-measurements of existing behaviour, not new capability.
+- The owner questions (B-10, B-11, B-12) are unanswered.
+
 ## Verdict
 
 **Conditionally production-ready** for a limited launch: a single host behind TLS, run with
