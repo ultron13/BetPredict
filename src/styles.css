@@ -268,7 +268,9 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 
 /* ---------- filters & navigation ---------- */
 .datenav { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-.datenav-strip { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
+/* position: relative makes the strip the containing block of each chip's absolutely positioned
+   screen-reader text, so it is clipped with the strip instead of widening the page (B-33). */
+.datenav-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding: 2px; }
 .daychip {
   display: grid; justify-items: center; min-width: 76px; padding: 5px 10px;
   border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); cursor: pointer;
@@ -817,7 +819,8 @@ kbd {
   .segmented.acca-sizes button, .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
   /* The day switch (Today · Tomorrow · day after · Mixed, I-20/I-21): 2 × 2, every day visible. */
   .segmented.day-switch { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; width: 100%; }
-  .segmented.day-switch button { justify-content: center; min-height: 44px; }
+  /* At 320 px "Tomorrow Thu 10 Dec 12" is wider than a column: let it wrap (B-33, 1.4.10). */
+  .segmented.day-switch button { justify-content: center; min-height: 44px; min-width: 0; flex-wrap: wrap; white-space: normal; text-align: center; }
 }
 /* The palette's own frame shows focus; the input inside needs no second ring. */
 .palette-search input:focus-visible { box-shadow: none; }
