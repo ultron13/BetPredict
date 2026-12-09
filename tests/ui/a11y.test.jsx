@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import App from '../../src/App.jsx'
 import { computeStats, summariseSlate } from '../../scripts/lib/stats.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
+import { visible } from './queries.js'
 
 // ---------- data ----------
 const settledWon = match({
@@ -94,8 +95,9 @@ describe('UI-A11Y-01 accessible names on every page', () => {
     mockServer()
     renderAt('/')
     await waitFor(() => expect(document.querySelectorAll(INTERACTIVE).length).toBeGreaterThan(3))
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
-    expect(await screen.findByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument() // loaded on demand (I-09)
+    // visible(): the same check as findByRole, without its ~1 s visibility walk per poll (B-15).
+    await userEvent.click(await visible().findByRole('button', { name: 'Ask the assistant' }))
+    expect(await visible().findByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument() // loaded on demand (I-09)
     expect(unnamed()).toEqual([])
   })
 })
@@ -133,8 +135,9 @@ describe('UI-BTN-01 no dead buttons or links', () => {
     await waitFor(() => expect(document.querySelectorAll('.skeleton')).toHaveLength(0), { timeout: 8000 })
     const expand = await screen.findAllByRole('button', { name: /^Show all \d+ predictions$|^Show match details$/ })
     await userEvent.click(expand[0])
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask the assistant' }))
-    expect(await screen.findByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument() // loaded on demand (I-09)
+    // visible(): the same check as findByRole, without its ~1 s visibility walk per poll (B-15).
+    await userEvent.click(await visible().findByRole('button', { name: 'Ask the assistant' }))
+    expect(await visible().findByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument() // loaded on demand (I-09)
     await userEvent.click(screen.getByRole('button', { name: /Search pages/ }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(deadControls()).toEqual([])

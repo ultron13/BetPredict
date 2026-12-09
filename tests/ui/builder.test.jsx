@@ -12,6 +12,7 @@ import { findSelection, slipSummary, DOUBLE_CHANCE } from '../../shared/slip.mjs
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
+import { visible } from './queries.js'
 
 const D = '2026-12-04'
 const NAMES = ['Arsenal', 'Burnley', 'Chelsea', 'Derby', 'Everton', 'Fulham', 'Watford', 'Hull']
@@ -203,16 +204,16 @@ describe('Builder page', () => {
     expect(screen.getByText(/Saved accumulators appear here/)).toBeInTheDocument()
     expect(screen.queryByText('Oldtown v Newtown')).toBeNull() // settled: not offered
 
-    await userEvent.click(screen.getByRole('button', { name: /^Add Arsenal v Arsenal Rovers: Match Result Arsenal to win, odds/ }))
-    await userEvent.click(screen.getByRole('button', { name: /^Add Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
-    const slip = screen.getByRole('region', { name: 'Your accumulator' })
+    await userEvent.click(visible().getByRole('button', { name: /^Add Arsenal v Arsenal Rovers: Match Result Arsenal to win, odds/ }))
+    await userEvent.click(visible().getByRole('button', { name: /^Add Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
+    const slip = visible().getByRole('region', { name: 'Your accumulator' })
     expect(within(slip).getByText('2 of 30 selections')).toBeInTheDocument()
-    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(visible(visible(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
     expect(within(slip).getByText('2.24')).toBeInTheDocument() // 1.6 × 1.4
     expect(within(slip).getByText(/2 of 2 prices are model or estimated fair prices/)).toBeInTheDocument()
 
     // Remove via the picker toggle.
-    await userEvent.click(screen.getByRole('button', { name: /^Remove Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
+    await userEvent.click(visible().getByRole('button', { name: /^Remove Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
     expect(within(slip).getByText('1 of 30 selections')).toBeInTheDocument()
   })
 
@@ -221,16 +222,16 @@ describe('Builder page', () => {
     renderWith(s, <Builder slate={s} />)
     api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
     api.add(sel(s, 'm1', 'Match Result', 'Burnley to win'))
-    const slip = await screen.findByRole('region', { name: 'Your accumulator' })
-    await waitFor(() => expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    await waitFor(() => expect(visible(visible(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2))
 
-    fireEvent.change(within(slip).getByRole('combobox', { name: 'Selection for Burnley v Burnley Rovers' }), { target: { value: `${D}|football|m1|${DOUBLE_CHANCE}|Burnley or Draw` } })
+    fireEvent.change(visible(slip).getByRole('combobox', { name: 'Selection for Burnley v Burnley Rovers' }), { target: { value: `${D}|football|m1|${DOUBLE_CHANCE}|Burnley or Draw` } })
     await waitFor(() => expect(api.slip.legs[1].market).toBe(DOUBLE_CHANCE))
 
     const prices = within(slip).getAllByLabelText('Your price')
     fireEvent.change(prices[0], { target: { value: '2' } })
     fireEvent.change(within(slip).getByLabelText('Stake'), { target: { value: '100' } })
-    fireEvent.change(within(slip).getByRole('combobox', { name: 'Currency' }), { target: { value: 'R' } })
+    fireEvent.change(visible(slip).getByRole('combobox', { name: 'Currency' }), { target: { value: 'R' } })
     const dc = api.slip.legs[1].odds
     await waitFor(() => expect(within(slip).getByText(money(Math.round(100 * 2 * dc * 100) / 100, 'R'))).toBeInTheDocument())
     expect(prices[0].closest('label')).toHaveClass('is-set')
@@ -246,26 +247,26 @@ describe('Builder page', () => {
     fireEvent.change(prices[0], { target: { value: '' } })
     await waitFor(() => expect(api.slip.legs[0].userOdds).toBeNull())
 
-    await userEvent.click(within(slip).getByRole('button', { name: 'Remove Arsenal v Arsenal Rovers' }))
-    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(1)
-    await userEvent.click(within(slip).getByRole('button', { name: 'Undo last change' }))
-    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Remove Arsenal v Arsenal Rovers' }))
+    expect(visible(visible(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Undo last change' }))
+    expect(visible(visible(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it('filters the picker and pages long lists', async () => {
     const s = testSlate()
     renderWith(s, <Builder slate={s} />)
-    const picker = screen.getByRole('region', { name: 'Add selections' })
-    fireEvent.change(within(picker).getByRole('combobox', { name: 'Sport' }), { target: { value: 'basketball' } })
+    const picker = visible().getByRole('region', { name: 'Add selections' })
+    fireEvent.change(visible(picker).getByRole('combobox', { name: 'Sport' }), { target: { value: 'basketball' } })
     expect(await within(picker).findByText('Celtics v Knicks')).toBeInTheDocument()
-    fireEvent.change(within(picker).getByRole('combobox', { name: 'Minimum estimated chance' }), { target: { value: '0.7' } })
+    fireEvent.change(visible(picker).getByRole('combobox', { name: 'Minimum estimated chance' }), { target: { value: '0.7' } })
     expect(await within(picker).findByText('No selections match')).toBeInTheDocument()
-    fireEvent.change(within(picker).getByRole('combobox', { name: 'Sport' }), { target: { value: 'all' } })
-    fireEvent.change(within(picker).getByRole('combobox', { name: 'Market' }), { target: { value: 'double_chance' } })
-    fireEvent.change(within(picker).getByRole('combobox', { name: 'Minimum estimated chance' }), { target: { value: '0' } })
-    await waitFor(() => expect(within(picker).getAllByRole('button', { name: /Double Chance/ })).toHaveLength(24))
-    await userEvent.type(within(picker).getByRole('searchbox'), 'everton')
-    await waitFor(() => expect(within(picker).getAllByRole('button', { name: /^Add Everton/ })).toHaveLength(3))
+    fireEvent.change(visible(picker).getByRole('combobox', { name: 'Sport' }), { target: { value: 'all' } })
+    fireEvent.change(visible(picker).getByRole('combobox', { name: 'Market' }), { target: { value: 'double_chance' } })
+    fireEvent.change(visible(picker).getByRole('combobox', { name: 'Minimum estimated chance' }), { target: { value: '0' } })
+    await waitFor(() => expect(visible(picker).getAllByRole('button', { name: /Double Chance/ })).toHaveLength(24))
+    await userEvent.type(visible(picker).getByRole('searchbox'), 'everton')
+    await waitFor(() => expect(visible(picker).getAllByRole('button', { name: /^Add Everton/ })).toHaveLength(3))
   })
 
   it('shows more matches on request', async () => {
@@ -273,7 +274,7 @@ describe('Builder page', () => {
     const many = Array.from({ length: 25 }, (_, i) => match({ id: `x${i}`, home: `Club${String.fromCharCode(65 + i)}`, away: 'Visitors', tips: [tip('model', 'Match Result', `Club${String.fromCharCode(65 + i)} to win`, { prob: 0.6 })] }))
     s.sports[0].matches.push(...many)
     renderWith(s, <Builder slate={s} />)
-    const more = screen.getByRole('button', { name: /Show more matches/ })
+    const more = visible().getByRole('button', { name: /Show more matches/ })
     await userEvent.click(more)
     expect(screen.queryByRole('button', { name: /Show more matches/ })).toBeNull()
   }, 45_000) // renders 30+ match pickers; ~15 s alone (before and after the ticket change), slower under the full suite
@@ -282,35 +283,35 @@ describe('Builder page', () => {
     const s = testSlate()
     const onAsk = vi.fn()
     renderWith(s, <Builder slate={s} onAsk={onAsk} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Build with the assistant' }))
+    await userEvent.click(visible().getByRole('button', { name: 'Build with the assistant' }))
     expect(onAsk).toHaveBeenCalled()
     api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
-    const slip = await screen.findByRole('region', { name: 'Your accumulator' })
-    await userEvent.type(within(slip).getByRole('textbox', { name: 'Accumulator name' }), 'Saturday')
-    await userEvent.click(within(slip).getByRole('button', { name: 'Save' }))
-    const saved = screen.getByRole('table', { name: 'Saved accumulators' })
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    await userEvent.type(visible(slip).getByRole('textbox', { name: 'Accumulator name' }), 'Saturday')
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Save' }))
+    const saved = visible().getByRole('table', { name: 'Saved accumulators' })
     expect(within(saved).getByText('Saturday')).toBeInTheDocument()
     expect(within(slip).getByText(/editing “Saturday”/)).toBeInTheDocument()
-    await userEvent.click(within(slip).getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Save changes' }))
     expect(within(slip).getByText('Saved')).toBeInTheDocument()
-    await userEvent.click(within(slip).getByRole('button', { name: 'Save as new' }))
-    expect(within(saved).getAllByRole('row')).toHaveLength(3)
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Save as new' }))
+    expect(visible(saved).getAllByRole('row')).toHaveLength(3)
 
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-    await userEvent.click(within(slip).getByRole('button', { name: 'Copy selections' }))
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Copy selections' }))
     expect(writeText.mock.calls[0][0]).toContain('1. Arsenal v Arsenal Rovers: Match Result — Arsenal to win @ 1.60')
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
-    await userEvent.click(within(slip).getByRole('button', { name: 'Copy selections' }))
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Copy selections' }))
     expect(within(slip).getByText('Copy is not available here', { selector: 'p' })).toBeInTheDocument()
 
-    await userEvent.click(within(slip).getByRole('button', { name: 'Clear accumulator' }))
+    await userEvent.click(visible(slip).getByRole('button', { name: 'Clear accumulator' }))
     expect(within(slip).getByText('No selections yet')).toBeInTheDocument()
-    await userEvent.click(within(saved).getAllByRole('button', { name: 'Open Saturday' })[0])
-    expect(within(within(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(1)
-    await userEvent.click(within(saved).getAllByRole('button', { name: 'Duplicate Saturday' })[0])
+    await userEvent.click(visible(saved).getAllByRole('button', { name: 'Open Saturday' })[0])
+    expect(visible(visible(slip).getByRole('list', { name: 'Selections' })).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(visible(saved).getAllByRole('button', { name: 'Duplicate Saturday' })[0])
     expect(within(saved).getByText('Saturday (copy)')).toBeInTheDocument()
-    await userEvent.click(within(saved).getByRole('button', { name: 'Delete Saturday (copy)' }))
+    await userEvent.click(visible(saved).getByRole('button', { name: 'Delete Saturday (copy)' }))
     expect(within(saved).queryByText('Saturday (copy)')).toBeNull()
   })
 
@@ -321,7 +322,7 @@ describe('Builder page', () => {
     vi.stubGlobal('fetch', fetchFn)
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: 'o', name: 'Old one', savedAt: '2026-12-01T10:00:00Z', stake: 10, legs: [{ date: '2026-12-01', sport: 'football', matchId: 'p', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 1.5, oddsKind: 'model-fair' }] }]))
     renderWith(s, <Builder slate={s} />)
-    const saved = screen.getByRole('table', { name: 'Saved accumulators' })
+    const saved = visible().getByRole('table', { name: 'Saved accumulators' })
     expect(await within(saved).findByText('Won')).toBeInTheDocument()
     expect(within(saved).getByText('£10.00 → £15.00'.replace(/£/g, ''))).toBeInTheDocument()
     expect(fetchFn.mock.calls[0][0]).toBe('/api/slate?date=2026-12-01')
