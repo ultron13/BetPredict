@@ -486,7 +486,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     required both), in the VERCEL.md 20.0.5a table and in
     `docs/VERCEL_ENVIRONMENT_VARIABLES.md`.
 
-### V-18 Previews get their own database · blocked on OA-10 (owner's request, 2026-12-10)
+### V-18 Previews get their own database · done 2026-12-10 (owner's request; OA-10 done)
 - **Why:** the repo is connected to Vercel, so every branch push makes a preview. Previews
   use `betpredict-redis`, the production database, and anything a preview writes lands in
   live data.
@@ -503,7 +503,18 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Not done meanwhile:** production's database stays connected to preview until the new
   one exists. Disconnecting it now would make every preview answer 503 `config_invalid`
   (V-17).
-- **Steps once OA-10 is done:**
+- **Done (2026-12-10, after OA-10):**
+  - Redis Cloud `betpredict-redis-preview` created on the free plan ("Redis/30 MB", "One
+    free database per account", no payment method), iad1;
+  - production's store narrowed to production (dry run first), and the new one connected
+    to preview (`REDIS_URL`, `rediss://`);
+  - CLI preview `betpredict-k80fxrhte-…`: health `redis:true`;
+  - **separation proven:** an account registered on the preview gave `user:email:…` exists
+    1 in the preview database and 0 in production's (31 keys, unchanged); it was deleted
+    (204);
+  - the preview was seeded once via `/api/cron/fetch` (200, 144 matches; 4.7 MB used);
+    production health and data unchanged (171 matches, settled 1).
+- **Steps as planned:**
   1. `vercel integration add redis --name betpredict-redis-preview --meta Region=iad1
      --no-connect --no-env-pull --no-claim`, on its free plan. If there is none, stop and
      ask the owner.

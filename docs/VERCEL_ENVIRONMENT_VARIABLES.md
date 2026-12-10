@@ -6,7 +6,7 @@ in this table; that is checked whenever configuration changes.
 
 | Name | Type | Production | Preview | Value / source |
 |---|---|---|---|---|
-| `REDIS_URL` | Sensitive | pending | pending | set by the Upstash integration (`rediss://…`) |
+| `REDIS_URL` | Sensitive | ✓ (Upstash `betpredict-redis`) | ✓ (Redis Cloud `betpredict-redis-preview`) | set by connecting each store (`rediss://…`); previews have their own database since 2026-12-10 (V-18) |
 | `OPENROUTER_API_KEY` | Sensitive | ✓ | ✓ | from the owner's `.env` |
 | `FOOTBALL_DATA_API_KEY` | Sensitive | ✓ | ✓ | from the owner's `.env` |
 | `CRON_SECRET` | Sensitive | ✓ | ✓ | generated (`openssl rand -hex 32`); the scheduler's bearer token |

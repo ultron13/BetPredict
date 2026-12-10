@@ -149,7 +149,7 @@ A minute or two on older code (the same code apart from docs, so no visible chan
 The loop may not push. Pushing the branch runs CI on it; no deployment follows, because the
 project has no Git connection.
 
-## OA-10 Accept the Redis Cloud terms (previews' own database) · waiting
+## OA-10 Accept the Redis Cloud terms (previews' own database) · done 2026-12-10 (owner accepted; V-18 done)
 
 You asked for previews to have their own database (V-18).
 - **Upstash:** a second database would need a paid plan, because the team's free Upstash

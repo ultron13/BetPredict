@@ -9,8 +9,23 @@ records. There is no other store and no migration.
   500K commands a month.
 - **Name:** `betpredict-redis`. **Region:** `iad1`, the same region as the project's
   functions.
-- **Connected to:** production and preview, which share it. It is not connected to
+- **Connected to:** production only (since 2026-12-10). It is not connected to
   development, so local work keeps using local Redis.
+- **Previews have their own database (V-18, 2026-12-10):**
+  - `betpredict-redis-preview`, Redis Cloud through the Vercel Marketplace, free plan
+    "Redis/30 MB", region iad1, RAM only (no persistence), policy `noeviction`;
+  - connected to preview only, where it sets `REDIS_URL` (`rediss://`);
+  - created with `vercel integration add redis --name betpredict-redis-preview --meta
+    Region=iad1 --no-connect --no-env-pull --no-claim`, then `vercel storage update
+    betpredict-redis -e production --yes` and `vercel storage connect
+    betpredict-redis-preview -e preview --yes`.
+  - **Why Redis Cloud:** Upstash gives a team one free database, and that one is
+    production's.
+  - **Starts empty:** schedules run only in production. To give a preview data, call
+    `POST <preview URL>/api/cron/fetch` with the cron secret. One slate is about 4.7 MB of
+    the 30 MB.
+  - **Separation proven:** an account registered through a preview existed in the preview
+    database and not in production's; it was then deleted.
 - **Install, once:**
   ```
   vercel --scope belo-s-projects integration add upstash/upstash-kv --name betpredict-redis \

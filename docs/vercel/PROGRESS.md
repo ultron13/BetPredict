@@ -820,3 +820,27 @@ iterations; see REPORT.
 
 **State:** every open item is blocked on the owner (V-18 on OA-10). REPORT records it. Per
 20.0, the loop ends here without the promise.
+
+## 2026-12-10, same branch: previews' own database done (V-18)
+
+The owner accepted the Redis Cloud terms (OA-10) and said "continue".
+- **Created:** `vercel integration add redis --name betpredict-redis-preview --meta
+  Region=iad1 --no-connect --no-env-pull --no-claim` provisioned
+  `store_JCSX8o7Yifn2wj7c`.
+  - Plan "Redis/30 MB" ("One free database per account", no payment method), iad1, RAM
+    only. It was `available` within about a minute.
+- **Rewired:** `vercel storage update betpredict-redis -e production` (dry run, then
+  applied) and `vercel storage connect betpredict-redis-preview -e preview`.
+  `storage status`: the Upstash store is on production only, and the Redis Cloud store is
+  on preview only (`REDIS_URL`, `rediss://`; values never printed).
+- **Proof:**
+  - CLI preview `betpredict-k80fxrhte-…`: health 200 `redis:true`.
+  - The first sign-up attempt got 403 `csrf`: the request lacked the app's header, so
+    nothing was written. The retry with `X-Requested-With: BetPredict` got 201.
+  - The key `user:email:preview-isolation-…@example.com` existed in the preview database
+    (1) and not in production's (0, still 31 keys). The account was deleted (204), and the
+    key was gone afterwards.
+  - Database URLs were pulled into the scratchpad (mode 600) and deleted straight after.
+- **Seeded:** preview `/api/cron/fetch` 200 in 21 s, 144 matches. The preview database
+  holds 17 keys and 4.7 MB of 30 MB, policy `noeviction`.
+- **Production after:** health 200 `redis:true`, 171 matches, settled 1. Unchanged.
