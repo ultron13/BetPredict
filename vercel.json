@@ -97,5 +97,11 @@
       "timezone": "Africa/Johannesburg",
       "path": "/api/cron/backup"
     }
+  },
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
   }
 }

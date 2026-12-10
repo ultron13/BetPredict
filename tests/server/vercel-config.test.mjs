@@ -46,8 +46,14 @@ describe('V-1 vercel.json', () => {
 
   it('declares no legacy crons (Schedules replace them, V-6) and no unknown top-level keys', () => {
     expect(config.crons).toBeUndefined()
-    const known = new Set(['$schema', 'buildCommand', 'outputDirectory', 'rewrites', 'headers', 'functions', 'schedules'])
+    const known = new Set(['$schema', 'buildCommand', 'outputDirectory', 'rewrites', 'headers', 'functions', 'schedules', 'git'])
     expect(Object.keys(config).filter((k) => !known.has(k))).toEqual([])
+  })
+
+  it('Git deploys only main (production); other branches make no preview (owner, 2026-12-10)', () => {
+    // Any matching rule that is true wins (Vercel docs), and unlisted branches default to
+    // true, so the catch-all must be false and main must be listed as true.
+    expect(config.git).toEqual({ deploymentEnabled: { '**': false, main: true } })
   })
 })
 

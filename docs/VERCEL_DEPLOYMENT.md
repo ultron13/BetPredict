@@ -13,8 +13,12 @@
 - **Connected to GitHub** (`ultron13/BetPredict`, owner's decision 2026-12-10, `vercel git
   connect`). The production branch is `main`:
   - every push to `main` deploys production;
-  - every other branch gets its own preview deployment.
-- **Working method:** work on a branch, let CI and the preview pass, then merge into `main`.
+  - other branches make **no** deployment, by the owner's decision of 2026-12-10.
+    `vercel.json` sets `git.deploymentEnabled` to `{ "**": false, "main": true }`. Any
+    matching rule that is true wins, so `main` still deploys.
+  - **To get a preview again:** run `vercel deploy` from a checkout. That deploys to the
+    preview database. Or remove the `git` block.
+- **Working method:** work on a branch, let CI pass, then merge into `main`.
   Anything merged into `main` goes live.
 - **By hand:** `vercel deploy --prod` from a checkout still works, for example for a hotfix.
 - **`main` is protected on GitHub** (2026-12-10, owner's decision). Changes reach `main`

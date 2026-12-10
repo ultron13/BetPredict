@@ -18,7 +18,7 @@ working, tested functionality: not mockups, not suggestions.
    - If the command fails, for example because local changes block the switch, stop and
      report it. Do not discard anything to get past it.
    - Never commit to `main`: a push to `main` deploys production. The owner merges the loop
-     branch once CI and its preview pass.
+     branch once CI passes.
 1. **Orient (≤ 5 min).** Read `BUILD_STATUS.md` (create it from §7 if missing), `TEST.md`,
    `git log --oneline -15` and `git status`. Do **not** re-explore the whole codebase each time.
 2. **Check the baseline.** Run `npm test`. If it is red, fixing it **is** this iteration's task.
