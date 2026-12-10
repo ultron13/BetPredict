@@ -9,7 +9,7 @@ Run every command from the repository root on the `vercel/deploy` branch, after 
 linked the project (V-10). Until then, add `--scope belo-s-projects` and pick the
 `betpredict` project when prompted.
 
-## OA-1 Provision a managed Redis · in progress: waiting only for you to accept the Upstash terms (docs/vercel/SETUP.md)
+## OA-1 Provision a managed Redis · done 2026-12-10 (`betpredict-redis`, Upstash, iad1)
 
 BetPredict keeps Redis as its only database (20.0.3).
 

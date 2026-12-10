@@ -3,8 +3,8 @@
 **Status (2026-12-10):** deployed by the owner.
 - **Production:** https://betpredict-xi.vercel.app
 - **Preview:** `betpredict-kpjbzaa3a-belo-s-projects.vercel.app`
-- **Redis:** not connected yet, so `/api/health` answers 503 `degraded`. It waits for the
-  Upstash terms (`docs/vercel/SETUP.md`).
+- **Redis:** `betpredict-redis` (Upstash, iad1), connected 2026-12-10. `/api/health` gives
+  200 `redis:true`, and the first fetch built the 2026-12-10 slate.
 
 ## Workspace and project
 

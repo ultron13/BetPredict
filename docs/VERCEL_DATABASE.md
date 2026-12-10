@@ -3,7 +3,7 @@
 Redis is the only database. It holds slates, accounts, sessions, rate limits, locks and job
 records. There is no other store and no migration.
 
-## The resource *(waiting for the owner to accept the Upstash terms)*
+## The resource (provisioned 2026-12-10)
 
 - **Provider:** Upstash for Redis, through the Vercel Marketplace. Free tier: 256 MB and
   500K commands a month.

@@ -538,3 +538,14 @@ in which case install Redis, redeploy and finish V-11 and V-9.
 
 **During the iteration:** the owner accepted the Upstash terms. Next: install
 `betpredict-redis` once, redeploy, and finish V-11 and V-9.
+
+**Later in iteration 13 (after the owner accepted the terms):** Redis was provisioned, the
+production redeploy succeeded, health is 200 with `redis:true`, and fetch, repeat fetch,
+settle and summaries all ran on production (numbers in PLAN V-11).
+
+The shared rate-limit check is **not** verified. A 125-request burst was the wrong test: it
+triggered Vercel's platform challenge on this IP (`403`, `x-vercel-mitigated: challenge`),
+which had not lifted 7 minutes later. To be redone gently.
+
+Deployment `betpredict-lwjbrgei5-…` serves code `5e06ac1`. The cron token was sent only
+through a header file in the scratchpad, deleted afterwards.

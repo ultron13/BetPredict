@@ -90,3 +90,4 @@ Client IPs in these lines are the caller's public address, not Vercel's, because
 | Admin "Refresh now" gives 503 | expected on Vercel | use `/api/cron/fetch` |
 | A deep link gives 404 | the SPA rewrite is missing | `vercel.json` rewrites; the config test |
 | Preview URL asks for a Vercel login | Deployment Protection (expected) | `vercel curl <url>` |
+| `403` HTML with `x-vercel-mitigated: challenge` | Vercel's platform protection is challenging that IP, e.g. after a burst of requests (seen 2026-12-10 after 125 parallel calls) | browsers pass the challenge automatically; scripts are blocked until it lifts. Do not load-test production from your own IP |

@@ -298,7 +298,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   Whether `vercel deploy --environment preview` avoids that is undocumented. See
   OWNER_ACTIONS OA-4a.
 
-### V-11 First deployment and smoke tests · partly done; the rest blocked (owner: accept the Upstash terms, OA-1)
+### V-11 First deployment and smoke tests · done except the shared rate-limit check (iteration 13)
 - **Need:**
   - `npm run verify` green.
   - Then `vercel` (preview) from `vercel/deploy`, and check that it reaches Ready.
@@ -335,6 +335,36 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Still open (need Redis):** health 200, predictions from Redis, a cron run with the
   token, sign-in, rate limits across instances (V-9), the schedules showing Active, and a
   redeploy after Redis.
+
+- **Redis and the live checks (iteration 13):**
+  - **Database:** the owner accepted the Upstash terms. `betpredict-redis` was provisioned
+    once (iad1, production and preview) and the integration set `REDIS_URL`, `KV_URL` and
+    `KV_REST_*`. `REDIS_URL` is `rediss://`, port 6379, with a password (scheme read
+    without printing the URL).
+  - **Redeploy:** production `betpredict-lwjbrgei5-…`, Ready, aliased to
+    `betpredict-xi.vercel.app`. Code at `5e06ac1`.
+  - **Health and data:**
+    - `/api/health` 200 `{"status":"ok","redis":true}`;
+    - `/api/dates` was `[]` before the first fetch;
+    - `/api/slate` 404 `no_slates` (correct while empty);
+    - `/api/auth/session` 200 `{"user":null}`.
+  - **Jobs** (`POST /api/cron/*` with `CRON_SECRET`, sent from a header file):
+    - fetch: 200 `ok` in 28 s (25.5 s in the function). Slate 2026-12-10: 168 matches, 93
+      with tips, 66 tickets;
+    - fetch again: 200 `skipped` `fresh`, in under 1 s;
+    - settle: 200 `ok` in 3 s;
+    - summaries: 200 `ok` in 166 s (164.9 s in the function), under the 300 s limit.
+      Afterwards 8 tickets had AI summaries and 3 were still pending (`ACCA_AI_MAX=11`).
+      Those 3 wait for the next summaries run; the scheduled window is 00:00 to 03:45.
+- **Rate limit across instances (V-9): not verified.**
+  - 125 parallel requests to `/api/dates` from one IP all got 200, and then Vercel's
+    platform protection began challenging that IP: `403`, `x-vercel-mitigated: challenge`,
+    still in place 7 minutes later.
+  - The 200s show no 429, but they don't prove the app's limiter is or isn't shared. The
+    burst was the wrong test.
+  - **Redo:** a few sequential requests reading the `RateLimit` header's `remaining`
+    across different function instances, once the challenge has lifted.
+  - The firewall settings were only read, never changed.
 
 ### V-12 Off-host backups and a restore drill for the cloud Redis · open (needs OA-1, OA-6)
 - **Need:**

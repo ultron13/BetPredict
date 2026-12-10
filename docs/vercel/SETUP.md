@@ -3,7 +3,11 @@
 Written 2026-12-10, after the owner asked Claude to suggest and carry out OA-1 (Redis),
 OA-2 (secrets) and OA-3 (scheduler), and gave standing approval to deploy this project.
 
-## Your one step: accept the Upstash terms
+## Done 2026-12-10: you accepted the Upstash terms; `betpredict-redis` is provisioned and production redeployed
+
+The steps below are kept for the record.
+
+### Accepting the Upstash terms
 
 1. Open https://vercel.com/belo-s-projects/~/integrations/accept-terms/upstash?source=cli
    and accept. This is a legal agreement in your name, so Claude cannot do it. Terms:
