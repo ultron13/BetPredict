@@ -113,6 +113,24 @@ describe('result collection', () => {
     expect(on.report.fdChecked).toBe(false) // a failed request checks nothing (I-03)
     expect(on.list).toEqual([])
   })
+
+  it('IMP-24-9 takes a TheSportsDB score only when the event is finished (FT), never an in-play one', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const ev = (home, away, h, a, strStatus) => ({ strHomeTeam: home, strAwayTeam: away, intHomeScore: h, intAwayScore: a, dateEvent: '2026-12-10', strStatus })
+    stubNetwork([[/eventsday/, { events: [
+      ev('Radnicki 1923', 'Partizan', '1', '2', '2H'), // seen live on 2026-12-10, still "2H" the next day
+      ev('A', 'B', '0', '0', '1H'),
+      ev('C', 'D', '1', '1', 'HT'),
+      ev('E', 'F', '0', '0', 'NS'),
+      ev('G', 'H', '2', '2', 'AET'), // after extra time: not the 90-minute score
+      ev('I', 'J', '1', '1', 'PEN'),
+      ev('K', 'L', '3', '1', undefined),
+      ev('Napoli', 'Juventus', '2', '0', 'FT'),
+    ] }]])
+    const out = await collectResults(['2026-12-10'], { env: {} })
+    expect(out.report.thesportsdb).toBe(1)
+    expect(out.list).toEqual([{ home: 'Napoli', away: 'Juventus', hg: 2, ag: 0, date: '2026-12-10' }])
+  })
 })
 
 describe('FRESH-02 settle grades earlier slates and rewrites their history', () => {
