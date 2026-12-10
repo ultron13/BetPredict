@@ -29,6 +29,10 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   fit the time limit and continue where the last stopped. Until then a ticket says its summary
   is still being written (V-5).
 
+- Vercel Schedules in `vercel.json`: fetch hourly at :01 (00:01 is the midnight build),
+  settle at :31, summaries every 15 minutes from 00:00 to 03:45, Africa/Johannesburg. A
+  switched-off GitHub Actions fallback (`.github/workflows/schedule.yml`) is ready (V-6).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

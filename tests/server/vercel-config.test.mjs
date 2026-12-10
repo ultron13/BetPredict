@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import express from 'express'
 import helmet from 'helmet'
 import request from 'supertest'
+import { CRON_TASKS_DEFERRED } from '../../server/cron.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const config = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'))
@@ -54,5 +55,84 @@ describe('V-1 .vercelignore', () => {
   it('never uploads .env or backups (the CLI only skips .env.local by default)', () => {
     for (const line of ['.env', '.env.*', 'backups', '.claude']) expect(ignore).toContain(line)
     expect(ignore).toContain('!.env.example')
+  })
+})
+
+// A minimal reader for the five-field cron syntax used here: numbers, '*', '*/n', 'a-b' and lists.
+function fieldMatches(field, value) {
+  return field.split(',').some((part) => {
+    const [range, step = '1'] = part.split('/')
+    const [lo, hi] = range === '*' ? [-Infinity, Infinity] : range.includes('-') ? range.split('-').map(Number) : [Number(range), Number(range)]
+    const base = range === '*' ? 0 : lo
+    return value >= lo && value <= hi && (value - base) % Number(step) === 0
+  })
+}
+/** Minutes of one 31-day month (local time) on which `expr` fires, as minute offsets. */
+function firings(expr) {
+  const [min, hour, dom, month, dow] = expr.split(' ')
+  expect([dom, month, dow]).toEqual(['*', '*', '*'])
+  const out = []
+  for (let m = 0; m < 31 * 24 * 60; m++) if (fieldMatches(min, m % 60) && fieldMatches(hour, Math.floor(m / 60) % 24)) out.push(m)
+  return out
+}
+
+describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
+  const entries = Object.entries(config.schedules ?? {})
+
+  it('call only existing cron endpoints, in the slate time zone, with the defaults Hobby allows', () => {
+    expect(entries.length).toBe(3)
+    for (const [, s] of entries) {
+      expect(Object.keys(s).sort()).toEqual(['path', 'schedule', 'timezone'])
+      expect(s.timezone).toBe('Africa/Johannesburg')
+      expect(CRON_TASKS_DEFERRED.map((t) => `/api/cron/${t}`)).toContain(s.path)
+      expect(s.schedule.split(' ')).toHaveLength(5)
+    }
+    expect(new Set(entries.map(([, s]) => s.path))).toEqual(new Set(CRON_TASKS_DEFERRED.map((t) => `/api/cron/${t}`)))
+  })
+
+  it('fetch runs hourly including 00:01 local (the midnight ticket build); settle hourly between fetches', () => {
+    const fetch = firings(config.schedules['fetch-hourly'].schedule)
+    expect(fetch.length).toBe(31 * 24)
+    expect(fetch[0]).toBe(1) // 00:01 on day 1
+    const settle = firings(config.schedules['settle-hourly'].schedule)
+    expect(settle.length).toBe(31 * 24)
+    expect(settle[0] % 60).toBe(31)
+  })
+
+  it('no schedule fires more often than every 15 minutes (the Hobby minimum)', () => {
+    for (const [, s] of entries) {
+      const f = firings(s.schedule)
+      const gaps = f.slice(1).map((m, i) => m - f[i])
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(15)
+    }
+  })
+
+  it('summaries run only in the hours after the midnight build', () => {
+    const f = firings(config.schedules['summaries-overnight'].schedule)
+    expect(new Set(f.map((m) => Math.floor(m / 60) % 24))).toEqual(new Set([0, 1, 2, 3]))
+  })
+
+  it('all runs in a 31-day month stay under the 5,000 runs per billing period', () => {
+    const total = entries.reduce((n, [, s]) => n + firings(s.schedule).length, 0)
+    expect(total).toBe(744 + 744 + 496)
+    expect(total).toBeLessThan(5000)
+  })
+})
+
+describe('V-6 GitHub Actions fallback', () => {
+  const wf = readFileSync(join(ROOT, '.github', 'workflows', 'schedule.yml'), 'utf8')
+  const active = wf.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n')
+
+  it('is switched off: manual runs only, no active schedule', () => {
+    expect(active).toMatch(/workflow_dispatch:/)
+    expect(active).not.toMatch(/^\s*schedule:/m)
+  })
+
+  it('keeps the secret out of command lines and logs, and has no permissions', () => {
+    expect(active).toMatch(/permissions: \{\}/)
+    expect(active).toMatch(/CRON_SECRET: \$\{\{ secrets\.CRON_SECRET \}\}/)
+    expect(active).toMatch(/-H @"\$RUNNER_TEMP\/auth"/)
+    expect(active).not.toMatch(/(echo|cat)[^\n]*\$\{?CRON_SECRET/) // naming it in a message is fine; printing it is not
+    expect(active).not.toMatch(/Bearer \$\{\{/)
   })
 })

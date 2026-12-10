@@ -1,0 +1,54 @@
+# Fallback scheduler for the Vercel deployment (docs/vercel/PLAN.md V-6, OWNER_ACTIONS OA-3).
+#
+# SWITCHED OFF: it runs only when started by hand (Actions → "Scheduled endpoints" → Run).
+# The deployment's own Vercel Schedules (vercel.json "schedules") are the primary scheduler.
+# To make this the scheduler instead, the owner:
+#   1. adds the repository secret CRON_SECRET (same value as the deployment's) and the
+#      repository variable APP_URL (e.g. https://betpredict.vercel.app, no trailing slash);
+#   2. uncomments the `schedule:` block below, and removes the "schedules" key from
+#      vercel.json so each run does not happen twice.
+# GitHub may delay scheduled runs; the endpoints are idempotent, so a late or repeated call is
+# harmless (server/cron.mjs).
+name: Scheduled endpoints
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Which step to run'
+        type: choice
+        options: [fetch, settle, summaries]
+        default: fetch
+  # schedule:
+  #   - cron: '1 * * * *'     # fetch, hourly (UTC; the endpoint decides by local date)
+  #   - cron: '31 * * * *'    # settle, hourly
+  #   - cron: '*/15 22-23,0-1 * * *'  # summaries, 00:00-03:59 Africa/Johannesburg (UTC+2)
+
+permissions: {}
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Call the endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+          # A manual run names its task; a scheduled run picks it from the minute it fired.
+          TASK: ${{ github.event.inputs.task || (github.event.schedule == '31 * * * *' && 'settle') || (github.event.schedule == '1 * * * *' && 'fetch') || 'summaries' }}
+        run: |
+          set -eu
+          if [ -z "${CRON_SECRET}" ] || [ -z "${APP_URL}" ]; then
+            echo "CRON_SECRET (secret) and APP_URL (variable) must be set first" >&2
+            exit 1
+          fi
+          case "$TASK" in fetch|settle|summaries) ;; *) echo "unknown task" >&2; exit 1 ;; esac
+          # The token goes in a header file read by curl, never on a command line or in the log.
+          umask 077
+          printf 'Authorization: Bearer %s\n' "$CRON_SECRET" > "$RUNNER_TEMP/auth"
+          code=$(curl -sS -o "$RUNNER_TEMP/out.json" -w '%{http_code}' -X POST \
+            -H @"$RUNNER_TEMP/auth" --max-time 320 "${APP_URL}/api/cron/${TASK}")
+          rm -f "$RUNNER_TEMP/auth"
+          echo "HTTP $code"
+          cat "$RUNNER_TEMP/out.json"; echo
+          [ "$code" -lt 400 ]
