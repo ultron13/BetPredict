@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
 import { redisRateStore, HIT_LUA, DECR_LUA } from '../../server/rate-store.mjs'
+import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 
 const dataStore = () => ({
   listDates: vi.fn(async () => []),
@@ -53,7 +54,10 @@ describe('B-29 shared rate limits', () => {
 
   it('two processes share the sign-in limit for one address and email', async () => {
     const { client } = fakeRedis()
-    const opts = { store: dataStore(), log: () => {}, loginLimitPerWindow: 2, rateLimitStore: factory(async () => client) }
+    // One in-memory user database for both processes: without `db` the app opens the real Redis on
+    // the default port, which CI does not run (the test hung there for 20 s).
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    const opts = { store: dataStore(), db, log: () => {}, loginLimitPerWindow: 2, rateLimitStore: factory(async () => client) }
     const apps = [createApp(opts), createApp(opts)]
     const codes = []
     for (let i = 0; i < 4; i++) {
