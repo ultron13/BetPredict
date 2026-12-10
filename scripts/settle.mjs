@@ -17,7 +17,7 @@ import { getClient, getSlate, listDates, saveSlate, close as closeStore } from '
 import { settleSlate } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
-import { statareaFinals } from './lib/statarea-results.mjs'
+import { statareaFinals, statareaEnabled } from './lib/statarea-results.mjs'
 import { markResultSources } from '../shared/coverage.mjs'
 import { getHtml } from './lib/http.mjs'
 import { parseSportsMoleEvent } from './lib/providers.mjs'
@@ -56,7 +56,7 @@ const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, now = () => new Date(), log = console } = {}) {
+export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
   await store.getClient()
   try {
     const dates = await store.listDates()
@@ -93,9 +93,11 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
         svFinals++
       }
     }
-    // I-24: Statarea date pages, one per slate day that is over (league matches only).
+    // I-24: Statarea date pages, one per slate day that is over (league matches only), only
+    // with STATAREA_RESULTS=1: the page states no match status.
     let saFinals = 0
-    for (const f of await statareaFinals(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) })) {
+    const saPages = statareaEnabled(env) ? await statareaFinals(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : []
+    for (const f of saPages) {
       addResult(results, list, f.home, f.away, f.hg, f.ag, f.date)
       saFinals++
     }
@@ -103,7 +105,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     for (const [d, slate] of loaded) {
       const n = settleSlate(slate, results, undefined, list)
       // I-03: which unsettled tipped matches a result source lists at all.
-      const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked) })
+      const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked), statarea: statareaEnabled(env) })
       const named = await nameCompetitions(slate, fetchHtml, budget, log)
       if (n.settled || n.backfilled || marked || named) await store.saveSlate(d, slate)
       settled += n.settled

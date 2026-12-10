@@ -946,6 +946,7 @@ promoted from the console's **Users** panel.
 | `CORS_ORIGIN` | `*` in development, none in production | Comma-separated origins (e.g. `https://partner.example`) allowed to read the API from other sites (GET only). The site itself is same-origin and needs none. An explicit `*` in production is logged as a warning |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |
+| `STATAREA_RESULTS` | off | `1` lets settlement take league scores from Statarea date pages once the day is over (I-24). Off by default: the page states no match status |
 | `AUTO_UPDATE_MINUTES` | `60` | API's automatic fetch/settle interval; `0` = off |
 | `SLATE_TZ` | `Africa/Johannesburg` | Time zone of the slate date |
 | `ODDS_API_FOOTBALL_LEAGUES` | the top five European leagues | Football leagues The Odds API prices (comma-separated sport keys, or `none`); each costs 2 credits per fetch |

@@ -265,7 +265,7 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     expect(fetchHtml.mock.calls.filter(([u]) => u.includes('soccervital.com'))).toHaveLength(SV_PAGES_PER_RUN)
   })
 
-  it('IMP-24-7 a match only Statarea lists is settled from its date page; a play-off match is not', async () => {
+  it('IMP-24-7 with STATAREA_RESULTS=1 a match only Statarea lists is settled from its date page; a play-off match is not; off by default', async () => {
     const { readFileSync } = await import('node:fs')
     const PAGE = readFileSync(new URL('./fixtures/statarea-results.html', import.meta.url), 'utf8')
     const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
@@ -282,7 +282,10 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     }
     const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-10' } })
     const fetchHtml = vi.fn(async (u) => (u === 'https://www.statarea.com/predictions/date/2026-12-08' ? PAGE : ''))
-    const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
+    const off = await run({ dataDir, store, collect, fetchHtml, env: {}, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
+    expect(off.settled).toBe(0) // off by default: Statarea states no match status (I-24 rule)
+    expect(fetchHtml.mock.calls.some(([u]) => u.includes('statarea'))).toBe(false)
+    const out = await run({ dataDir, store, collect, fetchHtml, env: { STATAREA_RESULTS: '1' }, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
     expect(out.settled).toBe(1)
     const [aek, kol] = slates['2026-12-08'].sports[0].matches
     expect(aek.result).toMatchObject({ status: 'lost', score: '3-3' }) // "Aek Athens" matches Statarea's "AEK Athens"

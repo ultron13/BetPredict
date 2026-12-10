@@ -409,6 +409,21 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
         TheSportsDB (J3 is not on football-data.org's free plan and there is no SoccerVital
         page).
     - Settle never overwrites a result, so both stay wrong until corrected (slice 5).
+  - [x] **Slice 6: Statarea results made opt-in** (IMP-24-14 ✅; iteration 6).
+    - **Why:** the I-24 rule says a score is used only with "a finished status". I checked
+      every result cell on Statarea's pages for 4, 5, 8, 9 and 10 Dec. There are only two
+      shapes: a score `N:N` (153 rows) or no result at all (92 rows). No status is stated,
+      so an abandoned match would show its score at abandonment.
+      - Slice 3 used "the day is over" as a stand-in for a finished status; it should have
+        been flagged then.
+      - The 99/100 agreement does not override a rule the owner wrote.
+    - **Change:** Statarea results run only with `STATAREA_RESULTS=1`, and are off by
+      default. When off, settle fetches no Statarea page and coverage does not count
+      Statarea as a source. The setting is documented in `.env.example` and the README.
+    - **Effect:** without the setting, the slice-3 gain (+58 settled locally) does not
+      happen on new runs. The 71 listings already settled from Statarea stay in local Redis
+      only (production never ran it: its schedules are paused). The owner decides; see
+      "Needs the user".
   - [x] **Slice 5: un-settle a wrongly graded match** (IMP-24-10..13 ✅; iteration 5).
     - **What it does:** `npm run unsettle -- --date D --home H --away A --reason R
       [--apply]` (`scripts/unsettle.mjs`). On every retained slate it moves the fixture's
@@ -517,6 +532,15 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
   backtest (I-06 built and tested both on synthetic data only).
 - footballpredictions.net / FreeSuperTips: terms allow personal, non-commercial use only (I-04).
 - The Sportskeeda AI-crawler question (earlier loops).
+- **Statarea as a result source (I-24 slice 6): set `STATAREA_RESULTS=1`, or leave it
+  off.**
+  - **For:** +58 settled tipped matches locally (153 → 211 of 301), and 99 of 100 scores
+    agree with other sources.
+  - **Against:** the page states no match status, which the I-24 rule asks for. An
+    abandoned match could be graded on its score at abandonment. Postponed matches show no
+    score and are never settled.
+  - **To enable:** add `STATAREA_RESULTS=1` to `.env` and, for production, to the Vercel
+    project's environment.
 - **Wrong result on production (I-24 slice 4):** Radnički 1923 v FK Partizan (10 Dec) is
   graded **0–0, lost** on production. That was an in-play TheSportsDB score; the final is
   1–3 per Statarea. Correcting it changes data in the cloud Redis.

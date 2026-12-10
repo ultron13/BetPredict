@@ -17,7 +17,7 @@ export function SettlementCoverage({ coverage }) {
     <>
       <p className="panel-pad">
         {totals.noSource
-          ? `${fmtInt(totals.noSource)} tipped ${totals.noSource === 1 ? 'match has' : 'matches have'} no result source: no configured source (football-data.org's free plan; SoccerVital match pages; Statarea date pages (league matches only); The Odds API for basketball and cricket when its key is set) lists ${totals.noSource === 1 ? 'it' : 'them'}, so ${totals.noSource === 1 ? 'it' : 'they'} cannot be settled. ${fmtInt(totals.noSourceFinal)} ${totals.noSourceFinal === 1 ? 'is' : 'are'} 48 h past kick-off and shown as "No result source" instead of pending.`
+          ? `${fmtInt(totals.noSource)} tipped ${totals.noSource === 1 ? 'match has' : 'matches have'} no result source: no configured source (football-data.org's free plan; SoccerVital match pages; Statarea date pages (league matches only, when enabled); The Odds API for basketball and cricket when its key is set) lists ${totals.noSource === 1 ? 'it' : 'them'}, so ${totals.noSource === 1 ? 'it' : 'they'} cannot be settled. ${fmtInt(totals.noSourceFinal)} ${totals.noSourceFinal === 1 ? 'is' : 'are'} 48 h past kick-off and shown as "No result source" instead of pending.`
           : 'Every tipped match is listed by a result source, or is still waiting for its first check.'}
       </p>
       <div className="table-scroll">

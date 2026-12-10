@@ -133,9 +133,18 @@ describe('IMP-16 SoccerVital counts as a result source', () => {
   it('IMP-24-6 a match with a Statarea tip is listed by Statarea, except in a competition where extra time is possible', () => {
     const sa = (league) => match({ id: league, league, kickoffUtc: '2026-12-08T20:00:00.000Z', tips: [{ ...tip('sa', 'Match Result', 'Arsenal to win'), sourceUrl: 'https://www.statarea.com/predictions/date/2026-12-08' }] })
     const s = slate('2026-12-08', [{ key: 'football', matches: [sa('EGYPT - PREMIER LEAGUE'), sa('POLAND - FA CUP')] }])
-    markResultSources(s, { fixtures: [], fdChecked: true, fdTo: '2026-12-10' }, new Date('2026-12-09T08:00:00Z'))
+    markResultSources(s, { fixtures: [], fdChecked: true, fdTo: '2026-12-10', statarea: true }, new Date('2026-12-09T08:00:00Z'))
     const [league, cup] = s.sports[0].matches
     expect(league.resultSource).toMatchObject({ provider: 'Statarea', competition: 'EGYPT - PREMIER LEAGUE' })
     expect(cup.resultSource).toMatchObject({ provider: null })
+  })
+
+  it('IMP-24-14 Statarea is a result source only when enabled (it states no match status), off by default', () => {
+    const m = match({ id: 'eg', league: 'EGYPT - PREMIER LEAGUE', kickoffUtc: '2026-12-08T20:00:00.000Z', tips: [tip('sa', 'Match Result', 'Arsenal to win')] })
+    const s = slate('2026-12-08', [{ key: 'football', matches: [m] }])
+    markResultSources(s, { fixtures: [], fdChecked: true, fdTo: '2026-12-10' }, new Date('2026-12-09T08:00:00Z'))
+    expect(s.sports[0].matches[0].resultSource).toMatchObject({ provider: null })
+    const s2 = slate('2026-12-08', [{ key: 'football', matches: [structuredClone({ ...m, resultSource: undefined })] }])
+    expect(markResultSources(s2, { fdChecked: false }, new Date('2026-12-09T08:00:00Z'))).toBe(0) // nothing checked it
   })
 })

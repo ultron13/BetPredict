@@ -16,6 +16,12 @@ import { STATAREA_URL } from './providers.mjs'
 export { EXTRA_TIME_POSSIBLE }
 export const STATAREA_RESULT_DAYS = 3
 
+/**
+ * Off unless STATAREA_RESULTS=1. The page states no match status (finished, abandoned), and
+ * the I-24 rule asks for a finished status, so using it is the owner's decision.
+ */
+export const statareaEnabled = (env = process.env) => env.STATAREA_RESULTS === '1'
+
 const text = (s) => s.replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').trim()
 
 /** [{ home, away, hg, ag, competition }] from a Statarea date page, league matches only. */
