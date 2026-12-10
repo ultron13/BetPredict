@@ -20,7 +20,7 @@ string appears here.
 | Background jobs | **VERIFIED** | Fetch, settle and summaries run in process inside the function: fetch 25.5 s, settle 1.5–3 s, summaries 164.9 s (budget 150 s + save), all under 300 s. A repeat fetch is skipped as `fresh`. Pending summaries carry over to the next run |
 | Scheduled jobs | **VERIFIED** | 4 static Vercel Schedules, `active`, Africa/Johannesburg. On their own on production: settle 10:35, 11:35 and 12:35 UTC `succeeded` (the 12:35 one settled the first match), fetch 11:05 UTC `succeeded`. The two runs before Redis existed failed fast as expected. Wrong or missing token 401, logged without the token. Still to be seen once: the 00:01 build and the 04:15 backup on their own |
 | Secrets | **VERIFIED** | 5 Sensitive secrets per environment, piped, never printed or committed. Validated against the app's config rules. `REDIS_URL` set by the integration. A probe token was found 0 times in the logs. `.env`, `.env.local` and `.vercel` are git-ignored, and `.vercelignore` keeps `.env*` out of uploads |
-| CI/CD | **VERIFIED** | GitHub Actions `CI` on `vercel/deploy` (pushed at the owner's request): latest run 48551521260 green on `c05bc90` (verify 1m52s, e2e 52s, secrets 11s, image 46s). Two earlier runs failed and were fixed, not loosened: the secrets scan on a fake V-4 test token (exact value allowed, `beaf06e`), and the production dependency audit on a high-severity `zod` that `@vercel/blob` pulled in (patched by an override, `c05bc90`). Vercel builds verified (`npm run build:vercel`, Node 22.x). Deploys are CLI-only, with no Git connection by design |
+| CI/CD | **VERIFIED** | GitHub Actions `CI` on `vercel/deploy` (pushed at the owner's request): latest run 48551521260 green on `c05bc90` (verify 1m52s, e2e 52s, secrets 11s, image 46s). Two earlier runs failed and were fixed, not loosened: the secrets scan on a fake V-4 test token (exact value allowed, `beaf06e`), and the production dependency audit on a high-severity `zod` that `@vercel/blob` pulled in (patched by an override, `c05bc90`). Vercel builds verified (`npm run build:vercel`, Node 22.x). Since 2026-12-10 the repo is connected: pushes to `main` deploy production and other branches get previews (before that, deploys were CLI-only) |
 | HTTPS | **VERIFIED** | `http://` 308 to `https://`. Certificate valid; HTTP/2. HSTS `max-age=31536000; includeSubDomains`. Secure cookies |
 | Monitoring | **VERIFIED** | `vercel logs` carries the app's JSON lines with request path, ID and level. `vercel schedules executions list` shows run results. `/api/health` reports Redis. Documented in `docs/VERCEL_OPERATIONS.md` |
 | Recovery | **VERIFIED** | **App:** `npm run vercel:rollback-drill` on production went back to the previous deployment (healthy after 8.6 s) and forward again (healthy by 16.2 s); all four schedules `active` afterwards. **Data:** daily off-site backup to a private Blob store in another provider and region (cdg1); a production backup was fetched and restored identically (24 keys). Procedures in `docs/VERCEL_ROLLBACK.md` and `docs/VERCEL_DATABASE.md` |
@@ -61,8 +61,8 @@ All 16 rows are VERIFIED, with evidence in PROGRESS.
 14. **Deployment status:** production Ready (`betpredict-he58osyyx-…`, commit `c05bc90`,
     2026-12-10 12:59 UTC).
     `vercel/deploy` was fast-forwarded into `main` at the owner's request (`3471bbf`, CI run
-    48562044891 green on `main`). Pushing to `main` does not deploy: there is no Git
-    connection, by design.
+    48562044891 green on `main`). The repo was then connected to Vercel
+    (2026-12-10): a push to `main` deploys production, and other branches get previews.
 15. **Preview URL:** `https://betpredict-kpjbzaa3a-belo-s-projects.vercel.app`. It was built
     before Redis existed, so its health is `redis:false`; a new preview would get Redis.
     It is public, by the owner's decision (OA-7).

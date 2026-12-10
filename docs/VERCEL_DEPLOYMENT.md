@@ -10,13 +10,17 @@
 
 - **Team:** `belo-s-projects` (Hobby plan). **Project:** `betpredict`. No other project
   is used or changed.
-- **No Git connection.** Pushes to GitHub deploy nothing; deployments are made from a
-  checkout with the CLI. This is deliberate: a connected `main` would deploy to
-  production on every push.
+- **Connected to GitHub** (`ultron13/BetPredict`, owner's decision 2026-12-10, `vercel git
+  connect`). The production branch is `main`:
+  - every push to `main` deploys production;
+  - every other branch gets its own preview deployment.
+- **Working method:** work on a branch, let CI and the preview pass, then merge into `main`.
+  Anything merged into `main` goes live.
+- **By hand:** `vercel deploy --prod` from a checkout still works, for example for a hotfix.
 - **Linked once** with `vercel link --yes --project betpredict --scope belo-s-projects`.
   This wrote `.vercel/project.json` and `.env.local`; both are git-ignored.
-- **Deployment Protection:** Standard Protection (Vercel Authentication) is on. Preview
-  and deployment URLs need a Vercel login. The production domain is public.
+- **Deployment Protection:** off, by the owner's decision (OA-7): everyone can open the app
+  and its preview URLs.
 
 ## Project configuration (`vercel.json`)
 

@@ -787,3 +787,13 @@ iterations; see REPORT.
   image). REPORT records this.
 - **Live:** health 200 `redis:true` (14:09 UTC). All 16 rows of 20.19 remain VERIFIED, so
   the loop ends with the promise.
+
+## 2026-12-10: GitHub connected (owner's decision)
+
+- **Why:** the owner wants to keep improving the app while it runs in production, so they
+  chose to deploy on push.
+- **How:** `vercel git connect --yes` linked `ultron13/BetPredict`; the project API shows
+  `link.type github` and `productionBranch main`.
+- **Docs updated:** VERCEL_DEPLOYMENT.md, REPORT.md and FACTS.md. The stale "Standard
+  Protection on" line in VERCEL_DEPLOYMENT.md was corrected to off (OA-7).
+- **Test:** this commit, pushed to `main`, is the first deploy made by the Git connection.

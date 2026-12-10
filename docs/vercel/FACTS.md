@@ -143,7 +143,8 @@ anyone relies on the free tier.
 
 - **Created** with `vercel project create betpredict --scope belo-s-projects`. As read back
   from the API:
-  - no Git connection (`link`: none), so a push to GitHub deploys nothing;
+  - no Git connection at first (`link`: none). Connected on 2026-12-10 (`link`: github
+    `ultron13/BetPredict`, `productionBranch` `main`);
   - Node 26.x (V-14 pins 22.x);
   - no deployments yet; no build settings (`vercel.json` supplies them);
   - `ssoProtection` `all_except_custom_domains`: Standard Protection (Vercel
