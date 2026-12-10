@@ -114,3 +114,45 @@ hardening backlog: wait on the lazy panel with an explicit timeout.
 
 **Next:** V-2 (prove the auto-updater never starts on Vercel). It is mostly covered already;
 the item adds a guard so a missing `AUTO_UPDATE_MINUTES=0` cannot start timers. Then V-3.
+
+## 2026-12-10, iteration 3: V-2 and V-3 (auto-updater off; refresh steps in process)
+
+**Items:** V-2 and V-3, both in the refresh code. V-2 was nearly proven by V-1 and needed
+only an explicit test.
+
+**Changes**
+- `server/refresh.mjs`:
+  - A step can be a function that runs in process. An error, or a non-Error throw, becomes
+    a failed step with its message. Steps given as arguments still spawn a child process.
+  - `IN_PROCESS_STEPS` imports `fetch-predictions.mjs` and `settle.mjs` on first use and
+    calls their `run()`.
+- `scripts/fetch-predictions.mjs`: `run({ close, requireSave })`. Both default to the old
+  behaviour.
+- **Finding 1:** both scripts quit the shared Redis client at the end. Inside the API process
+  that would cut off concurrent requests on the same instance. The in-process steps pass a
+  no-op close; settle already took `store.closeStore`.
+- **Finding 2:** fetch logged a failed Redis save as a warning and finished "successfully".
+  In process, `requireSave: true` makes it fail with `slate <date> not saved: <reason>`.
+- On Vercel the admin "Refresh now" still answers 503. Its status is per instance, and
+  background work after the response is not guaranteed. V-4 wires the steps to the
+  scheduled endpoints with Redis job records.
+- Tests:
+  - `tests/server/refresh-in-process.test.mjs` (7): order with no spawn, a failure stops
+    the run, a non-Error throw, one run at a time, container steps still spawn, both
+    in-process steps keep the client open, and fetch fails without a save.
+  - `pipeline.test.mjs`: the real `run()` rejects with `requireSave` when the save fails,
+    and calls the injected close once.
+  - `vercel-entry.test.mjs`: V-2, no auto-updater on Vercel for `AUTO_UPDATE_MINUTES` 60,
+    15 or unset.
+
+**Commands and results**
+- Targeted: `vitest run` on the two new or changed server test files gave 20 passed;
+  `pipeline.test.mjs` with the in-process file gave 45 passed. `eslint` and `tsc` were
+  clean.
+- `npm run verify`: **green**. 1291 passed and 11 skipped, coverage 98.1 / 92.76 / 97.86 /
+  99.16 %, build passed. The load average was about 7.
+- `npm run e2e`: **20 passed**.
+
+**Commit:** `c4cff71`.
+
+**Next:** V-4, the protected, idempotent scheduled endpoints, with `CRON_SECRET` in config.

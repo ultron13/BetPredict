@@ -49,15 +49,18 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - `vercel build` locally, then a preview (V-11) where `/`, a client route, `/api/health`
     and `/api/slate` all answer.
 
-### V-2 No auto-update timers on Vercel · open
+### V-2 No auto-update timers on Vercel · done (`c4cff71`)
 - **Where:** `server/auto-update.mjs`, `server/index.mjs`.
 - **Need:** the timer chain and the midnight build start only from `server/index.mjs`, and
   never when the app is imported as a function. `AUTO_UPDATE_MINUTES=0` is set on Vercel as
   well.
 - **Verify:** a test that importing the Vercel entry starts no auto-update; existing
   auto-update tests unchanged.
+- **Built:** `buildApp(runtime: 'vercel')` never creates the auto-updater, whatever
+  `AUTO_UPDATE_MINUTES` says. The tests cover 60, 15 and unset, plus a timer audit at import
+  (V-1). `AUTO_UPDATE_MINUTES=0` on Vercel stays as documentation.
 
-### V-3 Refresh steps run in process on Vercel · open
+### V-3 Refresh steps run in process on Vercel · done (`c4cff71`; wired to the endpoints in V-4)
 - **Where:** `server/refresh.mjs` spawns `scripts/fetch-predictions.mjs` and
   `scripts/settle.mjs`. Each exports `run()`, as does `scripts/rebuild-accas.mjs`.
 - **Need:**
@@ -66,6 +69,23 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - The container keeps spawning.
   - Each step's errors are caught and recorded, never thrown past the handler.
 - **Verify:** tests for both runners with stubbed steps, including a step that fails.
+- **Built (iteration 3):**
+  - `createRefresher` accepts steps as functions, which run in process (an error becomes a
+    failed step with its message), as well as spawn arguments.
+  - `IN_PROCESS_STEPS` calls `run()` from `fetch-predictions.mjs` and `settle.mjs`.
+    - **Finding:** both scripts closed the shared Redis client when done. In the API that
+      would break concurrent requests on the same instance. So `fetch` takes
+      `close`/`requireSave` and `settle` takes `store.closeStore`, and the in-process steps
+      pass a no-op close.
+    - **Finding:** `fetch` only warned when the Redis save failed, so a failed run looked
+      successful. With `requireSave` (in process) it now fails. The container route is
+      unchanged.
+- **Not yet wired on Vercel:** the admin "Refresh now" still answers 503
+  `refresh_unavailable` on Vercel. Its run status lives in one instance's memory, and a run
+  that outlives the response is not guaranteed. V-4 runs the steps from the scheduled
+  endpoints with Redis job records, and the admin button goes through the same path.
+- **Depends on V-7:** on Vercel, the fetch writes `public/data` before saving to Redis, and
+  settle's `materialise` writes files. Both fail on the read-only filesystem until V-7.
 
 ### V-4 Protected, idempotent scheduled endpoints · open
 - **Where:** new `/api/cron/fetch`, `/api/cron/settle`, `/api/cron/summaries` and
