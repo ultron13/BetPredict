@@ -15,6 +15,7 @@
     "redis:dump": "node scripts/redis-dump.mjs dump",
     "redis:dump-restore": "node scripts/redis-dump.mjs restore",
     "redis:backup-fetch": "node scripts/backup-fetch.mjs",
+    "vercel:rollback-drill": "node scripts/rollback-drill.mjs",
     "server": "node server/index.mjs",
     "start": "node server/index.mjs",
     "fetch": "node scripts/fetch-predictions.mjs",
