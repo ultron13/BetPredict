@@ -646,3 +646,35 @@ green run, iteration 15).
 
 **Next:** after tonight (00:01 build, summaries, and settled matches), re-check the
 Predictions and Scheduled jobs rows. Everything else left is the owner's (OA-6 to OA-9).
+
+## 2026-12-10, iterations 17 to 19: waiting, then the scheduled fetch, the push and CI
+
+- **Iterations 17 and 18:** everything left was blocked on time or the owner, so no
+  changes were made.
+- **Scheduled fetch:** the 11:01 local-hour fetch fired at 11:05:54 UTC and **succeeded**
+  (`vercel schedules executions list fetch-hourly`). Both hourly schedules have now run on
+  their own.
+- **OA-9:** the owner wrote "do this as well OA-9: push vercel/deploy so GitHub's CI runs
+  on it".
+  - Before pushing: the branch diff against `origin/main` touches no `.env`, `.vercel`,
+    `public/data`, `.claude`, `RALPH_LP.md` or `VERCEL.md`, and holds no secret
+    patterns. `.env.example` is the empty template.
+  - `git push -u origin vercel/deploy`.
+- **CI run 48532083624: red.** Job `secrets`: gitleaks found 1 leak. Run locally with
+  `--redact --verbose`, it is rule `generic-api-key` on `tests/server/cron.test.mjs:14`,
+  the fake token `cron-secret-0123456789abcdef` (V-4, commit 6765de7).
+  - The value is in history, so changing the test cannot clear it, and history is not
+    rewritten.
+  - Fixed by allowing that exact value in `.gitleaks.toml`, as the existing sentinel
+    entry does; no rule was disabled. A local git-mode scan then found no leaks in 181
+    commits. (A `dir`-mode scan, which reads `node_modules` and `.env`, is not what CI
+    runs; its redacted output was not used.)
+- **CI run 48533087462: green.** verify 1m47s, e2e 1m3s, secrets 10s, image 48s.
+- **REPORT:** CI/CD is now VERIFIED, and the Scheduled jobs evidence is updated. 14 of 16
+  rows are VERIFIED.
+
+**Left:**
+- **Predictions:** the first settled match, after today's games.
+- **Recovery:** the rollback drill (OA-8) and backup storage (OA-6).
+- **Tonight:** the 00:01 build.
+- **The owner's decision:** OA-7 (protection).

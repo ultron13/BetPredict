@@ -508,9 +508,9 @@ Full evidence: `docs/vercel/REPORT.md` (iteration 16).
 | Predictions | V-3, V-7, V-11 | PARTIALLY VERIFIED: no finished match settled yet |
 | External integrations | V-11, OA-2 | VERIFIED |
 | Background jobs | V-4, V-5 | VERIFIED |
-| Scheduled jobs | V-4, V-6 | VERIFIED (midnight run still to observe) |
+| Scheduled jobs | V-4, V-6 | VERIFIED (scheduled settle and fetch succeeded; midnight run still to observe) |
 | Secrets | V-4, OA-2 | VERIFIED |
-| CI/CD | V-11, V-14 | PARTIALLY VERIFIED: GitHub CI not run on `vercel/deploy` (the loop may not push) |
+| CI/CD | V-11, V-14 | VERIFIED (CI run 48533087462 green) |
 | HTTPS | V-11 | VERIFIED |
 | Monitoring | V-15 | VERIFIED |
 | Recovery | V-12, V-13 | PARTIALLY VERIFIED: rollback not exercised; scheduled backups wait on OA-6 |

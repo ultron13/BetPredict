@@ -18,14 +18,14 @@ string appears here.
 | Predictions | **PARTIALLY VERIFIED** | Built on production by `/api/cron/fetch`: slate 2026-12-10, 168 matches, 93 with tips, 66 tickets (USC v Penn State excluded). Settlement **ran** (scheduled and by hand) but found 0 finished matches: none had finished yet. A settled result on Vercel has not been seen |
 | External integrations | **VERIFIED** | From the production fetch: bettingexpert 224, SoccerVital 56, Sportskeeda 50, SportsMole 42, Statarea 32, all `ok`. football-data.org stats `ok`. OpenRouter wrote 8 AI summaries. The Odds API is `not_configured` (optional key not set) |
 | Background jobs | **VERIFIED** | Fetch, settle and summaries run in process inside the function: fetch 25.5 s, settle 1.5–3 s, summaries 164.9 s (budget 150 s + save), all under 300 s. A repeat fetch is skipped as `fresh`. Pending summaries carry over to the next run |
-| Scheduled jobs | **VERIFIED** | 3 static Vercel Schedules, `active`, Africa/Johannesburg. The scheduled settle at 10:35 UTC `succeeded` (cron_finished ok, 200). The two runs before Redis existed failed fast as expected. Wrong or missing token 401 and logged without the token. The 00:01 midnight build has not run yet (first one tonight) |
+| Scheduled jobs | **VERIFIED** | 3 static Vercel Schedules, `active`, Africa/Johannesburg. On their own on production: settle 10:35:15 UTC `succeeded` (1.5 s, 200) and fetch 11:05:54 UTC `succeeded`. The two runs before Redis existed failed fast as expected. Wrong or missing token 401, logged without the token. The 00:01 midnight build has not run yet (first one tonight) |
 | Secrets | **VERIFIED** | 5 Sensitive secrets per environment, piped, never printed or committed. Validated against the app's config rules. `REDIS_URL` set by the integration. A probe token was found 0 times in the logs. `.env`, `.env.local` and `.vercel` are git-ignored, and `.vercelignore` keeps `.env*` out of uploads |
-| CI/CD | **PARTIALLY VERIFIED** | Vercel builds verified (`npm run build:vercel`, Node 22.x, builds of 10–18 s). Deploys are CLI-only, with no Git connection by design. GitHub Actions `CI` has not run on `vercel/deploy`, because the loop may not push. `npm run verify` and `npm run e2e` are green locally at each code commit |
+| CI/CD | **VERIFIED** | GitHub Actions `CI` on `vercel/deploy` (owner asked for the push, 2026-12-10): run 48533087462 green. Its jobs are verify 1m47s, e2e 1m3s, secrets 10s and image 48s. The first run (48532083624) failed the secrets scan on a fake test token from V-4, fixed by allowing that exact value (`.gitleaks.toml`, commit `beaf06e`). Vercel builds verified (`npm run build:vercel`, Node 22.x). Deploys are CLI-only, with no Git connection by design |
 | HTTPS | **VERIFIED** | `http://` 308 to `https://`. Certificate valid; HTTP/2. HSTS `max-age=31536000; includeSubDomains`. Secure cookies |
 | Monitoring | **VERIFIED** | `vercel logs` carries the app's JSON lines with request path, ID and level. `vercel schedules executions list` shows run results. `/api/health` reports Redis. Documented in `docs/VERCEL_OPERATIONS.md` |
 | Recovery | **PARTIALLY VERIFIED** | Rollback procedure documented (`docs/VERCEL_ROLLBACK.md`), with older Ready production deployments available to roll back to. **Not exercised**: `vercel rollback` on production was not run. Data restore drilled (iteration 15). Scheduled backups wait on OA-6 |
 
-Not every row is VERIFIED, so the completion promise is **not** made.
+14 of 16 rows are VERIFIED. Predictions and Recovery are not, so the completion promise is **not** made.
 
 ## 20.20 delivery report
 
@@ -75,7 +75,6 @@ Not every row is VERIFIED, so the completion promise is **not** made.
       scheduled.
     - **App rollback not exercised:** needs the owner's go-ahead to run `vercel rollback`
       on production, then `vercel promote` back.
-    - **GitHub CI on this branch:** the owner pushes `vercel/deploy` (the loop may not).
     - **To observe:** tonight's 00:01 build and 00:00–03:45 summaries, and the first
       settled match.
     - **Hobby terms:** whether the Hobby plan's fair-use and commercial-use terms fit this

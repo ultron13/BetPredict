@@ -144,7 +144,7 @@ production:
 A minute or two on older code (the same code apart from docs, so no visible change). Say
 "approve the rollback drill" to allow it.
 
-## OA-9 Push `vercel/deploy` so GitHub CI runs (optional)
+## OA-9 Push `vercel/deploy` so GitHub CI runs · done 2026-12-10 (owner asked; CI green)
 
 The loop may not push. Pushing the branch runs CI on it; no deployment follows, because the
 project has no Git connection.
