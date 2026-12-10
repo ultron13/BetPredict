@@ -122,7 +122,7 @@ Choose one:
 
 Waiting on this does not hold up OA-1 or OA-2. Those are needed for the smoke tests anyway.
 
-## OA-7 Deployment Protection is off · your decision
+## OA-7 Deployment Protection is off · decided 2026-12-10: keep it off. The owner wrote: "as we want the public to be view website, all users should be able to access the app"
 
 At creation `betpredict` had Standard Protection (`ssoProtection:
 all_except_custom_domains`). On 2026-12-10 it reads as none, and an anonymous request to the

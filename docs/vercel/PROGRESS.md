@@ -678,3 +678,16 @@ Predictions and Scheduled jobs rows. Everything else left is the owner's (OA-6 t
 - **Recovery:** the rollback drill (OA-8) and backup storage (OA-6).
 - **Tonight:** the 00:01 build.
 - **The owner's decision:** OA-7 (protection).
+
+## 2026-12-10, iteration 20: OA-7 decided; settlement waits for the first full-time
+
+- **OA-7:** the owner decided to keep Deployment Protection off ("as we want the public to
+  be view website, all users should be able to access the app"). Recorded in
+  OWNER_ACTIONS and REPORT; it is no longer an outstanding item.
+- **Scheduled settle** at 11:35:15 UTC `succeeded`: all four score sources answered, with 0
+  final scores collected and 0 settled. The fetch at 11:05 added one match (169).
+- **Kickoffs are UTC:** the first tipped football match is 11:30 UTC (full-time about
+  13:20); the Europa and Conference League games run 17:45 to 19:45 UTC. The first
+  settled result can appear at the 13:31 UTC (15:31 local) settle at the earliest, so
+  the Predictions row stays PARTIALLY VERIFIED until then.
+- No code changed; nothing to verify.

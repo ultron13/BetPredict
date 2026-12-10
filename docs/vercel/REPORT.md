@@ -61,16 +61,14 @@ string appears here.
     UTC).
 15. **Preview URL:** `https://betpredict-kpjbzaa3a-belo-s-projects.vercel.app`. It was built
     before Redis existed, so its health is `redis:false`; a new preview would get Redis.
-    **It is publicly reachable** (see blockers).
+    It is public, by the owner's decision (OA-7).
 16. **Production URL:** https://betpredict-xi.vercel.app. The owner authorised production
     deploys on 2026-12-10 ("please deploy always for this project").
 17. **Smoke tests:** as in the table above. Every check passed except the two not yet
     observable: a settled result, and the midnight build.
 18. **Outstanding:**
-    - **Deployment Protection is off.** At creation it was `all_except_custom_domains`;
-      now `ssoProtection` is none. The loop did not change it; the owner decides
-      (20.0.7). Preview URLs are therefore public, and previews share the production
-      database.
+    - **Deployment Protection is off by the owner's decision** (OA-7, 2026-12-10): the app is
+      meant to be public. Previews are public too and share the production database.
     - **OA-6:** choose backup storage, so the logical dump (`npm run redis:dump`) can be
       scheduled.
     - **App rollback not exercised:** needs the owner's go-ahead to run `vercel rollback`
