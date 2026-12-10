@@ -79,8 +79,14 @@ Known facts at the start:
   the manual check. Verify, commit.
 
 When FRESH-01..06 pass, `npm run verify` is green, and the running app shows today's slate and
-settled results for earlier days, output exactly:
+settled results for earlier days, end the loop in this order:
+
+1. As your **last tool call**, run `rm -f .claude/ralph-loop.local.md`. The stop hook checks
+   that file first, so the session stops even if the hook misses the promise (it reads the
+   session log and can run before your last message is written there). This is the same as the
+   user running `/ralph-loop:cancel-ralph`.
+2. Then end your final message with this line, with no tool call after it:
 
 <promise>FRESH DATA DONE</promise>
 
-Never output that phrase otherwise.
+Never output that phrase or remove the state file otherwise.

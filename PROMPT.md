@@ -308,11 +308,17 @@ mark the item `BLOCKED: <what is needed>` in `BUILD_STATUS.md`, and move on.
   (`grep -r OPENROUTER dist/` finds nothing).
 - [x] README covers setup, env vars, admin bootstrap, cron and deployment.
 
-Only when **every** box above is ticked and verified **in this iteration**, output exactly:
+Only when **every** box above is ticked and verified **in this iteration**, end the loop in this order:
+
+1. As your **last tool call**, run `rm -f .claude/ralph-loop.local.md`. The stop hook checks
+   that file first, so the session stops even if the hook misses the promise (it reads the
+   session log and can run before your last message is written there). This is the same as the
+   user running `/ralph-loop:cancel-ralph`.
+2. Then end your final message with this line, with no tool call after it:
 
 <promise>BETPREDICT COMPLETE</promise>
 
-Never output that phrase otherwise, even if you are stuck or the loop seems endless. Being
+Never output that phrase or remove the state file otherwise, even if you are stuck or the loop seems endless. Being
 stuck means: record it in `BUILD_STATUS.md` and stop the iteration.
 
 ---

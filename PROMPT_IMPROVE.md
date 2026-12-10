@@ -106,8 +106,14 @@ item's *Done when* is true and shown with evidence; it never means more features
 
 When every item is either done (its *Done when* is true and recorded) or blocked with the
 reason and the user's decision it waits for, `npm run verify` and `npm run e2e` are green, and
-`BUILD_STATUS.md` has a before/after table of the baseline numbers, output exactly:
+`BUILD_STATUS.md` has a before/after table of the baseline numbers, end the loop in this order:
+
+1. As your **last tool call**, run `rm -f .claude/ralph-loop.local.md`. The stop hook checks
+   that file first, so the session stops even if the hook misses the promise (it reads the
+   session log and can run before your last message is written there). This is the same as the
+   user running `/ralph-loop:cancel-ralph`.
+2. Then end your final message with this line, with no tool call after it:
 
 <promise>BETPREDICT IMPROVED</promise>
 
-Never output that phrase otherwise.
+Never output that phrase or remove the state file otherwise.

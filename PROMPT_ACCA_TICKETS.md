@@ -110,8 +110,14 @@ needed. Never fake rugby data.
   manual check. Verify and commit. Then rugby only if there is time.
 
 When ACCA-T-01..10 all pass, `npm run verify` is green and the rebuilt slate shows 6
-mixed-sport tickets for every size, output exactly:
+mixed-sport tickets for every size, end the loop in this order:
+
+1. As your **last tool call**, run `rm -f .claude/ralph-loop.local.md`. The stop hook checks
+   that file first, so the session stops even if the hook misses the promise (it reads the
+   session log and can run before your last message is written there). This is the same as the
+   user running `/ralph-loop:cancel-ralph`.
+2. Then end your final message with this line, with no tool call after it:
 
 <promise>ACCA TICKETS DONE</promise>
 
-Never output that phrase otherwise.
+Never output that phrase or remove the state file otherwise.
