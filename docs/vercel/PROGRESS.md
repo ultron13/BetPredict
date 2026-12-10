@@ -856,3 +856,16 @@ The owner accepted the Redis Cloud terms (OA-10) and said "continue".
   REPORT's Scheduled jobs row and item 11 say paused.
 - **Also stopped on the owner's machine:** the local dev servers, the BetPredict and
   plimsoll Docker containers, and the Playwright MCP processes.
+
+## 2026-12-10: previews stopped and removed (owner's request)
+
+- **PR #5 merged:** `vercel.json` `git.deploymentEnabled` `{ "**": false, "main": true }`.
+  - The PR's own branch got no deployment and no Vercel commit status.
+  - The merge deployed production (`ff6f5cb`, READY, health 200).
+- **Existing previews deleted** after the owner approved ("delete them"). The CLI needs
+  `--confirm-name` for each one:
+  - six previews removed: branches `docs/schedules-paused`, `docs/main-protection`,
+    `loop/vercel-20261210-144708` (2), `chore/loop-branch` and `vercel/deploy`;
+  - previews left: 0; production deployments: 14, untouched, so rollbacks still work;
+  - an old preview URL now answers 404.
+- **Kept:** `betpredict-redis-preview`, which is free, for previews made by hand.
