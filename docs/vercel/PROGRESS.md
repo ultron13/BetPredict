@@ -469,3 +469,33 @@ included) and for the loop to carry out OA-1 to OA-3. The loop still does not wr
 
 **Not done yet:** the production deployment waits for Redis, so the public URL does not
 serve an app without a database.
+
+## 2026-12-10, iteration 11: V-13 docs drafted; the owner's first deployments checked
+
+**Item:** V-13, the six `docs/VERCEL_*.md` files. They describe what is built; anything
+not yet checked on a deployment is labelled. CLI commands were checked against
+`--help`.
+
+**During the iteration** the owner ran `vercel deploy --environment preview` and
+`vercel --prod`. Production is https://betpredict-xi.vercel.app, Ready in 17 s. The loop
+then:
+- ran read-only smoke checks (results in PLAN V-11): everything passes except
+  `/api/health`, which is 503 `redis:false` as expected with no Redis yet;
+- confirmed Node 22 from the deployment record (V-14 verified);
+- set `APP_URL` for production (non-secret, piped);
+- updated the docs' status lines.
+
+The Upstash install is still waiting: `vercel integration installations` shows none.
+
+**Commands and results**
+- `npm run verify`:
+  - first run red: `UI-A11Y-01` "the assistant panel, when open, names every control
+    too", at load average 8–9. The file then passed 3 times out of 3 on its own;
+  - rerun **green**: 1336 passed and 11 skipped, coverage 98.11 / 92.81 / 97.72 / 99.17 %.
+  The test was not changed. It is a known load-sensitive UI test, recorded in an earlier
+  iteration.
+- No e2e run: only docs changed.
+
+**Next:** when the owner has accepted the Upstash terms, install `betpredict-redis` once,
+redeploy production and finish V-11 and V-9. Until then: V-15 monitoring docs, then V-12
+groundwork (does the backup script work against a TLS Upstash URL).

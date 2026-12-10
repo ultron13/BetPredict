@@ -298,7 +298,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   Whether `vercel deploy --environment preview` avoids that is undocumented. See
   OWNER_ACTIONS OA-4a.
 
-### V-11 First preview deployment and smoke tests · open (needs OA-1, OA-2)
+### V-11 First deployment and smoke tests · partly done; the rest blocked (owner: accept the Upstash terms, OA-1)
 - **Need:**
   - `npm run verify` green.
   - Then `vercel` (preview) from `vercel/deploy`, and check that it reaches Ready.
@@ -314,6 +314,28 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Blocked until:** the owner provisions Redis and adds the secrets (OA-1, OA-2). Part of
   the deployment (static front end, health) can be checked before then.
 
+- **The owner deployed, 2026-12-10:**
+  - preview `betpredict-kpjbzaa3a-…`, Ready;
+  - production `betpredict-eeks4yp62-…`, Ready, aliased to `betpredict-xi.vercel.app`;
+  - an earlier production `betpredict-7xtg951db-…`, Ready.
+- **Smoke tests passed** (curl against production):
+  - `/api/live` 200;
+  - `/` 200 app shell, and the deep link `/results` 200 app shell;
+  - `/data/predictions.json` serves the app shell, not the stale file;
+  - `POST /api/cron/fetch` gives 401 without a token and with a wrong one;
+  - `/api/nope` 404 JSON;
+  - on `/`: CSP, HSTS, `nosniff`, `SAMEORIGIN`, `no-referrer` and COOP `same-origin`;
+  - `/assets/*` `public, max-age=31536000, immutable`;
+  - API `Cache-Control: no-store`.
+- **Build:** in iad1, running `npm run build:vercel`. The deployment records
+  `nodeVersion: 22.x`; the project default is still 26.x, so `engines` overrides it.
+- **Expected failure:** `/api/health` 503 `{"redis":false}`, because there is no
+  `REDIS_URL` yet.
+- **`APP_URL`** set for production (`https://betpredict-xi.vercel.app`).
+- **Still open (need Redis):** health 200, predictions from Redis, a cron run with the
+  token, sign-in, rate limits across instances (V-9), the schedules showing Active, and a
+  redeploy after Redis.
+
 ### V-12 Off-host backups and a restore drill for the cloud Redis · open (needs OA-1, OA-6)
 - **Need:**
   - Scheduled `npm run redis:backup` against the cloud Redis, writing to storage the owner
@@ -323,13 +345,19 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     available). If it cannot, write a logical dump script and test it.
 - **Verify:** the drill log in PROGRESS and `docs/VERCEL_DATABASE.md`.
 
-### V-13 Vercel documentation · open
+### V-13 Vercel documentation · drafted (iteration 11; completed with the deployment results)
 - **Files:** `docs/VERCEL_ARCHITECTURE.md`, `VERCEL_DEPLOYMENT.md`,
   `VERCEL_ENVIRONMENT_VARIABLES.md`, `VERCEL_DATABASE.md`, `VERCEL_OPERATIONS.md` and
   `VERCEL_ROLLBACK.md`.
 - Each describes only what was built and verified. Written as items land; finished last.
 
-### V-14 Pin the Node.js version · done (`fd2b5ed`; build log checked in V-11)
+- **Drafted (iteration 11):** all six files exist and describe what is built.
+  - Deployment-dependent claims are marked *(to verify in V-11)*.
+  - Rollback is labelled as not yet exercised.
+  - Commands were checked against the installed CLI's `--help` (rollback, promote, logs,
+    list, project pause/resume). Routes were checked against `src`.
+
+### V-14 Pin the Node.js version · done and verified (`fd2b5ed`; production deployment `nodeVersion: 22.x`)
 - **Why:** `engines.node: ">=20.12"` resolves to 26.x on Vercel. The Docker image and CI
   use 22.
 - **Need:** `"22.x"` (or a range that resolves to 22) after checking that nothing needs
