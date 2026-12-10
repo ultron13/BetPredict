@@ -1,7 +1,7 @@
 // End-to-end test server (backlog B17). The real Express app and the production build,
 // with every outside dependency replaced, so a run never touches Redis, the network or
 // OpenRouter:
-//   store      a slate dated today (UTC) with its accumulator tickets, yesterday's slate
+//   store      a slate dated today (local) with its accumulator tickets, yesterday's slate
 //              with settled matches, four older days (one settled match each) so the day
 //              strip scrolls on a phone as it does with live data, and tomorrow's and the day
 //              after's slates (local dates, not in the index), so the day switch shows all
@@ -21,8 +21,12 @@ import { buildAccumulators } from '../shared/accumulators.mjs'
 
 export const PORT = Number(process.env.E2E_PORT || 4317)
 export const ADMIN = { email: 'admin@e2e.test', password: 'e2e-admin-password' }
-export const TODAY = new Date().toISOString().slice(0, 10)
-export const YESTERDAY = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+/** The browser's local date `offset` days from now, as the app's daysAhead() computes it. */
+const localDay = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+// Local dates, not UTC ones: from 22:00 UTC in Johannesburg the UTC date was still
+// yesterday, so the app found no slate for "today" and E2E-10 failed every night (I-24).
+export const TODAY = localDay(0)
+export const YESTERDAY = localDay(-1)
 
 // Football: home-win prices 1.50, 1.60, … so a slip's combined odds are easy to check by hand.
 const FOOTBALL = [['Arsenal', 'Chelsea'], ['Brighton', 'Everton'], ['Fulham', 'Burnley'], ['Leeds', 'Wolves'], ['Spurs', 'Villa'], ['Newcastle', 'Brentford']]
@@ -82,7 +86,7 @@ function yesterdaySlate() {
 // not see the overflow live data caused (B-33). Distinct teams per day: the same teams on
 // adjacent slates would be one fixture (I-01).
 const OLDER = [['Barnsley', 'Wrexham'], ['Ipswich', 'Norwich'], ['Wigan', 'Bolton'], ['Exeter', 'Plymouth']]
-export const OLDER_DAYS = OLDER.map((_, i) => new Date(Date.now() - (i + 2) * 86_400_000).toISOString().slice(0, 10))
+export const OLDER_DAYS = OLDER.map((_, i) => localDay(-(i + 2)))
 function olderSlate([home, away], i) {
   const date = OLDER_DAYS[i]
   const t = tip('sm', 'Match Result', `${home} to win`)
@@ -93,8 +97,6 @@ function olderSlate([home, away], i) {
   s.generatedAt = `${date}T08:00:00.000Z`
   return s
 }
-/** The browser's next local dates, as the app's daysAhead() computes them. */
-const localDay = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export const AHEAD_DAYS = [localDay(1), localDay(2)]
 const AHEAD = [[['Celtic', 'Rangers'], ['Hearts', 'Hibs']], [['Ajax', 'PSV'], ['Porto', 'Benfica']]]
 function aheadSlate(date, pairs) {

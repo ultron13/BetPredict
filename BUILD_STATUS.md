@@ -346,9 +346,55 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
         Al Gharafa 1–3 Al Nassr, Accrington 0–3 Tranmere, …) gave exactly the stored scores.
       - The 74 still listed are mostly 10 Dec pages that are not final yet; hourly settle
         picks them up.
-  - [ ] **Slice 3:** the 9 with no source (Europa League, Conference League, the
-    "Champions League" name variant, League One). Evaluate a permitted free source, or map
-    the name variant to the competition already covered.
+  - [x] **Slice 3: Statarea date pages as a result source** (IMP-24-4..8 ✅; iteration 3).
+    - **The gap:** after slice 2, 92 distinct due fixtures had no result source. Their tips
+      came from Statarea 36, Sportskeeda 36 and Sports Mole 24. Competitions included the
+      A-League, Europa League, Conference League, Scottish Premiership, FA Cup, National
+      League South, Egypt and Georgia.
+    - **Source checked 2026-12-11:** Statarea, already a tip source (I-04).
+      - robots.txt is `User-agent: * Allow: /`. The terms only forbid sharing or reproducing
+        *purchased* information; nothing on automated access.
+      - Its past date page shows the score ("3:3") of every match it tipped: 75 of 75 on
+        8 Dec.
+      - The page has **no status**. It does not say whether extra time was played, and the
+        match-info page has none either.
+    - **Rules, from those facts:**
+      - a page is read only once the slate's local day is over, for 3 days, one request per
+        date;
+      - only an `N:N` score is taken, so a postponed match settles nothing;
+      - competitions where a tie can go to extra time (cup, knockout, play-off, trophy …;
+        `EXTRA_TIME_POSSIBLE`) are skipped, in settlement and in coverage.
+    - **Real data, local Redis:**
+
+      | | due | settled | listed | no source |
+      |---|---|---|---|---|
+      | before | 301 | **153** | 74 | 74 |
+      | after 1 `npm run settle` | 301 | **211** (+58) | 48 | 42 |
+
+      - Statarea gave 139 scores and settled 71 listings.
+      - **Cross-check:** of 100 matches that already held a score from another source,
+        Statarea agrees on **99**.
+      - **The 1 difference** is Radnički 1923 v FK Partizan (10 Dec). It was stored as 1–2,
+        Statarea says 1–3, and production had graded it 0–0 at 12:35 UTC. TheSportsDB still
+        lists it as status `2H` (second half) at 1–2, with kick-off at 12:00 UTC. So the
+        stored scores were **in-play scores from TheSportsDB taken as final** (bug: slice 4).
+    - **Remaining no source (42 rows; 57 distinct fixtures):** Sportskeeda- and Sports
+      Mole-only tips (A-League, Europa and Conference League under their own names) and cup
+      ties where extra time is possible.
+    - **Bug found and fixed, e2e (iteration 3):** E2E-10 failed every night from 22:00
+      UTC. `e2e/server.mjs` dated its fixture slates by UTC, but the app's "today" is the
+      browser's local date, so in Johannesburg the app found no slate for today before the
+      test moved the clock. It failed the same way with this iteration's change set aside.
+      Fixtures are now dated with the same local-date helper the upcoming slates already
+      used, and `mobile.spec` takes `YESTERDAY` from the server. `npm run e2e` 20/20 at
+      00:30 local.
+  - [ ] **Slice 4, bug: TheSportsDB in-play scores taken as final.**
+    - **Cause:** `collectResults` takes every `eventsday` event's score whatever its
+      `strStatus`; on 9 Dec the feed held `FT` 2 and `2H` 1.
+    - **Fix:** accept `FT` only (test first).
+    - **Then:** find stored results that disagree with a final source. Production's
+      Radnički v Partizan 0–0 is wrong (Statarea says 1–3). Correcting production data needs
+      the owner's written approval (see "Needs the user").
 - [x] **I-23 Mixed tickets get their own track record; the day switch fits a phone** (IMP-23-1 ✅).
   - `accumulatorStats(…, { tickets })`; `/api/stats` and `stats.json` add `mixedAccumulators`
     (mixed batches, legs identified by their own day). The daily record is unchanged; the

@@ -23,6 +23,10 @@ describe('I-03 settlement coverage in the UI', () => {
     expect(rows[1]).toHaveTextContent('Basketball')
     expect(screen.getByText(/15 tipped matches have no result source/)).toBeInTheDocument()
   })
+  it('IMP-24-8 names Statarea among the result sources, with its league-only rule', () => {
+    render(<SettlementCoverage coverage={COVERAGE} />)
+    expect(screen.getByText(/Statarea date pages \(league matches only\)/)).toBeInTheDocument()
+  })
   it('says so when coverage was not reported or there are no gaps', () => {
     const { rerender } = render(<SettlementCoverage coverage={null} />)
     expect(screen.getByText(/not reported/i)).toBeInTheDocument()

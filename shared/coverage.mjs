@@ -1,6 +1,7 @@
 // Settlement coverage (I-03). A tipped match settles only if some result source lists it:
 // football-data.org (football, its free-plan competitions), SoccerVital match pages (football
-// with a SoccerVital tip, I-16), The Odds API (basketball and
+// with a SoccerVital tip, I-16), Statarea date pages (football with a Statarea tip, outside
+// competitions where extra time is possible, I-24), The Odds API (basketball and
 // cricket, with THE_ODDS_API_KEY). TheSportsDB's free key is also asked, but it returns a
 // few events a day, so it is not counted as covering anything. Settlement records on each
 // unsettled tipped match whether a source lists it (`resultSource`); 48 h after kick-off a
@@ -18,6 +19,11 @@ const DAY = 86_400_000
 // match with a SoccerVital tip linking to one has a result source (I-16).
 const SV_PAGE = /^https:\/\/www\.soccervital\.com\/[^/?#]+\.html$/
 const hasSoccerVitalPage = (m) => (m.tips ?? []).some((t) => t.source === 'sv' && SV_PAGE.test(t.sourceUrl ?? ''))
+// I-24: Statarea's date page states the score of every match it tipped, once the day is over,
+// but not whether extra time was played. In a competition where a tie can go to extra time
+// its score is not used, so such a match has no Statarea result source.
+export const EXTRA_TIME_POSSIBLE = /\b(CUP|SUPERCUP|POKAL|COPA|COPPA|COUPE|TACA|TAÇA|TROPHY|SHIELD|KNOCKOUT|PLAY-?OFFS?|FINALS?)\b/i
+const hasStatareaTip = (m) => !EXTRA_TIME_POSSIBLE.test(m.league ?? '') && (m.tips ?? []).some((t) => t.source === 'sa')
 const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / DAY)
 
 /** Whether a match has a tip that can be graded. */
@@ -51,7 +57,7 @@ export function markResultSources(slate, { fixtures = [], fdChecked = false, fdT
       let source
       if (sp.key === 'football') {
         const sv = hasSoccerVitalPage(m)
-        if (!fdChecked && !sv) continue
+        if (!fdChecked && !sv && !hasStatareaTip(m)) continue
         // Kicking off after the window asked for: not checked yet.
         const kd = kickoffDate(m)
         if (fdTo && kd && kd > fdTo) {
@@ -60,7 +66,7 @@ export function markResultSources(slate, { fixtures = [], fdChecked = false, fdT
         }
         const f = fdChecked ? findFixture(m, slate.slateDate, fixtures) : null
         source = f ? { provider: 'football-data.org', competition: f.competition ?? m.league ?? null }
-          : { provider: sv ? 'SoccerVital' : null, competition: m.league ?? null }
+          : { provider: sv ? 'SoccerVital' : hasStatareaTip(m) ? 'Statarea' : null, competition: m.league ?? null }
       } else {
         source = { provider: oddsApi && ODDS_API_RESULT_SPORTS.has(sp.key) ? 'the-odds-api' : null, competition: m.league ?? null }
       }
