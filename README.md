@@ -814,6 +814,7 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 |---|---|
 | `GET /api/health` | Readiness: Redis connectivity (503 if Redis is down or slow; 2 s timeout) |
 | `GET /api/live` | Liveness: 200 `{ status: "ok" }` whenever the process answers; checks no dependency |
+| `POST /api/cron/fetch`, `POST /api/cron/settle` | Scheduled work, with `Authorization: Bearer <CRON_SECRET>` (401 otherwise, 503 without a secret). One step per call under the shared refresh lock, with a `cron:<task>` job record. `fetch` is skipped while the newest slate is under 45 minutes old, so a duplicate or late call does nothing; the first call of a new local day builds that day's slate and tickets |
 | `GET /api/metrics` | Prometheus text, only when `METRICS_TOKEN` is set (404 otherwise) and sent as `Authorization: Bearer <token>` (401 otherwise). Per process: `bp_http_requests_total` and `bp_http_request_duration_seconds` by method, route template and status; `bp_auth_failures_total` by reason (B-40); `bp_slate_age_seconds` (data freshness), `bp_slates_retained`, `bp_store_up`; `bp_auto_update_enabled`, `bp_auto_update_last_failed`, `bp_auto_update_last_tick_timestamp_seconds`; process uptime, memory and event-loop delay |
 | `GET /api/slate?date=YYYY-MM-DD` | Slate for a date (defaults to the most recent). 400 on a malformed date |
 | `GET /api/dates` | Retained dates with won / lost / void / pending counts; a fixture listed on several slates is counted on one date only (`duplicates` = how many were left out of that date) |
@@ -939,6 +940,7 @@ promoted from the console's **Users** panel.
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
 | `MFA_KEY` | — | 32 bytes (`openssl rand -base64 32`) that encrypt two-step sign-in secrets. Unset, nobody can turn two-step sign-in on. Keep it with your other secrets and do not change it: accounts that use two-step sign-in would need their recovery codes |
 | `METRICS_TOKEN` | — | Enables `GET /api/metrics` (Prometheus text) for scrapers sending `Authorization: Bearer <token>`; at least 24 characters. Unset, the route does not exist |
+| `CRON_SECRET` | — | Enables the scheduled endpoints `POST /api/cron/fetch` and `POST /api/cron/settle` for a scheduler sending `Authorization: Bearer <secret>`; at least 16 characters, no spaces. Unset, they answer 503 |
 | `CORS_ORIGIN` | `*` in development, none in production | Comma-separated origins (e.g. `https://partner.example`) allowed to read the API from other sites (GET only). The site itself is same-origin and needs none. An explicit `*` in production is logged as a warning |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `APP_URL` | — | The assistant is off without a key; the key never reaches the browser |
 | `THE_ODDS_API_KEY`, `FOOTBALL_DATA_API_KEY`, `THESPORTSDB_KEY` | — | Pipeline providers (optional); `FOOTBALL_DATA_API_KEY` also gives football final scores for settlement |

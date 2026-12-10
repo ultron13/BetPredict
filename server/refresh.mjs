@@ -34,7 +34,8 @@ export const IN_PROCESS_STEPS = {
 }
 
 export function createRefresher({
-  spawn = nodeSpawn, command = process.execPath, args = null, steps = STEPS,
+  spawn = nodeSpawn, command = process.execPath, args = null,
+  steps = /** @type {Record<string, string[] | (() => Promise<void>)>} */ (STEPS),
   log = (..._args) => {}, now = () => new Date(), onDone = (..._args) => {},
 } = {}) {
   /** @type {null | { startedAt: string, by: string | null, pid: number | null, steps: string[], step?: string }} */

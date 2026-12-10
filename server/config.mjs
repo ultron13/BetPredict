@@ -128,6 +128,13 @@ export function loadServerConfig(env = process.env) {
     warnings.push('MFA_KEY is not set: two-step sign-in cannot be turned on')
   }
 
+  // Bearer token for the scheduled endpoints /api/cron/* (V-4). Vercel sends it as given, so
+  // whitespace would never match; its docs ask for at least 16 characters (docs/vercel/FACTS.md).
+  const cronSecret = set(env.CRON_SECRET) ? String(env.CRON_SECRET) : null
+  if (cronSecret && (cronSecret.length < 16 || /\s/.test(cronSecret))) {
+    errors.push('CRON_SECRET must be at least 16 characters with no spaces or line breaks (e.g. openssl rand -hex 32)')
+  }
+
   const secureCookie = production || env.SECURE_COOKIES === '1'
   if (!production && env.SECURE_COOKIES !== '1') {
     warnings.push('NODE_ENV is not production: session cookies are sent over plain HTTP (development only)')
@@ -135,7 +142,7 @@ export function loadServerConfig(env = process.env) {
   if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
 
   return {
-    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey },
+    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, cronSecret },
     errors,
     warnings,
   }

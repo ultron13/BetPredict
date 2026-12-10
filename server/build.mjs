@@ -10,7 +10,8 @@ import { join } from 'node:path'
 import { createApp } from './app.mjs'
 import { loadServerConfig } from './config.mjs'
 import { assistantFromEnv } from './assistant.mjs'
-import { createRefresher } from './refresh.mjs'
+import { createRefresher, IN_PROCESS_STEPS } from './refresh.mjs'
+import { stepRunner } from './cron.mjs'
 import { createAutoUpdater } from './auto-update.mjs'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { redisRateStore } from './rate-store.mjs'
@@ -32,6 +33,10 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
   // A finished refresh clears the API's slate cache, so new data shows at once.
   let clearCache = () => {}
   const refresher = server ? makeRefresher({ log, onDone: () => clearCache() }) : null
+  // The scheduled endpoints' runner (V-4). The container route spawns the steps, as the admin
+  // refresh does. On Vercel they run in this process (V-3); that refresher is not given to the
+  // admin console, whose "Refresh now" would outlive the response there.
+  const cronRefresher = server ? refresher : makeRefresher({ log, steps: IN_PROCESS_STEPS, onDone: () => clearCache() })
   const autoUpdater = server ? createAutoUpdater({ refresher, store, minutes: config.autoUpdateMinutes, log }) : null
   const app = createApp({
     log,
@@ -54,6 +59,8 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
     metricsToken: config.metricsToken,
     // Two-step sign-in for any account, admins first (B-31-b-1); off without MFA_KEY.
     mfaKey: config.mfaKey,
+    // /api/cron/* with CRON_SECRET; without a secret the routes answer 503.
+    cron: { secret: config.cronSecret, runStep: stepRunner(cronRefresher) },
   })
   clearCache = () => app.locals.clearCache()
   return { app, config, errors, warnings, refresher, autoUpdater }

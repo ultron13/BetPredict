@@ -17,6 +17,10 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   shared Redis client open, and an unsaved slate fails the run (V-3). Vercel never creates
   the auto-updater (V-2).
 
+- Scheduled endpoints `POST /api/cron/fetch` and `POST /api/cron/settle`. They need a bearer
+  `CRON_SECRET`, share the refresh lock with the auto-updater, skip a fetch while the slate is
+  fresh, and write `cron:<task>` job records (V-4).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

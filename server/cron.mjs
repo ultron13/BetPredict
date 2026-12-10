@@ -1,0 +1,108 @@
+// Scheduled work as protected endpoints (V-4): Vercel Schedules (or a GitHub Actions schedule)
+// POST /api/cron/fetch and /api/cron/settle with `Authorization: Bearer $CRON_SECRET`. They do
+// what one auto-updater tick does (server/auto-update.mjs), one step per call so each fits the
+// function time limit (docs/vercel/FACTS.md: 300 s on Hobby; fetch took up to 220 s locally).
+//
+// Scheduled delivery is at least once and may overlap (FACTS.md), so each call:
+//   - takes the same Redis lock as the auto-updater; a second caller answers `skipped: locked`;
+//   - fetches only when decideSteps says the newest slate is missing or stale, so a duplicate
+//     or a late run is a no-op, and the first run of a new local day builds that day's tickets
+//     (owner decision 2026-12-08: tickets are built at local midnight);
+//   - writes a job record (cron:fetch / cron:settle) that the admin console lists.
+// The secret is compared in constant time and never logged. These routes sit before the CSRF
+// guard: the caller has no cookies or browser, only the bearer token.
+import { createHash, timingSafeEqual, randomUUID } from 'node:crypto'
+import express from 'express'
+import { decideSteps } from './auto-update.mjs'
+
+export const CRON_TASKS = ['fetch', 'settle']
+// A slate younger than this is fresh: the call is skipped. Below the hourly interval, because
+// Schedules on Hobby add up to 15 minutes of jitter (FACTS.md): with 60, a run 50 minutes after
+// the last would be skipped and the slate would reach two hours old. Duplicate deliveries come
+// seconds or minutes apart, well inside it.
+export const CRON_FRESH_MINUTES = 45
+export const CRON_LOCK = 'refresh'
+// Longer than the 300 s function limit, so a running call always holds it; short enough that
+// a call cut off at the limit frees it well before the next hourly run.
+export const CRON_LOCK_TTL_MS = 6 * 60_000
+
+const digest = (s) => createHash('sha256').update(String(s)).digest()
+
+/** True when `header` is exactly `Bearer <secret>`. Equal-length digests: no timing leak. */
+export function bearerMatches(header, secret) {
+  if (!secret || typeof header !== 'string' || !header.startsWith('Bearer ')) return false
+  return timingSafeEqual(digest(header.slice('Bearer '.length)), digest(secret))
+}
+
+/**
+ * @param {{
+ *   secret: string | null,
+ *   store: { acquireLock: Function, releaseLock: Function, listDates: Function, getSlate: Function },
+ *   getDb: () => Promise<any>,
+ *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
+ *   now?: () => Date, minutes?: number, lockTtlMs?: number,
+ *   log?: (level: string, msg: string, extra?: object) => void,
+ * }} options
+ */
+export function cronRouter({ secret, store, getDb, runStep, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {} }) {
+  const r = express.Router()
+  r.post('/:task', async (req, res) => {
+    const task = req.params.task
+    if (!CRON_TASKS.includes(task)) return res.status(404).json({ error: 'not_found' })
+    res.set('Cache-Control', 'no-store')
+    if (!secret) return res.status(503).json({ error: 'cron_unavailable', message: 'CRON_SECRET is not set.' })
+    if (!bearerMatches(req.get('authorization'), secret)) {
+      log('warn', 'cron_unauthorized', { task, ip: req.ip, requestId: req.id })
+      return res.status(401).json({ error: 'unauthorized' })
+    }
+
+    const owner = randomUUID()
+    let locked = false
+    let db = null
+    let job = null
+    const startedAt = Date.now()
+    try {
+      locked = await store.acquireLock(CRON_LOCK, owner, lockTtlMs)
+      if (!locked) {
+        log('info', 'cron_skipped', { task, reason: 'locked' })
+        return res.json({ task, status: 'skipped', reason: 'locked' })
+      }
+      if (task === 'fetch') {
+        const dates = await store.listDates()
+        const latest = dates[0] ? await store.getSlate(dates[0]) : null
+        if (!decideSteps(latest, now(), minutes).includes('fetch')) {
+          log('info', 'cron_skipped', { task, reason: 'fresh', slateDate: latest?.slateDate })
+          return res.json({ task, status: 'skipped', reason: 'fresh', slateDate: latest?.slateDate ?? null })
+        }
+      }
+      try {
+        db = await getDb()
+        job = await db.createJob(`cron:${task}`, { by: 'schedule' })
+      } catch (e) {
+        log('warn', 'cron_job_record_failed', { task, error: e.message })
+      }
+      log('info', 'cron_started', { task, jobId: job?.id ?? null })
+      const out = await runStep(task)
+      const status = out.exitCode === 0 ? 'ok' : 'error'
+      const durationMs = Date.now() - startedAt
+      if (job) await db.finishJob(job.id, { status, error: out.error ?? null }).catch((e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
+      log(status === 'ok' ? 'info' : 'error', 'cron_finished', { task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })
+      return res.status(status === 'ok' ? 200 : 500).json({ task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })
+    } catch (e) {
+      log('error', 'cron_failed', { task, error: e.message })
+      if (job) await db.finishJob(job.id, { status: 'error', error: e.message }).catch(() => {})
+      return res.status(500).json({ task, status: 'error', error: 'cron_failed' })
+    } finally {
+      if (locked) await store.releaseLock(CRON_LOCK, owner).catch((e) => log('warn', 'cron_unlock_failed', { task, error: e.message }))
+    }
+  })
+  return r
+}
+
+/** runStep for cronRouter from a refresher: one named step, waited for. Never rejects. */
+export const stepRunner = (refresher) => async (task) => {
+  const run = refresher.start('cron', [task])
+  if (!run) return { exitCode: -1, error: 'refresh_running' }
+  const last = await run.done
+  return { exitCode: last.exitCode, ...(last.error ? { error: last.error } : {}) }
+}
