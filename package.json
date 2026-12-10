@@ -16,6 +16,7 @@
     "redis:dump-restore": "node scripts/redis-dump.mjs restore",
     "redis:backup-fetch": "node scripts/backup-fetch.mjs",
     "vercel:rollback-drill": "node scripts/rollback-drill.mjs",
+    "loop:branch": "node scripts/loop-branch.mjs",
     "server": "node server/index.mjs",
     "start": "node server/index.mjs",
     "fetch": "node scripts/fetch-predictions.mjs",
