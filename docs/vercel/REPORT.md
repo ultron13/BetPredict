@@ -70,7 +70,10 @@ All 16 rows are VERIFIED, with evidence in PROGRESS.
     deploys on 2026-12-10 ("please deploy always for this project").
 17. **Smoke tests:** as in the table above. Every check passed except the two not yet
     observable: a settled result, and the midnight build.
-18. **Outstanding:** no blockers.
+18. **Outstanding:**
+    - **Previews' own database (V-18):** waits on OA-10, the owner accepting the Redis
+      Cloud terms. Upstash has no second free database. Until then previews share
+      production's Redis; the 16 acceptance rows are unaffected.
     - **To observe once on their own:** tonight's 00:01 build, the 00:00–03:45 summaries,
       and the 04:15 backup. Each has already run by hand on production.
     - **Hobby terms:** whether the Hobby plan's fair-use and commercial-use terms fit this

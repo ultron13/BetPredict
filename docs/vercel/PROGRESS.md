@@ -797,3 +797,26 @@ iterations; see REPORT.
 - **Docs updated:** VERCEL_DEPLOYMENT.md, REPORT.md and FACTS.md. The stale "Standard
   Protection on" line in VERCEL_DEPLOYMENT.md was corrected to off (OA-7).
 - **Test:** this commit, pushed to `main`, is the first deploy made by the Git connection.
+
+## 2026-12-10, loop `loop/vercel-20261210-144708`, iteration 1: merge and previews' own database (V-18)
+
+**Owner's prompt:** "yes merge and give previews their own database".
+
+**Merge**
+- PR #1 (`chore/loop-branch`) was merged into `main` as `e6502b0`, and the branch deleted.
+- The push to `main` deployed production by itself: the domain serves
+  `dpl_2dNT2kjuGZJ7Czngq7nS5V5H9y7E` (`e6502b0`, READY), health 200 `redis:true`.
+- `npm run loop:branch` then created this loop's branch, `loop/vercel-20261210-144708`, from
+  `main`: its first real use.
+
+**V-18 (new, blocked on OA-10)**
+- `vercel integration add upstash/upstash-kv --name betpredict-redis-preview --meta
+  primaryRegion=iad1 --no-connect …` was refused: "no free plan available for this team ...
+  Choose a paid plan".
+- `vercel integration add redis …` (Redis Cloud) reported `integration_terms_acceptance_required`.
+  Accepting marketplace terms is the owner's, so this is OA-10.
+- Production's Redis stays connected to preview until the new one exists. Removing it now
+  would make every preview answer 503 `config_invalid` (V-17).
+
+**State:** every open item is blocked on the owner (V-18 on OA-10). REPORT records it. Per
+20.0, the loop ends here without the promise.

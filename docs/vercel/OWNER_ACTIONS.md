@@ -149,6 +149,20 @@ A minute or two on older code (the same code apart from docs, so no visible chan
 The loop may not push. Pushing the branch runs CI on it; no deployment follows, because the
 project has no Git connection.
 
+## OA-10 Accept the Redis Cloud terms (previews' own database) · waiting
+
+You asked for previews to have their own database (V-18).
+- **Upstash:** a second database would need a paid plan, because the team's free Upstash
+  database is production's.
+- **Free route:** Redis Cloud, from Redis itself, on the Vercel Marketplace. Its terms are
+  yours to accept:
+  1. open https://vercel.com/belo-s-projects/~/integrations/accept-terms/redis?source=cli
+  2. read the terms (https://redis.io/legal/cloud-tos/) and accept them;
+  3. start the loop again. It creates `betpredict-redis-preview` in iad1 on the free plan,
+     moves previews onto it, and proves the separation.
+- **Until then:** previews keep using the production database.
+- **If you would rather pay for Upstash:** say so, and the loop uses Upstash instead.
+
 ## OA-5 Domain and DNS · optional
 
 The `*.vercel.app` address is used until you decide otherwise. Buying a domain and
