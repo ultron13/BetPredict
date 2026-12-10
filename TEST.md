@@ -447,6 +447,10 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-24-7 | `settle` settles a match only Statarea lists from its date page; a play-off match on the same page is not settled (`tests/scripts/settle-fresh.test.mjs`) |
 | [x] IMP-24-8 | The Sources page names Statarea date pages (league matches only) among the result sources (`tests/ui/coverage.test.jsx`) |
 | [x] IMP-24-9 | `collectResults` takes a TheSportsDB score only for a finished event (`strStatus` FT); in-play (1H, 2H, HT), not started, AET, PEN and a missing status are rejected (`tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-24-10 | `unsettleSlate` removes the named fixture's result only, keeps an audit record (`resultRemoved`), and clears mixed-ticket legs that copied it (`tests/scripts/unsettle.test.mjs`) |
+| [x] IMP-24-11 | The fixture date must agree (kick-off date, or the slate date); each team name given must be whole words of the stored name (accents ignored), so a different club sharing a word is not hit |
+| [x] IMP-24-12 | `parseArgs` requires date (YYYY-MM-DD), home, away and reason; `--apply` is off by default |
+| [x] IMP-24-13 | `run` scans every retained slate, saves only with `--apply`, and logs what it found or would remove |
 | [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 | [x] IMP-17-1 | `extractTipLines` reads "Tip N - Market: Pick" and "Tip N - Goals - Over/Under 2.5 - Over 2.5 goals" (→ Total Goals / Over 2.5) as well as the older "Tip N: Market - Pick" (`tests/scripts/sportskeeda.test.mjs`) |
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |
