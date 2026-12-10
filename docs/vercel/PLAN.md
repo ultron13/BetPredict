@@ -155,7 +155,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - On the preview, the schedules list shows them (preview schedules start Inactive; they
     are enabled for the test only if the owner agrees).
 
-### V-7 No disk writes on Vercel; serve data from Redis · open
+### V-7 No disk writes on Vercel; serve data from Redis · done (`c609c81`)
 - **Where:**
   - `scripts/fetch-predictions.mjs` (writes `public/data/predictions.json` and
     `upcoming/*.json`);
@@ -171,6 +171,22 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - Tests that the steps write nothing when the Vercel switch is on.
   - A UI test that the stale notice follows the API's `updatedAt`.
   - On the preview, `/data/predictions.json` is not what the app shows as today's slate.
+
+- **Built (iteration 5):**
+  - `fetch run({ out: null })` writes no `predictions.json`, no `upcoming/*.json`, and
+    prunes nothing. `saveNextDay({ file: null })` saves to Redis only.
+  - `settle run({ dataDir: null })` skips `materialise`, and `collectResults` already handled
+    a missing `dataDir`. `IN_PROCESS_STEPS` passes both nulls.
+  - `npm run build:vercel` (the `buildCommand` in `vercel.json`) runs `vite build`, then
+    `scripts/drop-static-data.mjs` removes `dist/data`.
+    - Without it, Vite would ship the committed `public/data` snapshot, and the front end's
+      fallback (`loadWithFallback`) could show an old slate when the API failed.
+    - With it, a fallback request for `/data/…` gets the SPA's HTML, which `fetchJson`
+      rejects as "Not JSON", so the page shows an error, not stale data.
+  - The stale-slate notice (`StaleSlateNotice`, FRESH-06) already uses the served slate's own
+    `slateDate`, which on Vercel comes from Redis through the API. No UI change was needed.
+  - `scripts/rebuild-accas.mjs` still writes files. It is a manual developer script, not one
+    of the scheduled steps, so it is not run on Vercel.
 
 ## P2: reliability, operations and docs
 

@@ -207,3 +207,48 @@ one step.
 **Commit:** `6765de7`.
 
 **Next:** V-7 (no disk writes on Vercel), so the scheduled fetch can work there. Then V-5.
+
+## 2026-12-10, iteration 5: V-7 no disk writes on Vercel; data from Redis
+
+**Item:** V-7.
+
+**Changes**
+- `scripts/fetch-predictions.mjs`:
+  - `out: null` skips the snapshot `predictions.json`, the `upcoming/` folder and its
+    pruning.
+  - `saveNextDay({ file: null })` writes Redis only.
+- `scripts/settle.mjs`: `dataDir: null` skips `materialise`.
+- `server/refresh.mjs`: `IN_PROCESS_STEPS` passes `out: null` and `dataDir: null`.
+- `scripts/drop-static-data.mjs` and `npm run build:vercel` (`vite build` plus removing
+  `dist/data`).
+  - `vercel.json` builds with it.
+  - Its unused `/data` cache-header rule is removed.
+  - The container route's `npm run build` is unchanged.
+- **Finding:** Vite copies the committed `public/data` snapshot into `dist/`. On Vercel the
+  front end's static fallback could therefore have shown an old slate as current when the API
+  failed. Without the files, the fallback gets HTML, which `fetchJson` rejects, so the page
+  shows an error instead.
+- The stale notice already follows the served slate's own date (from Redis through the API),
+  so no UI change was needed.
+- Tests:
+  - `drop-static-data.test.mjs` (2).
+  - `pipeline.test.mjs`: fetch with `out: null` saves to Redis and leaves the folder
+    unchanged; settle with `dataDir: null` settles and saves (a path built from null would
+    throw).
+  - `refresh-in-process.test.mjs`: both nulls are passed.
+  - `vercel-config.test.mjs`: the build command.
+
+**Commands and results**
+- `npm run build:vercel`: built. `ls dist` showed `assets favicon.svg index.html`, with no
+  `data`. Then `npm run build` restored `dist/data` for the local server.
+- Targeted tests: 53 passed. `docs.test.mjs`: 61 passed. `eslint` and `tsc` were clean.
+- `npm run verify`: **green**. 1310 passed and 11 skipped, coverage 98.09 / 92.79 / 97.68 /
+  99.17 %, build passed.
+- `npm run e2e`: **20 passed**.
+
+**State:** on Vercel, `cron/fetch` and `cron/settle` now need nothing from the filesystem.
+Fetch still includes the AI summaries (up to 220 s locally), which V-5 splits out.
+
+**Commit:** `c609c81`.
+
+**Next:** V-5, AI summaries in resumable batches.
