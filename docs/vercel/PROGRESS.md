@@ -610,3 +610,39 @@ recommendation is in OWNER_ACTIONS.
 
 **Next:** V-16, the final report and acceptance table. Then, if every remaining item is
 blocked on the owner (OA-6), write `docs/vercel/REPORT.md` and stop each iteration.
+
+## 2026-12-10, iteration 16: V-16 report, with the last live checks
+
+**Item:** V-16. `docs/vercel/REPORT.md` written in the 20.20 layout, with the 20.19 table.
+
+**Live checks this iteration (production)**
+- **Authentication:** a throwaway account `vercel-smoke-<random>@example.com`, with a
+  random password never printed, deleted at the end.
+  - register without CSRF 403; register 201 `role:user`; `/me` 200;
+  - `/api/admin/users` 403 as a user, 401 signed out;
+  - logout 204, then `/me` 401;
+  - wrong password 401; right password 200;
+  - `DELETE /me` 204, then login 401.
+  - The cookie jar was deleted.
+- **Cookie:** `HttpOnly; Secure; SameSite=Lax` (read from the logout's `Set-Cookie`). A
+  first parse of the cookie jar missed `#HttpOnly_` lines, so it was re-read from the
+  header.
+- **HTTPS:** `http://` 308 to `https://`; TLS verify result 0; HTTP/2.
+- **Integrations:** the production slate's `ingest` shows five providers `ok` (224, 56,
+  50, 42, 32), `statsMeta` football-data.org `ok`, OpenRouter 8 summaries, oddsapi
+  `not_configured`.
+- **Preview:**
+  - **anonymous 200 with the app;** `ssoProtection` now reads none (it was
+    `all_except_custom_domains` at creation);
+  - the preview's health is `redis:false` (built before Redis).
+  - Recorded as OA-7. The loop did not change protection.
+
+**Status:** 13 rows VERIFIED, 3 PARTIALLY VERIFIED (Predictions, CI/CD, Recovery). The
+completion promise is not made. New owner items: OA-7 (protection), OA-8 (rollback drill),
+OA-9 (push for CI).
+
+**Commands and results:** docs only; no `npm run verify` (no code changed since the last
+green run, iteration 15).
+
+**Next:** after tonight (00:01 build, summaries, and settled matches), re-check the
+Predictions and Scheduled jobs rows. Everything else left is the owner's (OA-6 to OA-9).

@@ -486,7 +486,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     required both), in the VERCEL.md 20.0.5a table and in
     `docs/VERCEL_ENVIRONMENT_VARIABLES.md`.
 
-### V-16 Final report and acceptance table · open
+### V-16 Final report and acceptance table · done (iteration 16; refreshed when rows change)
 - `docs/vercel/REPORT.md`, laid out as in 20.20, with every 20.19 row marked VERIFIED /
   PARTIALLY VERIFIED / BLOCKED / NOT IMPLEMENTED / NOT APPLICABLE, each with evidence from
   PROGRESS.
@@ -494,21 +494,23 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 
 ## 20.19 acceptance tracking
 
+Full evidence: `docs/vercel/REPORT.md` (iteration 16).
+
 | Requirement | Items | Status |
 | --- | --- | --- |
-| Vercel account | iteration 1 | VERIFIED (FACTS: `belo-s-projects`, Hobby) |
-| Project | V-10 | NOT IMPLEMENTED |
-| Frontend | V-1, V-11 | NOT IMPLEMENTED |
-| Backend | V-1, V-3, V-11 | NOT IMPLEMENTED |
-| APIs | V-11 | NOT IMPLEMENTED |
-| Database | V-8, V-11, OA-1 | BLOCKED (OA-1) |
-| Authentication | V-11 | NOT IMPLEMENTED |
-| Predictions | V-3, V-7, V-11 | NOT IMPLEMENTED |
-| External integrations | V-11, OA-2 | BLOCKED (OA-2) |
-| Background jobs | V-4, V-5 | NOT IMPLEMENTED |
-| Scheduled jobs | V-4, V-6 | NOT IMPLEMENTED |
-| Secrets | V-4, OA-2 | NOT IMPLEMENTED |
-| CI/CD | V-11, V-14 | NOT IMPLEMENTED |
-| HTTPS | V-11 | NOT IMPLEMENTED |
-| Monitoring | V-15 | NOT IMPLEMENTED |
-| Recovery | V-12, V-13 | NOT IMPLEMENTED |
+| Vercel account | iteration 1 | VERIFIED |
+| Project | V-10 | VERIFIED |
+| Frontend | V-1, V-11 | VERIFIED |
+| Backend | V-1, V-3, V-11 | VERIFIED |
+| APIs | V-11 | VERIFIED |
+| Database | V-8, V-11, V-12, OA-1 | VERIFIED |
+| Authentication | V-11 (iteration 16) | VERIFIED |
+| Predictions | V-3, V-7, V-11 | PARTIALLY VERIFIED: no finished match settled yet |
+| External integrations | V-11, OA-2 | VERIFIED |
+| Background jobs | V-4, V-5 | VERIFIED |
+| Scheduled jobs | V-4, V-6 | VERIFIED (midnight run still to observe) |
+| Secrets | V-4, OA-2 | VERIFIED |
+| CI/CD | V-11, V-14 | PARTIALLY VERIFIED: GitHub CI not run on `vercel/deploy` (the loop may not push) |
+| HTTPS | V-11 | VERIFIED |
+| Monitoring | V-15 | VERIFIED |
+| Recovery | V-12, V-13 | PARTIALLY VERIFIED: rollback not exercised; scheduled backups wait on OA-6 |

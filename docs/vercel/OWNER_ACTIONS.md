@@ -122,6 +122,33 @@ Choose one:
 
 Waiting on this does not hold up OA-1 or OA-2. Those are needed for the smoke tests anyway.
 
+## OA-7 Deployment Protection is off · your decision
+
+At creation `betpredict` had Standard Protection (`ssoProtection:
+all_except_custom_domains`). On 2026-12-10 it reads as none, and an anonymous request to the
+preview URL gets the app. The loop has never run a protection command and may not change it
+(20.0.7).
+- **Keep it off:** preview URLs are public, and previews write to the production database.
+- **Turn it back on:** `vercel project protection enable betpredict --scope
+  belo-s-projects`, or Settings → Deployment Protection. The production domain stays public
+  either way.
+
+## OA-8 Approve a rollback drill (optional)
+
+To move the Recovery row from PARTIALLY VERIFIED to VERIFIED, the loop would run, on
+production:
+1. `vercel rollback <previous production deployment>`;
+2. check the site;
+3. `vercel promote <current deployment>` back.
+
+A minute or two on older code (the same code apart from docs, so no visible change). Say
+"approve the rollback drill" to allow it.
+
+## OA-9 Push `vercel/deploy` so GitHub CI runs (optional)
+
+The loop may not push. Pushing the branch runs CI on it; no deployment follows, because the
+project has no Git connection.
+
 ## OA-5 Domain and DNS · optional
 
 The `*.vercel.app` address is used until you decide otherwise. Buying a domain and
