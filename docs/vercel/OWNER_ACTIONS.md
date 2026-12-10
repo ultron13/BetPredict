@@ -70,6 +70,22 @@ unset CRON_SECRET
   - GitHub may delay scheduled runs.
   - It needs `CRON_SECRET` in GitHub secrets (see OA-2) and the deployment URL.
 
+What is configured now (V-6), times in Africa/Johannesburg:
+- fetch every hour at :01, so 00:01 is the midnight ticket build;
+- settle every hour at :31;
+- summaries every 15 minutes from 00:00 to 03:45.
+
+That is about 1,984 runs a month.
+
+- **To use Vercel Schedules:** nothing more than `CRON_SECRET` (OA-2). Production schedules
+  start Active once production is deployed. Preview schedules start Inactive.
+- **To use GitHub Actions instead:**
+  1. Add the repository secret `CRON_SECRET` and the repository variable `APP_URL`.
+  2. Uncomment the `schedule:` block in `.github/workflows/schedule.yml`.
+  3. Remove `schedules` from `vercel.json`, so nothing runs twice.
+
+You can test the workflow before choosing: Actions → "Scheduled endpoints" → Run.
+
 Reply with your choice, or write it under this heading.
 
 ## OA-4 Review the preview and approve production · waiting

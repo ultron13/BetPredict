@@ -298,3 +298,49 @@ Fetch still includes the AI summaries (up to 220 s locally), which V-5 splits ou
 
 **Next:** V-6, the schedules in `vercel.json` (fetch, settle, summaries, the midnight build)
 and the run count against 5,000 a month, plus the switched-off GitHub Actions fallback.
+
+## 2026-12-10, iteration 7: V-6 schedules
+
+**Item:** V-6. The scheduler choice (OA-3) is still the owner's. Both options are now ready:
+Vercel Schedules configured, and the GitHub Actions workflow switched off.
+
+**Changes**
+- `vercel.json` `schedules` (Africa/Johannesburg, POST, no `crons`):
+  - `fetch-hourly` `1 * * * *`;
+  - `settle-hourly` `31 * * * *`;
+  - `summaries-overnight` `*/15 0-3 * * *`.
+  - 1,984 runs in a 31-day month, under 5,000.
+- `.github/workflows/schedule.yml`:
+  - manual runs only (`workflow_dispatch` with a task choice); the `schedule:` block is
+    commented, with UTC equivalents;
+  - `permissions: {}`, a 6-minute timeout;
+  - the token goes in a header file (`umask 077`, removed after use), never on a command
+    line or in the log;
+  - it fails unless the response is under 400.
+- `tests/server/vercel-config.test.mjs` (+7):
+  - every schedule calls an existing cron task, in the slate time zone, with only the
+    keys Hobby allows;
+  - fetch runs 744 times including 00:01, and settle at :31;
+  - no gap shorter than 15 minutes;
+  - summaries only in hours 0 to 3;
+  - the monthly total;
+  - the workflow is switched off, and the secret is handled as above.
+  - A first version of the secret check flagged the error message that names
+    `CRON_SECRET`. It was narrowed to `echo`/`cat` lines that expand `$CRON_SECRET`, and it
+    was shown still to catch `echo "$CRON_SECRET"`.
+- OWNER_ACTIONS OA-3: the configured times and how to switch schedulers.
+
+**Commands and results**
+- `vitest run tests/server/vercel-config.test.mjs`: 12 passed.
+- The workflow parses as YAML: trigger `workflow_dispatch`, `permissions: {}`, timeout 6.
+  This used the `js-yaml` already in `node_modules` for the check only; nothing was added.
+- `npm run verify`: **green**. 1329 passed and 11 skipped, coverage 98.09 / 92.81 / 97.69 /
+  99.17 %, build passed.
+- `npm run e2e`: not run. No UI, route or server code changed (configuration, a workflow
+  and tests only).
+
+**Commit:** `f6e935d`.
+
+**Next:** V-8, Redis client timeouts and readiness (a dead or slow cloud Redis must not hang
+a function). After that, V-10 links the `betpredict` project and sets the non-secret preview
+values.

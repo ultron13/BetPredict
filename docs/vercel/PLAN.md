@@ -160,7 +160,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Still open:** a model that keeps failing is retried on every scheduled run. V-6 limits
   the summaries schedule to the hours after the midnight build.
 
-### V-6 Schedules · open
+### V-6 Schedules · done (`f6e935d`; checked on the preview in V-11)
 - **Where:** `vercel.json`, plus a fallback `.github/workflows/schedule.yml`.
 - **Need:**
   - Vercel Schedules (Beta; Hobby allows every 15 min with 15 min jitter, IANA timezone):
@@ -175,6 +175,24 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - Parse `vercel.json` in a test (each path exists, no `crons`, every schedule valid).
   - On the preview, the schedules list shows them (preview schedules start Inactive; they
     are enabled for the test only if the owner agrees).
+
+- **Built (iteration 7):** `vercel.json` `schedules`, all in `Africa/Johannesburg`, POST
+  (the Schedules default), with Hobby's fixed 15-minute jitter:
+  - `fetch-hourly` `1 * * * *` calls `/api/cron/fetch`. The 00:01 run is the midnight ticket
+    build; the other hours refresh the slate when it is 45 minutes old or more.
+  - `settle-hourly` `31 * * * *` calls `/api/cron/settle`.
+  - `summaries-overnight` `*/15 0-3 * * *` calls `/api/cron/summaries`, in the four hours
+    after the build. That bounds retries of a failing model to 16 a day.
+  - **Runs in a 31-day month:** 744 + 744 + 496 = **1,984**, under the 5,000 per billing
+    period. A test counts them.
+  - No `crons` key, so nothing runs twice.
+  - `.github/workflows/schedule.yml` is the switched-off fallback: manual runs only, and the
+    `schedule:` block is commented with UTC times. It sends the token from a header file
+    with `umask 077`, removes the file, and has `permissions: {}`. How to switch it on is in
+    OWNER_ACTIONS OA-3.
+  - **To verify on the preview (V-11):** that Vercel accepts the `schedules` key (the
+    `vercel.json` reference page did not list it, though the Schedules pages define it). On
+    previews, branch schedules start Inactive.
 
 ### V-7 No disk writes on Vercel; serve data from Redis · done (`c609c81`)
 - **Where:**
