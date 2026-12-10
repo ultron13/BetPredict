@@ -274,7 +274,7 @@ describe('results collection', () => {
         { completed: true, home_team: 'Celtics', away_team: 'Knicks', scores: [{ name: 'Celtics', score: '110' }, { name: 'Knicks', score: '101' }] },
         { completed: false, home_team: 'X', away_team: 'Y' },
       ]],
-      [/eventsday\.php\?d=2026-12-01/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '2', intAwayScore: '1' }, { strHomeTeam: 'Q', strAwayTeam: 'R', intHomeScore: null, intAwayScore: null }] }],
+      [/eventsday\.php\?d=2026-12-01/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '2', intAwayScore: '1', strStatus: 'FT' }, { strHomeTeam: 'Q', strAwayTeam: 'R', intHomeScore: null, intAwayScore: null }] }],
       [/eventsday\.php\?d=2026-12-02/, { events: null }],
       [/eventsday\.php\?d=2026-12-03/, { status: 403, body: 'disabled' }],
     ])
@@ -445,7 +445,7 @@ describe('settle run', () => {
   it('settles, saves changed slates, materialises and always closes the store', async () => {
     quiet()
     const { run } = await import('../../scripts/settle.mjs')
-    stubNetwork([[/eventsday\.php\?d=2026-12-02/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '1', intAwayScore: '0' }] }]])
+    stubNetwork([[/eventsday\.php\?d=2026-12-02/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '1', intAwayScore: '0', strStatus: 'FT' }] }]])
     const slates = { '2026-12-02': slate('2026-12-02'), '2026-12-01': slate('2026-12-01', [{ key: 'football', matches: [match({ home: 'X', away: 'Y' })] }]) }
     const store = {
       getClient: vi.fn(),
@@ -472,7 +472,7 @@ describe('settle run', () => {
   it('V-7: with dataDir null it settles and saves to Redis but writes no files', async () => {
     quiet()
     const { run } = await import('../../scripts/settle.mjs')
-    stubNetwork([[/eventsday\.php\?d=2026-12-02/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '1', intAwayScore: '0' }] }]])
+    stubNetwork([[/eventsday\.php\?d=2026-12-02/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '1', intAwayScore: '0', strStatus: 'FT' }] }]])
     const store = {
       getClient: vi.fn(),
       listDates: vi.fn(async () => ['2026-12-02']),

@@ -446,6 +446,7 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-24-6 | `markResultSources`: a match with a Statarea tip is listed by Statarea, except in a competition where extra time is possible (`tests/shared/coverage.test.mjs`); IMP-16-1's no-source example now uses a Sportskeeda tip |
 | [x] IMP-24-7 | `settle` settles a match only Statarea lists from its date page; a play-off match on the same page is not settled (`tests/scripts/settle-fresh.test.mjs`) |
 | [x] IMP-24-8 | The Sources page names Statarea date pages (league matches only) among the result sources (`tests/ui/coverage.test.jsx`) |
+| [x] IMP-24-9 | `collectResults` takes a TheSportsDB score only for a finished event (`strStatus` FT); in-play (1H, 2H, HT), not started, AET, PEN and a missing status are rejected (`tests/scripts/settle-fresh.test.mjs`) |
 | [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 | [x] IMP-17-1 | `extractTipLines` reads "Tip N - Market: Pick" and "Tip N - Goals - Over/Under 2.5 - Over 2.5 goals" (→ Total Goals / Over 2.5) as well as the older "Tip N: Market - Pick" (`tests/scripts/sportskeeda.test.mjs`) |
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |

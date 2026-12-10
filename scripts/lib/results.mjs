@@ -3,7 +3,7 @@
 //   2) manual overrides       → public/data/results-override.json { "Home|Away": "2-1" }
 //   3) football-data.org      → football, the 12 free-plan competitions (needs FOOTBALL_DATA_API_KEY;
 //                               one documented request per ≤10-day window: GET /v4/matches)
-//   4) TheSportsDB            → football (free test key "123" unless THESPORTSDB_KEY is set;
+//   4) TheSportsDB            → football, finished events only (strStatus "FT"; I-24) (free test key "123" unless THESPORTSDB_KEY is set;
 //                               the old public key "3" was permanently disabled upstream; the free
 //                               key returns only a few events a day, so it settles little)
 //   5) SoccerVital match pages → football with a SoccerVital tip, read by settle.mjs per slate
@@ -123,6 +123,10 @@ export async function collectResults(dates, { dataDir = undefined, log = console
       const key = encodeURIComponent(env.THESPORTSDB_KEY || '123')
       const json = await getJson(`https://www.thesportsdb.com/api/v1/json/${key}/eventsday.php?d=${d}&s=Soccer`, { retries: 1, timeoutMs: 15000 })
       for (const ev of json?.events || []) {
+        // I-24: only a finished match. The free feed keeps in-play events ("1H", "2H", "HT")
+        // and can leave a match "2H" for good; those scores were taken as final. "AET" and
+        // "PEN" are not the 90-minute score the markets are graded on.
+        if (ev.strStatus !== 'FT') continue
         const before = map.size
         put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore, ev.dateEvent || d)
         report.thesportsdb += map.size - before

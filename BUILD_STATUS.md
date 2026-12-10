@@ -388,13 +388,34 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
       Fixtures are now dated with the same local-date helper the upcoming slates already
       used, and `mobile.spec` takes `YESTERDAY` from the server. `npm run e2e` 20/20 at
       00:30 local.
-  - [ ] **Slice 4, bug: TheSportsDB in-play scores taken as final.**
-    - **Cause:** `collectResults` takes every `eventsday` event's score whatever its
-      `strStatus`; on 9 Dec the feed held `FT` 2 and `2H` 1.
-    - **Fix:** accept `FT` only (test first).
-    - **Then:** find stored results that disagree with a final source. Production's
-      Radnički v Partizan 0–0 is wrong (Statarea says 1–3). Correcting production data needs
-      the owner's written approval (see "Needs the user").
+  - [x] **Slice 4, bug: TheSportsDB in-play scores taken as final** (IMP-24-9 ✅;
+    iteration 4).
+    - **Cause:** `collectResults` took every `eventsday` event's score whatever its
+      `strStatus`. The free feed keeps in-play events and can leave a match at `2H` for good.
+      On 9 and 10 Dec it held `FT` 2 and `2H` 1 each day.
+    - **Fix:** a TheSportsDB score is taken only with `strStatus` `FT`. `1H`, `2H`, `HT`,
+      `NS`, `AET`, `PEN` and a missing status are rejected (AET and PEN are not the
+      90-minute score).
+    - **Pipeline fixtures:** the three in `tests/scripts/pipeline.test.mjs` now carry
+      `strStatus: 'FT'`, as the real feed always does.
+    - **Wrong results already stored:** TheSportsDB was asked again for every retained date
+      (4, 5, 8, 9, 10 Dec). Only two non-final events exist, and both match a stored result:
+      - **Radnički 1923 v FK Partizan, 10 Dec:** stored 1–2 here and 0–0 on production
+        (graded at 12:35 UTC, with kick-off at 12:00 UTC). TheSportsDB: `2H` 1–2. Statarea,
+        read after the day was over: **1–3**.
+      - **Renofa Yamaguchi v Roasso Kumamoto, 9 Dec (J3 League):** stored 1–0, settled
+        09:21 UTC. TheSportsDB still has `2H` 3–1. Statarea's row has **no score**, so the
+        match is probably not completed. The only source that could have given 1–0 is
+        TheSportsDB (J3 is not on football-data.org's free plan and there is no SoccerVital
+        page).
+    - Settle never overwrites a result, so both stay wrong until corrected (slice 5).
+  - [ ] **Slice 5: un-settle a wrongly graded match.** A tested `npm run unsettle` that
+    removes one fixture's result on every retained slate that holds it, and the copies (mixed
+    ticket legs; results carried forward by the slate build). Settle then grades it again
+    from final sources only.
+    - Run it locally for the two matches above.
+    - Production needs the owner's written approval line and a backup taken first (VERCEL.md
+      rule; see "Needs the user").
 - [x] **I-23 Mixed tickets get their own track record; the day switch fits a phone** (IMP-23-1 ✅).
   - `accumulatorStats(…, { tickets })`; `/api/stats` and `stats.json` add `mixedAccumulators`
     (mixed batches, legs identified by their own day). The daily record is unchanged; the
@@ -483,6 +504,12 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
   backtest (I-06 built and tested both on synthetic data only).
 - footballpredictions.net / FreeSuperTips: terms allow personal, non-commercial use only (I-04).
 - The Sportskeeda AI-crawler question (earlier loops).
+- **Wrong result on production (I-24 slice 4):** Radnički 1923 v FK Partizan (10 Dec) is
+  graded **0–0, lost** on production. That was an in-play TheSportsDB score; the final is
+  1–3 per Statarea. Correcting it changes data in the cloud Redis.
+  - **Needs:** a fresh backup, plus an approval line from the owner in
+    `docs/vercel/PRODUCTION_APPROVAL.md`, before `npm run unsettle` (slice 5) runs there.
+  - The loop never writes that file.
 
 ## Excluded matches: USC v Penn State removed (2026-12-07)
 - User report: USC v Penn State (basketball) has already been played, yet it was on every slate
