@@ -869,3 +869,17 @@ The owner accepted the Redis Cloud terms (OA-10) and said "continue".
   - previews left: 0; production deployments: 14, untouched, so rollbacks still work;
   - an old preview URL now answers 404.
 - **Kept:** `betpredict-redis-preview`, which is free, for previews made by hand.
+
+## 2026-12-10, loop `loop/vercel-20261210-213406`, iteration 1: report brought up to date
+
+- **Branch:** `npm run loop:branch` created this loop's branch. VERCEL.md has no new rules,
+  and no PLAN item is open or blocked.
+- **Live, 21:34 UTC:**
+  - production serves `7b16c42` (READY), health 200 `redis:true`, CI green on `main`;
+  - all four schedules `inactive`, paused by the owner.
+- **Acceptance:** all 16 rows of 20.19 are met.
+  - **Scheduled jobs:** the row asks for "Correct schedules and authorization verified".
+    That was shown on production earlier (runs succeeding on their own, 401 on a wrong
+    token). The owner's later pause does not change it, and REPORT records the pause.
+- **REPORT updated:** the CI/CD row, item 14 (deployment status) and item 15 (no previews)
+  now describe the protected `main`, the PR flow and the absence of branch previews.
