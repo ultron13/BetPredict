@@ -9,7 +9,7 @@ Run every command from the repository root on the `vercel/deploy` branch, after 
 linked the project (V-10). Until then, add `--scope belo-s-projects` and pick the
 `betpredict` project when prompted.
 
-## OA-1 Provision a managed Redis · waiting
+## OA-1 Provision a managed Redis · in progress: waiting only for you to accept the Upstash terms (docs/vercel/SETUP.md)
 
 BetPredict keeps Redis as its only database (20.0.3).
 
@@ -27,7 +27,7 @@ BetPredict keeps Redis as its only database (20.0.3).
 5. Free tier: 250 MB and 500K commands a month (FACTS). The loop measures real usage on the
    preview (V-11) before you rely on it.
 
-## OA-2 Add the secrets (preview first) · waiting
+## OA-2 Add the secrets (preview first) · done 2026-12-10 by Claude at the owner's request (docs/vercel/SETUP.md)
 
 From `.env`, without printing the values:
 
@@ -60,7 +60,7 @@ unset CRON_SECRET
 - A change only reaches new deployments: tell the loop when this is done, and it
   redeploys the preview.
 
-## OA-3 Choose the scheduler · waiting (loop recommends Vercel Schedules)
+## OA-3 Choose the scheduler · done 2026-12-10: Vercel Schedules (owner asked Claude to choose)
 
 - **Vercel Schedules** (Beta). Works on Hobby: every 15 minutes at most, 15 minutes of
   jitter, local time zones, up to 5,000 runs a month (FACTS).
@@ -103,7 +103,7 @@ When the preview is up and the loop's smoke tests are logged in `PROGRESS.md`:
 3. Read the Vercel Hobby terms on commercial use first (FACTS, open question). The loop
    reports what the terms say before production.
 
-## OA-4a The first deployment of `betpredict` · waiting (needed before V-11)
+## OA-4a The first deployment of `betpredict` · answered 2026-12-10: the owner wrote "please deploy always for this project". Vercel refuses a first preview, so the first deployment is `--prod`, made once Redis exists
 
 Vercel's docs say: "The first deployment of a new project is always a production deployment,
 even when you omit `--prod`." The loop may not make a production deployment (20.0.2). The

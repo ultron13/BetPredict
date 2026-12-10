@@ -438,3 +438,34 @@ README states the range.
 
 **Commands and results:** `npm run verify` **green**. 1336 passed and 11 skipped, coverage
 98.11 / 92.81 / 97.72 / 99.17 %, build passed. e2e not run: no UI or route changed.
+
+## 2026-12-10, owner instructions during iteration 10
+
+The owner wrote, in the session:
+- "please deploy always for this project";
+- "you suggest and do this the Upstash Redis database (OA-1), the secrets (OA-2) and the
+  choice of scheduler (OA-3). and then document it for me".
+
+These are recorded here as the owner's approval for deploying `betpredict` (production
+included) and for the loop to carry out OA-1 to OA-3. The loop still does not write
+`PRODUCTION_APPROVAL.md`.
+
+**Done**
+- **First deployment attempt:** `vercel deploy --environment preview` was refused by
+  Vercel (`first_deployment_production`). Nothing was deployed.
+- **OA-1:** `vercel integration add upstash/upstash-kv --name betpredict-redis --meta
+  primaryRegion=iad1 -e production -e preview --no-env-pull --no-claim` stopped at
+  `integration_terms_acceptance_required`. Accepting terms is the owner's; it is
+  documented in SETUP.md. The project's function region is `iad1`, read from the API.
+- **OA-2:** ten Sensitive variables added, five names in each of production and preview.
+  - Two were piped from `.env`.
+  - Three were generated with `openssl rand` into `/home/belo/.config/betpredict/vercel-secrets.env`
+    (mode 600, outside the repo), then piped.
+  - The generated values were checked against `server/config.mjs`: no errors. No value
+    was printed or committed.
+  - The nine Config values were also added to production.
+- **OA-3:** Vercel Schedules (already configured, V-6).
+- **SETUP.md:** written for the owner.
+
+**Not done yet:** the production deployment waits for Redis, so the public URL does not
+serve an app without a database.
