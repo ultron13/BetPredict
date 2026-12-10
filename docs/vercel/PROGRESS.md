@@ -570,3 +570,43 @@ through a header file in the scratchpad, deleted afterwards.
 
 **Next:** V-12, cloud backups and a restore drill. It needs OA-6 (backup storage). First
 check whether the backup script can work against Upstash. Then V-16, the final report.
+
+## 2026-12-10, iteration 15: V-12 logical backup and a restore drill
+
+**Item:** V-12. The scheduling part is blocked on OA-6 (backup destination); the
+recommendation is in OWNER_ACTIONS.
+
+**Done**
+- **Why:** `scripts/redis-backup.sh` relies on `docker exec` and BGSAVE, neither of which
+  exists on Upstash.
+- **`scripts/redis-dump.mjs`:**
+  - `dumpRedis` is read-only for the source;
+  - `writeDump`/`readDump` use NDJSON plus a `.sha256`, mode 600;
+  - `restoreRedis` refuses a non-empty target without `--replace`;
+  - `checkRestoreTarget` refuses non-private hosts without `--allow-remote`, and never
+    echoes the password.
+  - npm scripts `redis:dump` and `redis:dump-restore`.
+- **Tests:** `tests/scripts/redis-dump.test.mjs` (11) and
+  `tests/scripts/redis-dump-redis.integration.test.mjs` (1, real Redis on database 15). I
+  wrote the tests before the code but did not run them to see them fail first. All
+  passed at the first run.
+- **Drill:**
+  - production `REDIS_URL` pulled into a variable (file deleted, never printed);
+  - dump: 15 keys, 1,770,759 bytes, 11,902 ms;
+  - restore into an empty local database 14: 333 ms;
+  - re-read: identical keys, types (13 string, 2 zset) and values, TTLs within 10
+    minutes;
+  - refusals checked (non-empty target, remote host).
+  - Clean-up: database 14 cleared (0 keys) and the dump deleted. A first clean-up attempt
+    used `redis-cli`, which is not installed here; it was redone with the Node client.
+- **Docs:** `docs/VERCEL_DATABASE.md` (backups and drill), `docs/VERCEL_ROLLBACK.md`, and
+  the README (the docs test checks every `npm run` the README names exists).
+
+**Commands and results**
+- Integration round trip (database 15): 1 passed.
+- `npm run verify`: **green**. 1355 passed and 12 skipped, coverage 98.08 / 92.77 / 97.73
+  / 99.16 %. `redis-dump.mjs`: 95.45 % statements, 87.67 % branches.
+- No e2e run: no UI or route changed.
+
+**Next:** V-16, the final report and acceptance table. Then, if every remaining item is
+blocked on the owner (OA-6), write `docs/vercel/REPORT.md` and stop each iteration.

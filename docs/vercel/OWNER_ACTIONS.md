@@ -129,6 +129,20 @@ changing DNS are yours to do.
 
 ## OA-6 Backup storage · waiting
 
-Pick where off-host Redis backups go: for example a private S3 or R2 bucket, Vercel Blob,
-or a folder synced from your own machine. The loop writes and tests the backup job
-against the storage you pick (V-12).
+Pick where off-host Redis backups go. The tool and a restore drill are done (V-12,
+`npm run redis:dump`); only the destination and schedule are missing. Each dump is about
+1.8 MB today and holds account data (password hashes, sessions), so it must stay private.
+
+Options, simplest first:
+- **(a) Recommended: a folder on your own machine**, e.g. `~/backups/betpredict`, filled
+  by a daily systemd timer or cron job on this computer. It is free, has no new accounts,
+  and the data never leaves machines you control. It only runs while the computer is on.
+- **(b) A private bucket (Cloudflare R2 or S3)**, filled by a scheduled GitHub Action. It
+  runs even when your computer is off. It needs a bucket, an access key as a repository
+  secret, and `REDIS_URL` as a repository secret.
+- **(c) Vercel Blob (private)**, filled by a Vercel schedule. Everything stays in Vercel.
+  A dump of all keys inside a function needs a code change, and the free Blob allowance
+  applies.
+
+Reply with a letter (and a folder or bucket name). The loop then sets up and tests the
+schedule.

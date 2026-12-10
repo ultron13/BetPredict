@@ -395,7 +395,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     across different function instances, once the challenge has lifted.
   - The firewall settings were only read, never changed.
 
-### V-12 Off-host backups and a restore drill for the cloud Redis · open (needs OA-1, OA-6)
+### V-12 Off-host backups and a restore drill for the cloud Redis · tool and drill done (iteration 15); scheduled copies blocked on OA-6
 - **Need:**
   - Scheduled `npm run redis:backup` against the cloud Redis, writing to storage the owner
     picks.
@@ -403,6 +403,19 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - Check that `scripts/redis-backup.sh` can work with Upstash (BGSAVE may not be
     available). If it cannot, write a logical dump script and test it.
 - **Verify:** the drill log in PROGRESS and `docs/VERCEL_DATABASE.md`.
+
+- **Done (iteration 15):**
+  - **Why a new script:** `scripts/redis-backup.sh` cannot work on Upstash (it needs
+    `docker exec`, `BGSAVE` and the RDB file).
+  - **New:** `scripts/redis-dump.mjs` for a logical dump and restore, with
+    `npm run redis:dump` and `npm run redis:dump-restore`.
+  - **Tests:** 11 unit tests, plus a real-Redis integration round trip (own key prefix, no
+    flush). File coverage: 95 % statements.
+  - **Drill:** production dump 15 keys, 1.77 MB, 11.9 s. Restored into an empty local
+    database 14 in 333 ms, with identical keys, types, values and TTLs. Both refusals were
+    checked. The scratch database was cleared and the dump deleted. Details are in
+    `docs/VERCEL_DATABASE.md`.
+- **Blocked:** a schedule for the dump, which needs a destination (OA-6).
 
 ### V-13 Vercel documentation · drafted (iteration 11; completed with the deployment results)
 - **Files:** `docs/VERCEL_ARCHITECTURE.md`, `VERCEL_DEPLOYMENT.md`,
