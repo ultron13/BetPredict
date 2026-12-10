@@ -11,7 +11,7 @@ accuracy over a rolling **31-day history** kept in **Redis**.
 
 ## Quick start (run locally)
 
-Requires Node 20.12+ and Docker.
+Requires Node 20.12+ (below 23; CI, Docker and Vercel use 22) and Docker.
 
 ```bash
 npm install

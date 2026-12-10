@@ -136,3 +136,27 @@ describe('V-6 GitHub Actions fallback', () => {
     expect(active).not.toMatch(/Bearer \$\{\{/)
   })
 })
+
+describe('V-14 Node.js version', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  // Majors Vercel offers (FACTS.md, 2026-12-10). It picks the latest one the range allows.
+  const VERCEL_MAJORS = [26, 24, 22]
+  /** Does `major`.x satisfy a range made of `>=a.b` and `<c` comparators? */
+  const allows = (range, major) => range.trim().split(/\s+/).every((c) => {
+    const m = /^(>=|<)(\d+)(?:\.(\d+))?$/.exec(c)
+    if (!m) throw new Error(`unsupported comparator ${c}`)
+    return m[1] === '<' ? major < Number(m[2]) : major >= Number(m[2])
+  })
+
+  it('resolves to Node 22 on Vercel, the major CI and the Docker image use', () => {
+    const range = pkg.engines.node
+    expect(VERCEL_MAJORS.find((m) => allows(range, m))).toBe(22)
+    const ci = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8')
+    expect([...ci.matchAll(/node-version: (\d+)/g)].map((x) => x[1])).toEqual(['22', '22'])
+    expect(readFileSync(join(ROOT, 'Dockerfile'), 'utf8').match(/^FROM node:(\d+)/gm)).toEqual(['FROM node:22', 'FROM node:22'])
+  })
+
+  it('still accepts the Node 20.12+ the README promises for local development', () => {
+    expect(pkg.engines.node).toMatch(/^>=20\.12 /)
+  })
+})

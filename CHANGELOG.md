@@ -37,6 +37,8 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   a client that never connected retries once. Reconnects after a drop keep the old schedule
   (V-8).
 
+- `engines.node` is `>=20.12 <23`, so Vercel builds on Node 22 like CI and Docker, not 26 (V-14).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).
