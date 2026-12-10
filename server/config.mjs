@@ -77,6 +77,13 @@ export function loadServerConfig(env = process.env) {
   const autoUpdateMinutes = int('AUTO_UPDATE_MINUTES', env.AUTO_UPDATE_MINUTES, DEFAULT_MINUTES, 0)
 
   const redisUrl = set(env.REDIS_URL) ? String(env.REDIS_URL).trim() : 'redis://127.0.0.1:6379'
+  // V-17: the localhost default only works with Redis on the same machine. On Vercel (which
+  // sets VERCEL=1) that can never be true, so say so instead of failing every request later.
+  if (!set(env.REDIS_URL)) {
+    const missing = 'REDIS_URL is not set: the default redis://127.0.0.1:6379 only reaches a Redis on this machine'
+    if (set(env.VERCEL)) errors.push(`${missing}, which never exists on Vercel (connect the Redis integration)`)
+    else if (production) warnings.push(missing)
+  }
   try {
     const u = new URL(redisUrl)
     if (u.protocol !== 'redis:' && u.protocol !== 'rediss:') throw new Error('scheme')

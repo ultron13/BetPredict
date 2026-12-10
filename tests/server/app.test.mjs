@@ -297,3 +297,30 @@ describe('FRESH-05 a refresh shows at once, without a restart', () => {
     expect(dates[1]).toMatchObject({ won: 1 })
   })
 })
+
+describe('V-17 an unreachable store answers 503, not 500', () => {
+  const failing = (err) => fakeStore(data, { listDates: vi.fn(async () => { throw err }) })
+  const cases = [
+    ['the store client giving up', new Error('redis: unreachable')],
+    ['a refused connection', Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:6379'), { code: 'ECONNREFUSED' })],
+    ['a closed client', Object.assign(new Error('The client is closed'), { name: 'ClientClosedError' })],
+  ]
+  for (const [what, err] of cases) {
+    it(`${what}: 503 service_unavailable with Retry-After, logged as request_failed`, async () => {
+      const log = vi.fn()
+      const res = await request(createApp({ store: failing(err), log })).get('/api/dates')
+      expect(res.status).toBe(503)
+      expect(res.body).toMatchObject({ error: 'service_unavailable' })
+      expect(res.body.requestId).toBeTruthy()
+      expect(res.headers['retry-after']).toBe('30')
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ path: '/api/dates', error: err.message }))
+    })
+  }
+
+  it('any other error is still a 500 internal_error', async () => {
+    const res = await request(createApp({ store: failing(new TypeError('x is undefined')), log: silent })).get('/api/dates')
+    expect(res.status).toBe(500)
+    expect(res.body).toMatchObject({ error: 'internal_error' })
+  })
+})

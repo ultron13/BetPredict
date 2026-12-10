@@ -73,6 +73,14 @@ export function parseDateParam(raw) {
 }
 
 /** Reject a promise that takes longer than `ms`. */
+const STORE_DOWN_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH'])
+const STORE_DOWN_NAMES = new Set(['ClientClosedError', 'ClientOfflineError', 'ConnectionTimeoutError', 'SocketClosedUnexpectedlyError'])
+
+/** True for errors that mean Redis could not be reached (store.mjs and node-redis), not a bug (V-17). */
+export function storeUnavailable(err) {
+  return Boolean(err) && (String(err.message ?? '').startsWith('redis:') || STORE_DOWN_CODES.has(err.code) || STORE_DOWN_NAMES.has(err.name))
+}
+
 export const withTimeout = (p, ms, label = 'timeout') =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms).unref?.())])
 
@@ -427,6 +435,8 @@ export function createApp({
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_request', message: 'body must be valid JSON' })
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' })
     log('error', 'request_failed', { path: req.path, error: err.message, requestId: req.id })
+    // V-17: the database being out of reach is temporary, not a bug: 503 tells clients to retry.
+    if (storeUnavailable(err)) return res.set({ 'Retry-After': '30', 'Cache-Control': 'no-store' }).status(503).json({ error: 'service_unavailable', requestId: req.id })
     res.status(500).json({ error: 'internal_error', requestId: req.id })
   })
 

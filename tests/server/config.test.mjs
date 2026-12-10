@@ -99,3 +99,25 @@ describe('server startup', () => {
     expect(run.stderr).toMatch(/PORT/)
   })
 })
+
+describe('V-17 REDIS_URL on Vercel and in production', () => {
+  const base = { NODE_ENV: 'production', TRUST_PROXY: '1' }
+  it('on Vercel a missing REDIS_URL is an error that names it (localhost Redis cannot exist there)', () => {
+    const { errors } = loadServerConfig({ ...base, VERCEL: '1' })
+    expect(errors).toContainEqual(expect.stringMatching(/^REDIS_URL is not set/))
+  })
+  it('on Vercel a set REDIS_URL is fine', () => {
+    const { errors } = loadServerConfig({ ...base, VERCEL: '1', REDIS_URL: 'rediss://default:pw@example.upstash.io:6379' })
+    expect(errors.filter((e) => e.startsWith('REDIS_URL'))).toEqual([])
+  })
+  it('in production elsewhere a missing REDIS_URL is a warning, and the local default still applies', () => {
+    const { errors, warnings, config } = loadServerConfig(base)
+    expect(errors.filter((e) => e.startsWith('REDIS_URL'))).toEqual([])
+    expect(warnings).toContainEqual(expect.stringMatching(/^REDIS_URL is not set/))
+    expect(config.redisUrl).toBe('redis://127.0.0.1:6379')
+  })
+  it('in development a missing REDIS_URL stays silent', () => {
+    const { warnings } = loadServerConfig({})
+    expect(warnings.filter((w) => w.startsWith('REDIS_URL'))).toEqual([])
+  })
+})

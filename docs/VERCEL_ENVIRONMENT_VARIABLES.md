@@ -26,6 +26,7 @@ in this table; that is checked whenever configuration changes.
 | `CORS_ORIGIN`, `ODDS_API_FOOTBALL_LEAGUES`, `HTTP_BACKOFF_MS` | — | not set | not set | defaults apply |
 | `ADMIN_PASSWORD` | — | **never** | **never** | only for the local `npm run create-admin` |
 | `NODE_ENV`, `PORT` | — | set by Vercel | set by Vercel | |
+| `VERCEL` | — | set by Vercel (`1`) | set by Vercel (`1`) | makes a missing `REDIS_URL` a config error (V-17) |
 
 ## The owner's copy of the generated secrets
 
