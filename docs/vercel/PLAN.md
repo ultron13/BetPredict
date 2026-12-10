@@ -372,11 +372,32 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - A test applies Vercel's rule (the latest offered major in the range) and checks CI and
     Docker.
 
-### V-15 Monitoring · open
+### V-15 Monitoring · done (iteration 12; speed/analytics scripts not added, owner's choice)
 - Document runtime logs (`vercel logs`), function errors, build failures, and the existing
   `auth_failed`/job logs in the Vercel log view.
 - Speed Insights and Web Analytics are optional (P3), and only with the owner's
   agreement, because they add a client script.
+
+- **Done (iteration 12):** checked on production, without Redis.
+  - `vercel logs` carries the app's JSON lines with request path, ID and level.
+  - `cron_unauthorized` is logged without the token: one probe call, 0 matches for the
+    probe string.
+  - The logged client IP is the caller's public address (V-9's `TRUST_PROXY` part). The
+    address is not recorded here.
+  - The fail-fast Redis client answers data routes in 8–26 ms.
+  - `docs/VERCEL_OPERATIONS.md` has the log fields, a filter command and the messages that
+    matter.
+  - Speed Insights and Web Analytics were not added (P3, owner's agreement needed).
+
+### V-17 A missing `REDIS_URL` on Vercel should say so · open (found in iteration 12)
+- **Seen on production:** with no `REDIS_URL`, the store falls back to
+  `redis://127.0.0.1:6379`. Data routes answer **500** (`redis: unreachable`) and the logs
+  show `ECONNREFUSED 127.0.0.1:6379`, which hides the real cause.
+- **Need:**
+  - on the `vercel` runtime (or in production), a missing `REDIS_URL` is a config warning
+    that names it, and `/api/health` reports it;
+  - data routes answer 503 rather than 500 when Redis is unreachable;
+  - tests for both.
 
 ### V-16 Final report and acceptance table · open
 - `docs/vercel/REPORT.md`, laid out as in 20.20, with every 20.19 row marked VERIFIED /

@@ -499,3 +499,26 @@ The Upstash install is still waiting: `vercel integration installations` shows n
 **Next:** when the owner has accepted the Upstash terms, install `betpredict-redis` once,
 redeploy production and finish V-11 and V-9. Until then: V-15 monitoring docs, then V-12
 groundwork (does the backup script work against a TLS Upstash URL).
+
+## 2026-12-10, iteration 12: V-15 monitoring, checked on production
+
+**Item:** V-15. The Upstash install is still waiting (`installations`: none).
+
+**Done**
+- **Calls on production:** one `POST /api/cron/settle` with a probe token got 401, and
+  `GET /api/health` got 503 (no Redis).
+- **`vercel logs --since 15m`, parsed:**
+  - JSON records with `message`, `requestPath`, `requestId` and `level`;
+  - `cron_unauthorized` with task and client IP, and the probe token appeared 0 times;
+  - the client IP is the caller's public address (`TRUST_PROXY` works; the address is not
+    recorded);
+  - `request_failed` `redis: unreachable`, `rate_limit_store_fallback`, and `[redis]
+    connect ECONNREFUSED 127.0.0.1:6379`.
+- `docs/VERCEL_OPERATIONS.md`: Monitoring rewritten from what the logs actually show.
+- **New item V-17:** a missing `REDIS_URL` falls back to localhost and gives 500s.
+
+**Commands and results**
+- `npm run verify`: **green**. 1336 passed and 11 skipped, coverage 98.1 / 92.81 / 97.69 / 99.17 %. No e2e run: docs only.
+
+**Next:** V-17 (code, no owner action needed), unless the Upstash terms are accepted first,
+in which case install Redis, redeploy and finish V-11 and V-9.
