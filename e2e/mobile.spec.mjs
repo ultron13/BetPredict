@@ -1,6 +1,7 @@
 // TEST.md §5, E2E-07 and UI-RESP-01: phone widths (375 px project; 320 px set here).
 import { test, expect } from '@playwright/test'
 import { adult, pick } from './helpers.mjs'
+import { YESTERDAY } from './server.mjs'
 
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 // The app polls its health endpoint, so the network never goes idle: wait for loading states and fonts instead.
@@ -64,7 +65,7 @@ test('E2E-12 at 375 px: accumulator sizes and tickets, Results and the stale not
   await page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: '30 selections', exact: true }).click()
   await expect(page.getByText('Not enough selections for 30 legs', { exact: true })).toBeVisible()
   await noSideways(page)
-  await page.goto(`/results?date=${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)}`)
+  await page.goto(`/results?date=${YESTERDAY}`)
   await expect(page.getByRole('row', { name: /Derby v Stoke/ })).toBeVisible()
   await noSideways(page)
   await page.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000))

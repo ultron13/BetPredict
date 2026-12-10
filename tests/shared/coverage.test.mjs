@@ -116,7 +116,8 @@ describe('IMP-16 SoccerVital counts as a result source', () => {
     const { tip, match, slate } = await import('../fixtures.mjs')
     const page = 'https://www.soccervital.com/real-cartagena-vs-envigado-soccer-prediction-jggaag5gg.html'
     const sv = match({ id: 'rc', home: 'Real Cartagena', away: 'Envigado', league: 'Colombia Primera B', kickoffUtc: '2026-12-05T22:45:00.000Z', tips: [{ ...tip('sv', 'Match Result', 'Real Cartagena to win'), sourceUrl: page }] })
-    const none = match({ id: 'x', home: 'X', away: 'Y', kickoffUtc: '2026-12-05T12:00:00.000Z', tips: [tip('sa', 'Match Result', 'X to win')] })
+    // a tip from a source with no result pages (Sportskeeda); Statarea became one in I-24
+    const none = match({ id: 'x', home: 'X', away: 'Y', kickoffUtc: '2026-12-05T12:00:00.000Z', tips: [tip('sk', 'Match Result', 'X to win')] })
     const s = slate('2026-12-05', [{ key: 'football', matches: [sv, none] }])
     const now = new Date('2026-12-08T09:00:00Z')
     expect(markResultSources(s, { fixtures: [], fdChecked: true, fdTo: '2026-12-08' }, now)).toBe(2)
@@ -127,5 +128,14 @@ describe('IMP-16 SoccerVital counts as a result source', () => {
     const s2 = slate('2026-12-05', [{ key: 'football', matches: [structuredClone({ ...sv, resultSource: undefined })] }])
     markResultSources(s2, { fdChecked: false }, now)
     expect(s2.sports[0].matches[0].resultSource).toMatchObject({ provider: 'SoccerVital' })
+  })
+
+  it('IMP-24-6 a match with a Statarea tip is listed by Statarea, except in a competition where extra time is possible', () => {
+    const sa = (league) => match({ id: league, league, kickoffUtc: '2026-12-08T20:00:00.000Z', tips: [{ ...tip('sa', 'Match Result', 'Arsenal to win'), sourceUrl: 'https://www.statarea.com/predictions/date/2026-12-08' }] })
+    const s = slate('2026-12-08', [{ key: 'football', matches: [sa('EGYPT - PREMIER LEAGUE'), sa('POLAND - FA CUP')] }])
+    markResultSources(s, { fixtures: [], fdChecked: true, fdTo: '2026-12-10' }, new Date('2026-12-09T08:00:00Z'))
+    const [league, cup] = s.sports[0].matches
+    expect(league.resultSource).toMatchObject({ provider: 'Statarea', competition: 'EGYPT - PREMIER LEAGUE' })
+    expect(cup.resultSource).toMatchObject({ provider: null })
   })
 })

@@ -243,6 +243,32 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-11T06:00:00Z'), log: silent })
     expect(out.settled).toBe(2)
     expect(slates['2026-12-08'].sports[0].matches.every((m) => m.result?.score === '2-0')).toBe(true)
-    expect(fetchHtml).toHaveBeenCalledTimes(SV_PAGES_PER_RUN) // the budget still holds
+    // the SoccerVital page budget still holds (Statarea date pages, I-24, are counted apart)
+    expect(fetchHtml.mock.calls.filter(([u]) => u.includes('soccervital.com'))).toHaveLength(SV_PAGES_PER_RUN)
+  })
+
+  it('IMP-24-7 a match only Statarea lists is settled from its date page; a play-off match is not', async () => {
+    const { readFileSync } = await import('node:fs')
+    const PAGE = readFileSync(new URL('./fixtures/statarea-results.html', import.meta.url), 'utf8')
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
+    const sa = (id, home, away, pick, league) => match({ id, home, away, league, kickoffUtc: null, tips: [{ ...tip('sa', 'Match Result', pick), sourceUrl: 'https://www.statarea.com/predictions/date/2026-12-08' }] })
+    const slates = { '2026-12-08': slate('2026-12-08', [{ key: 'football', matches: [
+      sa('aek', 'Aek Athens', 'Galatasaray', 'Galatasaray to win', 'INTERNATIONAL - CHAMPIONS LEAGUE'),
+      sa('kol', 'Kolkheti Poti', 'Iberia 1999 II', 'Kolkheti Poti to win', 'GEORGIA - EROVNULI LIGA 2 RELEGATION/PROMOTION PLAYOFFS'),
+    ] }]) }
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-08'],
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: async (d, s) => { slates[d] = s },
+    }
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-10' } })
+    const fetchHtml = vi.fn(async (u) => (u === 'https://www.statarea.com/predictions/date/2026-12-08' ? PAGE : ''))
+    const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
+    expect(out.settled).toBe(1)
+    const [aek, kol] = slates['2026-12-08'].sports[0].matches
+    expect(aek.result).toMatchObject({ status: 'lost', score: '3-3' }) // "Aek Athens" matches Statarea's "AEK Athens"
+    expect(kol.result).toBeFalsy() // extra time possible: its score is not used
+    expect(kol.resultSource).toMatchObject({ provider: null })
   })
 })

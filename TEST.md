@@ -441,6 +441,11 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-24-1 | `soccerVitalFinals`: a match with no kick-off is read once its slate's local day is over, and for `SV_NO_KICKOFF_DAYS` (3) days only (`tests/scripts/soccervital.test.mjs`) |
 | [x] IMP-24-2 | A page read for a match with no kick-off that does not say FT settles nothing |
 | [x] IMP-24-3 | `settle` reads SoccerVital pages oldest slate first, within the same page budget, so the newest slate cannot use it up (`tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-24-4 | `parseStatareaFinals`: league scores from a recorded Statarea date page; competitions where extra time is possible (cups, knockouts, play-offs) skipped (`tests/scripts/statarea-results.test.mjs`) |
+| [x] IMP-24-5 | `statareaFinals`: one date page per slate day that is over, only while unsettled tipped football remains, for 3 days; a failed fetch is logged and skipped |
+| [x] IMP-24-6 | `markResultSources`: a match with a Statarea tip is listed by Statarea, except in a competition where extra time is possible (`tests/shared/coverage.test.mjs`); IMP-16-1's no-source example now uses a Sportskeeda tip |
+| [x] IMP-24-7 | `settle` settles a match only Statarea lists from its date page; a play-off match on the same page is not settled (`tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-24-8 | The Sources page names Statarea date pages (league matches only) among the result sources (`tests/ui/coverage.test.jsx`) |
 | [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 | [x] IMP-17-1 | `extractTipLines` reads "Tip N - Market: Pick" and "Tip N - Goals - Over/Under 2.5 - Over 2.5 goals" (→ Total Goals / Over 2.5) as well as the older "Tip N: Market - Pick" (`tests/scripts/sportskeeda.test.mjs`) |
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |
