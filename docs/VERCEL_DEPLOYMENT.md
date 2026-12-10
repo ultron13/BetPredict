@@ -17,6 +17,14 @@
 - **Working method:** work on a branch, let CI and the preview pass, then merge into `main`.
   Anything merged into `main` goes live.
 - **By hand:** `vercel deploy --prod` from a checkout still works, for example for a hotfix.
+- **`main` is protected on GitHub** (2026-12-10, owner's decision). Changes reach `main`
+  only through a pull request whose `secrets`, `verify`, `e2e` and `image` CI checks have
+  passed on a branch that is up to date with `main`.
+  - No approving review is required: the owner pre-approved merges once checks are green.
+  - The rules apply to admins too. Force pushes and deleting `main` are refused.
+  - A direct push to `main` was tested and refused (`GH006 ... 4 of 4 required status
+    checks are expected`).
+  - Settings: GitHub → Settings → Branches, or `gh api repos/ultron13/BetPredict/branches/main/protection`.
 - **Linked once** with `vercel link --yes --project betpredict --scope belo-s-projects`.
   This wrote `.vercel/project.json` and `.env.local`; both are git-ignored.
 - **Deployment Protection:** off, by the owner's decision (OA-7): everyone can open the app
