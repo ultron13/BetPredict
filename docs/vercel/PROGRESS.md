@@ -745,3 +745,17 @@ follows.
 
 **Acceptance:** all 16 rows of 20.19 are VERIFIED, with the evidence above and in earlier
 iterations; see REPORT.
+
+**After the push (still iteration 21):**
+- **CI run 48545… on `bcd86bf`: red.** `verify` failed at
+  `npm audit --omit=dev --audit-level=high`. The new `@vercel/blob` 2.9.0 → `@vercel/oidc`
+  3.8.10 → `@vercel/cli-config` 0.3.1 pins `zod` 4.1.11 (GHSA-mrhx-c7xc-m3w5, high).
+- **Fix:** `overrides: { "@vercel/cli-config": { "zod": "^4.6.6" } }`, the range
+  cli-config's own latest release (0.5.0) requires. The stale nested lock entry was
+  removed and the install rerun.
+  - `npm ls zod`: 4.6.7 deduped. Audit: 0 vulnerabilities. The audit gate was not
+    changed.
+- `npm run verify`: **green**, 1369 passed.
+- **Production redeployed** (`betpredict-he58osyyx-…`, `c05bc90`): `/api/cron/backup` 200
+  in 2.3 s, so Blob works with the patched zod; health 200 `redis:true`.
+- **CI run 48551521260 on `c05bc90`: green** (secrets, verify, e2e, image).
