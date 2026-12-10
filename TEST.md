@@ -438,6 +438,9 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-15-2 | `parseSoccerVitalFinal`: a score only from a page that says FT; none for an upcoming page, HT or junk |
 | [x] IMP-15-3 | `soccerVitalFinals`: only unsettled football matches with a SoccerVital page, ≥ 2 h 15 min after kick-off, within the page budget; a failed fetch is skipped |
 | [x] IMP-15-4 | `settle` run settles a match from its SoccerVital page (`tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-24-1 | `soccerVitalFinals`: a match with no kick-off is read once its slate's local day is over, and for `SV_NO_KICKOFF_DAYS` (3) days only (`tests/scripts/soccervital.test.mjs`) |
+| [x] IMP-24-2 | A page read for a match with no kick-off that does not say FT settles nothing |
+| [x] IMP-24-3 | `settle` reads SoccerVital pages oldest slate first, within the same page budget, so the newest slate cannot use it up (`tests/scripts/settle-fresh.test.mjs`) |
 | [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 | [x] IMP-17-1 | `extractTipLines` reads "Tip N - Market: Pick" and "Tip N - Goals - Over/Under 2.5 - Over 2.5 goals" (→ Total Goals / Over 2.5) as well as the older "Tip N: Market - Pick" (`tests/scripts/sportskeeda.test.mjs`) |
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |

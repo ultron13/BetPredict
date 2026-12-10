@@ -6,9 +6,22 @@
 // kick-off, a bounded number of pages per run, one at a time. A page without "FT" (not
 // started, half time, abandoned, after extra time) settles nothing.
 
+import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
+
 export const SV_PAGE = /^https:\/\/www\.soccervital\.com\/[^/?#]+\.html$/
 export const SV_SETTLE_AFTER_MS = 135 * 60_000 // 90 min + half time + stoppage, with margin
 export const SV_PAGES_PER_RUN = 40
+// I-24: many SoccerVital tips carry no kick-off time, and their pages were never read. Such a
+// match is read once its slate's local day is over (it was due that day), for this many days;
+// after that a page that never said FT (postponed, abandoned) stops using the budget.
+export const SV_NO_KICKOFF_DAYS = 3
+
+/** True from the end of the slate's local day until SV_NO_KICKOFF_DAYS days later. */
+function slateDayOver(slateDate, now) {
+  if (!slateDate) return false
+  const today = localDate(now, slateZone())
+  return today > slateDate && today <= addDays(slateDate, SV_NO_KICKOFF_DAYS)
+}
 
 /** { hg, ag } from a finished match page, else null. */
 export function parseSoccerVitalFinal(html) {
@@ -27,8 +40,10 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
     if (sport.key !== 'football') continue
     for (const m of sport.matches ?? []) {
       if (budget.left <= 0) return out
-      if (m.result || !m.kickoffUtc) continue
-      if (now.getTime() - Date.parse(m.kickoffUtc) < SV_SETTLE_AFTER_MS) continue
+      if (m.result) continue
+      if (m.kickoffUtc) {
+        if (now.getTime() - Date.parse(m.kickoffUtc) < SV_SETTLE_AFTER_MS) continue
+      } else if (!slateDayOver(slate?.slateDate, now)) continue
       const page = (m.tips ?? []).find((t) => t.source === 'sv' && SV_PAGE.test(t.sourceUrl ?? ''))?.sourceUrl
       if (!page) continue
       budget.left--

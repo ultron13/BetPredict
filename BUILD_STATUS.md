@@ -321,9 +321,31 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
         and `parseSoccerVitalFinal` reads it (`{hg:3, ag:3}`). The parser is fine.
       - Not counted in the baseline above, because these matches have no kick-off to
         compare; the slice 2 measurement will include them.
-  - [ ] **Slice 2:** read SoccerVital pages for matches with no kick-off once their slate's
-    local day is over. The parser still needs "FT", so a page that is not final settles
-    nothing. Test first, then re-measure with n before and after.
+  - [x] **Slice 2: SoccerVital pages for matches with no kick-off** (IMP-24-1..3 ✅;
+    iteration 2).
+    - **Rule:** a match with no `kickoffUtc` is read once its slate's local day is over, for
+      `SV_NO_KICKOFF_DAYS` = 3 days. The parser still needs "FT", so a page that is not
+      final settles nothing. IMP-15-3 now expects that page to be read.
+    - **Second cause, found on the first real run:** settle visits slates newest first, and
+      the 10 Dec pages (evening matches just over, not yet final) used up the whole 40-page
+      budget. The older pages, which were final, were never reached. Settle now reads
+      SoccerVital pages oldest slate first (IMP-24-3) and collects every score before
+      grading any slate.
+    - **Real data, local Redis.** The measure is the same as slice 1, but now also counts
+      tipped matches with no kick-off whose slate day is over:
+
+      | | due | settled | listed | no source |
+      |---|---|---|---|---|
+      | before | 301 | **111** | 113 | 77 |
+      | after 3 `npm run settle` runs | 301 | **153** (+42) | 74 | 74 |
+
+      - Runs 1 and 2 read pages that gave 37 and 5 finals, settling 40 and 5 listings
+        (one score can settle a fixture on two slates).
+      - Run 3 settled nothing new.
+      - **Spot check:** 6 pages fetched by hand from 8 Dec (AEK Athens 3–3 Galatasaray,
+        Al Gharafa 1–3 Al Nassr, Accrington 0–3 Tranmere, …) gave exactly the stored scores.
+      - The 74 still listed are mostly 10 Dec pages that are not final yet; hourly settle
+        picks them up.
   - [ ] **Slice 3:** the 9 with no source (Europa League, Conference League, the
     "Champions League" name variant, League One). Evaluate a permitted free source, or map
     the name variant to the competition already covered.
