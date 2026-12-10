@@ -50,3 +50,67 @@ One entry per iteration, newest last (VERCEL.md 20.0.1).
 **Commit:** see `git log` (docs only).
 
 **Next:** V-1 (serverless entry point and routing), after a clean `npm run verify`.
+
+## 2026-12-10, iteration 2: V-1 serverless entry point and routing
+
+**Item:** V-1 (done in code). Routing and Express-as-function are checked on the preview
+(V-11), because the docs don't state either.
+
+**Changes**
+- `server/build.mjs`: `buildApp({ env, root, runtime: 'server' | 'vercel' })`, the one place
+  the app is assembled.
+  - `server` keeps the refresher, the auto-updater and serving `dist/`.
+  - `vercel` has none of them; Vercel's CDN serves `dist/`.
+- `server/index.mjs` uses it and behaves as before. Checked by restarting the local API: the
+  `auto_update_started` log appears, `/api/health`, `/api/slate`, `/` and `/accumulators`
+  return 200, and `/api/admin/refresh` without a sign-in returns 401.
+- `server/vercel.mjs` and `api/index.mjs` make up the function.
+  - `restoreApiPath()` routes either the rewrite destination (`/api?__path=…`) or the
+    original URL, whichever Vercel passes.
+  - Invalid settings answer 503 `{"error":"config_invalid"}` with `Cache-Control: no-store`,
+    logged once, with no values echoed.
+- `vercel.json`:
+  - `npm run build` into `dist`;
+  - `/api/:path*` goes to the function, and every other path falls back to `/index.html`;
+  - the front end gets Helmet's exact security headers; `/assets` is immutable for a year,
+    and `/data` gets `no-cache`.
+- `.vercelignore`:
+  - the CLI uploads `.env` unless told not to (FACTS), so it lists `.env`, `.env.*`
+    (keeping `.env.example`), backups, logs, `.claude` and the loop files;
+  - `.vercel` is added to `.gitignore`.
+- New variable `NODEJS_HELPERS=0` (Vercel's documented switch for its body helpers, so
+  Express parses bodies itself). It is added to VERCEL.md 20.0.5a and to V-10's list.
+- Tests:
+  - `tests/server/vercel-entry.test.mjs` (12): path restore, handler routing, the 503 path,
+    no work timers or signal handlers at build or import, and cache-clear wiring.
+  - `tests/server/vercel-config.test.mjs` (5): build settings, rewrite patterns, headers
+    equal to Helmet's, no `crons`, `.vercelignore` secrets.
+  - A deliberate fault (starting the auto-updater inside `buildApp`) failed the test as
+    intended; the fault was then removed.
+
+**Finding:** building the app starts 6 timers, all from express-rate-limit's in-memory
+store, the B-29 fallback when Redis fails. They are unref'd cleanup intervals with no I/O.
+The test allows those and nothing else.
+
+**Commands and results**
+- `npx vitest run tests/server/vercel-*.test.mjs`: 17 passed. Coverage of the two new
+  files: 100 % statements, 96.4 % branches, 90 % functions.
+- `npx eslint …` and `npx tsc -p tsconfig.json`: clean.
+- `npm run verify`, three runs, all while other processes kept the load average at 7 to 9:
+  1. 5 UI tests failed on timeouts. They passed when re-run alone (70/70).
+  2. 1 failed: the known-flaky `UI-A11Y-01` assistant panel. The panel loads on demand,
+     and `findByRole` waits 1 s.
+  3. On the final code: **green**. 1283 passed and 11 skipped, coverage 98.1 / 92.75 /
+     97.85 / 99.16 % (statements / branches / functions / lines), build passed.
+- `npm run e2e`: **20 passed**. It ran before the last change, which only added the
+  `makeRefresher` injection point and three tests; there was no route or UI change after it.
+- `npm run build`: passed.
+
+**Risk noted:** `UI-A11Y-01` (the assistant panel) and the builder picker tests are
+time-sensitive under load. They are pre-existing and not changed here. A candidate for the
+hardening backlog: wait on the lazy panel with an explicit timeout.
+
+**Commit:** `20f1bcf`.
+
+**Next:** V-2 (prove the auto-updater never starts on Vercel). It is mostly covered already;
+the item adds a guard so a missing `AUTO_UPDATE_MINUTES=0` cannot start timers. Then V-3.

@@ -128,6 +128,17 @@ Redis integration tests against it.
 commands. 500K a month is about 16K a day. V-11 measures real usage on the preview before
 anyone relies on the free tier.
 
+## Functions in `api/`, routing, upload (read 2026-12-10, iteration 2)
+
+| Fact | Source |
+| --- | --- |
+| Without a framework, "Vercel creates a separate function for each supported source file in the root `api/` directory". `.mjs` files run as native ES modules | https://vercel.com/docs/functions/quickstart, https://vercel.com/docs/functions/runtimes/node-js |
+| Node functions get helper getters (`req.body`, `req.query`, `req.cookies`). `req.body` is parsed lazily. They are switched off with the environment variable `NODEJS_HELPERS=0` | https://vercel.com/docs/functions/runtimes/node-js/advanced-node-configuration |
+| Passing an Express app as an `api/` function's default export is **not stated** on these pages, and neither is how the helpers interact with Express's body parser. To be tested on the preview (V-11), with `NODEJS_HELPERS=0` set | same |
+| Vite SPA deep links: `"rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]`. "Precedence is given to the filesystem prior to rewrites being applied" | https://vercel.com/docs/frameworks/frontend/vite, https://vercel.com/docs/project-configuration/vercel-json |
+| Whether a function reached through a rewrite sees the original path or the destination is **not stated**. `server/vercel.mjs` handles both (the `__path` parameter). Passing `:path*` into the destination's query is unverified; check on the preview | https://vercel.com/docs/project-configuration/vercel-json |
+| `.vercelignore` works like `.gitignore` and is used by CLI uploads. CLI default ignores include `.git`, `.vercel`, `node_modules`, `.env.local` and `.env.*.local`, **but not `.env`** | https://vercel.com/docs/deployments/vercel-ignore, https://vercel.com/docs/deployments/build-features |
+
 ## Still to check (open questions, not facts)
 
 - Whether the Hobby plan's terms allow this use (commercial use). Read the Vercel fair-use

@@ -17,7 +17,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 
 ## P1: the app must work as a function
 
-### V-1 Serverless entry point and routing · open
+### V-1 Serverless entry point and routing · done (`20f1bcf`; routing checked on the preview in V-11)
 - **Where:** `server/app.mjs` (already builds the app without listening), a new Vercel
   entry, `vercel.json`, `server/index.mjs` (unchanged behaviour).
 - **Need:**
@@ -31,6 +31,18 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - The docs do not cover a Vite `dist/` next to Express, so the choice is made by testing
     it. Option a: zero-config Express with `outputDirectory: dist`. Option b: an
     `api/index.mjs` function plus `rewrites`. The result goes in FACTS.
+- **Built (iteration 2):**
+  - `server/build.mjs` builds the app for `server` or `vercel`, and `server/index.mjs` uses
+    it, with the same behaviour.
+  - `server/vercel.mjs` and `api/index.mjs` make up the function. A config error answers 503
+    `config_invalid`. `restoreApiPath` handles both possible rewrite behaviours.
+  - `vercel.json` has the build, `dist`, the `/api` rewrite and the SPA fallback. The front
+    end gets the same headers as Helmet (a test keeps them equal), assets are cached
+    immutably, and `/data` gets `no-cache`.
+  - `.vercelignore` keeps `.env` out of the upload, and `.vercel` is git-ignored.
+  - Building for Vercel starts only express-rate-limit's unref'd cleanup intervals (the B-29
+    fallback store), and the test allows nothing else.
+  - **Add `NODEJS_HELPERS=0`** to the preview values (V-10) so Express parses bodies itself.
 - **Verify:**
   - A unit test imports the entry with fake timers and checks no timer and no listener
     exists afterwards.
@@ -143,7 +155,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Allowed by 20.0.2:**
   - `vercel link --scope belo-s-projects`, once, to a **new** project named `betpredict`.
   - `vercel env add` for the preview values `AUTO_UPDATE_MINUTES=0`, `TRUST_PROXY=1`,
-    `SECURE_COOKIES=1` and `SLATE_TZ=Africa/Johannesburg`. `APP_URL` is set once the
+    `SECURE_COOKIES=1`, `SLATE_TZ=Africa/Johannesburg` and `NODEJS_HELPERS=0`. `APP_URL` is set once the
     preview URL is known.
 - **Not allowed:** linking or changing `flashin`, `test-app`, `instant` or `saas`.
 - **Verify:** `vercel project ls` shows `betpredict`; `vercel env ls` lists the names.
