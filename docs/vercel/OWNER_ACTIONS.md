@@ -88,7 +88,7 @@ You can test the workflow before choosing: Actions → "Scheduled endpoints" →
 
 Reply with your choice, or write it under this heading.
 
-## OA-4 Review the preview and approve production · waiting
+## OA-4 Review the preview and approve production · done 2026-12-10: the owner approved deploying this project ("please deploy always for this project") and deployed production first
 
 When the preview is up and the loop's smoke tests are logged in `PROGRESS.md`:
 

@@ -417,7 +417,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     `docs/VERCEL_DATABASE.md`.
 - **Blocked:** a schedule for the dump, which needs a destination (OA-6).
 
-### V-13 Vercel documentation · drafted (iteration 11; completed with the deployment results)
+### V-13 Vercel documentation · done (drafted in iteration 11, completed with the live results by iteration 21)
 - **Files:** `docs/VERCEL_ARCHITECTURE.md`, `VERCEL_DEPLOYMENT.md`,
   `VERCEL_ENVIRONMENT_VARIABLES.md`, `VERCEL_DATABASE.md`, `VERCEL_OPERATIONS.md` and
   `VERCEL_ROLLBACK.md`.

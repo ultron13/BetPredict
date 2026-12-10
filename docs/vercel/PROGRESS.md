@@ -759,3 +759,19 @@ iterations; see REPORT.
 - **Production redeployed** (`betpredict-he58osyyx-…`, `c05bc90`): `/api/cron/backup` 200
   in 2.3 s, so Blob works with the patched zod; health 200 `redis:true`.
 - **CI run 48551521260 on `c05bc90`: green** (secrets, verify, e2e, image).
+
+## 2026-12-10, second loop, iteration 1: re-check and housekeeping
+
+- **No changes:** VERCEL.md is unchanged since the last commit. No PLAN item is open or
+  blocked, and `PRODUCTION_APPROVAL.md` does not exist (deploys were approved in the
+  session).
+- **Stale labels fixed:** OA-4 now reads done (owner approval and first deploy, 2026-12-10)
+  and V-13 reads done.
+- **Live re-check, 13:50 UTC:**
+  - health 200 `redis:true`; `/api/dates` 170 matches, settled 1 (lost 1);
+  - scheduled fetch 11:05, 12:05 and 13:05 `succeeded`, and settle 10:35, 11:35, 12:35 and
+    13:35 `succeeded` (only the 10:05 fetch failed, before Redis existed);
+  - `backup-daily` and `summaries-overnight` have not reached their first slots yet (04:15
+    and 00:00 local), and both have run by hand on production;
+  - CI green on `73c134b`.
+- All 16 rows of 20.19 remain VERIFIED (REPORT).
