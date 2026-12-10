@@ -152,11 +152,38 @@ describe('I-15 SoccerVital final scores', async () => {
     const budget = { left: 10 }
     const out = await soccerVitalFinals(s, { fetchHtml, now, budget })
     expect(out).toEqual([{ home: 'Sevilla', away: 'Malaga', hg: 6, ag: 1, date: '2026-12-07' }])
-    expect(fetchHtml.mock.calls.map(([u]) => u).sort()).toEqual([url('sevilla-vs-malaga'), url('v-vs-w')])
-    expect(budget.left).toBe(8)
+    // I-24: the 7 Dec day is over, so the match with no kick-off is read too (its page is not final).
+    expect(fetchHtml.mock.calls.map(([u]) => u).sort()).toEqual([url('sevilla-vs-malaga'), url('t-vs-u'), url('v-vs-w')])
+    expect(budget.left).toBe(7)
     // an exhausted budget fetches nothing
     fetchHtml.mockClear()
     expect(await soccerVitalFinals(s, { fetchHtml, now, budget: { left: 0 } })).toEqual([])
     expect(fetchHtml).not.toHaveBeenCalled()
+  })
+
+  it('IMP-24-1 a match with no kick-off is read once its slate day is over, for a few days only', async () => {
+    const { SV_NO_KICKOFF_DAYS } = await import('../../scripts/lib/soccervital-results.mjs')
+    expect(SV_NO_KICKOFF_DAYS).toBe(3)
+    const url = 'https://www.soccervital.com/aek-athens-fc-vs-galatasaray-soccer-prediction-x.html'
+    const s = slate('2026-12-08', [{ key: 'football', matches: [match({ id: 'a', home: 'Aek Athens', away: 'Galatasaray', kickoffUtc: null, tips: [svTip('Draw', url)] })] }])
+    const run = async (iso) => {
+      const fetchHtml = vi.fn(async () => FT)
+      const out = await soccerVitalFinals(s, { fetchHtml, now: new Date(iso), budget: { left: 5 } })
+      return { calls: fetchHtml.mock.calls.length, out }
+    }
+    // 8 Dec 23:30 in Johannesburg (21:30 UTC): the slate day is not over, so not read yet.
+    expect(await run('2026-12-08T21:30:00Z')).toEqual({ calls: 0, out: [] })
+    // 9 Dec 00:30 local: the day is over; a page that says FT settles it, dated by its slate.
+    expect(await run('2026-12-08T22:30:00Z')).toEqual({ calls: 1, out: [{ home: 'Aek Athens', away: 'Galatasaray', hg: 6, ag: 1, date: '2026-12-08' }] })
+    // Still read three days on (11 Dec local); no longer after that.
+    expect((await run('2026-12-11T21:00:00Z')).calls).toBe(1)
+    expect((await run('2026-12-12T10:00:00Z')).calls).toBe(0)
+  })
+
+  it('IMP-24-2 a page read for a match with no kick-off that is not final settles nothing', async () => {
+    const url = 'https://www.soccervital.com/x-vs-y-soccer-prediction-x.html'
+    const s = slate('2026-12-08', [{ key: 'football', matches: [match({ id: 'a', home: 'X', away: 'Y', kickoffUtc: null, tips: [svTip('X to win', url)] })] }])
+    const out = await soccerVitalFinals(s, { fetchHtml: async () => UPCOMING, now: new Date('2026-12-09T09:00:00Z'), budget: { left: 5 } })
+    expect(out).toEqual([])
   })
 })

@@ -78,14 +78,21 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     let svFinals = 0
     let settled = 0
     let backfilled = 0
+    const loaded = []
     for (const d of dates) {
       const slate = await store.getSlate(d)
-      if (!slate) continue
-      // I-15: final scores from SoccerVital match pages for matches the APIs do not list.
+      if (slate) loaded.push([d, slate])
+    }
+    // I-15: final scores from SoccerVital match pages for matches the APIs do not list.
+    // I-24: oldest slate first. Its pages are the likeliest to be final, and the newest slate
+    // (its evening matches just over) can no longer use up the run's page budget.
+    for (const [, slate] of [...loaded].reverse()) {
       for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg) })) {
         addResult(results, list, f.home, f.away, f.hg, f.ag, f.date)
         svFinals++
       }
+    }
+    for (const [d, slate] of loaded) {
       const n = settleSlate(slate, results, undefined, list)
       // I-03: which unsettled tipped matches a result source lists at all.
       const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked) })

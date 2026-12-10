@@ -220,4 +220,29 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     expect(fetchHtml).toHaveBeenCalledWith(page)
     expect(slates['2026-12-07'].sports[0].matches[0].result).toMatchObject({ status: 'won', score: '6-1' })
   })
+
+  it('IMP-24-3 SoccerVital pages are read oldest slate first, so the newest slate cannot use up the page budget', async () => {
+    const { SV_PAGES_PER_RUN } = await import('../../scripts/lib/soccervital-results.mjs')
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
+    const page = (d, i) => `https://www.soccervital.com/m${i}-vs-n${i}-soccer-prediction-${d}.html`
+    // Team names in letters only: name matching ignores digits, so numbered names would collide.
+    const word = (i) => String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26))
+    const team = (d, side, i) => `${d.endsWith('08') ? 'Old' : 'New'} ${side} ${word(i)}`
+    const day = (d, n) => slate(d, [{ key: 'football', matches: Array.from({ length: n }, (_, i) => match({ id: `${d}-${i}`, home: team(d, 'Rovers', i), away: team(d, 'United', i), kickoffUtc: null, tips: [{ ...tip('sv', 'Match Result', `${team(d, 'Rovers', i)} to win`), sourceUrl: page(d, i) }] })) }])
+    // The newest slate alone has more pages than one run may read; none of them is final yet.
+    const slates = { '2026-12-10': day('2026-12-10', SV_PAGES_PER_RUN + 5), '2026-12-08': day('2026-12-08', 2) }
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-10', '2026-12-08'], // newest first, as the store lists them
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: async (d, s) => { slates[d] = s },
+    }
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] } })
+    const FT = '<div class="resultitle">2 - 0</div><div class="timeresult">FT</div>'
+    const fetchHtml = vi.fn(async (u) => (u.includes('2026-12-08') ? FT : '<div class="timeresult">21:00</div>'))
+    const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-11T06:00:00Z'), log: silent })
+    expect(out.settled).toBe(2)
+    expect(slates['2026-12-08'].sports[0].matches.every((m) => m.result?.score === '2-0')).toBe(true)
+    expect(fetchHtml).toHaveBeenCalledTimes(SV_PAGES_PER_RUN) // the budget still holds
+  })
 })
