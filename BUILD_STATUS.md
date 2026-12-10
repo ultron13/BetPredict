@@ -6,7 +6,7 @@ scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlo
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-All eleven items are done (I-11, the user's daily-tickets request, recorded below). Open decisions are under "Needs the user (loop 5)".
+I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progress. Open decisions are under "Needs the user (loop 5)".
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
@@ -295,6 +295,38 @@ All eleven items are done (I-11, the user's daily-tickets request, recorded belo
   SoccerVital).
 
 ### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
+- [ ] **I-24 ★ More settled results** (owner, 2026-12-11; PROMPT_IMPROVE.md P4). In progress.
+  - [x] **Slice 1, measure** (2026-12-11, loop `loop/improve-20261210-222618`, iteration 1).
+    - **Method:** `npm run settle` against local Redis first. It collected 123 final scores
+      (football-data.org 108, TheSportsDB 15, odds-api 0: no key) and settled 0 new
+      matches. Then `settlementCoverage` over the retained slates (4, 5, 8, 9 and 10 Dec),
+      counting matches whose kick-off was more than 2.5 h ago.
+    - **Baseline:** 126 tipped matches past kick-off, all football (no other sport had a
+      tip):
+
+      | settled | listed, no score yet | no result source | unchecked |
+      |---|---|---|---|
+      | **72** | 45 | 9 | 0 |
+
+      - **Listed:** all 45 are listed by **SoccerVital** (37 on the 10 Dec slate, 5 on
+        9 Dec, 3 on 8 Dec).
+      - **No source:** Europa League 4, Conference League 2, "Champions League" 2 (a name
+        variant; "UEFA Champions League" settled 16 of 16), League One 1.
+      - **Production** showed only 1 settled on 10 Dec. Its Redis only started that day,
+        and its schedules are paused.
+    - **Cause of the biggest gap:** `soccerVitalFinals` skips every match with no
+      `kickoffUtc` (`if (m.result || !m.kickoffUtc) continue`), and many SoccerVital tips
+      carry none. So their match pages were never read, days after full time.
+      - Checked by hand: the 8 Dec page for AEK Athens v Galatasaray states "3 - 3 / FT",
+        and `parseSoccerVitalFinal` reads it (`{hg:3, ag:3}`). The parser is fine.
+      - Not counted in the baseline above, because these matches have no kick-off to
+        compare; the slice 2 measurement will include them.
+  - [ ] **Slice 2:** read SoccerVital pages for matches with no kick-off once their slate's
+    local day is over. The parser still needs "FT", so a page that is not final settles
+    nothing. Test first, then re-measure with n before and after.
+  - [ ] **Slice 3:** the 9 with no source (Europa League, Conference League, the
+    "Champions League" name variant, League One). Evaluate a permitted free source, or map
+    the name variant to the competition already covered.
 - [x] **I-23 Mixed tickets get their own track record; the day switch fits a phone** (IMP-23-1 ✅).
   - `accumulatorStats(…, { tickets })`; `/api/stats` and `stats.json` add `mixedAccumulators`
     (mixed batches, legs identified by their own day). The daily record is unchanged; the
