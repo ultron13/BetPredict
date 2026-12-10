@@ -1,0 +1,99 @@
+# Owner actions
+
+Only the owner can do these: they involve accounts, secrets, money or production
+(VERCEL.md 20.0.2, 20.0.5). The loop never does them. It marks the items that wait on one as
+`blocked` in `PLAN.md`. Each action has its status and exact commands. **Never paste a secret
+into a chat or type it on a command line.** Use the piped forms below.
+
+Run every command from the repository root on the `vercel/deploy` branch, after the loop has
+linked the project (V-10). Until then, add `--scope belo-s-projects` and pick the
+`betpredict` project when prompted.
+
+## OA-1 Provision a managed Redis · waiting
+
+BetPredict keeps Redis as its only database (20.0.3).
+
+1. Vercel dashboard → `belo-s-projects` → Storage (or Marketplace) → **Upstash for Redis** →
+   create one database for **preview**, connected to the `betpredict` project, Preview
+   environment only. A second database for production comes later (OA-4).
+2. Keep **eviction off**, which is the Upstash default (FACTS). Eviction would delete users
+   and history when the database is full.
+3. Pick the region nearest the function region (Vercel's default is `iad1`, US East) or
+   tell the loop which region you chose.
+4. The integration adds `REDIS_URL` and `KV_*` variables. Check that `REDIS_URL` starts
+   with `rediss://` without printing it:
+   `vercel env ls` shows the name, and in the Upstash console the TCP endpoint should start
+   with `rediss://`.
+5. Free tier: 250 MB and 500K commands a month (FACTS). The loop measures real usage on the
+   preview (V-11) before you rely on it.
+
+## OA-2 Add the secrets (preview first) · waiting
+
+From `.env`, without printing the values:
+
+```bash
+val() { grep -m1 "^$1=" .env | cut -d= -f2- | tr -d '\r\n'; }
+val OPENROUTER_API_KEY    | vercel env add OPENROUTER_API_KEY    --environment preview --sensitive
+val FOOTBALL_DATA_API_KEY | vercel env add FOOTBALL_DATA_API_KEY --environment preview --sensitive
+# only if you have them:
+val THE_ODDS_API_KEY      | vercel env add THE_ODDS_API_KEY      --environment preview --sensitive
+val THESPORTSDB_KEY       | vercel env add THESPORTSDB_KEY       --environment preview --sensitive
+```
+
+Generated, never shown:
+
+```bash
+openssl rand -base64 32 | tr -d '\n' | vercel env add MFA_KEY       --environment preview --sensitive
+openssl rand -hex 24    | tr -d '\n' | vercel env add METRICS_TOKEN --environment preview --sensitive
+CRON_SECRET=$(openssl rand -hex 32)
+printf %s "$CRON_SECRET" | vercel env add CRON_SECRET --environment preview --sensitive
+printf %s "$CRON_SECRET" | gh secret set CRON_SECRET   # only if OA-3 picks GitHub Actions
+unset CRON_SECRET
+```
+
+- If the CLI asks for a Git branch, press Enter to apply the value to all preview branches.
+- Check with `vercel env ls`, which shows names only.
+- Do **not** add `OPENAI_API_KEY` (unused) or `ADMIN_PASSWORD` (used only by the local
+  `npm run create-admin`).
+- Use different generated values for production later. `MFA_KEY` must never change once
+  accounts use two-step sign-in.
+- A change only reaches new deployments: tell the loop when this is done, and it
+  redeploys the preview.
+
+## OA-3 Choose the scheduler · waiting (loop recommends Vercel Schedules)
+
+- **Vercel Schedules** (Beta). Works on Hobby: every 15 minutes at most, 15 minutes of
+  jitter, local time zones, up to 5,000 runs a month (FACTS).
+  - **Recommended.** It needs no extra secret outside Vercel.
+  - It is a Beta product, so its limits may change.
+- **GitHub Actions `schedule:`**. The loop writes the workflow but leaves it switched off.
+  - GitHub may delay scheduled runs.
+  - It needs `CRON_SECRET` in GitHub secrets (see OA-2) and the deployment URL.
+
+Reply with your choice, or write it under this heading.
+
+## OA-4 Review the preview and approve production · waiting
+
+When the preview is up and the loop's smoke tests are logged in `PROGRESS.md`:
+
+1. Open the preview URL and try the app yourself.
+2. If you want production, create `docs/vercel/PRODUCTION_APPROVAL.md` **yourself**. Name
+   the exact action (for example `vercel --prod` of commit `<hash>`), the date and your
+   name.
+   - The loop never creates or edits that file.
+   - Before the loop deploys production, provision the production Redis and add the
+     production secrets (OA-1 and OA-2 with `--environment production`, new generated
+     values).
+3. Read the Vercel Hobby terms on commercial use first (FACTS, open question). The loop
+   reports what the terms say before production.
+
+## OA-5 Domain and DNS · optional
+
+The `*.vercel.app` address is used until you decide otherwise. Buying a domain and
+changing DNS are yours to do.
+
+## OA-6 Backup storage · waiting
+
+Pick where off-host Redis backups go: for example a private S3 or R2 bucket, Vercel Blob,
+or a folder synced from your own machine. The loop writes and tests the backup job
+against the storage you pick (V-12).

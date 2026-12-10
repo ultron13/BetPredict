@@ -1,0 +1,221 @@
+# BetPredict on Vercel: plan
+
+Status: `open` / `in-progress` / `done` / `blocked`. Priority P0 (a deployment would lose
+data or leak a secret) > P1 (the app does not work on Vercel without it) > P2 (reliability,
+operations, docs) > P3 (nice to have). Binding decisions: VERCEL.md 20.0. Facts and their
+sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
+
+**Target:** one new Vercel project `betpredict` in `belo-s-projects` (Hobby plan).
+- **Front end:** the Vite build served as static files.
+- **Back end:** `/api/*` served by the Express app from `server/app.mjs` as one Vercel
+  Function.
+- **Database:** a managed, persistent Redis (Upstash through the Marketplace) as the only
+  database.
+- **Scheduled work:** Vercel Schedules calling protected `/api/cron/*` endpoints, with a
+  GitHub Actions schedule as the fallback.
+- **The container route stays working:** `server/index.mjs`, Docker and docker-compose.
+
+## P1: the app must work as a function
+
+### V-1 Serverless entry point and routing · open
+- **Where:** `server/app.mjs` (already builds the app without listening), a new Vercel
+  entry, `vercel.json`, `server/index.mjs` (unchanged behaviour).
+- **Need:**
+  - Vercel can import the app with no `listen`, no signal handlers and no timers at import
+    time.
+  - `dist/` is served as static output, `/api/*` goes to the function, and client routes
+    such as `/accumulators` and `/admin` fall back to `index.html`.
+- **Facts:**
+  - Zero-config Express needs a default export from `app|index|server.(m)js` at the root or
+    in `src/`, and it ignores `express.static`.
+  - The docs do not cover a Vite `dist/` next to Express, so the choice is made by testing
+    it. Option a: zero-config Express with `outputDirectory: dist`. Option b: an
+    `api/index.mjs` function plus `rewrites`. The result goes in FACTS.
+- **Verify:**
+  - A unit test imports the entry with fake timers and checks no timer and no listener
+    exists afterwards.
+  - `vercel build` locally, then a preview (V-11) where `/`, a client route, `/api/health`
+    and `/api/slate` all answer.
+
+### V-2 No auto-update timers on Vercel · open
+- **Where:** `server/auto-update.mjs`, `server/index.mjs`.
+- **Need:** the timer chain and the midnight build start only from `server/index.mjs`, and
+  never when the app is imported as a function. `AUTO_UPDATE_MINUTES=0` is set on Vercel as
+  well.
+- **Verify:** a test that importing the Vercel entry starts no auto-update; existing
+  auto-update tests unchanged.
+
+### V-3 Refresh steps run in process on Vercel · open
+- **Where:** `server/refresh.mjs` spawns `scripts/fetch-predictions.mjs` and
+  `scripts/settle.mjs`. Each exports `run()`, as does `scripts/rebuild-accas.mjs`.
+- **Need:**
+  - A runner that calls the `run()` functions in process, selected by environment (on
+    Vercel, or an explicit setting).
+  - The container keeps spawning.
+  - Each step's errors are caught and recorded, never thrown past the handler.
+- **Verify:** tests for both runners with stubbed steps, including a step that fails.
+
+### V-4 Protected, idempotent scheduled endpoints · open
+- **Where:** new `/api/cron/fetch`, `/api/cron/settle`, `/api/cron/summaries` and
+  `/api/cron/tickets`.
+- **Need:**
+  - `Authorization: Bearer $CRON_SECRET`, compared in constant time. Return 401 otherwise,
+    and 503 when `CRON_SECRET` is unset. The value is never logged.
+  - Take the existing Redis lock (`acquireLock`/`releaseLock`) and write a job record that
+    admins can read: started, finished, status, counts, error.
+  - A duplicate delivery or overlapping run for the same slate date and step is a no-op.
+  - The midnight ticket build runs once per local day (job record checked first).
+  - Validate `CRON_SECRET` in `server/config.mjs` (at least 16 characters, as the docs
+    recommend) and add it to `.env.example`.
+  - Accept POST, the Schedules default. Accept GET only if V-6 chooses legacy Cron.
+- **Verify:**
+  - 401 for a missing or wrong token; 503 without a secret.
+  - The lock blocks overlap.
+  - A second call for the same day does nothing.
+  - The job record is written on success and on failure.
+  - No secret appears in logs (log capture).
+
+### V-5 AI summaries run in resumable batches within 300 s · open
+- **Where:** `scripts/lib/acca-ai.mjs` and the summaries step: about 11 sequential
+  OpenRouter calls of up to 60 s each, with retries.
+- **Need:**
+  - Each run does as many summaries as fit in a time budget well under 300 s, saves
+    progress in Redis, and the next run continues from there.
+  - A failed summary is left for the next run, and no summary is ever invented.
+- **Verify:** tests with a fake clock and a slow fake model, covering stop at budget,
+  resume, finish, and nothing redone.
+
+### V-6 Schedules · open
+- **Where:** `vercel.json`, plus a fallback `.github/workflows/schedule.yml`.
+- **Need:**
+  - Vercel Schedules (Beta; Hobby allows every 15 min with 15 min jitter, IANA timezone):
+    - fetch and settle hourly;
+    - summaries every 15 min while a batch is unfinished;
+    - tickets at 00:00 `Africa/Johannesburg`.
+  - No `crons` key alongside, which would make each run happen twice.
+  - Count the monthly runs against the 5,000 limit.
+  - The fallback workflow calls the same endpoints with `CRON_SECRET` from GitHub secrets.
+    It stays disabled unless the owner chooses it (OA-3).
+- **Verify:**
+  - Parse `vercel.json` in a test (each path exists, no `crons`, every schedule valid).
+  - On the preview, the schedules list shows them (preview schedules start Inactive; they
+    are enabled for the test only if the owner agrees).
+
+### V-7 No disk writes on Vercel; serve data from Redis · open
+- **Where:**
+  - `scripts/fetch-predictions.mjs` (writes `public/data/predictions.json` and
+    `upcoming/*.json`);
+  - `scripts/rebuild-accas.mjs`;
+  - `materialise` in `scripts/lib/results.mjs` (writes `history/`, `dates.json`,
+    `stats.json`).
+- **Need:**
+  - Skip these writes on Vercel, where the filesystem is read-only apart from `/tmp`.
+  - The UI reads slates, history and stats from the API, which reads Redis. Check every
+    `fetch('/data/...')` in `src/` and make sure none relies on the committed files.
+  - The stale-slate notice uses the real age of the Redis data.
+- **Verify:**
+  - Tests that the steps write nothing when the Vercel switch is on.
+  - A UI test that the stale notice follows the API's `updatedAt`.
+  - On the preview, `/data/predictions.json` is not what the app shows as today's slate.
+
+## P2: reliability, operations and docs
+
+### V-8 Redis client timeouts and readiness · open
+- **Where:** `scripts/lib/store.mjs` (has `connectTimeout: 5000`) and the readiness route.
+- **Need:**
+  - One client per function instance.
+  - A command timeout or reconnect limit, so a request never hangs on a dead Redis.
+  - The readiness check reports Redis down within a bounded time.
+  - `rediss://` (TLS) URLs work.
+- **Verify:** a test with an unreachable Redis URL, where readiness answers within its
+  budget; a TLS URL parses into a TLS socket.
+
+### V-9 Verify the existing hardening on Vercel · open
+- **What:**
+  - Shared Redis rate limits (B-29) and atomic lock release (B-30).
+  - `TRUST_PROXY=1`, so client IPs come from Vercel's header.
+  - Document that `/api/metrics` counters are per function instance and must not be read
+    as global numbers.
+- **Verify:** on the preview, the rate limit counts across requests, and logged IPs are
+  client IPs, not Vercel's.
+
+### V-10 Create and link the `betpredict` project; set non-secret preview values · open
+- **Allowed by 20.0.2:**
+  - `vercel link --scope belo-s-projects`, once, to a **new** project named `betpredict`.
+  - `vercel env add` for the preview values `AUTO_UPDATE_MINUTES=0`, `TRUST_PROXY=1`,
+    `SECURE_COOKIES=1` and `SLATE_TZ=Africa/Johannesburg`. `APP_URL` is set once the
+    preview URL is known.
+- **Not allowed:** linking or changing `flashin`, `test-app`, `instant` or `saas`.
+- **Verify:** `vercel project ls` shows `betpredict`; `vercel env ls` lists the names.
+  `.vercel/` stays git-ignored.
+
+### V-11 First preview deployment and smoke tests · open (needs OA-1, OA-2)
+- **Need:**
+  - `npm run verify` green.
+  - Then `vercel` (preview) from `vercel/deploy`, and check that it reaches Ready.
+  - Smoke tests against the real URL:
+    - front end, client routes, health and readiness;
+    - slate, stats, history;
+    - sign-up and sign-in, saved bets surviving new requests, admin denied to non-admins;
+    - a manual call to each cron endpoint with the token (fetch, settle);
+    - browser console free of errors, on mobile and desktop.
+  - Run the Redis integration tests against the preview database to confirm EVAL and
+    MULTI.
+  - Measure command usage over one day.
+- **Blocked until:** the owner provisions Redis and adds the secrets (OA-1, OA-2). Part of
+  the deployment (static front end, health) can be checked before then.
+
+### V-12 Off-host backups and a restore drill for the cloud Redis · open (needs OA-1, OA-6)
+- **Need:**
+  - Scheduled `npm run redis:backup` against the cloud Redis, writing to storage the owner
+    picks.
+  - One restore drill into a scratch database, logged with real output.
+  - Check that `scripts/redis-backup.sh` can work with Upstash (BGSAVE may not be
+    available). If it cannot, write a logical dump script and test it.
+- **Verify:** the drill log in PROGRESS and `docs/VERCEL_DATABASE.md`.
+
+### V-13 Vercel documentation · open
+- **Files:** `docs/VERCEL_ARCHITECTURE.md`, `VERCEL_DEPLOYMENT.md`,
+  `VERCEL_ENVIRONMENT_VARIABLES.md`, `VERCEL_DATABASE.md`, `VERCEL_OPERATIONS.md` and
+  `VERCEL_ROLLBACK.md`.
+- Each describes only what was built and verified. Written as items land; finished last.
+
+### V-14 Pin the Node.js version · open
+- **Why:** `engines.node: ">=20.12"` resolves to 26.x on Vercel. The Docker image and CI
+  use 22.
+- **Need:** `"22.x"` (or a range that resolves to 22) after checking that nothing needs
+  more, and CI and Docker on the same major.
+- **Verify:** the preview build log shows Node 22; verify green.
+
+### V-15 Monitoring · open
+- Document runtime logs (`vercel logs`), function errors, build failures, and the existing
+  `auth_failed`/job logs in the Vercel log view.
+- Speed Insights and Web Analytics are optional (P3), and only with the owner's
+  agreement, because they add a client script.
+
+### V-16 Final report and acceptance table · open
+- `docs/vercel/REPORT.md`, laid out as in 20.20, with every 20.19 row marked VERIFIED /
+  PARTIALLY VERIFIED / BLOCKED / NOT IMPLEMENTED / NOT APPLICABLE, each with evidence from
+  PROGRESS.
+- Includes the Hobby-plan terms question from FACTS.
+
+## 20.19 acceptance tracking
+
+| Requirement | Items | Status |
+| --- | --- | --- |
+| Vercel account | iteration 1 | VERIFIED (FACTS: `belo-s-projects`, Hobby) |
+| Project | V-10 | NOT IMPLEMENTED |
+| Frontend | V-1, V-11 | NOT IMPLEMENTED |
+| Backend | V-1, V-3, V-11 | NOT IMPLEMENTED |
+| APIs | V-11 | NOT IMPLEMENTED |
+| Database | V-8, V-11, OA-1 | BLOCKED (OA-1) |
+| Authentication | V-11 | NOT IMPLEMENTED |
+| Predictions | V-3, V-7, V-11 | NOT IMPLEMENTED |
+| External integrations | V-11, OA-2 | BLOCKED (OA-2) |
+| Background jobs | V-4, V-5 | NOT IMPLEMENTED |
+| Scheduled jobs | V-4, V-6 | NOT IMPLEMENTED |
+| Secrets | V-4, OA-2 | NOT IMPLEMENTED |
+| CI/CD | V-11, V-14 | NOT IMPLEMENTED |
+| HTTPS | V-11 | NOT IMPLEMENTED |
+| Monitoring | V-15 | NOT IMPLEMENTED |
+| Recovery | V-12, V-13 | NOT IMPLEMENTED |
