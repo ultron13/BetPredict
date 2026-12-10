@@ -1,0 +1,60 @@
+# Running BetPredict on Vercel
+
+## Background jobs and schedules
+
+Vercel Schedules (`vercel.json` `schedules`), all in `Africa/Johannesburg`. Each one is a
+POST with `Authorization: Bearer $CRON_SECRET`.
+
+| Schedule | Cron | Endpoint | What it does |
+|---|---|---|---|
+| `fetch-hourly` | `1 * * * *` | `/api/cron/fetch` | 00:01 builds the new day's slate and tickets. Other hours refresh a slate 45 minutes old or more; otherwise skipped (`fresh`) |
+| `settle-hourly` | `31 * * * *` | `/api/cron/settle` | settles finished matches |
+| `summaries-overnight` | `*/15 0-3 * * *` | `/api/cron/summaries` | writes pending AI ticket summaries, 150 s at a time |
+
+- **Runs:** 1,984 in a 31-day month, against 5,000 allowed on Hobby.
+- **Timing:** Hobby adds up to 15 minutes of jitter. Production schedules start Active,
+  preview ones Inactive.
+- **Repeats are safe:**
+  - one shared Redis lock (6 minutes) means a second call answers
+    `{status:'skipped', reason:'locked'}`;
+  - a fetch of a fresh slate is skipped;
+  - every run writes a `cron:<task>` job record, visible in the admin console.
+- **Answers:** 401 for a wrong token, 503 when `CRON_SECRET` is not set, 500 when the step
+  fails, 200 otherwise.
+- **Running a job by hand:**
+  ```
+  set -a; . /home/belo/.config/betpredict/vercel-secrets.env; set +a
+  curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" https://<production-host>/api/cron/fetch
+  ```
+  Or use GitHub Actions → "Scheduled endpoints" → Run. That needs the repository secret
+  `CRON_SECRET` and the variable `APP_URL`.
+- **Switching to GitHub Actions as the scheduler:** uncomment `schedule:` in
+  `.github/workflows/schedule.yml` and remove `schedules` from `vercel.json`, or every job
+  runs twice.
+
+## Monitoring
+
+- `vercel logs --scope belo-s-projects`: the last 30 minutes by default, `--since 1h` for
+  more, `--json` for machine-readable output.
+  - The app logs one JSON line per event.
+  - Look for `cron_unauthorized` (a wrong token; the token is never logged), `auth_failed`,
+    job start and finish, and `[redis]` connection errors.
+- `vercel inspect <url>`: build state and build log.
+- `/api/health`: 200 `{"status":"ok","redis":true}`, or 503 `degraded` when Redis can't be
+  reached within 2 s. `/api/live` is 200 whenever the function runs.
+- `/api/metrics` (bearer `METRICS_TOKEN`): counters are **per function instance**, so do
+  not read them as site totals.
+- Speed Insights and Web Analytics are not on. They would add a client script, so only
+  with the owner's agreement.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Check / fix |
+|---|---|---|
+| Every API call gives 503 `{"error":"config_invalid"}` | a required variable is missing or invalid (e.g. `CRON_SECRET` under 16 characters, bad `MFA_KEY`) | `vercel logs`: the error names the variable, never its value. Fix it and redeploy |
+| `/api/health` 503, `"redis":false` | Redis unreachable, or `REDIS_URL` missing | `vercel env ls`; the Upstash console; `[redis]` lines in the logs |
+| Tickets show "The AI summary is still being written" after 04:00 | the summaries runs failed or hit the model's limit | `cron:summaries` jobs in the admin console; call `/api/cron/summaries` by hand; lower `ACCA_AI_MAX` |
+| No new slate in the morning | the 00:01 fetch failed or was skipped | `cron:fetch` job records and `vercel logs --since 12h`; run the fetch by hand |
+| Admin "Refresh now" gives 503 | expected on Vercel | use `/api/cron/fetch` |
+| A deep link gives 404 | the SPA rewrite is missing | `vercel.json` rewrites; the config test |
+| Preview URL asks for a Vercel login | Deployment Protection (expected) | `vercel curl <url>` |

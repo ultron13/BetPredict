@@ -15,8 +15,10 @@ OA-2 (secrets) and OA-3 (scheduler), and gave standing approval to deploy this p
    ```
    Run it **once**. A second run can create a second database.
 
-Then Claude makes the first deployment (production, as Vercel requires for a new project),
-sets `APP_URL`, and runs the smoke tests.
+**Already done (2026-12-10):** you deployed a preview and production yourself
+(https://betpredict-xi.vercel.app), and Claude set `APP_URL` for production. Once Redis is
+connected, run `vercel deploy --prod --scope belo-s-projects` again (variables apply at
+the next deployment). Claude then runs the remaining smoke tests.
 
 ## The decisions, and why
 

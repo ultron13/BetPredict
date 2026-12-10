@@ -1,0 +1,84 @@
+# Deploying BetPredict to Vercel
+
+**Status (2026-12-10):** deployed by the owner.
+- **Production:** https://betpredict-xi.vercel.app
+- **Preview:** `betpredict-kpjbzaa3a-belo-s-projects.vercel.app`
+- **Redis:** not connected yet, so `/api/health` answers 503 `degraded`. It waits for the
+  Upstash terms (`docs/vercel/SETUP.md`).
+
+## Workspace and project
+
+- **Team:** `belo-s-projects` (Hobby plan). **Project:** `betpredict`. No other project
+  is used or changed.
+- **No Git connection.** Pushes to GitHub deploy nothing; deployments are made from a
+  checkout with the CLI. This is deliberate: a connected `main` would deploy to
+  production on every push.
+- **Linked once** with `vercel link --yes --project betpredict --scope belo-s-projects`.
+  This wrote `.vercel/project.json` and `.env.local`; both are git-ignored.
+- **Deployment Protection:** Standard Protection (Vercel Authentication) is on. Preview
+  and deployment URLs need a Vercel login. The production domain is public.
+
+## Project configuration (`vercel.json`)
+
+- `buildCommand`: `npm run build:vercel` (Vite build, then removes `dist/data`).
+- `outputDirectory`: `dist`.
+- **Rewrites:** `/api/:path*` → the one function; everything else → `/index.html`.
+- **Headers:** Helmet's security headers on non-API paths, and long immutable caching on
+  `/assets/*`.
+- **Schedules:** see `VERCEL_OPERATIONS.md`.
+- A test (`tests/server/vercel-config.test.mjs`) checks the file's keys, rewrites, headers,
+  schedules and Node version.
+
+## Before any deployment
+
+```
+npm run verify          # lint, types, tests with coverage, build: must be green
+npm run e2e             # when UI or routes changed
+```
+
+## First deployment (once only)
+
+Vercel makes a new project's first deployment production, and refuses a preview
+(`first_deployment_production`, seen 2026-12-10). So:
+
+```
+vercel deploy --prod --scope belo-s-projects
+```
+
+The owner approved deploying this project on 2026-12-10.
+
+## Preview deployments (every one after the first)
+
+```
+vercel deploy --environment preview --scope belo-s-projects
+```
+
+- The URL is protected. Use `vercel curl <url>/api/health` or a protection-bypass header
+  to test it.
+- Preview schedules start Inactive.
+- Preview and production share one Redis: a preview writes real data.
+
+## Production deployments
+
+```
+vercel deploy --prod --scope belo-s-projects
+```
+
+Or promote a checked preview: `vercel promote <deployment-url>`.
+
+## Checking a deployment (run on production 2026-12-10; Redis steps still open)
+
+1. `vercel inspect <url>`: state Ready, Node 22 in the build log.
+2. `GET /api/live` gives 200. `GET /api/health` gives 200 with `"redis":true`.
+3. `GET /` gives the app shell. A deep link such as `/results` gives the app too, not a
+   404.
+4. `GET /api/predictions` gives data from Redis.
+5. `POST /api/cron/fetch` without a token gives 401.
+6. `/data/predictions.json` is not served (dropped from the build).
+
+## CI/CD
+
+- **GitHub Actions `CI`** runs lint, types, tests, the build and e2e on every push. It
+  does not deploy.
+- `.github/workflows/schedule.yml` can call the cron endpoints by hand. It is switched off
+  as a scheduler (`VERCEL_OPERATIONS.md`).
