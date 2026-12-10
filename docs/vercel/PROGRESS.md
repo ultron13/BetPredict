@@ -252,3 +252,49 @@ Fetch still includes the AI summaries (up to 220 s locally), which V-5 splits ou
 **Commit:** `c609c81`.
 
 **Next:** V-5, AI summaries in resumable batches.
+
+## 2026-12-10, iteration 6: V-5 AI summaries in resumable batches
+
+**Item:** V-5.
+
+**Changes**
+- `scripts/lib/acca-ai.mjs`:
+  - `deadline`/`now` options. A summary starts only before the deadline; the others are left
+    `aiPending` with no text.
+  - New status `pending` with a `pending` count, ranked above partial and error so the work
+    is resumed.
+- `scripts/fetch-predictions.mjs`:
+  - `deferSummaries` publishes new tickets without calling the model (deadline 0) and does
+    not fill in missing ones.
+  - New `fillSummaries()` with `SUMMARY_BUDGET_MS` = 150 s.
+  - The container fetch now also resumes `pending` summaries.
+- `server/refresh.mjs`: the in-process fetch defers summaries, and there is a new in-process
+  `summaries` step.
+- `server/cron.mjs`, `app.mjs`, `build.mjs`: a `tasks` list. Vercel has `summaries`; the
+  container route does not (404).
+- `src/pages/Accumulators.jsx`: a pending ticket says its summary is still being written.
+- README: `/api/cron/summaries` added.
+- Tests:
+  - `accumulators.test.mjs` (+3): deadline then resume, deadline 0, pending with errors.
+  - `fill-summaries.test.mjs` (5): nothing to do, no key, a budgeted partial fill with save,
+    the budget arithmetic, failures.
+  - `pipeline.test.mjs`: the deferred fetch, in both branches.
+  - `refresh-in-process.test.mjs`: `deferSummaries` and the summaries step.
+  - `cron.test.mjs` (+2): only Vercel has the task, and it runs under the lock.
+  - `ui/accumulators.test.jsx` (+1): the pending message.
+- Two of the new tests failed on their first run because of mistakes in the tests:
+  - the `accas()` fixture has only 2 built tickets, too few to test a deadline that stops
+    after 2;
+  - the page does not show the first built ticket by default.
+  Both setups were corrected; the code did not change.
+
+**Commands and results**
+- Targeted tests: 122, then 52, then 39 passed. `eslint` and `tsc` were clean.
+- `npm run verify`: **green**. 1322 passed and 11 skipped, coverage 98.09 / 92.81 / 97.69 /
+  99.17 %, build passed.
+- `npm run e2e`: **20 passed**.
+
+**Commit:** `a1ccd4a`.
+
+**Next:** V-6, the schedules in `vercel.json` (fetch, settle, summaries, the midnight build)
+and the run count against 5,000 a month, plus the switched-off GitHub Actions fallback.

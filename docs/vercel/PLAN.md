@@ -129,7 +129,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     mount the routes. On Vercel the steps run in process through their own refresher, which
     the admin console never gets.
 
-### V-5 AI summaries run in resumable batches within 300 s · open
+### V-5 AI summaries run in resumable batches within 300 s · done (`a1ccd4a`)
 - **Where:** `scripts/lib/acca-ai.mjs` and the summaries step: about 11 sequential
   OpenRouter calls of up to 60 s each, with retries.
 - **Need:**
@@ -138,6 +138,27 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - A failed summary is left for the next run, and no summary is ever invented.
 - **Verify:** tests with a fake clock and a slow fake model, covering stop at budget,
   resume, finish, and nothing redone.
+
+- **Built (iteration 6):**
+  - `summariseAccumulators({ deadline, now })` starts a summary only before the deadline.
+    Tickets not reached get `ai: null` and `aiPending: true`; the report is
+    `status: 'pending'` with a `pending` count. Pending outranks partial and error, so the run
+    is resumed, and errors are still reported.
+  - On Vercel, the in-process fetch passes `deferSummaries: true`: tickets are published with
+    a deadline of 0, so the model is called nothing and every ticket is pending.
+  - `fillSummaries()` is the new in-process `summaries` step and `POST /api/cron/summaries`
+    (Vercel only, 404 in the container route, which still summarises inside its fetch).
+    - It loads today's slate, writes missing summaries with `onlyMissing`, and starts new
+      ones only within `SUMMARY_BUDGET_MS` = 150 s.
+    - One summary can take 2 × 60 s, so the step ends by about 270 s, under 300 s.
+    - It then saves the slate and records `retriedAt`.
+    - Tickets and legs never change.
+  - The UI shows "The AI summary is still being written. Check back shortly." on a pending
+    ticket, instead of "No AI summary was generated".
+  - The container fetch also resumes `pending` summaries, so data written on Vercel and then
+    read by a container run is finished.
+- **Still open:** a model that keeps failing is retried on every scheduled run. V-6 limits
+  the summaries schedule to the hours after the midnight build.
 
 ### V-6 Schedules · open
 - **Where:** `vercel.json`, plus a fallback `.github/workflows/schedule.yml`.
