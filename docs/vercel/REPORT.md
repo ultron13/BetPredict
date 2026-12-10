@@ -60,6 +60,9 @@ All 16 rows are VERIFIED, with evidence in PROGRESS.
     every deployment.
 14. **Deployment status:** production Ready (`betpredict-he58osyyx-…`, commit `c05bc90`,
     2026-12-10 12:59 UTC).
+    `vercel/deploy` was fast-forwarded into `main` at the owner's request (`3471bbf`, CI run
+    48562044891 green on `main`). Pushing to `main` does not deploy: there is no Git
+    connection, by design.
 15. **Preview URL:** `https://betpredict-kpjbzaa3a-belo-s-projects.vercel.app`. It was built
     before Redis existed, so its health is `redis:false`; a new preview would get Redis.
     It is public, by the owner's decision (OA-7).

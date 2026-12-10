@@ -775,3 +775,15 @@ iterations; see REPORT.
     and 00:00 local), and both have run by hand on production;
   - CI green on `73c134b`.
 - All 16 rows of 20.19 remain VERIFIED (REPORT).
+
+## 2026-12-10, third loop, iteration 1: final report and end of the loop
+
+- **New rule:** the owner updated 20.0 of VERCEL.md. When every 20.19 row is verified, the
+  loop commits the report, removes `.claude/ralph-loop.local.md` as its last tool call, then
+  prints the promise. That rule was added because the stop hook can read the session log
+  before the last message is written there.
+- **Merge:** at the owner's request, `vercel/deploy` was fast-forwarded into `main` (40
+  commits, `3471bbf`). CI run 48562044891 was green on `main` (secrets, verify, e2e,
+  image). REPORT records this.
+- **Live:** health 200 `redis:true` (14:09 UTC). All 16 rows of 20.19 remain VERIFIED, so
+  the loop ends with the promise.
