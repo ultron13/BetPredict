@@ -356,6 +356,14 @@ describe('fetch-predictions run (mocked providers)', () => {
     await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2.json'), save: () => Promise.reject(new Error('down')), load: () => Promise.reject(new Error('down')), aiKey: 'k', aiModel: 'm', summarise, db: async () => { throw new Error('redis down') }, env: {} })).resolves.toBeTruthy()
     expect(summarise).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ apiKey: 'k', model: 'm' }))
 
+    // V-3, in the API process: an unsaved slate fails the run, and the shared client stays open.
+    const close = vi.fn(async () => {})
+    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2b.json'), save: () => Promise.reject(new Error('down')), load: noPrev, aiKey: '', db: memDb(), env: {}, close, requireSave: true })).rejects.toThrow('slate 2026-12-04 not saved: down')
+    expect(close).toHaveBeenCalledTimes(1)
+    const closeOk = vi.fn(async () => {})
+    await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2c.json'), save: vi.fn(), load: noPrev, aiKey: '', db: memDb(), env: {}, close: closeOk, requireSave: true })).resolves.toBeTruthy()
+    expect(closeOk).toHaveBeenCalledTimes(1)
+
     // A later run the same day keeps the published accumulators and does not ask the AI again.
     summarise.mockClear()
     const published = { ...structuredClone(p), accumulators: [{ size: 6, status: 'built', legs: [] }], accumulatorsMeta: { builtAt: 'morning' } }

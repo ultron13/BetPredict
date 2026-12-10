@@ -13,6 +13,10 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   `server/build.mjs` assembles the app for both the container route and Vercel; the
   container route is unchanged.
 
+- The refresh steps can run inside the API process, for Vercel. In-process steps keep the
+  shared Redis client open, and an unsaved slate fails the run (V-3). Vercel never creates
+  the auto-updater (V-2).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

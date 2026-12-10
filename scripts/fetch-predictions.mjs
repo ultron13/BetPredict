@@ -124,6 +124,9 @@ export async function run({
   dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
   db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep = undefined, excluded = null, clock = () => new Date(),
+  // In the API process (server/refresh.mjs IN_PROCESS_STEPS) the Redis client is shared, so it
+  // must stay open, and a slate that was not saved is a failed run (V-3).
+  close = closeStore, requireSave = false,
 } = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
@@ -304,8 +307,9 @@ export async function run({
     console.log(`[fetch] saved slate ${dateISO} to Redis`)
   } catch (e) {
     console.warn(`[fetch] Redis save failed (is Redis running?): ${e.message}`)
+    if (requireSave) throw new Error(`slate ${dateISO} not saved: ${e.message}`)
   } finally {
-    await closeStore().catch(() => {})
+    await close().catch(() => {})
   }
   console.log(`[fetch] ${payload.totals.sports} sports, ${payload.totals.matches} matches, ${payload.totals.tips} tips${next ? `; tomorrow ${next.totals.matches} matches` : ''}`)
   return payload

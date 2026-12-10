@@ -1,7 +1,8 @@
 // Data refresh from the API process: the admin console's "Refresh now" (ADM-04) and the
-// automatic updater (server/auto-update.mjs). Each step runs as a child process, so its Redis
-// connection and its shutdown never touch the API's. One run at a time; the admin route adds
-// a rate limit on top.
+// automatic updater (server/auto-update.mjs). In the container route each step runs as a child
+// process, so its Redis connection and its shutdown never touch the API's. On Vercel, which
+// cannot spawn processes, the steps run in process instead (IN_PROCESS_STEPS). One run at a
+// time per process; the admin route adds a rate limit on top.
 //
 // A run is a list of steps, by default fetch then settle: a fetch alone never grades
 // anything, so before 2026-12-07 a manual refresh left every finished match pending.
@@ -16,6 +17,22 @@ export const STEPS = {
 }
 export const FULL_RUN = ['fetch', 'settle']
 
+// The same steps called in this process, for Vercel, where a function cannot spawn the
+// scripts (V-3). The Redis client is shared with the API, so neither step may close it, and a
+// fetch whose slate was not saved fails instead of passing. The scripts are imported on first
+// use, so the API does not load the pipeline until a run needs it.
+const keepOpen = async () => {}
+export const IN_PROCESS_STEPS = {
+  fetch: async () => {
+    const { run } = await import('../scripts/fetch-predictions.mjs')
+    await run({ close: keepOpen, requireSave: true })
+  },
+  settle: async () => {
+    const [{ run }, store] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs')])
+    await run({ store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, closeStore: keepOpen } })
+  },
+}
+
 export function createRefresher({
   spawn = nodeSpawn, command = process.execPath, args = null, steps = STEPS,
   log = (..._args) => {}, now = () => new Date(), onDone = (..._args) => {},
@@ -24,8 +41,18 @@ export function createRefresher({
   let current = null
   let last = null
 
-  // One step's child process; resolves to { exitCode, error? }.
-  const runStep = (stepArgs) => new Promise((resolve) => {
+  // One step: a function runs in this process (IN_PROCESS_STEPS), anything else is the
+  // arguments of a child process. Resolves to { exitCode, error? }; never rejects.
+  const runStep = (step) => typeof step === 'function' ? runInProcess(step) : spawnStep(step)
+  const runInProcess = async (fn) => {
+    try {
+      await fn()
+      return { exitCode: 0 }
+    } catch (e) {
+      return { exitCode: 1, error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  const spawnStep = (stepArgs) => new Promise((resolve) => {
     let child
     try {
       child = spawn(command, stepArgs, { stdio: 'ignore', env: process.env })

@@ -99,6 +99,16 @@ describe('V-1 building for Vercel starts nothing', () => {
     expect(res.status).toBe(404)
   })
 
+  it('V-2: no auto-updater on Vercel even when AUTO_UPDATE_MINUTES asks for one', async () => {
+    for (const minutes of ['60', '15', undefined]) {
+      const env = minutes === undefined ? {} : { AUTO_UPDATE_MINUTES: minutes }
+      const { result: built, timers } = await timersDuring(() => buildApp({ env, root: '/nonexistent', runtime: 'vercel', log: quiet }))
+      expect(built.errors).toEqual([])
+      expect(built.autoUpdater).toBeNull()
+      expect(onlyRateLimitCleanup(timers)).toBe(true)
+    }
+  })
+
   it('the server build keeps its refresher and auto-updater, and does not start the updater', async () => {
     const { result: built, timers } = await timersDuring(() => buildApp({ env: { AUTO_UPDATE_MINUTES: '60' }, root: '/nonexistent', runtime: 'server', log: quiet }))
     expect(built.refresher).not.toBeNull()
