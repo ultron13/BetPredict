@@ -16,26 +16,54 @@ export const epochDay = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 8
 let client
 let connecting
 
+// A client that never connected gives up after this many retries: a request (or a Vercel
+// Function) then fails within about two connect timeouts instead of waiting through the whole
+// reconnect schedule (measured before V-8: 39 s against an unreachable host). Once connected,
+// short outages are retried longer; commands still fail fast meanwhile (no offline queue).
+export const FIRST_CONNECT_RETRIES = 1
+// 21 retries (node-redis counts from 0): the same reconnect schedule as before V-8.
+export const RECONNECT_RETRIES = 21
+export const CONNECT_TIMEOUT_MS = 5000
+
 /**
- * Shared connection. Concurrent callers share one in-flight connect (no duplicate
- * clients). Commands fail fast while disconnected (no offline queue) so health
- * checks and requests return errors instead of hanging.
+ * Options for the shared client. `rediss://` URLs connect over TLS (node-redis reads the scheme).
+ * @param {string} url
+ * @param {{ connected: boolean }} state  set to true after the first successful connect
+ */
+export function clientOptions(url, state) {
+  return {
+    url,
+    disableOfflineQueue: true,
+    socket: {
+      connectTimeout: CONNECT_TIMEOUT_MS,
+      reconnectStrategy: (/** @type {number} */ retries) => {
+        const limit = state.connected ? RECONNECT_RETRIES : FIRST_CONNECT_RETRIES
+        // node-redis passes 0 after the first failure (socket.js: retries++), so >= allows `limit` retries.
+        return retries >= limit ? new Error(state.connected ? 'redis: giving up reconnecting' : 'redis: unreachable') : Math.min(retries * 200, 3000)
+      },
+    },
+  }
+}
+
+/**
+ * Shared connection, one per process (one per Vercel Function instance). Concurrent callers
+ * share one in-flight connect (no duplicate clients). Commands fail fast while disconnected
+ * (no offline queue) so health checks and requests return errors instead of hanging.
  */
 export async function getClient() {
   if (client?.isOpen) return client
   if (connecting) return connecting
-  const c = createClient({
-    url: redisUrl(),
-    disableOfflineQueue: true,
-    socket: {
-      connectTimeout: 5000,
-      reconnectStrategy: (retries) => (retries > 20 ? new Error('redis: giving up reconnecting') : Math.min(retries * 200, 3000)),
-    },
-  })
+  const state = { connected: false }
+  const c = createClient(clientOptions(redisUrl(), state))
   c.on('error', (e) => console.error('[redis]', e.message))
   connecting = c
     .connect()
-    .then(() => { client = c; return c })
+    .then(() => { state.connected = true; client = c; return c })
+    .catch(async (e) => {
+      // Stop the failed client's own retries; the caller sees the connection error, not this.
+      try { await c.disconnect() } catch { /* already closed */ }
+      throw e
+    })
     .finally(() => { connecting = undefined })
   return connecting
 }

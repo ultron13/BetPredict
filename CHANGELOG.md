@@ -33,6 +33,10 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   settle at :31, summaries every 15 minutes from 00:00 to 03:45, Africa/Johannesburg. A
   switched-off GitHub Actions fallback (`.github/workflows/schedule.yml`) is ready (V-6).
 
+- An unreachable Redis fails a request in about 20 ms (refused) or 10 s (no answer), not 39 s:
+  a client that never connected retries once. Reconnects after a drop keep the old schedule
+  (V-8).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).
