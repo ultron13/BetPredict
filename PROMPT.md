@@ -12,6 +12,13 @@ working, tested functionality: not mockups, not suggestions.
 
 ## 0. Every iteration, in this exact order
 
+0. **Branch.** Run `npm run loop:branch`.
+   - Every loop run works on its own branch, named `loop/<task>-<start time>`.
+   - Iteration 1 creates that branch from the newest `main`; later iterations stay on it.
+   - If the command fails, for example because local changes block the switch, stop and
+     report it. Do not discard anything to get past it.
+   - Never commit to `main`: a push to `main` deploys production. The owner merges the loop
+     branch once CI and its preview pass.
 1. **Orient (≤ 5 min).** Read `BUILD_STATUS.md` (create it from §7 if missing), `TEST.md`,
    `git log --oneline -15` and `git status`. Do **not** re-explore the whole codebase each time.
 2. **Check the baseline.** Run `npm test`. If it is red, fixing it **is** this iteration's task.
@@ -27,7 +34,7 @@ working, tested functionality: not mockups, not suggestions.
 7. **Record:** update `BUILD_STATUS.md` (task ✅ with test IDs and evidence, bugs found/fixed,
    next priority) and tick the test IDs in `TEST.md`. Update `README.md` if behaviour, routes,
    env vars or setup changed.
-8. **Commit** on the current branch: `git add -A && git commit -m "<area>: <what>"`. One task =
+8. **Commit** on the loop's branch (step 0): `git add -A && git commit -m "<area>: <what>"`. One task =
    one commit. Never commit `.env`, `coverage/` or `dist/`.
 9. **Stop.** End the iteration. Do not start a second task.
 
