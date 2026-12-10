@@ -968,7 +968,9 @@ bundles stay cached until they are no longer referenced.
 
 **Backups, restore and rollback:** [docs/BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md); monitoring and incidents: [docs/OPERATIONS.md](docs/OPERATIONS.md); containers: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). `npm run
 redis:backup` copies a snapshot off the Docker volume, and `npm run redis:restore` restores one into a new
-container. Both were rehearsed on 2026-12-09. Take a backup before every deploy.
+container. Both were rehearsed on 2026-12-09. Take a backup before every deploy. For a managed Redis
+(the Vercel deployment's Upstash database, which has no snapshot file), `npm run redis:dump` makes a
+logical copy and `npm run redis:dump-restore` restores it (`scripts/redis-dump.mjs`, [docs/VERCEL_DATABASE.md](docs/VERCEL_DATABASE.md)).
 
 ## Development
 

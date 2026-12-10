@@ -12,6 +12,8 @@
     "redis": "bash scripts/redis-up.sh",
     "redis:backup": "bash scripts/redis-backup.sh",
     "redis:restore": "bash scripts/redis-restore.sh",
+    "redis:dump": "node scripts/redis-dump.mjs dump",
+    "redis:dump-restore": "node scripts/redis-dump.mjs restore",
     "server": "node server/index.mjs",
     "start": "node server/index.mjs",
     "fetch": "node scripts/fetch-predictions.mjs",

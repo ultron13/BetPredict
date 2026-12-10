@@ -39,6 +39,8 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
 
 - `engines.node` is `>=20.12 <23`, so Vercel builds on Node 22 like CI and Docker, not 26 (V-14).
 
+- `npm run redis:dump` / `redis:dump-restore` (`scripts/redis-dump.mjs`): a logical backup that works on managed Redis such as Upstash, with checksum, a refusal to overwrite, and a refusal to write to a remote host unless asked. Drilled against production on 2026-12-10 (V-12).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

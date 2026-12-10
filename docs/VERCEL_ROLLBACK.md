@@ -29,8 +29,14 @@ deployment exists.
 - **Data in Redis is the only state.** Slates rebuild themselves: the next
   `/api/cron/fetch` builds today's slate from the sources. Accounts, sessions and history
   cannot be rebuilt; they need a backup.
-- **Cloud backups and a restore drill are V-12** (owner action OA-6: choose backup
-  storage). Until that is done, there is no tested restore for the cloud database.
+- **Cloud backups:** `npm run redis:dump` / `npm run redis:dump-restore`
+  (`docs/VERCEL_DATABASE.md`). A restore of a production dump was drilled on 2026-12-10.
+  Scheduled copies wait on OA-6 (where backups are stored).
+- **Restoring into the cloud database after data loss:**
+  1. Dump what is there now (even if damaged).
+  2. Get the owner's written approval.
+  3. Run `npm run redis:dump-restore -- <file> --to-env RESTORE_URL --allow-remote
+     --replace`.
 - **Local backups** (`npm run redis:backup`, `docs/BACKUP_AND_RECOVERY.md`) cover the local
   and Docker Redis only.
 - **Never `FLUSHDB`** or rename keys in the cloud database without a backup verified the
