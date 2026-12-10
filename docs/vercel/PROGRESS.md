@@ -844,3 +844,15 @@ The owner accepted the Redis Cloud terms (OA-10) and said "continue".
 - **Seeded:** preview `/api/cron/fetch` 200 in 21 s, 144 matches. The preview database
   holds 17 keys and 4.7 MB of 30 MB, policy `noeviction`.
 - **Production after:** health 200 `redis:true`, 171 matches, settled 1. Unchanged.
+
+## 2026-12-10: schedules paused (owner's request)
+
+- **Paused:** `vercel schedules disable` for `fetch-hourly`, `settle-hourly`,
+  `summaries-overnight` and `backup-daily`. `vercel schedules list` shows all four
+  `inactive`.
+- **Across deploys:** Vercel's docs (schedules/manage) say "A static schedule keeps the
+  state you set across later deployments", so redeploys don't re-enable them.
+- **Recorded:** the effect and the resume commands are in docs/VERCEL_OPERATIONS.md. The
+  REPORT's Scheduled jobs row and item 11 say paused.
+- **Also stopped on the owner's machine:** the local dev servers, the BetPredict and
+  plimsoll Docker containers, and the Playwright MCP processes.

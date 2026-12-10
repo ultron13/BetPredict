@@ -5,6 +5,19 @@
 Vercel Schedules (`vercel.json` `schedules`), all in `Africa/Johannesburg`. Each one is a
 POST with `Authorization: Bearer $CRON_SECRET`.
 
+> **Paused since 2026-12-10 (owner's request).** All four schedules are disabled
+> (`vercel schedules disable <name>`); `vercel schedules list` shows them `inactive`.
+> - **Deploys:** Vercel docs say "A static schedule keeps the state you set across later
+>   deployments", so merges and redeploys do not switch them back on.
+> - **While paused, the site:**
+>   - stays up and serves the data it has;
+>   - gets no new matches and no settlements;
+>   - builds no midnight tickets and writes no AI summaries;
+>   - takes no daily backups. The last backup was by hand, 2026-12-10 13:00 UTC.
+> - **Resume:** run
+>   `vercel schedules enable <name> --scope belo-s-projects` for `fetch-hourly`,
+>   `settle-hourly`, `summaries-overnight` and `backup-daily`. Then remove this note.
+
 | Schedule | Cron | Endpoint | What it does |
 |---|---|---|---|
 | `fetch-hourly` | `1 * * * *` | `/api/cron/fetch` | 00:01 builds the new day's slate and tickets. Other hours refresh a slate 45 minutes old or more; otherwise skipped (`fresh`) |
@@ -12,7 +25,7 @@ POST with `Authorization: Bearer $CRON_SECRET`.
 | `summaries-overnight` | `*/15 0-3 * * *` | `/api/cron/summaries` | writes pending AI ticket summaries, 150 s at a time |
 | `backup-daily` | `15 4 * * *` | `/api/cron/backup` | dumps Redis into the private Blob store `betpredict-backups` (cdg1), keeps 30 |
 
-- **Runs:** 2,015 in a 31-day month, against 5,000 allowed on Hobby.
+- **Runs (when active):** 2,015 in a 31-day month, against 5,000 allowed on Hobby.
 - **Timing:** Hobby adds up to 15 minutes of jitter. Production schedules start Active,
   preview ones Inactive.
 - **Repeats are safe:**
