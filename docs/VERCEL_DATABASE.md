@@ -26,6 +26,9 @@ records. There is no other store and no migration.
     the 30 MB.
   - **Separation proven:** an account registered through a preview existed in the preview
     database and not in production's; it was then deleted.
+  - **Since 2026-12-10, branch pushes make no previews** (`git.deploymentEnabled`). The
+    database serves only previews made by hand with `vercel deploy`. It is free and kept
+    for that.
 - **Install, once:**
   ```
   vercel --scope belo-s-projects integration add upstash/upstash-kv --name betpredict-redis \
