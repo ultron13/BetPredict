@@ -3,6 +3,8 @@
 #   - GitLab's incoming-mail token rule (glimt-<25 chars>) matches the football club
 #     Bodø/Glimt in scraped preview URLs ("...bodoglimt-prediction-...").
 #   - tests/server/secrets.test.mjs uses a fake sentinel key to prove keys never reach the browser.
+#   - tests/server/cron.test.mjs (V-4, commit 6765de7) uses the fake bearer token
+#     cron-secret-0123456789abcdef; it is in history, so it is allowed by its exact value only.
 [extend]
 useDefault = true
 
@@ -12,4 +14,5 @@ regexTarget = "match"
 regexes = [
   '''glimt-(prediction|soccer-prediction|vs)-''',
   '''sk-or-v1-SENTINELSECRET''',
+  '''cron-secret-0123456789abcdef''',
 ]
