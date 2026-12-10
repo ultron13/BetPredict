@@ -25,7 +25,7 @@ describe('I-03 settlement coverage in the UI', () => {
   })
   it('IMP-24-8 names Statarea among the result sources, with its league-only rule', () => {
     render(<SettlementCoverage coverage={COVERAGE} />)
-    expect(screen.getByText(/Statarea date pages \(league matches only\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Statarea date pages \(league matches only, when enabled\)/)).toBeInTheDocument()
   })
   it('says so when coverage was not reported or there are no gaps', () => {
     const { rerender } = render(<SettlementCoverage coverage={null} />)
