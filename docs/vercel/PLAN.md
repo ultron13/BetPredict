@@ -329,12 +329,20 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   `VERCEL_ROLLBACK.md`.
 - Each describes only what was built and verified. Written as items land; finished last.
 
-### V-14 Pin the Node.js version · open
+### V-14 Pin the Node.js version · done (`fd2b5ed`; build log checked in V-11)
 - **Why:** `engines.node: ">=20.12"` resolves to 26.x on Vercel. The Docker image and CI
   use 22.
 - **Need:** `"22.x"` (or a range that resolves to 22) after checking that nothing needs
   more, and CI and Docker on the same major.
 - **Verify:** the preview build log shows Node 22; verify green.
+
+- **Done (iteration 10):** `engines.node` is `">=20.12 <23"`.
+  - On Vercel, the latest offered major (26, 24, 22) that the range allows is 22, the same
+    as CI and the Docker image.
+  - Locally, Node 20.12+ stays supported, as the README says; this machine runs 20.20.2.
+  - No production dependency needs Node above 20, per the lockfile's `engines`.
+  - A test applies Vercel's rule (the latest offered major in the range) and checks CI and
+    Docker.
 
 ### V-15 Monitoring · open
 - Document runtime logs (`vercel logs`), function errors, build failures, and the existing

@@ -424,3 +424,17 @@ V-11 cannot start until it is answered, as well as OA-1 and OA-2.
 **Next:** what is not blocked. V-14 pins Node to 22.x in `package.json` `engines` (code
 only, no deployment). Then V-13 docs and V-15 monitoring, as far as they can go without a
 deployment.
+
+## 2026-12-10, iteration 10: V-14 Node version
+
+**Item:** V-14.
+
+**Change:** `package.json` `engines.node` goes from `">=20.12"` (Node 26 on Vercel) to
+`">=20.12 <23"` (Node 22 on Vercel; local 20.12+ kept). The lockfile is synced, and the
+README states the range.
+
+**Test:** `tests/server/vercel-config.test.mjs` (+2) failed first with "expected 26 to be
+22", then passed after the change.
+
+**Commands and results:** `npm run verify` **green**. 1336 passed and 11 skipped, coverage
+98.11 / 92.81 / 97.72 / 99.17 %, build passed. e2e not run: no UI or route changed.
