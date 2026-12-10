@@ -390,3 +390,37 @@ values.
 
 **Next:** V-10, creating and linking the `betpredict` project (the one link 20.0.2
 allows) and setting the non-secret preview values. V-9 is checked on the preview.
+
+## 2026-12-10, iteration 9: V-10 the `betpredict` project, link and preview values
+
+**Item:** V-10. Uses the single project link 20.0.2 allows.
+
+**Done**
+- `vercel project ls` showed no `betpredict`, then
+  `vercel project create betpredict --scope belo-s-projects` succeeded.
+- Read back through the API: no Git link, Node 26.x, 0 deployments, Standard Protection
+  (`all_except_custom_domains`).
+- `vercel link --yes --project betpredict --scope belo-s-projects`:
+  - wrote `.vercel/project.json` and `.env.local` (an OIDC token, not read);
+  - added `.env*` to `.gitignore`, narrowed here to `.env.local`.
+  `.vercel`, `.env` and `.env.local` are all confirmed ignored (`git check-ignore`).
+- `vercel env add NAME preview --no-sensitive --yes`, with each value piped on stdin. Nine
+  values; `vercel env ls preview` lists them as Config. A pull to the scratchpad, grepping
+  only these names, confirmed the values; the file was deleted.
+- The code's env names (`server/`, `scripts/`, `api/`) match the 20.0.5a table exactly.
+- `flashin`, `test-app`, `instant` and `saas` show their old update dates, so they were not
+  touched.
+
+**Found:** the first deployment of a new project is production by default, and whether
+`--environment preview` overrides that is undocumented. Owner action OA-4a was added;
+V-11 cannot start until it is answered, as well as OA-1 and OA-2.
+
+**Commands and results**
+- `npm run verify`: **green**. 1334 passed and 11 skipped, coverage 98.1 / 92.81 / 97.69 / 99.17 %, build passed.
+- `npm run e2e`: not run. No UI or route changed.
+
+**Commit:** `a9d092e`.
+
+**Next:** what is not blocked. V-14 pins Node to 22.x in `package.json` `engines` (code
+only, no deployment). Then V-13 docs and V-15 monitoring, as far as they can go without a
+deployment.

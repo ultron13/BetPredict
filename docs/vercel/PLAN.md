@@ -272,7 +272,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Verify:** on the preview, the rate limit counts across requests, and logged IPs are
   client IPs, not Vercel's.
 
-### V-10 Create and link the `betpredict` project; set non-secret preview values · open
+### V-10 Create and link the `betpredict` project; set non-secret preview values · done (`a9d092e`)
 - **Allowed by 20.0.2:**
   - `vercel link --scope belo-s-projects`, once, to a **new** project named `betpredict`.
   - `vercel env add` for the preview values `AUTO_UPDATE_MINUTES=0`, `TRUST_PROXY=1`,
@@ -281,6 +281,22 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Not allowed:** linking or changing `flashin`, `test-app`, `instant` or `saas`.
 - **Verify:** `vercel project ls` shows `betpredict`; `vercel env ls` lists the names.
   `.vercel/` stays git-ignored.
+
+- **Done (iteration 9):**
+  - `betpredict` created and linked: no Git connection, Standard Protection on.
+  - Nine preview values stored as Config (checked by pulling to the scratchpad, grepping
+    only these names, then deleting the file): `AUTO_UPDATE_MINUTES=0`, `TRUST_PROXY=1`,
+    `SECURE_COOKIES=1`, `SLATE_TZ=Africa/Johannesburg`, `NODEJS_HELPERS=0`,
+    `OPENROUTER_MODEL`, `RATE_LIMIT_PER_MIN=120`, `ASSISTANT_RATE_PER_MIN=10`,
+    `ACCA_AI_MAX=11`.
+  - `APP_URL` waits for the first preview URL (V-11).
+  - Every `process.env`/`env.` name in `server/`, `scripts/` and `api/` is in the 20.0.5a
+    table.
+  - The other projects (`flashin`, `test-app`, `instant`, `saas`) are untouched: their
+    update dates are unchanged.
+- **Found for V-11:** a new project's first deployment is production by default (FACTS).
+  Whether `vercel deploy --environment preview` avoids that is undocumented. See
+  OWNER_ACTIONS OA-4a.
 
 ### V-11 First preview deployment and smoke tests · open (needs OA-1, OA-2)
 - **Need:**

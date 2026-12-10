@@ -103,6 +103,25 @@ When the preview is up and the loop's smoke tests are logged in `PROGRESS.md`:
 3. Read the Vercel Hobby terms on commercial use first (FACTS, open question). The loop
    reports what the terms say before production.
 
+## OA-4a The first deployment of `betpredict` · waiting (needed before V-11)
+
+Vercel's docs say: "The first deployment of a new project is always a production deployment,
+even when you omit `--prod`." The loop may not make a production deployment (20.0.2). The
+CLI has `vercel deploy --environment preview`, but the docs do not say whether it overrides
+that rule, and the loop will not find out by trying.
+
+Choose one:
+- **(a) Recommended:** make the first deployment yourself:
+  `vercel deploy --environment preview --scope belo-s-projects` from this folder (it is
+  linked). Even if Vercel makes it production, it lives only at a `*.vercel.app` address
+  behind Vercel Authentication, with no secrets yet, and there is no Git connection. After
+  that, the loop's `vercel` runs are ordinary previews.
+- **(b)** Write `docs/vercel/PRODUCTION_APPROVAL.md` yourself, naming this exact action
+  ("first deployment of betpredict, which Vercel may mark production") and a date. The loop
+  then runs (a) itself.
+
+Waiting on this does not hold up OA-1 or OA-2. Those are needed for the smoke tests anyway.
+
 ## OA-5 Domain and DNS · optional
 
 The `*.vercel.app` address is used until you decide otherwise. Buying a domain and
