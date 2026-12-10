@@ -32,6 +32,11 @@ export const IN_PROCESS_STEPS = {
     const { fillSummaries } = await import('../scripts/fetch-predictions.mjs')
     await fillSummaries()
   },
+  // V-12: the daily off-site copy of Redis into the private Blob store.
+  backup: async () => {
+    const [{ runBackup }, store] = await Promise.all([import('./backup.mjs'), import('../scripts/lib/store.mjs')])
+    await runBackup({ getClient: store.getClient })
+  },
   settle: async () => {
     const [{ run }, store] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs')])
     await run({ dataDir: null, store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, closeStore: keepOpen } })

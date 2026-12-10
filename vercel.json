@@ -91,6 +91,11 @@
       "schedule": "*/15 0-3 * * *",
       "timezone": "Africa/Johannesburg",
       "path": "/api/cron/summaries"
+    },
+    "backup-daily": {
+      "schedule": "15 4 * * *",
+      "timezone": "Africa/Johannesburg",
+      "path": "/api/cron/backup"
     }
   }
 }

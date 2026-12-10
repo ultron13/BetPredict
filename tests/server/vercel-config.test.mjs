@@ -80,7 +80,7 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
   const entries = Object.entries(config.schedules ?? {})
 
   it('call only existing cron endpoints, in the slate time zone, with the defaults Hobby allows', () => {
-    expect(entries.length).toBe(3)
+    expect(entries.length).toBe(4)
     for (const [, s] of entries) {
       expect(Object.keys(s).sort()).toEqual(['path', 'schedule', 'timezone'])
       expect(s.timezone).toBe('Africa/Johannesburg')
@@ -112,9 +112,15 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
     expect(new Set(f.map((m) => Math.floor(m / 60) % 24))).toEqual(new Set([0, 1, 2, 3]))
   })
 
+  it('the daily backup runs once a day at 04:15 local, after the summaries window and away from the 00:01 build', () => {
+    const f = firings(config.schedules['backup-daily'].schedule)
+    expect(f).toHaveLength(31)
+    expect(f.every((m) => m % 1440 === 4 * 60 + 15)).toBe(true)
+  })
+
   it('all runs in a 31-day month stay under the 5,000 runs per billing period', () => {
     const total = entries.reduce((n, [, s]) => n + firings(s.schedule).length, 0)
-    expect(total).toBe(744 + 744 + 496)
+    expect(total).toBe(744 + 744 + 496 + 31)
     expect(total).toBeLessThan(5000)
   })
 })

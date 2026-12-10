@@ -18,7 +18,8 @@ import { decideSteps } from './auto-update.mjs'
 export const CRON_TASKS = ['fetch', 'settle']
 // On Vercel the fetch defers the AI summaries to their own step (V-5); the container route
 // writes them during the fetch, so it has no such task.
-export const CRON_TASKS_DEFERRED = [...CRON_TASKS, 'summaries']
+// It also has `backup` (V-12): a daily copy of Redis into the private Blob store.
+export const CRON_TASKS_DEFERRED = [...CRON_TASKS, 'summaries', 'backup']
 // A slate younger than this is fresh: the call is skipped. Below the hourly interval, because
 // Schedules on Hobby add up to 15 minutes of jitter (FACTS.md): with 60, a run 50 minutes after
 // the last would be skipped and the slate would reach two hours old. Duplicate deliveries come

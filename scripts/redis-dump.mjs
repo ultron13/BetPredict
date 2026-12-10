@@ -52,17 +52,33 @@ export async function dumpRedis(client, { match = '*', count = 500 } = {}) {
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 
-/** Write records to <dir>/redis-<UTC time>.ndjson with a .sha256 beside it. */
-export async function writeDump(dir, records, { now = new Date() } = {}) {
-  await mkdir(dir, { recursive: true, mode: 0o700 })
+/** The dump as text: its file name, NDJSON body, SHA-256 and the .sha256 line. */
+export function serializeDump(records, { now = new Date() } = {}) {
   const name = `redis-${now.toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-')}.ndjson`
-  const file = join(dir, name)
   const header = { format: FORMAT, version: 1, createdAt: now.toISOString(), keys: records.length }
   const text = [header, ...records].map((r) => JSON.stringify(r)).join('\n') + '\n'
   const sha256 = sha(text)
+  return { name, text, sha256, checksumLine: `${sha256}  ${name}\n` }
+}
+
+/** Records from dump text, after checking its header and key count. */
+export function parseDump(text, { label = 'the dump' } = {}) {
+  const [head, ...lines] = text.split('\n').filter(Boolean)
+  const header = JSON.parse(head)
+  if (header.format !== FORMAT || header.version !== 1) throw new Error(`${label} is not a BetPredict Redis dump`)
+  const records = lines.map((l) => JSON.parse(l))
+  if (records.length !== header.keys) throw new Error(`expected ${header.keys} keys, found ${records.length}`)
+  return records
+}
+
+/** Write records to <dir>/redis-<UTC time>.ndjson with a .sha256 beside it. */
+export async function writeDump(dir, records, { now = new Date() } = {}) {
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const { name, text, sha256, checksumLine } = serializeDump(records, { now })
+  const file = join(dir, name)
   // The dump holds account data: readable by the owner only.
   await writeFile(file, text, { mode: 0o600 })
-  await writeFile(`${file}.sha256`, `${sha256}  ${name}\n`, { mode: 0o600 })
+  await writeFile(`${file}.sha256`, checksumLine, { mode: 0o600 })
   return { file, sha256, keys: records.length }
 }
 
@@ -73,12 +89,7 @@ export async function readDump(file, { verify = true } = {}) {
     const want = (await readFile(`${file}.sha256`, 'utf8')).split(/\s+/)[0]
     if (sha(text) !== want) throw new Error(`checksum mismatch for ${basename(file)}`)
   }
-  const [head, ...lines] = text.split('\n').filter(Boolean)
-  const header = JSON.parse(head)
-  if (header.format !== FORMAT || header.version !== 1) throw new Error(`${basename(file)} is not a BetPredict Redis dump`)
-  const records = lines.map((l) => JSON.parse(l))
-  if (records.length !== header.keys) throw new Error(`expected ${header.keys} keys, found ${records.length}`)
-  return records
+  return parseDump(text, { label: basename(file) })
 }
 
 /**

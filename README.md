@@ -948,6 +948,7 @@ promoted from the console's **Users** panel.
 | `SLATE_TZ` | `Africa/Johannesburg` | Time zone of the slate date |
 | `ODDS_API_FOOTBALL_LEAGUES` | the top five European leagues | Football leagues The Odds API prices (comma-separated sport keys, or `none`); each costs 2 credits per fetch |
 | `NODE_ENV` | — | `production` marks session cookies `Secure` (HTTPS only) |
+| `BLOB_READ_WRITE_TOKEN` | — | Vercel only: token of the private Blob store `betpredict-backups`, set by connecting the store. `POST /api/cron/backup` writes the daily Redis backup there; `npm run redis:backup-fetch` downloads the newest |
 | `VERCEL` | — | Set to `1` by Vercel itself, never by hand. There, an unset `REDIS_URL` is a configuration error (every API call answers 503 `config_invalid`), because the `127.0.0.1` default can never work |
 | `SECURE_COOKIES` | off | `1` marks session cookies `Secure` without `NODE_ENV=production` |
 | `ADMIN_PASSWORD` | random, printed once | Password `npm run create-admin` gives a new administrator |
