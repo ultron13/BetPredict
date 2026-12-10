@@ -409,13 +409,26 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
         TheSportsDB (J3 is not on football-data.org's free plan and there is no SoccerVital
         page).
     - Settle never overwrites a result, so both stay wrong until corrected (slice 5).
-  - [ ] **Slice 5: un-settle a wrongly graded match.** A tested `npm run unsettle` that
-    removes one fixture's result on every retained slate that holds it, and the copies (mixed
-    ticket legs; results carried forward by the slate build). Settle then grades it again
-    from final sources only.
-    - Run it locally for the two matches above.
-    - Production needs the owner's written approval line and a backup taken first (VERCEL.md
-      rule; see "Needs the user").
+  - [x] **Slice 5: un-settle a wrongly graded match** (IMP-24-10..13 ✅; iteration 5).
+    - **What it does:** `npm run unsettle -- --date D --home H --away A --reason R
+      [--apply]` (`scripts/unsettle.mjs`). On every retained slate it moves the fixture's
+      `result` into an audit list `resultRemoved` (score, status, settledAt, removedAt,
+      reason). It also clears the grade on mixed-ticket legs that copied it. Accumulators
+      are graded from the match, so they follow.
+    - **Matching:** each team name given must be whole words of the stored name, with
+      accents ignored. The kick-off date (or the slate date) must equal `--date`. So
+      "Radnicki Nis" never hits "Radnički 1923".
+    - **Safety:** a dry run without `--apply`.
+    - **Real data, local Redis:**
+      - The dry run found exactly 1 match each: Radnički v Partizan (+1 leg) and Renofa v
+        Roasso (+7 legs).
+      - After `--apply` and `npm run settle`:
+        - Radnički 1923 v FK Partizan is settled again at **1–3 (won)** from Statarea's
+          final.
+        - Renofa v Roasso is **pending**, since no source has a final for it.
+      - The removed scores are kept in `resultRemoved`.
+    - **Production:** still graded 0–0, because no write was made there. It needs the
+      owner's approval line and a backup first (see "Needs the user").
 - [x] **I-23 Mixed tickets get their own track record; the day switch fits a phone** (IMP-23-1 ✅).
   - `accumulatorStats(…, { tickets })`; `/api/stats` and `stats.json` add `mixedAccumulators`
     (mixed batches, legs identified by their own day). The daily record is unchanged; the
@@ -509,6 +522,9 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
   1–3 per Statarea. Correcting it changes data in the cloud Redis.
   - **Needs:** a fresh backup, plus an approval line from the owner in
     `docs/vercel/PRODUCTION_APPROVAL.md`, before `npm run unsettle` (slice 5) runs there.
+  - **The tool is built and was used locally:** `npm run unsettle -- --date 2026-12-10
+    --home "Radnicki 1923" --away "Partizan" --reason "in-play TheSportsDB score" --apply`,
+    then `npm run settle`, both with production's `REDIS_URL`.
   - The loop never writes that file.
 
 ## Excluded matches: USC v Penn State removed (2026-12-07)

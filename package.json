@@ -22,6 +22,7 @@
     "start": "node server/index.mjs",
     "fetch": "node scripts/fetch-predictions.mjs",
     "settle": "node scripts/settle.mjs",
+    "unsettle": "node scripts/unsettle.mjs",
     "rebuild-accas": "node scripts/rebuild-accas.mjs",
     "update": "bash scripts/daily-update.sh",
     "test": "vitest run",

@@ -794,6 +794,8 @@ npm run update                 # one full cycle: fetch → settle → materialis
 npm run fetch                  # today's slate (→ Redis + predictions.json)
 npm run settle                 # settle finished matches + rebuild history/stats
 npm run rebuild-accas          # rebuild today's accumulator tickets from the stored slate (no scraping)
+npm run unsettle -- --date YYYY-MM-DD --home "Team" --away "Team" --reason "why" [--apply]
+                               # remove a wrongly graded result (dry run without --apply); settle grades it again
 ```
 
 Schedule it daily (default 00:01, when the day's tickets are built; the running API also does this itself):
