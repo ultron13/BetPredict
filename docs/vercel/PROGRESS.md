@@ -549,3 +549,24 @@ which had not lifted 7 minutes later. To be redone gently.
 
 Deployment `betpredict-lwjbrgei5-…` serves code `5e06ac1`. The cron token was sent only
 through a header file in the scratchpad, deleted afterwards.
+
+## 2026-12-10, iteration 14: V-9 hardening and V-6 schedules verified on production
+
+**Items:** V-9, plus the live check of V-6.
+
+**Results** (details in PLAN V-6 and V-9)
+- **Schedules:** all three `active`. Two early runs failed while Redis was missing. The
+  first run after Redis, settle at 10:35:15 UTC, `succeeded` (1.5 s, 200).
+- **Rate limit:** sequential requests to an uncached route count down 109 to 104, with no
+  fallback or Redis errors from the deployments in use. The Redis errors in the logs all
+  came from the first, Redis-less deployment, still called on its own URL.
+- The Vercel platform challenge from iteration 13 had lifted by 10:36 UTC.
+- The owner made a production deployment at 10:35 UTC (`betpredict-781rjpj0m-…`, commit
+  `d9ad0c7`, the same code plus docs). After it, `/api/health` is 200 `redis:true` and the
+  slate is still there.
+
+**Commands and results:** read-only checks against production, plus docs.
+`npm run verify` was not run: no code changed (last green at `5e06ac1`).
+
+**Next:** V-12, cloud backups and a restore drill. It needs OA-6 (backup storage). First
+check whether the backup script can work against Upstash. Then V-16, the final report.

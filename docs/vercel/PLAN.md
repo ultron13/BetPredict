@@ -160,7 +160,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Still open:** a model that keeps failing is retried on every scheduled run. V-6 limits
   the summaries schedule to the hours after the midnight build.
 
-### V-6 Schedules · done (`f6e935d`; checked on the preview in V-11)
+### V-6 Schedules · done and verified on production (`f6e935d`; iteration 14)
 - **Where:** `vercel.json`, plus a fallback `.github/workflows/schedule.yml`.
 - **Need:**
   - Vercel Schedules (Beta; Hobby allows every 15 min with 15 min jitter, IANA timezone):
@@ -193,6 +193,15 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - **To verify on the preview (V-11):** that Vercel accepts the `schedules` key (the
     `vercel.json` reference page did not list it, though the Schedules pages define it). On
     previews, branch schedules start Inactive.
+
+- **Verified on production (iteration 14):**
+  - `vercel schedules list` shows 3 static schedules in state `active`.
+  - The first runs failed because Redis was not yet connected: settle 09:35:15 UTC (961 ms)
+    and fetch 10:05:54 UTC (57 ms), both before the 10:11 redeploy.
+  - The scheduled settle at **10:35:15 UTC `succeeded`**. Its logs show `cron_started`,
+    `refresh_started by cron`, `[settle] collected 0 final scores`, and `cron_finished ok`
+    in 1,530 ms, 200.
+  - Execution history: `vercel schedules executions list <name>`.
 
 ### V-7 No disk writes on Vercel; serve data from Redis · done (`c609c81`)
 - **Where:**
@@ -263,7 +272,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   `store.mjs`, and the files pass when run one at a time. For the hardening backlog:
   separate databases or `--no-file-parallelism` for the integration run.
 
-### V-9 Verify the existing hardening on Vercel · open
+### V-9 Verify the existing hardening on Vercel · done (iteration 14)
 - **What:**
   - Shared Redis rate limits (B-29) and atomic lock release (B-30).
   - `TRUST_PROXY=1`, so client IPs come from Vercel's header.
@@ -271,6 +280,26 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     as global numbers.
 - **Verify:** on the preview, the rate limit counts across requests, and logged IPs are
   client IPs, not Vercel's.
+
+- **Verified on production (iteration 14):**
+  - **Rate limit:** six sequential `GET /api/auth/session` (`no-store`, cache `MISS`,
+    served in `iad1`) read `RateLimit: limit=120` with `remaining` 109, 108, 107, 106, 105,
+    104 against one falling `reset`. The count carried on from the earlier requests (110).
+  - **Store:** the deployments in use since Redis was connected logged no
+    `rate_limit_store_fallback` and no Redis errors. All 50 `ECONNREFUSED` and the 5
+    fallback lines in the last 30 minutes came from the first production deployment,
+    `dpl_CE8z…` (no Redis), still called on its own URL.
+  - **Limits of this check:** one client cannot choose which instance serves it, so
+    "shared across instances" rests on the limiter using the Redis store (B-29; integration
+    tested over real Redis), not on observing two instances.
+  - **Cached responses:** `/api/dates` is `public, max-age=30` and served from the CDN
+    cache (`HIT`), so cached responses never reach the limiter. That is expected; the data
+    routes are cacheable by design.
+  - **`TRUST_PROXY`:** client IPs in the logs are the caller's (iteration 12).
+  - **`/api/metrics`:** counters are per instance (documented in
+    `docs/VERCEL_OPERATIONS.md`).
+  - **Atomic lock release (B-30):** the cron runs take and release the `refresh` lock. A
+    repeat fetch skipped as `fresh`, and no run reported `locked` wrongly.
 
 ### V-10 Create and link the `betpredict` project; set non-secret preview values · done (`a9d092e`)
 - **Allowed by 20.0.2:**
@@ -298,7 +327,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   Whether `vercel deploy --environment preview` avoids that is undocumented. See
   OWNER_ACTIONS OA-4a.
 
-### V-11 First deployment and smoke tests · done except the shared rate-limit check (iteration 13)
+### V-11 First deployment and smoke tests · done (iterations 11, 13, 14)
 - **Need:**
   - `npm run verify` green.
   - Then `vercel` (preview) from `vercel/deploy`, and check that it reaches Ready.

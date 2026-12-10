@@ -21,6 +21,10 @@ POST with `Authorization: Bearer $CRON_SECRET`.
   - every run writes a `cron:<task>` job record, visible in the admin console.
 - **Answers:** 401 for a wrong token, 503 when `CRON_SECRET` is not set, 500 when the step
   fails, 200 otherwise.
+- **Checking that schedules ran:** `vercel schedules list --scope belo-s-projects` (state
+  `active`) and `vercel schedules executions list fetch-hourly --scope belo-s-projects`
+  (`status` succeeded/failed, `firedAt`). The first scheduled settle on production
+  succeeded at 10:35 UTC on 2026-12-10.
 - **Running a job by hand:**
   ```
   set -a; . /home/belo/.config/betpredict/vercel-secrets.env; set +a
