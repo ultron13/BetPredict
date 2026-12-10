@@ -42,7 +42,8 @@ All 16 rows are VERIFIED, with evidence in PROGRESS.
 7. **Backend:** the same origin, `/api/*` (function `api/index.mjs`, region iad1).
 8. **Database:** Redis (the app's only database).
 9. **Redis provider:** Upstash for Redis via the Vercel Marketplace, free tier,
-   `betpredict-redis`, iad1, connected to production and preview (shared).
+   `betpredict-redis`, iad1, connected to production only. Previews use their own Redis
+   Cloud database, `betpredict-redis-preview` (free, 30 MB, iad1; V-18).
 10. **Background processing:** in-process steps (`IN_PROCESS_STEPS`) under a shared Redis
     lock (6 min). The fetch publishes the tickets with AI summaries pending, and
     `/api/cron/summaries` fills them in 150 s slices.
@@ -70,7 +71,8 @@ All 16 rows are VERIFIED, with evidence in PROGRESS.
     deploys on 2026-12-10 ("please deploy always for this project").
 17. **Smoke tests:** as in the table above. Every check passed except the two not yet
     observable: a settled result, and the midnight build.
-18. **Outstanding:** no blockers.
+18. **Outstanding:**
+    - None blocking. Previews' own database (V-18) is done.
     - **To observe once on their own:** tonight's 00:01 build, the 00:00–03:45 summaries,
       and the 04:15 backup. Each has already run by hand on production.
     - **Hobby terms:** whether the Hobby plan's fair-use and commercial-use terms fit this

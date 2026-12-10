@@ -486,6 +486,43 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     required both), in the VERCEL.md 20.0.5a table and in
     `docs/VERCEL_ENVIRONMENT_VARIABLES.md`.
 
+### V-18 Previews get their own database · done 2026-12-10 (owner's request; OA-10 done)
+- **Why:** the repo is connected to Vercel, so every branch push makes a preview. Previews
+  use `betpredict-redis`, the production database, and anything a preview writes lands in
+  live data.
+- **Done when:**
+  - previews read and write a separate Redis, and production's `betpredict-redis` is
+    connected to production only;
+  - a preview's `/api/health` shows `redis:true`, and a key written through the preview is
+    absent from production.
+- **Tried (2026-12-10):**
+  - a second Upstash database for the team (`betpredict-redis-preview`, iad1) was refused:
+    "Upstash for Redis has no free plan available for this team ... Choose a paid plan";
+  - Redis Cloud (`vercel integration add redis`) needs its marketplace terms accepted
+    first (OA-10).
+- **Not done meanwhile:** production's database stays connected to preview until the new
+  one exists. Disconnecting it now would make every preview answer 503 `config_invalid`
+  (V-17).
+- **Done (2026-12-10, after OA-10):**
+  - Redis Cloud `betpredict-redis-preview` created on the free plan ("Redis/30 MB", "One
+    free database per account", no payment method), iad1;
+  - production's store narrowed to production (dry run first), and the new one connected
+    to preview (`REDIS_URL`, `rediss://`);
+  - CLI preview `betpredict-k80fxrhte-…`: health `redis:true`;
+  - **separation proven:** an account registered on the preview gave `user:email:…` exists
+    1 in the preview database and 0 in production's (31 keys, unchanged); it was deleted
+    (204);
+  - the preview was seeded once via `/api/cron/fetch` (200, 144 matches; 4.7 MB used);
+    production health and data unchanged (171 matches, settled 1).
+- **Steps as planned:**
+  1. `vercel integration add redis --name betpredict-redis-preview --meta Region=iad1
+     --no-connect --no-env-pull --no-claim`, on its free plan. If there is none, stop and
+     ask the owner.
+  2. `vercel storage update betpredict-redis -e production`.
+  3. Connect the new store to preview only, with the variable the app reads (`REDIS_URL`).
+  4. Redeploy a preview, check health, and prove the separation with a throwaway key; then
+     update docs and FACTS.
+
 ### V-16 Final report and acceptance table · done (iteration 16; refreshed when rows change)
 - `docs/vercel/REPORT.md`, laid out as in 20.20, with every 20.19 row marked VERIFIED /
   PARTIALLY VERIFIED / BLOCKED / NOT IMPLEMENTED / NOT APPLICABLE, each with evidence from

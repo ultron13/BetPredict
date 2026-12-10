@@ -28,7 +28,7 @@ the next deployment). Claude then runs the remaining smoke tests.
 
 | Question | Choice | Why |
 |---|---|---|
-| Redis (OA-1) | **Upstash for Redis**, Vercel Marketplace, free tier, named `betpredict-redis`, region **iad1** (Washington), connected to production and preview | Free: 256 MB and 500K commands a month. Persistence is always on, and eviction is off by default, so slates are not dropped. `iad1` is where the project's functions run, so each command is a short hop. (Cape Town, `cpt1`, would sit near you but far from the functions.) The app's TLS (`rediss://`) and fast-fail handling were built for this (V-8). |
+| Redis (OA-1) | **Upstash for Redis**, Vercel Marketplace, free tier, named `betpredict-redis`, region **iad1** (Washington), connected to production (preview had it until 2026-12-10; previews now have their own Redis Cloud database, see docs/VERCEL_DATABASE.md) | Free: 256 MB and 500K commands a month. Persistence is always on, and eviction is off by default, so slates are not dropped. `iad1` is where the project's functions run, so each command is a short hop. (Cape Town, `cpt1`, would sit near you but far from the functions.) The app's TLS (`rediss://`) and fast-fail handling were built for this (V-8). |
 | Local Redis | Unchanged | The database is not connected to "development" and its URL is not pulled, so `npm run dev` keeps using your local Redis. |
 | Secrets (OA-2) | Added to production **and** preview as Sensitive (write-only) | Piped from `.env` or freshly generated, never typed, printed or committed. |
 | Scheduler (OA-3) | **Vercel Schedules** (already in `vercel.json`) | No extra accounts or repository secrets. Times are in Johannesburg time. About 1,984 runs a month against 5,000 allowed. The GitHub Actions workflow stays switched off as a fallback. |
@@ -73,9 +73,8 @@ the next deployment). Claude then runs the remaining smoke tests.
 
 ## Things to know
 
-- **Preview and production share one database.** A test on a preview writes to the same
-  data. For one owner this is simpler and free. A separate preview database is a second
-  `integration add` connected to preview only.
+- **Previews have their own database** (since 2026-12-10, V-18): Redis Cloud
+  `betpredict-redis-preview`. Tests on a preview never touch production data.
 - **Production is public at `betpredict.vercel.app`.** Vercel Authentication protects
   previews and deployment URLs, but not the production domain.
 - **The project has no GitHub connection.** Pushing deploys nothing; deployments happen

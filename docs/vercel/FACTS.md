@@ -182,6 +182,19 @@ anyone relies on the free tier.
   cdg1`, connected to production and development. The connection set
   `BLOB_READ_WRITE_TOKEN` (type Config).
 
+## Redis for previews (seen 2026-12-10, from the CLI and the Vercel API)
+
+- **Upstash:** a second Upstash database for the team was refused: "Upstash for Redis has
+  no free plan available for this team, for example because the free tier is already in
+  use. Choose a paid plan".
+- **Redis Cloud** (`vercel integration add redis`) first needs its marketplace terms
+  accepted by the owner. Its plan after that: "Redis/30 MB", cost "One free database per
+  account", `paymentMethodRequired: false`.
+- **Metadata:** `Region iad1`, `StorageType RAM only`, `HighAvailability None`. It sets only
+  `REDIS_URL` (`rediss://`).
+- `vercel storage update <store> -e production` narrows a store's environments, and
+  `--dry-run` shows the plan first.
+
 ## Still to check (open questions, not facts)
 
 - Whether the Hobby plan's terms allow this use (commercial use). Read the Vercel fair-use

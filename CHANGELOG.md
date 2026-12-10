@@ -43,6 +43,7 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
 
 - Daily off-site Redis backup (`POST /api/cron/backup`, schedule `backup-daily`) into a private Vercel Blob store in another region, keeping 30; `npm run redis:backup-fetch` downloads the newest (V-12).
 - `npm run vercel:rollback-drill`: rolls production back and forward again, checking health at each step.
+- Previews have their own database: Redis Cloud `betpredict-redis-preview` (free, 30 MB, iad1), connected to preview only. Production's Upstash database is connected to production only, so tests on a preview never touch live data (V-18).
 - `npm run loop:branch`: every Ralph loop run gets its own `loop/<task>-<start time>` branch cut from `main`, created in iteration 1 and reused after; the loop prompts run it first in every iteration. `main` deploys production (the repo is connected to Vercel), so loops never commit to it.
 
 **Security**
