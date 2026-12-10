@@ -3,6 +3,20 @@
 Notable changes to BetPredict. Dates are when the work landed on the `ralph/hardening` branch.
 Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 
+## Unreleased (branch `vercel/deploy`)
+
+Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
+
+**Added**
+- The API can run as one Vercel Function: `api/index.mjs`, `server/vercel.mjs` and
+  `vercel.json` (rewrites, SPA fallback, the front end's security headers) (V-1).
+  `server/build.mjs` assembles the app for both the container route and Vercel; the
+  container route is unchanged.
+
+**Security**
+- `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
+  skip only `.env.local` (V-1).
+
 ## Unreleased (branch `ralph/hardening`, not yet merged to `main`)
 
 ### 2026-12-09, loop 3: operations, deployment and security automation

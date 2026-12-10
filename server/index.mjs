@@ -10,55 +10,21 @@
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { createApp } from './app.mjs'
-import { loadServerConfig } from './config.mjs'
-import { assistantFromEnv } from './assistant.mjs'
-import { createRefresher } from './refresh.mjs'
-import { createAutoUpdater } from './auto-update.mjs'
+import { buildApp, defaultLog as log } from './build.mjs'
 import * as store from '../scripts/lib/store.mjs'
-import { redisRateStore } from './rate-store.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ENV_FILE = join(ROOT, '.env')
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 
-const log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }))
-
-const { config, errors, warnings } = loadServerConfig(process.env)
+// Every setting is checked first (server/config.mjs); a bad one stops startup with exit code 1.
+const { app, config, errors, warnings, autoUpdater } = buildApp({ env: process.env, root: ROOT, runtime: 'server', log, store })
 for (const w of warnings) log('warn', 'config_warning', { detail: w })
 if (errors.length) {
   for (const e of errors) log('error', 'config_invalid', { detail: e })
   process.exit(1)
 }
 const PORT = config.port
-// A finished refresh clears the API's slate cache, so new data shows at once.
-let clearCache = () => {}
-const refresher = createRefresher({ log, onDone: () => clearCache() })
-const autoUpdater = createAutoUpdater({ refresher, store, minutes: config.autoUpdateMinutes, log })
-const app = createApp({
-  log,
-  assistant: assistantFromEnv(process.env, { log }),
-  refresher,
-  autoUpdater,
-  assistantRatePerMin: config.assistantRatePerMin,
-  distDir: join(ROOT, 'dist'),
-  dataDir: join(ROOT, 'public', 'data'),
-  // Production: no cross-origin readers unless CORS_ORIGIN names them (B-17).
-  corsOrigin: config.corsOrigin,
-  rateLimitPerMin: config.rateLimitPerMin,
-  // Limits counted in Redis, shared by every API process on it (B-29); per process if Redis fails.
-  rateLimitStore: (name) => redisRateStore({ getClient: store.getClient, prefix: `rl:${name}:`, log }),
-  trustProxy: config.trustProxy,
-  // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
-  secureCookie: config.secureCookie,
-  // One JSON line per API request; GET /api/metrics when METRICS_TOKEN is set.
-  accessLog: true,
-  metricsToken: config.metricsToken,
-  // Two-step sign-in for any account, admins first (B-31-b-1); off without MFA_KEY.
-  mfaKey: config.mfaKey,
-})
-
-clearCache = () => app.locals.clearCache()
 
 const server = app.listen(PORT, () => {
   console.log(`[api] listening on :${PORT}`)

@@ -1,0 +1,19 @@
+# Never uploaded by the Vercel CLI (V-1). The CLI skips .env.local and .env.*.local by default
+# but NOT .env (docs/vercel/FACTS.md), so secrets are listed here explicitly.
+.env
+.env.*
+!.env.example
+backups
+logs
+coverage
+reports
+research_notes
+playwright-report
+e2e/.results
+.playwright-mcp
+.claude
+.agents
+RALPH_LP.md
+VERCEL.md
+dist
+node_modules

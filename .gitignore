@@ -20,3 +20,6 @@ playwright-report
 
 # Redis backups (scripts/redis-backup.sh): data, never committed
 backups/
+
+# Vercel CLI project link (vercel link): local only
+.vercel
