@@ -1,5 +1,5 @@
 // Scheduled work as protected endpoints (V-4): Vercel Schedules (or a GitHub Actions schedule)
-// POST /api/cron/fetch and /api/cron/settle with `Authorization: Bearer $CRON_SECRET`. They do
+// POST /api/cron/fetch, /api/cron/settle (and /api/cron/summaries on Vercel, V-5) with `Authorization: Bearer $CRON_SECRET`. They do
 // what one auto-updater tick does (server/auto-update.mjs), one step per call so each fits the
 // function time limit (docs/vercel/FACTS.md: 300 s on Hobby; fetch took up to 220 s locally).
 //
@@ -16,6 +16,9 @@ import express from 'express'
 import { decideSteps } from './auto-update.mjs'
 
 export const CRON_TASKS = ['fetch', 'settle']
+// On Vercel the fetch defers the AI summaries to their own step (V-5); the container route
+// writes them during the fetch, so it has no such task.
+export const CRON_TASKS_DEFERRED = [...CRON_TASKS, 'summaries']
 // A slate younger than this is fresh: the call is skipped. Below the hourly interval, because
 // Schedules on Hobby add up to 15 minutes of jitter (FACTS.md): with 60, a run 50 minutes after
 // the last would be skipped and the slate would reach two hours old. Duplicate deliveries come
@@ -40,15 +43,16 @@ export function bearerMatches(header, secret) {
  *   store: { acquireLock: Function, releaseLock: Function, listDates: Function, getSlate: Function },
  *   getDb: () => Promise<any>,
  *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
+ *   tasks?: string[],
  *   now?: () => Date, minutes?: number, lockTtlMs?: number,
  *   log?: (level: string, msg: string, extra?: object) => void,
  * }} options
  */
-export function cronRouter({ secret, store, getDb, runStep, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {} }) {
+export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {} }) {
   const r = express.Router()
   r.post('/:task', async (req, res) => {
     const task = req.params.task
-    if (!CRON_TASKS.includes(task)) return res.status(404).json({ error: 'not_found' })
+    if (!tasks.includes(task)) return res.status(404).json({ error: 'not_found' })
     res.set('Cache-Control', 'no-store')
     if (!secret) return res.status(503).json({ error: 'cron_unavailable', message: 'CRON_SECRET is not set.' })
     if (!bearerMatches(req.get('authorization'), secret)) {

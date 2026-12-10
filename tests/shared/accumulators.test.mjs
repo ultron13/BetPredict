@@ -250,6 +250,42 @@ describe('AI summaries', () => {
     expect(report).toMatchObject({ status: 'ok', count: built.length })
   })
 
+  it('V-5 a deadline leaves the remaining tickets pending, never invented, and a later run finishes them', async () => {
+    const list = buildAccumulators(slateOf(manyMatches(8, { expertOn: (i) => i < 2 })), { sizes: [2, 4, 6], tickets: 1 })
+    const built = list.filter((a) => a.status === 'built')
+    expect(built.length).toBeGreaterThan(2)
+    let t = 0
+    const now = () => t
+    const chatImpl = vi.fn(async () => { t += 60_000; return { text: 'Written.', model: 'm' } })
+    // Two summaries start before the deadline (t = 0 and 60 s); the third would start at 120 s.
+    const first = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl, deadline: 120_000, now })
+    expect(chatImpl).toHaveBeenCalledTimes(2)
+    expect(first).toEqual({ status: 'pending', count: 2, model: 'm', pending: built.length - 2 })
+    expect(built.slice(2).every((a) => a.ai === null && a.aiPending === true)).toBe(true)
+
+    const second = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl, onlyMissing: true, deadline: Infinity, now })
+    expect(second).toEqual({ status: 'ok', count: built.length, model: 'm' })
+    expect(built.every((a) => a.ai?.summary === 'Written.' && !a.aiPending)).toBe(true)
+  })
+
+  it('V-5 deadline 0 (summaries deferred) calls nothing and marks every ticket pending', async () => {
+    const list = accas()
+    const chatImpl = vi.fn()
+    const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl, deadline: 0 })
+    expect(chatImpl).not.toHaveBeenCalled()
+    const built = list.filter((a) => a.status === 'built')
+    expect(report).toEqual({ status: 'pending', count: 0, model: 'm', pending: built.length })
+  })
+
+  it('V-5 pending outranks errors, so the run is resumed; the errors are still reported', async () => {
+    const list = accas()
+    let t = 0
+    const chatImpl = vi.fn(async () => { t += 100_000; throw new Error('rate limited') })
+    const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl, deadline: 50_000, now: () => t })
+    expect(chatImpl).toHaveBeenCalledTimes(1)
+    expect(report).toMatchObject({ status: 'pending', count: 0, error: expect.stringContaining('rate limited') })
+  })
+
   it('skips without a key and never calls the model', async () => {
     const chatImpl = vi.fn()
     expect(await summariseAccumulators(accas(), { apiKey: '', chatImpl })).toEqual({ status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' })

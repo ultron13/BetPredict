@@ -120,6 +120,38 @@ export function jobStatus(reports) {
   return ran.some((r) => ['error', 'partial', 'degraded'].includes(r.status)) ? 'partial' : 'ok'
 }
 
+// A summary is only started within this many ms of the step's start. One summary can take up
+// to 2 × 60 s (two attempts, scripts/lib/acca-ai.mjs), so the step ends by about 270 s, inside
+// Vercel's 300 s limit on Hobby (docs/vercel/FACTS.md).
+export const SUMMARY_BUDGET_MS = 150_000
+
+/**
+ * The scheduled `summaries` step (V-5): writes the missing AI summaries of today's published
+ * tickets, as many as the time budget allows, and saves the slate; the next run continues.
+ * The tickets and their legs never change here. Resolves to what it did.
+ */
+export async function fillSummaries({
+  dateISO = todayISO(), load = getSlate, save = saveSlate, summarise = summariseAccumulators,
+  aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
+  env = process.env, budgetMs = SUMMARY_BUDGET_MS, now = Date.now, log = console.log,
+} = {}) {
+  const slate = await load(dateISO)
+  const before = slate?.accumulatorsMeta?.ai?.status
+  if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(before)) {
+    return { status: 'nothing', date: dateISO, ai: before ?? null }
+  }
+  if (!aiKey) return { status: 'skipped', date: dateISO, note: 'OPENROUTER_API_KEY not set' }
+  const aiMax = Number.parseInt(env.ACCA_AI_MAX ?? '', 10)
+  const report = await summarise(slate.accumulators, {
+    apiKey: aiKey, model: aiModel, sources: slate.sources, log, onlyMissing: true,
+    deadline: now() + budgetMs, now, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}),
+  })
+  slate.accumulatorsMeta = { ...slate.accumulatorsMeta, ai: { ...report, retriedAt: new Date(now()).toISOString() } }
+  await save(dateISO, slate)
+  const pending = 'pending' in report ? report.pending : 0
+  return { status: report.status, date: dateISO, count: report.count, ...(pending ? { pending } : {}) }
+}
+
 export async function run({
   dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
@@ -127,6 +159,9 @@ export async function run({
   // In the API process (server/refresh.mjs IN_PROCESS_STEPS) the Redis client is shared, so it
   // must stay open, and a slate that was not saved is a failed run (V-3).
   close = closeStore, requireSave = false,
+  // On Vercel (V-5) the tickets are published without summaries, marked pending; the scheduled
+  // `summaries` step (fillSummaries) writes them in batches that fit the time limit.
+  deferSummaries = false,
 } = {}) {
   const startedAt = new Date().toISOString()
   console.log(`[fetch] building slate for ${dateISO}`)
@@ -260,13 +295,15 @@ export async function run({
     console.log('[fetch] keeping the accumulators already published for this date')
     // Posted while the AI failed (free models are often rate-limited at midnight): fill in the
     // missing summaries now. The tickets, their legs and builtAt stay as published.
-    if (aiKey && ['error', 'partial'].includes(payload.accumulatorsMeta?.ai?.status)) {
+    if (aiKey && !deferSummaries && ['error', 'partial', 'pending'].includes(payload.accumulatorsMeta?.ai?.status)) {
       const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, onlyMissing: true, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
       payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
     }
   } else {
     payload.accumulators = buildAccumulators(payload, { now: clock() }) // never a game already started (I-19)
-    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
+    // Deferred: a deadline already passed marks every ticket to summarise as pending (and the
+    // ones beyond ACCA_AI_MAX as skipped) without calling the model.
+    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}), ...(deferSummaries ? { deadline: 0 } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}) }
   }
   const built = payload.accumulators.filter((a) => a.status === 'built')

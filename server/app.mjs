@@ -121,7 +121,7 @@ export function createApp({
   metricsToken = null,
   metrics = createMetrics(),
   // Scheduled work (V-4): { secret, runStep, minutes? }. Without it /api/cron/* does not exist.
-  cron = /** @type {null | { secret: string | null, runStep: (task: string) => Promise<{ exitCode: number, error?: string }>, minutes?: number }} */ (null),
+  cron = /** @type {null | { secret: string | null, runStep: (task: string) => Promise<{ exitCode: number, error?: string }>, tasks?: string[], minutes?: number }} */ (null),
   log = (level, msg, extra = {}) => console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra })),
 } = {}) {
   // Tiny in-process cache so bursts of traffic don't re-read Redis. The promise is cached, so
@@ -196,7 +196,7 @@ export function createApp({
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
   // Before the CSRF guard: a scheduler has no browser or cookies, only its bearer token (V-4).
   if (cron) {
-    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log }))
+    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log }))
   }
   app.use('/api', csrfGuard)
 

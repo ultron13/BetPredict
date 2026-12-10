@@ -392,6 +392,10 @@ describe('fetch-predictions run (mocked providers)', () => {
     const noKey = await run({ dateISO: '2026-12-04', out: join(dir, 'p3c.json'), save, load: async () => structuredClone(missing), aiKey: '', summarise: refill, db: memDb(), env: {} })
     expect(refill).not.toHaveBeenCalled()
     expect(noKey.accumulatorsMeta.ai.status).toBe('error')
+    // V-5, on Vercel: published tickets missing summaries are left to the summaries step.
+    const deferred = await run({ dateISO: '2026-12-04', out: join(dir, 'p3d.json'), save, load: async () => structuredClone(missing), aiKey: 'k', summarise: refill, db: memDb(), env: {}, deferSummaries: true })
+    expect(refill).not.toHaveBeenCalled()
+    expect(deferred.accumulatorsMeta.ai.status).toBe('error')
 
     // EXCL-05: an excluded match leaves the slate on every run, and published tickets that
     // held it are rebuilt (and summarised again) rather than kept.
@@ -402,6 +406,10 @@ describe('fetch-predictions run (mocked providers)', () => {
     expect(cleaned.accumulators.some((acc) => acc.legs?.some((l) => l.matchId === 'celtics-vs-knicks'))).toBe(false)
     expect(cleaned.accumulatorsMeta.excludedMatches).toEqual(['basketball|celtics-vs-knicks'])
     expect(summarise).toHaveBeenCalled()
+    // V-5: newly built tickets with summaries deferred: the model is asked for nothing now.
+    summarise.mockClear()
+    await run({ dateISO: '2026-12-04', out: join(dir, 'p4b.json'), save, load: async () => structuredClone(holding), aiKey: 'k', aiModel: 'm', summarise, db: memDb(), env: {}, excluded: [{ id: 'celtics-vs-knicks', sport: 'basketball' }], deferSummaries: true })
+    expect(summarise).toHaveBeenCalledWith(expect.any(Array), expect.objectContaining({ deadline: 0 }))
     summarise.mockClear()
 
     // All bettingexpert sports failing → error; some failing → partial.

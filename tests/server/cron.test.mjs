@@ -191,6 +191,23 @@ describe('V-4 CRON_SECRET setting', () => {
     }
   })
 
+  it('V-5 only Vercel has the summaries task; the container writes them during the fetch', async () => {
+    const env = { CRON_SECRET: SECRET }
+    const vercel = buildApp({ env, root: '/nonexistent', runtime: 'vercel', log: () => {} })
+    const server = buildApp({ env, root: '/nonexistent', runtime: 'server', log: () => {} })
+    // Without a token: 401 means the task exists; 404 means it does not.
+    expect((await request(vercel.app).post('/api/cron/summaries')).status).toBe(401)
+    expect((await request(server.app).post('/api/cron/summaries')).status).toBe(404)
+  })
+
+  it('V-5 the summaries task runs its step under the lock, with no freshness check', async () => {
+    const store = fakeStore({ slateDate: today(), generatedAt: minutesAgo(1) })
+    const runStep = vi.fn(async () => ({ exitCode: 0 }))
+    const app = createApp({ store, db: createDb(memoryKv(), { log: { warn: () => {} } }), log: () => {}, cron: { secret: SECRET, runStep, tasks: ['fetch', 'settle', 'summaries'] } })
+    expect((await request(app).post('/api/cron/summaries').set(auth)).body).toMatchObject({ task: 'summaries', status: 'ok' })
+    expect(runStep).toHaveBeenCalledWith('summaries')
+  })
+
   it('both runtimes mount /api/cron: 503 until the secret is set', async () => {
     for (const runtime of ['vercel', 'server']) {
       const { app } = buildApp({ env: {}, root: '/nonexistent', runtime, log: () => {} })

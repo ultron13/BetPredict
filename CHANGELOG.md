@@ -25,6 +25,10 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   data snapshot out of the build, so the front end never falls back to an old slate there
   (V-7).
 
+- On Vercel, AI ticket summaries are written by `POST /api/cron/summaries` in batches that
+  fit the time limit and continue where the last stopped. Until then a ticket says its summary
+  is still being written (V-5).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

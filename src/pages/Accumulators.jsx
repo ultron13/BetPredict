@@ -133,6 +133,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
           ? <p className="muted">Not shown: it was written from the retired placeholder model&apos;s numbers.</p>
           : acca.ai?.summary ? <p>{acca.ai.summary}</p>
             : acca.aiSkipped ? <p className="muted">No AI summary for this ticket (summaries are written for ticket 1 of each size).</p>
+              : acca.aiPending ? <p className="muted">The AI summary is still being written. Check back shortly.</p>
               : <p className="muted">No AI summary was generated for this accumulator.</p>}
       </section>
 

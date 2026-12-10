@@ -50,7 +50,10 @@ async function summariseOne(chatImpl, { apiKey, model, messages }) {
   return { ...last, text: trimmed }
 }
 
-export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = (..._args) => {}, max = ACCA_AI_MAX, onlyMissing = false } = {}) {
+// `deadline` (V-5, Vercel): a summary is only started before this time (ms since the epoch),
+// so a run fits the function time limit. Tickets not reached are left `aiPending` (no summary,
+// no error) for the next run, which passes onlyMissing; nothing is invented meanwhile.
+export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = (..._args) => {}, max = ACCA_AI_MAX, onlyMissing = false, deadline = Infinity, now = Date.now } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
   const limit = Number.isInteger(max) && max >= 0 ? max : ACCA_AI_MAX
@@ -60,8 +63,15 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
   // onlyMissing (a later run on posted tickets): keep the summaries already written.
   let ok = onlyMissing ? built.filter((a) => a.ai?.summary).length : 0
   const errors = []
+  let pending = 0
   for (const a of built) {
     if (onlyMissing && a.ai?.summary) continue
+    if (now() >= deadline) {
+      Object.assign(a, { ai: null, aiPending: true })
+      pending++
+      continue
+    }
+    delete a.aiPending
     try {
       const out = await summariseOne(chatImpl, { apiKey, model, messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: accaPrompt(a, sources) }] })
       a.ai = { summary: out.text, model: out.model }
@@ -71,7 +81,8 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
       errors.push(`${a.size}: ${e.code || e.message}`)
     }
   }
-  log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
-  const status = ok === built.length ? 'ok' : ok > 0 ? 'partial' : 'error'
-  return { status, count: ok, model, ...(errors.length ? { error: errors.join('; ') } : {}) }
+  log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${pending ? `, ${pending} left for the next run` : ''}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
+  // 'pending': work remains that a later run will do; it outranks partial/error so it is resumed.
+  const status = pending ? 'pending' : ok === built.length ? 'ok' : ok > 0 ? 'partial' : 'error'
+  return { status, count: ok, model, ...(pending ? { pending } : {}), ...(errors.length ? { error: errors.join('; ') } : {}) }
 }

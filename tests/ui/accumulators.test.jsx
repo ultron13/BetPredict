@@ -128,6 +128,13 @@ describe('Accumulators page', () => {
     expect(screen.getAllByText('Copy is not available here').length).toBeGreaterThan(0)
   })
 
+  it('V-5 a ticket whose summary is still being written says so', () => {
+    const s = testSlate()
+    for (const a of s.accumulators.filter((x) => x.status === 'built')) Object.assign(a, { ai: null, aiPending: true })
+    renderPage(s)
+    expect(screen.getAllByText(/The AI summary is still being written/).length).toBeGreaterThan(0)
+  })
+
   it('formats tiny chances with significant figures', () => {
     expect(chanceText(0.25)).toBe('25.0% (about 1 in 4)')
     expect(chanceText(0.0012)).toBe('0.12% (about 1 in 830)')

@@ -4,8 +4,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const fetchRun = vi.fn(async () => ({}))
+const fillSummaries = vi.fn(async () => ({ status: 'nothing' }))
 const settleRun = vi.fn(async () => ({}))
-vi.mock('../../scripts/fetch-predictions.mjs', () => ({ run: fetchRun }))
+vi.mock('../../scripts/fetch-predictions.mjs', () => ({ run: fetchRun, fillSummaries }))
 vi.mock('../../scripts/settle.mjs', () => ({ run: settleRun }))
 
 const { createRefresher, IN_PROCESS_STEPS, STEPS } = await import('../../server/refresh.mjs')
@@ -55,6 +56,7 @@ describe('V-3 IN_PROCESS_STEPS', () => {
     const opts = fetchRun.mock.calls[0][0]
     expect(opts.requireSave).toBe(true)
     expect(opts.out).toBeNull() // V-7: no snapshot file on Vercel's read-only filesystem
+    expect(opts.deferSummaries).toBe(true) // V-5: summaries are their own step
     expect(opts.close).not.toBe(store.close)
     await expect(opts.close()).resolves.toBeUndefined()
   })
@@ -66,6 +68,13 @@ describe('V-3 IN_PROCESS_STEPS', () => {
     expect(s).toMatchObject({ getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate })
     expect(s.closeStore).not.toBe(store.close)
     await expect(s.closeStore()).resolves.toBeUndefined()
+  })
+
+  it('V-5 the summaries step runs fillSummaries; its errors fail the step', async () => {
+    await IN_PROCESS_STEPS.summaries()
+    expect(fillSummaries).toHaveBeenCalledOnce()
+    fillSummaries.mockRejectedValueOnce(new Error('redis down'))
+    expect(await createRefresher({ steps: IN_PROCESS_STEPS }).start('cron', ['summaries']).done).toMatchObject({ exitCode: 1, error: 'redis down' })
   })
 
   it('a step error reaches the refresher as a failed step', async () => {

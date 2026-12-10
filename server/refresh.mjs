@@ -25,7 +25,12 @@ const keepOpen = async () => {}
 export const IN_PROCESS_STEPS = {
   fetch: async () => {
     const { run } = await import('../scripts/fetch-predictions.mjs')
-    await run({ out: null, close: keepOpen, requireSave: true })
+    await run({ out: null, close: keepOpen, requireSave: true, deferSummaries: true })
+  },
+  // V-5: the AI summaries the fetch deferred, in batches that fit the time limit.
+  summaries: async () => {
+    const { fillSummaries } = await import('../scripts/fetch-predictions.mjs')
+    await fillSummaries()
   },
   settle: async () => {
     const [{ run }, store] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs')])

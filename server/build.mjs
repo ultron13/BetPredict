@@ -11,7 +11,7 @@ import { createApp } from './app.mjs'
 import { loadServerConfig } from './config.mjs'
 import { assistantFromEnv } from './assistant.mjs'
 import { createRefresher, IN_PROCESS_STEPS } from './refresh.mjs'
-import { stepRunner } from './cron.mjs'
+import { stepRunner, CRON_TASKS, CRON_TASKS_DEFERRED } from './cron.mjs'
 import { createAutoUpdater } from './auto-update.mjs'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { redisRateStore } from './rate-store.mjs'
@@ -60,7 +60,7 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
     // Two-step sign-in for any account, admins first (B-31-b-1); off without MFA_KEY.
     mfaKey: config.mfaKey,
     // /api/cron/* with CRON_SECRET; without a secret the routes answer 503.
-    cron: { secret: config.cronSecret, runStep: stepRunner(cronRefresher) },
+    cron: { secret: config.cronSecret, runStep: stepRunner(cronRefresher), tasks: server ? CRON_TASKS : CRON_TASKS_DEFERRED },
   })
   clearCache = () => app.locals.clearCache()
   return { app, config, errors, warnings, refresher, autoUpdater }
