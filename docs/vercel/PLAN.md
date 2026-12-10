@@ -87,7 +87,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 - **Depends on V-7:** on Vercel, the fetch writes `public/data` before saving to Redis, and
   settle's `materialise` writes files. Both fail on the read-only filesystem until V-7.
 
-### V-4 Protected, idempotent scheduled endpoints · open
+### V-4 Protected, idempotent scheduled endpoints · done (`6765de7`)
 - **Where:** new `/api/cron/fetch`, `/api/cron/settle`, `/api/cron/summaries` and
   `/api/cron/tickets`.
 - **Need:**
@@ -106,6 +106,28 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - A second call for the same day does nothing.
   - The job record is written on success and on failure.
   - No secret appears in logs (log capture).
+
+- **Built (iteration 4):**
+  - Two endpoints, `POST /api/cron/fetch` and `POST /api/cron/settle` (`server/cron.mjs`),
+    one step per call. Local job records show fetch at a median of 42 s and up to 220 s
+    over the last 60 runs, against a 300 s limit, so fetch and settle never share a call.
+  - The "tickets" task is not a separate endpoint. The first fetch of a new local day builds
+    the day's slate and tickets (`decideSteps`, as the auto-updater does), so scheduling
+    fetch at 00:01 `Africa/Johannesburg` gives the midnight build. A second call that day is
+    skipped while the slate is fresh.
+  - "Summaries" moves to V-5.
+  - Fetch is skipped while the newest slate is under **45 minutes** old
+    (`CRON_FRESH_MINUTES`). With 60 minutes, the 15 minutes of Hobby jitter could skip every
+    other hourly run.
+  - The lock `refresh` is shared with the container's auto-updater. Its TTL is 6 minutes:
+    longer than the 300 s limit, so a call cut off at the limit frees it well before the next
+    run.
+  - Job records are `cron:fetch` and `cron:settle`. Skips are logged as `cron_skipped` and
+    not recorded as jobs.
+  - The routes sit before the CSRF guard; the bearer token is their only credential.
+  - `CRON_SECRET` is validated (at least 16 characters, no whitespace), and both runtimes
+    mount the routes. On Vercel the steps run in process through their own refresher, which
+    the admin console never gets.
 
 ### V-5 AI summaries run in resumable batches within 300 s · open
 - **Where:** `scripts/lib/acca-ai.mjs` and the summaries step: about 11 sequential

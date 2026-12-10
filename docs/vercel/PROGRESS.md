@@ -156,3 +156,54 @@ only an explicit test.
 **Commit:** `c4cff71`.
 
 **Next:** V-4, the protected, idempotent scheduled endpoints, with `CRON_SECRET` in config.
+
+## 2026-12-10, iteration 4: V-4 protected, idempotent scheduled endpoints
+
+**Item:** V-4.
+
+**Measured first:** the last 60 `fetch` job records in the local Redis, read-only: median
+41.9 s, maximum 220.3 s (AI summaries included). Against Hobby's 300 s limit, each call runs
+one step.
+
+**Changes**
+- `server/cron.mjs`: `POST /api/cron/fetch` and `POST /api/cron/settle`.
+  - The token check is `Authorization: Bearer <CRON_SECRET>`: SHA-256 digests compared with
+    `timingSafeEqual`. It answers 401, logged without the token, or 503 when no secret is
+    set.
+  - The shared `refresh` lock has a 6-minute TTL; an overlapping call is skipped as `locked`.
+  - Fetch is skipped while the newest slate is under 45 minutes old. It runs on a new local
+    day, which is the midnight ticket build, and when there is no slate at all.
+  - Each run writes a `cron:<task>` job record. A failed step answers 500 with its error,
+    and the job is recorded as `error`. A failure to write the job record does not stop the
+    run.
+- `server/app.mjs` mounts `/api/cron` before the CSRF guard when given a `cron` option.
+- `server/build.mjs`:
+  - On Vercel the cron steps run in process (V-3) through their own refresher, which the
+    admin console never gets.
+  - The container route reuses its spawning refresher.
+- `server/config.mjs`: `CRON_SECRET` must be at least 16 characters with no whitespace. The
+  error never echoes the value.
+- `server/refresh.mjs`: the `steps` option is typed as spawn arguments or functions (a type
+  check fix).
+- Documented in `.env.example` and README (settings table, API table).
+- `tests/server/cron.test.mjs` (16): token matching, no route without the option, 503, 401
+  with nothing logged, no CSRF header needed, `no-store`, unknown task and GET give 404,
+  stale fetch runs and records, fresh fetch skipped, new day runs, no slate runs,
+  overlapping calls (one runs), failed step gives 500 and a recorded error, throwing runner
+  or store frees the lock, the job-record failure path, `stepRunner`, the setting
+  validation, and both runtimes mount the routes.
+
+**Checks**
+- Local API restarted on the new code. `auto_update_started` was logged.
+  `POST /api/cron/fetch` and `/settle` answered 503 `cron_unavailable` (no `CRON_SECRET` in
+  `.env`), and `/api/slate` answered 200.
+- `npm run verify`: **green**. 1307 passed and 11 skipped, coverage 98.09 / 92.78 / 97.68 /
+  99.17 %, build passed.
+- `npm run e2e`: **20 passed**.
+
+**Known gap:** on Vercel, `cron/fetch` still fails until V-7, because the fetch writes
+`public/data` before saving to Redis. The AI summaries still run inside the fetch until V-5.
+
+**Commit:** `6765de7`.
+
+**Next:** V-7 (no disk writes on Vercel), so the scheduled fetch can work there. Then V-5.
