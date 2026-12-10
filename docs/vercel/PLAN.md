@@ -389,7 +389,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     matter.
   - Speed Insights and Web Analytics were not added (P3, owner's agreement needed).
 
-### V-17 A missing `REDIS_URL` on Vercel should say so · open (found in iteration 12)
+### V-17 A missing `REDIS_URL` on Vercel should say so · done (iteration 13)
 - **Seen on production:** with no `REDIS_URL`, the store falls back to
   `redis://127.0.0.1:6379`. Data routes answer **500** (`redis: unreachable`) and the logs
   show `ECONNREFUSED 127.0.0.1:6379`, which hides the real cause.
@@ -398,6 +398,21 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     that names it, and `/api/health` reports it;
   - data routes answer 503 rather than 500 when Redis is unreachable;
   - tests for both.
+- **Built (iteration 13):**
+  - **`server/config.mjs`:** with `VERCEL` set (Vercel sets `1`), an unset `REDIS_URL` is
+    a config **error**. On Vercel every API call then answers 503 `config_invalid`, and
+    `config_invalid` logs the reason. In production elsewhere it is a warning, and Docker
+    always sets `REDIS_URL`. Development is unchanged.
+  - **`server/app.mjs` `storeUnavailable()`:** errors that mean Redis is out of reach
+    (message `redis:…`, codes `ECONNREFUSED`/`ETIMEDOUT`/…, node-redis's
+    closed/offline/timeout errors) answer **503** `service_unavailable` with
+    `Retry-After: 30` and `no-store`. Other errors stay 500.
+  - **Unchanged:** the existing test "returns a stable 500 … when the store fails" throws a
+    plain `Error('ECONNREFUSED')` with no `code`, so it is still a 500 and still passes.
+  - **Tests:** +4 in `app.test.mjs`, +4 in `config.test.mjs`. 5 failed first, as expected.
+  - **Docs:** `VERCEL` is documented in `.env.example` and the README table (the docs test
+    required both), in the VERCEL.md 20.0.5a table and in
+    `docs/VERCEL_ENVIRONMENT_VARIABLES.md`.
 
 ### V-16 Final report and acceptance table · open
 - `docs/vercel/REPORT.md`, laid out as in 20.20, with every 20.19 row marked VERIFIED /

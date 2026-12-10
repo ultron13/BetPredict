@@ -522,3 +522,19 @@ groundwork (does the backup script work against a TLS Upstash URL).
 
 **Next:** V-17 (code, no owner action needed), unless the Upstash terms are accepted first,
 in which case install Redis, redeploy and finish V-11 and V-9.
+
+## 2026-12-10, iteration 13: V-17 a missing `REDIS_URL` says so; Redis store errors are 503
+
+**Item:** V-17 (details in PLAN).
+
+**Commands and results**
+- New tests: 5 failed first, then passed (`app.test.mjs`, `config.test.mjs`: 44 passed).
+- First `npm run verify`: **red**. Two `docs.test.mjs` checks failed because the code now
+  reads `VERCEL`, which was not documented. Fixed by documenting it; the test was not
+  changed.
+- `npm run verify` rerun: **green**. 1344 passed and 11 skipped, coverage 98.1 / 92.81 /
+  97.69 / 99.17 %.
+- `npm run e2e`: **20 passed**.
+
+**During the iteration:** the owner accepted the Upstash terms. Next: install
+`betpredict-redis` once, redeploy, and finish V-11 and V-9.
