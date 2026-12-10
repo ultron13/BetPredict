@@ -360,6 +360,12 @@ describe('fetch-predictions run (mocked providers)', () => {
     const close = vi.fn(async () => {})
     await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2b.json'), save: () => Promise.reject(new Error('down')), load: noPrev, aiKey: '', db: memDb(), env: {}, close, requireSave: true })).rejects.toThrow('slate 2026-12-04 not saved: down')
     expect(close).toHaveBeenCalledTimes(1)
+    // V-7: `out: null` writes no snapshot file (Vercel's read-only filesystem) and still saves.
+    const savedNoFile = vi.fn()
+    const before = await readdir(dir)
+    await expect(run({ dateISO: '2026-12-04', out: null, save: savedNoFile, load: noPrev, aiKey: '', db: memDb(), env: {}, close: async () => {}, requireSave: true })).resolves.toBeTruthy()
+    expect(savedNoFile).toHaveBeenCalledWith('2026-12-04', expect.objectContaining({ slateDate: '2026-12-04' }))
+    expect(await readdir(dir)).toEqual(before)
     const closeOk = vi.fn(async () => {})
     await expect(run({ dateISO: '2026-12-04', out: join(dir, 'p2c.json'), save: vi.fn(), load: noPrev, aiKey: '', db: memDb(), env: {}, close: closeOk, requireSave: true })).resolves.toBeTruthy()
     expect(closeOk).toHaveBeenCalledTimes(1)
@@ -453,6 +459,22 @@ describe('settle run', () => {
     const broken = { ...store, listDates: async () => { throw new Error('redis down') }, closeStore: vi.fn() }
     await expect(run({ dataDir: dir, store: broken })).rejects.toThrow('redis down')
     expect(broken.closeStore).toHaveBeenCalled()
+  }, 15000)
+
+  it('V-7: with dataDir null it settles and saves to Redis but writes no files', async () => {
+    quiet()
+    const { run } = await import('../../scripts/settle.mjs')
+    stubNetwork([[/eventsday\.php\?d=2026-12-02/, { events: [{ strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '1', intAwayScore: '0' }] }]])
+    const store = {
+      getClient: vi.fn(),
+      listDates: vi.fn(async () => ['2026-12-02']),
+      getSlate: vi.fn(async () => slate('2026-12-02')),
+      saveSlate: vi.fn(),
+      closeStore: vi.fn(),
+    }
+    // A path built from null would throw (join(null, …)), so resolving proves nothing was written.
+    expect(await run({ dataDir: null, store })).toEqual({ settled: 1, backfilled: 0, days: 1 })
+    expect(store.saveSlate).toHaveBeenCalledTimes(1)
   }, 15000)
 
   it('logs result-source errors', async () => {

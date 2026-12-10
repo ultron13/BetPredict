@@ -16,8 +16,10 @@ const ignore = readFileSync(join(ROOT, '.vercelignore'), 'utf8').split('\n').map
 const matches = (source, path) => new RegExp(`^${source}$`).test(path)
 
 describe('V-1 vercel.json', () => {
-  it('builds with the existing build script into dist/', () => {
-    expect(config.buildCommand).toBe('npm run build')
+  it('builds into dist/ without the committed data snapshot (V-7)', () => {
+    expect(config.buildCommand).toBe('npm run build:vercel')
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    expect(pkg.scripts['build:vercel']).toBe('vite build && node scripts/drop-static-data.mjs')
     expect(config.outputDirectory).toBe('dist')
     expect(existsSync(join(ROOT, 'api', 'index.mjs'))).toBe(true)
   })

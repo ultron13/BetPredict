@@ -21,6 +21,10 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
   `CRON_SECRET`, share the refresh lock with the auto-updater, skip a fetch while the slate is
   fresh, and write `cron:<task>` job records (V-4).
 
+- On Vercel the scheduled steps write no files. `npm run build:vercel` leaves the committed
+  data snapshot out of the build, so the front end never falls back to an old slate there
+  (V-7).
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

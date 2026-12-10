@@ -54,13 +54,15 @@ describe('V-3 IN_PROCESS_STEPS', () => {
     await IN_PROCESS_STEPS.fetch()
     const opts = fetchRun.mock.calls[0][0]
     expect(opts.requireSave).toBe(true)
+    expect(opts.out).toBeNull() // V-7: no snapshot file on Vercel's read-only filesystem
     expect(opts.close).not.toBe(store.close)
     await expect(opts.close()).resolves.toBeUndefined()
   })
 
   it('settle uses the shared store but never closes it', async () => {
     await IN_PROCESS_STEPS.settle()
-    const { store: s } = settleRun.mock.calls[0][0]
+    const { store: s, dataDir } = settleRun.mock.calls[0][0]
+    expect(dataDir).toBeNull() // V-7: no materialised files on Vercel
     expect(s).toMatchObject({ getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate })
     expect(s.closeStore).not.toBe(store.close)
     await expect(s.closeStore()).resolves.toBeUndefined()

@@ -273,14 +273,17 @@ export async function run({
   const perSize = ACCA_SIZES.map((n) => `${n}×${built.filter((a) => a.size === n).length}`)
   console.log(`[fetch] accumulator tickets built (size×tickets): ${perSize.join(', ')}`)
 
-  await mkdir(dirname(out), { recursive: true })
-  const upcomingDir = join(dirname(out), UPCOMING_DIR)
-  await mkdir(upcomingDir, { recursive: true })
+  // `out: null` (V-7, Vercel): a read-only filesystem, so no snapshot files; Redis has it all.
+  const upcomingDir = out ? join(dirname(out), UPCOMING_DIR) : null
+  if (out) {
+    await mkdir(dirname(out), { recursive: true })
+    await mkdir(upcomingDir, { recursive: true })
+  }
   const nexts = []
   for (const [i, nextISO] of ahead.entries()) {
-    nexts.push(await saveNextDay({ fresh: aheadFresh[i], nextISO, load, save, excluded: excludedList, file: join(upcomingDir, `${nextISO}.json`), now: clock() }))
+    nexts.push(await saveNextDay({ fresh: aheadFresh[i], nextISO, load, save, excluded: excludedList, file: upcomingDir ? join(upcomingDir, `${nextISO}.json`) : null, now: clock() }))
   }
-  for (const f of await readdir(upcomingDir)) if (!ahead.some((d) => f === `${d}.json`)) await rm(join(upcomingDir, f)).catch(() => {})
+  if (upcomingDir) for (const f of await readdir(upcomingDir)) if (!ahead.some((d) => f === `${d}.json`)) await rm(join(upcomingDir, f)).catch(() => {})
   const next = nexts[0]
 
   // Mixed tickets over today and the next days (I-21): posted batches stay; a new batch when
@@ -288,8 +291,10 @@ export async function run({
   const mixed = addMixedBatch(payload.mixed?.batches ?? [], [payload, ...nexts], { now: clock() })
   if (mixed.batches.length) payload.mixed = { batches: mixed.batches }
   if (mixed.added) console.log(`[fetch] mixed batch ${mixed.added.batch}: ${mixed.added.tickets.filter((t) => t.status === 'built').length} tickets over ${mixed.added.days.join(', ')} (${mixed.added.newMatches} new games)`)
-  await writeFile(out, JSON.stringify(payload, null, 2))
-  console.log(`[fetch] wrote ${out}`)
+  if (out) {
+    await writeFile(out, JSON.stringify(payload, null, 2))
+    console.log(`[fetch] wrote ${out}`)
+  }
 
   if (jobs && jobId) {
     const status = jobStatus(reports)
@@ -336,7 +341,7 @@ export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], f
   next.accumulators = buildAccumulators(next, { now })
   next.accumulatorsMeta = { builtAt: now.toISOString(), provisional: true, ai: { status: 'skipped', count: 0, note: 'Summaries are written for the final tickets at 00:01' } }
   const built = next.accumulators.filter((a) => a.status === 'built').length
-  await writeFile(file, JSON.stringify(next, null, 2))
+  if (file) await writeFile(file, JSON.stringify(next, null, 2))
   try {
     await save(nextISO, next, { index: false })
     console.log(`[fetch] saved the ${nextISO} slate ahead: ${next.totals.matches} matches, ${built} provisional tickets`)

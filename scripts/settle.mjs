@@ -101,8 +101,12 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     if (svFinals) log.log(`[settle] SoccerVital match pages gave ${svFinals} final score(s)`)
     log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
 
-    await materialise(slates, dates, dataDir)
-    log.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
+    // `dataDir: null` (V-7, Vercel): no snapshot files on a read-only filesystem; the API
+    // serves the same data from Redis.
+    if (dataDir) {
+      await materialise(slates, dates, dataDir)
+      log.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
+    }
     return { settled, backfilled, days: slates.length }
   } finally {
     await store.closeStore()

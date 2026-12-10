@@ -18,18 +18,18 @@ export const STEPS = {
 export const FULL_RUN = ['fetch', 'settle']
 
 // The same steps called in this process, for Vercel, where a function cannot spawn the
-// scripts (V-3). The Redis client is shared with the API, so neither step may close it, and a
+// scripts (V-3) and the filesystem is read-only, so they write no snapshot files (V-7). The Redis client is shared with the API, so neither step may close it, and a
 // fetch whose slate was not saved fails instead of passing. The scripts are imported on first
 // use, so the API does not load the pipeline until a run needs it.
 const keepOpen = async () => {}
 export const IN_PROCESS_STEPS = {
   fetch: async () => {
     const { run } = await import('../scripts/fetch-predictions.mjs')
-    await run({ close: keepOpen, requireSave: true })
+    await run({ out: null, close: keepOpen, requireSave: true })
   },
   settle: async () => {
     const [{ run }, store] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs')])
-    await run({ store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, closeStore: keepOpen } })
+    await run({ dataDir: null, store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, closeStore: keepOpen } })
   },
 }
 
