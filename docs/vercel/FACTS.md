@@ -139,6 +139,35 @@ anyone relies on the free tier.
 | Whether a function reached through a rewrite sees the original path or the destination is **not stated**. `server/vercel.mjs` handles both (the `__path` parameter). Passing `:path*` into the destination's query is unverified; check on the preview | https://vercel.com/docs/project-configuration/vercel-json |
 | `.vercelignore` works like `.gitignore` and is used by CLI uploads. CLI default ignores include `.git`, `.vercel`, `node_modules`, `.env.local` and `.env.*.local`, **but not `.env`** | https://vercel.com/docs/deployments/vercel-ignore, https://vercel.com/docs/deployments/build-features |
 
+## The `betpredict` project, link and first deployment (iteration 9, 2026-12-10)
+
+- **Created** with `vercel project create betpredict --scope belo-s-projects`. As read back
+  from the API:
+  - no Git connection (`link`: none), so a push to GitHub deploys nothing;
+  - Node 26.x (V-14 pins 22.x);
+  - no deployments yet; no build settings (`vercel.json` supplies them);
+  - `ssoProtection` `all_except_custom_domains`: Standard Protection (Vercel
+    Authentication) is on for every deployment URL except custom domains. Docs: "New
+    projects start with Standard Protection and Vercel Authentication."
+- **`vercel link --yes --project betpredict`** wrote:
+  - `.vercel/project.json` (`orgId`, `projectId`, `projectName`);
+  - `.env.local` with a downloaded `VERCEL_OIDC_TOKEN` (not read);
+  - a `.env*` line in `.gitignore`, narrowed by the loop to `.env.local` so `.env.example`
+    stays visible.
+  Both files are git-ignored, and `.vercelignore` already keeps `.env.*` out of uploads.
+- **Docs, https://vercel.com/docs/cli/deploy:** "The first deployment of a new project is
+  always a production deployment, even when you omit `--prod`."
+  - `vercel deploy` has `--environment <production|preview|…>`. The docs do not say whether
+    an explicit `--environment preview` overrides the first-deployment rule.
+  - Not tested: a wrong guess would be a production deployment, which 20.0.2 forbids
+    without owner approval.
+- **Git connection** (https://vercel.com/docs/git): once connected, every branch push makes
+  a preview and a push to the production branch (`main`) makes a production deployment.
+  The loop does not connect Git (`vercel git connect` is not an allowed action).
+- **Protected previews:** `vercel curl <url>` adds a protection-bypass token (docs:
+  deployments/environments; syntax still to read on its own page). Automation can send
+  `x-vercel-protection-bypass` instead. Protection is not to be disabled (20.0.7).
+
 ## Still to check (open questions, not facts)
 
 - Whether the Hobby plan's terms allow this use (commercial use). Read the Vercel fair-use

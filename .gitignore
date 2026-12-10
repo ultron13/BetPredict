@@ -23,3 +23,5 @@ backups/
 
 # Vercel CLI project link (vercel link): local only
 .vercel
+# vercel link writes the OIDC token here: local only
+.env.local
