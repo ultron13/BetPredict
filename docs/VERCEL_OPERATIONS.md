@@ -34,6 +34,38 @@ POST with `Authorization: Bearer $CRON_SECRET`.
 
 ## Monitoring
 
+**Checked on production, 2026-12-10.** `vercel logs` returns one JSON record per log line.
+- `data.message` is the app's own JSON log line.
+- `data.requestPath`, `data.requestId` and `data.level` let you filter.
+- A Redis client error arrives as a plain `[redis] …` message at level `error`.
+
+Recent problems only:
+
+```
+vercel logs --scope belo-s-projects --since 1h 2>/dev/null | python3 -c "
+import sys, json
+for l in sys.stdin:
+    try: d = json.loads(l)['data']
+    except Exception: continue
+    if d.get('level') in ('error', 'warning') or '\"warn\"' in d.get('message', ''):
+        print(d['timestamp'], d.get('requestPath'), d['message'][:160])"
+```
+
+Messages worth knowing:
+
+| Message | Meaning |
+|---|---|
+| `request` | one per request: method, route, status, ms (level `error` when status ≥ 500) |
+| `request_failed` | a handler threw; `error` names the cause, e.g. `redis: unreachable` |
+| `[redis] connect …` | the Redis client could not connect |
+| `rate_limit_store_fallback` | Redis unreachable, so the rate limits are per instance until it is back |
+| `cron_unauthorized` | a scheduled endpoint got a wrong or missing token. Task and client IP are logged; the token never is (checked: a probe token appeared 0 times) |
+| `settings_unavailable` | admin settings could not be read; defaults used |
+
+Client IPs in these lines are the caller's public address, not Vercel's, because
+`TRUST_PROXY=1` is set (checked on production).
+
+
 - `vercel logs --scope belo-s-projects`: the last 30 minutes by default, `--since 1h` for
   more, `--json` for machine-readable output.
   - The app logs one JSON line per event.
