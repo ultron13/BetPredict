@@ -17,8 +17,8 @@ working, tested functionality: not mockups, not suggestions.
    - Iteration 1 creates that branch from the newest `main`; later iterations stay on it.
    - If the command fails, for example because local changes block the switch, stop and
      report it. Do not discard anything to get past it.
-   - Never commit to `main`: a push to `main` deploys production. The owner merges the loop
-     branch once CI passes.
+   - Never commit to `main`: a push to `main` deploys production. Step 9 ships the loop
+     branch through a pull request.
 1. **Orient (≤ 5 min).** Read `BUILD_STATUS.md` (create it from §7 if missing), `TEST.md`,
    `git log --oneline -15` and `git status`. Do **not** re-explore the whole codebase each time.
 2. **Check the baseline.** Run `npm test`. If it is red, fixing it **is** this iteration's task.
@@ -34,9 +34,18 @@ working, tested functionality: not mockups, not suggestions.
 7. **Record:** update `BUILD_STATUS.md` (task ✅ with test IDs and evidence, bugs found/fixed,
    next priority) and tick the test IDs in `TEST.md`. Update `README.md` if behaviour, routes,
    env vars or setup changed.
-8. **Commit** on the loop's branch (step 0): `git add -A && git commit -m "<area>: <what>"`. One task =
-   one commit. Never commit `.env`, `coverage/` or `dist/`.
-9. **Stop.** End the iteration. Do not start a second task.
+8. **Commit** on the loop's branch (step 0): `git add <the files you changed>` and
+   `git commit -m "<area>: <what>"`. One task = one commit. Never commit `.env`, `coverage/`,
+   `dist/`, `public/data/**` (refreshed by the fetch), `.claude/`, or the owner's untracked
+   prompt files (`VERCEL.md`, `RALPH_LP.md`).
+9. **Ship** with `npm run loop:ship` (owner's rule, 2026-12-11: loops merge their own
+   work once it is tested). It pushes the loop branch, opens or reuses a pull request, waits
+   for the `secrets`, `verify`, `e2e` and `image` checks, merges when all are green, waits
+   until production serves the merge and checks `/api/health`.
+   - `checks_failed`: nothing was merged. Fixing that is the next iteration's task.
+   - `blocked` (for example a conflict) or an error: record it in the status file and stop.
+   - Never merge by hand, never use `--admin`, and never weaken a check to get a merge.
+10. **Stop.** End the iteration. Do not start a second task.
 
 If `npm run verify` cannot be made green in this iteration, revert your partial change
 (`git restore`/`git checkout`), record what you learned under **Bugs / blockers** in

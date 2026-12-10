@@ -46,6 +46,7 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
 - Branch pushes no longer make Vercel preview deployments (`git.deploymentEnabled`: only `main` deploys); old previews were removed.
 - `main` is protected on GitHub: changes merge only through pull requests with green `secrets`, `verify`, `e2e` and `image` checks, admins included; no force pushes or deletion.
 - Previews have their own database: Redis Cloud `betpredict-redis-preview` (free, 30 MB, iad1), connected to preview only. Production's Upstash database is connected to production only, so tests on a preview never touch live data (V-18).
+- `npm run loop:ship`: a loop ships its own work. It pushes the loop branch, opens a pull request, waits for the four required checks, merges when they are green (never `--admin`), then checks that production serves the merge and is healthy. Loop prompts run it after each commit (owner's rule, 2026-12-11), and loops no longer `git add -A`.
 - `npm run loop:branch`: every Ralph loop run gets its own `loop/<task>-<start time>` branch cut from `main`, created in iteration 1 and reused after; the loop prompts run it first in every iteration. `main` deploys production (the repo is connected to Vercel), so loops never commit to it.
 
 **Security**
