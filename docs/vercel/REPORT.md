@@ -15,17 +15,17 @@ string appears here.
 | APIs | **VERIFIED** | `/api/health` 200 `redis:true`, `/api/dates`, `/api/slate` (168 matches), `/api/auth/*`, `/api/admin/*` (401/403), `/api/cron/*` (401 without the token, 200 with it) |
 | Database | **VERIFIED** | Upstash `betpredict-redis` (iad1) over `rediss://` with a password. Health 200. Data survived two production redeploys. Logical dump of production restored identically into a scratch database (iteration 15) |
 | Authentication | **VERIFIED** | Throwaway account on production (deleted afterwards): register 201 (`role: user`); without the CSRF header 403; `/me` 200; admin API 403 as a user and 401 signed out; logout 204, then `/me` 401; wrong password 401; right password 200; delete 204, then login 401. Cookie `HttpOnly; Secure; SameSite=Lax` |
-| Predictions | **PARTIALLY VERIFIED** | Built on production by `/api/cron/fetch`: slate 2026-12-10, 168 matches, 93 with tips, 66 tickets (USC v Penn State excluded). Settlement **ran** (scheduled and by hand) but found 0 finished matches: none had finished yet. A settled result on Vercel has not been seen |
+| Predictions | **VERIFIED** | On production: `/api/cron/fetch` built slate 2026-12-10 (168, later 170 matches, 94 with tips, 66 tickets, USC v Penn State excluded). The **scheduled** settle at 12:35:15 UTC collected 2 final scores (TheSportsDB) and settled Radnički 1923 v FK Partizan 0–0, tip lost. `/api/dates` shows `settled: 1, lost: 1` |
 | External integrations | **VERIFIED** | From the production fetch: bettingexpert 224, SoccerVital 56, Sportskeeda 50, SportsMole 42, Statarea 32, all `ok`. football-data.org stats `ok`. OpenRouter wrote 8 AI summaries. The Odds API is `not_configured` (optional key not set) |
 | Background jobs | **VERIFIED** | Fetch, settle and summaries run in process inside the function: fetch 25.5 s, settle 1.5–3 s, summaries 164.9 s (budget 150 s + save), all under 300 s. A repeat fetch is skipped as `fresh`. Pending summaries carry over to the next run |
-| Scheduled jobs | **VERIFIED** | 3 static Vercel Schedules, `active`, Africa/Johannesburg. On their own on production: settle 10:35:15 UTC `succeeded` (1.5 s, 200) and fetch 11:05:54 UTC `succeeded`. The two runs before Redis existed failed fast as expected. Wrong or missing token 401, logged without the token. The 00:01 midnight build has not run yet (first one tonight) |
+| Scheduled jobs | **VERIFIED** | 4 static Vercel Schedules, `active`, Africa/Johannesburg. On their own on production: settle 10:35, 11:35 and 12:35 UTC `succeeded` (the 12:35 one settled the first match), fetch 11:05 UTC `succeeded`. The two runs before Redis existed failed fast as expected. Wrong or missing token 401, logged without the token. Still to be seen once: the 00:01 build and the 04:15 backup on their own |
 | Secrets | **VERIFIED** | 5 Sensitive secrets per environment, piped, never printed or committed. Validated against the app's config rules. `REDIS_URL` set by the integration. A probe token was found 0 times in the logs. `.env`, `.env.local` and `.vercel` are git-ignored, and `.vercelignore` keeps `.env*` out of uploads |
 | CI/CD | **VERIFIED** | GitHub Actions `CI` on `vercel/deploy` (owner asked for the push, 2026-12-10): run 48533087462 green. Its jobs are verify 1m47s, e2e 1m3s, secrets 10s and image 48s. The first run (48532083624) failed the secrets scan on a fake test token from V-4, fixed by allowing that exact value (`.gitleaks.toml`, commit `beaf06e`). Vercel builds verified (`npm run build:vercel`, Node 22.x). Deploys are CLI-only, with no Git connection by design |
 | HTTPS | **VERIFIED** | `http://` 308 to `https://`. Certificate valid; HTTP/2. HSTS `max-age=31536000; includeSubDomains`. Secure cookies |
 | Monitoring | **VERIFIED** | `vercel logs` carries the app's JSON lines with request path, ID and level. `vercel schedules executions list` shows run results. `/api/health` reports Redis. Documented in `docs/VERCEL_OPERATIONS.md` |
-| Recovery | **PARTIALLY VERIFIED** | Rollback procedure documented (`docs/VERCEL_ROLLBACK.md`), with older Ready production deployments available to roll back to. **Not exercised**: `vercel rollback` on production was not run. Data restore drilled (iteration 15). Scheduled backups wait on OA-6 |
+| Recovery | **VERIFIED** | **App:** `npm run vercel:rollback-drill` on production went back to the previous deployment (healthy after 8.6 s) and forward again (healthy by 16.2 s); all four schedules `active` afterwards. **Data:** daily off-site backup to a private Blob store in another provider and region (cdg1); a production backup was fetched and restored identically (24 keys). Procedures in `docs/VERCEL_ROLLBACK.md` and `docs/VERCEL_DATABASE.md` |
 
-14 of 16 rows are VERIFIED. Predictions and Recovery are not, so the completion promise is **not** made.
+All 16 rows are VERIFIED, with evidence in PROGRESS.
 
 ## 20.20 delivery report
 
@@ -46,9 +46,10 @@ string appears here.
 10. **Background processing:** in-process steps (`IN_PROCESS_STEPS`) under a shared Redis
     lock (6 min). The fetch publishes the tickets with AI summaries pending, and
     `/api/cron/summaries` fills them in 150 s slices.
-11. **Schedules:** `fetch-hourly` `1 * * * *`, `settle-hourly` `31 * * * *` and
-    `summaries-overnight` `*/15 0-3 * * *`, all Africa/Johannesburg and `active`. That is
-    1,984 runs in a 31-day month of the 5,000 allowed. The GitHub Actions fallback is
+11. **Schedules:** `fetch-hourly` `1 * * * *`, `settle-hourly` `31 * * * *`,
+    `summaries-overnight` `*/15 0-3 * * *` and `backup-daily` `15 4 * * *`, all
+    Africa/Johannesburg and `active`. That is 2,015 runs in a 31-day month of the 5,000
+    allowed. The GitHub Actions fallback is
     switched off.
 12. **Environment variables:** complete (`docs/VERCEL_ENVIRONMENT_VARIABLES.md`).
     - Production: 5 secrets, 10 Config values including `APP_URL`, and the integration's
@@ -66,19 +67,13 @@ string appears here.
     deploys on 2026-12-10 ("please deploy always for this project").
 17. **Smoke tests:** as in the table above. Every check passed except the two not yet
     observable: a settled result, and the midnight build.
-18. **Outstanding:**
-    - **Deployment Protection is off by the owner's decision** (OA-7, 2026-12-10): the app is
-      meant to be public. Previews are public too and share the production database.
-    - **OA-6:** choose backup storage, so the logical dump (`npm run redis:dump`) can be
-      scheduled.
-    - **App rollback not exercised:** needs the owner's go-ahead to run `vercel rollback`
-      on production, then `vercel promote` back.
-    - **To observe:** tonight's 00:01 build and 00:00–03:45 summaries, and the first
-      settled match.
+18. **Outstanding:** no blockers.
+    - **To observe once on their own:** tonight's 00:01 build, the 00:00–03:45 summaries,
+      and the 04:15 backup. Each has already run by hand on production.
     - **Hobby terms:** whether the Hobby plan's fair-use and commercial-use terms fit this
-      app is a question for the owner (FACTS, open questions). Hobby is meant for
-      personal, non-commercial use.
-19. **Rollback:** `vercel rollback <older deployment URL> --scope belo-s-projects`, then
+      app is a question for the owner. Hobby is meant for personal, non-commercial use.
+19. **Rollback:** `npm run vercel:rollback-drill` (drilled 2026-12-10), or for real
+    `vercel rollback <older deployment URL> --scope belo-s-projects`, then
     `vercel promote` to return. Code only; Redis data is restored separately with
     `npm run redis:dump-restore` (`docs/VERCEL_ROLLBACK.md`).
 20. **Costs and limits:** currently $0.
@@ -88,4 +83,6 @@ string appears here.
     - **Upstash free:** 250–256 MB of data (today about 1.8 MB), 500K commands a month (not
       yet measured), 10 GB bandwidth, 1 database. Writes are rejected at the size limit
       (no eviction).
+    - **Vercel Blob (backups):** 1 GB, 2,000 advanced operations a month on Hobby. The
+      backup uses about 54 MB and 93 operations.
     - **OpenRouter:** the free model `nvidia/nemotron-3.5-super-vl:free`.

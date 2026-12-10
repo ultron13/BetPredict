@@ -10,8 +10,9 @@ POST with `Authorization: Bearer $CRON_SECRET`.
 | `fetch-hourly` | `1 * * * *` | `/api/cron/fetch` | 00:01 builds the new day's slate and tickets. Other hours refresh a slate 45 minutes old or more; otherwise skipped (`fresh`) |
 | `settle-hourly` | `31 * * * *` | `/api/cron/settle` | settles finished matches |
 | `summaries-overnight` | `*/15 0-3 * * *` | `/api/cron/summaries` | writes pending AI ticket summaries, 150 s at a time |
+| `backup-daily` | `15 4 * * *` | `/api/cron/backup` | dumps Redis into the private Blob store `betpredict-backups` (cdg1), keeps 30 |
 
-- **Runs:** 1,984 in a 31-day month, against 5,000 allowed on Hobby.
+- **Runs:** 2,015 in a 31-day month, against 5,000 allowed on Hobby.
 - **Timing:** Hobby adds up to 15 minutes of jitter. Production schedules start Active,
   preview ones Inactive.
 - **Repeats are safe:**

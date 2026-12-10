@@ -395,7 +395,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
     across different function instances, once the challenge has lifted.
   - The firewall settings were only read, never changed.
 
-### V-12 Off-host backups and a restore drill for the cloud Redis · tool and drill done (iteration 15); scheduled copies blocked on OA-6
+### V-12 Off-host backups and a restore drill for the cloud Redis · done (iterations 15 and 21)
 - **Need:**
   - Scheduled `npm run redis:backup` against the cloud Redis, writing to storage the owner
     picks.
@@ -505,7 +505,7 @@ Full evidence: `docs/vercel/REPORT.md` (iteration 16).
 | APIs | V-11 | VERIFIED |
 | Database | V-8, V-11, V-12, OA-1 | VERIFIED |
 | Authentication | V-11 (iteration 16) | VERIFIED |
-| Predictions | V-3, V-7, V-11 | PARTIALLY VERIFIED: no finished match settled yet |
+| Predictions | V-3, V-7, V-11 | VERIFIED (scheduled settle settled a match, 12:35 UTC) |
 | External integrations | V-11, OA-2 | VERIFIED |
 | Background jobs | V-4, V-5 | VERIFIED |
 | Scheduled jobs | V-4, V-6 | VERIFIED (scheduled settle and fetch succeeded; midnight run still to observe) |
@@ -513,4 +513,4 @@ Full evidence: `docs/vercel/REPORT.md` (iteration 16).
 | CI/CD | V-11, V-14 | VERIFIED (CI run 48533087462 green) |
 | HTTPS | V-11 | VERIFIED |
 | Monitoring | V-15 | VERIFIED |
-| Recovery | V-12, V-13 | PARTIALLY VERIFIED: rollback not exercised; scheduled backups wait on OA-6 |
+| Recovery | V-12, V-13 | VERIFIED (rollback drill; Blob backup fetched and restored) |

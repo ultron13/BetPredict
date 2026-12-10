@@ -133,7 +133,7 @@ preview URL gets the app. The loop has never run a protection command and may no
   belo-s-projects`, or Settings → Deployment Protection. The production domain stays public
   either way.
 
-## OA-8 Approve a rollback drill (optional)
+## OA-8 Approve a rollback drill · done 2026-12-10: the owner asked for it to be implemented; `npm run vercel:rollback-drill` ran on production (back in 8.6 s, forward by 16.2 s)
 
 To move the Recovery row from PARTIALLY VERIFIED to VERIFIED, the loop would run, on
 production:
@@ -154,7 +154,7 @@ project has no Git connection.
 The `*.vercel.app` address is used until you decide otherwise. Buying a domain and
 changing DNS are yours to do.
 
-## OA-6 Backup storage · waiting
+## OA-6 Backup storage · done 2026-12-10: the owner asked for backups on a different system; Claude chose a private Vercel Blob store in Paris (cdg1), daily, keeping 30 (docs/VERCEL_DATABASE.md)
 
 Pick where off-host Redis backups go. The tool and a restore drill are done (V-12,
 `npm run redis:dump`); only the destination and schedule are missing. Each dump is about

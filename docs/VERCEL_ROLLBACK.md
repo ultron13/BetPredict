@@ -1,9 +1,21 @@
 # Rollback and recovery on Vercel
 
-**Status:** procedures from the CLI's help and Vercel's docs. None has been run yet: there
-is no deployment.
+**Status:** both proven on production on 2026-12-10.
+- **App:** `npm run vercel:rollback-drill` rolled back in 8.6 s and forward again by 16.2 s.
+- **Data:** a Blob backup was restored identically.
 
 ## Roll back the app
+
+**Drill (any time):** `npm run vercel:rollback-drill` (`scripts/rollback-drill.mjs`). It:
+1. notes the deployment production serves now;
+2. rolls back to the previous Ready one and waits until `betpredict-xi.vercel.app` serves it
+   with `/api/health` 200 and `redis:true`;
+3. promotes the current one back and checks again.
+
+It always promotes back, and if both steps fail it reports both. Run on 2026-12-10: back in
+8.6 s, forward by 16.2 s, and all four schedules `active` afterwards.
+
+**For real:**
 
 Deployments are immutable, so going back means pointing production at an older one.
 

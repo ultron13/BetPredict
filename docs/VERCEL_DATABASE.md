@@ -74,8 +74,32 @@ needs a verified backup taken the same day and the owner's written approval (20.
 - **Refusals:** both checked (non-empty target, remote host).
 - **Clean-up:** the scratch database was cleared and the dump deleted afterwards.
 
-**Still open (OA-6):** where scheduled backups are kept. Until the owner picks storage,
-there is no regular off-site copy; Upstash's own persistence is the only one.
+**Scheduled off-site copies (owner's request, 2026-12-10: on a different system):**
+- **Where:** the private Vercel Blob store `betpredict-backups`, in **cdg1 (Paris)**. The
+  data lives with another provider (Upstash) in another region (iad1).
+- **How:** the `backup-daily` schedule (04:15 Africa/Johannesburg) calls
+  `POST /api/cron/backup` (`server/backup.mjs`). It dumps every key, uploads
+  `redis/redis-<UTC time>.ndjson` and its `.sha256` (private, never overwritten), and keeps
+  the newest **30**.
+- **Proven 2026-12-10:**
+  - backup on production 200 in 1.9 s, 24 keys, 1.8 MB;
+  - downloaded with `npm run redis:backup-fetch`;
+  - restored into an empty scratch database, with identical keys and values.
+- **Hobby Blob allowance** (docs, 2026-09-23): 1 GB storage, 10,000 simple and 2,000
+  advanced operations, 10 GB transfer a month. The backup uses about 93 advanced
+  operations (2 uploads and 1 list a day) and about 54 MB. Over a limit, Blob stops for 30
+  days (no charge).
+- **Restore from the newest off-site copy:**
+  ```
+  vercel env pull .env.local --environment development --yes   # BLOB_READ_WRITE_TOKEN
+  set -a; . ./.env.local; set +a
+  npm run redis:backup-fetch -- --out backups/cloud
+  RESTORE_URL=redis://127.0.0.1:6379/14 npm run redis:dump-restore -- backups/cloud/<file> --to-env RESTORE_URL
+  ```
+  Into the cloud database, add `--allow-remote --replace`, but only with the owner's
+  written approval.
+- **Contents:** a dump also contains short-lived `lock:*` and `rl:*` (rate-limit) keys. They
+  expire by themselves (6 minutes and 1 minute).
 
 ## Rules
 

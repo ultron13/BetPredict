@@ -41,6 +41,9 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
 
 - `npm run redis:dump` / `redis:dump-restore` (`scripts/redis-dump.mjs`): a logical backup that works on managed Redis such as Upstash, with checksum, a refusal to overwrite, and a refusal to write to a remote host unless asked. Drilled against production on 2026-12-10 (V-12).
 
+- Daily off-site Redis backup (`POST /api/cron/backup`, schedule `backup-daily`) into a private Vercel Blob store in another region, keeping 30; `npm run redis:backup-fetch` downloads the newest (V-12).
+- `npm run vercel:rollback-drill`: rolls production back and forward again, checking health at each step.
+
 **Security**
 - `.vercelignore` keeps `.env` and backups out of Vercel CLI uploads. The CLI's defaults
   skip only `.env.local` (V-1).

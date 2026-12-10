@@ -26,6 +26,7 @@ in this table; that is checked whenever configuration changes.
 | `CORS_ORIGIN`, `ODDS_API_FOOTBALL_LEAGUES`, `HTTP_BACKOFF_MS` | — | not set | not set | defaults apply |
 | `ADMIN_PASSWORD` | — | **never** | **never** | only for the local `npm run create-admin` |
 | `NODE_ENV`, `PORT` | — | set by Vercel | set by Vercel | |
+| `BLOB_READ_WRITE_TOKEN` | Config (set by the store) | ✓ | — (development ✓) | token of the private Blob store `betpredict-backups`; used by the daily backup and `npm run redis:backup-fetch` |
 | `VERCEL` | — | set by Vercel (`1`) | set by Vercel (`1`) | makes a missing `REDIS_URL` a config error (V-17) |
 
 ## The owner's copy of the generated secrets

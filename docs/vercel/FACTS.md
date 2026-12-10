@@ -168,6 +168,19 @@ anyone relies on the free tier.
   deployments/environments; syntax still to read on its own page). Automation can send
   `x-vercel-protection-bypass` instead. Protection is not to be disabled (20.0.7).
 
+## Vercel Blob on Hobby (read 2026-12-10, https://vercel.com/docs/vercel-blob/usage-and-pricing)
+
+- **Included each month:** "1GB/month" storage, "First 10,000" simple operations, "First
+  2,000" advanced operations, "First 10 GB" data transfer. This is "shared across all
+  Vercel services in your project".
+- **Over a limit:** "you will not be able to access Vercel Blob if limits are exceeded ...
+  wait until 30 days have passed". No charge on Hobby.
+- **Operations:** advanced operations are upload, copy, list, set TTL and create store.
+  "Delete operations are free". Private and public stores are priced the same.
+- **Created here:** `vercel blob create-store betpredict-backups --access private --region
+  cdg1`, connected to production and development. The connection set
+  `BLOB_READ_WRITE_TOKEN` (type Config).
+
 ## Still to check (open questions, not facts)
 
 - Whether the Hobby plan's terms allow this use (commercial use). Read the Vercel fair-use

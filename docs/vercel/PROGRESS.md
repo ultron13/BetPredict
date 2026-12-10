@@ -691,3 +691,57 @@ Predictions and Scheduled jobs rows. Everything else left is the owner's (OA-6 t
   settled result can appear at the 13:31 UTC (15:31 local) settle at the earliest, so
   the Predictions row stays PARTIALLY VERIFIED until then.
 - No code changed; nothing to verify.
+
+## 2026-12-10, iteration 21: first settled match; off-site backups and the rollback drill
+
+**Predictions:** this iteration waited in 10-minute steps for the first full-time. The
+**scheduled** settle at 12:35:15 UTC collected 2 final scores (TheSportsDB) and settled
+Radnički 1923 v FK Partizan (0–0, tip lost). `/api/dates`: `settled 1, lost 1`.
+
+**Owner's message during the iteration:** "suggest a better [way] to manage this Recovery:
+OA-8 ... and OA-6 ..., but preferable on a different system and implement it". Done as
+follows.
+
+**Backups on a different system (OA-6)**
+- **Store:** `vercel blob create-store betpredict-backups --access private --region cdg1`,
+  connected to production and development; `BLOB_READ_WRITE_TOKEN` set by the connection.
+  The link re-added `.env*` to `.gitignore`, which was narrowed again.
+- **Code:**
+  - `server/backup.mjs` `runBackup`: dump, upload the `.ndjson` and `.sha256` privately
+    (never overwritten), keep the newest 30;
+  - `scripts/redis-dump.mjs` gained `serializeDump`/`parseDump`, which the file and Blob
+    paths share;
+  - a `backup` in-process step and cron task (Vercel only);
+  - the `backup-daily` schedule `15 4 * * *`;
+  - `scripts/backup-fetch.mjs` (`npm run redis:backup-fetch`);
+  - `@vercel/blob` 2.9.0.
+  - `BLOB_READ_WRITE_TOKEN` documented in `.env.example`, the README and the VERCEL.md
+    table.
+- **Tests:** `backup.test.mjs` (4), `backup-fetch.test.mjs` (3), +1 in-process step test,
+  and the schedule tests now expect 4 schedules, 2,015 runs and a daily 04:15 backup. The
+  new tests failed first (missing module; 3 schedule tests), then passed.
+- **Deploy:** production `betpredict-bv0rd35qr-…` (commit `4ba4340`).
+  - `POST /api/cron/backup`: 200 in 3 s (1.9 s in the function).
+  - The backup was then fetched to the scratchpad (1,808,336 bytes, mode 600), restored
+    into an empty local database 14 (24 keys), and re-read identical (families `cache`,
+    `job`, `jobs`, `lock`, `rl`, `slate`). Database 14 was cleared and the local copies
+    deleted.
+- **Hobby Blob limits:** recorded in FACTS. Usage is about 54 MB and 93 advanced operations
+  a month.
+
+**Rollback drill (OA-8)**
+- `scripts/rollback-drill.mjs` (`npm run vercel:rollback-drill`), with 5 tests. One test
+  first failed on a real flaw: a failed promote-back hid the rollback error. It now
+  reports both.
+- **Run on production:** from `dpl_2WeM…` (current) to `dpl_Dwy6…` (previous). Rollback was
+  healthy at 8,566 ms and the promote-back healthy at 16,184 ms, 19 s in all. The alias
+  serves `dpl_2WeM…` again, health is 200 `redis:true`, and all four schedules are
+  `active`.
+
+**Commands and results**
+- `npm run verify`: **green**. 1369 passed and 12 skipped, coverage 98.06 / 92.75 / 97.57
+  / 99.15 %.
+- No e2e run: no UI or route changed for users (only a new cron task behind the token).
+
+**Acceptance:** all 16 rows of 20.19 are VERIFIED, with the evidence above and in earlier
+iterations; see REPORT.
