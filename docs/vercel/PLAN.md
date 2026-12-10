@@ -229,7 +229,7 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
 
 ## P2: reliability, operations and docs
 
-### V-8 Redis client timeouts and readiness · open
+### V-8 Redis client timeouts and readiness · done (`f82110a`)
 - **Where:** `scripts/lib/store.mjs` (has `connectTimeout: 5000`) and the readiness route.
 - **Need:**
   - One client per function instance.
@@ -238,6 +238,30 @@ sources: `FACTS.md`. Owner steps: `OWNER_ACTIONS.md`.
   - `rediss://` (TLS) URLs work.
 - **Verify:** a test with an unreachable Redis URL, where readiness answers within its
   budget; a TLS URL parses into a TLS socket.
+
+- **Built (iteration 8):**
+  - **Measured before:** `getClient()` against a closed port rejected after **39.1 s**. A
+    client that had never connected followed the whole 20-retry reconnect schedule.
+  - `clientOptions()` in `scripts/lib/store.mjs`:
+    - Before the first successful connect, at most `FIRST_CONNECT_RETRIES` = 1 retry. After
+      that, `RECONNECT_RETRIES` = 21, the same schedule as before.
+    - `connectTimeout` 5 s; no offline queue (unchanged).
+    - A failed client is disconnected so it stops retrying.
+  - **After:** a refused connection rejects in about 20 ms, and a host that never answers in
+    10.0 s (2 × 5 s connect timeout). Both were measured.
+  - `/api/health` already answers 503 within `healthTimeoutMs` (2 s) when ping hangs (tested
+    in `app.test.mjs`).
+  - One client per process or function instance: the module-level singleton, with
+    concurrent callers sharing one connect.
+  - `rediss://` gives a TLS socket (tested via node-redis's parsed options).
+- **Known limit:** node-redis 4.7 has no per-command timeout. A server that accepts the
+  connection and then stops answering is bounded only by the function's 300 s limit (and
+  by `withTimeout` on the health check). This is recorded, not hidden.
+- **Found (pre-existing, not V-8):** the real-Redis integration files race when run in
+  parallel on one database. `db-redis.integration` calls `flushDb()` before each test, which
+  can wipe `rate-store-redis.integration`'s key mid-test. It reproduces with the original
+  `store.mjs`, and the files pass when run one at a time. For the hardening backlog:
+  separate databases or `--no-file-parallelism` for the integration run.
 
 ### V-9 Verify the existing hardening on Vercel · open
 - **What:**

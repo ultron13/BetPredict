@@ -344,3 +344,49 @@ Vercel Schedules configured, and the GitHub Actions workflow switched off.
 **Next:** V-8, Redis client timeouts and readiness (a dead or slow cloud Redis must not hang
 a function). After that, V-10 links the `betpredict` project and sets the non-secret preview
 values.
+
+## 2026-12-10, iteration 8: V-8 Redis connect limits and readiness
+
+**Item:** V-8.
+
+**Measured first:** `REDIS_URL` set to a closed port; `getClient()` rejected after
+**39,100 ms** ("giving up reconnecting").
+
+**Changes**
+- `scripts/lib/store.mjs`:
+  - `clientOptions(url, state)` with `FIRST_CONNECT_RETRIES` = 1 before the first successful
+    connect, and `RECONNECT_RETRIES` = 21 after (unchanged behaviour). node-redis passes 0
+    after the first failure (`socket.js`: `retries++`), so the comparison is `>=`.
+  - A client whose first connect failed is disconnected, guarded so the caller always sees
+    the original error.
+- `tests/scripts/store-connect.test.mjs` (5): options, first-connect limit, reconnect
+  schedule, `rediss://` gives TLS, and the real closed-port connect rejects in under 1 s
+  twice in a row.
+- On the first full run, 2 existing tests in `store.test.mjs` failed on my change:
+  - the retry count had moved by one for connected clients, so the constant was set to 21
+    to keep the old schedule;
+  - the test's fake client has no `disconnect`, so the clean-up now catches synchronous
+    throws.
+  Both tests were left unchanged.
+
+**Measured after:** a closed port rejects in 20 to 24 ms. A host that never answers
+(10.255.255.1) rejects in 10,028 ms, which is 2 × 5 s; before the retry fix it was 15,229 ms
+(3 attempts). The local Redis still connects (`ping`: true).
+
+**Commands and results**
+- `npm run verify`: **green**. 1334 passed and 11 skipped, coverage 98.11 / 92.81 / 97.72 /
+  99.17 %, build passed. The first run was red on the two `store.test.mjs` tests above;
+  fixed in code.
+- `npm run e2e`: **20 passed**.
+- Real Redis on database 15 (`REDIS_TEST_URL=redis://127.0.0.1:6379/15`, three integration
+  files):
+  - one at a time (`--no-file-parallelism`): **11 passed**;
+  - in parallel: `rate-store` "later hits do not extend the window" fails 4 times out of 4,
+    **also with the original `store.mjs`** (a pre-existing race with `db-redis`'s
+    `flushDb()`; see PLAN V-8).
+- Local API restarted on the new code: `/api/health` gives `{"status":"ok","redis":true}`.
+
+**Commit:** `f82110a`.
+
+**Next:** V-10, creating and linking the `betpredict` project (the one link 20.0.2
+allows) and setting the non-secret preview values. V-9 is checked on the preview.
