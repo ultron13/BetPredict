@@ -87,6 +87,38 @@ item's *Done when* is true and shown with evidence; it never means more features
   pages say how many tickets were posted and when, and the cron fallback defaults to 00:01.
   No external posting (Telegram, email) and never placing bets.
 
+### P4: user request (2026-12-11)
+
+I-12 to I-23 were added and finished in earlier sessions; see `BUILD_STATUS.md`.
+
+- **I-24 ★ More settled results.** On 2026-12-10 the live slate had 174 matches. Only **1**
+  was settled; 92 tipped matches were pending and 81 had no tip. Settlement takes final
+  scores from The Odds API (basketball and cricket; `THE_ODDS_API_KEY` is not set), manual
+  overrides, football-data.org (its 12 free competitions), TheSportsDB (the free key returns
+  only a few events a day) and SoccerVital pages (`scripts/lib/results.mjs`). Most tipped
+  matches outside those 12 competitions, and in the other sports, can never be graded.
+  - **Slice 1, measure:** for the slates in local Redis, count the tipped matches past
+    kick-off by sport and competition, and how many each current source can settle. Record
+    the baseline in `BUILD_STATUS.md` (n settled, n gradable, the biggest uncovered groups).
+  - **Slice 2 onward, add sources:** for the biggest uncovered groups, add a result source
+    that is **permitted and free without signing up** (an open API or a page whose
+    robots.txt and terms allow it). Record what you checked for each source, as I-04 and
+    I-14 did. Candidates to evaluate, not a promise that they qualify: OpenLigaDB (open API,
+    German and other leagues), and the free tier of a source already in use. A source that
+    needs a key or sign-up goes under "Needs the user" with the exact sign-up step; never
+    sign up yourself.
+  - **Rules:**
+    - a score is used only when the source states it for that fixture: same teams, the
+      fixture's own local date, and a finished status;
+    - names are matched the way `results.mjs` already does;
+    - never guess a score, never use a live or half-time score, and never settle a postponed
+      match.
+  - *Done when:* each new source has tests with recorded fixtures (no network in tests).
+    On real data on this machine (`npm run settle` against local Redis), the number of
+    settled tipped matches went up, recorded before and after with n. Results and the
+    coverage panel show the new sources. Each source checked and rejected is recorded with
+    the reason.
+
 ## Rules for this loop
 
 - Never place bets, log in to or act on any betting site or account. Never handle passwords.
