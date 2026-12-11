@@ -1,19 +1,19 @@
 # Build status
-_Last iteration: 2026-12-08 (I-23: mixed track record, phone day switch) · commit see `git log -1` · tests 1124/1124 · coverage 98.4 % statements_
+_Last iteration: 2026-12-11 (I-24 slice 9: remaining candidates checked; I-24 done) · commit see `git log -1` · tests 1425/1425 (12 skipped) · coverage 97.97 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
-I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progress. Open decisions are under "Needs the user (loop 5)".
+I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
 
 ### Baseline (2026-12-07, before I-01; commit 4fcab6b)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1007 / 1007 | **1108 / 1108** |
-| Coverage (statements) | 98.44 % | 98.40 % (gate 85 %) |
-| `npm run e2e` | 8 / 8 passed | **15 / 15** passed (I-07: +5 journeys; I-10: +2) |
+| Tests (vitest) | 1007 / 1007 | **1425 / 1425** (12 skipped: Redis integration) |
+| Coverage (statements) | 98.44 % | 97.97 % (gate 85 %) |
+| `npm run e2e` | 8 / 8 passed | **20 / 20** passed (I-07: +5 journeys; I-10: +2; later items +5) |
 | Matches with an expert pick on today's slate | 25 of 255 (23 of 247 per PROMPT_IMPROVE) | **52 of 287** (I-04: +32 Statarea tips); 8 Dec: 65 → **92 of 345** (I-14: SoccerVital) |
 | Football matches with statistics on today's slate | 5 rows, 4 fixtures (one listed twice): only those kicking off on the slate date | **18 of 18 covered** (I-05: previews kicking off up to 3 days ahead) |
 | Settled matches counted, 31 days (`overall.n`) | 57 | **36** (I-01) |
@@ -22,11 +22,12 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
 | Duplicate fixture listings across slates | 177 counted twice | 0 (counted once; `duplicates: 177`) |
 | Tipped matches on today's slate with kick-off "TBD" | 24 of 25 | **1 of 25** (I-02) |
 | Unsettled tipped matches, 4–7 Dec | 52 listings (25 + 12 + 15) | 38 fixtures: 19 listed by a result source (waiting), 17 with no result source, 2 not checked yet (kick-off after the window) (I-03) |
-| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | **306.88 kB (gzip 100.93 kB)** (I-09; 421.89 kB before it) |
+| Main JS chunk (`npm run build`) | 417.85 kB (gzip 131.89 kB) | **322.62 kB (gzip 105.34 kB)** (I-09 took it to 306.88 kB; later items added 15.7 kB) |
 | Console errors, every page at 1280 and 375 px (26 loads) | a 401 on every load (signed-out session check) | **0**; no failed request, no sideways scrolling (I-10) |
 | React duplicate-key warnings | Predictions (Hibernian v Rangers); Bet tracker 132 per load | **0** (I-05, I-10) |
 | Same match twice in one published ticket (today) | 8 of 63 tickets | **0** (I-05) |
 | `npm audit --omit=dev --audit-level=high` | 0 | 0 |
+| Tipped football matches due, settled (local Redis, retained slates; I-24) | 111 of 301 (126 due with a kick-off: 72) | **260 of 306**; 58 of them via Statarea while it was on (now opt-in), so about 202 from the default sources |
 | Daily tickets built at midnight | only when an hourly tick happened to land after midnight (drifting; none while the API was down) | **00:01 local every day** by the API; retry after 5 min; cron fallback 00:01 (I-11) |
 
 ### Items
@@ -295,7 +296,43 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
   SoccerVital).
 
 ### User request 2026-12-08 14:39: "remove all of yesterday's games … predictions from today across all sources, all settled games should not be there"
-- [ ] **I-24 ★ More settled results** (owner, 2026-12-11; PROMPT_IMPROVE.md P4). In progress.
+- [x] **I-24 ★ More settled results** (owner, 2026-12-11; PROMPT_IMPROVE.md P4). Done
+  2026-12-11, slices 1–9 below.
+  - **Before and after** (local Redis; tipped football matches whose day or kick-off is
+    over, each fixture once; `npm run settle` between measures):
+
+    | | due | settled | listed, waiting | no source |
+    |---|---|---|---|---|
+    | before (slice 2 measure, 2026-12-10 22:30 UTC) | 301 | **111** | 113 | 77 |
+    | after slice 2 (SoccerVital, no kick-off) | 301 | 153 | 74 | 74 |
+    | after slice 3 (Statarea; opt-in since slice 6) | 301 | 211 | 48 | 42 |
+    | after slice 7 (OpenLigaDB) | 306 | 228 | 43 | 35 |
+    | **now** (slice 8 run: 36 more SoccerVital pages came due) | 306 | **260** | 11 | 35 |
+
+    - Statarea added 58; with it off by default, the default sources give about 202.
+    - New results record their source (slice 8). Results settled by run: SoccerVital
+      45 + 36, Statarea 71 + 1, OpenLigaDB 23.
+    - Wrong scores found and fixed: TheSportsDB in-play scores (slice 4), and 2 results
+      un-settled locally (slice 5). The production one waits for the owner.
+  - [x] **Slice 9: the remaining groups, sources checked and rejected** (iteration 9,
+    2026-12-11). The 35 "no source" are the A-League (Sportskeeda and Sports Mole tips),
+    the Scottish Premiership, the FA Cup and other cup ties, and League One.
+    - **openfootball/football.json** (CC0, GitHub): the 2026-27 folder has only 8 top
+      divisions (de.1, en.1, en.2, es.1, fr.1, it.1, nl.1, pt.1). None is uncovered, and the
+      newest score (en.1, pt.1) is from 2026-09-20. Rejected: no coverage, stale.
+    - **ESPN** (site.api.espn.com): robots.txt on espn.com has `Disallow: /` for
+      `anthropic-ai`, `GPTBot`, `ChatGPT-User`, `CCBot` …, and the API host answers 403.
+      Rejected.
+    - **SPFL** (spfl.co.uk, Scottish Premiership): robots.txt allows all, but the terms
+      allow only "private and personal use". "Any other reproduction, modification or
+      republication … without the prior written consent … is strictly forbidden", and they
+      claim database rights. Rejected: the app shows scores publicly.
+    - **A-Leagues** (aleagues.com.au): the terms forbid using the content "in any way for
+      any public or commercial purpose". Rejected.
+    - **EFL** (efl.com, League One): no robots.txt; the site is a script-rendered app with
+      no documented data feed. Not used.
+    - **What would cover them**, a key or sign-up, so owner only: a TheSportsDB supporter key
+      or API-Football (already under "Needs the user").
   - [x] **Slice 1, measure** (2026-12-11, loop `loop/improve-20261210-222618`, iteration 1).
     - **Method:** `npm run settle` against local Redis first. It collected 123 final scores
       (football-data.org 108, TheSportsDB 15, odds-api 0: no key) and settled 0 new
@@ -573,6 +610,7 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
   and scored on Performance (log loss, RPS, Brier, skill), and basketball/cricket results.
 - A result source for the competitions football-data.org's free plan lacks (Scottish
   Premiership, FA Cup, Süper Lig, …; I-03): e.g. TheSportsDB supporter key or API-Football.
+  I-24 checked the free ones (openfootball, ESPN, SPFL, A-Leagues, EFL) and none qualifies.
 - football-data.co.uk (A6): historical results and closing odds for a real Dixon–Coles fit and
   backtest (I-06 built and tested both on synthetic data only).
 - footballpredictions.net / FreeSuperTips: terms allow personal, non-commercial use only (I-04).
