@@ -110,7 +110,16 @@ Performance, UI/UX and Observability 72.
   - **Proof:** unit tests on files over budget. A cap of 50,000 B makes the smoke check fail
     (mutation).
   - S13-1, S13-2 ✅.
-- [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
+- [x] **S-14 Smaller next-day slates** (2026-12-11).
+  - **What the measurement showed:** the slate is loaded once for all pages, and the Overview
+    shows tickets, so a per-page ticket-free slate would not help.
+  - **What was trimmed instead:** the next days' slates, loaded on every visit only for their
+    matches and ticket counts. They now come from `/api/slate?date=…&tickets=count`, which is
+    cached, gzipped and revalidated with its own ETag.
+  - **Saving:** tomorrow's download went from 16.3 to 8.7 kB gzip, and the JSON to parse from
+    465 to about 135 kB.
+  - S14-1, S14-2 ✅.
+- [ ] S-15 type-check UI logic
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)
 Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.

@@ -92,3 +92,41 @@ describe('B-37 /api/slate edge cases', () => {
     expect(res.body).toEqual({ error: 'not_found', date: '2026-01-01' })
   })
 })
+
+describe('S-14 /api/slate?tickets=count: the slate without its tickets, for the next days', () => {
+  const ACCAS = [{ status: 'built', ticket: 1, legs: [{ matchId: 'a' }] }, { status: 'built', ticket: 2, legs: [] }, { status: 'insufficient', ticket: 3 }]
+  const withTickets = { ...day, accumulators: ACCAS, mixed: { batches: [{ tickets: ACCAS }] }, accumulatorsMeta: { builtAt: '2026-12-02T00:01:00Z' } }
+  const s = () => ({ ...store(), getSlate: vi.fn(async (d) => (d === D ? withTickets : null)) })
+
+  it('S14-1 drops the tickets, keeps the matches and says how many tickets were built', async () => {
+    const app = createApp({ store: s(), distDir: '/nonexistent', log: () => {} })
+    const lean = await request(app).get(`/api/slate?date=${D}&tickets=count`)
+    expect(lean.status).toBe(200)
+    expect(lean.body).toMatchObject({ slateDate: D, accumulators: [], ticketCount: 2, accumulatorsMeta: { builtAt: '2026-12-02T00:01:00Z' } })
+    expect(lean.body.mixed).toBeUndefined()
+    expect(lean.body.sports[0].matches.map((m) => m.id)).toEqual(['a'])
+    const full = await request(app).get(`/api/slate?date=${D}`)
+    expect(full.body.accumulators).toHaveLength(3) // the default is unchanged
+    expect(full.body.mixed.batches).toHaveLength(1)
+    expect(full.body.ticketCount).toBeUndefined()
+    expect(lean.headers.etag).not.toBe(full.headers.etag)
+  })
+
+  it('S14-2 is cached and revalidated like the full slate: gzip on the wire, 304 for its own ETag', async () => {
+    const app = createApp({ store: s(), distDir: '/nonexistent', log: () => {} })
+    const first = await raw(app, `/api/slate?date=${D}&tickets=count`, { 'Accept-Encoding': 'gzip' })
+    expect(first.headers['content-encoding']).toBe('gzip')
+    expect(JSON.parse(gunzipSync(first.body)).ticketCount).toBe(2)
+    const again = await request(app).get(`/api/slate?date=${D}&tickets=count`).set('If-None-Match', first.headers.etag)
+    expect(again.status).toBe(304)
+    const { n } = await stringifiesDuring(() => request(app).get(`/api/slate?date=${D}&tickets=count`))
+    expect(n).toBe(0) // served from the cached body
+  })
+
+  it('S14-3 refuses any other tickets= value', async () => {
+    const app = createApp({ store: s(), distDir: '/nonexistent', log: () => {} })
+    const res = await request(app).get(`/api/slate?date=${D}&tickets=none`)
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('invalid_tickets')
+  })
+})

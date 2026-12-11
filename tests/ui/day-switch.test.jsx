@@ -38,6 +38,10 @@ describe('IMP-20 Today / Tomorrow', () => {
     expect(upcomingSummary({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [{ status: 'built' }, { status: 'insufficient' }] }))
       .toEqual({ date: '2026-12-09', matches: 5, tickets: 1 })
     expect(upcomingSummary(null)).toBeNull()
+    // S14-4: the next days come without their tickets, with the count the server made
+    expect(upcomingSummary({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [], ticketCount: 66 })).toEqual({ date: '2026-12-09', matches: 5, tickets: 66 })
+    expect(slateUrls('2026-12-09', { ticketCount: true }).api).toBe('/api/slate?date=2026-12-09&tickets=count')
+    expect(slateUrls('2026-12-09', { ticketCount: true }).statics).toEqual(slateUrls('2026-12-09').statics) // static files stay whole
     expect(daysAhead(2, new Date(2026, 11, 31, 12))).toEqual(['2027-01-01', '2027-01-02'])
   })
 })
