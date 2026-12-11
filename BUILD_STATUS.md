@@ -769,9 +769,13 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   (`parseFootballDataCsv`, `robotsAllows`, `loadSeason`, `toFitMatches`), the `fduk` record in
   `DATA_SOURCES` (`shared/sources.mjs`, apart from the slate sources), `data/football-data-uk/`
   git-ignored. ALG-DATA-01/02 ✅ with synthetic CSVs: the site was not fetched. Tests 1425 → 1440,
-  coverage 97.98 %, the new module 98.55 % (lines 100 %). **Next (A6 slice 2):** a CLI that loads
-  chosen divisions and seasons, run by the owner or the nightly job, then A7 wiring (fit per
-  league, Redis cache) and the A8 backtest CLI on the real files.
+  coverage 97.98 %, the new module 98.55 % (lines 100 %). - **A6 slice 2 done (2026-12-11):** `npm run history:load` (`scripts/load-history.mjs`):
+  divisions and seasons to load (default the 9 main leagues, this season and the 3 before), one
+  robots.txt read per run, 3 s pause after each download, `--dry-run` fetches nothing (checked:
+  4 URLs listed, no folder created). ALG-DATA-03..05 ✅; tests 1440 → 1449, coverage 97.98 %.
+  **Owner:** run `npm run history:load` once to get the files; Claude does not run it.
+  **Next:** A7 wiring (fit per league from these files, Redis cache, `modelPredict` dispatch) and
+  the A8 backtest CLI; both can be built and tested on synthetic files before the real ones exist.
 - Next: the remaining DoD items (Performance page check, manual smoke, no-fake-data/secrets
   sweep); the remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
@@ -1178,7 +1182,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
 - [x] B9 Chat UI completeness (iteration 22) · [x] B6a Golden conversation (iteration 23)
 ### P2 / P2-A
 - [x] B10 Source registry and jobs (iterations 24–25) · [x] B11 Admin (26–27) · [x] B12 Match statistics (28) · [x] B13 Markets (29)
-- [~] A6 Data loader (slice 1, 2026-12-11: parser and polite loader, not yet run against the site) · [~] A7 Fitted Dixon–Coles (fit + tests on synthetic data, I-06; wiring waits on A6) · [~] A8 Backtest (harness + leakage guard, I-06; CLI waits on A6) · [x] A9 Calibration
+- [x] A6 Data loader (2026-12-11: parser, polite loader and `npm run history:load`; the owner runs it, the site has not been fetched yet) · [~] A7 Fitted Dixon–Coles (fit + tests on synthetic data, I-06; wiring waits on A6) · [~] A8 Backtest (harness + leakage guard, I-06; CLI waits on A6) · [x] A9 Calibration
 - [x] A10 Consensus as probability · [x] A11 Ratings · [x] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)

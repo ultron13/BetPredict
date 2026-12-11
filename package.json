@@ -23,6 +23,7 @@
     "fetch": "node scripts/fetch-predictions.mjs",
     "settle": "node scripts/settle.mjs",
     "unsettle": "node scripts/unsettle.mjs",
+    "history:load": "node scripts/load-history.mjs",
     "rebuild-accas": "node scripts/rebuild-accas.mjs",
     "update": "bash scripts/daily-update.sh",
     "test": "vitest run",

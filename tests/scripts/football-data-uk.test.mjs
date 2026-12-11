@@ -175,3 +175,21 @@ describe('source record', () => {
     expect(s.terms).toMatch(/private/)
   })
 })
+
+describe('loadSeason robots.txt per run', () => {
+  let dir
+  afterEach(async () => {
+    vi.unstubAllGlobals()
+    if (dir) await rm(dir, { recursive: true, force: true })
+  })
+  it('reads robots.txt once when the calls share a robots object', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fduk-'))
+    const net = stubNetwork([[`${FDUK_URL}/robots.txt`, 'User-agent: *\nDisallow:\n'], [`${FDUK_URL}/mmz4281/`, CSV]])
+    const robots = {}
+    const now = new Date('2025-03-01T10:00:00Z')
+    await loadSeason({ season: 2024, div: 'E0', dir, now, robots })
+    await loadSeason({ season: 2024, div: 'E1', dir, now, robots })
+    expect(net.mock.calls.map(([u]) => String(u)).filter((u) => u.endsWith('robots.txt'))).toHaveLength(1)
+    expect(net.mock.calls.map(([u]) => String(u)).filter((u) => u.endsWith('.csv'))).toHaveLength(2)
+  })
+})

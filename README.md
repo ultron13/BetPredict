@@ -801,6 +801,9 @@ npm run settle                 # settle finished matches + rebuild history/stats
 npm run rebuild-accas          # rebuild today's accumulator tickets from the stored slate (no scraping)
 npm run unsettle -- --date YYYY-MM-DD --home "Team" --away "Team" --reason "why" [--apply]
                                # remove a wrongly graded result (dry run without --apply); settle grades it again
+npm run history:load -- [--div E0,SP1] [--seasons 2022-2025] [--dry-run]
+                               # football-data.co.uk results + closing odds for the model (A6); private
+                               # files in data/football-data-uk/, robots.txt obeyed, once a day per file
 ```
 
 Schedule it daily (default 00:01, when the day's tickets are built; the running API also does this itself):

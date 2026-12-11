@@ -156,9 +156,10 @@ const seasonOver = (startYear, now) => now >= new Date(Date.UTC(startYear + 1, 6
 /**
  * One division's season: { rows, fromCache, file }. Uses the cached copy when it was downloaded
  * on the same UTC day, or at any time once the season is over; otherwise checks robots.txt for
- * FDUK_UA and downloads the file once. A failed or non-CSV download is not cached.
+ * FDUK_UA and downloads the file once. A failed or non-CSV download is not cached. Pass the same
+ * `robots` object ({}) to every call of one run so robots.txt is read once per run, not per file.
  */
-export async function loadSeason({ season, div, dir = FDUK_DIR, fetchImpl = globalThis.fetch, now = new Date() }) {
+export async function loadSeason({ season, div, dir = FDUK_DIR, fetchImpl = globalThis.fetch, now = new Date(), robots = /** @type {{ text?: string }} */ ({}) }) {
   const url = csvUrl(season, div)
   const base = join(dir, `${div}-${seasonCode(season)}`)
   const file = `${base}.csv`
@@ -170,8 +171,11 @@ export async function loadSeason({ season, div, dir = FDUK_DIR, fetchImpl = glob
       return { rows: parseFootballDataCsv(await readFile(file, 'utf8')), fromCache: true, file }
     }
   }
-  const robots = await get(fetchImpl, `${FDUK_URL}/robots.txt`)
-  const rules = robots.ok ? robots.text : '' // no robots.txt: nothing is disallowed
+  if (robots.text === undefined) {
+    const r = await get(fetchImpl, `${FDUK_URL}/robots.txt`)
+    robots.text = r.ok ? r.text : '' // no robots.txt: nothing is disallowed
+  }
+  const rules = robots.text
   const path = new URL(url).pathname
   if (!robotsAllows(rules, FDUK_UA, path)) throw new Error(`football-data.co.uk robots.txt disallows ${path} for ${FDUK_UA}`)
   const res = await get(fetchImpl, url)
