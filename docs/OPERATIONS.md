@@ -67,9 +67,14 @@ health status code: a stale pipeline must not fail a deploy check.
 |---|---|---|---|
 | Slate freshness: the latest slate's build time | ≤ 90 min | ≤ 4 h | > 4 h |
 | Settlement: the last successful `cron:settle` run | ≤ 90 min | ≤ 4 h | > 4 h |
+| Backup (S-10): the last successful `cron:backup` (daily, 04:15 local) | ≤ 26 h | ≤ 50 h | > 50 h |
 | Model refit: the newest fit date in `config/models/football-dc.json` | ≤ 10 days | ≤ 14 days | > 14 days (the gate is off) |
 
-- No model file counts as **off**, not missed.
+- No model file counts as **off**, not missed. So does the backup where no Blob store is
+  connected (no `BLOB_READ_WRITE_TOKEN`): only Vercel runs the scheduled backup.
+- The settlement and backup ages come from the last successful job of each type, stored as
+  `jobs:lastok:<type>`. That record outlives the 200-job list, so the daily backup stays
+  visible among about 48 hourly jobs a day.
 - An objective that can't be measured is **unknown**: no slate stored, no successful settle
   among the last 30 jobs, or job records unavailable.
 - Alert on `slo.status` = `breach`. A paused schedule, as on 2026-12-10, shows up here first.

@@ -59,3 +59,47 @@ describe('/api/health carries the objectives without changing its status code (M
     expect(res.body.slo).toBeNull()
   })
 })
+
+describe('the backup objective (S10-1, S10-3)', () => {
+  const settle = { type: 'cron:settle', status: 'ok', finishedAt: ago(10) }
+  const at = (backupMin, extra = {}) => pipelineSlo({ slateGeneratedAt: ago(10), jobs: [settle, ...(backupMin == null ? [] : [{ type: 'cron:backup', status: 'ok', finishedAt: ago(backupMin) }])], backups: true, now: NOW, ...extra })
+
+  it('grades the last successful backup: met within 26 h, look soon within 50 h, then missed', () => {
+    expect(SLO_TARGETS.backup).toEqual({ okHours: 26, warnHours: 50 })
+    expect(at(60).objectives.backup).toMatchObject({ status: 'ok', minutes: 60, target: 'a successful backup within 26 h' })
+    expect(at(26 * 60).objectives.backup.status).toBe('ok')
+    expect(at(26 * 60 + 1)).toMatchObject({ status: 'warn', objectives: { backup: { status: 'warn' } } })
+    expect(at(50 * 60 + 1)).toMatchObject({ status: 'breach', objectives: { backup: { status: 'breach' } } })
+  })
+
+  it('unknown with no successful backup on record; off where no backup is scheduled', () => {
+    expect(at(null).objectives.backup).toMatchObject({ status: 'unknown', note: expect.stringMatching(/no successful backup/) })
+    const failedOnly = at(null, { jobs: [settle, { type: 'cron:backup', status: 'error', finishedAt: ago(5) }] })
+    expect(failedOnly.objectives.backup.status).toBe('unknown')
+    const container = pipelineSlo({ slateGeneratedAt: ago(10), jobs: [settle], backups: false, now: NOW })
+    expect(container.objectives.backup).toMatchObject({ status: 'off', note: expect.stringMatching(/no scheduled backup/) })
+    expect(container.status).toBe('ok')
+  })
+
+  it('the newest successful run counts, whatever order the records come in', () => {
+    const r = pipelineSlo({ slateGeneratedAt: ago(10), jobs: [{ type: 'cron:settle', status: 'ok', finishedAt: ago(300) }, settle], backups: false, now: NOW })
+    expect(r.objectives.settlement).toMatchObject({ status: 'ok', minutes: 10 })
+  })
+
+  it('/api/health finds a backup far older than the recent job list, from the last-success record', async () => {
+    const slate = { slateDate: '2026-12-11', generatedAt: new Date().toISOString(), sports: [] }
+    const store = { ping: async () => true, listDates: async () => ['2026-12-11'], getSlate: async () => slate }
+    const recent = Array.from({ length: 200 }, (_, i) => ({ type: 'cron:fetch', status: 'ok', finishedAt: new Date(Date.now() - i * 60_000).toISOString() }))
+    const backupAt = new Date(Date.now() - 20 * 3_600_000).toISOString()
+    const db = {
+      listJobs: async (n) => recent.slice(0, n),
+      lastSuccessfulJob: async (type) => (type === 'cron:backup' ? { type, status: 'ok', finishedAt: backupAt } : type === 'cron:settle' ? { type, status: 'ok', finishedAt: new Date().toISOString() } : null),
+    }
+    const app = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: true })
+    const res = await request(app).get('/api/health')
+    expect(res.body.slo.objectives.backup).toMatchObject({ status: 'ok', minutes: 1200 })
+    expect(res.body.slo.objectives.settlement.status).toBe('ok')
+    const off = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: false })
+    expect((await request(off).get('/api/health')).body.slo.objectives.backup.status).toBe('off')
+  })
+})

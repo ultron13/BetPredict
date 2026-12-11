@@ -119,6 +119,9 @@ export function createApp({
   healthTimeoutMs = 2000,
   sloCacheMs = 60_000,
   loadModel = (opts) => loadFootballModel(undefined, opts),
+  // S-10: a daily backup runs here (the cron:backup schedule needs the Blob store's token), so
+  // its age is an objective; elsewhere it is off.
+  backupScheduled = Boolean(process.env.BLOB_READ_WRITE_TOKEN),
   assistant = createAssistant(),
   assistantRatePerMin = 10,
   db = undefined,
@@ -229,8 +232,14 @@ export function createApp({
     const dates = await store.listDates()
     const latest = dates[0] ? await store.getSlate(dates[0]) : null
     let jobs = null
-    try { jobs = await (await getDb()).listJobs(30) } catch { /* unknown */ }
-    const value = pipelineSlo({ slateGeneratedAt: latest?.generatedAt ?? null, jobs, model: await loadModel({ warn: () => {} }), now: Date.now() })
+    try {
+      // S-10: the last success of each type (kept however many jobs follow), plus the recent
+      // jobs for records written before those copies existed.
+      const db = await getDb()
+      const last = db.lastSuccessfulJob ? await Promise.all(['cron:settle', 'cron:backup'].map((t) => db.lastSuccessfulJob(t))) : []
+      jobs = [...last.filter(Boolean), ...(await db.listJobs(200))]
+    } catch { /* unknown */ }
+    const value = pipelineSlo({ slateGeneratedAt: latest?.generatedAt ?? null, jobs, model: await loadModel({ warn: () => {} }), backups: backupScheduled, now: Date.now() })
     sloCache = { at: Date.now(), value }
     return value
   }

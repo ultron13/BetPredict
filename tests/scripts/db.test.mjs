@@ -224,6 +224,20 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       expect(await small.getJob(bad.id)).toMatchObject({ status: 'error' })
       expect((await small.listJobs(10, { failures: true })).map((x) => x.id)).toEqual([bad.id])
     })
+    it('S10-2 keeps the last successful job of each type however many newer jobs follow', async () => {
+      const small = createDb(kv, { log: { warn }, jobKeep: 5 })
+      expect(await small.lastSuccessfulJob('cron:backup')).toBeNull()
+      const backup = await small.createJob('cron:backup', { by: 'schedule' })
+      vi.advanceTimersByTime(60_000)
+      await small.finishJob(backup.id, { status: 'ok', meta: { keys: 87 } })
+      vi.advanceTimersByTime(1000)
+      const failed = await small.createJob('cron:backup')
+      await small.finishJob(failed.id, { status: 'error', error: 'blob down' }) // a failure does not replace it
+      for (let i = 0; i < 100; i++) { vi.advanceTimersByTime(1000); await small.finishJob((await small.createJob('cron:settle')).id, { status: 'ok' }) }
+      expect(await small.getJob(backup.id)).toBeNull() // trimmed from the recent jobs long ago
+      expect(await small.lastSuccessfulJob('cron:backup')).toMatchObject({ id: backup.id, status: 'ok', durationMs: 60_000, meta: { by: 'schedule', keys: 87 } })
+      expect((await small.lastSuccessfulJob('cron:settle')).finishedAt).toBe(new Date().toISOString())
+    })
     it('caps the failure index too, dropping the oldest failures no longer listed as recent', async () => {
       const small = createDb(kv, { log: { warn }, jobKeep: 2, failureKeep: 2 })
       const ids = []

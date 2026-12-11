@@ -156,7 +156,7 @@ const ageText = (o) => (o.days != null ? `${o.days} d` : o.minutes == null ? nul
 /** The pipeline's objectives (M-34): each one's status in words, its measure and its target. */
 export function PipelineObjectives({ slo }) {
   if (!slo) return <p className="muted">Pipeline objectives are unavailable from this server.</p>
-  const rows = [['Slate freshness', slo.objectives.slate], ['Settlement', slo.objectives.settlement], ['Model refit', slo.objectives.model]]
+  const rows = [['Slate freshness', slo.objectives.slate], ['Settlement', slo.objectives.settlement], ['Backup', slo.objectives.backup], ['Model refit', slo.objectives.model]].filter(([, o]) => o)
   return (
     <dl className="figures" aria-label={`Pipeline objectives: ${SLO_WORD[slo.status] ?? slo.status}`}>
       {rows.map(([label, o]) => (

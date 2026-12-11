@@ -16,6 +16,7 @@
 //   user:{id}:convs           zset updatedAt → conversation id
 //   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
 //   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
+//   jobs:lastok:<type>        the last job of that type that finished ok (S-10), never trimmed
 //   settings                  JSON object of validated settings (defaults fill the gaps)
 //   admin_audit:{id}          JSON admin action { id, at, by, action, target, before, after } (B-31-a)
 //   admin_audit:index         zset at → audit id (newest AUDIT_KEEP kept)
@@ -502,6 +503,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const t = now()
     const next = { ...j, status, error: error == null ? null : String(error).slice(0, 500), meta: { ...j.meta, ...meta }, finishedAt: t, durationMs: Date.parse(t) - Date.parse(j.startedAt) }
     await writeJson(`job:${id}`, next)
+    // S-10: a copy of the last success of each type, kept however many newer jobs trim the
+    // index, so a daily job (cron:backup) stays visible next to ~48 hourly ones a day.
+    if (status === 'ok') await writeJson(`jobs:lastok:${j.type}`, next)
     if (status === 'error') {
       await kv.zAdd('jobs:failures', Date.parse(j.startedAt), id)
       if ((await kv.zCard('jobs:failures')) > failureKeep) {
@@ -515,6 +519,8 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return next
   }
   const listJobs = (limit = 50, { failures = false } = {}) => listBy(failures ? 'jobs:failures' : 'jobs:index', 'job:', limit)
+  /** The last job of `type` that finished ok, or null (S-10). */
+  const lastSuccessfulJob = async (type) => (await readJson(`jobs:lastok:${type}`)) ?? null
 
   // ---- settings
   async function getSettings() {
@@ -578,7 +584,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     createSession, getSession, revokeSession, revokeUserSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
     createConversation, getConversation, appendMessages, listConversations, deleteConversation, renameConversation,
-    createJob, getJob, finishJob, listJobs, cacheGet, cacheSet,
+    createJob, getJob, finishJob, listJobs, lastSuccessfulJob, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,
     recordAdminAction, listAdminActions,
