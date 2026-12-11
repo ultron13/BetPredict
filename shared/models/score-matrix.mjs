@@ -37,6 +37,16 @@ export function rhoBounds(lambda, mu) {
   return [Math.max(-1 / lambda, -1 / mu), Math.min(1 / (lambda * mu), 1)]
 }
 
+/**
+ * ρ moved into its admissible range for λ and μ. For forecasting only (M-32): a fitted ρ is
+ * valid for the rates it was fitted on, but filtered or published strengths can give a pair of
+ * rates it never saw, and a forecast must then still be a distribution.
+ */
+export function clampRho(rho, lambda, mu) {
+  const [lo, hi] = rhoBounds(lambda, mu)
+  return Math.min(Math.max(rho, lo), hi)
+}
+
 const isRate = (x) => typeof x === 'number' && Number.isFinite(x) && x > 0
 
 /**

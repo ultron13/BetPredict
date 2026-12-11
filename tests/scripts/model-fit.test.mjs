@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { syntheticLeague, dcRates, outcomeProbs } from '../../scripts/lib/models/dixon-coles.mjs'
 import { scoreMatrix } from '../../shared/models/score-matrix.mjs'
-import { run, parseArgs, DEFAULT_OUT } from '../../scripts/model-fit.mjs'
+import { run, parseArgs, DEFAULT_OUT, divisionEntry } from '../../scripts/model-fit.mjs'
+import { toGames, backtestDivision } from '../../scripts/lib/models/dc-walkforward.mjs'
+import { parseFootballDataCsv } from '../../scripts/lib/data/football-data-uk.mjs'
 import { validateModelFile } from '../../shared/models/dc-file.mjs'
 
 const quiet = () => ({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
@@ -63,6 +65,30 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     expect(file.divisions.SP1).toBeUndefined()
     expect(r.skipped).toEqual({ SP1: expect.stringMatching(/two seasons/) })
     expect(log.log.mock.calls.join('\n')).toMatch(/E0: fitted 20 teams on \d+ matches to 2026-04-27, ξ 0.002; verdict (market|none)/)
+  })
+
+  it('records the dynamic challenger, and publishes its filtered strengths only when adopted (M32-3)', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fit-'))
+    await writeLeague(dir, 'E0')
+    const out = join(dir, 'football-dc.json')
+    await run({ argv: ['--dir', dir, '--out', out, '--xi', '0.002'], log: quiet() })
+    const e0 = JSON.parse(await readFile(out, 'utf8')).divisions.E0
+    expect(e0.dynamic).toMatchObject({ adopted: false, kappa: expect.any(Number), n: expect.any(Number) })
+    expect(e0.xi).toBe(0.002)
+    // Force adoption: the entry switches to the dynamic fit and its own test against the market.
+    const rows = []
+    for (const f of ['E0-2324.csv', 'E0-2425.csv', 'E0-2526.csv']) rows.push(...parseFootballDataCsv(await readFile(join(dir, f), 'utf8')))
+    const games = toGames(rows)
+    const bt = backtestDivision(games, { grid: [0.002] })
+    const fake = () => ({ adopt: true, kappa: 0.02, test: { n: 10, model: { logLoss: 1 }, market: { logLoss: 1.1 }, dm: { p: 0.01 } } })
+    const dyn = divisionEntry(games, bt, { compare: fake })
+    expect(dyn.dynamic).toMatchObject({ adopted: true, kappa: 0.02 })
+    expect(dyn.xi).toBe(0)
+    expect(dyn.attack).not.toEqual(e0.attack)
+    expect(dyn.verdict.n).toBeGreaterThan(0)
+    expect(dyn.verdict.pool.kind).toEqual(expect.any(String))
+    expect(validateModelFile({ ...JSON.parse(await readFile(out, 'utf8')), divisions: { E0: dyn } })).toEqual({ ok: true, errors: [] })
+    expect(divisionEntry(games, bt, { dynamic: false }).dynamic).toBeUndefined()
   })
 
   it('writes nothing and says how to get files when there are none', async () => {

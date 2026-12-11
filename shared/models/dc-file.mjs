@@ -37,6 +37,8 @@ export function validateModelFile(file) {
       for (const t of d.teams) if (!fin(r[t])) at(`${k} has no finite value for ${t}`)
       for (const t of Object.keys(r)) if (!d.teams.includes(t)) at(`${k} rates ${t}, which is not in teams`)
     }
+    // M-32: the dynamic-strength challenger's result, optional.
+    if (d.dynamic !== undefined && (!d.dynamic || typeof d.dynamic.adopted !== 'boolean' || !fin(d.dynamic.kappa) || d.dynamic.kappa <= 0)) at('dynamic must say whether it was adopted, with a positive kappa')
     const v = d.verdict
     if (!v || typeof v !== 'object') at('verdict is missing')
     else {
