@@ -27,6 +27,13 @@ describe('I-03 settlement coverage in the UI', () => {
     render(<SettlementCoverage coverage={COVERAGE} />)
     expect(screen.getByText(/Statarea date pages \(league matches only, when enabled\)/)).toBeInTheDocument()
   })
+  it('IMP-24-21 names OpenLigaDB among the result sources with the attribution its ODbL licence asks for', () => {
+    render(<SettlementCoverage coverage={COVERAGE} />)
+    expect(screen.getByText(/OpenLigaDB \(Champions, Europa and Conference League\)/)).toBeInTheDocument()
+    const credit = screen.getByText(/Daten von OpenLigaDB/)
+    expect(credit).toHaveTextContent('Daten von OpenLigaDB (www.openligadb.de), lizenziert unter ODbL 1.0')
+    expect(within(credit).getByRole('link', { name: 'www.openligadb.de' })).toHaveAttribute('href', 'https://www.openligadb.de')
+  })
   it('says so when coverage was not reported or there are no gaps', () => {
     const { rerender } = render(<SettlementCoverage coverage={null} />)
     expect(screen.getByText(/not reported/i)).toBeInTheDocument()

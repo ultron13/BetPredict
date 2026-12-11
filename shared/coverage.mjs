@@ -50,7 +50,7 @@ function findFixture(m, slateDate, fixtures) {
  * is a match kicking off after `fdTo`. Returns the number of matches whose
  * mark changed (an unchanged mark keeps its first `checkedAt`).
  */
-export function markResultSources(slate, { fixtures = [], fdChecked = false, fdTo = null, oddsApi = false, statarea = false } = {}, now = new Date()) {
+export function markResultSources(slate, { fixtures = [], fdChecked = false, fdTo = null, oddsApi = false, statarea = false, openLiga = [] } = {}, now = new Date()) {
   let n = 0
   const checkedAt = now.toISOString()
   for (const sp of slate.sports ?? []) {
@@ -60,7 +60,8 @@ export function markResultSources(slate, { fixtures = [], fdChecked = false, fdT
       if (sp.key === 'football') {
         const sv = hasSoccerVitalPage(m)
         const sa = statarea && hasStatareaTip(m)
-        if (!fdChecked && !sv && !sa) continue
+        const ol = openLiga.length ? findFixture(m, slate.slateDate, openLiga) : null
+        if (!fdChecked && !sv && !sa && !ol) continue
         // Kicking off after the window asked for: not checked yet.
         const kd = kickoffDate(m)
         if (fdTo && kd && kd > fdTo) {
@@ -69,7 +70,8 @@ export function markResultSources(slate, { fixtures = [], fdChecked = false, fdT
         }
         const f = fdChecked ? findFixture(m, slate.slateDate, fixtures) : null
         source = f ? { provider: 'football-data.org', competition: f.competition ?? m.league ?? null }
-          : { provider: sv ? 'SoccerVital' : sa ? 'Statarea' : null, competition: m.league ?? null }
+          : ol ? { provider: 'OpenLigaDB', competition: ol.competition ?? m.league ?? null }
+            : { provider: sv ? 'SoccerVital' : sa ? 'Statarea' : null, competition: m.league ?? null }
       } else {
         source = { provider: oddsApi && ODDS_API_RESULT_SPORTS.has(sp.key) ? 'the-odds-api' : null, competition: m.league ?? null }
       }

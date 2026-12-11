@@ -409,6 +409,37 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
         TheSportsDB (J3 is not on football-data.org's free plan and there is no SoccerVital
         page).
     - Settle never overwrites a result, so both stay wrong until corrected (slice 5).
+  - [x] **Slice 7: OpenLigaDB as a result source** (IMP-24-15..21 ✅; iteration 7).
+    - **Checked 2026-12-11:**
+      - **Licence** (`/lizenz`): ODbL 1.0, free including commercial use, with the
+        attribution "Daten von OpenLigaDB (www.openligadb.de), lizenziert unter ODbL 1.0".
+        It is shown on the Data sources page.
+      - **API terms** (`/nutzungsbedingungen`): fair use. That means a few requests a day
+        outside live matches, backing off on 429 and 5xx, and an identifying User-Agent.
+        Ours is `BetPredict/1.0 (+https://betpredict-xi.vercel.app)`; the app URL is the
+        contact, never the owner's email. The data is user-entered without editorial review.
+      - **robots.txt:** `www.openligadb.de` disallows admin and page paths only; the API host
+        has none. No key and no sign-up.
+    - **Coverage:** of 854 leagues, the uncovered groups match its community-maintained
+      2026/27 `ucl`, `uel2026` and `uecl2026`. On 10 Dec every match there was
+      `matchIsFinished` with an `Endergebnis`, and the 17 Dec matches were not.
+    - **Rules:**
+      - a match must be marked finished, from a matchday ("N. Spieltag") group, with an
+        `Endergebnis` result;
+      - none of its result names may mention extra time or penalties;
+      - it must be at least 105 minutes past kick-off;
+      - it is dated by its local kick-off date;
+      - one request per league per settle run.
+    - **Names:** German place names become English (Prag→Prague, Roter Stern→Red Star …).
+      Two slate spellings were added to `TEAM_ALIASES`: `Union Sg` and `B Leverkusen`.
+    - **Real data, local Redis**, one `npm run settle`:
+      - OpenLigaDB gave 304 scores.
+      - Settled tipped matches went **211 → 228** of 306 (+17 fixtures; 23 listings), and no
+        source went 43 → 35.
+      - **Cross-check:** 34 matches already settled from other sources are also in
+        OpenLigaDB; **34 agree, 0 differ**.
+      - Remaining no source (42 fixtures): Sportskeeda- and Sports Mole-only A-League
+        matches, the Scottish Premiership, the FA Cup and other cup ties, and League One.
   - [x] **Slice 6: Statarea results made opt-in** (IMP-24-14 ✅; iteration 6).
     - **Why:** the I-24 rule says a score is used only with "a finished status". I checked
       every result cell on Statarea's pages for 4, 5, 8, 9 and 10 Dec. There are only two

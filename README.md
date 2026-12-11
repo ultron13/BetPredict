@@ -757,7 +757,12 @@ missing per-tip grades are backfilled from their stored score.
   count once.
 - **Scores**: The Odds API `/scores` (basketball, cricket) and TheSportsDB (football, free test
   key `123` by default — the old public key `3` was disabled upstream; set `THESPORTSDB_KEY` for
-  a premium key).
+  a premium key; finished events only, I-24).
+- **OpenLigaDB** (football, I-24): Champions, Europa and Conference League from the open API
+  (no key), one request per league per run. Only matches it marks finished, the "Endergebnis"
+  of matchday games, never extra time or penalties. Data under ODbL 1.0; the Data sources page
+  carries the attribution "Daten von OpenLigaDB (www.openligadb.de), lizenziert unter ODbL 1.0".
+  The league shortcuts are per season (`scripts/lib/openligadb.mjs`).
 - **Manual backfill**: `public/data/results-override.json` like `{ "Home Team|Away Team": "2-1" }`.
 
 ## Application data (Redis key schema)
