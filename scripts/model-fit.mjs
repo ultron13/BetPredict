@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Fit the football model for the site (M-11; docs/research/MODEL_WIRING.md §1 and §5).
+//
+//   npm run model:fit -- [--div E0,SP1] [--xi 0.002 | --xi 0,0.002] [--dir PATH] [--out PATH]
+//
+// For each division with downloaded football-data.co.uk seasons (`npm run history:load`): the
+// A8 backtest (ξ tuned on all seasons but the last, the last held out against the closing
+// market), then a final fit on the last WINDOW_DAYS of results with the tuned ξ. Writes
+// config/models/football-dc.json: fitted parameters, fit date and the verdict, derived
+// statistics only. It reads files only and never fetches. The site uses a division only when
+// its verdict is "model" and the fit is fresh (M-12); ship the file in a pull request.
+import { readFile, writeFile, mkdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
+import { XI_GRID, WINDOW_DAYS, toGames, backtestDivision, verdict, verdictKind } from './lib/models/dc-walkforward.mjs'
+import { fitDC } from './lib/models/dixon-coles.mjs'
+import { listFiles } from './backtest.mjs'
+import { MODEL_FILE_VERSION, validateModelFile } from '../shared/models/dc-file.mjs'
+
+export const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'config', 'models', 'football-dc.json')
+
+export function parseArgs(argv) {
+  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, dir: FDUK_DIR, out: DEFAULT_OUT }
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i]
+    if (!['--div', '--xi', '--dir', '--out'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
+    const val = argv[++i]
+    if (val === undefined) throw new RangeError(`${flag} needs a value`)
+    if (flag === '--div') out.divs = val.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
+    else if (flag === '--dir') out.dir = val
+    else if (flag === '--out') out.out = val
+    else {
+      const grid = val.split(',').map(Number)
+      if (grid.some((x) => !Number.isFinite(x) || x < 0 || x > 0.05)) throw new RangeError(`--xi wants decay rates per day between 0 and 0.05, not "${val}"`)
+      out.grid = grid
+    }
+  }
+  return out
+}
+
+/** Six decimals: plenty for a rate on the log scale, and small, readable diffs. */
+const r6 = (x) => (Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null)
+const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]))
+
+/** One division's entry: the final fit on the last WINDOW_DAYS of `games` with ξ, and the verdict. */
+export function divisionEntry(games, bt) {
+  const last = games.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), games[0].kickoff)
+  const from = new Date(Date.parse(last) - WINDOW_DAYS * 86_400_000).toISOString()
+  const recent = games.filter((g) => g.kickoff >= from)
+  const fit = fitDC(recent.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: bt.xi })
+  const t = bt.test
+  return {
+    fitDate: fit.asOf, xi: bt.xi, matches: recent.length, teams: fit.teams,
+    intercept: r6(fit.intercept), home: r6(fit.home), rho: r6(fit.rho),
+    attack: mapValues(fit.attack, r6), defence: mapValues(fit.defence, r6),
+    verdict: {
+      kind: verdictKind(t), text: verdict(t), testSeason: bt.testSeason, n: t.n,
+      logLossModel: r6(t.model.logLoss), logLossMarket: r6(t.market.logLoss), skill: r6(t.skill.logLoss),
+      dmStat: r6(t.dm?.stat), dmP: r6(t.dm?.p),
+    },
+  }
+}
+
+export async function run({ argv = process.argv.slice(2), now = new Date(), log = console } = {}) {
+  let args
+  try { args = parseArgs(argv) } catch (e) {
+    log.error(`[model:fit] ${e.message}`)
+    return { error: e.message }
+  }
+  const files = await listFiles(args.dir)
+  const divs = (args.divs ?? Object.keys(files)).filter((d) => files[d])
+  if (!divs.length) {
+    const error = `no football-data.co.uk files in ${args.dir}: run \`npm run history:load\` first`
+    log.error(`[model:fit] ${error}`)
+    return { error }
+  }
+  const divisions = {}
+  const skipped = {}
+  for (const div of divs) {
+    try {
+      const rows = []
+      for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
+      const games = toGames(rows)
+      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid }))
+      divisions[div] = e
+      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text})`)
+    } catch (err) {
+      skipped[div] = err.message
+      log.warn(`[model:fit] ${div}: skipped: ${err.message}`)
+    }
+  }
+  if (!Object.keys(divisions).length) {
+    const error = 'no division could be fitted; nothing written'
+    log.error(`[model:fit] ${error}`)
+    return { error, skipped }
+  }
+  const file = { version: MODEL_FILE_VERSION, model: 'dixon-coles', createdAt: now.toISOString(), source: 'Results and closing odds: football-data.co.uk', divisions }
+  const check = validateModelFile(file)
+  if (!check.ok) {
+    const error = `the fitted file is invalid, nothing written: ${check.errors.join('; ')}`
+    log.error(`[model:fit] ${error}`)
+    return { error, skipped }
+  }
+  await mkdir(dirname(args.out), { recursive: true })
+  await writeFile(args.out, `${JSON.stringify(file, null, 2)}\n`)
+  log.log(`[model:fit] wrote ${args.out}: ${Object.keys(divisions).length} division(s); ship it in a pull request`)
+  return { file, skipped }
+}
+
+/* v8 ignore start -- CLI entry */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  run().then((r) => { if (r.error) process.exitCode = 1 })
+}
+/* v8 ignore stop */

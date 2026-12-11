@@ -807,6 +807,9 @@ npm run history:load -- [--div E0,SP1] [--seasons 2022-2025] [--dry-run]
 npm run backtest -- [--div E0] [--xi 0.002]
                                # Dixon–Coles vs the closing market on those files (A7/A8): ξ tuned on
                                # earlier seasons, last season held out; verdict + private report
+npm run model:fit -- [--div E0] [--xi 0.002]
+                               # backtest + final fit per division (M-11) → config/models/football-dc.json
+                               # (parameters and verdicts only, no raw data); ship it in a pull request
 ```
 
 Schedule it daily (default 00:01, when the day's tickets are built; the running API also does this itself):
