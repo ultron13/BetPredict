@@ -5,18 +5,14 @@
 Vercel Schedules (`vercel.json` `schedules`), all in `Africa/Johannesburg`. Each one is a
 POST with `Authorization: Bearer $CRON_SECRET`.
 
-> **Paused since 2026-12-10 (owner's request).** All four schedules are disabled
-> (`vercel schedules disable <name>`); `vercel schedules list` shows them `inactive`.
+> **Active.** The owner paused all four schedules on 2026-12-10 and resumed them on
+> 2026-12-11 (`vercel schedules enable <name>`); `vercel schedules list` shows them `active`.
 > - **Deploys:** Vercel docs say "A static schedule keeps the state you set across later
->   deployments", so merges and redeploys do not switch them back on.
-> - **While paused, the site:**
->   - stays up and serves the data it has;
->   - gets no new matches and no settlements;
->   - builds no midnight tickets and writes no AI summaries;
->   - takes no daily backups. The last backup was by hand, 2026-12-10 13:00 UTC.
-> - **Resume:** run
->   `vercel schedules enable <name> --scope belo-s-projects` for `fetch-hourly`,
->   `settle-hourly`, `summaries-overnight` and `backup-daily`. Then remove this note.
+>   deployments", so merges and redeploys do not change that state.
+> - **To pause again:** `vercel schedules disable <name> --scope belo-s-projects` for
+>   `fetch-hourly`, `settle-hourly`, `summaries-overnight` and `backup-daily`. While paused,
+>   the site serves the data it has but gets no new matches, settlements, midnight tickets,
+>   AI summaries or daily backups.
 
 | Schedule | Cron | Endpoint | What it does |
 |---|---|---|---|
