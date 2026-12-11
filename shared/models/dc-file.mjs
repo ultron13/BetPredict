@@ -39,7 +39,11 @@ export function validateModelFile(file) {
     }
     const v = d.verdict
     if (!v || typeof v !== 'object') at('verdict is missing')
-    else if (!VERDICT_KINDS.includes(v.kind)) at(`unknown verdict kind ${JSON.stringify(v.kind)}`)
+    else {
+      if (!VERDICT_KINDS.includes(v.kind)) at(`unknown verdict kind ${JSON.stringify(v.kind)}`)
+      // M-31: the model–market pool's own verdict, optional.
+      if (v.pool !== undefined && (!v.pool || !VERDICT_KINDS.includes(v.pool.kind))) at(`unknown pool verdict kind ${JSON.stringify(v.pool?.kind)}`)
+    }
   }
   return { ok: errors.length === 0, errors }
 }

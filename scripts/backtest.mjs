@@ -74,11 +74,13 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
       const r = backtestDivision(toGames(rows), { grid: args.grid })
       const v = verdict(r.test)
-      divisions[div] = { ...r, verdict: v }
+      divisions[div] = { ...r, verdict: v, ...(r.pool ? { poolVerdict: verdict(r.pool) } : {}) }
       const t = r.test
       log.log(`[backtest] ${div}: ξ ${r.xi}, test season ${label(r.testSeason)}, ${t.n} matches scored (${t.skipped} skipped)`)
       if (t.n) log.log(`[backtest]   log loss model ${f4(t.model.logLoss)} vs market ${f4(t.market.logLoss)}; RPS ${f4(t.model.rps)} vs ${f4(t.market.rps)}; Brier ${f4(t.model.brier)} vs ${f4(t.market.brier)}`)
       log.log(`[backtest]   ${v}`)
+      // M-31: the 50/50 model–market pool against the same market.
+      if (r.pool?.n) log.log(`[backtest]   50/50 blend: log loss ${f4(r.pool.model.logLoss)} vs market ${f4(r.pool.market.logLoss)}; ${verdict(r.pool).replace(/^model beats/, 'the blend beats')}`)
     } catch (e) {
       log.warn(`[backtest] ${div}: ${e.message}`)
       divisions[div] = { error: e.message }

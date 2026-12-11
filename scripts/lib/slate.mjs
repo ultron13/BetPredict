@@ -187,9 +187,9 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
 
   const matches = fixtures.map((fix) => {
     const hit = liveExtra(fix)
-    const model = modelPredict({ ...fix, league: fix.league ?? hit?.ex.league ?? null }, sport, dateISO, footballModel)
-    const expertTips = hit ? hit.ex.tips : [] // already oriented to the fixture
     const mp = hit && marketProbs(hit.ex, hit.reversed)
+    const model = modelPredict({ ...fix, league: fix.league ?? hit?.ex.league ?? null }, sport, dateISO, footballModel, mp || null)
+    const expertTips = hit ? hit.ex.tips : [] // already oriented to the fixture
     const kickoffUtc = fix.kickoffUtc ?? hit?.kickoffUtc ?? null
     return {
       id: fix.slug,
@@ -236,7 +236,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       }
       const kickoff = ex.kickoff || 'TBD'
       const fix = { slug: freeId(key.replace('|', '-vs-')), home: ex.home, away: ex.away, kickoff, link: ex.link }
-      const model = modelPredict({ ...fix, league: ex.league ?? null }, sport, dateISO, footballModel)
+      const model = modelPredict({ ...fix, league: ex.league ?? null }, sport, dateISO, footballModel, ex.probs || null)
       matches.push({
         id: fix.slug, sport: sport.key, league: ex.league ?? null,
         home: ex.home, away: ex.away, kickoff, link: ex.link,

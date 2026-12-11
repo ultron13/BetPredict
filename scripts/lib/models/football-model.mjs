@@ -3,7 +3,9 @@
 // gives a match probabilities only when all of these hold:
 //   1. the file exists and passes validateModelFile;
 //   2. the match's league resolves to a fitted division, and both teams to its teams (M-10);
-//   3. that division's backtest verdict is 'model' (it beat the closing market);
+//   3. that division's backtest verdict is 'model' (it beat the closing market), or (M-31) the
+//      verdict of its 50/50 blend with the market is, and the match has a market price: the
+//      published forecast is then that blend;
 //   4. its fit is at most MAX_FIT_AGE_DAYS old on the slate date (and not after it);
 //   5. the live monitor (M-30, `model.monitor`, set by the fetch from settled matches) has not
 //      shown the market beating it since that fit.
@@ -15,6 +17,7 @@ import { validateModelFile, fitOf } from '../../../shared/models/dc-file.mjs'
 import { resolveFixture } from '../../../shared/models/fduk-names.mjs'
 import { scoreMatrix } from '../../../shared/models/score-matrix.mjs'
 import { dcRates, outcomeProbs } from './dixon-coles.mjs'
+import { poolProbs, POOL_WEIGHT } from './dc-walkforward.mjs'
 
 export const MODEL_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'config', 'models', 'football-dc.json')
 export const MAX_FIT_AGE_DAYS = 14
@@ -52,25 +55,31 @@ const DAY_MS = 86_400_000
  * The football model's forecast for a fixture: { probs: { home, draw, away }, meta } when the
  * gate is open, else { probs: null, reason }.
  */
-export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FIT_AGE_DAYS } = {}) {
+export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FIT_AGE_DAYS, marketProbs = null } = {}) {
   if (!model) return { probs: null, reason: 'No published football model (config/models/football-dc.json).' }
   const where = resolveFixture(fix, model.divisions)
   if (!where.ok) return { probs: null, reason: `Model not used: ${where.reason}.` }
   const d = model.divisions[where.div]
-  if (d.verdict.kind !== 'model') return { probs: null, reason: `Model not used for ${where.div}: ${d.verdict.text ?? `verdict ${d.verdict.kind}`}.` }
+  const blend = d.verdict.kind !== 'model' && d.verdict.pool?.kind === 'model'
+  if (d.verdict.kind !== 'model' && !blend) return { probs: null, reason: `Model not used for ${where.div}: ${d.verdict.text ?? `verdict ${d.verdict.kind}`}.` }
   const age = (Date.parse(dateISO) - Date.parse(d.fitDate)) / DAY_MS
   if (!(age >= 0)) return { probs: null, reason: `Model not used for ${where.div}: its fit (${d.fitDate}) is after the slate date.` }
   if (age > maxAgeDays) return { probs: null, reason: `Model not used for ${where.div}: its fit is ${Math.round(age)} days old (at most ${maxAgeDays}); run npm run model:fit.` }
   const live = model.monitor?.[where.div]
   if (live?.unavailable) return { probs: null, reason: `Model not used for ${where.div}: its live monitor could not be read this run.` }
   if (live?.tripped) return { probs: null, reason: `Model not used for ${where.div}: on ${live.n} settled matches since its fit the closing market beat it (live e-value ${live.max.toFixed(1)} ≥ 20, α = 5 %); it returns with the next fit.` }
+  const mk = marketProbs && [marketProbs.home, marketProbs.draw, marketProbs.away]
+  if (blend && !(mk && mk.every((p) => Number.isFinite(p) && p >= 0))) return { probs: null, reason: `Model not used for ${where.div}: only its 50/50 blend with the market beat the market, and this match has no market price.` }
   const { lambda, mu, rho } = dcRates(fitOf(d), where.home, where.away)
-  const [home, draw, away] = outcomeProbs(scoreMatrix(lambda, mu, rho))
+  const dc = outcomeProbs(scoreMatrix(lambda, mu, rho))
+  const [home, draw, away] = blend ? poolProbs(dc, mk) : dc
+  const v = blend ? d.verdict.pool : d.verdict
   return {
     probs: { home, draw, away },
     meta: {
       model: 'dixon-coles', div: where.div, fitDate: d.fitDate, xi: d.xi,
-      lambda, mu, skill: d.verdict.skill, testSeason: d.verdict.testSeason, n: d.verdict.n,
+      lambda, mu, skill: v.skill, testSeason: d.verdict.testSeason, n: v.n,
+      ...(blend ? { blend: POOL_WEIGHT } : {}),
       source: model.source,
     },
   }

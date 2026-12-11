@@ -150,9 +150,9 @@ export const MODEL_UNAVAILABLE_REASON = 'No fitted model yet: BetPredict publish
  * probabilities and the reason: for football the gate's, for other sports what the sport still
  * lacks (a verified rating method not yet fitted, A11, or none at all).
  */
-export function modelPredict(fix, sport, dateISO, model = null) {
+export function modelPredict(fix, sport, dateISO, model = null, marketProbs = null) {
   if (sport?.key === 'football' && model) {
-    const f = footballModelForecast(fix, model, dateISO)
+    const f = footballModelForecast(fix, model, dateISO, { marketProbs })
     if (f.probs) return { probs: f.probs, tips: [], status: 'ok', meta: f.meta }
     return { probs: null, tips: [], status: 'unavailable', reason: f.reason }
   }
