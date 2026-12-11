@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import Admin, { autoLine } from '../../src/pages/Admin.jsx'
+import Admin, { autoLine, PipelineObjectives } from '../../src/pages/Admin.jsx'
 import App from '../../src/App.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
 
@@ -17,7 +17,8 @@ const JOBS = [
   { id: 'j1', type: 'fetch', status: 'ok', startedAt: '2026-12-05T06:00:00.000Z', durationMs: 41200, error: null },
   { id: 'j2', type: 'fetch', status: 'error', startedAt: '2026-12-04T06:00:00.000Z', durationMs: 9000, error: 'sk: HTTP 503' },
 ]
-const QUALITY = { slateDate: '2026-12-05', generatedAt: '2026-12-05T06:01:00.000Z', slateAgeMinutes: 95, matches: 266, unpriced: 264, withoutProbabilities: 264, withoutPredictions: 224, unlisted: 42, unsettledPast: 3, pastMatches: 270, retainedDays: 2, noResultSource: 7, coverageGaps: [{ sport: 'football', competition: 'Scottish Premiership', tipped: 6, settled: 0, listed: 0, noSource: 6, noSourceFinal: 6, unchecked: 0 }], sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page may have changed' }] }
+const SLO = { status: 'warn', objectives: { slate: { status: 'ok', minutes: 35, target: 'built within 90 min' }, settlement: { status: 'warn', minutes: 150, target: 'a successful settle run within 90 min' }, model: { status: 'off', note: 'no published football model' } } }
+const QUALITY = { slo: SLO, slateDate: '2026-12-05', generatedAt: '2026-12-05T06:01:00.000Z', slateAgeMinutes: 95, matches: 266, unpriced: 264, withoutProbabilities: 264, withoutPredictions: 224, unlisted: 42, unsettledPast: 3, pastMatches: 270, retainedDays: 2, noResultSource: 7, coverageGaps: [{ sport: 'football', competition: 'Scottish Premiership', tipped: 6, settled: 0, listed: 0, noSource: 6, noSourceFinal: 6, unchecked: 0 }], sourcesWithProblems: [{ id: 'sk', status: 'degraded', error: 'page may have changed' }] }
 const USERS = [
   { id: 'me', email: 'admin@example.com', role: 'admin', disabled: false, mfaEnabled: true, createdAt: '2026-12-01T10:00:00.000Z' },
   { id: 'u2', email: 'ann@example.com', role: 'user', disabled: false, createdAt: '2026-12-02T10:00:00.000Z' },
@@ -79,6 +80,12 @@ describe('ADM-08 admin console', () => {
     const quality = panel('Data quality')
     expect(await within(quality).findByText('95 min')).toBeInTheDocument()
     expect(within(quality).getByText('224')).toBeInTheDocument()
+    // M34-3: the pipeline objectives, status in words with the measure and the target
+    expect(within(quality).getByLabelText('Pipeline objectives: Missed (look soon)')).toBeInTheDocument()
+    expect(within(quality).getByText('Met · 35 min')).toBeInTheDocument()
+    expect(within(quality).getByText('Missed (look soon) · 3 h')).toBeInTheDocument()
+    expect(within(quality).getByText('Off')).toBeInTheDocument()
+    expect(within(quality).getByText('no published football model')).toBeInTheDocument()
     expect(within(quality).getByText(/of 270 over 2 retained days/)).toBeInTheDocument()
     expect(within(quality).getByText(/sk: page may have changed/)).toBeInTheDocument()
     // IMP-03-10: tipped matches no result source lists, and where
@@ -320,5 +327,16 @@ describe('IMP-11 the Refresh panel names the next daily ticket build', () => {
     const at = '2026-12-07T22:01:00Z'
     const when = new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
     expect(autoLine({ enabled: true, minutes: 60, lastTick: null, nextAt: null, dailyBuildAt: at })).toBe(`Automatic update every 60 min; no check yet. Next daily tickets built ${when}.`)
+  })
+})
+
+describe('PipelineObjectives (M34-3)', () => {
+  it('says so when the server reports no objectives, and shows days for the model', () => {
+    const { rerender } = render(<PipelineObjectives slo={null} />)
+    expect(screen.getByText(/Pipeline objectives are unavailable/)).toBeInTheDocument()
+    rerender(<PipelineObjectives slo={{ status: 'breach', objectives: { slate: { status: 'breach', minutes: 300 }, settlement: { status: 'unknown', note: 'job records unavailable' }, model: { status: 'warn', days: 12, target: 'refitted within 10 days' } } }} />)
+    expect(screen.getByText('Missed · 5 h')).toBeInTheDocument()
+    expect(screen.getByText('Unknown')).toBeInTheDocument()
+    expect(screen.getByText('Missed (look soon) · 12 d')).toBeInTheDocument()
   })
 })

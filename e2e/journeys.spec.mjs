@@ -130,6 +130,14 @@ test('E2E-06 admin: toggles a source and sees fetch runs; a normal user is refus
   const runs = page.getByRole('region', { name: 'Fetch runs' })
   await expect(runs.getByRole('cell', { name: 'fetch', exact: true })).toBeVisible() // the server's seeded run
   await expect(runs).toContainText('ok')
+  // M-34: the pipeline objectives in Data quality, and the same in /api/health. The e2e slate was
+  // built just now (met); the seeded run is a fetch, not a settle (unknown); no model file in
+  // the e2e server (off).
+  const quality = page.getByRole('region', { name: 'Data quality' })
+  await expect(quality.getByLabel(/^Pipeline objectives: /)).toBeVisible()
+  await expect(quality.getByText(/^Met · \d+ min$/)).toBeVisible()
+  const health = await (await request.get('/api/health')).json()
+  expect(health.slo.objectives.slate.status).toBe('ok')
   // A normal user: the page says so and the API answers 403.
   await signOut(page, ADMIN.email)
   const user = newAccount()

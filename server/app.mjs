@@ -2,7 +2,8 @@
  * BetPredict API — serves prediction slates, history and accuracy stats live from
  * Redis, plus the built frontend (SPA). Stateless; designed to sit behind a LB.
  *
- *   GET /api/health        readiness: Redis connectivity (503 when Redis is down)
+ *   GET /api/health        readiness: Redis connectivity (503 when Redis is down), plus the pipeline's
+ *                          service-level objectives (`slo`, M-34; informational, never the status code)
  *   GET /api/live          liveness: the process answers (no dependency checked)
  *   GET /api/metrics       Prometheus metrics; only with a metrics token (Authorization: Bearer)
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
@@ -38,6 +39,8 @@ import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { createAuth, csrfGuard } from './auth.mjs'
+import { pipelineSlo } from './slo.mjs'
+import { loadFootballModel } from '../scripts/lib/models/football-model.mjs'
 import { adminRouter } from './admin.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
@@ -114,6 +117,8 @@ export function createApp({
   // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
   mfaKey = /** @type {Buffer | null} */ (null),
   healthTimeoutMs = 2000,
+  sloCacheMs = 60_000,
+  loadModel = (opts) => loadFootballModel(undefined, opts),
   assistant = createAssistant(),
   assistantRatePerMin = 10,
   db = undefined,
@@ -216,12 +221,28 @@ export function createApp({
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
+  // M-34: the pipeline's objectives, from the latest slate's build time, the recent job records
+  // and the model file. Cached for a minute: a health check must stay cheap.
+  let sloCache = { at: 0, value: null }
+  const readSlo = async () => {
+    if (sloCache.value && Date.now() - sloCache.at < sloCacheMs) return sloCache.value
+    const dates = await store.listDates()
+    const latest = dates[0] ? await store.getSlate(dates[0]) : null
+    let jobs = null
+    try { jobs = await (await getDb()).listJobs(30) } catch { /* unknown */ }
+    const value = pipelineSlo({ slateGeneratedAt: latest?.generatedAt ?? null, jobs, model: await loadModel({ warn: () => {} }), now: Date.now() })
+    sloCache = { at: Date.now(), value }
+    return value
+  }
+
   app.get('/api/health', route(async (_req, res) => {
     let redis = false
     try { redis = await withTimeout(store.ping(), healthTimeoutMs, 'redis ping timeout') } catch { /* down */ }
+    let slo = null
+    if (redis) try { slo = await withTimeout(readSlo(), healthTimeoutMs, 'slo timeout') } catch { /* reported as null */ }
     res.set('Cache-Control', 'no-store')
       .status(redis ? 200 : 503)
-      .json({ status: redis ? 'ok' : 'degraded', redis, time: new Date().toISOString() })
+      .json({ status: redis ? 'ok' : 'degraded', redis, slo, time: new Date().toISOString() })
   }))
 
   app.get('/api/live', (_req, res) => {
@@ -405,7 +426,7 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 
