@@ -66,8 +66,8 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     }
     log.log(`[settle] retained dates: ${dates.join(', ')}`)
 
-    const { results, list = [], report, fixtures = [] } = await collect(dates, { dataDir })
-    log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb})`)
+    const { results, list = [], report, fixtures = [], olFixtures = [] } = await collect(dates, { dataDir })
+    log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb}, OpenLigaDB ${report.openligadb ?? 0})`)
     if (!process.env.FOOTBALL_DATA_API_KEY && !process.env.THE_ODDS_API_KEY) {
       log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
     }
@@ -105,7 +105,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     for (const [d, slate] of loaded) {
       const n = settleSlate(slate, results, undefined, list)
       // I-03: which unsettled tipped matches a result source lists at all.
-      const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked), statarea: statareaEnabled(env) })
+      const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked), statarea: statareaEnabled(env), openLiga: olFixtures })
       const named = await nameCompetitions(slate, fetchHtml, budget, log)
       if (n.settled || n.backfilled || marked || named) await store.saveSlate(d, slate)
       settled += n.settled

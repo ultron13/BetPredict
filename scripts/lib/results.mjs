@@ -6,7 +6,9 @@
 //   4) TheSportsDB            → football, finished events only (strStatus "FT"; I-24) (free test key "123" unless THESPORTSDB_KEY is set;
 //                               the old public key "3" was permanently disabled upstream; the free
 //                               key returns only a few events a day, so it settles little)
-//   5) SoccerVital match pages → football with a SoccerVital tip, read by settle.mjs per slate
+//   5) OpenLigaDB             → football: Champions, Europa and Conference League, finished
+//                               matchday games only (open API, ODbL 1.0; scripts/lib/openligadb.mjs, I-24)
+//   6) SoccerVital match pages → football with a SoccerVital tip, read by settle.mjs per slate
 //                               (scripts/lib/soccervital-results.mjs, I-15)
 //
 // Besides the exact-name map, every score is kept in `list` with its local date (SLATE_TZ),
@@ -18,6 +20,7 @@ import { join } from 'node:path'
 import { normName } from '../../shared/predictions.mjs'
 import { listActiveSports, getScores, apiKey } from './odds-api.mjs'
 import { getJson } from './http.mjs'
+import { openLigaResults } from './openligadb.mjs'
 import { createStatsClient, memoryCache } from './match-stats.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
@@ -75,9 +78,9 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
   return added
 }
 
-export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined } = {}) {
+export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined, now = new Date() } = {}) {
   const { map, list, put } = createResultsMap()
-  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: false, oddsApiChecked: false }
+  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, openligadb: 0, errors: [], fdChecked: false, oddsApiChecked: false, olChecked: false }
   const fixtures = []
 
   if (apiKey()) {
@@ -135,7 +138,14 @@ export async function collectResults(dates, { dataDir = undefined, log = console
       report.errors.push(`thesportsdb ${d}: ${e.message}`)
     }
   }
-  return { results: map, list, report, fixtures }
+  // I-24: OpenLigaDB, one request per league (Champions, Europa and Conference League).
+  const ol = await openLigaResults({ now, tz: slateZone(env), report })
+  for (const f of ol.finals) {
+    const before = map.size
+    put(f.home, f.away, f.hg, f.ag, f.date)
+    report.openligadb += map.size - before
+  }
+  return { results: map, list, report, fixtures, olFixtures: ol.fixtures }
 }
 
 /**

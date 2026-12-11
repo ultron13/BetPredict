@@ -32,6 +32,8 @@ export const TEAM_ALIASES = {
   'west ham utd': 'west ham united', 'cambridge utd': 'cambridge united', 'oxford utd': 'oxford united',
   // football-data.org spells these out (IMP-03-11); "Athletic Club" keys to "athletic".
   'west brom': 'west bromwich albion', 'athletic bilbao': 'athletic',
+  // Slate spellings of Europa League sides (I-24, OpenLigaDB).
+  'union sg': 'union saint gilloise', 'b leverkusen': 'bayer leverkusen',
   'peterborough utd': 'peterborough united', 'rotherham utd': 'rotherham united', 'carlisle utd': 'carlisle united',
 }
 

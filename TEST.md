@@ -452,6 +452,13 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-24-12 | `parseArgs` requires date (YYYY-MM-DD), home, away and reason; `--apply` is off by default |
 | [x] IMP-24-13 | `run` scans every retained slate, saves only with `--apply`, and logs what it found or would remove |
 | [x] IMP-24-14 | Statarea is a result source only with `STATAREA_RESULTS=1` (it states no match status): off by default, coverage does not count it and settle fetches no Statarea page (`tests/shared/coverage.test.mjs`, IMP-24-7 in `tests/scripts/settle-fresh.test.mjs`) |
+| [x] IMP-24-15 | `parseOpenLigaMatches`: the "Endergebnis" of finished matchday games only, dated by the local kick-off date; every match listed as a fixture (`tests/scripts/openligadb.test.mjs`, recorded `fixtures/openligadb-uel2026.json`) |
+| [x] IMP-24-16 | No score unless it is a 90-minute final: unfinished, knockout round, extra time or penalties recorded, no Endergebnis, or kick-off still ahead are all rejected |
+| [x] IMP-24-17 | German place names become English, and the slate's own spellings of the 10 Dec Europa League matches find their scores |
+| [x] IMP-24-18 | `openLigaResults`: one request per league with the `BetPredict/…` User-Agent; a failed league is recorded and the rest continue |
+| [x] IMP-24-19 | Coverage marks a match OpenLigaDB lists as listed by OpenLigaDB |
+| [x] IMP-24-20 | `collectResults` asks OpenLigaDB, and settle grades a Europa League match only it lists |
+| [x] IMP-24-21 | The Data sources page names OpenLigaDB and shows its ODbL 1.0 attribution with a link (`tests/ui/coverage.test.jsx`) |
 | [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 | [x] IMP-17-1 | `extractTipLines` reads "Tip N - Market: Pick" and "Tip N - Goals - Over/Under 2.5 - Over 2.5 goals" (→ Total Goals / Over 2.5) as well as the older "Tip N: Market - Pick" (`tests/scripts/sportskeeda.test.mjs`) |
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |
