@@ -810,6 +810,9 @@ npm run backtest -- [--div E0] [--xi 0.002]
 npm run model:fit -- [--div E0] [--xi 0.002]
                                # backtest + final fit per division (M-11) → config/models/football-dc.json
                                # (parameters and verdicts only, no raw data); ship it in a pull request
+npm run model:names -- [--days 7] [--json]
+                               # share of the slates' covered fixtures whose teams match the model (M-14),
+                               # and every unmatched name (candidates for FDUK_ALIASES); reads only
 ```
 
 Schedule it daily (default 00:01, when the day's tickets are built; the running API also does this itself):

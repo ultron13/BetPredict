@@ -115,3 +115,36 @@ means credential stuffing; one `ip` across many requests means one source guessi
 | Dependency updates | `npm outdated`, `npm audit`; CI fails on high-severity production advisories | monthly |
 | Image rebuild (OS fixes) | `docker build` (runs `apk upgrade`); CI's Trivy step fails on fixable HIGH/CRITICAL | monthly, or when CI flags one |
 | Review the source registry | admin console → Sources | when a source changes its layout (jobs show failures) |
+| Refit the football model | "Weekly model refit" below | weekly, and after each `history:load` |
+
+### Weekly model refit (M-14)
+
+The site shows Dixon–Coles probabilities only for leagues where the model beat the closing
+market in the backtest, and only while the fit is at most 14 days old (M-12). Without a weekly
+refit, each league turns itself off after two weeks. That is safe, but the model disappears.
+On the owner's machine:
+
+1. `npm run history:load`: downloads this season's football-data.co.uk files. It obeys
+   robots.txt, takes each file at most once a day and keeps the files private in
+   `data/football-data-uk/`. Claude never runs this step.
+2. `npm run model:names`: checks the share of covered fixtures whose teams match.
+   - For each unmatched name that is really a team in the file, add an alias to
+     `FDUK_ALIASES` in `shared/models/fduk-names.mjs`, with a test.
+   - An unmatched team never gets a wrong forecast, only none.
+3. `npm run model:fit`: backtests and fits each division, then writes
+   `config/models/football-dc.json`. Read the per-division verdicts it prints.
+   - Only `model` verdicts reach the site.
+   - "market stays" is the expected answer for most leagues.
+4. Commit `config/models/football-dc.json` on a branch and open a pull request. Merging deploys
+   it; the file is in the function bundle through `vercel.json`'s `includeFiles: "config/**"`.
+5. Check it arrived, after the next hourly fetch: open Data sources. Under Providers, the
+   "BetPredict Model" row shows one of:
+   - **ok**, with a count: model forecasts are on the slate;
+   - **"No match today is in a league where the published model beat the market"**: the file
+     loaded, but no league qualifies today;
+   - **"No fitted model yet…"**: production did not read the file. Check the deploy's function
+     bundle and the fetch log for a `[model]` warning.
+
+To turn the model off at once, delete `config/models/football-dc.json` in a pull request. Each
+league then shows what it showed before: the market's probabilities, or none.
+
