@@ -11,11 +11,13 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
 ### Baseline (2026-12-11, before M-01; commit 00010db)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1462 / 1462 (12 skipped) | 1462 / 1462 |
-| Coverage (statements) | 97.98 % | 97.98 % |
-| `npm run e2e` | 20 / 20 | 20 / 20 |
-| Live matches with model probabilities (`probsSource: model`) | 0 of 276 (275 `unavailable`, 1 `market`) | 0 of 276 |
-| Football fixtures in a football-data.co.uk league (5 local slates) | 58 of 505 (302 with no league) | — |
+| Tests (vitest) | 1462 / 1462 (12 skipped) | **1646 / 1646** (12 skipped) |
+| Coverage (statements) | 97.98 % | 97.74 % (gate 85 %) |
+| `npm run e2e` | 20 / 20 | **21 / 21** (E2E-M13 added; E2E-06 extended) |
+| Live matches with model probabilities (`probsSource: model`) | 0 of 276 (275 `unavailable`, 1 `market`) | 0 of 297 (296 `unavailable`, 1 `market`): the code is live, but there is no model file until the owner runs `history:load` and `model:fit` |
+| Football fixtures in a football-data.co.uk league (5 local slates) | 58 of 505 (302 with no league; a rough count) | **38 of 505** (7.5 %), recounted with the real label table (M-10) |
+| Pipeline objectives in `/api/health` | none | slate, settlement and model refit with targets (M-34); live: slate 30 min ✅, settle 57 min ✅, model off |
+| `model:fit` test time (ridge fits) | — | 15 s and 13 s, down from 39 s and 51 s (M-33: 33 sweeps instead of ~910) |
 
 - [x] **M-01 ★ Research: how to wire the model** (2026-12-11): `docs/research/MODEL_WIRING.md`.
   - **Recommendation:** fitted parameters in a committed `config/models/football-dc.json`
@@ -49,7 +51,18 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     frequency framing.
   - **Not recommended**, each with evidence: a bivariate-Poisson γ, estimated combination
     weights, and repeated fixed-sample tests.
-- **Needs the user (loop 6):** for O'Reilly material, either written permission from O'Reilly
+- **Loop 6 complete (2026-12-11):** M-01, M-03, M-10..M-14 and M-30..M-35 are done; M-02 is
+  BLOCKED by O'Reilly's terms. verify and e2e are green.
+- **Needs the user (loop 6):** to put model probabilities on the site, run the weekly steps in
+  docs/OPERATIONS.md ("Weekly model refit"):
+  1. `npm run history:load` (Claude never fetches football-data.co.uk);
+  2. `npm run model:names`;
+  3. `npm run model:fit`;
+  4. commit `config/models/football-dc.json` in a pull request.
+
+  Only leagues whose backtest says the model, or its 50/50 blend, beats the closing market will
+  show it.
+- **Needs the user (loop 6), O'Reilly:** for O'Reilly material, either written permission from O'Reilly
   or the copyright holder to use it with an AI assistant, or a list of techniques you read
   about yourself (one line each, no quotes) for Claude to research from open sources.
 - [x] **M-10 Names and divisions** (2026-12-11): `shared/models/fduk-names.mjs`.
