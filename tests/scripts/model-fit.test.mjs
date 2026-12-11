@@ -38,6 +38,9 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     expect(DEFAULT_OUT).toMatch(/config\/models\/football-dc\.json$/)
     expect(parseArgs(['--div', 'e0', '--out', '/x.json', '--xi', '0.002'])).toMatchObject({ divs: ['E0'], out: '/x.json', grid: [0.002] })
     expect(() => parseArgs(['--nope'])).toThrow(/unknown option/)
+    expect(parseArgs([]).sparse).toBe('prior')
+    expect(parseArgs(['--sparse', 'abstain']).sparse).toBe('abstain')
+    expect(() => parseArgs(['--sparse', 'x'])).toThrow(/prior or abstain/)
     expect(() => parseArgs(['--out'])).toThrow(/needs a value/)
   })
 

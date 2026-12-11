@@ -177,7 +177,32 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     `clampRho` now applies at forecast time, in the filter and the gate. `scoreMatrix` still
     refuses an out-of-range ρ when fitting.
   - M32-1..3 ✅.
-- [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
+- [x] **M-33 Prior instead of abstaining** (2026-12-11): `dcForecaster({ sparse: 'prior' })`.
+  - The fit uses a ridge of 2 toward the league average, so teams with few matches are shrunk
+    instead of skipped.
+  - A team with no match gets the newcomer prior: the mean strength of the sides new in the
+    window's latest season (the promoted ones), else the league average.
+  - It is now the default in `npm run backtest` and `model:fit`; `--sparse abstain` restores the
+    old rule. The published fit uses the same ridge.
+  - **Promotion league:** the 3 weakest sides return under new names each season. Test-season
+    log loss:
+
+    | Mode | Scored | Skipped | All scored | The 363 both scored |
+    |---|---|---|---|---|
+    | Abstain | 363 | 17 | 1.0510 | 1.0510 |
+    | Prior | 380 | 0 | 1.0503 | 1.0480 (p 0.086) |
+
+  - On the site, a team missing from the published fit still gets no forecast. Name matching
+    can't tell a newcomer from a misspelling, so the prior applies only inside the backtest and
+    the fit.
+  - **Found and fixed:** `fitDC` with a ridge took about 910 coordinate sweeps against a
+    1000-sweep cap, barely converging. The cause was a slow direction: the intercept against
+    the mean strength. An exact re-centring step after each sweep brings it to 33 sweeps, about
+    8× faster, with the same answers to 3e-10. Fits without a ridge are unchanged. The
+    `model:fit` tests went from 39 s and 51 s to 15 s and 13 s; under full-suite load they had
+    timed out.
+  - M33-1, M33-2 ✅.
+- [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".

@@ -80,6 +80,14 @@ describe('ALG-FIT fitted Dixon–Coles', () => {
     expect(() => fitDC(lg.matches, { xi: 0.005, asOf: lg.matches[10].date })).toThrow(/after/)
   })
 
+  it('M33-3 a ridge fit converges in as few sweeps as a plain one, to the same rates', () => {
+    const lg = syntheticLeague({ seed: 5, seasons: 3 })
+    const plain = fitDC(lg.matches, { xi: 0.002 })
+    const ridged = fitDC(lg.matches, { xi: 0.002, ridge: 2 })
+    expect(ridged.iterations).toBeLessThan(plain.iterations * 2)
+    expect(Math.abs(ridged.home - plain.home)).toBeLessThan(0.01)
+  })
+
   it('ALG-FIT-03 a promoted team with no history gets finite, shrunk ratings from the ridge prior', () => {
     const lg = syntheticLeague({ seed: 31 })
     // Promoted: no match at all, and one with two heavy defeats only.

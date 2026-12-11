@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fit the football model for the site (M-11; docs/research/MODEL_WIRING.md §1 and §5).
 //
-//   npm run model:fit -- [--div E0,SP1] [--xi 0.002 | --xi 0,0.002] [--dir PATH] [--out PATH]
+//   npm run model:fit -- [--div E0,SP1] [--xi 0.002 | --xi 0,0.002] [--sparse prior|abstain] [--dir PATH] [--out PATH]
 //
 // For each division with downloaded football-data.co.uk seasons (`npm run history:load`): the
 // A8 backtest (ξ tuned on all seasons but the last, the last held out against the closing
@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
 import { XI_GRID, WINDOW_DAYS, toGames, backtestDivision, verdict, verdictKind, marketForecaster, poolForecaster } from './lib/models/dc-walkforward.mjs'
+import { SPARSE_RIDGE } from './lib/models/dc-walkforward.mjs'
 import { compareDynamic, dynamicForecaster, dynamicFit } from './lib/models/dc-dynamic.mjs'
 import { walkForwardBacktest } from './lib/backtest.mjs'
 import { fitDC } from './lib/models/dixon-coles.mjs'
@@ -23,14 +24,18 @@ import { MODEL_FILE_VERSION, validateModelFile } from '../shared/models/dc-file.
 export const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'config', 'models', 'football-dc.json')
 
 export function parseArgs(argv) {
-  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, dir: FDUK_DIR, out: DEFAULT_OUT }
+  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, sparse: 'prior', dir: FDUK_DIR, out: DEFAULT_OUT }
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]
-    if (!['--div', '--xi', '--dir', '--out'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
+    if (!['--div', '--xi', '--dir', '--out', '--sparse'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
     const val = argv[++i]
     if (val === undefined) throw new RangeError(`${flag} needs a value`)
     if (flag === '--div') out.divs = val.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
     else if (flag === '--dir') out.dir = val
+    else if (flag === '--sparse') {
+      if (!['prior', 'abstain'].includes(val)) throw new RangeError(`--sparse wants prior or abstain, not "${val}"`)
+      out.sparse = val
+    }
     else if (flag === '--out') out.out = val
     else {
       const grid = val.split(',').map(Number)
@@ -57,7 +62,7 @@ const poolVerdict = (p) => ({
  * tuned static model significantly on the test season, and then its own test against the
  * market gives the verdict.
  */
-export function divisionEntry(games, bt, { dynamic = true, compare = compareDynamic } = {}) {
+export function divisionEntry(games, bt, { dynamic = true, compare = compareDynamic, sparse = 'prior' } = {}) {
   const last = games.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), games[0].kickoff)
   const from = new Date(Date.parse(last) - WINDOW_DAYS * 86_400_000).toISOString()
   const recent = games.filter((g) => g.kickoff >= from)
@@ -71,10 +76,11 @@ export function divisionEntry(games, bt, { dynamic = true, compare = compareDyna
     t = walkForwardBacktest(games, { model: dyn, market: marketForecaster(), from: bt.testFrom })
     pool = walkForwardBacktest(games, { model: poolForecaster(dynamicForecaster({ kappa: cmp.kappa }), marketForecaster()), market: marketForecaster(), from: bt.testFrom })
   } else {
-    fit = fitDC(recent.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: bt.xi })
+    // M-33: with sparse 'prior', a ridge toward the league average shrinks teams with few matches.
+    fit = fitDC(recent.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: bt.xi, ridge: sparse === 'prior' ? SPARSE_RIDGE : 0 })
   }
   return {
-    fitDate: fit.asOf, xi: cmp?.adopt ? 0 : bt.xi, matches: recent.length, teams: fit.teams,
+    fitDate: fit.asOf, xi: cmp?.adopt ? 0 : bt.xi, sparse, matches: recent.length, teams: fit.teams,
     intercept: r6(fit.intercept), home: r6(fit.home), rho: r6(fit.rho),
     attack: mapValues(fit.attack, r6), defence: mapValues(fit.defence, r6),
     ...(cmp ? {
@@ -112,7 +118,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       const rows = []
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
       const games = toGames(rows)
-      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid }))
+      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid, sparse: args.sparse }), { sparse: args.sparse })
       divisions[div] = e
       log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
     } catch (err) {

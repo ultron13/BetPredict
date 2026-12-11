@@ -2,7 +2,7 @@
 // Walk-forward backtest of the fitted Dixon–Coles model against the closing market (backlog A8),
 // on football-data.co.uk seasons already downloaded by `npm run history:load` (A6).
 //
-//   npm run backtest -- [--div E0,SP1] [--xi 0.002 | --xi 0,0.002,0.005] [--dir PATH]
+//   npm run backtest -- [--div E0,SP1] [--xi 0.002 | --xi 0,0.002,0.005] [--sparse prior|abstain] [--dir PATH]
 //
 // Per division: ξ is tuned on every season but the last (A7), then the model and Pinnacle's
 // de-margined closing 1X2 are scored on the last season only: log loss, RPS, Brier, skill and a
@@ -16,14 +16,18 @@ import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
 import { XI_GRID, toGames, backtestDivision, verdict } from './lib/models/dc-walkforward.mjs'
 
 export function parseArgs(argv) {
-  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, dir: FDUK_DIR }
+  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, sparse: 'prior', dir: FDUK_DIR }
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]
-    if (!['--div', '--xi', '--dir'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
+    if (!['--div', '--xi', '--dir', '--sparse'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
     const val = argv[++i]
     if (val === undefined) throw new RangeError(`${flag} needs a value`)
     if (flag === '--div') out.divs = val.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
     else if (flag === '--dir') out.dir = val
+    else if (flag === '--sparse') {
+      if (!['prior', 'abstain'].includes(val)) throw new RangeError(`--sparse wants prior or abstain, not "${val}"`)
+      out.sparse = val
+    }
     else {
       const grid = val.split(',').map(Number)
       if (grid.some((x) => !Number.isFinite(x) || x < 0 || x > 0.05)) throw new RangeError(`--xi wants decay rates per day between 0 and 0.05, not "${val}"`)
@@ -72,7 +76,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
     try {
       const rows = []
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
-      const r = backtestDivision(toGames(rows), { grid: args.grid })
+      const r = backtestDivision(toGames(rows), { grid: args.grid, sparse: args.sparse })
       const v = verdict(r.test)
       divisions[div] = { ...r, verdict: v, ...(r.pool ? { poolVerdict: verdict(r.pool) } : {}) }
       const t = r.test

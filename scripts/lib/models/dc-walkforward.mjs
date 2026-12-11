@@ -10,7 +10,7 @@
 //   before kick-off: the strongest free reference forecast.
 // - ξ is chosen on every season but the last; the last season is the held-out test.
 import { fitDC, dcRates, outcomeProbs } from './dixon-coles.mjs'
-import { scoreMatrix } from '../../../shared/models/score-matrix.mjs'
+import { scoreMatrix, clampRho } from '../../../shared/models/score-matrix.mjs'
 import { demargin } from '../../../shared/odds.mjs'
 import { walkForwardBacktest } from '../backtest.mjs'
 
@@ -43,8 +43,32 @@ export function marketForecaster({ method = 'power' } = {}) {
     : null)
 }
 
-/** A walk-forward Dixon–Coles forecaster: (game, history) => { probs, asOf } | null. */
-export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, windowDays = WINDOW_DAYS, minTeamMatches = 6, onFit = null } = {}) {
+/** The ridge (in matches' worth of evidence, roughly) that shrinks sparse teams toward the average (M-33). */
+export const SPARSE_RIDGE = 2
+
+/**
+ * The newcomer prior (M-33): the mean fitted attack and defence of the teams whose first match in
+ * `past` falls in its latest season while the window also holds the season before (in a real
+ * league, the promoted sides). { attack: 0, defence: 0 } (the league average) when there are none.
+ */
+export function newcomerPrior(fit, past) {
+  const latest = Math.max(...past.map((g) => seasonOf(g.kickoff)))
+  if (!past.some((g) => seasonOf(g.kickoff) < latest)) return { attack: 0, defence: 0, n: 0 }
+  const first = {}
+  for (const g of past) for (const t of [g.home, g.away]) if (!first[t] || g.kickoff < first[t]) first[t] = g.kickoff
+  const fresh = Object.keys(first).filter((t) => seasonOf(first[t]) === latest && t in fit.attack)
+  if (!fresh.length) return { attack: 0, defence: 0, n: 0 }
+  const mean = (k) => fresh.reduce((a, t) => a + fit[k][t], 0) / fresh.length
+  return { attack: mean('attack'), defence: mean('defence'), n: fresh.length }
+}
+
+/**
+ * A walk-forward Dixon–Coles forecaster: (game, history) => { probs, asOf } | null.
+ * `sparse` says what to do for a team with under `minTeamMatches` in the window: 'abstain' (no
+ * forecast), or 'prior' (M-33): fit with a ridge of `ridge` toward the league average, so sparse
+ * teams are shrunk rather than skipped, and give a team with no match the newcomer prior.
+ */
+export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, windowDays = WINDOW_DAYS, minTeamMatches = 6, onFit = null, sparse = 'abstain', ridge = SPARSE_RIDGE } = {}) {
   let cache = null
   return (game, history) => {
     const day = game.kickoff.slice(0, 10)
@@ -53,16 +77,22 @@ export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, wind
       const start = `${addDays(day, -windowDays)}T00:00:00Z`
       const past = history.filter((g) => g.kickoff < end && g.kickoff >= start)
       if (past.length < minMatches) { cache = null; return null }
-      const fit = fitDC(past.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi })
+      const fit = fitDC(past.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi, ridge: sparse === 'prior' ? ridge : 0 })
       const counts = {}
       for (const g of past) for (const t of [g.home, g.away]) counts[t] = (counts[t] ?? 0) + 1
       const asOf = past.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), past[0].kickoff)
-      cache = { day, nextDay: addDays(day, refitDays), fit, counts, asOf }
+      cache = { day, nextDay: addDays(day, refitDays), fit, counts, asOf, newcomer: sparse === 'prior' ? newcomerPrior(fit, past) : null }
       onFit?.(cache)
     }
-    if ((cache.counts[game.home] ?? 0) < minTeamMatches || (cache.counts[game.away] ?? 0) < minTeamMatches) return null
-    const { lambda, mu, rho } = dcRates(cache.fit, game.home, game.away)
-    return { probs: outcomeProbs(scoreMatrix(lambda, mu, rho)), asOf: cache.asOf }
+    let fit = cache.fit
+    if (sparse !== 'prior') {
+      if ((cache.counts[game.home] ?? 0) < minTeamMatches || (cache.counts[game.away] ?? 0) < minTeamMatches) return null
+    } else if (!(game.home in fit.attack) || !(game.away in fit.attack)) {
+      const add = (o, v) => ({ ...o, ...Object.fromEntries([game.home, game.away].filter((t) => !(t in o)).map((t) => [t, v])) })
+      fit = { ...fit, attack: add(fit.attack, cache.newcomer.attack), defence: add(fit.defence, cache.newcomer.defence) }
+    }
+    const { lambda, mu, rho } = dcRates(fit, game.home, game.away)
+    return { probs: outcomeProbs(scoreMatrix(lambda, mu, clampRho(rho, lambda, mu))), asOf: cache.asOf }
   }
 }
 
@@ -112,6 +142,7 @@ export function tuneXi(games, { grid = XI_GRID, ...opts } = {}) {
  * the last season only, and the model–market pool too (M-31). Returns { xi, tuning, testSeason,
  * testFrom, test, pool }.
  */
+/** @param {Array<any>} games @param {{ grid?: number[], sparse?: string, [k: string]: any }} [options] */
 export function backtestDivision(games, { grid = XI_GRID, ...opts } = {}) {
   const seasons = [...new Set(games.map((g) => seasonOf(g.kickoff)))].sort((a, b) => a - b)
   if (seasons.length < 2) throw new RangeError('a backtest needs at least two seasons: one to tune ξ on, the last to test')

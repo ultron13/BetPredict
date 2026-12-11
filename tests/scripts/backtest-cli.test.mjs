@@ -36,7 +36,9 @@ describe('backtest CLI', { timeout: 120_000 }, () => {
 
   it('parses its options and refuses bad ones', () => {
     expect(parseArgs([])).toMatchObject({ divs: null, grid: [0, 0.001, 0.002, 0.003, 0.005] })
-    expect(parseArgs(['--div', 'e0,sp1', '--xi', '0.002', '--dir', '/x'])).toEqual({ divs: ['E0', 'SP1'], grid: [0.002], dir: '/x' })
+    expect(parseArgs(['--div', 'e0,sp1', '--xi', '0.002', '--dir', '/x'])).toEqual({ divs: ['E0', 'SP1'], grid: [0.002], sparse: 'prior', dir: '/x' })
+    expect(parseArgs(['--sparse', 'abstain']).sparse).toBe('abstain') // M-33
+    expect(() => parseArgs(['--sparse', 'maybe'])).toThrow(/prior or abstain/)
     expect(parseArgs(['--xi', '0,0.003']).grid).toEqual([0, 0.003])
     expect(() => parseArgs(['--xi', '-1'])).toThrow(/--xi/)
     expect(() => parseArgs(['--what'])).toThrow(/unknown option/)
