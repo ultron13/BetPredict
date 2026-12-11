@@ -29,6 +29,7 @@ import {
   BASE, SPORTS, parseFixtures, scrapeSportsMole, scrapeSportskeeda, scrapeSportskeedaSport, scrapeStatarea, scrapeSoccerVital,
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
+import { loadFootballModel } from './lib/models/football-model.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
@@ -231,7 +232,9 @@ export async function run({
   }, previousJob)
   const jobSources = Object.fromEntries(Object.entries(reports).map(([id, r]) => [id, { ...r, ms: ms[id] ?? 0, retries: hostRetries(id) }]))
 
-  const payload = buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports })
+  // The published football model (M-11/M-12): used only for leagues where it beat the market.
+  const model = await loadFootballModel()
+  const payload = buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports, model })
   if (jobId) payload.ingest.jobId = jobId
 
   // A second run on the same day keeps what the first stored: frozen forecasts, results,

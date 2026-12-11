@@ -78,8 +78,24 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     not use one). Divisions that can't be fitted are skipped with the reason.
   - No real file yet: it needs the owner's `npm run history:load` first.
   - M11-1, M11-2 ✅.
-- [ ] M-12 Gate and dispatch ·
-  [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
+- [x] **M-12 Gate and dispatch** (2026-12-11): `scripts/lib/models/football-model.mjs`.
+  - `loadFootballModel` reads `config/models/football-dc.json`. A missing, unreadable or
+    invalid file gives null (with a warning when the file exists).
+  - `footballModelForecast` opens the gate only when all of these hold:
+    - the verdict kind is `model`;
+    - the fit is 0–14 days old on the slate date;
+    - both teams resolve (M-10).
+    Otherwise it gives the reason.
+  - `modelPredict(fix, sport, date, model)` dispatches football to it; other sports are
+    unchanged. The fetch loads the file once per run.
+  - **Slate:** a model forecast goes to `forecasts.model` and a new `modelInfo` (division, fit
+    date, ξ, λ/μ, skill, source).
+    - It becomes the headline `probs` only when no market price exists. It gives no tips.
+    - The ingest report counts model forecasts.
+  - No file, "market stays" or a stale fit leave every match unchanged. M12-1..3 ✅.
+  - If production's bundle ever lacks the file, the model just stays off; M-14's runbook checks
+    it.
+- [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
 - [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
