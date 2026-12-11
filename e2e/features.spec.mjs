@@ -113,3 +113,11 @@ test('E2E-13 Performance: hit rates with their intervals stay inside their panel
   await expect(byProvider).toContainText(/\d+–\d+%/) // the 95% interval next to the rate
   expect(await panelOverflow(page)).toEqual([])
 })
+
+test('S-12 pages and the API send Permissions-Policy', async ({ page, request }) => {
+  const doc = await page.goto('/')
+  expect(doc.headers()['permissions-policy']).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()')
+  expect((await request.get('/api/health')).headers()['permissions-policy']).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()')
+  // The browser applies it: geolocation is refused without a prompt.
+  expect(await page.evaluate(() => document.featurePolicy?.allowsFeature?.('geolocation') ?? 'unsupported')).toBe(false)
+})

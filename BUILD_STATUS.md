@@ -86,8 +86,14 @@ Performance, UI/UX and Observability 72.
   - **Proof:** a control page shows the checker catches crowded targets. Switching off the
     spacing exception makes both tests fail.
   - S11-1, S11-2 ✅.
-- [ ] S-12
-  Permissions-Policy · [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
+- [x] **S-12 Permissions-Policy** (2026-12-11).
+  - **What it sends:** `camera=(), microphone=(), geolocation=(), payment=(), usb=()`, from
+    `server/security-headers.mjs` and from `vercel.json` for the static pages. The parity test
+    keeps the two equal.
+  - **Tests:** e2e S-12 checks it in a browser. `npm run smoke:prod` checks the live headers:
+    it failed on production before the deploy (header missing).
+  - S12-1 ✅.
+- [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)
 Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.

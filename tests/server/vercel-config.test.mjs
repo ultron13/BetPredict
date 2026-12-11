@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import express from 'express'
 import helmet from 'helmet'
+import { permissionsPolicy, PERMISSIONS_POLICY } from '../../server/security-headers.mjs'
 import request from 'supertest'
 import { CRON_TASKS_DEFERRED } from '../../server/cron.mjs'
 
@@ -34,14 +35,16 @@ describe('V-1 vercel.json', () => {
   })
 
   it('gives the front end exactly the security headers Helmet gives it in the container route', async () => {
-    const app = express().use(helmet()).get('/', (_req, res) => res.send('ok'))
+    const app = express().use(helmet()).use(permissionsPolicy).get('/', (_req, res) => res.send('ok'))
     const res = await request(app).get('/')
-    const helmetNames = Object.keys(res.headers).filter((h) => /^(content-security-policy|cross-origin-|origin-agent-cluster|referrer-policy|strict-transport-security|x-content-type-options|x-dns-prefetch-control|x-download-options|x-frame-options|x-permitted-cross-domain-policies|x-xss-protection)/.test(h))
+    const helmetNames = Object.keys(res.headers).filter((h) => /^(content-security-policy|cross-origin-|origin-agent-cluster|referrer-policy|strict-transport-security|x-content-type-options|x-dns-prefetch-control|x-download-options|x-frame-options|x-permitted-cross-domain-policies|x-xss-protection|permissions-policy)/.test(h))
     const fromHelmet = Object.fromEntries(helmetNames.map((h) => [h, res.headers[h]]))
     const rule = config.headers.find((h) => h.source === config.rewrites[1].source)
     const fromVercel = Object.fromEntries(rule.headers.map(({ key, value }) => [key.toLowerCase(), value]))
     expect(fromVercel).toEqual(fromHelmet)
     expect(Object.keys(fromVercel)).toContain('content-security-policy')
+    // S12-1: and the Permissions-Policy, which Helmet does not send
+    expect(fromVercel['permissions-policy']).toBe(PERMISSIONS_POLICY)
   })
 
   it('declares no legacy crons (Schedules replace them, V-6) and no unknown top-level keys', () => {

@@ -9,6 +9,11 @@ test('/api/health is ok and no service-level objective is missed', async ({ requ
   expect(healthProblems(res.status(), await res.json().catch(() => null))).toEqual([])
 })
 
+test('the site sends its security headers, Permissions-Policy included (S-12)', async ({ request, baseURL }) => {
+  const h = (await request.get(baseURL + '/')).headers()
+  for (const name of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'permissions-policy']) expect(h[name], name).toBeTruthy()
+})
+
 for (const width of SMOKE_WIDTHS) {
   for (const path of PUBLIC_PAGES) {
     test(`${path} at ${width} px: no console error, failed request or overflow`, async ({ page, context, baseURL }) => {
