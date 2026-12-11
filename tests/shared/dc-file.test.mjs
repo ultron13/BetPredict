@@ -30,6 +30,7 @@ describe('validateModelFile (M11-1)', () => {
     ['an unknown verdict kind', (f) => { f.divisions.E0.verdict.kind = 'great' }, /verdict kind/],
     ['a negative ξ', (f) => { f.divisions.E0.xi = -1 }, /xi/],
     ['a ρ outside the research range', (f) => { f.divisions.E0.rho = 0.9 }, /rho/],
+    ['a dynamic record without a kappa (M-32)', (f) => { f.divisions.E0.dynamic = { adopted: true } }, /dynamic/],
     ['not an object', () => null, /object/],
   ])('rejects %s', (_, change, msg) => {
     const f = goodFile()

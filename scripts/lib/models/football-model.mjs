@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { validateModelFile, fitOf } from '../../../shared/models/dc-file.mjs'
 import { resolveFixture } from '../../../shared/models/fduk-names.mjs'
-import { scoreMatrix } from '../../../shared/models/score-matrix.mjs'
+import { scoreMatrix, clampRho } from '../../../shared/models/score-matrix.mjs'
 import { dcRates, outcomeProbs } from './dixon-coles.mjs'
 import { poolProbs, POOL_WEIGHT } from './dc-walkforward.mjs'
 
@@ -71,7 +71,7 @@ export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FI
   const mk = marketProbs && [marketProbs.home, marketProbs.draw, marketProbs.away]
   if (blend && !(mk && mk.every((p) => Number.isFinite(p) && p >= 0))) return { probs: null, reason: `Model not used for ${where.div}: only its 50/50 blend with the market beat the market, and this match has no market price.` }
   const { lambda, mu, rho } = dcRates(fitOf(d), where.home, where.away)
-  const dc = outcomeProbs(scoreMatrix(lambda, mu, rho))
+  const dc = outcomeProbs(scoreMatrix(lambda, mu, clampRho(rho, lambda, mu)))
   const [home, draw, away] = blend ? poolProbs(dc, mk) : dc
   const v = blend ? d.verdict.pool : d.verdict
   return {

@@ -13,7 +13,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
-import { XI_GRID, WINDOW_DAYS, toGames, backtestDivision, verdict, verdictKind } from './lib/models/dc-walkforward.mjs'
+import { XI_GRID, WINDOW_DAYS, toGames, backtestDivision, verdict, verdictKind, marketForecaster, poolForecaster } from './lib/models/dc-walkforward.mjs'
+import { compareDynamic, dynamicForecaster, dynamicFit } from './lib/models/dc-dynamic.mjs'
+import { walkForwardBacktest } from './lib/backtest.mjs'
 import { fitDC } from './lib/models/dixon-coles.mjs'
 import { listFiles } from './backtest.mjs'
 import { MODEL_FILE_VERSION, validateModelFile } from '../shared/models/dc-file.mjs'
@@ -49,22 +51,43 @@ const poolVerdict = (p) => ({
   logLossPool: r6(p.model.logLoss), logLossMarket: r6(p.market.logLoss), skill: r6(p.skill.logLoss), dmStat: r6(p.dm?.stat), dmP: r6(p.dm?.p),
 })
 
-/** One division's entry: the final fit on the last WINDOW_DAYS of `games` with ξ, and the verdict. */
-export function divisionEntry(games, bt) {
+/**
+ * One division's entry: the final fit on the last WINDOW_DAYS of `games` and the verdict. The
+ * static fit uses the tuned ξ; the dynamic challenger (M-32) replaces it only when it beat the
+ * tuned static model significantly on the test season, and then its own test against the
+ * market gives the verdict.
+ */
+export function divisionEntry(games, bt, { dynamic = true, compare = compareDynamic } = {}) {
   const last = games.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), games[0].kickoff)
   const from = new Date(Date.parse(last) - WINDOW_DAYS * 86_400_000).toISOString()
   const recent = games.filter((g) => g.kickoff >= from)
-  const fit = fitDC(recent.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: bt.xi })
-  const t = bt.test
+  const cmp = dynamic ? compare(games, { xi: bt.xi }) : null
+  let fit
+  let t = bt.test
+  let pool = bt.pool
+  if (cmp?.adopt) {
+    fit = dynamicFit(recent, cmp.kappa)
+    const dyn = dynamicForecaster({ kappa: cmp.kappa })
+    t = walkForwardBacktest(games, { model: dyn, market: marketForecaster(), from: bt.testFrom })
+    pool = walkForwardBacktest(games, { model: poolForecaster(dynamicForecaster({ kappa: cmp.kappa }), marketForecaster()), market: marketForecaster(), from: bt.testFrom })
+  } else {
+    fit = fitDC(recent.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: bt.xi })
+  }
   return {
-    fitDate: fit.asOf, xi: bt.xi, matches: recent.length, teams: fit.teams,
+    fitDate: fit.asOf, xi: cmp?.adopt ? 0 : bt.xi, matches: recent.length, teams: fit.teams,
     intercept: r6(fit.intercept), home: r6(fit.home), rho: r6(fit.rho),
     attack: mapValues(fit.attack, r6), defence: mapValues(fit.defence, r6),
+    ...(cmp ? {
+      dynamic: {
+        adopted: cmp.adopt, kappa: cmp.kappa, n: cmp.test.n,
+        logLossDynamic: r6(cmp.test.model.logLoss), logLossStatic: r6(cmp.test.market.logLoss), dmP: r6(cmp.test.dm?.p),
+      },
+    } : {}),
     verdict: {
       kind: verdictKind(t), text: verdict(t), testSeason: bt.testSeason, n: t.n,
       logLossModel: r6(t.model.logLoss), logLossMarket: r6(t.market.logLoss), skill: r6(t.skill.logLoss),
       dmStat: r6(t.dm?.stat), dmP: r6(t.dm?.p),
-      ...(bt.pool ? { pool: poolVerdict(bt.pool) } : {}),
+      ...(pool ? { pool: poolVerdict(pool) } : {}),
     },
   }
 }
@@ -91,7 +114,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       const games = toGames(rows)
       const e = divisionEntry(games, backtestDivision(games, { grid: args.grid }))
       divisions[div] = e
-      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}); 50/50 blend ${e.verdict.pool?.kind ?? '—'}`)
+      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
     } catch (err) {
       skipped[div] = err.message
       log.warn(`[model:fit] ${div}: skipped: ${err.message}`)

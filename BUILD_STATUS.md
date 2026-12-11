@@ -156,7 +156,28 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     | 2.5 | — | — | between the two |
 
   - M31-1..4 ✅.
-- [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
+- [x] **M-32 Dynamic strengths challenger** (2026-12-11): `scripts/lib/models/dc-dynamic.mjs`.
+  - **Why not updates between refits:** a team plays about once a week, so between weekly
+    refits there is next to nothing to update with.
+  - **What it is instead:** a score-driven filter over the whole window. The base rate, home
+    advantage and ρ come from a ξ = 0 fit; after each match, attack and defence move by
+    κ × the goal surprise.
+  - **Tuning and adoption:** κ is tuned on earlier seasons like ξ. `model:fit` adopts the filter
+    only if it beats the tuned static model with Diebold–Mariano p < 0.05. Then it publishes the
+    filtered strengths, with the verdict from the filter's own test against the market. Each
+    division records `dynamic: { adopted, κ, … }`.
+  - **Synthetic league, test-season log loss:**
+
+    | League | Dynamic (κ 0.02) | Static ξ 0 | Static ξ 0.002 | p | Adopted |
+    |---|---|---|---|---|---|
+    | One team's attack changes | 1.0141 | 1.0231 | 1.0167 | 0.30 | no |
+    | Stable | 1.0240 | — | 1.0228 | — | no |
+
+  - **Found on the way:** a filtered λ of 5.4 put the fitted ρ outside its admissible range.
+    `clampRho` now applies at forecast time, in the filter and the gate. `scoreMatrix` still
+    refuses an out-of-range ρ when fitting.
+  - M32-1..3 ✅.
+- [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
