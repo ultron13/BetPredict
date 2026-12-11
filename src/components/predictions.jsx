@@ -5,7 +5,8 @@ import {
   CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash,
 } from 'lucide-react'
 import { ICON, ExternalAnchor } from './ui.jsx'
-import { fmtOdds, fmtProb, fmtDateTime } from '../lib/format.js'
+import { fmtOdds, fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
+import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
@@ -192,6 +193,32 @@ export function ConsensusProbability({ match }) {
   )
 }
 
+/** The model's own probabilities: the headline ones when it leads, else its stored forecast. */
+export function modelProbs(match) {
+  if (match.probsSource === 'model' && match.probs) return match.probs
+  const v = match.modelInfo && match.forecasts?.model?.probs
+  if (!Array.isArray(v)) return null
+  return v.length === 3 ? { home: v[0], draw: v[1], away: v[2] } : { home: v[0], draw: 0, away: v[1] }
+}
+
+const seasonLabel = (y) => (Number.isInteger(y) ? `${y}/${String((y + 1) % 100).padStart(2, '0')}` : null)
+
+/**
+ * Where a model forecast comes from (M-13): the fit, the backtest that let it on the site, and
+ * the data credit.
+ */
+export function ModelProvenance({ info }) {
+  const league = FDUK_DIVISIONS[info.div] ?? info.div
+  const season = seasonLabel(info.testSeason)
+  return (
+    <p className="note model-provenance">
+      Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.
+      {Number.isFinite(info.skill) && season && <> It beat the closing market in a {season} backtest ({info.n} matches; log-loss skill {(info.skill * 100).toFixed(1)}%).</>}
+      {' '}Data: <a href="https://www.football-data.co.uk" target="_blank" rel="noreferrer">football-data.co.uk</a>.
+    </p>
+  )
+}
+
 /** Side-by-side comparison of expert votes, the market and the model. */
 export function SignalComparison({ match }) {
   const { consensus: c, home, away, probs, probsSource } = match
@@ -237,7 +264,8 @@ export function SignalComparison({ match }) {
         {c.model ? (
           <>
             <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>
-            {probsSource === 'model' && <ProbabilityBar probs={probs} source="model" draws={match.draws} home={home} away={away} compact />}
+            {modelProbs(match) && <ProbabilityBar probs={modelProbs(match)} source="model" draws={match.draws} home={home} away={away} compact />}
+            {match.modelInfo && <ModelProvenance info={match.modelInfo} />}
           </>
         ) : (
           <p className="muted">Model unavailable: no fitted model yet.</p>

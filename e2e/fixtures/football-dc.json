@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "model": "dixon-coles",
+  "createdAt": "2026-12-08T06:00:00.000Z",
+  "source": "Results and closing odds: football-data.co.uk",
+  "divisions": {
+    "E0": {
+      "fitDate": "2026-12-07",
+      "xi": 0.002,
+      "matches": 1100,
+      "teams": ["Arsenal", "Chelsea", "Everton"],
+      "intercept": 0.1,
+      "home": 0.25,
+      "rho": -0.08,
+      "attack": { "Arsenal": 0.3, "Chelsea": 0, "Everton": -0.2 },
+      "defence": { "Arsenal": -0.2, "Chelsea": 0.05, "Everton": 0.1 },
+      "verdict": { "kind": "model", "text": "model beats the market (e2e fixture)", "testSeason": 2025, "n": 380, "logLossModel": 0.97, "logLossMarket": 0.982, "skill": 0.012, "dmStat": -2.4, "dmP": 0.02 }
+    }
+  }
+}
