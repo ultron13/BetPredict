@@ -611,8 +611,9 @@ I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
 - A result source for the competitions football-data.org's free plan lacks (Scottish
   Premiership, FA Cup, Süper Lig, …; I-03): e.g. TheSportsDB supporter key or API-Football.
   I-24 checked the free ones (openfootball, ESPN, SPFL, A-Leagues, EFL) and none qualifies.
-- football-data.co.uk (A6): historical results and closing odds for a real Dixon–Coles fit and
-  backtest (I-06 built and tested both on synthetic data only).
+- football-data.co.uk (A6): **decided 2026-12-11.** The owner chose "app downloads, honest
+  name": BetPredict's own job may download the CSVs as `BetPredict/1.0`, obeying robots.txt,
+  once a day per file, keeping the raw files private. Claude does not fetch the site itself.
 - footballpredictions.net / FreeSuperTips: terms allow personal, non-commercial use only (I-04).
 - The Sportskeeda AI-crawler question (earlier loops).
 - **Statarea as a result source (I-24 slice 6): set `STATAREA_RESULTS=1`, or leave it
@@ -764,6 +765,13 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   also needs a permitted fixtures source and a parser.
 
 ## Current task / next priority
+- **A6 slice 1 done (2026-12-11):** `scripts/lib/data/football-data-uk.mjs`
+  (`parseFootballDataCsv`, `robotsAllows`, `loadSeason`, `toFitMatches`), the `fduk` record in
+  `DATA_SOURCES` (`shared/sources.mjs`, apart from the slate sources), `data/football-data-uk/`
+  git-ignored. ALG-DATA-01/02 ✅ with synthetic CSVs: the site was not fetched. Tests 1425 → 1440,
+  coverage 97.98 %, the new module 98.55 % (lines 100 %). **Next (A6 slice 2):** a CLI that loads
+  chosen divisions and seasons, run by the owner or the nightly job, then A7 wiring (fit per
+  league, Redis cache) and the A8 backtest CLI on the real files.
 - Next: the remaining DoD items (Performance page check, manual smoke, no-fake-data/secrets
   sweep); the remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
@@ -1166,11 +1174,11 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   all four per request (enabled false gives 503 assistant_disabled and GET /api/assistant reports
   not configured). Live check on real Redis (temporary admin deleted): found `withoutPredictions`
   counted retired placeholder tips as predictions (0 instead of 224); fixed with a test.
-- [ ] B8 Streaming replies: largely done in loop 1 (SSE `step` / `delta` / `done`); check AI-STREAM-* IDs before ticking
-- [ ] B9 Chat UI completeness · [ ] B6a Golden conversation
+- [x] B8 Streaming replies (iteration 21)
+- [x] B9 Chat UI completeness (iteration 22) · [x] B6a Golden conversation (iteration 23)
 ### P2 / P2-A
-- [ ] B10 Source registry and jobs · [ ] B11 Admin · [ ] B12 Match statistics · [ ] B13 Markets
-- [ ] A6 Data loader · [~] A7 Fitted Dixon–Coles (fit + tests on synthetic data, I-06; wiring waits on A6) · [~] A8 Backtest (harness + leakage guard, I-06; CLI waits on A6) · [x] A9 Calibration
+- [x] B10 Source registry and jobs (iterations 24–25) · [x] B11 Admin (26–27) · [x] B12 Match statistics (28) · [x] B13 Markets (29)
+- [~] A6 Data loader (slice 1, 2026-12-11: parser and polite loader, not yet run against the site) · [~] A7 Fitted Dixon–Coles (fit + tests on synthetic data, I-06; wiring waits on A6) · [~] A8 Backtest (harness + leakage guard, I-06; CLI waits on A6) · [x] A9 Calibration
 - [x] A10 Consensus as probability · [x] A11 Ratings · [x] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)

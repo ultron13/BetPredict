@@ -65,6 +65,21 @@ export const SOURCES = [
   },
 ]
 
+/**
+ * Sources of historical data for model fitting and backtests (A6), kept apart from SOURCES:
+ * they feed no slate, so the fetch pipeline, the Sources page and the admin switches do not
+ * list them.
+ */
+export const DATA_SOURCES = [
+  {
+    id: 'fduk', name: 'football-data.co.uk', role: 'history', kind: 'download', sports: ['football'],
+    url: 'https://www.football-data.co.uk', paths: ['/robots.txt', '/mmz4281/{season}/{div}.csv'],
+    userAgent: 'BetPredict/1.0 (+https://betpredict-xi.vercel.app)',
+    robots: 'Allows ordinary agents but blocks named AI crawlers (research, 2026-12-04). The loader reads robots.txt before every download and obeys the group for its own name, else the * group.',
+    terms: 'The site publishes no licence. Owner decision (2026-12-11): BetPredict downloads under its own honest name, at most once a day per file, keeps the raw CSVs private (git-ignored, mode 600, never served) and shows only derived statistics, credited to the site.',
+  },
+]
+
 export const SOURCE_IDS = SOURCES.map((s) => s.id)
 export const sourceById = (id) => SOURCES.find((s) => s.id === id) ?? null
 
