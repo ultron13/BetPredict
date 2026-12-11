@@ -119,7 +119,15 @@ Performance, UI/UX and Observability 72.
   - **Saving:** tomorrow's download went from 16.3 to 8.7 kB gzip, and the JSON to parse from
     465 to about 135 kB.
   - S14-1, S14-2 ✅.
-- [ ] S-15 type-check UI logic
+- [x] **S-15 Type-check the UI's logic** (2026-12-11).
+  - **Scope:** `tsconfig.json` now includes `src/lib` and `src/hooks`.
+  - **What it found:** 19 errors on first run. All were option objects typed from their `{}`
+    default (`signal`, `accept`, `todayISO`, the assistant hook's callbacks). JSDoc fixed them;
+    none was a runtime bug.
+  - **Proof:** a scratch file of wrong calls, including a misspelt `ticketcount`, failed with
+    3 errors.
+  - **Still unchecked:** the JSX components (TECHNICAL_DEBT P2).
+  - S15-1 ✅.
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)
 Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.

@@ -45,6 +45,10 @@ export function visibleMatches(matches, { slateDate, today, path }) {
   return matches.filter((m) => !SETTLED.has(m.status))
 }
 
+/**
+ * @param {any} slate
+ * @param {{ now?: Date, todayISO?: string }} [opts]
+ */
 export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
   if (!slate) return []
   const out = []

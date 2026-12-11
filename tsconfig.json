@@ -2,7 +2,8 @@
   // B-06 / B-19 (ralph/hardening): type check of the shared logic (money, odds, slips,
   // accumulators, settlement helpers), the API server and the pipeline scripts. JavaScript
   // checked as is, no emit. Not strict: it catches wrong arities, unknown properties, misused
-  // Node APIs and typos, not missing annotations. The UI (src/) is not included yet.
+  // Node APIs and typos, not missing annotations. S-15: the UI's plain-JS logic (src/lib,
+  // src/hooks) is included; the JSX components are not yet.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -16,5 +17,5 @@
     "strict": false,
     "noImplicitAny": false
   },
-  "include": ["shared/**/*.mjs", "server/**/*.mjs", "scripts/**/*.mjs"]
+  "include": ["shared/**/*.mjs", "server/**/*.mjs", "scripts/**/*.mjs", "src/lib/**/*.js", "src/hooks/**/*.js"]
 }

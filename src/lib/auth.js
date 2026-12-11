@@ -38,6 +38,7 @@ const post = (path, body) => send('POST', path, body)
  * The signed-in user: { available: true, user } (user null when signed out), or
  * { available: false } when the account service cannot be reached (static hosting,
  * API down), in which case the UI hides account features.
+ * @param {{ signal?: AbortSignal }} [opts]
  */
 export async function fetchMe({ signal } = {}) {
   try {

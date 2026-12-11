@@ -24,6 +24,15 @@ const remember = (userId, id) => {
  * (not its slip: the builder keeps its own, possibly newer, slip). `open(id)` from the
  * history also restores the slip the conversation ended with, through `onSlip` (undoable).
  */
+/**
+ * @param {{
+ *   getSlip?: () => any,
+ *   onSlip?: (slip: any) => void,
+ *   onActions?: (actions: any[]) => void,
+ *   user?: { id: string } | null,
+ *   conversations?: typeof remoteConversations,
+ * }} [opts]
+ */
 export function useAssistant({ getSlip, onSlip, onActions, user = null, conversations = remoteConversations } = {}) {
   const [messages, setMessages] = useState([])
   const [conversationId, setConversationId] = useState(null)
@@ -43,7 +52,7 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
   useEffect(() => () => inflight.current?.abort(), [])
 
   // Ask with an explicit history whose last entry is the user's question.
-  const run = useCallback(async (history, { date, focusId } = {}) => {
+  const run = useCallback(async (history, /** @type {{ date?: string, focusId?: string }} */ { date, focusId } = {}) => {
     if (inflight.current) return
     setMessages(history)
     setError(null)

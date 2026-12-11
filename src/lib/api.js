@@ -8,6 +8,10 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * @param {string} url
+ * @param {{ signal?: AbortSignal }} [opts]
+ */
 export async function fetchJson(url, { signal } = {}) {
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' })
   if (!res.ok) throw new HttpError(res.status, url)
@@ -20,7 +24,12 @@ export async function fetchJson(url, { signal } = {}) {
 /**
  * Try the live API, then each static URL in order.
  * `accept(data)` can reject a structurally valid but wrong snapshot.
- * Resolves { data, origin: 'live' | 'static' }; rejects if every source fails.
+ * Resolves { data, origin: 'live' | 'static' }; rejects if every source fails, with the
+ * reasons in `err.details`.
+ * @param {string} apiUrl
+ * @param {string[]} [staticUrls]
+ * @param {{ signal?: AbortSignal, accept?: (data: any) => boolean }} [opts]
+ * @returns {Promise<{ data: any, origin: 'live' | 'static' }>}
  */
 export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept = () => true } = {}) {
   const errors = []
@@ -42,19 +51,26 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
       errors.push(e.message)
     }
   }
-  const err = new Error('No data source responded')
+  const err = /** @type {Error & { details?: string[] }} */ (new Error('No data source responded'))
   err.details = errors
   throw err
 }
 
-// ticketCount (S-14): the slate without its tickets, with `ticketCount`, for the next days.
+/**
+ * ticketCount (S-14): the slate without its tickets, with `ticketCount`, for the next days.
+ * @param {string | null} [date]
+ * @param {{ ticketCount?: boolean }} [opts]
+ */
 export const slateUrls = (date, { ticketCount = false } = {}) => ({
   api: date ? `/api/slate?date=${encodeURIComponent(date)}${ticketCount ? '&tickets=count' : ''}` : '/api/slate',
   // upcoming/<date>.json: the next days' slates (I-20, I-21), in no history file yet.
   statics: date ? [`/data/history/${date}.json`, '/data/predictions.json', `/data/upcoming/${date}.json`] : ['/data/predictions.json'],
 })
 
-/** Health check: never throws. */
+/**
+ * Health check: never throws.
+ * @param {{ signal?: AbortSignal }} [opts]
+ */
 export async function loadHealth({ signal } = {}) {
   try {
     const res = await fetch('/api/health', { signal, cache: 'no-store' })
