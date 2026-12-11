@@ -12,8 +12,12 @@
 import { pathToFileURL } from 'node:url'
 import { FDUK_DIR, csvUrl, loadSeason } from './lib/data/football-data-uk.mjs'
 
-/** Premier League, Championship, Scottish Premiership, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie, Primeira Liga. */
-export const DEFAULT_DIVS = ['E0', 'E1', 'SC0', 'SP1', 'D1', 'I1', 'F1', 'N1', 'P1']
+/**
+ * The main leagues (Premier League, Championship, Scottish Premiership, La Liga, Bundesliga,
+ * Serie A, Ligue 1, Eredivisie, Primeira Liga) plus the lower divisions the slates list most
+ * (M-10: National League, League One, League Two, Serie B, Segunda División).
+ */
+export const DEFAULT_DIVS = ['E0', 'E1', 'E2', 'E3', 'EC', 'SC0', 'SP1', 'SP2', 'D1', 'I1', 'I2', 'F1', 'N1', 'P1']
 export const DEFAULT_PAUSE_MS = 3000
 export const MIN_PAUSE_MS = 1000
 

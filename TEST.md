@@ -291,9 +291,12 @@ reproduce every number below.
 |---|---|---|
 | [x] ALG-DATA-01 ★ | Parse a trimmed football-data.co.uk CSV fixture | teams, dates, FTHG and FTAG, PSCH/PSCD/PSCA read; missing columns become null (synthetic CSVs in the documented format: `tests/scripts/football-data-uk.test.mjs`) |
 | [x] ALG-DATA-02 | The loader sends a non-AI user agent, caches, and makes at most one request per file per day | checked with `stubNetwork`: the honest `BetPredict/1.0` name (no AI crawler name, no browser disguise); robots.txt read and obeyed before each download; files mode 600 in a 700 folder; a finished season is never downloaded again |
-| [x] ALG-DATA-03 | `npm run history:load` arguments | defaults: 9 main leagues, this season and the 3 before, 3 s pause; `--div`, `--seasons` (year, range, list), `--dir`, `--pause-ms`, `--dry-run`; unknown flags, bad divisions, unstarted or reversed seasons and a pause under 1 s refused |
+| [x] ALG-DATA-03 | `npm run history:load` arguments | defaults: 14 leagues (9 main + EC, E2, E3, I2, SP2), this season and the 3 before, 3 s pause; `--div`, `--seasons` (year, range, list), `--dir`, `--pause-ms`, `--dry-run`; unknown flags, bad divisions, unstarted or reversed seasons and a pause under 1 s refused |
 | [x] ALG-DATA-04 | `--dry-run` | prints the URLs it would read; nothing is fetched |
 | [x] ALG-DATA-05 | A run over several files | one robots.txt read per run; a pause after each download only; a failed file is reported and skipped; a robots.txt refusal stops the run; summary of matches and Pinnacle closing-odds coverage |
+| [x] M10-1 | League label → football-data.co.uk division (`tests/shared/fduk-names.test.mjs`) | every one of the 81 real slate labels maps right: covered leagues to their code, cups, play-offs and European competitions to `cup`, other countries, women's and lower leagues to null |
+| [x] M10-2 | Team names → football-data.co.uk spellings | short forms (Man United, Ath Madrid, Ein Frankfurt, Nott'm Forest …) match; unknown, other squads (U21, Women) and names fitting two teams give nothing |
+| [x] M10-3 | `resolveFixture` | label first, both teams in that division; no label: only when exactly one fitted division has both teams; each failure names its reason |
 | [x] ALG-FIT-01 ★ | Synthetic league (20 teams × 3 seasons, seeded generator, true HFA 0.25) | fitted HFA within ±0.06; Σα = 0; runs in < 2 s |
 | [x] ALG-FIT-02 | Time decay: ξ = 0 gives the same result as the unweighted fit; a larger ξ moves estimates toward recent form | as stated |
 | [x] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |
