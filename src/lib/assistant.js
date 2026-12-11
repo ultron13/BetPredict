@@ -37,7 +37,10 @@ export const STEP_TEXT = {
 }
 export const stepText = (tool) => STEP_TEXT[tool] ?? 'Working'
 
-/** Whether the server has an assistant configured. Never throws. */
+/**
+ * Whether the server has an assistant configured. Never throws.
+ * @param {{ signal?: AbortSignal }} [opts]
+ */
 export async function assistantStatus({ signal } = {}) {
   try {
     const res = await fetch('/api/assistant', { signal, cache: 'no-store', headers: { Accept: 'application/json' } })
