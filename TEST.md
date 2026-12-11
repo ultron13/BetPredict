@@ -289,8 +289,8 @@ reproduce every number below.
 
 | ID | Case | Expected |
 |---|---|---|
-| [ ] ALG-DATA-01 ★ | Parse a trimmed football-data.co.uk CSV fixture | teams, dates, FTHG and FTAG, PSCH/PSCD/PSCA read; missing columns become null |
-| [ ] ALG-DATA-02 | The loader sends a non-AI user agent, caches, and makes at most one request per file per day | checked with `stubNetwork` |
+| [x] ALG-DATA-01 ★ | Parse a trimmed football-data.co.uk CSV fixture | teams, dates, FTHG and FTAG, PSCH/PSCD/PSCA read; missing columns become null (synthetic CSVs in the documented format: `tests/scripts/football-data-uk.test.mjs`) |
+| [x] ALG-DATA-02 | The loader sends a non-AI user agent, caches, and makes at most one request per file per day | checked with `stubNetwork`: the honest `BetPredict/1.0` name (no AI crawler name, no browser disguise); robots.txt read and obeyed before each download; files mode 600 in a 700 folder; a finished season is never downloaded again |
 | [x] ALG-FIT-01 ★ | Synthetic league (20 teams × 3 seasons, seeded generator, true HFA 0.25) | fitted HFA within ±0.06; Σα = 0; runs in < 2 s |
 | [x] ALG-FIT-02 | Time decay: ξ = 0 gives the same result as the unweighted fit; a larger ξ moves estimates toward recent form | as stated |
 | [x] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |

@@ -25,3 +25,6 @@ backups/
 .vercel
 # vercel link writes the OIDC token here: local only
 .env.local
+
+# football-data.co.uk raw CSVs (A6): private, never committed or served
+data/football-data-uk/
