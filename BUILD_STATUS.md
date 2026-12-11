@@ -52,7 +52,23 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
 - **Needs the user (loop 6):** for O'Reilly material, either written permission from O'Reilly
   or the copyright holder to use it with an AI assistant, or a list of techniques you read
   about yourself (one line each, no quotes) for Claude to research from open sources.
-- [ ] M-10 Names and divisions · [ ] M-11 `npm run model:fit` · [ ] M-12 Gate and dispatch ·
+- [x] **M-10 Names and divisions** (2026-12-11): `shared/models/fduk-names.mjs`.
+  - **Functions:**
+    - `divisionOf`: label → division, `cup` or null;
+    - `matchTeam`: football-data.co.uk spellings via `FDUK_ALIASES` plus `sameTeam`; a name
+      fitting none or two teams gives nothing;
+    - `resolveFixture`: `{ ok, div, home, away }` or a reason.
+  - **Checked against all 81 real league labels** in local Redis: no false mapping. Women's
+    leagues ("Liga F"), other countries ("Algeria Ligue 1", "SOUTH AFRICA - PREMIERSHIP") and
+    National League North/South map to nothing; cups, play-offs and European competitions to
+    `cup`.
+  - **Reach, recounted:** 38 of 505 distinct football fixtures (7.5 %) are in covered leagues:
+    I2 10, EC 10, E1 5, SC0 5, E2 3, SP2 2, E0, P1 and T1 1 each. M-01's rough 58 was too
+    high; MODEL_WIRING.md is corrected. 302 have no league and can be placed only by team.
+  - `history:load` defaults now cover 14 leagues, adding EC, E2, E3, I2 and SP2.
+  - M10-1..3 ✅. The football-data.co.uk spellings are still unverified until the owner's files
+    exist (M-14).
+- [ ] M-11 `npm run model:fit` · [ ] M-12 Gate and dispatch ·
   [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
 - [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
@@ -821,7 +837,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   `DATA_SOURCES` (`shared/sources.mjs`, apart from the slate sources), `data/football-data-uk/`
   git-ignored. ALG-DATA-01/02 ✅ with synthetic CSVs: the site was not fetched. Tests 1425 → 1440,
   coverage 97.98 %, the new module 98.55 % (lines 100 %). - **A6 slice 2 done (2026-12-11):** `npm run history:load` (`scripts/load-history.mjs`):
-  divisions and seasons to load (default the 9 main leagues, this season and the 3 before), one
+  divisions and seasons to load (default the 9 main leagues, 14 since M-10; this season and the 3 before), one
   robots.txt read per run, 3 s pause after each download, `--dry-run` fetches nothing (checked:
   4 URLs listed, no folder created). ALG-DATA-03..05 ✅; tests 1440 → 1449, coverage 97.98 %.
   **Owner:** run `npm run history:load` once to get the files; Claude does not run it.

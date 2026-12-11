@@ -18,8 +18,8 @@ Checked on 2026-12-11 against the repo at `00010db`, the live site, and local Re
 - **Names:** match the site's leagues and teams to football-data.co.uk's with a small,
   tested table. If a match isn't certain, the model gives no forecast rather than guess. A
   report measures the match rate.
-- **Expect modest reach.** Only about 11 % of the site's football fixtures are in leagues
-  football-data.co.uk covers (58 of 505 over 5 days; details below). The model can at best
+- **Expect modest reach.** Only about 7.5 % of the site's football fixtures are in leagues
+  football-data.co.uk covers (38 of 505 over 5 days, about 7.5 %; details below). The model can at best
   fill those, and only in leagues where it beats the market.
 
 ## What exists today
@@ -64,26 +64,26 @@ Today's slate has "France Ligue 2", "FRANCE - LIGUE 2" and "Ligue 1", and 54 of 
 matches have no league at all. Over 5 days of local slates (505 distinct fixtures):
 
 - 302 have no league;
-- 58 are in a league football-data.co.uk covers:
+- 38 are in a league football-data.co.uk covers. This was recounted in M-10 with the real
+  label table; an early rough count said 58, because it also took in National League North
+  and South:
 
   | Division | Fixtures |
   |---|---|
-  | EC (National League) | 21 |
-  | E1 (Championship) | 8 |
-  | SC0 (Scottish Premiership) | 7 |
-  | I2 (Serie B) | 6 |
-  | E3 (League Two) | 6 |
+  | I2 (Serie B) | 10 |
+  | EC (National League) | 10 |
+  | E1 (Championship) | 5 |
+  | SC0 (Scottish Premiership) | 5 |
   | E2 (League One) | 3 |
-  | SP1 (La Liga) | 3 |
-  | T1 (Süper Lig) | 2 |
+  | SP2 (Segunda División) | 2 |
   | E0 (Premier League) | 1 |
   | P1 (Primeira Liga) | 1 |
-- the rest are other leagues, cups and European competitions. The most frequent are the
-  Egypt Premier League, the Europa League, the Champions League and the Armenia First League.
+  | T1 (Süper Lig) | 1 |
+- 82 are cups, play-offs or European competitions, and 83 are in leagues it doesn't cover.
 
 The site's matches fall mostly in lower English divisions, not the top five leagues.
 `history:load`'s default division list (E0, E1, SC0, SP1, D1, I1, F1, N1, P1) should grow to
-include EC, E2, E3 and I2.
+include EC, E2, E3, I2 and SP2 (done in M-10).
 
 **Recommendation for divisions:**
 - A tested table from league label to division, written as patterns.
