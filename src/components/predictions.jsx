@@ -193,6 +193,38 @@ export function ConsensusProbability({ match }) {
   )
 }
 
+/**
+ * Probabilities as whole counts out of `total` that add up to it (largest remainder; ties go
+ * to the earlier outcome). M-35: people read "6 in 10" better than 0.58 (Wilke, ch. 16).
+ */
+export function frequencyCounts(values, total = 10) {
+  const sum = values.reduce((a, b) => a + b, 0)
+  if (!(sum > 0)) return values.map(() => 0)
+  const exact = values.map((v) => (v / sum) * total)
+  const counts = exact.map(Math.floor)
+  let left = total - counts.reduce((a, b) => a + b, 0)
+  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  for (const [, i] of order) { if (left <= 0) break; counts[i]++; left-- }
+  return counts
+}
+
+/** 1X2 (or 1-2) probabilities as ten marks and a sentence: "Out of 10 matches like this: …". */
+export function FrequencyGrid({ probs, draws, home, away }) {
+  if (!probs) return null
+  const showDraw = draws && probs.draw > 0
+  const parts = [['home', probs.home, `${home} win`], ...(showDraw ? [['draw', probs.draw, 'draw']] : []), ['away', probs.away, `${away} win`]]
+  const counts = frequencyCounts(parts.map(([, p]) => p))
+  const phrase = parts.map(([, p, name], i) => `${name} ${counts[i] === 0 && p > 0 ? 'under 1' : counts[i]}`).join(', ')
+  return (
+    <div className="freq">
+      <div className="freq-marks" aria-hidden="true">
+        {parts.flatMap(([k], i) => Array.from({ length: counts[i] }, (_, j) => <span key={`${k}${j}`} className={`freq-mark freq-mark--${k}`} />))}
+      </div>
+      <p className="freq-text">Out of 10 matches like this: {phrase}.</p>
+    </div>
+  )
+}
+
 /** The model's own probabilities: the headline ones when it leads, else its stored forecast. */
 export function modelProbs(match) {
   if (match.probsSource === 'model' && match.probs) return match.probs
@@ -255,6 +287,7 @@ export function SignalComparison({ match }) {
           <>
             <p>Favourite: <strong>{outcomeName(c.market, home, away)}</strong></p>
             <ProbabilityBar probs={probs} source="market" draws={match.draws} home={home} away={away} compact />
+            <FrequencyGrid probs={probs} draws={match.draws} home={home} away={away} />
             <p className="note">Implied by prices, margin removed. Not an expert opinion.</p>
           </>
         ) : (
@@ -267,6 +300,7 @@ export function SignalComparison({ match }) {
           <>
             <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>
             {modelProbs(match) && <ProbabilityBar probs={modelProbs(match)} source="model" draws={match.draws} home={home} away={away} compact />}
+            {modelProbs(match) && <FrequencyGrid probs={modelProbs(match)} draws={match.draws} home={home} away={away} />}
             {match.modelInfo && <ModelProvenance info={match.modelInfo} />}
           </>
         ) : (

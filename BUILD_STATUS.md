@@ -216,7 +216,14 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     admin Data quality panel, with each status in words.
   - Thresholds and alerting are in docs/OPERATIONS.md.
   - M34-1..3 ✅.
-- [ ] M-35 frequency framing
+- [x] **M-35 Frequency framing** (2026-12-11).
+  - In the match panel's market and model sections, each probability bar now has ten marks
+    coloured by outcome and the sentence "Out of 10 matches like this: Arsenal win 6, draw 2,
+    Chelsea win 2." (Wilke §16.1).
+  - The counts always add up to 10 (largest remainder). An outcome too small for a mark reads
+    "under 1".
+  - The marks are hidden from screen readers; the sentence carries the numbers.
+  - M35-1, M35-2 ✅. 21/21 e2e pass, including 320 px.
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
