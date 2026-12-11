@@ -804,6 +804,9 @@ npm run unsettle -- --date YYYY-MM-DD --home "Team" --away "Team" --reason "why"
 npm run history:load -- [--div E0,SP1] [--seasons 2022-2025] [--dry-run]
                                # football-data.co.uk results + closing odds for the model (A6); private
                                # files in data/football-data-uk/, robots.txt obeyed, once a day per file
+npm run backtest -- [--div E0] [--xi 0.002]
+                               # Dixon–Coles vs the closing market on those files (A7/A8): ξ tuned on
+                               # earlier seasons, last season held out; verdict + private report
 ```
 
 Schedule it daily (default 00:01, when the day's tickets are built; the running API also does this itself):

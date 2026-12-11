@@ -6,7 +6,7 @@
 // every forecast carries `asOf`, the time its inputs were known, and it must be before
 // kick-off; one that is not, or that has no timestamp, stops the run.
 //
-// Closing odds for the market come with A6 (waiting on the user); CLV needs the odds a bet
+// Closing odds for the market come from A6 (football-data.co.uk); CLV needs the odds a bet
 // was taken at, which BetPredict never has, so it is not reported.
 import { logLoss, rps, brier, meanScore, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 
@@ -29,14 +29,17 @@ function checked(out, who, g) {
  * games: [{ id, kickoff (ISO), home, away, hg, ag, … }] with results.
  * model(game, history) and market(game, history) return { probs: [H, D, A], asOf } or null to
  * abstain (counted in `skipped`); history holds only games that kicked off earlier.
+ * `from` (ISO): only games kicking off at or after it are forecast and scored; earlier ones are
+ * history only (a held-out test season).
  */
-export function walkForwardBacktest(games, { model, market }) {
+export function walkForwardBacktest(games, { model, market, from = null }) {
   const order = [...games].sort((p, q) => Date.parse(p.kickoff) - Date.parse(q.kickoff))
   const pairs = { model: [], market: [] }
   let skipped = 0
   let seen = 0
   for (const g of order) {
     while (seen < order.length && Date.parse(order[seen].kickoff) < Date.parse(g.kickoff)) seen++
+    if (from && Date.parse(g.kickoff) < Date.parse(from)) continue
     const history = order.slice(0, seen)
     const mo = model(g, history)
     const ma = mo && market(g, history)

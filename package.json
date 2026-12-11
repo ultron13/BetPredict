@@ -24,6 +24,7 @@
     "settle": "node scripts/settle.mjs",
     "unsettle": "node scripts/unsettle.mjs",
     "history:load": "node scripts/load-history.mjs",
+    "backtest": "node scripts/backtest.mjs",
     "rebuild-accas": "node scripts/rebuild-accas.mjs",
     "update": "bash scripts/daily-update.sh",
     "test": "vitest run",
