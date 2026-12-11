@@ -28,7 +28,15 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
   - Items M-10..M-14 added to PROMPT_MODEL.md.
   - Team spellings for football-data.co.uk are from memory, not checked: Claude may not
     fetch the site. M-14's report verifies them on the owner's files.
-- [ ] M-02 Research: O'Reilly Learning algorithms
+- [ ] **M-02 BLOCKED: O'Reilly Learning algorithms** (2026-12-11, `docs/research/OREILLY_ALGORITHMS.md`).
+  - **robots.txt** allows Claude's agents on oreilly.com, and learning.oreilly.com has none.
+  - **The learning platform's membership agreement forbids it:** automated retrieval ("Web
+    spiders … strictly prohibited"), extracting content to develop software, and content "as
+    input or a prompt to a machine learning or AI system" without written permission.
+  - No browser was driven and no book content was read. See "Needs the user (loop 6)".
+- **Needs the user (loop 6):** for O'Reilly material, either written permission from O'Reilly
+  or the copyright holder to use it with an AI assistant, or a list of techniques you read
+  about yourself (one line each, no quotes) for Claude to research from open sources.
 - [ ] M-10 Names and divisions · [ ] M-11 `npm run model:fit` · [ ] M-12 Gate and dispatch ·
   [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
 
