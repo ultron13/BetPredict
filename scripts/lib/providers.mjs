@@ -6,6 +6,7 @@
 // Scraped verdicts carry no odds/confidence unless the article quoted them; quoted
 // prices are tagged oddsKind 'quoted', bookmaker prices 'bookmaker', model prices
 // 'model-fair'.
+import { footballModelForecast } from './models/football-model.mjs'
 import { getHtml, pool } from './http.mjs'
 import { normName as norm } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
@@ -143,11 +144,18 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
 export const MODEL_UNAVAILABLE_REASON = 'No fitted model yet: BetPredict publishes no model probabilities until one is validated.'
 
 /**
- * No probabilities until a fitted, validated model exists. The reason says what the sport
- * still lacks: a verified rating method not yet fitted (A11), or no verified method at all.
+ * Model probabilities for a fixture. Football uses the published Dixon–Coles file (`model`,
+ * from loadFootballModel) through its gate (M-12): only leagues where the model beat the
+ * closing market, with a fresh fit and both teams matched. Everything else gets no
+ * probabilities and the reason: for football the gate's, for other sports what the sport still
+ * lacks (a verified rating method not yet fitted, A11, or none at all).
  */
-// eslint-disable-next-line no-unused-vars
-export function modelPredict(fix, sport, dateISO) {
+export function modelPredict(fix, sport, dateISO, model = null) {
+  if (sport?.key === 'football' && model) {
+    const f = footballModelForecast(fix, model, dateISO)
+    if (f.probs) return { probs: f.probs, tips: [], status: 'ok', meta: f.meta }
+    return { probs: null, tips: [], status: 'unavailable', reason: f.reason }
+  }
   const r = ratingMethod(sport?.key)
   return { probs: null, tips: [], status: 'unavailable', reason: `${MODEL_UNAVAILABLE_REASON} ${r.reason}` }
 }

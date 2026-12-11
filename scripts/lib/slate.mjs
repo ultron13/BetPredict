@@ -144,7 +144,7 @@ export function addOddsEntry(target, entry) {
 }
 
 /** Build one sport's matches from its fixtures and scraped extras. */
-export function buildSportMatches(sport, fixtures, sportExtras, dateISO, createdAt = new Date().toISOString()) {
+export function buildSportMatches(sport, fixtures, sportExtras, dateISO, createdAt = new Date().toISOString(), footballModel = null) {
   const matchedKeys = new Set()
   // Every scraped or priced entry for this fixture (ING-06): team-name variants and either
   // orientation, kick-offs within 15 minutes when both are known in UTC. Their tips are
@@ -186,8 +186,8 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
   }
 
   const matches = fixtures.map((fix) => {
-    const model = modelPredict(fix, sport, dateISO)
     const hit = liveExtra(fix)
+    const model = modelPredict({ ...fix, league: fix.league ?? hit?.ex.league ?? null }, sport, dateISO, footballModel)
     const expertTips = hit ? hit.ex.tips : [] // already oriented to the fixture
     const mp = hit && marketProbs(hit.ex, hit.reversed)
     const kickoffUtc = fix.kickoffUtc ?? hit?.kickoffUtc ?? null
@@ -204,6 +204,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
       ...(mp && hit.ex.market ? { market: hit.ex.market } : {}),
       ...(mp ? goalFields(hit.ex, hit.reversed) : {}),
+      ...(model.meta ? { modelInfo: model.meta } : {}),
       forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? hit.ex.market : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
       tips: dedupeTips([...expertTips, ...stamp(model.tips, {})]),
@@ -235,7 +236,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       }
       const kickoff = ex.kickoff || 'TBD'
       const fix = { slug: freeId(key.replace('|', '-vs-')), home: ex.home, away: ex.away, kickoff, link: ex.link }
-      const model = modelPredict(fix, sport, dateISO)
+      const model = modelPredict({ ...fix, league: ex.league ?? null }, sport, dateISO, footballModel)
       matches.push({
         id: fix.slug, sport: sport.key, league: ex.league ?? null,
         home: ex.home, away: ex.away, kickoff, link: ex.link,
@@ -243,6 +244,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
         probsSource: ex.probs ? 'market' : model.probs ? 'model' : 'unavailable',
         ...(ex.probs && ex.market ? { market: ex.market } : {}),
         ...goalFields(ex, false),
+        ...(model.meta ? { modelInfo: model.meta } : {}),
         forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: ex.probs, market: ex.market, modelProbs: model.probs }),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
         tips: dedupeTips([...stamp(ex.tips, ex), ...stamp(model.tips, {})]),
@@ -264,12 +266,20 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
  * @param {string} [p.startedAt]
  * @param {Date} [p.now]
  */
-export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date() }) {
+/** The model's line in the ingest report: how many matches got model probabilities. */
+function modelReport(sportsOut, model, now) {
+  const at = now.toISOString()
+  const count = sportsOut.reduce((n, s) => n + s.matches.filter((m) => m.forecasts?.model).length, 0)
+  if (count) return { status: 'ok', count, at, note: 'Dixon–Coles from football-data.co.uk results, in leagues where it beat the closing market' }
+  return { status: 'unavailable', count: 0, at, note: model ? 'No match today is in a league where the published model beat the market.' : MODEL_UNAVAILABLE_REASON }
+}
+
+export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date(), model = null }) {
   const sportsOut = []
   for (const sport of SPORTS) {
     const fixtures = fixturesBySport[sport.key]
     if (!Array.isArray(fixtures) || !fixtures.length) continue
-    const matches = buildSportMatches(sport, fixtures, extras[sport.key], dateISO, startedAt ?? now.toISOString())
+    const matches = buildSportMatches(sport, fixtures, extras[sport.key], dateISO, startedAt ?? now.toISOString(), model)
     sportsOut.push({ key: sport.key, name: sport.name, icon: sport.icon, count: matches.length, matches })
   }
   const totalMatches = sportsOut.reduce((s, x) => s + x.matches.length, 0)
@@ -289,9 +299,7 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
       // Keyed by provider id; the fetch script adds more after this (e.g. footballdata).
       providers: /** @type {Record<string, any>} */ ({
         ...providers,
-        model: tipsBySource.model
-          ? { status: 'ok', count: tipsBySource.model, at: now.toISOString() }
-          : { status: 'unavailable', count: 0, at: now.toISOString(), note: MODEL_UNAVAILABLE_REASON },
+        model: modelReport(sportsOut, model, now),
       }),
       tipsBySource,
     },
