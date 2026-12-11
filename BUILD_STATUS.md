@@ -774,8 +774,23 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
   robots.txt read per run, 3 s pause after each download, `--dry-run` fetches nothing (checked:
   4 URLs listed, no folder created). ALG-DATA-03..05 ✅; tests 1440 → 1449, coverage 97.98 %.
   **Owner:** run `npm run history:load` once to get the files; Claude does not run it.
-  **Next:** A7 wiring (fit per league from these files, Redis cache, `modelPredict` dispatch) and
-  the A8 backtest CLI; both can be built and tested on synthetic files before the real ones exist.
+- **A7 tuning and A8 backtest done (2026-12-11):** `scripts/lib/models/dc-walkforward.mjs`
+  (`dcForecaster`: weekly refits from the days before the match day, 1100-day window, abstains
+  under 150 results or for a team with under 6; `marketForecaster`: Pinnacle closing 1X2,
+  power-de-margined; `tuneXi` over ξ ∈ {0, 0.001, 0.002, 0.003, 0.005}; `backtestDivision`: ξ
+  tuned on all seasons but the last, the last held out; `verdict`). `walkForwardBacktest` gained
+  `from` (score only the held-out season). `npm run backtest` (`scripts/backtest.mjs`) reads only
+  the downloaded files, prints per-division scores and the verdict, and writes
+  `data/football-data-uk/backtest-<date>.json` (mode 600). On synthetic leagues: a market built
+  from the true probabilities beats the model and the verdict keeps the market; a noisy market
+  loses and the verdict lets the model through only when Diebold–Mariano p < 0.05.
+  ALG-FIT-04, ALG-BT-03..05 ✅; tests 1449 → 1462, coverage 97.98 %.
+  - **Not done, and why:** the nightly fit, the Redis cache and `modelPredict` dispatching
+    football to the score matrix. The research says the backtest decides whether the model may
+    move away from the market, so the wiring waits until `npm run backtest` on real files
+    gives "model beats the market" for a league. It also needs slate team names matched to
+    football-data.co.uk's (`shared/identity.mjs`), and production cannot read local files.
+  - **Owner:** `npm run history:load`, then `npm run backtest`.
 - Next: the remaining DoD items (Performance page check, manual smoke, no-fake-data/secrets
   sweep); the remaining unticked critical tests are A6/A7/A8's (A6 waits on the user's decision about
   football-data.co.uk's AI-bot robots block).
@@ -1182,7 +1197,7 @@ User report (2026-12-07): the app shows the 2026-12-05 slate, not today's, and n
 - [x] B9 Chat UI completeness (iteration 22) · [x] B6a Golden conversation (iteration 23)
 ### P2 / P2-A
 - [x] B10 Source registry and jobs (iterations 24–25) · [x] B11 Admin (26–27) · [x] B12 Match statistics (28) · [x] B13 Markets (29)
-- [x] A6 Data loader (2026-12-11: parser, polite loader and `npm run history:load`; the owner runs it, the site has not been fetched yet) · [~] A7 Fitted Dixon–Coles (fit + tests on synthetic data, I-06; wiring waits on A6) · [~] A8 Backtest (harness + leakage guard, I-06; CLI waits on A6) · [x] A9 Calibration
+- [x] A6 Data loader (2026-12-11: parser, polite loader and `npm run history:load`; the owner runs it, the site has not been fetched yet) · [~] A7 Fitted Dixon–Coles (fit, weekly walk-forward refits and ξ tuning done; app wiring waits on the A8 verdict on real files) · [x] A8 Backtest (`npm run backtest`, 2026-12-11; not yet run on real files) · [x] A9 Calibration
 - [x] A10 Consensus as probability · [x] A11 Ratings · [x] A12 Risk tiers
 ### P3
 - [x] B14 Dashboard ✅ (iteration 30)

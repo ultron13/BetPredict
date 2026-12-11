@@ -1,0 +1,101 @@
+// Dixon–Coles against the closing market, walk-forward (backlog A7 tuning and A8 evaluation),
+// on football-data.co.uk seasons (A6). docs/research/ALGORITHMS_RESEARCH.md: fit on results
+// only, tune ξ per league by out-of-sample log loss, and let the backtest decide whether the
+// model may move away from the market.
+//
+// - The model refits once a week from the results before the forecast's match day (never that
+//   day's), over a window of past days, and abstains until it has enough history or when a team
+//   has too few matches in the window (newly promoted teams early in a season).
+// - The market is Pinnacle's closing 1X2, de-margined (power method), timestamped one minute
+//   before kick-off: the strongest free reference forecast.
+// - ξ is chosen on every season but the last; the last season is the held-out test.
+import { fitDC, dcRates, outcomeProbs } from './dixon-coles.mjs'
+import { scoreMatrix } from '../../../shared/models/score-matrix.mjs'
+import { demargin } from '../../../shared/odds.mjs'
+import { walkForwardBacktest } from '../backtest.mjs'
+
+/** ξ per day to try: no decay, then half-lives of about 23, 12, 8 and 5 months. */
+export const XI_GRID = [0, 0.001, 0.002, 0.003, 0.005]
+/** Under this many scored matches the verdict does not judge. */
+export const MIN_VERDICT_N = 200
+
+const DAY = 86_400_000
+const addDays = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
+/** The start year of the season a kick-off belongs to: seasons start in August. */
+export const seasonOf = (kickoff) => { const d = new Date(kickoff); return d.getUTCMonth() >= 7 ? d.getUTCFullYear() : d.getUTCFullYear() - 1 }
+
+/**
+ * Parsed football-data.co.uk rows as backtest games. The file's times are UK local times; they
+ * are read as UTC (at most an hour out), which cannot leak: the model only uses earlier days.
+ */
+export const toGames = (rows) => rows.map((r) => ({
+  id: `${r.date} ${r.home} v ${r.away}`,
+  kickoff: `${r.date}T${r.time ?? '15:00'}:00Z`,
+  home: r.home, away: r.away, hg: r.hg, ag: r.ag, closing: r.closing ?? null,
+}))
+
+/** The de-margined closing 1X2, known a minute before kick-off; null without closing odds. */
+export function marketForecaster({ method = 'power' } = {}) {
+  return (g) => (g.closing
+    ? { probs: demargin([g.closing.home, g.closing.draw, g.closing.away], method).probs, asOf: new Date(Date.parse(g.kickoff) - 60_000).toISOString() }
+    : null)
+}
+
+/** A walk-forward Dixon–Coles forecaster: (game, history) => { probs, asOf } | null. */
+export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, windowDays = 1100, minTeamMatches = 6, onFit = null } = {}) {
+  let cache = null
+  return (game, history) => {
+    const day = game.kickoff.slice(0, 10)
+    if (!cache || day >= cache.nextDay || day < cache.day) {
+      const end = `${day}T00:00:00Z`
+      const start = `${addDays(day, -windowDays)}T00:00:00Z`
+      const past = history.filter((g) => g.kickoff < end && g.kickoff >= start)
+      if (past.length < minMatches) { cache = null; return null }
+      const fit = fitDC(past.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi })
+      const counts = {}
+      for (const g of past) for (const t of [g.home, g.away]) counts[t] = (counts[t] ?? 0) + 1
+      const asOf = past.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), past[0].kickoff)
+      cache = { day, nextDay: addDays(day, refitDays), fit, counts, asOf }
+      onFit?.(cache)
+    }
+    if ((cache.counts[game.home] ?? 0) < minTeamMatches || (cache.counts[game.away] ?? 0) < minTeamMatches) return null
+    const { lambda, mu, rho } = dcRates(cache.fit, game.home, game.away)
+    return { probs: outcomeProbs(scoreMatrix(lambda, mu, rho)), asOf: cache.asOf }
+  }
+}
+
+/** Every game forecast as a uniform 1X2: lets tuning score games that have no closing odds. */
+const uniform = () => ({ probs: [1 / 3, 1 / 3, 1 / 3], asOf: '1970-01-01T00:00:00Z' })
+
+/** The ξ with the lowest walk-forward model log loss on `games`: { xi, results: [{ xi, logLoss, n }] }. */
+export function tuneXi(games, { grid = XI_GRID, ...opts } = {}) {
+  const results = grid.map((xi) => {
+    const r = walkForwardBacktest(games, { model: dcForecaster({ ...opts, xi }), market: uniform })
+    return { xi, logLoss: r.n ? r.model.logLoss : Infinity, n: r.n }
+  })
+  const best = results.reduce((a, b) => (b.logLoss < a.logLoss ? b : a))
+  return { xi: best.xi, results }
+}
+
+/**
+ * One division: tune ξ on all seasons but the last, then score the model against the market on
+ * the last season only. Returns { xi, tuning, testSeason, testFrom, test }.
+ */
+export function backtestDivision(games, { grid = XI_GRID, ...opts } = {}) {
+  const seasons = [...new Set(games.map((g) => seasonOf(g.kickoff)))].sort((a, b) => a - b)
+  if (seasons.length < 2) throw new RangeError('a backtest needs at least two seasons: one to tune ξ on, the last to test')
+  const testSeason = seasons.at(-1)
+  const testFrom = games.filter((g) => seasonOf(g.kickoff) === testSeason).map((g) => g.kickoff).sort()[0]
+  const tuning = tuneXi(games.filter((g) => g.kickoff < testFrom), { grid, ...opts })
+  const test = walkForwardBacktest(games, { model: dcForecaster({ ...opts, xi: tuning.xi }), market: marketForecaster(), from: testFrom })
+  return { xi: tuning.xi, tuning: tuning.results, testSeason, testFrom, test }
+}
+
+/** Whether the model may move away from the market, from a test result. */
+export function verdict(test) {
+  if (test.n < MIN_VERDICT_N || !test.dm) return `too few matches to judge (${test.n} scored, ${MIN_VERDICT_N} needed): the market stays`
+  const pct = (x) => `${(x * 100).toFixed(1)} %`
+  if (test.dm.p < 0.05 && test.skill.logLoss > 0) return `model beats the market: log-loss skill ${pct(test.skill.logLoss)}, Diebold–Mariano p = ${test.dm.p.toFixed(3)}`
+  if (test.dm.p < 0.05) return `market stays: it beats the model (log-loss skill ${pct(test.skill.logLoss)}, Diebold–Mariano p = ${test.dm.p.toFixed(3)})`
+  return `no significant difference (log-loss skill ${pct(test.skill.logLoss)}, Diebold–Mariano p = ${test.dm.p.toFixed(3)}): the market stays`
+}

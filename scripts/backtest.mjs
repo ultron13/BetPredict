@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+// Walk-forward backtest of the fitted Dixon–Coles model against the closing market (backlog A8),
+// on football-data.co.uk seasons already downloaded by `npm run history:load` (A6).
+//
+//   npm run backtest -- [--div E0,SP1] [--xi 0.002 | --xi 0,0.002,0.005] [--dir PATH]
+//
+// Per division: ξ is tuned on every season but the last (A7), then the model and Pinnacle's
+// de-margined closing 1X2 are scored on the last season only: log loss, RPS, Brier, skill and a
+// Diebold–Mariano test. The verdict says whether the model may move away from the market.
+// It reads files only and never fetches. The report is written beside the files
+// (backtest-YYYY-MM-DD.json, mode 600): derived statistics, credited to football-data.co.uk.
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
+import { XI_GRID, toGames, backtestDivision, verdict } from './lib/models/dc-walkforward.mjs'
+
+export function parseArgs(argv) {
+  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, dir: FDUK_DIR }
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i]
+    if (!['--div', '--xi', '--dir'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
+    const val = argv[++i]
+    if (val === undefined) throw new RangeError(`${flag} needs a value`)
+    if (flag === '--div') out.divs = val.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
+    else if (flag === '--dir') out.dir = val
+    else {
+      const grid = val.split(',').map(Number)
+      if (grid.some((x) => !Number.isFinite(x) || x < 0 || x > 0.05)) throw new RangeError(`--xi wants decay rates per day between 0 and 0.05, not "${val}"`)
+      out.grid = grid
+    }
+  }
+  return out
+}
+
+/** The season CSVs in `dir`, by division: { E0: [[2023, 'E0-2324.csv'], …] }, oldest first. */
+export async function listFiles(dir) {
+  let names
+  try { names = await readdir(dir) } catch { return {} }
+  const out = {}
+  for (const n of names.sort()) {
+    const m = /^([A-Z]{1,3}\d?)-(\d{2})(\d{2})\.csv$/.exec(n)
+    if (!m) continue
+    const y = Number(m[2])
+    const season = (y >= 93 ? 1900 : 2000) + y
+    ;(out[m[1]] ??= []).push([season, n])
+  }
+  for (const d of Object.keys(out)) out[d].sort((a, b) => a[0] - b[0])
+  return out
+}
+
+const label = (s) => `${s}/${String((s + 1) % 100).padStart(2, '0')}`
+const f4 = (x) => x.toFixed(4)
+
+export async function run({ argv = process.argv.slice(2), now = new Date(), log = console } = {}) {
+  let args
+  try { args = parseArgs(argv) } catch (e) {
+    log.error(`[backtest] ${e.message}`)
+    return { error: e.message }
+  }
+  const files = await listFiles(args.dir)
+  const divs = args.divs ?? Object.keys(files)
+  const missing = divs.filter((d) => !files[d])
+  if (!divs.length || missing.length === divs.length) {
+    const error = `no football-data.co.uk files${missing.length ? ` for ${missing.join(', ')}` : ''} in ${args.dir}: run \`npm run history:load\` first`
+    log.error(`[backtest] ${error}`)
+    return { error }
+  }
+  const divisions = {}
+  for (const div of divs) {
+    if (!files[div]) { log.warn(`[backtest] ${div}: no files, skipped`); continue }
+    try {
+      const rows = []
+      for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
+      const r = backtestDivision(toGames(rows), { grid: args.grid })
+      const v = verdict(r.test)
+      divisions[div] = { ...r, verdict: v }
+      const t = r.test
+      log.log(`[backtest] ${div}: ξ ${r.xi}, test season ${label(r.testSeason)}, ${t.n} matches scored (${t.skipped} skipped)`)
+      if (t.n) log.log(`[backtest]   log loss model ${f4(t.model.logLoss)} vs market ${f4(t.market.logLoss)}; RPS ${f4(t.model.rps)} vs ${f4(t.market.rps)}; Brier ${f4(t.model.brier)} vs ${f4(t.market.brier)}`)
+      log.log(`[backtest]   ${v}`)
+    } catch (e) {
+      log.warn(`[backtest] ${div}: ${e.message}`)
+      divisions[div] = { error: e.message }
+    }
+  }
+  const report = { source: 'Results and closing odds: football-data.co.uk', createdAt: now.toISOString(), grid: args.grid, divisions }
+  const file = join(args.dir, `backtest-${now.toISOString().slice(0, 10)}.json`)
+  await writeFile(file, JSON.stringify(report, null, 2), { mode: 0o600 })
+  log.log(`[backtest] report: ${file}`)
+  return report
+}
+
+/* v8 ignore start -- CLI entry */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  run().then((r) => { if (r.error) process.exitCode = 1 })
+}
+/* v8 ignore stop */

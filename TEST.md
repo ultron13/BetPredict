@@ -297,10 +297,14 @@ reproduce every number below.
 | [x] ALG-FIT-01 ★ | Synthetic league (20 teams × 3 seasons, seeded generator, true HFA 0.25) | fitted HFA within ±0.06; Σα = 0; runs in < 2 s |
 | [x] ALG-FIT-02 | Time decay: ξ = 0 gives the same result as the unweighted fit; a larger ξ moves estimates toward recent form | as stated |
 | [x] ALG-FIT-03 | A promoted team with no history | the ridge prior gives finite, shrunk ratings |
+| [x] ALG-FIT-04 | ξ tuned per league out of sample | `tuneXi` picks the grid value with the lowest walk-forward log loss on the seasons before the test season |
 | [x] ALG-BT-01 ★ | Leakage guard: an input timestamped after kickoff | the harness throws |
 | [x] ALG-BT-02 | Backtest of the market against itself | skill 0; Diebold–Mariano not significant |
+| [x] ALG-BT-03 | Walk-forward forecasters on football-data.co.uk-shaped games | the market de-margins closing odds timestamped before kick-off and abstains without them; the model fits only on days before the match day, refits weekly (30–80 fits over 2 seasons, not one per match), abstains with too little history or for a team with too few matches |
+| [x] ALG-BT-04 | Held-out test season and verdict | ξ tuned on earlier seasons, only the last scored; a market built from the true probabilities beats the model ("market stays"); a noisy market loses ("model beats the market" only when Diebold–Mariano p < 0.05); under 200 matches "too few to judge"; one season refused |
+| [x] ALG-BT-05 | `npm run backtest` | reads only the season files on disk (never fetches; with none it says to run `npm run history:load`); per-division ξ, scores and verdict; a division that fails is reported and the rest run; `--div`, `--xi`, `--dir`; report written mode 600 and credited to football-data.co.uk |
 
-ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `scripts/lib/models/dixon-coles.mjs`), not football-data.co.uk (A6 waits on the user): `tests/scripts/dixon-coles.test.mjs`. ALG-FIT-01 holds on seeds 11–13; across seeds 1–40 the fitted home advantage averaged 0.255 (sd 0.032) and 3 of 40 fell outside ±0.06, as that spread predicts. A fit takes about 25 ms.
+ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `scripts/lib/models/dixon-coles.mjs`), not football-data.co.uk data: `tests/scripts/dixon-coles.test.mjs`, `tests/scripts/dc-walkforward.test.mjs` and `tests/scripts/backtest-cli.test.mjs` (the last two write the league as football-data.co.uk-format CSVs). ALG-FIT-01 holds on seeds 11–13; across seeds 1–40 the fitted home advantage averaged 0.255 (sd 0.032) and 3 of 40 fell outside ±0.06, as that spread predicts. A fit takes about 25 ms.
 | [x] ALG-CAL-01 | PAV isotonic regression on a known sequence | the textbook monotone result |
 | [x] ALG-CAL-02 | Platt on perfectly calibrated data | slope ≈ 1, intercept ≈ 0 |
 | [x] ALG-CAL-03 | ECE of perfectly calibrated bins | 0 |
