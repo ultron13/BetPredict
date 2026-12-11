@@ -138,7 +138,25 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
   - **Measured:** a 0.6 % false-alarm rate at the H0 boundary (bound 5 %). A flat model
     against a true market was caught in 93.5 % of runs, median 178 matches.
   - M30-1, M30-2 ✅.
-- [ ] [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
+- [x] **M-31 Model–market pool** (2026-12-11).
+  - **Backtest:** `poolForecaster` (equal weights) is scored next to the model in
+    `backtestDivision`, on the same matches, sharing one set of fits.
+    - `npm run backtest` prints the blend's verdict.
+    - `model:fit` stores it as `verdict.pool`.
+  - **Gate:** where a division's own verdict isn't `model` but the blend's is, a match with a
+    market price gets the blend as its model forecast.
+    - It goes to `forecasts.model`, watched by M-30, and is labelled a 50/50 blend in the panel.
+    - The market keeps the headline.
+  - **Synthetic league, test-season log loss:**
+
+    | Market noise | Model | Market | Blend |
+    |---|---|---|---|
+    | 0.4 | 1.0152 | 1.0179 | 1.0123 (beats both; not significant over one season) |
+    | 0 | — | — | between the two |
+    | 2.5 | — | — | between the two |
+
+  - M31-1..4 ✅.
+- [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".

@@ -50,6 +50,14 @@ describe('model provenance (M13-1)', () => {
   })
 })
 
+describe('blend provenance (M31-4)', () => {
+  it('says when the model forecast is the 50/50 blend with the market, and that the blend beat it', () => {
+    render(<ModelProvenance info={{ ...info, blend: 0.5, skill: 0.011 }} />)
+    const note = screen.getByText(/A 50\/50 blend of the market and a Dixon–Coles model fitted to Premier League results/)
+    expect(note).toHaveTextContent(/The blend beat the closing market in a 2025\/26 backtest \(380 matches; log-loss skill 1\.1%\)/)
+  })
+})
+
 describe('Sources page credit (M13-2)', () => {
   it('credits football-data.co.uk and says only derived statistics are shown', () => {
     render(<ModelDataSources />)

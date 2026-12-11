@@ -66,6 +66,34 @@ export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, wind
   }
 }
 
+/** The weight of the model in the model–market pool (M-31): equal weights, by the combination puzzle. */
+export const POOL_WEIGHT = 0.5
+
+/** w·model + (1−w)·market, elementwise (a linear pool of two 1X2 vectors). */
+export const poolProbs = (model, market, w = POOL_WEIGHT) => model.map((p, i) => w * p + (1 - w) * market[i])
+
+/**
+ * The equal-weight linear pool of two forecasters (M-31; Wang et al., forecast combinations,
+ * docs/research/BOOKS_RESEARCH.md): null unless both forecast, known when the later one is.
+ */
+export function poolForecaster(model, market, w = POOL_WEIGHT) {
+  return (g, history) => {
+    const a = model(g, history)
+    const b = a && market(g, history)
+    if (!a || !b) return null
+    return { probs: poolProbs(a.probs, b.probs, w), asOf: a.asOf > b.asOf ? a.asOf : b.asOf }
+  }
+}
+
+/** A forecaster that remembers its answer per game id, so two walks share one set of fits. */
+function memoised(f) {
+  const seen = new Map()
+  return (g, history) => {
+    if (!seen.has(g.id)) seen.set(g.id, f(g, history))
+    return seen.get(g.id)
+  }
+}
+
 /** Every game forecast as a uniform 1X2: lets tuning score games that have no closing odds. */
 const uniform = () => ({ probs: [1 / 3, 1 / 3, 1 / 3], asOf: '1970-01-01T00:00:00Z' })
 
@@ -81,7 +109,8 @@ export function tuneXi(games, { grid = XI_GRID, ...opts } = {}) {
 
 /**
  * One division: tune ξ on all seasons but the last, then score the model against the market on
- * the last season only. Returns { xi, tuning, testSeason, testFrom, test }.
+ * the last season only, and the model–market pool too (M-31). Returns { xi, tuning, testSeason,
+ * testFrom, test, pool }.
  */
 export function backtestDivision(games, { grid = XI_GRID, ...opts } = {}) {
   const seasons = [...new Set(games.map((g) => seasonOf(g.kickoff)))].sort((a, b) => a - b)
@@ -89,8 +118,12 @@ export function backtestDivision(games, { grid = XI_GRID, ...opts } = {}) {
   const testSeason = seasons.at(-1)
   const testFrom = games.filter((g) => seasonOf(g.kickoff) === testSeason).map((g) => g.kickoff).sort()[0]
   const tuning = tuneXi(games.filter((g) => g.kickoff < testFrom), { grid, ...opts })
-  const test = walkForwardBacktest(games, { model: dcForecaster({ ...opts, xi: tuning.xi }), market: marketForecaster(), from: testFrom })
-  return { xi: tuning.xi, tuning: tuning.results, testSeason, testFrom, test }
+  const dc = memoised(dcForecaster({ ...opts, xi: tuning.xi }))
+  const market = marketForecaster()
+  const test = walkForwardBacktest(games, { model: dc, market, from: testFrom })
+  // M-31: the 50/50 model–market pool against the same market on the same matches.
+  const pool = walkForwardBacktest(games, { model: poolForecaster(dc, market), market, from: testFrom })
+  return { xi: tuning.xi, tuning: tuning.results, testSeason, testFrom, test, pool }
 }
 
 /**

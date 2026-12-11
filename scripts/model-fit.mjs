@@ -43,6 +43,12 @@ export function parseArgs(argv) {
 const r6 = (x) => (Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null)
 const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]))
 
+/** The 50/50 model–market pool's verdict against the market (M-31), in the same terms. */
+const poolVerdict = (p) => ({
+  kind: verdictKind(p), text: verdict(p).replace(/^model beats/, 'the 50/50 model–market blend beats'), n: p.n,
+  logLossPool: r6(p.model.logLoss), logLossMarket: r6(p.market.logLoss), skill: r6(p.skill.logLoss), dmStat: r6(p.dm?.stat), dmP: r6(p.dm?.p),
+})
+
 /** One division's entry: the final fit on the last WINDOW_DAYS of `games` with ξ, and the verdict. */
 export function divisionEntry(games, bt) {
   const last = games.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), games[0].kickoff)
@@ -58,6 +64,7 @@ export function divisionEntry(games, bt) {
       kind: verdictKind(t), text: verdict(t), testSeason: bt.testSeason, n: t.n,
       logLossModel: r6(t.model.logLoss), logLossMarket: r6(t.market.logLoss), skill: r6(t.skill.logLoss),
       dmStat: r6(t.dm?.stat), dmP: r6(t.dm?.p),
+      ...(bt.pool ? { pool: poolVerdict(bt.pool) } : {}),
     },
   }
 }
@@ -84,7 +91,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       const games = toGames(rows)
       const e = divisionEntry(games, backtestDivision(games, { grid: args.grid }))
       divisions[div] = e
-      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text})`)
+      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}); 50/50 blend ${e.verdict.pool?.kind ?? '—'}`)
     } catch (err) {
       skipped[div] = err.message
       log.warn(`[model:fit] ${div}: skipped: ${err.message}`)
