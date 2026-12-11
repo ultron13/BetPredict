@@ -87,7 +87,29 @@ the site shows for model predictions today.
 
   Append the worthwhile ones as items M-20, M-21 and so on. *Done when:* the document exists,
   or the item is `BLOCKED` with the terms or browser finding recorded.
-- **M-10 onwards:** the implementation items M-01 added, then the algorithm items M-02 added,
+- **M-03 Research: openly available books across fields (owner, 2026-12-11).** The owner
+  asked for the M-02 research "on a global scale from all books about algorithms,
+  predictions, science, maths, economics, programming, software architecture".
+  - **Sources:** books that are legally free to read online (author or publisher sites,
+    Creative Commons or similar), plus the primary papers they build on. Record each source's
+    licence or access terms and the date read.
+  - **Not allowed:** pirated copies, books behind a login (O'Reilly included, per M-02), or
+    copying passages. Summarise in your own words, with short quotes at most.
+  - **Scope:** what each field offers BetPredict:
+    - forecasting and evaluation;
+    - Bayesian and hierarchical models;
+    - information theory and scoring;
+    - statistical learning;
+    - betting-market economics and efficiency;
+    - algorithms and numerical methods;
+    - software architecture and reliability for running models;
+    - showing uncertainty to users.
+  - **Output:** `docs/research/BOOKS_RESEARCH.md`, with sources and a ranked list of concrete
+    changes, each with how to test it on synthetic or existing data. Compare it with
+    `ALGORITHMS_RESEARCH.md` and `MODEL_WIRING.md`, and append the worthwhile changes as items
+    M-30 and on.
+  - *Done when:* the document exists with sources and the items are appended.
+- **M-10 onwards:** the implementation items M-01 added, then the algorithm items M-02 and M-03 added,
   in the order they were added. Each one needs its own tests first. Each must keep the gate
   off by default and must not change what any league shows without a real "model beats the
   market" verdict.
@@ -116,6 +138,27 @@ the site shows for model predictions today.
 - **M-14 Match-rate report and runbook.** `npm run model:names` (the share of covered fixtures
   that resolve, and the names that don't) and the owner's weekly steps in README and
   `docs/OPERATIONS.md`. *Done when:* tests, and the docs updated.
+
+## Items added by M-03 (docs/research/BOOKS_RESEARCH.md), after M-10..M-14
+
+- **M-30 Live e-value monitor.** Per gated league, a test martingale of Brier or log-score
+  e-values (Henzi & Ziegel, arXiv:2103.08402) on settled matches, model vs market. Reaching
+  1/α = 20 turns the league's gate off, with the reason shown. *Done when:* synthetic tests
+  show the false-alarm rate ≤ α under H0 and a clearly worse model is caught; the gate reads
+  the monitor.
+- **M-31 Model–market pool.** An equal-weight linear pool as a backtest candidate with its own
+  verdict and gate. *Done when:* synthetic tests show the pool is never worse than the worse
+  of its parts and beats both in the noisy-market case.
+- **M-32 Dynamic strengths challenger.** An online score-driven or Kalman-style update of
+  attack and defence between refits, compared with tuned ξ in the backtest and adopted only if
+  it wins. *Done when:* synthetic tests with `syntheticLeague`'s `change` option.
+- **M-33 Prior instead of abstaining.** Shrink teams with few matches toward a prior instead of
+  giving no forecast. *Done when:* backtest coverage rises without significantly worse log
+  loss on synthetic leagues.
+- **M-34 Pipeline SLOs.** Slate age, settlement lag and model-file age with thresholds, in
+  `/api/health` and the admin panel. *Done when:* unit and e2e tests.
+- **M-35 Frequency framing.** 1X2 probabilities shown as "x in 10" grids where they exist.
+  *Done when:* component and e2e tests.
 
 ## Completion
 

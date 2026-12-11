@@ -34,11 +34,27 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     spiders … strictly prohibited"), extracting content to develop software, and content "as
     input or a prompt to a machine learning or AI system" without written permission.
   - No browser was driven and no book content was read. See "Needs the user (loop 6)".
+- [x] **M-03 Research: openly available books across fields** (2026-12-11, owner's request;
+  `docs/research/BOOKS_RESEARCH.md`).
+  - **Read** (each with its licence recorded):
+    - Think Bayes 2, ch. 8; FPP3, ch. 5;
+    - Koopman & Lit (2012), read directly: dynamic strengths beat static out of sample, DM
+      −3.49; the bivariate γ gave no out-of-sample gain;
+    - Wang et al., forecast combinations; Henzi & Ziegel, sequential e-values;
+    - QuantEcon's Kalman filter lecture; Google SRE, ch. 4 and 6; Wilke, ch. 16.
+  - **Unreadable:** BDA (403), CEPR DP17949 (403), and the tables of contents of ESL, MacKay
+    and Murphy.
+  - **Six changes ranked and appended** as M-30..M-35: a live e-value monitor, a model–market
+    pool, a dynamic-strength challenger, a prior instead of abstaining, pipeline SLOs and
+    frequency framing.
+  - **Not recommended**, each with evidence: a bivariate-Poisson γ, estimated combination
+    weights, and repeated fixed-sample tests.
 - **Needs the user (loop 6):** for O'Reilly material, either written permission from O'Reilly
   or the copyright holder to use it with an AI assistant, or a list of techniques you read
   about yourself (one line each, no quotes) for Claude to research from open sources.
 - [ ] M-10 Names and divisions · [ ] M-11 `npm run model:fit` · [ ] M-12 Gate and dispatch ·
   [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
+- [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
