@@ -267,7 +267,14 @@ export function buildConsensus(match, { rho = null } = {}) {
     const p = match.probs
     market = p.home >= p.away && p.home >= (p.draw || 0) ? 'home' : p.away >= (p.draw || 0) ? 'away' : 'draw'
   }
-  const model = votes.get('model')?.outcome ?? null
+  // The model's side: a model tip, else the published football model's forecast (M-12/M-13),
+  // which gives probabilities but no tips. Only a match carrying `modelInfo` has a real one.
+  let model = votes.get('model')?.outcome ?? null
+  const mf = match.modelInfo && match.forecasts?.model?.probs
+  if (!model && Array.isArray(mf) && mf.length >= 2) {
+    const keys = mf.length === 3 ? ['home', 'draw', 'away'] : ['home', 'away']
+    model = keys[mf.indexOf(Math.max(...mf))]
+  }
   const reference = outcome ?? market
 
   return {

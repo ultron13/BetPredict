@@ -39,6 +39,23 @@ test('E2E-02 predictions: filter by sport, expand a match, add a selection; the 
   await expect(slipLink).toHaveAccessibleName('Accumulator builder, 1 selection')
 })
 
+test('E2E-M13 model provenance: the match panel says where model numbers come from; Sources credits the data', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  const row = page.locator('.match', { hasText: 'Arsenal' }).first()
+  await row.getByRole('button', { name: /^Show all \d+ predictions$/ }).click()
+  await expect(row.getByText(/Dixon–Coles model fitted to Premier League results up to/)).toBeVisible()
+  await expect(row.getByText(/beat the closing market in a 2025\/26 backtest \(380 matches; log-loss skill 1\.2%\)/)).toBeVisible()
+  await expect(row.getByRole('link', { name: 'football-data.co.uk' })).toHaveAttribute('href', 'https://www.football-data.co.uk')
+  // A match outside the fixture model's teams carries no provenance.
+  const other = page.locator('.match', { hasText: 'Brighton' }).first()
+  await other.getByRole('button', { name: /^Show all \d+ predictions$/ }).click()
+  await expect(other.getByText(/Dixon–Coles model fitted/)).toHaveCount(0)
+  await page.goto('/sources')
+  await expect(page.getByRole('heading', { name: 'Model data' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /football-data\.co\.uk/ })).toHaveAttribute('href', 'https://www.football-data.co.uk')
+})
+
 test('E2E-03 builder: three legs, stake 100, odds and return as computed by hand; saved and listed', async ({ page }) => {
   await adult(page)
   await page.goto('/builder')

@@ -18,6 +18,7 @@ import { hashPassword } from '../server/auth.mjs'
 import { createDb, memoryKv } from '../scripts/lib/db.mjs'
 import { slate, match, tip } from '../tests/fixtures.mjs'
 import { buildAccumulators } from '../shared/accumulators.mjs'
+import { loadFootballModel, footballModelForecast } from '../scripts/lib/models/football-model.mjs'
 
 export const PORT = Number(process.env.E2E_PORT || 4317)
 export const ADMIN = { email: 'admin@e2e.test', password: 'e2e-admin-password' }
@@ -31,6 +32,19 @@ export const YESTERDAY = localDay(-1)
 // Football: home-win prices 1.50, 1.60, … so a slip's combined odds are easy to check by hand.
 const FOOTBALL = [['Arsenal', 'Chelsea'], ['Brighton', 'Everton'], ['Fulham', 'Burnley'], ['Leeds', 'Wolves'], ['Spurs', 'Villa'], ['Newcastle', 'Brentford']]
 export const HOME_ODDS = FOOTBALL.map((_, i) => Math.round((1.5 + i * 0.1) * 100) / 100)
+
+// The published football model (M-12/M-13), from a fixture file through the real loader and
+// gate; its fit is dated three days ago so the 14-day freshness check passes. Only Arsenal v
+// Chelsea is in the fixture's league and teams, so only that match gets model provenance.
+const MODEL = await loadFootballModel(resolve(import.meta.dirname, 'fixtures', 'football-dc.json'))
+if (!MODEL) throw new Error('e2e/fixtures/football-dc.json is missing or invalid')
+MODEL.divisions.E0.fitDate = localDay(-3)
+
+function withModel(m) {
+  const f = footballModelForecast({ ...m, league: 'Premier League' }, MODEL, TODAY)
+  if (!f.probs) return m
+  return { ...m, league: 'Premier League', modelInfo: f.meta, forecasts: { ...m.forecasts, model: { probs: [f.probs.home, f.probs.draw, f.probs.away], createdAt: new Date().toISOString() } } }
+}
 
 function e2eSlate() {
   const fixture = ([home, away], i) => {
@@ -52,7 +66,7 @@ function e2eSlate() {
     tips: [tip('oddsapi', 'Moneyline', 'Celtics to win', { prob: 0.62, odds: 1.55, oddsKind: 'bookmaker' })],
   })
   const s = slate(TODAY, [
-    { key: 'football', name: 'Football', icon: '⚽', count: FOOTBALL.length, matches: FOOTBALL.map(fixture) },
+    { key: 'football', name: 'Football', icon: '⚽', count: FOOTBALL.length, matches: FOOTBALL.map(fixture).map(withModel) },
     { key: 'basketball', name: 'Basketball', icon: '🏀', count: 1, matches: [nba] },
   ])
   s.generatedAt = new Date().toISOString()

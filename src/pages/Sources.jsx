@@ -2,6 +2,7 @@ import { Panel, ExternalAnchor, ICON } from '../components/ui.jsx'
 import { KindTag } from '../components/predictions.jsx'
 import { PROVIDERS, sportMeta } from '../lib/catalog.js'
 import { fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
+import { DATA_SOURCES } from '../../shared/sources.mjs'
 
 export { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { ProviderStatus, providerRows, ATTEMPTED } from '../components/ProviderStatus.jsx'
@@ -52,6 +53,23 @@ export function SettlementCoverage({ coverage }) {
           </tbody>
         </table>
       </div>
+    </>
+  )
+}
+
+/**
+ * Credit for the data the model is fitted on (M-13). Only derived statistics are shown on the
+ * site; the downloaded files stay private.
+ */
+export function ModelDataSources() {
+  return (
+    <>
+      {DATA_SOURCES.map((d) => (
+        <p key={d.id} className="panel-pad">
+          <ExternalAnchor href={d.url} label={`Open ${d.name}`}>{d.name}</ExternalAnchor>
+          {': '}football results and closing odds, used to fit and backtest the Dixon–Coles football model. BetPredict shows only statistics derived from them (fitted team strengths and probabilities), never the files.
+        </p>
+      ))}
     </>
   )
 }
@@ -109,6 +127,10 @@ export default function Sources({ slate, matches, origin, stats }) {
         <SettlementCoverage coverage={stats?.coverage} />
       </Panel>
 
+      <Panel title="Model data" meta="Historical results behind the BetPredict Model. They feed no slate directly.">
+        <ModelDataSources />
+      </Panel>
+
       <div className="two-col">
         <Panel title="How this slate reached you">
           <dl className="kv">
@@ -129,7 +151,7 @@ export default function Sources({ slate, matches, origin, stats }) {
             <dt>Static snapshot</dt>
             <dd>JSON files written after settlement; used only when the API is unreachable. The curated tips are also static.</dd>
             <dt>Platform-generated</dt>
-            <dd>BetPredict Model picks and the expert-consensus summary. Neither is an external opinion.</dd>
+            <dd>BetPredict Model probabilities and the expert-consensus summary. Neither is an external opinion. Football model probabilities appear only in leagues where the model beat the closing market in a backtest.</dd>
           </dl>
         </Panel>
       </div>

@@ -95,7 +95,20 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
   - No file, "market stays" or a stale fit leave every match unchanged. M12-1..3 ✅.
   - If production's bundle ever lacks the file, the model just stays off; M-14's runbook checks
     it.
-- [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
+- [x] **M-13 Labels and credit** (2026-12-11).
+  - **Match panel:** the "BetPredict Model" panel shows the model's own probabilities, from
+    `forecasts.model`, also when a market price leads the headline. A provenance line says:
+    - the model is Dixon–Coles, fitted to {league} results up to {date};
+    - it beat the closing market in the {season} backtest ({n} matches, log-loss skill);
+    - Data: football-data.co.uk (linked).
+  - **Consensus:** it takes the model's side from that forecast, but only when `modelInfo` is
+    present, so old slates' stored numbers are never shown as the model.
+  - **Sources page:** a new "Model data" panel credits football-data.co.uk and says only
+    derived statistics are shown.
+  - **e2e:** the server runs a fixture model file through the real loader and gate. E2E-M13
+    covers the panel and the credit; 21/21 e2e pass.
+  - M13-1, M13-2 and E2E-M13 ✅.
+- [ ] M-14 Match-rate report and runbook
 - [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
