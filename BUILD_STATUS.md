@@ -13,18 +13,20 @@ proper research.
 ### Baseline (2026-12-11, before S-01; commit d894644)
 | Measure | Baseline | Now |
 |---|---|---|
-| Tests (vitest) | 1646 / 1646 (12 skipped) | 1646 / 1646 |
-| Coverage (statements) | 97.74 % | 97.74 % |
-| `npm run e2e` | 21 / 21 | 21 / 21 |
+| Tests (vitest) | 1646 / 1646 (12 skipped) | **1663 / 1663** (12 skipped) |
+| Coverage (statements) | 97.74 % | 97.73 % (gate 85 %) |
+| `npm run e2e` | 21 / 21 | **27 / 27** (smoke-fault checks, target size, Permissions-Policy, lean next days) |
 | `npm audit --omit=dev` | 0 vulnerabilities | 0 |
-| Production sweep: 12 pages × 1280, 375 and 320 px | 0 console errors, 0 failed requests, 0 overflow (36 loads) | same |
-| `/api/health` | 200; `slo` ok (slate 53 min, settle 21 min, model off) | same |
-| Unattended backup runs (`backup-daily`) | **0 ever** (resumed 04:17 UTC, after the 02:15 UTC slot) | 0 |
-| Backup in `/api/health` | not shown | not shown |
-| Controls under 24 px that aren't inline (375 px) | "View as table" 80 × 17 on 2 pages; `/sources` links 20 px tall | same |
-| `Permissions-Policy` header | missing | missing |
-| Performance budgets enforced | none (B-39) | none |
-| `/api/slate` body | 713 kB (58 kB gzip); tickets 68 % | same |
+| Production smoke test | none (sweeps by hand) | **`npm run smoke:prod`: 25 / 25** (pages × 2 widths, health and SLO, headers, slate budget); each check proven to fail on its fault (S-02) |
+| Production sweep: 12 pages × 1280, 375 and 320 px | 0 console errors, 0 failed requests, 0 overflow (36 loads) | 0 (the smoke test now checks it on every run) |
+| `/api/health` | 200; `slo` ok (slate 53 min, settle 21 min, model off) | 200; `slo` ok (slate 21 min, settle 49 min, **backup 1528 min**, model off) at 14:28 UTC |
+| Unattended backup runs (`backup-daily`) | **0 ever** (resumed 04:17 UTC, after the 02:15 UTC slot) | 0; the first is due 2026-12-12 02:15 UTC, and a miss now shows (S-10) |
+| Backup in `/api/health` | not shown | **shown and graded** (met within 26 h, look soon within 50 h), in the admin panel too |
+| WCAG 2.5.8 target size at 375 px | not checked (S-01 counted 80 × 17 and 20 px controls, ignoring spacing) | **0 failures** on all 12 pages with the exceptions applied, checked in e2e (S-11) |
+| `Permissions-Policy` header | missing | **sent** on pages and API (S-12) |
+| Performance budgets enforced | none (B-39) | **main JS, CSS** in verify and CI; **`/api/slate`** in the smoke test (S-13) |
+| Next-day slates per visit (tomorrow) | 465 kB raw, 16.3 kB gzip | **135 kB raw, 8.7 kB gzip** (`?tickets=count`, S-14) |
+| Type check | `shared/`, `server/`, `scripts/` | **+ `src/lib`, `src/hooks`** (S-15) |
 
 Open items in TECHNICAL_DEBT: B-12, B-10 and B-11 are blocked on the owner. P1: admin
 two-step sign-in is optional, and there is a single Redis. P2: the type check skips `src/`,
@@ -48,6 +50,9 @@ Performance, UI/UX and Observability 72.
   - **Sources:** WCAG 2.2 Understanding 2.5.8, the OWASP HTTP Headers Cheat Sheet, the Google
     SRE book ch. 4 and 6, and Playwright best practices. All checked 2026-12-11, except the
     SRE book (M-03).
+- **Loop 7 complete (2026-12-11):** S-01, S-02 and S-10..S-15 are done; nothing is
+  BLOCKED. verify, e2e (27/27) and `npm run smoke:prod` (25/25) are green. PRs #39–#47 are
+  merged and each was deployed to production in its own iteration.
 - **Needs the user (loop 7):**
   - Correct Radnički 1923 v FK Partizan on production. It needs a backup and the approval
     line.
