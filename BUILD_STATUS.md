@@ -5,6 +5,33 @@ Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `READ
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## Loop 6: model on the site (PROMPT_MODEL.md)
+Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
+
+### Baseline (2026-12-11, before M-01; commit 00010db)
+| Measure | Baseline | Now |
+|---|---|---|
+| Tests (vitest) | 1462 / 1462 (12 skipped) | 1462 / 1462 |
+| Coverage (statements) | 97.98 % | 97.98 % |
+| `npm run e2e` | 20 / 20 | 20 / 20 |
+| Live matches with model probabilities (`probsSource: model`) | 0 of 276 (275 `unavailable`, 1 `market`) | 0 of 276 |
+| Football fixtures in a football-data.co.uk league (5 local slates) | 58 of 505 (302 with no league) | — |
+
+- [x] **M-01 ★ Research: how to wire the model** (2026-12-11): `docs/research/MODEL_WIRING.md`.
+  - **Recommendation:** fitted parameters in a committed `config/models/football-dc.json`
+    (derived statistics only). Production reads it like `config/excluded-matches.json`, so
+    there is no production data write and no approval line.
+  - **Gate:** per division, verdict "model beats the market" and a fit ≤ 14 days old.
+  - **Names:** a tested label → division table and team aliases; fail safe to no forecast.
+  - **Reach:** only about 11 % of football fixtures are in covered leagues, mostly lower
+    English divisions, so `history:load` should add EC, E2, E3 and I2.
+  - Items M-10..M-14 added to PROMPT_MODEL.md.
+  - Team spellings for football-data.co.uk are from memory, not checked: Claude may not
+    fetch the site. M-14's report verifies them on the owner's files.
+- [ ] M-02 Research: O'Reilly Learning algorithms
+- [ ] M-10 Names and divisions · [ ] M-11 `npm run model:fit` · [ ] M-12 Gate and dispatch ·
+  [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
+
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
 
