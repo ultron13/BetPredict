@@ -883,3 +883,11 @@ The owner accepted the Redis Cloud terms (OA-10) and said "continue".
     token). The owner's later pause does not change it, and REPORT records the pause.
 - **REPORT updated:** the CI/CD row, item 14 (deployment status) and item 15 (no previews)
   now describe the protected `main`, the PR flow and the absence of branch previews.
+
+## 2026-12-11: schedules resumed (owner's request)
+
+- **Resumed:** `vercel schedules enable` for `fetch-hourly`, `settle-hourly`,
+  `summaries-overnight` and `backup-daily`. `vercel schedules list` shows all four `active`,
+  with their crons and Africa/Johannesburg unchanged.
+- **Recorded:** docs/VERCEL_OPERATIONS.md now says active and how to pause again; the REPORT's
+  Scheduled jobs row and item 11 say resumed.
