@@ -77,7 +77,16 @@ Performance, UI/UX and Observability 72.
       37 h, inside the 50 h limit.
     - That is the objective doing its job: the last backup really is more than a day old.
   - S10-1..3 ✅.
-- [ ] S-11 target size · [ ] S-12
+- [x] **S-11 Target size check** (2026-12-11).
+  - **The check:** `e2e/target-size.mjs` measures WCAG 2.5.8 with its spacing and inline
+    exceptions. The 375 px e2e project checks all 12 pages with it.
+  - **Correction to S-01's finding 3:** measured properly, "View as table" (80 × 17) and the
+    `/sources` links pass by spacing, on production and locally. Nothing needed fixing; the
+    check guards against new crowded controls.
+  - **Proof:** a control page shows the checker catches crowded targets. Switching off the
+    spacing exception makes both tests fail.
+  - S11-1, S11-2 ✅.
+- [ ] S-12
   Permissions-Policy · [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)
