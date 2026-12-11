@@ -69,8 +69,13 @@ Performance, UI/UX and Observability 72.
     so it is on in production and off on the container route.
   - **Why a new store record:** `finishJob` now keeps `jobs:lastok:<type>`, read by
     `lastSuccessfulJob`, so a daily job outlives the 200-job list. Settlement uses it too.
-  - **Production today:** "unknown", because no backup has run on its own yet. The first is due
-    2026-12-12 02:15 UTC.
+  - **Production today:** the backup is "Met · 1424 min" (12:44 UTC). That is a successful
+    `cron:backup` from about 13:00 UTC on 10 Dec, not run by the schedule (0 executions), most
+    likely the first run by hand.
+    - It turns "look soon" at about 15:00 UTC today, since it will then be more than 26 h old.
+      It stays that way until the first scheduled run at 02:15 UTC on 12 Dec, which is about
+      37 h, inside the 50 h limit.
+    - That is the objective doing its job: the last backup really is more than a day old.
   - S10-1..3 ✅.
 - [ ] S-11 target size · [ ] S-12
   Permissions-Policy · [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
