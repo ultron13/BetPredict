@@ -40,6 +40,25 @@ from every API process. Series are listed in the README's API table.
 
 **Health.** `/api/live` (liveness) and `/api/health` (readiness, Redis), see DEPLOYMENT.md.
 
+**Production smoke test (S-02).** `npm run smoke:prod` loads every public page on production
+at 1280 and 375 px, one page at a time, and reads `/api/health`. It fails on:
+- a console error or uncaught exception;
+- a same-origin request that failed or answered 4xx/5xx (aborted requests are ignored);
+- a page document that isn't 2xx;
+- a page wider than the viewport at 375 px;
+- `/api/health` not 200 or not `ok`;
+- `slo.status` = `breach`.
+
+It is read-only: page loads and GETs, no sign-in and no writes. It takes about a minute
+(23 checks).
+- **To check another deployment,** for example a preview: `SMOKE_URL=https://<preview>
+  npm run smoke:prod`.
+- **When it runs:** after a deploy, and whenever something looks wrong. It is not on a
+  schedule; that needs the owner's request.
+- **The checks are tested themselves:** `e2e/smoke-faults.spec.mjs`, in the normal e2e run,
+  serves one broken page per fault and shows that each check catches its fault and passes a
+  clean page.
+
 **Service-level objectives (M-34).** `/api/health` carries `slo`, and the admin console's Data
 quality panel shows the same objectives. They are cached for a minute and never change the
 health status code: a stale pipeline must not fail a deploy check.

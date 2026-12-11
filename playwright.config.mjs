@@ -8,6 +8,8 @@ const PORT = Number(process.env.E2E_PORT || 4317)
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.spec.mjs',
+  // S-02: the production smoke test runs only with playwright.smoke.config.mjs.
+  testIgnore: /prod-smoke\.spec/,
   outputDir: 'e2e/.results',
   // One worker: the tests share the server's in-memory accounts and settings.
   workers: 1,
@@ -18,7 +20,7 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }, testIgnore: /mobile\.spec/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }, testIgnore: /mobile\.spec|prod-smoke\.spec/ },
     { name: 'mobile', use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true }, testMatch: /mobile\.spec/ },
   ],
   webServer: {
