@@ -37,6 +37,12 @@ Schedule it, e.g. every 6 hours with cron (add next to the jobs `scripts/setup-c
 With a managed Redis (REDIS_URL pointing elsewhere), use the provider's snapshots instead and
 rehearse their restore the same way.
 
+**Is it running? (S-10)** On Vercel, `/api/health` → `slo.objectives.backup` and the admin
+Data quality panel show how long ago the last successful backup was.
+- Met within 26 h, missed (look soon) within 50 h, missed after that.
+- "Unknown" means no backup has ever succeeded here.
+- Alert on `breach`. `npm run smoke:prod` fails on it.
+
 ## Restore (rehearsed)
 
 ```bash

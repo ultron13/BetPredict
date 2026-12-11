@@ -62,7 +62,17 @@ Performance, UI/UX and Observability 72.
   - **Proof:** `e2e/smoke-faults.spec.mjs` injects each fault into a local server, and each is
     caught; a clean page passes.
   - S02-1, S02-2 ✅.
-- [ ] S-10 backup objective · [ ] S-11 target size · [ ] S-12
+- [x] **S-10 Backup objective** (2026-12-11).
+  - **What it measures:** `pipelineSlo` grades the last successful `cron:backup`: met within
+    26 h, look soon within 50 h, missed after that.
+  - **Where:** `/api/health` and the admin panel. It counts only where the Blob token is set,
+    so it is on in production and off on the container route.
+  - **Why a new store record:** `finishJob` now keeps `jobs:lastok:<type>`, read by
+    `lastSuccessfulJob`, so a daily job outlives the 200-job list. Settlement uses it too.
+  - **Production today:** "unknown", because no backup has run on its own yet. The first is due
+    2026-12-12 02:15 UTC.
+  - S10-1..3 ✅.
+- [ ] S-11 target size · [ ] S-12
   Permissions-Policy · [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)
