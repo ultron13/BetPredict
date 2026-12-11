@@ -20,7 +20,7 @@ import { writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { saveSlate, getSlate, close as closeStore } from './lib/store.mjs'
+import { saveSlate, getSlate, listDates, close as closeStore } from './lib/store.mjs'
 import { getDb } from './lib/db.mjs'
 import { listActiveSports, getOdds, eventToEntry, apiKey, takeErrors, footballLeagues, FOOTBALL_ODDS } from './lib/odds-api.mjs'
 import { getHtml, takeRetries } from './lib/http.mjs'
@@ -30,6 +30,7 @@ import {
   tipsFromProvider, providerReport,
 } from './lib/providers.mjs'
 import { loadFootballModel } from './lib/models/football-model.mjs'
+import { monitorModel } from './lib/models/model-monitor.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
@@ -234,6 +235,18 @@ export async function run({
 
   // The published football model (M-11/M-12): used only for leagues where it beat the market.
   const model = await loadFootballModel()
+  // M-30: the live monitor, from the stored slates' settled matches (read only when a model exists).
+  if (model) {
+    try {
+      const slates = []
+      for (const d of await listDates()) slates.push(await load(d))
+      model.monitor = monitorModel(slates.filter(Boolean), model)
+      for (const [div, m] of Object.entries(model.monitor)) if (m.tripped) console.warn(`[model] ${div}: live monitor tripped on ${m.n} settled matches (e ${m.max.toFixed(1)}); the model is off for it until the next fit`)
+    } catch (e) {
+      console.warn(`[model] live monitor unavailable (${e.message}); the model is off this run`)
+      model.monitor = Object.fromEntries(Object.keys(model.divisions).map((div) => [div, { unavailable: true }]))
+    }
+  }
   const payload = buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports, model })
   if (jobId) payload.ingest.jobId = jobId
 

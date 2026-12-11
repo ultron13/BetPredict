@@ -4,7 +4,9 @@
 //   1. the file exists and passes validateModelFile;
 //   2. the match's league resolves to a fitted division, and both teams to its teams (M-10);
 //   3. that division's backtest verdict is 'model' (it beat the closing market);
-//   4. its fit is at most MAX_FIT_AGE_DAYS old on the slate date (and not after it).
+//   4. its fit is at most MAX_FIT_AGE_DAYS old on the slate date (and not after it);
+//   5. the live monitor (M-30, `model.monitor`, set by the fetch from settled matches) has not
+//      shown the market beating it since that fit.
 // Otherwise the model stays unavailable with the specific reason, and the slate is unchanged.
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -59,6 +61,9 @@ export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FI
   const age = (Date.parse(dateISO) - Date.parse(d.fitDate)) / DAY_MS
   if (!(age >= 0)) return { probs: null, reason: `Model not used for ${where.div}: its fit (${d.fitDate}) is after the slate date.` }
   if (age > maxAgeDays) return { probs: null, reason: `Model not used for ${where.div}: its fit is ${Math.round(age)} days old (at most ${maxAgeDays}); run npm run model:fit.` }
+  const live = model.monitor?.[where.div]
+  if (live?.unavailable) return { probs: null, reason: `Model not used for ${where.div}: its live monitor could not be read this run.` }
+  if (live?.tripped) return { probs: null, reason: `Model not used for ${where.div}: on ${live.n} settled matches since its fit the closing market beat it (live e-value ${live.max.toFixed(1)} ≥ 20, α = 5 %); it returns with the next fit.` }
   const { lambda, mu, rho } = dcRates(fitOf(d), where.home, where.away)
   const [home, draw, away] = outcomeProbs(scoreMatrix(lambda, mu, rho))
   return {
