@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { syntheticLeague, dcRates, outcomeProbs } from '../../scripts/lib/models/dixon-coles.mjs'
 import { scoreMatrix } from '../../shared/models/score-matrix.mjs'
 import { walkForwardBacktest } from '../../scripts/lib/backtest.mjs'
-import { toGames, dcForecaster, marketForecaster, tuneXi, backtestDivision, verdict } from '../../scripts/lib/models/dc-walkforward.mjs'
+import { toGames, dcForecaster, marketForecaster, tuneXi, backtestDivision, verdict, verdictKind } from '../../scripts/lib/models/dc-walkforward.mjs'
 
 /** Rows as parseFootballDataCsv gives them, with closing odds from the true model plus a 4 % margin. */
 function syntheticRows({ seed = 3, seasons = 3, noise = 0 } = {}) {
@@ -78,6 +78,11 @@ describe('tuneXi and backtestDivision (ALG-FIT-04, ALG-BT-04)', { timeout: 120_0
     expect(verdict(r.test)).toMatch(/^model beats the market/)
     expect(verdict({ ...r.test, dm: { stat: -1, p: 0.2 } })).toMatch(/^no significant difference/)
     expect(verdict({ n: 10, skill: { logLoss: 0.1 }, dm: { stat: -3, p: 0.001 } })).toMatch(/^too few matches/)
+    expect(verdictKind(r.test)).toBe('model')
+    expect(verdictKind({ ...r.test, dm: { stat: -1, p: 0.2 } })).toBe('none')
+    expect(verdictKind({ ...r.test, skill: { logLoss: -0.02 }, dm: { stat: 3, p: 0.01 } })).toBe('market')
+    expect(verdictKind({ n: 10, skill: { logLoss: 0.1 }, dm: { stat: -3, p: 0.001 } })).toBe('too_few')
+    expect(verdictKind({ n: 500, skill: { logLoss: 0.1 }, dm: null })).toBe('too_few')
   })
   it('refuses a division with under two seasons', () => {
     const one = toGames(syntheticRows({ seasons: 1 }))

@@ -1,0 +1,85 @@
+// M-11: `npm run model:fit` writes config/models/football-dc.json from downloaded files (M11-2).
+// Synthetic league files only; nothing is fetched.
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { syntheticLeague, dcRates, outcomeProbs } from '../../scripts/lib/models/dixon-coles.mjs'
+import { scoreMatrix } from '../../shared/models/score-matrix.mjs'
+import { run, parseArgs, DEFAULT_OUT } from '../../scripts/model-fit.mjs'
+import { validateModelFile } from '../../shared/models/dc-file.mjs'
+
+const quiet = () => ({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
+const dmy = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+const code = (y) => `${String(y % 100).padStart(2, '0')}${String((y + 1) % 100).padStart(2, '0')}`
+
+async function writeLeague(dir, div, { seasons = 3, seed = 5 } = {}) {
+  const { matches, truth } = syntheticLeague({ seed, seasons })
+  const bySeason = new Map()
+  for (const m of matches) {
+    const d = new Date(m.date)
+    const s = d.getUTCMonth() >= 7 ? d.getUTCFullYear() : d.getUTCFullYear() - 1
+    const { lambda, mu, rho } = dcRates(truth, m.home, m.away)
+    const odds = outcomeProbs(scoreMatrix(lambda, mu, rho)).map((p) => (1 / (p * 1.04)).toFixed(3))
+    if (!bySeason.has(s)) bySeason.set(s, [])
+    bySeason.get(s).push(`${div},${dmy(m.date)},15:00,${m.home},${m.away},${m.hg},${m.ag},${odds.join(',')}`)
+  }
+  for (const [s, lines] of bySeason) await writeFile(join(dir, `${div}-${code(s)}.csv`), ['Div,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,PSCH,PSCD,PSCA', ...lines].join('\n'))
+}
+
+describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
+  let dir
+  afterEach(async () => { if (dir) await rm(dir, { recursive: true, force: true }) })
+
+  it('parses its options', () => {
+    expect(parseArgs([])).toMatchObject({ divs: null, out: DEFAULT_OUT })
+    expect(DEFAULT_OUT).toMatch(/config\/models\/football-dc\.json$/)
+    expect(parseArgs(['--div', 'e0', '--out', '/x.json', '--xi', '0.002'])).toMatchObject({ divs: ['E0'], out: '/x.json', grid: [0.002] })
+    expect(() => parseArgs(['--nope'])).toThrow(/unknown option/)
+    expect(() => parseArgs(['--out'])).toThrow(/needs a value/)
+  })
+
+  it('backtests and fits each division, and writes a valid file with fit and verdict', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fit-'))
+    await writeLeague(dir, 'E0')
+    await writeFile(join(dir, 'SP1-2324.csv'), 'Div,Date,HomeTeam,AwayTeam,FTHG,FTAG\nSP1,19/08/2023,A,B,1,0\n')
+    const out = join(dir, 'football-dc.json')
+    const log = quiet()
+    const r = await run({ argv: ['--dir', dir, '--out', out, '--xi', '0.002'], now: new Date('2026-12-11T08:00:00Z'), log })
+    const file = JSON.parse(await readFile(out, 'utf8'))
+    expect(validateModelFile(file)).toEqual({ ok: true, errors: [] })
+    expect(file.createdAt).toBe('2026-12-11T08:00:00.000Z')
+    expect(file.source).toMatch(/football-data\.co\.uk/)
+    const e0 = file.divisions.E0
+    expect(e0.xi).toBe(0.002)
+    expect(e0.teams).toHaveLength(20)
+    expect(e0.fitDate).toBe('2026-04-27') // the last match of the synthetic third season
+    expect(e0.matches).toBeGreaterThan(1000)
+    expect(['market', 'none']).toContain(e0.verdict.kind) // the synthetic market knows the truth: never 'model'
+    expect(e0.verdict.logLossMarket).toBeLessThan(e0.verdict.logLossModel)
+    expect(e0.verdict.testSeason).toBe(2025)
+    expect(e0.home).toBeGreaterThan(0.05) // a home advantage (this seed's goals: log ratio 0.14)
+    expect(e0.home).toBeLessThan(0.3)
+    expect(file.divisions.SP1).toBeUndefined()
+    expect(r.skipped).toEqual({ SP1: expect.stringMatching(/two seasons/) })
+    expect(log.log.mock.calls.join('\n')).toMatch(/E0: fitted 20 teams on \d+ matches to 2026-04-27, ξ 0.002; verdict (market|none)/)
+  })
+
+  it('writes nothing and says how to get files when there are none', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fit-'))
+    const out = join(dir, 'football-dc.json')
+    const r = await run({ argv: ['--dir', dir, '--out', out], log: quiet() })
+    expect(r.error).toMatch(/npm run history:load/)
+    await expect(readFile(out, 'utf8')).rejects.toThrow()
+    expect((await run({ argv: ['--bad'], log: quiet() })).error).toMatch(/unknown option/)
+  })
+
+  it('writes nothing when no division could be fitted', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fit-'))
+    await writeFile(join(dir, 'SP1-2324.csv'), 'Div,Date,HomeTeam,AwayTeam,FTHG,FTAG\nSP1,19/08/2023,A,B,1,0\n')
+    const out = join(dir, 'football-dc.json')
+    const r = await run({ argv: ['--dir', dir, '--out', out], log: quiet() })
+    expect(r.error).toMatch(/no division could be fitted/)
+    await expect(readFile(out, 'utf8')).rejects.toThrow()
+  })
+})

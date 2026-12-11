@@ -68,7 +68,17 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
   - `history:load` defaults now cover 14 leagues, adding EC, E2, E3, I2 and SP2.
   - M10-1..3 ✅. The football-data.co.uk spellings are still unverified until the owner's files
     exist (M-14).
-- [ ] M-11 `npm run model:fit` · [ ] M-12 Gate and dispatch ·
+- [x] **M-11 `npm run model:fit`** (2026-12-11): `scripts/model-fit.mjs`, `shared/models/dc-file.mjs`.
+  - Per division with downloaded seasons: the A8 backtest (tune ξ, hold out the last season),
+    then a final fit on the last `WINDOW_DAYS` (1100, shared with the backtest) with the tuned ξ.
+  - Writes `config/models/football-dc.json`: fit date, ξ, teams, parameters (6 decimals) and
+    the verdict with its `kind` (`verdictKind`: model / market / none / too_few) and numbers.
+    Derived statistics only, credited to football-data.co.uk.
+  - `validateModelFile` checks every field; an invalid file is never written (and M-12 will
+    not use one). Divisions that can't be fitted are skipped with the reason.
+  - No real file yet: it needs the owner's `npm run history:load` first.
+  - M11-1, M11-2 ✅.
+- [ ] M-12 Gate and dispatch ·
   [ ] M-13 Labels and credit · [ ] M-14 Match-rate report and runbook
 - [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 

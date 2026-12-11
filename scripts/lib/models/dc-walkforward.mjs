@@ -18,6 +18,8 @@ import { walkForwardBacktest } from '../backtest.mjs'
 export const XI_GRID = [0, 0.001, 0.002, 0.003, 0.005]
 /** Under this many scored matches the verdict does not judge. */
 export const MIN_VERDICT_N = 200
+/** Days of results a fit uses: the backtest's window, so the published fit matches what was tested. */
+export const WINDOW_DAYS = 1100
 
 const DAY = 86_400_000
 const addDays = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
@@ -42,7 +44,7 @@ export function marketForecaster({ method = 'power' } = {}) {
 }
 
 /** A walk-forward Dixon–Coles forecaster: (game, history) => { probs, asOf } | null. */
-export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, windowDays = 1100, minTeamMatches = 6, onFit = null } = {}) {
+export function dcForecaster({ xi = 0.002, minMatches = 150, refitDays = 7, windowDays = WINDOW_DAYS, minTeamMatches = 6, onFit = null } = {}) {
   let cache = null
   return (game, history) => {
     const day = game.kickoff.slice(0, 10)
@@ -89,6 +91,17 @@ export function backtestDivision(games, { grid = XI_GRID, ...opts } = {}) {
   const tuning = tuneXi(games.filter((g) => g.kickoff < testFrom), { grid, ...opts })
   const test = walkForwardBacktest(games, { model: dcForecaster({ ...opts, xi: tuning.xi }), market: marketForecaster(), from: testFrom })
   return { xi: tuning.xi, tuning: tuning.results, testSeason, testFrom, test }
+}
+
+/**
+ * The verdict as a code for the gate (M-12): 'model' (it beats the market: positive log-loss
+ * skill, Diebold–Mariano p < 0.05, at least MIN_VERDICT_N matches), 'market' (the market beats
+ * it significantly), 'none' (no significant difference) or 'too_few'.
+ */
+export function verdictKind(test) {
+  if (test.n < MIN_VERDICT_N || !test.dm) return 'too_few'
+  if (test.dm.p < 0.05) return test.skill.logLoss > 0 ? 'model' : 'market'
+  return 'none'
 }
 
 /** Whether the model may move away from the market, from a test result. */
