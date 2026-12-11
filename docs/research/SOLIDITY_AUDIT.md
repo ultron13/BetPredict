@@ -71,6 +71,10 @@ what the pages show.
   only `listJobs(30)`, and fetch and settle add about 48 jobs a day. A day-old backup job is
   therefore never among the 30, and `/api/health` says nothing about backups.
 
+**Update (S-10, 12:44 UTC):** `/api/health` now shows a successful `cron:backup` about
+23.7 h old, so one backup exists: most likely run by hand on 10 Dec, since the schedule has no
+executions. "None has run on its own" still holds; "no backup at all" would have been wrong.
+
 **Impact:** with no backup, a lost or corrupted Upstash database loses accounts, bets and
 history. The RPO in BACKUP_AND_RECOVERY.md assumes the schedule runs.
 
