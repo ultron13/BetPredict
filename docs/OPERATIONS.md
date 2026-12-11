@@ -145,6 +145,12 @@ On the owner's machine:
    - **"No fitted model yet…"**: production did not read the file. Check the deploy's function
      bundle and the fetch log for a `[model]` warning.
 
+A league can also turn itself off between fits (M-30). Settled matches with both a model and
+a market forecast feed a live e-value test. Once the market has clearly beaten the model
+(e-value ≥ 20, at most a 5 % false-alarm risk), the gate turns that league off. The Data
+sources model row and the fetch log (`[model] … live monitor tripped`) say so. The league
+returns with the next `model:fit`, if the backtest still says "model".
+
 To turn the model off at once, delete `config/models/football-dc.json` in a pull request. Each
 league then shows what it showed before: the market's probabilities, or none.
 

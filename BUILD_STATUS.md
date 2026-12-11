@@ -123,7 +123,22 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
   - **Runbook:** the owner's weekly refit steps are in docs/OPERATIONS.md, with the check that
     production read the file (the Data sources model row) and how to turn the model off.
   - M14-1 ✅.
-- [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
+- [x] **M-30 Live e-value monitor** (2026-12-11): `shared/models/evalue.mjs`,
+  `scripts/lib/models/model-monitor.mjs`.
+  - **The test:** Henzi & Ziegel e-values on model-minus-market Brier loss,
+    `e_t = 1 + λ_t·d_t`.
+    - λ comes from earlier matches only (the aGRAPA rule) and is capped at 0.45, so every
+      e-value stays above 0.
+    - H0 is that the model is at least as good. Reaching 20 rejects it at α = 5 %, at any
+      stopping time.
+  - **The fetch** builds the monitor from the stored slates' settled matches, only when a
+    model file exists. Each division's count restarts with a new fit.
+  - **The gate:** a tripped division turns off with the reason. If the monitor can't be read,
+    the gate fails closed.
+  - **Measured:** a 0.6 % false-alarm rate at the H0 boundary (bound 5 %). A flat model
+    against a true market was caught in 93.5 % of runs, median 178 matches.
+  - M30-1, M30-2 ✅.
+- [ ] [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
