@@ -89,7 +89,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     // (its evening matches just over) can no longer use up the run's page budget.
     for (const [, slate] of [...loaded].reverse()) {
       for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg) })) {
-        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date)
+        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital')
         svFinals++
       }
     }
@@ -98,7 +98,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     let saFinals = 0
     const saPages = statareaEnabled(env) ? await statareaFinals(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : []
     for (const f of saPages) {
-      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date)
+      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea')
       saFinals++
     }
     if (saFinals) log.log(`[settle] Statarea date pages gave ${saFinals} final score(s)`)

@@ -459,6 +459,9 @@ ALG-FIT-* and ALG-BT-* run on a seeded synthetic league (`syntheticLeague` in `s
 | [x] IMP-24-19 | Coverage marks a match OpenLigaDB lists as listed by OpenLigaDB |
 | [x] IMP-24-20 | `collectResults` asks OpenLigaDB, and settle grades a Europa League match only it lists |
 | [x] IMP-24-21 | The Data sources page names OpenLigaDB and shows its ODbL 1.0 attribution with a link (`tests/ui/coverage.test.jsx`) |
+| [x] IMP-24-22 | A score's source travels through `put`, `lookup` (exact, reversed, name variant) into `result.source`; a score without one records none (`tests/scripts/openligadb.test.mjs`) |
+| [x] IMP-24-23 | Each collector tags its scores: The Odds API, Manual override, TheSportsDB (`pipeline.test.mjs`, IMP-24-9), OpenLigaDB (IMP-24-20), SoccerVital (IMP-15-4) and Statarea (IMP-24-7) |
+| [x] IMP-24-24 | The Results page has a "Score from" column, "Not recorded" for older results (`tests/ui/results-source.test.jsx`) |
 | [x] IMP-16-1 | A football match with a SoccerVital page is marked `provider: 'SoccerVital'` (also without football-data.org) and is never "no result source" (`tests/shared/coverage.test.mjs`) |
 | [x] IMP-17-1 | `extractTipLines` reads "Tip N - Market: Pick" and "Tip N - Goals - Over/Under 2.5 - Over 2.5 goals" (→ Total Goals / Over 2.5) as well as the older "Tip N: Market - Pick" (`tests/scripts/sportskeeda.test.mjs`) |
 | [x] IMP-17-2 | `sportskeedaFootballLinks` finds articles in the news sitemap and the tag page, absolute or relative, once per fixture |

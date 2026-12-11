@@ -14,18 +14,19 @@ export { pickHeadline, settleTip }
  * than one result is left pending: grading the wrong match is worse than waiting.
  */
 export function lookup(results, home, away, { list = [], date = null } = {}) {
+  const tag = (r) => (r.source ? { source: r.source } : {})
   const a = results.get(`${normName(home)}|${normName(away)}`)
-  if (a) return { hg: a.hg, ag: a.ag }
+  if (a) return { hg: a.hg, ag: a.ag, ...tag(a) }
   const b = results.get(`${normName(away)}|${normName(home)}`)
-  if (b) return { hg: b.ag, ag: b.hg } // reversed: swap
+  if (b) return { hg: b.ag, ag: b.hg, ...tag(b) } // reversed: swap
   if (!list.length || !date) return null
   const days = new Set([date, addDays(date, 1)])
   const hits = []
   for (const r of list) {
     if (r.date && !days.has(r.date)) continue
     const how = sameFixture({ home, away }, { home: r.home, away: r.away })
-    if (how === 'same') hits.push({ hg: r.hg, ag: r.ag })
-    else if (how === 'reversed') hits.push({ hg: r.ag, ag: r.hg })
+    if (how === 'same') hits.push({ hg: r.hg, ag: r.ag, ...tag(r) })
+    else if (how === 'reversed') hits.push({ hg: r.ag, ag: r.hg, ...tag(r) })
   }
   return hits.length === 1 ? hits[0] : null
 }
@@ -61,6 +62,7 @@ export function settleMatch(match, score, now = new Date().toISOString()) {
     tip: { source: headline.source, market: headline.market, pick: headline.pick },
     tipResults: gradeTips(match, score.hg, score.ag),
     settledAt: now,
+    ...(score.source ? { source: score.source } : {}), // where the score came from (I-24)
   }
   return true
 }

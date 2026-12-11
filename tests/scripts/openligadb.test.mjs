@@ -17,6 +17,23 @@ const NOW = new Date('2026-12-11T08:00:00Z')
 const TZ = 'Africa/Johannesburg'
 
 describe('I-24 OpenLigaDB as a result source', () => {
+  it('IMP-24-22 every score carries its source through lookup into the stored result', async () => {
+    const { createResultsMap } = await import('../../scripts/lib/results.mjs')
+    const { settleMatch } = await import('../../scripts/lib/settlement.mjs')
+    const { map, list, put } = createResultsMap()
+    put('Napoli', 'Juventus', 2, 0, '2026-12-10', 'football-data.org')
+    put('Real Sociedad', 'Torreense', 3, 2, '2026-12-10', 'OpenLigaDB')
+    expect(lookup(map, 'Napoli', 'Juventus')).toEqual({ hg: 2, ag: 0, source: 'football-data.org' })
+    expect(lookup(map, 'Juventus', 'Napoli')).toEqual({ hg: 0, ag: 2, source: 'football-data.org' }) // reversed
+    expect(lookup(new Map(), 'Real Sociedad', 'SC Torreense', { list, date: '2026-12-10' })).toEqual({ hg: 3, ag: 2, source: 'OpenLigaDB' }) // by name variant
+    const m = match({ home: 'Napoli', away: 'Juventus', tips: [tip('sm', 'Match Result', 'Napoli to win')] })
+    settleMatch(m, lookup(map, 'Napoli', 'Juventus'), '2026-12-11T00:00:00.000Z')
+    expect(m.result).toMatchObject({ status: 'won', score: '2-0', source: 'football-data.org' })
+    const old = match({ home: 'A', away: 'B', tips: [tip('sm', 'Match Result', 'A to win')] })
+    settleMatch(old, { hg: 1, ag: 0 }, '2026-12-11T00:00:00.000Z')
+    expect(old.result).not.toHaveProperty('source') // a score without a source records none
+  })
+
   it('IMP-24-15 takes the final score ("Endergebnis") of finished matchday games only, dated by the local kick-off date', () => {
     const { finals, fixtures } = parseOpenLigaMatches(UEL, { competition: 'Europa League', now: NOW, tz: TZ })
     expect(fixtures).toHaveLength(8) // every match is listed, finished or not
@@ -99,6 +116,6 @@ describe('I-24 OpenLigaDB as a result source', () => {
     const out = await run({ dataDir, store, collect: async () => ({ ...collected, report: { ...collected.report, fdChecked: true, fdTo: '2026-12-12' } }), fetchHtml: async () => '', env: {}, now: () => NOW, log: { log: () => {}, warn: () => {} } })
     expect(out.settled).toBe(1)
     const m = slates['2026-12-10'].sports[0].matches[0]
-    expect(m.result).toMatchObject({ status: 'won', score: '6-1' })
+    expect(m.result).toMatchObject({ status: 'won', score: '6-1', source: 'OpenLigaDB' }) // IMP-24-23
   })
 })
