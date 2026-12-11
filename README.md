@@ -804,10 +804,10 @@ npm run unsettle -- --date YYYY-MM-DD --home "Team" --away "Team" --reason "why"
 npm run history:load -- [--div E0,SP1] [--seasons 2022-2025] [--dry-run]
                                # football-data.co.uk results + closing odds for the model (A6); private
                                # files in data/football-data-uk/, robots.txt obeyed, once a day per file
-npm run backtest -- [--div E0] [--xi 0.002]
+npm run backtest -- [--div E0] [--xi 0.002] [--sparse prior|abstain]
                                # Dixon–Coles vs the closing market on those files (A7/A8): ξ tuned on
                                # earlier seasons, last season held out; verdict + private report
-npm run model:fit -- [--div E0] [--xi 0.002]
+npm run model:fit -- [--div E0] [--xi 0.002] [--sparse prior|abstain]
                                # backtest + final fit per division (M-11) → config/models/football-dc.json
                                # (parameters and verdicts only, no raw data); ship it in a pull request
 npm run model:names -- [--days 7] [--json]

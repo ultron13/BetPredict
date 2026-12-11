@@ -130,6 +130,18 @@ export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, tea
       for (const k of homeOf[t]) refresh(k)
       for (const k of awayOf[t]) refresh(k)
     }
+    // With a ridge, shifting every α by δ and c by −δ leaves every rate unchanged and only moves
+    // the penalty, a direction coordinate steps crawl along (hundreds of sweeps). Its exact
+    // optimum is mean(α − prior) = 0, so move there directly (likewise β); rates stay as they are.
+    if (ridge > 0) {
+      let da = 0
+      let db = 0
+      for (let t = 0; t < T; t++) { da += a[t] - priorA[t]; db += b[t] - priorB[t] }
+      da /= T
+      db /= T
+      for (let t = 0; t < T; t++) { a[t] -= da; b[t] -= db }
+      c += da + db
+    }
     if (biggest < tol) converged = true
   }
 
