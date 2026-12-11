@@ -39,7 +39,7 @@ test('E2E-02 predictions: filter by sport, expand a match, add a selection; the 
   await expect(slipLink).toHaveAccessibleName('Accumulator builder, 1 selection')
 })
 
-test('E2E-M13 model provenance: the match panel says where model numbers come from; Sources credits the data', async ({ page }) => {
+test('E2E-M13 model provenance and frequency framing (M-35): where model numbers come from, as x in 10; Sources credits the data', async ({ page }) => {
   await adult(page)
   await page.goto('/predictions')
   const row = page.locator('.match', { hasText: 'Arsenal' }).first()
@@ -47,6 +47,12 @@ test('E2E-M13 model provenance: the match panel says where model numbers come fr
   await expect(row.getByText(/Dixon–Coles model fitted to Premier League results up to/)).toBeVisible()
   await expect(row.getByText(/beat the closing market in a 2025\/26 backtest \(380 matches; log-loss skill 1\.2%\)/)).toBeVisible()
   await expect(row.getByRole('link', { name: 'football-data.co.uk' })).toHaveAttribute('href', 'https://www.football-data.co.uk')
+  // M-35: the model's probabilities as "x in 10", ten marks and a sentence whose counts add up to 10.
+  const freq = row.getByText(/^Out of 10 matches like this: Arsenal win \d+, draw \d+, Chelsea win \d+\.$/)
+  await expect(freq).toBeVisible()
+  const [h, d, a] = (await freq.textContent()).match(/\d+/g).slice(1).map(Number)
+  expect(h + d + a).toBe(10)
+  await expect(row.locator('.freq-mark')).toHaveCount(10)
   // A match outside the fixture model's teams carries no provenance.
   const other = page.locator('.match', { hasText: 'Brighton' }).first()
   await other.getByRole('button', { name: /^Show all \d+ predictions$/ }).click()

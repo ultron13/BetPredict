@@ -352,6 +352,13 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .probbar-legend { display: flex; justify-content: space-between; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .probbar-val--home, .probbar-val--away { font-weight: 600; color: var(--ink); }
 .prob-source { font-size: 11px; color: var(--ink-3); }
+.freq { margin: 6px 0 2px; }
+.freq-marks { display: flex; gap: 3px; }
+.freq-mark { width: 12px; height: 12px; border-radius: 2px; }
+.freq-mark--home { background: var(--home); }
+.freq-mark--draw { background: var(--draw); }
+.freq-mark--away { background: var(--away); }
+.freq-text { margin: 4px 0 0; font-size: 12px; color: var(--ink-2, var(--ink)); }
 .prob-source--market { color: var(--k-market); font-weight: 600; }
 .prob-none { font-size: 12px; }
 
