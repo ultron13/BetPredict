@@ -49,6 +49,9 @@ at 1280 and 375 px, one page at a time, and reads `/api/health`. It fails on:
 - `/api/health` not 200 or not `ok`;
 - `slo.status` = `breach`.
 
+It also checks the live headers (S-12), and `/api/slate`'s size against its budget in
+`config/budgets.json` (S-13).
+
 It is read-only: page loads and GETs, no sign-in and no writes. It takes about a minute
 (23 checks).
 - **To check another deployment,** for example a preview: `SMOKE_URL=https://<preview>

@@ -2,7 +2,11 @@
 // elsewhere). Not part of `npm run e2e`: playwright.config.mjs ignores this file and
 // playwright.smoke.config.mjs runs only it. Page loads and GETs only: no sign-in, no writes.
 import { test, expect } from '@playwright/test'
+import { gunzipSync } from 'node:zlib'
+import http from 'node:http'
+import https from 'node:https'
 import { PUBLIC_PAGES, SMOKE_WIDTHS, pageProblems, healthProblems, confirmAge } from './smoke.mjs'
+import { loadBudgets, slateProblems } from '../scripts/check-budgets.mjs'
 
 test('/api/health is ok and no service-level objective is missed', async ({ request, baseURL }) => {
   const res = await request.get(new URL('/api/health', baseURL).href)
@@ -12,6 +16,21 @@ test('/api/health is ok and no service-level objective is missed', async ({ requ
 test('the site sends its security headers, Permissions-Policy included (S-12)', async ({ request, baseURL }) => {
   const h = (await request.get(baseURL + '/')).headers()
   for (const name of ['content-security-policy', 'strict-transport-security', 'x-content-type-options', 'permissions-policy']) expect(h[name], name).toBeTruthy()
+})
+
+test('/api/slate is within its size budget (S-13, config/budgets.json)', async ({ baseURL }) => {
+  // fetch and Playwright both decompress, so read the bytes the network carries with node:http(s).
+  const url = new URL('/api/slate', baseURL)
+  const { body, encoding } = await new Promise((resolve, reject) => {
+    const get = url.protocol === 'https:' ? https.get : http.get
+    get(url, { headers: { 'Accept-Encoding': 'gzip' } }, (res) => {
+      const chunks = []
+      res.on('data', (c) => chunks.push(c)).on('end', () => resolve({ body: Buffer.concat(chunks), encoding: res.headers['content-encoding'] })).on('error', reject)
+    }).on('error', reject)
+  })
+  const gzipped = encoding === 'gzip'
+  const raw = gzipped ? gunzipSync(body) : body
+  expect(slateProblems({ rawBytes: raw.length, gzipBytes: gzipped ? body.length : raw.length }, await loadBudgets())).toEqual([])
 })
 
 for (const width of SMOKE_WIDTHS) {

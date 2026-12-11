@@ -37,7 +37,7 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 | ID | Item |
 |---|---|
-| B-39 | Performance budgets (main chunk, API p95) are measured but not enforced |
+| B-39 | API p95 latency is measured but has no budget. The size budgets are enforced since S-13: the main JS chunk and the CSS in verify and CI, and `/api/slate` in `npm run smoke:prod` (`config/budgets.json`) |
 | B-38 | The in-process cache keeps an entry per date requested until the next refresh |
 | B-35 | Touch targets: 20 px links on `/sources`; many controls under 44 px on phones |
 | B-13 | Mixed tickets have no AI summaries |
@@ -49,4 +49,4 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 
 B-16 e2e in CI, B-17 CORS default, B-19 wider type check, B-20 cross-process compare-and-set,
 B-23 startup configuration checks, B-24 access log, metrics and liveness, B-25 container image,
-B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags, B-33 320 px reflow, B-34 contrast, B-36 phone checks that can fail, B-30 atomic lock release, B-15 UI test timeouts under load, B-29 rate limits shared through Redis, B-31-a admin audit trail. See CHANGELOG.md.
+B-26 secret and image scanning, B-27 stale offline snapshots, B-28 N+1 list reads, B-32 computed stats cached, B-37 slate and history bodies cached with ETags, B-33 320 px reflow, B-34 contrast, B-36 phone checks that can fail, B-30 atomic lock release, B-15 UI test timeouts under load, B-29 rate limits shared through Redis, B-31-a admin audit trail, B-39 size budgets enforced (S-13; p95 still open). See CHANGELOG.md.

@@ -1004,6 +1004,7 @@ npm run build      # production build to dist/
 npm run verify     # lint + coverage + build (what CI runs)
 npm run e2e        # Playwright end-to-end journeys (not part of verify)
 npm run smoke:prod # read-only smoke test of production (SMOKE_URL to point it elsewhere)
+npm run budget     # main JS and CSS against config/budgets.json (verify runs it after the build)
 ```
 
 External providers are mocked in tests with URL-routed fetch stubs; Redis is mocked in unit

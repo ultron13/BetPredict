@@ -93,7 +93,24 @@ Performance, UI/UX and Observability 72.
   - **Tests:** e2e S-12 checks it in a browser. `npm run smoke:prod` checks the live headers:
     it failed on production before the deploy (header missing).
   - S12-1 ✅.
-- [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
+- [x] **S-13 Performance budgets (B-39)** (2026-12-11).
+  - **Budgets:** `config/budgets.json`, each with its reason.
+
+    | What | Budget | Measured today |
+    |---|---|---|
+    | Main JS | 358,000 B raw, 117,000 B gzip | 325,403 B and 106,034 B (+10 %) |
+    | CSS | 70,600 B raw, 14,000 B gzip | 64,116 B and 12,725 B (+10 %) |
+    | `/api/slate` | 80,000 B gzip, 1 MB raw | 58,149 B (297 matches) and 59,590 B (332) |
+
+  - **The slate gets a cap, not +10 %:** its size follows the day's match count (170 to 345
+    in December). The prompt asked for the e2e slate, but that is a fixture of about a dozen
+    matches and cannot show growth, so the live one is measured instead.
+  - **Where:** `npm run budget` runs in verify and CI after the build. The production smoke
+    test checks the slate as sent over the network.
+  - **Proof:** unit tests on files over budget. A cap of 50,000 B makes the smoke check fail
+    (mutation).
+  - S13-1, S13-2 ✅.
+- [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)
 Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
