@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test'
 import { adult, pick } from './helpers.mjs'
 import { YESTERDAY } from './server.mjs'
+import { targetSizeFailures } from './target-size.mjs'
 
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 // The app polls its health endpoint, so the network never goes idle: wait for loading states and fonts instead.
@@ -131,3 +132,26 @@ for (const width of [375, 320]) {
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   })
 }
+
+test('S-11 at 375 px: every control on every page is at least 24 × 24 px, or spaced or inline (WCAG 2.5.8)', async ({ page }) => {
+  test.setTimeout(90_000) // every page, like UI-RESP-01
+  await adult(page)
+  const failures = []
+  for (const path of PAGES) {
+    await page.goto(path)
+    await settled(page)
+    failures.push(...(await targetSizeFailures(page)))
+  }
+  expect(failures).toEqual([])
+})
+
+test('S-11 the target-size check catches crowded small targets and spares spaced and inline ones', async ({ page }) => {
+  await page.setContent(`
+    <div style="display:flex;gap:2px"><button style="width:20px;height:20px">a</button><button style="width:20px;height:20px">b</button></div>
+    <p>Read <a href="#x">this link</a> in a sentence.</p>
+    <div style="margin-top:60px"><button style="width:20px;height:16px">lone</button></div>
+    <div style="margin-top:60px;display:flex"><a href="#1" style="display:block;height:18px;width:80px">wide enough apart</a><a href="#2" style="display:block;height:40px;width:20px">narrow</a></div>
+    <div style="margin-top:60px"><button style="width:30px;height:30px">big</button></div>`)
+  const failures = await targetSizeFailures(page)
+  expect(failures.map((f) => f.replace(/^\S+ /, ''))).toEqual(['button "a" 20×20', 'button "b" 20×20', 'a "narrow" 20×40'])
+})

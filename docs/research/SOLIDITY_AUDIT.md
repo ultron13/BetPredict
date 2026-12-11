@@ -113,6 +113,12 @@ gambling line, BeGambleAware in prose). The `/sources` source-name links in tabl
 **Impact:** hard to hit on a phone, and a WCAG 2.2 AA failure (2.5.8) unless the spacing
 exception holds. Nothing in CI checks target size, so new small controls go unnoticed.
 
+**Update (S-11): not a failure.** The S-01 measurement flagged everything under 24 px and
+ignored the spacing exception. Measured properly (`e2e/target-size.mjs`), "View as table" and
+the `/sources` links pass: nothing else lies within 12 px of their centres. That holds on
+production and on every page of the e2e build. What remains is the guard below, so a crowded
+small control can't be added unnoticed.
+
 **Fix (S-11):**
 - An e2e check over every public page at 375 px. Every visible control must be at least
   24 × 24, or pass the spacing or inline exception (computed as WCAG defines them).
