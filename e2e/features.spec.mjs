@@ -121,3 +121,16 @@ test('S-12 pages and the API send Permissions-Policy', async ({ page, request })
   // The browser applies it: geolocation is refused without a prompt.
   expect(await page.evaluate(() => document.featurePolicy?.allowsFeature?.('geolocation') ?? 'unsupported')).toBe(false)
 })
+
+test('S-14 the next days load without their tickets; the day switch still has their counts', async ({ page }) => {
+  await adult(page)
+  const slateCalls = []
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname === '/api/slate') slateCalls.push(u.search) })
+  await page.goto('/accumulators')
+  const tomorrow = page.getByRole('group', { name: 'Day' }).getByRole('button', { name: /^Tomorrow/ })
+  await expect(tomorrow).toHaveAttribute('title', /^\d+ matches, \d+ provisional tickets$/)
+  const ahead = slateCalls.filter((q) => q.includes('date='))
+  expect(ahead.length).toBeGreaterThanOrEqual(1)
+  for (const q of ahead) expect(q).toMatch(/&tickets=count$/)
+  expect(slateCalls).toContain('') // today's slate is whole: this page shows its tickets
+})

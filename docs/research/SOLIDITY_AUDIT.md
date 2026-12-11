@@ -161,6 +161,15 @@ budgets go in one file with the reason for each.
 **Evidence:** finding 5's measurement; 68 % of the slate body is tickets. To check before
 fixing: which pages read `accumulators` and `mixed` (Overview, Accumulators, Builder?).
 
+**Update (S-14): measured, and smaller than it looked.** The app loads the slate once and
+shares it between pages, and the landing page shows tickets, so a ticket-free slate "for pages
+without tickets" would save nothing. The real waste was in the next days' slates. They are
+loaded on every visit for their matches and ticket count only:
+- tomorrow's was 465 kB raw (16.3 kB gzip), 330 kB of it tickets;
+- without them it is 8.7 kB gzip.
+
+They now come from `?tickets=count`.
+
 **Fix (S-14):** serve tickets from their own route, or drop them with `?fields=`, so pages
 that don't show tickets fetch a smaller slate. Keep the ETag and the 304 path.
 

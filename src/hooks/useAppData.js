@@ -10,7 +10,9 @@ const isSlate = (d) => d && Array.isArray(d.sports) && typeof d.slateDate === 's
 /** What the "Tomorrow" section needs to know of tomorrow's slate (I-20): null when there is none. */
 export function upcomingSummary(s) {
   if (!s?.slateDate) return null
-  return { date: s.slateDate, matches: s.totals?.matches ?? 0, tickets: (s.accumulators || []).filter((a) => a.status === 'built').length }
+  // S-14: the API sends the next days without their tickets, with `ticketCount`; a static file
+  // is whole, so count its tickets.
+  return { date: s.slateDate, matches: s.totals?.matches ?? 0, tickets: s.ticketCount ?? (s.accumulators || []).filter((a) => a.status === 'built').length }
 }
 
 /** The local dates `n` days from now: tomorrow and the day after (I-20, I-21). */
@@ -60,7 +62,7 @@ export function useAppData(date) {
   useEffect(() => {
     const ctrl = new AbortController()
     Promise.allSettled(daysAhead().map((day) => {
-      const { api, statics } = slateUrls(day)
+      const { api, statics } = slateUrls(day, { ticketCount: true })
       return loadWithFallback(api, statics, { signal: ctrl.signal, accept: (d) => isSlate(d) && d.slateDate === day })
     })).then((rs) => {
       if (ctrl.signal.aborted) return
