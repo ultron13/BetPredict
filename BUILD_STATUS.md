@@ -53,7 +53,16 @@ Performance, UI/UX and Observability 72.
     line.
   - Decide whether to require two-step sign-in for admins.
   - Approve a scheduled run of the production smoke test, if wanted.
-- [ ] S-02 production smoke · [ ] S-10 backup objective · [ ] S-11 target size · [ ] S-12
+- [x] **S-02 Production smoke test** (2026-12-11).
+  - **Command:** `npm run smoke:prod`, defined in `playwright.smoke.config.mjs`, with the checks
+    in `e2e/smoke.mjs`. Production unless `SMOKE_URL` says otherwise.
+  - **What it checks,** read-only: 11 public pages at 1280 and 375 px, then `/api/health` and
+    its SLO.
+  - **Results:** 23/23 pass against production today, and the normal e2e run excludes it.
+  - **Proof:** `e2e/smoke-faults.spec.mjs` injects each fault into a local server, and each is
+    caught; a clean page passes.
+  - S02-1, S02-2 ✅.
+- [ ] S-10 backup objective · [ ] S-11 target size · [ ] S-12
   Permissions-Policy · [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
 
 ## Loop 6: model on the site (PROMPT_MODEL.md)

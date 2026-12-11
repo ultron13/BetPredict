@@ -1003,6 +1003,7 @@ npm run lint       # ESLint (flat config, React hooks rules)
 npm run build      # production build to dist/
 npm run verify     # lint + coverage + build (what CI runs)
 npm run e2e        # Playwright end-to-end journeys (not part of verify)
+npm run smoke:prod # read-only smoke test of production (SMOKE_URL to point it elsewhere)
 ```
 
 External providers are mocked in tests with URL-routed fetch stubs; Redis is mocked in unit

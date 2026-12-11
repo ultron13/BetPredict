@@ -16,6 +16,7 @@ public/data/results-override.json
 coverage
 .playwright-mcp
 e2e/.results
+e2e/.results-smoke
 playwright-report
 
 # Redis backups (scripts/redis-backup.sh): data, never committed
