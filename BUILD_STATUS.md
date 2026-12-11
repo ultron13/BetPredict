@@ -202,7 +202,21 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     `model:fit` tests went from 39 s and 51 s to 15 s and 13 s; under full-suite load they had
     timed out.
   - M33-1, M33-2 ✅.
-- [ ] M-34 SLOs · [ ] M-35 frequency framing
+- [x] **M-34 Pipeline SLOs** (2026-12-11): `server/slo.mjs`.
+  - **Targets:**
+
+    | Objective | Met | Missed, look soon |
+    |---|---|---|
+    | Slate freshness (the slate's own build time) | ≤ 90 min | ≤ 4 h |
+    | Settlement (last successful `cron:settle`) | ≤ 90 min | ≤ 4 h |
+    | Model refit (newest fit date) | ≤ 10 days | ≤ 14 days |
+
+    No model file is "off".
+  - **Where:** `/api/health` (`slo`, cached 60 s; its status code stays about Redis) and the
+    admin Data quality panel, with each status in words.
+  - Thresholds and alerting are in docs/OPERATIONS.md.
+  - M34-1..3 ✅.
+- [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)
 I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".

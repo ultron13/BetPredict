@@ -149,6 +149,23 @@ function RefreshPanel({ onFinished }) {
   )
 }
 
+const SLO_WORD = { ok: 'Met', warn: 'Missed (look soon)', breach: 'Missed', unknown: 'Unknown', off: 'Off' }
+const SLO_TONE = { ok: 'won', breach: 'lost' }
+const ageText = (o) => (o.days != null ? `${o.days} d` : o.minutes == null ? null : o.minutes < 120 ? `${o.minutes} min` : `${Math.round(o.minutes / 60)} h`)
+
+/** The pipeline's objectives (M-34): each one's status in words, its measure and its target. */
+export function PipelineObjectives({ slo }) {
+  if (!slo) return <p className="muted">Pipeline objectives are unavailable from this server.</p>
+  const rows = [['Slate freshness', slo.objectives.slate], ['Settlement', slo.objectives.settlement], ['Model refit', slo.objectives.model]]
+  return (
+    <dl className="figures" aria-label={`Pipeline objectives: ${SLO_WORD[slo.status] ?? slo.status}`}>
+      {rows.map(([label, o]) => (
+        <Figure key={label} label={label} tone={SLO_TONE[o.status]} value={`${SLO_WORD[o.status] ?? o.status}${ageText(o) ? ` · ${ageText(o)}` : ''}`} note={o.target ?? o.note} />
+      ))}
+    </dl>
+  )
+}
+
 function QualityPanel({ load }) {
   const q = load.data
   return (
@@ -156,6 +173,7 @@ function QualityPanel({ load }) {
       <PanelBody load={load} empty={{ when: q && !q.slateDate, title: 'No slate stored yet', body: 'Run the fetch to build one.' }}>
         {q && (
           <>
+            <PipelineObjectives slo={q.slo} />
             <dl className="figures">
               <Figure label="Slate age" value={q.slateAgeMinutes == null ? '—' : q.slateAgeMinutes < 120 ? `${q.slateAgeMinutes} min` : `${Math.round(q.slateAgeMinutes / 60)} h`} />
               <Figure label="Matches" value={fmtInt(q.matches)} note={`${fmtInt(q.unlisted)} only from expert sources`} />

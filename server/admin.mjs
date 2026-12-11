@@ -56,7 +56,7 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
   }
 }
 
-export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), onSettingsChanged = () => {} }) {
+export function adminRouter({ getDb, requireAdmin, loadRetained, readSlo = async () => null, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), onSettingsChanged = () => {} }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
   r.use(requireAdmin, express.json({ limit: '4kb' }))
@@ -125,7 +125,9 @@ export function adminRouter({ getDb, requireAdmin, loadRetained, refresher, auto
   }))
 
   r.get('/quality', route(async (_req, res) => {
-    res.json(dataQuality(await loadRetained()))
+    let slo = null
+    try { slo = await readSlo() } catch { /* shown as unavailable */ }
+    res.json({ ...dataQuality(await loadRetained()), slo })
   }))
 
   r.get('/users', route(async (_req, res) => {
