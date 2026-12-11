@@ -129,7 +129,7 @@ describe('result collection', () => {
     ] }]])
     const out = await collectResults(['2026-12-10'], { env: {} })
     expect(out.report.thesportsdb).toBe(1)
-    expect(out.list).toEqual([{ home: 'Napoli', away: 'Juventus', hg: 2, ag: 0, date: '2026-12-10' }])
+    expect(out.list).toEqual([{ home: 'Napoli', away: 'Juventus', hg: 2, ag: 0, date: '2026-12-10', source: 'TheSportsDB' }])
   })
 })
 
@@ -236,7 +236,7 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-08T06:00:00Z'), log: silent })
     expect(out.settled).toBe(1)
     expect(fetchHtml).toHaveBeenCalledWith(page)
-    expect(slates['2026-12-07'].sports[0].matches[0].result).toMatchObject({ status: 'won', score: '6-1' })
+    expect(slates['2026-12-07'].sports[0].matches[0].result).toMatchObject({ status: 'won', score: '6-1', source: 'SoccerVital' })
   })
 
   it('IMP-24-3 SoccerVital pages are read oldest slate first, so the newest slate cannot use up the page budget', async () => {
@@ -288,7 +288,7 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     const out = await run({ dataDir, store, collect, fetchHtml, env: { STATAREA_RESULTS: '1' }, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
     expect(out.settled).toBe(1)
     const [aek, kol] = slates['2026-12-08'].sports[0].matches
-    expect(aek.result).toMatchObject({ status: 'lost', score: '3-3' }) // "Aek Athens" matches Statarea's "AEK Athens"
+    expect(aek.result).toMatchObject({ status: 'lost', score: '3-3', source: 'Statarea' }) // "Aek Athens" matches Statarea's "AEK Athens"
     expect(kol.result).toBeFalsy() // extra time possible: its score is not used
     expect(kol.resultSource).toMatchObject({ provider: null })
   })

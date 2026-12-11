@@ -39,6 +39,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
                   <th scope="col">Graded pick</th>
                   <th scope="col">Source</th>
                   <th scope="col" className="ta-r">Score</th>
+                  <th scope="col">Score from</th>
                   <th scope="col">Result</th>
                   <th scope="col">Settled</th>
                 </tr>
@@ -51,6 +52,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
                     <td><span className="muted">{m.result.tip.market}:</span> {m.result.tip.pick}</td>
                     <td><SourceBadge id={m.result.tip.source} withName /></td>
                     <td className="ta-r num">{m.result.score}</td>
+                    <td>{m.result.source ?? <span className="muted">Not recorded</span>}</td>
                     <td><ResultBadge status={m.status} /></td>
                     <td className="num">{fmtDateTime(m.result.settledAt)}</td>
                   </tr>

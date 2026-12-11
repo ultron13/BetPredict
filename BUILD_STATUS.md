@@ -409,6 +409,20 @@ I-01 to I-23 are done; I-24 (more settled results, owner 2026-12-11) is in progr
         TheSportsDB (J3 is not on football-data.org's free plan and there is no SoccerVital
         page).
     - Settle never overwrites a result, so both stay wrong until corrected (slice 5).
+  - [x] **Slice 8: each result records its score source** (IMP-24-22..24 ✅; iteration 8).
+    - **Why:** "Done when" asks that Results show the new sources. Nothing recorded which
+      source gave a score, and that is why the in-play TheSportsDB scores (slice 4) took
+      cross-checking to find.
+    - **Change:** `addResult` and `put` take a `source`, and `lookup` returns it (also
+      reversed, and by name variant). `settleMatch` stores it as `result.source`.
+      - The sources are The Odds API, Manual override, football-data.org, TheSportsDB,
+        OpenLigaDB, SoccerVital and Statarea.
+      - A score with no source records none.
+    - **Results page:** a new "Score from" column. Results settled before this show "Not
+      recorded"; their source was never kept and is not guessed.
+    - **Real data, local Redis:** one `npm run settle` newly settled 36 matches, all from
+      SoccerVital pages that had come due, each with `source: 'SoccerVital'`. The 272
+      older results show "Not recorded".
   - [x] **Slice 7: OpenLigaDB as a result source** (IMP-24-15..21 ✅; iteration 7).
     - **Checked 2026-12-11:**
       - **Licence** (`/lizenz`): ODbL 1.0, free including commercial use, with the

@@ -26,19 +26,23 @@ import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
 import { PREVIEW_DAYS } from '../../shared/identity.mjs'
 
-/** Adds a final score to `map` and `list`; `date` is the match's local date, or null when the source has none. */
-export function addResult(map, list, home, away, hg, ag, date = null) {
+/**
+ * Adds a final score to `map` and `list`; `date` is the match's local date, or null when the
+ * source has none; `source` names where the score came from (stored on the result, I-24).
+ */
+export function addResult(map, list, home, away, hg, ag, date = null, source = null) {
   if (hg == null || ag == null || hg === '' || ag === '') return
   if (!Number.isFinite(+hg) || !Number.isFinite(+ag)) return
   const key = `${normName(home)}|${normName(away)}`
-  if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date })
-  map.set(key, { hg: +hg, ag: +ag })
+  const tag = source ? { source } : {}
+  if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date, ...tag })
+  map.set(key, { hg: +hg, ag: +ag, ...tag })
 }
 
 export function createResultsMap() {
   const map = new Map()
   const list = []
-  const put = (home, away, hg, ag, date = null) => addResult(map, list, home, away, hg, ag, date)
+  const put = (home, away, hg, ag, date = null, source = null) => addResult(map, list, home, away, hg, ag, date, source)
   return { map, list, put }
 }
 
@@ -71,7 +75,7 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
       fixtures.push({ home: m.homeTeam?.name, away: m.awayTeam?.name, utcDate: m.utcDate, competition: m.competition?.name ?? null, status: m.status })
       const ft = m.score?.fullTime
       if (m.status !== 'FINISHED' || !ft) continue
-      put(m.homeTeam?.name, m.awayTeam?.name, ft.home, ft.away, localDate(m.utcDate, tz))
+      put(m.homeTeam?.name, m.awayTeam?.name, ft.home, ft.away, localDate(m.utcDate, tz), 'football-data.org')
       added++
     }
   }
@@ -90,7 +94,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
         if (!ev.completed || !Array.isArray(ev.scores)) continue
         const byName = Object.fromEntries(ev.scores.map((s) => [s.name, s.score]))
         const before = map.size
-        put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team], ev.commence_time ? localDate(ev.commence_time, slateZone(env)) : null)
+        put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team], ev.commence_time ? localDate(ev.commence_time, slateZone(env)) : null, 'The Odds API')
         report.oddsapi += map.size - before
       }
     }
@@ -103,7 +107,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
       for (const [k, v] of Object.entries(ov)) {
         const mm = String(v).match(/(\d+)\D+(\d+)/)
         const [h, a] = k.split('|')
-        if (mm && h && a) { put(h, a, +mm[1], +mm[2]); report.overrides++ }
+        if (mm && h && a) { put(h, a, +mm[1], +mm[2], null, 'Manual override'); report.overrides++ }
       }
       log.log(`[settle] applied ${report.overrides} manual override(s)`)
     } catch (e) {
@@ -131,7 +135,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
         // "PEN" are not the 90-minute score the markets are graded on.
         if (ev.strStatus !== 'FT') continue
         const before = map.size
-        put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore, ev.dateEvent || d)
+        put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore, ev.dateEvent || d, 'TheSportsDB')
         report.thesportsdb += map.size - before
       }
     } catch (e) {
@@ -142,7 +146,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
   const ol = await openLigaResults({ now, tz: slateZone(env), report })
   for (const f of ol.finals) {
     const before = map.size
-    put(f.home, f.away, f.hg, f.ag, f.date)
+    put(f.home, f.away, f.hg, f.ag, f.date, 'OpenLigaDB')
     report.openligadb += map.size - before
   }
   return { results: map, list, report, fixtures, olFixtures: ol.fixtures }
