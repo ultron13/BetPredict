@@ -108,7 +108,21 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
   - **e2e:** the server runs a fixture model file through the real loader and gate. E2E-M13
     covers the panel and the credit; 21/21 e2e pass.
   - M13-1, M13-2 and E2E-M13 ✅.
-- [ ] M-14 Match-rate report and runbook
+- [x] **M-14 Match-rate report and runbook** (2026-12-11): `npm run model:names`
+  (`scripts/model-names.mjs`).
+  - **What it reports**, from the last N days of stored slates:
+    - fixtures by kind: covered, cups, other leagues, no league;
+    - the share in covered leagues whose two teams both match, per division;
+    - every unmatched name, most frequent first.
+  - Teams come from the model file, or before the first fit from the newest downloaded season.
+  - **Smoke run** on the local slates with the 3-team e2e fixture as the model: 505 fixtures,
+    38 in covered leagues. "Coventry" and "Manchester United" were unmatched for E0, as
+    expected, since the fixture has only 3 teams.
+  - **Bundling:** `vercel.json` now bundles `config/**` into the API function
+    (`includeFiles`), so production reads the model file without relying on file tracing.
+  - **Runbook:** the owner's weekly refit steps are in docs/OPERATIONS.md, with the check that
+    production read the file (the Data sources model row) and how to turn the model off.
+  - M14-1 ✅.
 - [ ] M-30 e-value monitor · [ ] M-31 pool · [ ] M-32 dynamic strengths · [ ] M-33 prior for sparse teams · [ ] M-34 SLOs · [ ] M-35 frequency framing
 
 ## Loop 5: improvements (PROMPT_IMPROVE.md)

@@ -26,6 +26,7 @@
     "history:load": "node scripts/load-history.mjs",
     "backtest": "node scripts/backtest.mjs",
     "model:fit": "node scripts/model-fit.mjs",
+    "model:names": "node scripts/model-names.mjs",
     "rebuild-accas": "node scripts/rebuild-accas.mjs",
     "update": "bash scripts/daily-update.sh",
     "test": "vitest run",
