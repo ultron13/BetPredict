@@ -5,6 +5,57 @@ Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `READ
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## Loop 7: solid end to end (PROMPT_SOLID.md)
+Branch `loop/solid-20261211-115932`. The owner's request (2026-12-11): use every .md file as
+reference, suggest how to make the app more solid, fix it end to end with Playwright, and do
+proper research.
+
+### Baseline (2026-12-11, before S-01; commit d894644)
+| Measure | Baseline | Now |
+|---|---|---|
+| Tests (vitest) | 1646 / 1646 (12 skipped) | 1646 / 1646 |
+| Coverage (statements) | 97.74 % | 97.74 % |
+| `npm run e2e` | 21 / 21 | 21 / 21 |
+| `npm audit --omit=dev` | 0 vulnerabilities | 0 |
+| Production sweep: 12 pages × 1280, 375 and 320 px | 0 console errors, 0 failed requests, 0 overflow (36 loads) | same |
+| `/api/health` | 200; `slo` ok (slate 53 min, settle 21 min, model off) | same |
+| Unattended backup runs (`backup-daily`) | **0 ever** (resumed 04:17 UTC, after the 02:15 UTC slot) | 0 |
+| Backup in `/api/health` | not shown | not shown |
+| Controls under 24 px that aren't inline (375 px) | "View as table" 80 × 17 on 2 pages; `/sources` links 20 px tall | same |
+| `Permissions-Policy` header | missing | missing |
+| Performance budgets enforced | none (B-39) | none |
+| `/api/slate` body | 713 kB (58 kB gzip); tickets 68 % | same |
+
+Open items in TECHNICAL_DEBT: B-12, B-10 and B-11 are blocked on the owner. P1: admin
+two-step sign-in is optional, and there is a single Redis. P2: the type check skips `src/`,
+logs only go to stdout. P3: B-39, B-38, B-35. ENTERPRISE_AUDIT's lowest scores: Operations 70,
+Performance, UI/UX and Observability 72.
+
+- [x] **S-01 ★ Research: where the app is weakest** (2026-12-11):
+  `docs/research/SOLIDITY_AUDIT.md`.
+  - **The app works today.** Two read-only sweeps (production and the local e2e build) found
+    no errors. The weaknesses are in noticing failures.
+  - **Findings, ranked:**
+    1. A missed backup goes unseen, and none has run on its own yet. `/api/health` reads only
+       the last 30 jobs, so a day-old backup never shows.
+    2. Production faults are found by people.
+    3. "View as table" is 17 px tall (WCAG 2.5.8).
+    4. No Permissions-Policy header (OWASP).
+    5. Performance budgets are not enforced.
+    6. Tickets make up 68 % of every slate download.
+    7. The type check skips `src/`.
+  - Appended as S-10..S-15; S-02 covers finding 2.
+  - **Sources:** WCAG 2.2 Understanding 2.5.8, the OWASP HTTP Headers Cheat Sheet, the Google
+    SRE book ch. 4 and 6, and Playwright best practices. All checked 2026-12-11, except the
+    SRE book (M-03).
+- **Needs the user (loop 7):**
+  - Correct Radnički 1923 v FK Partizan on production. It needs a backup and the approval
+    line.
+  - Decide whether to require two-step sign-in for admins.
+  - Approve a scheduled run of the production smoke test, if wanted.
+- [ ] S-02 production smoke · [ ] S-10 backup objective · [ ] S-11 target size · [ ] S-12
+  Permissions-Policy · [ ] S-13 budgets · [ ] S-14 smaller slate · [ ] S-15 type-check UI logic
+
 ## Loop 6: model on the site (PROMPT_MODEL.md)
 Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
 
