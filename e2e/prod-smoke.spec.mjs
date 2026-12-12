@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 import http from 'node:http'
 import https from 'node:https'
 import { PUBLIC_PAGES, SMOKE_WIDTHS, pageProblems, healthProblems, confirmAge } from './smoke.mjs'
-import { loadBudgets, slateProblems } from '../scripts/check-budgets.mjs'
+import { loadBudgets, slateProblems, slateMatchCount } from '../scripts/check-budgets.mjs'
 
 test('/api/health is ok and no service-level objective is missed', async ({ request, baseURL }) => {
   const res = await request.get(new URL('/api/health', baseURL).href)
@@ -30,7 +30,8 @@ test('/api/slate is within its size budget (S-13, config/budgets.json)', async (
   })
   const gzipped = encoding === 'gzip'
   const raw = gzipped ? gunzipSync(body) : body
-  expect(slateProblems({ rawBytes: raw.length, gzipBytes: gzipped ? body.length : raw.length }, await loadBudgets())).toEqual([])
+  const matches = slateMatchCount(JSON.parse(raw.toString('utf8')))
+  expect(slateProblems({ rawBytes: raw.length, gzipBytes: gzipped ? body.length : raw.length, matches }, await loadBudgets())).toEqual([])
 })
 
 for (const width of SMOKE_WIDTHS) {

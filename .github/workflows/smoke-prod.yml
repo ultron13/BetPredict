@@ -1,0 +1,41 @@
+# Daily production smoke test (owner's request, 2026-12-12; S-02's `npm run smoke:prod`).
+#
+# Read-only: it loads the public pages at 1280 and 375 px and reads /api/health and its SLO
+# on the live site. It needs no secrets and writes nothing. GitHub emails the repository's
+# watchers on a failed scheduled run, and the Playwright traces are kept for 14 days.
+#
+# 04:00 UTC = 06:00 Africa/Johannesburg: after the 00:01 build, the hourly settle and the
+# 04:15 backup, so a missed overnight run shows up in the SLO check. GitHub may start a
+# scheduled run late; that is harmless here.
+name: Production smoke test
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-prod
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke:prod
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-prod-results
+          path: e2e/.results-smoke
+          retention-days: 14
