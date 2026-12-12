@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-12 (Sportskeeda previews dated by slug) · commit see `git log -1` · tests 1697/1697 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-12 (CDN cache for public data) · commit see `git log -1` · tests 1698/1698 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## CDN cache for public data (2026-12-12)
+
+Found on the live site: Expert insights showed a skeleton for 5 s. `/api/slate` took 0.4 s
+on a warm function and 5 s on a cold one, and every response said `x-vercel-cache: MISS`:
+`public, max-age=30` lets browsers cache but not the Vercel CDN (it needs `s-maxage` or
+`CDN-Cache-Control`). The five public data routes (`/api/slate`, `/api/dates`,
+`/api/sports`, `/api/stats`, `/api/accumulators/history`) now also send
+`CDN-Cache-Control: max-age=60, stale-while-revalidate=300`. Browsers keep 30 s; errors and
+`/api/health` carry no CDN header; the routes set no cookie (which would force a bypass).
+Trade-off: after a fetch or settle the site can show the previous copy for up to about six
+minutes; "Updated N min ago" reads the slate's own time, so it stays truthful.
 
 ## Sportskeeda previews dated by their slug (2026-12-12)
 
