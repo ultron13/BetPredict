@@ -297,6 +297,16 @@ describe('ADM-08 the /admin route', () => {
     expect(await screen.findByRole('region', { name: 'Sources' })).toBeInTheDocument()
   })
 
+  it('ADMIN_REQUIRE_MFA on: an admin without two-step sign-in is told to turn it on, and no admin call is made', async () => {
+    const fn = appServer({ ...ME, adminMfaRequired: true })
+    window.history.replaceState(null, '', '/admin')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Turn on two-step sign-in' })).toBeInTheDocument()
+    expect(screen.getByText(/Administrators must use two-step sign-in/)).toBeInTheDocument()
+    expect(within(nav()).getByRole('link', { name: 'Admin' })).toBeInTheDocument() // still listed: the page explains what to do
+    expect(fn.mock.calls.some(([u]) => String(u).startsWith('/api/admin'))).toBe(false)
+  })
+
   it('a member and a visitor get no link and an "Administrators only" page', async () => {
     const fn = appServer({ ...ME, role: 'user' })
     window.history.replaceState(null, '', '/admin')

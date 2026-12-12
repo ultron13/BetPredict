@@ -135,6 +135,17 @@ export function loadServerConfig(env = process.env) {
     warnings.push('MFA_KEY is not set: two-step sign-in cannot be turned on')
   }
 
+  // Two-step sign-in required for administrators (owner, 2026-12-12): off by default and to be
+  // switched on once the app is fully developed. On, an admin without it gets 403 from
+  // /api/admin/* until they turn it on; that needs MFA_KEY, or no admin could ever get back in.
+  let adminRequireMfa = false
+  if (set(env.ADMIN_REQUIRE_MFA)) {
+    const v = String(env.ADMIN_REQUIRE_MFA).trim()
+    if (v === '1') adminRequireMfa = true
+    else if (v !== '0') errors.push('ADMIN_REQUIRE_MFA must be 1 or 0 (unset means 0)')
+  }
+  if (adminRequireMfa && !mfaKey) errors.push('ADMIN_REQUIRE_MFA=1 needs MFA_KEY: without it no administrator could turn two-step sign-in on')
+
   // Bearer token for the scheduled endpoints /api/cron/* (V-4). Vercel sends it as given, so
   // whitespace would never match; its docs ask for at least 16 characters (docs/vercel/FACTS.md).
   const cronSecret = set(env.CRON_SECRET) ? String(env.CRON_SECRET) : null
@@ -149,7 +160,7 @@ export function loadServerConfig(env = process.env) {
   if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
 
   return {
-    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, cronSecret },
+    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, adminRequireMfa, cronSecret },
     errors,
     warnings,
   }

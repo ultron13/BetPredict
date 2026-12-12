@@ -178,6 +178,9 @@ export default function App() {
   let body
   if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
+  } else if (route.requires === 'admin' && allowed.admin && authApi.user?.adminMfaRequired) {
+    // ADMIN_REQUIRE_MFA on (off for now, owner 2026-12-12): the API refuses this admin until two-step sign-in is on.
+    body = <EmptyState title="Turn on two-step sign-in">Administrators must use two-step sign-in to open this page. Open your account menu (top right), choose Two-step sign-in, then come back.</EmptyState>
   } else if (route.requires === 'admin' && !allowed.admin) {
     body = authApi.status === 'loading'
       ? <LoadingSkeleton rows={4} label="Checking your account" />

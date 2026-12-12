@@ -117,6 +117,8 @@ export function createApp({
   rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
   // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
   mfaKey = /** @type {Buffer | null} */ (null),
+  // Administrators must have two-step sign-in on to use /api/admin (ADMIN_REQUIRE_MFA); off by default.
+  adminRequireMfa = false,
   healthTimeoutMs = 2000,
   sloCacheMs = 60_000,
   loadModel = (opts) => loadFootballModel(undefined, opts),
@@ -220,7 +222,7 @@ export function createApp({
 
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
-  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, onAuthFailure: (reason) => metrics.authFailure(reason) })
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, onAuthFailure: (reason) => metrics.authFailure(reason) })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
 

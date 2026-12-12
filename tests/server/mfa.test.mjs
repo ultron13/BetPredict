@@ -53,10 +53,10 @@ describe('B-31-b-1 TOTP checks', () => {
   })
 })
 
-async function setup({ mfaKey = KEY } = {}) {
+async function setup({ mfaKey = KEY, adminRequireMfa = false } = {}) {
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   const store = { listDates: async () => [], getSlate: async () => null, getSlates: async () => [], ping: async () => true }
-  const app = createApp({ store, db, log: () => {}, mfaKey, loginLimitPerWindow: 1000 })
+  const app = createApp({ store, db, log: () => {}, mfaKey, adminRequireMfa, loginLimitPerWindow: 1000 })
   const reg = await request(app).post('/api/auth/register').set(H).send({ email: 'admin@example.com', password: PW })
   await db.updateUser(reg.body.user.id, { role: 'admin' })
   const cookie = reg.headers['set-cookie'][0].split(';')[0]
@@ -153,5 +153,45 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     const t = await setup()
     expect((await request(t.app).post('/api/auth/mfa/setup').set(H).send({ password: PW })).status).toBe(401)
     expect((await request(t.app).post('/api/auth/mfa/setup').set('Cookie', t.cookie).send({ password: PW })).status).toBe(403)
+  })
+})
+
+describe('admin two-step requirement (ADMIN_REQUIRE_MFA, owner 2026-12-12; off for now)', () => {
+  const adminGet = (t) => request(t.app).get('/api/admin/users').set('Cookie', t.cookie)
+  const me = async (t) => (await request(t.app).get('/api/auth/me').set('Cookie', t.cookie)).body.user
+
+  it('off (the default): an admin without two-step sign-in reaches the admin API', async () => {
+    const t = await setup()
+    expect((await adminGet(t)).status).toBe(200)
+    expect((await me(t)).adminMfaRequired).toBeUndefined()
+  })
+
+  it('on: an admin without it gets 403 admin_mfa_required and the account says so', async () => {
+    const t = await setup({ adminRequireMfa: true })
+    const r = await adminGet(t)
+    expect([r.status, r.body.error]).toEqual([403, 'admin_mfa_required'])
+    expect(r.body.message).toMatch(/two-step sign-in/i)
+    expect((await me(t)).adminMfaRequired).toBe(true)
+  })
+
+  it('on: the admin can still set it up, and is then let in', async () => {
+    const t = await setup({ adminRequireMfa: true })
+    await enrol(t)
+    expect((await adminGet(t)).status).toBe(200)
+    expect((await me(t)).adminMfaRequired).toBeUndefined()
+  })
+
+  it('on: turning it off again closes the admin API until it is back on', async () => {
+    const t = await setup({ adminRequireMfa: true })
+    const { secret } = await enrol(t)
+    expect((await t.post('/api/auth/mfa/disable', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).status).toBe(200)
+    expect((await adminGet(t)).body.error).toBe('admin_mfa_required')
+  })
+
+  it('on: ordinary accounts are unaffected (still 403 forbidden, no flag)', async () => {
+    const t = await setup({ adminRequireMfa: true })
+    await t.db.updateUser(t.id, { role: 'user' })
+    expect((await adminGet(t)).body.error).toBe('forbidden')
+    expect((await me(t)).adminMfaRequired).toBeUndefined()
   })
 })

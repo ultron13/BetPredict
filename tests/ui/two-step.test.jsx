@@ -181,3 +181,18 @@ describe('B-31-b-2 account settings: two-step sign-in', () => {
     expect(s.getByRole('heading', { name: 'Two-step sign-in' })).toHaveFocus() // B-43
   })
 })
+
+describe('ADMIN_REQUIRE_MFA: turning two-step sign-in on clears the admin flag at once', () => {
+  it('mfaEnable drops adminMfaRequired, so the admin page opens without a reload', async () => {
+    const { renderHook, act, waitFor } = await import('@testing-library/react')
+    stub({
+      'GET /api/auth/session': () => json({ user: { ...USER, adminMfaRequired: true } }),
+      'POST /api/auth/mfa/enable': () => json({ recoveryCodes: CODES }),
+    })
+    const { result } = renderHook(() => useAuthState())
+    await waitFor(() => expect(result.current.user?.adminMfaRequired).toBe(true))
+    await act(async () => { await result.current.mfaEnable('123456') })
+    expect(result.current.user).toMatchObject({ mfaEnabled: true })
+    expect(result.current.user.adminMfaRequired).toBeUndefined()
+  })
+})

@@ -59,6 +59,8 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
     metricsToken: config.metricsToken,
     // Two-step sign-in for any account, admins first (B-31-b-1); off without MFA_KEY.
     mfaKey: config.mfaKey,
+    // Admins must have it on to use /api/admin (ADMIN_REQUIRE_MFA=1); off for now (owner, 2026-12-12).
+    adminRequireMfa: config.adminRequireMfa,
     // /api/cron/* with CRON_SECRET; without a secret the routes answer 503.
     cron: { secret: config.cronSecret, runStep: stepRunner(cronRefresher), tasks: server ? CRON_TASKS : CRON_TASKS_DEFERRED },
   })

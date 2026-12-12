@@ -39,7 +39,12 @@ export function useAuthState() {
   }, [])
   const mfaEnable = useCallback(async (code) => {
     const codes = await mfaEnableApi(code)
-    setState((s) => ({ ...s, user: s.user && { ...s.user, mfaEnabled: true } }))
+    // On, it also satisfies ADMIN_REQUIRE_MFA: drop the flag so the admin page opens without a reload.
+    setState((s) => {
+      if (!s.user) return s
+      const { adminMfaRequired: _cleared, ...user } = s.user
+      return { ...s, user: { ...user, mfaEnabled: true } }
+    })
     return codes
   }, [])
   const mfaDisable = useCallback(async (password, code) => {
