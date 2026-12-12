@@ -10,7 +10,9 @@
 //      Barcelona 2-1 Manchester City".
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { extractTipLines, sportskeedaFootballLinks, scrapeSportskeeda, tipsFromProvider } from '../../scripts/lib/providers.mjs'
+import { extractTipLines, sportskeedaFootballLinks, scrapeSportskeeda, tipsFromProvider, sportskeedaSlugDate } from '../../scripts/lib/providers.mjs'
+import { mergeFootballExtras, buildSportMatches } from '../../scripts/lib/slate.mjs'
+import { dropOtherDayMatches, nextDaySlate } from '../../scripts/lib/exclusions.mjs'
 import { canonicalMarket } from '../../shared/identity.mjs'
 import { stubNetwork } from './net.mjs'
 
@@ -56,7 +58,8 @@ describe('I-17 Sportskeeda football predictions', () => {
     ])
     const { map, report } = await scrapeSportskeeda()
     const e = map.get('barcelona|manchestercity')
-    expect(e).toMatchObject({ source: 'sk', hg: 2, ag: 1, home: 'Barcelona', away: 'Manchester City', link: URL_BARCA })
+    expect(e).toMatchObject({ source: 'sk', hg: 2, ag: 1, home: 'Barcelona', away: 'Manchester City', link: URL_BARCA, matchDate: '2026-12-08' })
+    expect(e.kickoffUtc).toBeUndefined() // a date, never a guessed time
     expect(tipsFromProvider(e, 'Barcelona', 'Manchester City').map((t) => [t.market, t.pick])).toEqual([
       ['Result', 'Barcelona to win'], ['Total Goals', 'Over 2.5'], ['Both teams to score', 'Yes'], ['Correct Score', '2-1'],
     ])
@@ -75,4 +78,51 @@ describe('I-17 Sportskeeda football predictions', () => {
     stubNetwork([[/sportskeeda/, new Error('dns')]])
     expect((await scrapeSportskeeda()).report).toMatchObject({ status: 'error' })
   }, 20000)
+})
+
+// 2026-12-12: the news sitemap keeps listing past previews, and with no kick-off time they sat
+// on today's slate ("TBD"): Hajduk Split v Nordsjaelland (played 10 Dec) and Auxerre v Toulouse
+// (11 Dec) were graded on the 12 Dec slate. The article slug states the match date.
+describe('Sportskeeda match date from the article slug (2026-12-12)', () => {
+  it('reads both slug orders, with and without ordinal suffixes; null when absent or invalid', () => {
+    expect(sportskeedaSlugDate('/football/hajduk-split-vs-fc-nordsjaelland-prediction-betting-tips-december-10th-2026')).toBe('2026-12-10')
+    expect(sportskeedaSlugDate('/football/west-brom-vs-cardiff-city-prediction-betting-tips-8th-december-2026')).toBe('2026-12-08')
+    expect(sportskeedaSlugDate('/football/a-vs-b-prediction-betting-tips-january-1-2027')).toBe('2027-01-01')
+    expect(sportskeedaSlugDate('/football/a-vs-b-prediction-betting-tips-1-jan')).toBeNull() // no year
+    expect(sportskeedaSlugDate('/football/a-vs-b-prediction-betting-tips')).toBeNull()
+    expect(sportskeedaSlugDate('/football/a-vs-b-prediction-betting-tips-february-30th-2026')).toBeNull()
+  })
+
+  const sk = (key, home, away, matchDate, extra = {}) => [key, { source: 'sk', hg: 1, ag: 0, extra: [], home, away, link: `https://x/${key}`, ...(matchDate ? { matchDate } : {}), ...extra }]
+  const merge = (entries, date = '2026-12-12', more = []) => mergeFootballExtras([new Map(entries), ...more], tipsFromProvider, date)
+  const sport = { key: 'football', name: 'Football', draws: true }
+
+  it('the date reaches the match; past ones leave the slate, tomorrow\'s move to tomorrow\'s slate, undated stay', () => {
+    const extras = merge([
+      sk('hajduksplit|fcnordsjaelland', 'Hajduk Split', 'Fc Nordsjaelland', '2026-12-10'),
+      sk('auxerre|toulouse', 'Auxerre', 'Toulouse', '2026-12-11'),
+      sk('como|bologna', 'Como', 'Bologna', '2026-12-12'),
+      sk('a|b', 'A', 'B', '2026-12-13'),
+      sk('c|d', 'C', 'D', null),
+    ])
+    const matches = buildSportMatches(sport, [], extras, '2026-12-12', '2026-12-12T10:00:00Z')
+    expect(matches.find((m) => m.home === 'Auxerre')).toMatchObject({ kickoff: 'TBD', matchDate: '2026-12-11' })
+    expect(matches.find((m) => m.home === 'Auxerre').kickoffUtc).toBeUndefined()
+    const slate = { slateDate: '2026-12-12', sports: [{ ...sport, count: matches.length, matches }] }
+    const out = dropOtherDayMatches(slate, '2026-12-12', 'Africa/Johannesburg')
+    expect(slate.sports[0].matches.map((m) => m.home).sort()).toEqual(['C', 'Como'])
+    expect(out.removed).toHaveLength(3)
+    const next = nextDaySlate(slate, out.taken, '2026-12-13', 'Africa/Johannesburg')
+    expect(next.sports[0].matches.map((m) => m.home)).toEqual(['A'])
+  })
+
+  it('a stated kick-off from any source wins over the slug date', () => {
+    const sm = new Map([['auxerre|toulouse', { source: 'sm', hg: 1, ag: 1, extra: [], home: 'Auxerre', away: 'Toulouse', link: 'https://sm/x', kickoffUtc: '2026-12-12T19:45:00.000Z' }]])
+    const extras = merge([sk('auxerre|toulouse', 'Auxerre', 'Toulouse', '2026-12-11')], '2026-12-12', [sm])
+    const [m] = buildSportMatches(sport, [], extras, '2026-12-12', '2026-12-12T10:00:00Z')
+    expect(m.kickoffUtc).toBe('2026-12-12T19:45:00.000Z')
+    expect(m.matchDate).toBeUndefined()
+    const slate = { slateDate: '2026-12-12', sports: [{ ...sport, count: 1, matches: [m] }] }
+    expect(dropOtherDayMatches(slate, '2026-12-12', 'Africa/Johannesburg').removed).toHaveLength(0)
+  })
 })

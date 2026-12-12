@@ -469,6 +469,24 @@ export function sportskeedaFootballLinks(htmls, cap = SPORTSKEEDA_MAX_ARTICLES) 
   return out.slice(0, cap)
 }
 
+const SK_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+/**
+ * The match date a Sportskeeda article slug states ("…-december-10th-2026" or
+ * "…-8th-december-2026"), as YYYY-MM-DD; null when it states none or an impossible one. A
+ * date only: the slug states no time, so no kick-off is made from it (2026-12-12).
+ */
+export function sportskeedaSlugDate(path) {
+  const mon = SK_MONTHS.join('|')
+  const m = new RegExp(`-(?:(${mon})-(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})(?:st|nd|rd|th)?-(${mon}))-(\\d{4})(?:$|[-/?#])`).exec(String(path))
+  if (!m) return null
+  const month = SK_MONTHS.indexOf(m[1] ?? m[4]) + 1
+  const day = Number(m[2] ?? m[3])
+  const year = Number(m[5])
+  const d = new Date(Date.UTC(year, month - 1, day))
+  if (d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null
+  return d.toISOString().slice(0, 10)
+}
+
 export async function scrapeSportskeeda() {
   const map = new Map()
   try {
@@ -486,6 +504,7 @@ export async function scrapeSportskeeda() {
         source: 'sk', hg: m ? +m[1] : null, ag: m ? +m[2] : null, extra,
         home: titleCase(l.home), away: titleCase(l.away),
         link: `https://www.sportskeeda.com${l.path}`,
+        ...(sportskeedaSlugDate(l.path) ? { matchDate: sportskeedaSlugDate(l.path) } : {}),
       })
     })
     console.log(`[fetch] Sportskeeda: ${map.size} verdicts from ${links.length} articles`)

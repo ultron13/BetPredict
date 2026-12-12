@@ -71,11 +71,15 @@ export function dropExcludedMatches(slate, list) {
 /**
  * A day's slate holds that day's games (I-19): a match whose stated kick-off falls on another
  * local date (`tz`) is removed (previews published ahead put them there; tickets holding one
- * are then rebuilt). A match with no stated kick-off stays: nothing says it is another day's.
+ * are then rebuilt). With no kick-off time, a stated match date (`matchDate`, from a
+ * Sportskeeda slug) decides (2026-12-12: games played on 10 and 11 Dec were graded on the
+ * 12 Dec slate). A match with neither stays: nothing says it is another day's.
  */
+export const matchDay = (m, tz = slateZone()) => (m.kickoffUtc ? localDate(m.kickoffUtc, tz) : m.matchDate ?? null)
+
 export function dropOtherDayMatches(slate, dateISO, tz = slateZone()) {
   return removeMatches(slate, (_sport, m) => {
-    const day = m.kickoffUtc ? localDate(m.kickoffUtc, tz) : null
+    const day = matchDay(m, tz)
     return day != null && day !== dateISO
   })
 }
@@ -88,7 +92,7 @@ export function dropOtherDayMatches(slate, dateISO, tz = slateZone()) {
 export function nextDaySlate(today, taken, nextISO, tz = slateZone()) {
   const sports = new Map()
   for (const { sport, match } of taken) {
-    if (!match.kickoffUtc || localDate(match.kickoffUtc, tz) !== nextISO) continue
+    if (matchDay(match, tz) !== nextISO) continue
     if (!sports.has(sport.key)) sports.set(sport.key, { ...sport, count: 0, matches: [] })
     const s = sports.get(sport.key)
     s.matches.push(match)
