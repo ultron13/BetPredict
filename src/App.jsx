@@ -13,20 +13,21 @@ import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
 import Predictions from './pages/Predictions.jsx'
+import { lazyPage } from './lib/lazyPage.js'
 // I-09: the first pages most visits open are in the main chunk; the other pages and the
 // assistant load when first needed (the main chunk was 421.89 kB with all of them). The
 // command palette (3 kB) stays: typing right after Ctrl+K must never be lost while it loads.
-const Sports = lazy(() => import('./pages/Sports.jsx'))
-const Insights = lazy(() => import('./pages/Insights.jsx'))
-const Results = lazy(() => import('./pages/Results.jsx'))
-const Analytics = lazy(() => import('./pages/Analytics.jsx'))
-const Sources = lazy(() => import('./pages/Sources.jsx'))
-const Health = lazy(() => import('./pages/Health.jsx'))
-const Accumulators = lazy(() => import('./pages/Accumulators.jsx'))
-const Builder = lazy(() => import('./pages/Builder.jsx'))
-const Tracker = lazy(() => import('./pages/Tracker.jsx'))
-const ResponsibleGambling = lazy(() => import('./pages/ResponsibleGambling.jsx'))
-const Admin = lazy(() => import('./pages/Admin.jsx'))
+const Sports = lazyPage(() => import('./pages/Sports.jsx'))
+const Insights = lazyPage(() => import('./pages/Insights.jsx'))
+const Results = lazyPage(() => import('./pages/Results.jsx'))
+const Analytics = lazyPage(() => import('./pages/Analytics.jsx'))
+const Sources = lazyPage(() => import('./pages/Sources.jsx'))
+const Health = lazyPage(() => import('./pages/Health.jsx'))
+const Accumulators = lazyPage(() => import('./pages/Accumulators.jsx'))
+const Builder = lazyPage(() => import('./pages/Builder.jsx'))
+const Tracker = lazyPage(() => import('./pages/Tracker.jsx'))
+const ResponsibleGambling = lazyPage(() => import('./pages/ResponsibleGambling.jsx'))
+const Admin = lazyPage(() => import('./pages/Admin.jsx'))
 const loadAssistant = () => import('./components/AssistantPanel.jsx')
 const AssistantPanel = lazy(loadAssistant)
 import { RgLink, RG_PATH } from './components/rg.jsx'
@@ -161,6 +162,8 @@ export default function App() {
 
   const route = ROUTES.find((r) => r.path === path)
   const Page = route?.Page
+  // A lazy page starts downloading now, alongside the slate, not once the slate is in.
+  useEffect(() => { Page?.preload?.().catch(() => {}) }, [Page])
 
   const commands = useMemo(() => [
     ...ROUTES.filter((r) => !r.requires || allowed[r.requires]).map((r) => ({

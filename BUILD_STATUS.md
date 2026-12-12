@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-12 (CDN cache for public data) · commit see `git log -1` · tests 1698/1698 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-12 (lazy pages preload) · commit see `git log -1` · tests 1701/1701 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Lazy pages download alongside the slate (2026-12-12)
+
+On a cold visit to a lazy page (/sources, /insights) the page's chunk started only once
+`/api/slate` answered: measured on production, slate 0.46–5.45 s, then the Insights chunk
+5.51–5.90 s. `src/lib/lazyPage.js` wraps `React.lazy` with `preload()` (one import per
+page; a failed one may be retried), and the app calls it as soon as it knows the route, so
+the two downloads overlap.
 
 ## CDN cache for public data (2026-12-12)
 
