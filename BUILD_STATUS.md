@@ -978,8 +978,10 @@ I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
   once a day per file, keeping the raw files private. Claude does not fetch the site itself.
 - footballpredictions.net / FreeSuperTips: terms allow personal, non-commercial use only (I-04).
 - The Sportskeeda AI-crawler question (earlier loops).
-- **Statarea as a result source (I-24 slice 6): set `STATAREA_RESULTS=1`, or leave it
-  off.**
+- **Statarea as a result source (I-24 slice 6): decided 2026-12-12, enabled.** The owner
+  chose `STATAREA_RESULTS=1`. It is set in the local `.env` and in the Vercel production
+  environment (production redeployed). The first local settle run with it on: Statarea gave
+  72 final scores, and 4 more matches were settled. The trade-off below still applies.
   - **For:** +58 settled tipped matches locally (153 → 211 of 301), and 99 of 100 scores
     agree with other sources.
   - **Against:** the page states no match status, which the I-24 rule asks for. An
