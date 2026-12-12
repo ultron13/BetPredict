@@ -33,12 +33,23 @@ export async function bundleProblems(distDir, budgets) {
   return problems
 }
 
-/** What is over budget in a slate response of these sizes. */
-export function slateProblems({ rawBytes, gzipBytes }, budgets) {
+/** How many matches a slate body lists, across its sports (0 when it lists none). */
+export const slateMatchCount = (body) => (Array.isArray(body?.sports) ? body.sports.reduce((n, s) => n + (Array.isArray(s?.matches) ? s.matches.length : 0), 0) : 0)
+
+/**
+ * What is over budget in a slate response of these sizes. A slate's size follows the day's
+ * match count, so each cap is the larger of the fixed floor and `perMatch × matches`: a busy
+ * day passes, while growth per match (a new per-match field, tickets doubled) still fails.
+ */
+export function slateProblems({ rawBytes, gzipBytes, matches = 0 }, budgets) {
   const b = budgets.slate
+  const cap = (floor, perMatch) => Math.max(floor, (perMatch ?? 0) * matches)
+  const rawCap = cap(b.rawBytes, b.rawBytesPerMatch)
+  const gzCap = cap(b.gzipBytes, b.gzipBytesPerMatch)
+  const note = (c, floor) => (c > floor ? ` (${fmt(matches)} matches)` : '')
   return [
-    ...(rawBytes > b.rawBytes ? [over('/api/slate', rawBytes, b.rawBytes)] : []),
-    ...(gzipBytes > b.gzipBytes ? [over('/api/slate', gzipBytes, b.gzipBytes, true)] : []),
+    ...(rawBytes > rawCap ? [over('/api/slate', rawBytes, rawCap) + note(rawCap, b.rawBytes)] : []),
+    ...(gzipBytes > gzCap ? [over('/api/slate', gzipBytes, gzCap, true) + note(gzCap, b.gzipBytes)] : []),
   ]
 }
 

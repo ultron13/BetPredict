@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { bundleProblems, slateProblems, loadBudgets, run } from '../../scripts/check-budgets.mjs'
+import { bundleProblems, slateProblems, slateMatchCount, loadBudgets, run } from '../../scripts/check-budgets.mjs'
 
 const BUDGETS = { mainJs: { rawBytes: 1000, gzipBytes: 200 }, mainCss: { rawBytes: 500, gzipBytes: 100 }, slate: { gzipBytes: 300, rawBytes: 2000 } }
 // Incompressible text of n bytes, so the gzip size grows with it.
@@ -39,6 +39,37 @@ describe('slateProblems (S13-2)', () => {
   it('passes a slate inside its caps and names each one broken', () => {
     expect(slateProblems({ rawBytes: 1500, gzipBytes: 250 }, BUDGETS)).toEqual([])
     expect(slateProblems({ rawBytes: 2500, gzipBytes: 350 }, BUDGETS)).toEqual(['/api/slate is 2,500 B, over its 2,000 B budget', '/api/slate is 350 B gzipped, over its 300 B budget'])
+  })
+})
+
+describe("slate budget scales with the day's matches (S13-3)", () => {
+  const PER = { ...BUDGETS, slate: { ...BUDGETS.slate, gzipBytesPerMatch: 10, rawBytesPerMatch: 50 } }
+  it('a busy day passes when each match stays inside its allowance', () => {
+    // 60 matches: caps become 3,000 B raw and 600 B gzip (above the 2,000 / 300 floors).
+    expect(slateProblems({ rawBytes: 2900, gzipBytes: 590, matches: 60 }, PER)).toEqual([])
+  })
+  it('growth per match still fails, with the match count named', () => {
+    expect(slateProblems({ rawBytes: 3100, gzipBytes: 610, matches: 60 }, PER)).toEqual([
+      '/api/slate is 3,100 B, over its 3,000 B budget (60 matches)',
+      '/api/slate is 610 B gzipped, over its 600 B budget (60 matches)',
+    ])
+  })
+  it('a quiet day keeps the fixed floor', () => {
+    expect(slateProblems({ rawBytes: 1900, gzipBytes: 290, matches: 2 }, PER)).toEqual([])
+    expect(slateProblems({ rawBytes: 2100, gzipBytes: 310, matches: 2 }, PER)).toEqual(['/api/slate is 2,100 B, over its 2,000 B budget', '/api/slate is 310 B gzipped, over its 300 B budget'])
+  })
+  it('without a per-match allowance or a count, only the floor applies', () => {
+    expect(slateProblems({ rawBytes: 2100, gzipBytes: 100, matches: 1000 }, BUDGETS)).toEqual(['/api/slate is 2,100 B, over its 2,000 B budget'])
+    expect(slateProblems({ rawBytes: 2100, gzipBytes: 100 }, PER)).toEqual(['/api/slate is 2,100 B, over its 2,000 B budget'])
+  })
+  it('counts the matches across sports; a body without sports counts 0', () => {
+    expect(slateMatchCount({ sports: [{ matches: [{}, {}] }, { matches: [{}] }, {}] })).toBe(3)
+    expect(slateMatchCount({})).toBe(0)
+    expect(slateMatchCount(null)).toBe(0)
+  })
+  it('the committed slate budget has a per-match allowance with its reason', async () => {
+    const b = (await loadBudgets()).slate
+    expect(b).toMatchObject({ gzipBytesPerMatch: expect.any(Number), rawBytesPerMatch: expect.any(Number), reason: expect.stringMatching(/2026-12-12/) })
   })
 })
 

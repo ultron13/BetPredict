@@ -57,7 +57,8 @@ Performance, UI/UX and Observability 72.
   - ~~Correct Radnički 1923 v FK Partizan on production.~~ Done 2026-12-11 (see loop 5
     entry below).
   - Decide whether to require two-step sign-in for admins.
-  - Approve a scheduled run of the production smoke test, if wanted.
+  - ~~Approve a scheduled run of the production smoke test.~~ Done 2026-12-12 (S-02
+    follow-up below).
 - [x] **S-02 Production smoke test** (2026-12-11).
   - **Command:** `npm run smoke:prod`, defined in `playwright.smoke.config.mjs`, with the checks
     in `e2e/smoke.mjs`. Production unless `SMOKE_URL` says otherwise.
@@ -67,6 +68,18 @@ Performance, UI/UX and Observability 72.
   - **Proof:** `e2e/smoke-faults.spec.mjs` injects each fault into a local server, and each is
     caught; a clean page passes.
   - S02-1, S02-2 ✅.
+  - **Follow-up, 2026-12-12 (owner's request): a daily schedule.**
+    - `.github/workflows/smoke-prod.yml` runs `npm run smoke:prod` every day at 04:00 UTC
+      (06:00 SAST, after the midnight build, the settles and the 04:15 backup). It can also
+      be started by hand. It is read-only: no secrets, a `contents: read` token. A failed
+      run emails the repository's watchers and keeps its Playwright traces for 14 days.
+    - **First run by hand found a real failure:** `/api/slate` for 12 Dec was 83,709 B
+      gzipped (1,040,722 B raw), over the fixed 80,000 B cap. That was a busy day (496
+      matches), not growth: 169 B gzip per match against 179 to 196 when the cap was set.
+      The cap is now the larger of the floor and a per-match allowance (250 B gzip, 3,400 B
+      raw per match; reason in `config/budgets.json`), so growth per match still fails
+      (S13-3). After the fix the run passed 25/25.
+    - S02-3, S13-3 ✅.
 - [x] **S-10 Backup objective** (2026-12-11).
   - **What it measures:** `pipelineSlo` grades the last successful `cron:backup`: met within
     26 h, look soon within 50 h, missed after that.
