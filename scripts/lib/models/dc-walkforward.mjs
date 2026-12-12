@@ -7,7 +7,10 @@
 //   day's), over a window of past days, and abstains until it has enough history or when a team
 //   has too few matches in the window (newly promoted teams early in a season).
 // - The market is Pinnacle's closing 1X2, de-margined (power method), timestamped one minute
-//   before kick-off: the strongest free reference forecast.
+//   before kick-off: the strongest free reference forecast. football-data.co.uk has no Pinnacle
+//   odds after January 2026 (found 2026-12-12), so where a match has none the de-margined
+//   market-average closing 1X2 stands in (ALGORITHMS_RESEARCH.md: "the de-margined closing
+//   consensus, or Pinnacle closing odds"); each verdict records how many of each it used.
 // - ξ is chosen on every season but the last; the last season is the held-out test.
 import { fitDC, dcRates, outcomeProbs } from './dixon-coles.mjs'
 import { scoreMatrix, clampRho } from '../../../shared/models/score-matrix.mjs'
@@ -33,8 +36,17 @@ export const seasonOf = (kickoff) => { const d = new Date(kickoff); return d.get
 export const toGames = (rows) => rows.map((r) => ({
   id: `${r.date} ${r.home} v ${r.away}`,
   kickoff: `${r.date}T${r.time ?? '15:00'}:00Z`,
-  home: r.home, away: r.away, hg: r.hg, ag: r.ag, closing: r.closing ?? null,
+  home: r.home, away: r.away, hg: r.hg, ag: r.ag,
+  closing: r.closing ?? r.avgClosing ?? null,
+  closingSource: r.closing ? 'pinnacle' : r.avgClosing ? 'average' : null,
 }))
+
+/** How many games from `from` on carry Pinnacle and market-average closing odds: the verdict's benchmark. */
+export function benchmarkCounts(games, from) {
+  const out = { pinnacle: 0, average: 0 }
+  for (const g of games) if (g.kickoff >= from && g.closingSource) out[g.closingSource]++
+  return out
+}
 
 /** The de-margined closing 1X2, known a minute before kick-off; null without closing odds. */
 export function marketForecaster({ method = 'power' } = {}) {

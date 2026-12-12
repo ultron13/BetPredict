@@ -94,6 +94,26 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     expect(divisionEntry(games, bt, { dynamic: false }).dynamic).toBeUndefined()
   })
 
+  it('the verdict says which closing odds it was judged against (Pinnacle or the market average)', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'fit-'))
+    await writeLeague(dir, 'E0')
+    const rows = []
+    for (const f of ['E0-2324.csv', 'E0-2425.csv', 'E0-2526.csv']) rows.push(...parseFootballDataCsv(await readFile(join(dir, f), 'utf8')))
+    const games = toGames(rows)
+    const bt = backtestDivision(games, { grid: [0.002] })
+    const tested = games.filter((g) => g.kickoff >= bt.testFrom)
+    const e = divisionEntry(games, bt, { dynamic: false })
+    expect(e.verdict.benchmark).toEqual({ pinnacle: tested.filter((g) => g.closingSource === 'pinnacle').length, average: tested.filter((g) => g.closingSource === 'average').length })
+    // Pinnacle gone from the test season: the market average is the benchmark, and the verdict still judges.
+    const noPs = rows.map((r) => (toGames([r])[0].kickoff >= bt.testFrom ? { ...r, avgClosing: r.avgClosing ?? r.closing, closing: null } : r))
+    const g2 = toGames(noPs)
+    const bt2 = backtestDivision(g2, { grid: [0.002] })
+    const e2 = divisionEntry(g2, bt2, { dynamic: false })
+    expect(e2.verdict.benchmark.pinnacle).toBe(0)
+    expect(e2.verdict.benchmark.average).toBeGreaterThan(0)
+    expect(e2.verdict.n).toBe(bt.test.n)
+  })
+
   it('writes nothing and says how to get files when there are none', async () => {
     dir = await mkdtemp(join(tmpdir(), 'fit-'))
     const out = join(dir, 'football-dc.json')

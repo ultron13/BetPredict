@@ -202,6 +202,27 @@ Branch `loop/model-20261211-061039`. Items M-01, M-02, then M-10 onwards.
     weights, and repeated fixed-sample tests.
 - **Loop 6 complete (2026-12-11):** M-01, M-03, M-10..M-14 and M-30..M-35 are done; M-02 is
   BLOCKED by O'Reilly's terms. verify and e2e are green.
+- **First real fit (2026-12-12).** The owner ran `npm run history:load`: 48 files, 16,388
+  matches; 8 files failed (D1 2023–26, I1 2023/24 and SP2 2025–27 "fetch failed"; P1 2023/24
+  HTTP 504).
+  - **Found:** football-data.co.uk has no Pinnacle odds after 8 January 2026, and none in
+    2026/27 files. The backtest judged only against Pinnacle closing odds, so every league
+    scored 0 matches ("too few") and the model could never show.
+    - **Fix:** where Pinnacle is missing, the de-margined market-average closing odds stand in,
+      as ALGORITHMS_RESEARCH.md allows. Each verdict records how many of each it used
+      (MOD-BM-1).
+  - **Names:** three aliases added (MOD-NAMES-2); `model:names` went from 92 % to 100 % matched.
+  - **Result:** the market beats the model in every league that can be judged: E1 (−4.4 %
+    log-loss skill), E2 (−3.1 %), E3 (−3.0 %), EC (−3.4 %) and SP2 (−4.1 %). E0, F1, I1, I2,
+    N1, P1, SC0 and SP1 have 100–152 test matches so far this season (200 needed). D1 was
+    skipped: it had one season.
+  - **Not shipped:** `config/models/football-dc.json`. It would show the model in no league.
+    `/api/health` would also report a breach at once (SP2's fit ends 2025-06-01, its newer
+    files having failed), and after 14 days without a refit in any case, so the daily smoke
+    test would fail.
+    - **To revisit:** once a league reaches 200 test matches (spring 2026/27), retry the failed
+      files (`npm run history:load -- --div D1,I1,SP2,P1`), refit, and ship only if a league
+      passes the gate and someone will refit weekly.
 - **Needs the user (loop 6):** to put model probabilities on the site, run the weekly steps in
   docs/OPERATIONS.md ("Weekly model refit"):
   1. `npm run history:load` (Claude never fetches football-data.co.uk);

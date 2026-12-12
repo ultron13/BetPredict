@@ -98,10 +98,16 @@ export const FDUK_ALIASES = {
   koln: '1 koln', 'fc koln': '1 koln', hamburg: 'hamburger', 'sheffield weds': 'sheffield wednesday',
   newcastle: 'newcastle united', brighton: 'brighton and hove albion', 'west ham': 'west ham united',
   'st etienne': 'saint etienne', 'paris sg': 'paris saint germain', 'nott m forest': 'nottingham forest',
+  // Checked against the owner's downloaded files (2026-12-12): P1 spells Sporting "Sp Lisbon".
+  'sp lisbon': 'sporting lisbon', 'sp braga': 'sporting braga',
 }
 
 // Slate spellings that need the same canonical form.
-const SLATE_ALIASES = { 'athletic club': 'athletic', '1 fc koln': '1 koln', 'hamburger sv': 'hamburger' }
+const SLATE_ALIASES = {
+  'athletic club': 'athletic', '1 fc koln': '1 koln', 'hamburger sv': 'hamburger',
+  // Seen on the slates, unmatched in `npm run model:names` (2026-12-12).
+  'sheff weds': 'sheffield wednesday', 'sheffield wed': 'sheffield wednesday', 'sporting cp': 'sporting lisbon',
+}
 
 /** One canonical key for a name from either side. */
 function canon(name) {
