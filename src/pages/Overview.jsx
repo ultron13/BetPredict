@@ -10,8 +10,12 @@ import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
 
-export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk }) {
+export default function Overview({ matches, allMatches = matches, slate, stats, sourcesMap, go, onAsk }) {
   const k = slateKpis(matches)
+  // Today's finished games are not listed (owner, 2026-12-08), but they are counted: the
+  // Settled tile read "0 · 0 won · 0 lost" on every today's Overview (2026-12-12).
+  const done = slateKpis(allMatches)
+  const hiddenSettled = done.settled - k.settled
   const o = stats?.overall
   const settledRecent = recentlySettled(matches, 6)
   const expertMatches = matches.filter((m) => m.consensus.n > 0).slice(0, 8)
@@ -24,7 +28,7 @@ export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk 
         <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sports on this slate`} />
         <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
         <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaiting)} awaiting a result`} />
-        <Figure label="Settled" value={fmtInt(k.settled)} note={`${k.won} won · ${k.lost} lost · ${k.void} void`} />
+        <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
         <Figure label="Pending" value={fmtInt(k.pending)} note="Upcoming + awaiting result" />
         <Figure
           label={`Hit rate, ${stats?.windowDays ?? 31} days`}
@@ -98,6 +102,13 @@ export default function Overview({ matches, slate, stats, sourcesMap, go, onAsk 
                 </li>
               ))}
             </ul>
+          ) : hiddenSettled > 0 ? (
+            <EmptyState
+              title="Finished games are on Results"
+              action={<button type="button" className="btn" onClick={() => go('/results')}>Open Results &amp; history</button>}
+            >
+              {hiddenSettled} game{hiddenSettled === 1 ? '' : 's'} on this slate {hiddenSettled === 1 ? 'has' : 'have'} finished. Today's pages list upcoming games only.
+            </EmptyState>
           ) : (
             <EmptyState title="Nothing settled on this slate yet">Results are graded by the daily settlement run once final scores are published.</EmptyState>
           )}

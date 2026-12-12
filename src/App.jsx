@@ -199,6 +199,7 @@ export default function App() {
     body = (
       <Page
         matches={visibleMatches(matches, { slateDate: slate.slateDate, today: localISODate(), path })}
+        allMatches={matches}
         slate={slate}
         stats={data.stats}
         dates={dates}
