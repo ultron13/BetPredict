@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
-import { XI_GRID, WINDOW_DAYS, toGames, backtestDivision, verdict, verdictKind, marketForecaster, poolForecaster } from './lib/models/dc-walkforward.mjs'
+import { XI_GRID, WINDOW_DAYS, toGames, benchmarkCounts, backtestDivision, verdict, verdictKind, marketForecaster, poolForecaster } from './lib/models/dc-walkforward.mjs'
 import { SPARSE_RIDGE } from './lib/models/dc-walkforward.mjs'
 import { compareDynamic, dynamicForecaster, dynamicFit } from './lib/models/dc-dynamic.mjs'
 import { walkForwardBacktest } from './lib/backtest.mjs'
@@ -91,6 +91,8 @@ export function divisionEntry(games, bt, { dynamic = true, compare = compareDyna
     } : {}),
     verdict: {
       kind: verdictKind(t), text: verdict(t), testSeason: bt.testSeason, n: t.n,
+      // Closing odds of the test period: Pinnacle's, or the market average where Pinnacle is gone.
+      benchmark: benchmarkCounts(games, bt.testFrom),
       logLossModel: r6(t.model.logLoss), logLossMarket: r6(t.market.logLoss), skill: r6(t.skill.logLoss),
       dmStat: r6(t.dm?.stat), dmP: r6(t.dm?.p),
       ...(pool ? { pool: poolVerdict(pool) } : {}),
@@ -120,7 +122,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       const games = toGames(rows)
       const e = divisionEntry(games, backtestDivision(games, { grid: args.grid, sparse: args.sparse }), { sparse: args.sparse })
       divisions[div] = e
-      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
+      log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}; against ${e.verdict.benchmark.pinnacle} Pinnacle and ${e.verdict.benchmark.average} market-average closing prices); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
     } catch (err) {
       skipped[div] = err.message
       log.warn(`[model:fit] ${div}: skipped: ${err.message}`)

@@ -60,6 +60,19 @@ describe('matchTeam (M-10)', () => {
     expect(matchTeam('Sheffield Wednesday', ['Sheffield United', 'Sheffield Weds'])).toBe('Sheffield Weds')
     expect(matchTeam('', E0)).toBeNull()
   })
+  // Unmatched in `npm run model:names` on the owner's download (2026-12-12).
+  const E2 = ['Sheffield United', 'Sheffield Weds', 'Barnsley']
+  const P1 = ['Sp Lisbon', 'Sp Braga', 'Benfica', 'Porto']
+  it.each([
+    ['Sheff Weds', E2, 'Sheffield Weds'], ['Sheffield Wed', E2, 'Sheffield Weds'],
+    ['Sporting Lisbon', P1, 'Sp Lisbon'], ['Sporting CP', P1, 'Sp Lisbon'], ['Sporting Braga', P1, 'Sp Braga'],
+  ])('%s → %s (2026-12-12 aliases)', (name, teams, want) => {
+    expect(matchTeam(name, teams)).toBe(want)
+  })
+  it('the new aliases do not cross clubs', () => {
+    expect(matchTeam('Sheff Weds', ['Sheffield United'])).toBeNull()
+    expect(matchTeam('Sporting Lisbon', ['Sp Braga'])).toBeNull()
+  })
 })
 
 describe('resolveFixture (M-10)', () => {

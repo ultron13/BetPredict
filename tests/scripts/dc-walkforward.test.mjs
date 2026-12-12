@@ -27,6 +27,18 @@ describe('toGames', () => {
     expect(g[0]).toMatchObject({ id: '2024-08-16 A v B', kickoff: '2024-08-16T20:00:00Z', home: 'A', away: 'B', hg: 1, ag: 0 })
     expect(g[1].kickoff).toBe('2004-08-14T15:00:00Z')
   })
+  // football-data.co.uk has no Pinnacle odds after January 2026 (found 2026-12-12): the
+  // de-margined market-average closing odds stand in, and each game says which it has.
+  it('uses Pinnacle closing odds, else the market-average closing odds, and says which', () => {
+    const ps = { home: 2, draw: 3.4, away: 4 }
+    const avg = { home: 2.1, draw: 3.3, away: 3.8 }
+    const base = { div: 'E0', date: '2026-08-16', time: '15:00', home: 'A', away: 'B', hg: 1, ag: 0 }
+    const [both, onlyAvg, none] = toGames([{ ...base, closing: ps, avgClosing: avg }, { ...base, closing: null, avgClosing: avg }, { ...base, closing: null, avgClosing: null }])
+    expect([both.closing, both.closingSource]).toEqual([ps, 'pinnacle'])
+    expect([onlyAvg.closing, onlyAvg.closingSource]).toEqual([avg, 'average'])
+    expect([none.closing, none.closingSource]).toEqual([null, null])
+    expect(marketForecaster()(onlyAvg).probs.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12)
+  })
 })
 
 describe('forecasters (ALG-BT-03)', { timeout: 60_000 }, () => {
