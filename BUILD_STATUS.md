@@ -54,8 +54,8 @@ Performance, UI/UX and Observability 72.
   BLOCKED. verify, e2e (27/27) and `npm run smoke:prod` (25/25) are green. PRs #39–#47 are
   merged and each was deployed to production in its own iteration.
 - **Needs the user (loop 7):**
-  - Correct Radnički 1923 v FK Partizan on production. It needs a backup and the approval
-    line.
+  - ~~Correct Radnički 1923 v FK Partizan on production.~~ Done 2026-12-11 (see loop 5
+    entry below).
   - Decide whether to require two-step sign-in for admins.
   - Approve a scheduled run of the production smoke test, if wanted.
 - [x] **S-02 Production smoke test** (2026-12-11).
@@ -989,15 +989,13 @@ I-01 to I-24 are done. Open decisions are under "Needs the user (loop 5)".
     score and are never settled.
   - **To enable:** add `STATAREA_RESULTS=1` to `.env` and, for production, to the Vercel
     project's environment.
-- **Wrong result on production (I-24 slice 4):** Radnički 1923 v FK Partizan (10 Dec) is
-  graded **0–0, lost** on production. That was an in-play TheSportsDB score; the final is
-  1–3 per Statarea. Correcting it changes data in the cloud Redis.
-  - **Needs:** a fresh backup, plus an approval line from the owner in
-    `docs/vercel/PRODUCTION_APPROVAL.md`, before `npm run unsettle` (slice 5) runs there.
-  - **The tool is built and was used locally:** `npm run unsettle -- --date 2026-12-10
-    --home "Radnicki 1923" --away "Partizan" --reason "in-play TheSportsDB score" --apply`,
-    then `npm run settle`, both with production's `REDIS_URL`.
-  - The loop never writes that file.
+- **Wrong result on production (I-24 slice 4): fixed 2026-12-11.** Radnički 1923 v FK
+  Partizan (10 Dec) had been graded 0–0, lost, from an in-play TheSportsDB score.
+  - The owner approved the fix in `docs/vercel/PRODUCTION_APPROVAL.md`. A backup was taken
+    first (`redis-2026-12-11T03-33-13Z.ndjson`).
+  - The match was unsettled, then settled from a manual override.
+  - Checked 2026-12-12 on production (`/api/slate?date=2026-12-10`): **1–3, won**,
+    source "Manual override", settled 2026-12-11T03:33:59Z.
 
 ## Excluded matches: USC v Penn State removed (2026-12-07)
 - User report: USC v Penn State (basketball) has already been played, yet it was on every slate
