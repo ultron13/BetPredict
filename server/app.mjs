@@ -59,6 +59,11 @@ export async function jsonBody(value) {
 }
 
 /** Send a jsonBody(): 304 when the client has it, gzip when accepted, otherwise the text. */
+// Public data (slates, dates, stats, history): browsers keep 30 s; the Vercel CDN keeps a
+// minute and serves the last copy for up to 5 more while it refreshes (2026-12-12: without it
+// every request reached the function, 0.4-5 s). Only 200s set it; errors are never cached.
+export const PUBLIC_CACHE = { 'Cache-Control': 'public, max-age=30', 'CDN-Cache-Control': 'max-age=60, stale-while-revalidate=300' }
+
 export function sendBody(req, res, body) {
   res.set('ETag', body.etag).vary('Accept-Encoding').type('application/json; charset=utf-8')
   if (req.fresh) return res.status(304).end()
@@ -294,7 +299,7 @@ export function createApp({
 
   app.get('/api/dates', route(async (_req, res) => {
     const index = await cached('dates:summary', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)))
-    res.set('Cache-Control', 'public, max-age=30').json(index)
+    res.set(PUBLIC_CACHE).json(index)
   }))
 
   app.get('/api/slate', route(async (req, res) => {
@@ -311,7 +316,7 @@ export function createApp({
     const body = ticketCount
       ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, ticketCount: (slate.accumulators || []).filter((a) => a.status === 'built').length }))
       : await cached(`slate-body:${date}`, () => jsonBody(slate))
-    sendBody(req, res.set('Cache-Control', 'public, max-age=30'), body)
+    sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 
   app.get('/api/sports', route(async (req, res) => {
@@ -319,14 +324,14 @@ export function createApp({
     if (!date) return
     const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
-    res.set('Cache-Control', 'public, max-age=30')
+    res.set(PUBLIC_CACHE)
       .json(slate.sports.map((s) => ({ key: s.key, name: s.name, icon: s.icon, count: s.count })))
   }))
 
   app.get('/api/stats', route(async (req, res) => {
     const days = req.query.days === undefined ? RETAIN_DAYS : Number(req.query.days)
     if (!STATS_PERIODS.includes(days)) return res.status(400).json({ error: 'invalid_days', message: `days must be one of ${STATS_PERIODS.join(', ')}` })
-    res.set('Cache-Control', 'public, max-age=30').json(await statsFor(days))
+    res.set(PUBLIC_CACHE).json(await statsFor(days))
   }))
 
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
@@ -334,7 +339,7 @@ export function createApp({
     const status = req.query.status
     if (status !== undefined && !HISTORY_STATUS.has(status)) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
     const body = await cached(`history:${status ?? 'all'}`, async () => jsonBody(accumulatorHistory((await loadRetained()).slates, { status })))
-    sendBody(req, res.set('Cache-Control', 'public, max-age=30'), body)
+    sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the

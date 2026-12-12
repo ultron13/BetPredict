@@ -66,6 +66,24 @@ describe('API', () => {
     expect((await request(app).get('/api/slate?date=a&date=b')).status).toBe(400)
   })
 
+  // 2026-12-12: with only `public, max-age=30` the Vercel CDN never cached these (x-vercel-cache:
+  // MISS on every request), so each visitor waited for the function and Redis: /api/slate took
+  // 0.4 s warm and 5 s cold. CDN-Cache-Control lets the CDN keep them a minute and serve the
+  // last copy while it refreshes; browsers keep their 30 s. Errors carry neither.
+  it('public data routes may be cached by the CDN for 60 s (stale up to 5 min while it refreshes); errors may not', async () => {
+    const app = createApp({ store: fakeStore(data) })
+    for (const path of ['/api/slate', '/api/slate?date=2026-12-01&tickets=count', '/api/dates', '/api/sports', '/api/stats', '/api/accumulators/history']) {
+      const r = await request(app).get(path)
+      expect(r.status, path).toBe(200)
+      expect(r.headers['cache-control'], path).toBe('public, max-age=30')
+      expect(r.headers['cdn-cache-control'], path).toBe('max-age=60, stale-while-revalidate=300')
+      expect(r.headers['set-cookie'], path).toBeUndefined() // a cookie would make the CDN bypass
+    }
+    for (const path of ['/api/slate?date=2026-11-01', '/api/slate?date=../x', '/api/stats?days=2', '/api/health']) {
+      expect((await request(app).get(path)).headers['cdn-cache-control'], path).toBeUndefined()
+    }
+  })
+
   it('serves stored slates normalised: seeded placeholder numbers never leave the server', async () => {
     const legacy = match({
       id: 'old', probs: { home: 0.6, draw: 0.2, away: 0.2 }, probsSource: 'model', modelVersion: undefined,
