@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-12 (lazy pages preload) · commit see `git log -1` · tests 1701/1701 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-12 (Overview counts today's finished games) · commit see `git log -1` · tests 1702/1702 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Overview counts today's finished games (2026-12-12)
+
+Today's pages leave finished games out (owner, 2026-12-08), and the Overview computed its
+Settled tile and Recently settled panel from that filtered list, so on today's slate they
+always read "0 · 0 won · 0 lost · 0 void" and "Nothing settled on this slate yet" (live on
+12 Dec, while 4 games had settled). The tile now counts the whole slate; the panel still
+lists none of today's finished games, and says how many finished with a button to Results &
+history. Other days' Overviews are unchanged (their slates are shown whole).
 
 ## Lazy pages download alongside the slate (2026-12-12)
 

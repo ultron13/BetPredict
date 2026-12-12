@@ -326,6 +326,31 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
   })
 })
 
+describe("Overview on today's slate, where finished games are not listed (2026-12-12)", () => {
+  // The owner's rule (2026-12-08): finished games leave today's pages except Results. The
+  // Settled tile and the Recently settled panel were computed from that filtered list, so on
+  // today's Overview they always read "0 · 0 won · 0 lost" while 4 games had settled.
+  it('counts the day\'s settled games and points to Results instead of listing them', async () => {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate, visibleMatches } = await import('../../src/lib/matches.js')
+    const s = accaSlate()
+    s.sports[0].matches[1].result = { status: 'lost', score: '0-1', tip: { source: 'model', market: 'Match Result', pick: 'Homeb to win' }, settledAt: `${D}T09:00:00Z`, tipResults: ['lost', 'lost'] }
+    const all = enrichSlate(s, { todayISO: D, now: new Date(`${D}T10:00:00Z`) })
+    const shown = visibleMatches(all, { slateDate: D, today: D, path: '/' })
+    expect(shown.length).toBe(all.length - 1)
+    const go = vi.fn()
+    render(<Providers s={s}><Overview matches={shown} allMatches={all} slate={s} stats={null} sourcesMap={s.sources} go={go} onAsk={vi.fn()} /></Providers>)
+    const tile = screen.getByText('Settled').closest('.figure')
+    expect(tile).toHaveTextContent('1')
+    expect(tile).toHaveTextContent('0 won · 1 lost · 0 void')
+    const panel = screen.getByRole('heading', { name: 'Recently settled' }).closest('section')
+    expect(within(panel).queryByText(/Homeb/)).toBeNull() // still not listed here
+    expect(within(panel).getByText(/1 game on this slate has finished/)).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: /Results & history/ }))
+    expect(go).toHaveBeenCalledWith('/results')
+  })
+})
+
 describe('provider rows never count retired placeholder picks', () => {
   it('a provider with only retired picks is inactive with a note, not "Retrieved"', async () => {
     const { providerRows } = await import('../../src/pages/Sources.jsx')
