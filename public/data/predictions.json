@@ -11126,6 +11126,22 @@
             "provider": "SoccerVital",
             "competition": "Colombia Primera A",
             "checkedAt": "2026-12-09T22:03:57.872Z"
+          },
+          "result": {
+            "status": "won",
+            "score": "2-0",
+            "tip": {
+              "source": "sv",
+              "market": "Match Result",
+              "pick": "Santa Fe to win"
+            },
+            "tipResults": [
+              "won",
+              "lost",
+              "lost"
+            ],
+            "settledAt": "2026-12-12T05:56:57.546Z",
+            "source": "SoccerVital"
           }
         },
         {
@@ -11180,6 +11196,22 @@
             "provider": "SoccerVital",
             "competition": "Poland II Liga - East",
             "checkedAt": "2026-12-09T22:03:57.872Z"
+          },
+          "result": {
+            "status": "won",
+            "score": "0-2",
+            "tip": {
+              "source": "sv",
+              "market": "Match Result",
+              "pick": "Tychy 71 to win"
+            },
+            "tipResults": [
+              "won",
+              "lost",
+              "lost"
+            ],
+            "settledAt": "2026-12-12T05:56:57.547Z",
+            "source": "SoccerVital"
           }
         },
         {
@@ -11234,6 +11266,22 @@
             "provider": "SoccerVital",
             "competition": "Serbia Prva Liga",
             "checkedAt": "2026-12-09T22:03:57.872Z"
+          },
+          "result": {
+            "status": "won",
+            "score": "1-0",
+            "tip": {
+              "source": "sv",
+              "market": "Match Result",
+              "pick": "Grafičar to win"
+            },
+            "tipResults": [
+              "won",
+              "lost",
+              "lost"
+            ],
+            "settledAt": "2026-12-12T05:56:57.548Z",
+            "source": "SoccerVital"
           }
         }
       ]
@@ -17673,7 +17721,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "orleans-vs-caen",
@@ -18623,7 +18672,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "bleverkusen-vs-besiktas",
@@ -19094,7 +19144,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               }
             ],
             "combinedProb": null,
@@ -20336,7 +20387,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "orleans-vs-caen",
@@ -21247,7 +21299,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "bleverkusen-vs-besiktas",
@@ -21800,7 +21853,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "kairatalmaty-vs-csuniversitateacraiova",
@@ -22260,7 +22314,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "orleans-vs-caen",
@@ -28322,7 +28377,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "sinttruiden-vs-ajax",
@@ -29748,7 +29804,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "kups-vs-pfccskasofia",
@@ -29858,7 +29915,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "birminghamcity-vs-watford",
@@ -30974,7 +31032,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "sinttruiden-vs-ajax",
@@ -37534,7 +37593,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "agf-vs-fctwente",
@@ -39069,7 +39129,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "lost"
               },
               {
                 "matchId": "aigle-moungo-vs-unisport",
@@ -40552,7 +40613,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "agf-vs-fctwente",
@@ -49893,7 +49955,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "fciberia-vs-crvenazvezda",
@@ -57518,7 +57581,8 @@
                 "tier": "expert",
                 "prob": null,
                 "probFrom": null,
-                "date": "2026-12-10"
+                "date": "2026-12-10",
+                "result": "won"
               },
               {
                 "matchId": "centralcoastmariners-vs-brisbaneroarfc",
