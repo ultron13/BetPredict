@@ -7,6 +7,7 @@ import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { AuthContext } from '../../src/hooks/useAuth.js'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
+import TicketsPosted from '../../src/components/TicketsPosted.jsx'
 import { slate, match, tip } from '../fixtures.mjs'
 
 const D = '2026-12-04'
@@ -113,6 +114,16 @@ describe('FeaturedAccaPanel', () => {
     expect(go).toHaveBeenCalledWith('/tracker')
     await userEvent.click(within(panel).getByRole('button', { name: /All sizes/ }))
     expect(go).toHaveBeenCalledWith('/accumulators')
+  })
+
+  it('names no fair odds for a winner whose legs had no probability (2026-12-12: read "at fair odds —")', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json([{ date: '2026-12-10', size: 2, status: 'won', fairOdds: null }])))
+    const s = accaSlate()
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    const line = await screen.findByText(/Latest winner:/)
+    expect(line).toHaveTextContent('2-selection')
+    expect(line).not.toHaveTextContent('fair odds')
+    expect(line).not.toHaveTextContent('—')
   })
 
   it('has empty states for no accumulator, no winner, and an unreachable API', async () => {
@@ -420,5 +431,23 @@ describe('IMP-11 today\'s tickets are posted on the Overview', () => {
     render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
     expect(screen.getByText(/No tickets posted for this date/)).toHaveTextContent('No tickets posted for this date. New tickets are posted every day at midnight.')
     expect(screen.queryByText(/tickets? posted \d/)).toBeNull()
+  })
+})
+
+describe('TicketsPosted in a flex line', () => {
+  // .dash-line is display:flex, which makes every bare text node its own item: the closing
+  // "." wrapped onto its own line on the Overview (2026-12-12). The sentence is one element.
+  const s = { accumulators: [{ status: 'built' }, { status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-12T11:06:41Z' } }
+  it.each([
+    ['final', s],
+    ['provisional', { ...s, accumulatorsMeta: { ...s.accumulatorsMeta, provisional: true } }],
+    ['none', { accumulators: [] }],
+    ['no time', { accumulators: [{ status: 'built' }] }],
+  ])('keeps the %s sentence in a single child of the line', (_, sl) => {
+    const { container } = render(<TicketsPosted slate={sl} className="dash-line" />)
+    const p = container.querySelector('p.dash-line')
+    expect(p.childNodes).toHaveLength(1)
+    expect(p.firstChild.nodeType).toBe(1)
+    expect(p.textContent).toMatch(/\.$/)
   })
 })

@@ -194,7 +194,7 @@ export function FeaturedAccaPanel({ slate, go }) {
         <span>
           {winner === undefined && <span className="muted">Checking for recent winners…</span>}
           {winner === null && <span className="muted">No BetPredict accumulator has won in the last 31 days yet.</span>}
-          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)}{winner.legacy ? '' : ` at fair odds ${fmtOdds(winner.fairOdds)}`}{' '}
+          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)}{winner.legacy || !Number.isFinite(winner.fairOdds) ? '' : ` at fair odds ${fmtOdds(winner.fairOdds)}`}{' '}
             <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>See history</button></>}
         </span>
       </p>
