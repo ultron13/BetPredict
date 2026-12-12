@@ -1,9 +1,28 @@
 # Build status
-_Last iteration: 2026-12-11 (I-24 slice 9: remaining candidates checked; I-24 done) · commit see `git log -1` · tests 1425/1425 (12 skipped) · coverage 97.97 % statements_
+_Last iteration: 2026-12-12 (Overview fixes, daytime AI summaries) · commit see `git log -1` · tests 1694/1694 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Overview fixes and daytime AI summaries (2026-12-12)
+
+Found by walking the live site (Overview, Accumulators) on 2026-12-12:
+
+- **Tickets rebuilt after 04:00 never got their AI summaries.** Today's 66 tickets were
+  built at 13:06 local (a published ticket is rebuilt when one of its matches leaves the
+  slate, I-05). The summaries schedule ran only 00:00–03:59, so every ticket said "The AI
+  summary is still being written. Check back shortly." until the next night. Added
+  `summaries-daytime` (`46 4-23 * * *`), an hourly retry that does nothing when no summary is
+  pending. Runs: 2,635 a month of 5,000 on Hobby. The commented-out GitHub Actions fallback
+  in `schedule.yml` is unchanged.
+- **Overview, "tickets posted" line:** `.dash-line` is a flex row, so the closing "." wrapped
+  onto a line of its own. Each sentence is now one `<span>`.
+- **Overview, latest winner:** a winner whose legs had no probability read "at fair odds —".
+  The phrase is now left out when the fair odds are unknown.
+
+Not explained: why today's tickets were rebuilt at 13:06. Hobby keeps runtime logs for one
+hour, so the run that rebuilt them could not be read.
 
 ## Loop 7: solid end to end (PROMPT_SOLID.md)
 Branch `loop/solid-20261211-115932`. The owner's request (2026-12-11): use every .md file as

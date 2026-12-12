@@ -89,7 +89,7 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
   const entries = Object.entries(config.schedules ?? {})
 
   it('call only existing cron endpoints, in the slate time zone, with the defaults Hobby allows', () => {
-    expect(entries.length).toBe(4)
+    expect(entries.length).toBe(5)
     for (const [, s] of entries) {
       expect(Object.keys(s).sort()).toEqual(['path', 'schedule', 'timezone'])
       expect(s.timezone).toBe('Africa/Johannesburg')
@@ -116,9 +116,18 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
     }
   })
 
-  it('summaries run only in the hours after the midnight build', () => {
+  it('summaries run every 15 minutes in the hours after the midnight build', () => {
     const f = firings(config.schedules['summaries-overnight'].schedule)
     expect(new Set(f.map((m) => Math.floor(m / 60) % 24))).toEqual(new Set([0, 1, 2, 3]))
+  })
+
+  it('summaries also retry hourly through the day, so tickets rebuilt after 04:00 get theirs (2026-12-12)', () => {
+    const f = firings(config.schedules['summaries-daytime'].schedule)
+    expect(f).toHaveLength(31 * 20)
+    expect(new Set(f.map((m) => Math.floor(m / 60) % 24))).toEqual(new Set(Array.from({ length: 20 }, (_, i) => i + 4)))
+    // :46, clear of the fetch at :01 and the settle at :31 (each with up to 15 min of jitter)
+    expect(f.every((m) => m % 60 === 46)).toBe(true)
+    expect(config.schedules['summaries-daytime'].path).toBe('/api/cron/summaries')
   })
 
   it('the daily backup runs once a day at 04:15 local, after the summaries window and away from the 00:01 build', () => {
@@ -129,7 +138,7 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
 
   it('all runs in a 31-day month stay under the 5,000 runs per billing period', () => {
     const total = entries.reduce((n, [, s]) => n + firings(s.schedule).length, 0)
-    expect(total).toBe(744 + 744 + 496 + 31)
+    expect(total).toBe(744 + 744 + 496 + 620 + 31)
     expect(total).toBeLessThan(5000)
   })
 })
