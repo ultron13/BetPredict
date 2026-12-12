@@ -115,6 +115,9 @@ export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated =
       // The first source that states a kick-off supplies it (I-02).
       if (e.kickoffUtc && !x.kickoffUtc) Object.assign(x, { kickoffUtc: e.kickoffUtc, kickoff: e.kickoff ?? e.kickoffUtc.slice(11, 16) })
       if (e.league && !x.league) x.league = e.league // the competition a source stated (I-03)
+      // A stated date with no time (Sportskeeda's slug): dropOtherDayMatches routes the match
+      // by it when no source states a kick-off (2026-12-12).
+      if (e.matchDate && !x.matchDate) x.matchDate = e.matchDate
     }
   }
   if (curated && dateISO === CURATED_DATE) {
@@ -163,7 +166,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     if (!hits.length) return null
     const lead = hits.find((h) => h.ex.probs) ?? hits[0]
     const tips = hits.flatMap((h) => stamp(restatePicks(h.reversed ? orientTips(h.ex.tips) : h.ex.tips, h.ex, h.reversed, fix), h.ex))
-    return { ex: { ...lead.ex, tips }, reversed: lead.reversed, kickoffUtc: hits.find((h) => h.ex.kickoffUtc)?.ex.kickoffUtc ?? null }
+    return { ex: { ...lead.ex, tips }, reversed: lead.reversed, kickoffUtc: hits.find((h) => h.ex.kickoffUtc)?.ex.kickoffUtc ?? null, matchDate: hits.find((h) => h.ex.matchDate)?.ex.matchDate ?? null }
   }
   const marketProbs = (ex, reversed) => {
     if (!ex.probs) return null
@@ -198,7 +201,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       home: fix.home,
       away: fix.away,
       kickoff: fix.kickoff,
-      ...(kickoffUtc ? { kickoffUtc } : {}),
+      ...(kickoffUtc ? { kickoffUtc } : hit?.matchDate ? { matchDate: hit.matchDate } : {}),
       link: fix.link,
       probs: mp || model.probs || null,
       probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
@@ -248,7 +251,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
         forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: ex.probs, market: ex.market, modelProbs: model.probs }),
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
         tips: dedupeTips([...stamp(ex.tips, ex), ...stamp(model.tips, {})]),
-        ...(ex.kickoffUtc ? { kickoffUtc: ex.kickoffUtc } : {}),
+        ...(ex.kickoffUtc ? { kickoffUtc: ex.kickoffUtc } : ex.matchDate ? { matchDate: ex.matchDate } : {}),
       })
       added.push({ entry: ex, match: matches.at(-1) })
     }

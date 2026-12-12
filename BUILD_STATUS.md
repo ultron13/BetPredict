@@ -1,9 +1,26 @@
 # Build status
-_Last iteration: 2026-12-12 (Overview fixes, daytime AI summaries) · commit see `git log -1` · tests 1694/1694 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-12 (Sportskeeda previews dated by slug) · commit see `git log -1` · tests 1697/1697 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Sportskeeda previews dated by their slug (2026-12-12)
+
+Found on the live Results page: the 12 Dec slate graded Hajduk Split v Nordsjaelland (0–4,
+played Thu 10 Dec, per ESPN) and Auxerre v Toulouse (1–1, played Fri 11 Dec, per Ouest-France).
+The scores were right; the date was not. The Sportskeeda news sitemap keeps listing past
+previews, and with no kick-off time the day filter (I-19) kept them on today's slate as "TBD".
+
+- The article slug states the match date ("…-december-10th-2026" or "…-8th-december-2026").
+  `sportskeedaSlugDate` reads it; the match carries it as `matchDate` (a date, never a
+  guessed time) when no source states a kick-off.
+- `dropOtherDayMatches` and `nextDaySlate` use the kick-off when there is one, otherwise
+  `matchDate`. Past games leave the slate (a preview first seen after the game is not
+  graded); tomorrow's and the day after's move to those slates.
+- Measured on the live slates: 13 of 19 undated Sportskeeda matches on 12 Dec belonged to
+  another day (6 past, 7 on 13 Dec); 26 of 32 on 11 Dec.
+- No ticket held one of the past games (checked: 0 legs in 66 tickets).
 
 ## Overview fixes and daytime AI summaries (2026-12-12)
 
