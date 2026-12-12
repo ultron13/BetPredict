@@ -86,7 +86,7 @@ export function csrfGuard(req, res, next) {
  * Auth wiring for an app. `getDb` resolves the database lazily (so routes that never
  * touch accounts never connect). Returns { attachUser, requireUser, requireAdmin, router }.
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), mfaKey = /** @type {Buffer | null} */ (null), onAuthFailure = (/** @type {string} */ _reason) => {} }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), mfaKey = /** @type {Buffer | null} */ (null), adminRequireMfa = false, onAuthFailure = (/** @type {string} */ _reason) => {} }) {
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   const setSession = (res, s) => res.cookie(SESSION_COOKIE, s.token, cookieOpts(Date.parse(s.expiresAt) - Date.now()))
 
@@ -109,11 +109,17 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     }
   }
   const requireUser = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'unauthenticated', message: 'Sign in to continue.' }))
+  // With ADMIN_REQUIRE_MFA on, an administrator without two-step sign-in is refused here until
+  // they turn it on (the setup routes need only a signed-in user, so they can).
+  const needsAdminMfa = (u) => Boolean(adminRequireMfa && u?.role === 'admin' && !u.mfa?.enabledAt)
   const requireAdmin = (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'unauthenticated', message: 'Sign in to continue.' })
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'forbidden', message: 'Administrators only.' })
+    if (needsAdminMfa(req.user)) return res.status(403).json({ error: 'admin_mfa_required', message: 'Administrators must turn on two-step sign-in first: open your account menu, then Two-step sign-in.' })
     next()
   }
+  /** The public view of an account, flagged when the admin pages are closed to it until it turns two-step sign-in on. */
+  const userView = (u) => (u ? { ...publicUser(u), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}) } : null)
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
@@ -168,7 +174,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     }
     setSession(res, await db.createSession(user.id))
     log('info', 'user_registered', { userId: user.id })
-    res.status(201).json({ user: publicUser(user) })
+    res.status(201).json({ user: userView(user) })
   }))
 
   router.post('/login', loginLimit, route(async (req, res) => {
@@ -196,7 +202,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     }
     setSession(res, await db.createSession(user.id))
     log('info', 'user_login', { userId: user.id })
-    res.json({ user: publicUser(user) })
+    res.json({ user: userView(user) })
   }))
 
   router.post('/logout', route(async (req, res) => {
@@ -259,7 +265,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     await db.revokeUserSessions(req.user.id)
     setSession(res, await db.createSession(req.user.id))
     log('info', 'password_changed', { userId: req.user.id })
-    res.json({ user: publicUser(user) })
+    res.json({ user: userView(user) })
   }))
 
   // Delete my account (B-22): the user and everything they own, in one transaction (B-18).
@@ -276,7 +282,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     res.status(204).end()
   }))
 
-  router.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }))
+  router.get('/me', requireUser, (req, res) => res.json({ user: userView(req.user) }))
 
   // ---- second factor (B-31-b-1): optional TOTP with recovery codes, for any account.
   const mfaUnavailable = (res) => res.status(503).json({ error: 'mfa_unavailable', message: 'Two-step sign-in is not set up on this server (MFA_KEY).' })
@@ -315,11 +321,11 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!(await useSecondFactor(db, req.user, req.body?.code))) return badCode(req, res)
     await db.updateUser(req.user.id, { mfa: null, mfaPending: null })
     log('info', 'mfa_disabled', { userId: req.user.id })
-    res.json({ user: publicUser({ ...req.user, mfa: null }) })
+    res.json({ user: userView({ ...req.user, mfa: null }) })
   }))
   // The app's session check (I-10): signed out is an answer, not an error, so a visitor's
   // browser console shows no failed request. /me keeps answering 401 for API clients.
-  router.get('/session', (req, res) => res.json({ user: req.user ? publicUser(req.user) : null }))
+  router.get('/session', (req, res) => res.json({ user: req.user ? userView(req.user) : null }))
 
   return { attachUser, requireUser, requireAdmin, router }
 }

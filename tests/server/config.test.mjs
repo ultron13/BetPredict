@@ -18,6 +18,16 @@ describe('loadServerConfig', () => {
       expect(r.errors.join(' ')).not.toContain(bad) // never echo a secret
     }
   })
+  it('admin two-step requirement: off unless ADMIN_REQUIRE_MFA=1, which needs MFA_KEY', () => {
+    expect(loadServerConfig({}).config.adminRequireMfa).toBe(false)
+    expect(loadServerConfig({ ADMIN_REQUIRE_MFA: '0' }).config.adminRequireMfa).toBe(false)
+    const key = Buffer.alloc(32, 7).toString('base64')
+    const on = loadServerConfig({ ADMIN_REQUIRE_MFA: '1', MFA_KEY: key })
+    expect([on.config.adminRequireMfa, on.errors]).toEqual([true, []])
+    // Without MFA_KEY no admin could ever turn two-step sign-in on: every admin locked out.
+    expect(loadServerConfig({ ADMIN_REQUIRE_MFA: '1' }).errors.join(' ')).toMatch(/ADMIN_REQUIRE_MFA=1 needs MFA_KEY/)
+    expect(loadServerConfig({ ADMIN_REQUIRE_MFA: 'yes', MFA_KEY: key }).errors.join(' ')).toMatch(/ADMIN_REQUIRE_MFA must be 1 or 0/)
+  })
   it('takes the documented defaults when nothing is set', () => {
     const { config, errors } = loadServerConfig({})
     expect(errors).toEqual([])

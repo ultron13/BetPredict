@@ -11,6 +11,7 @@ in this table; that is checked whenever configuration changes.
 | `FOOTBALL_DATA_API_KEY` | Sensitive | ✓ | ✓ | from the owner's `.env` |
 | `CRON_SECRET` | Sensitive | ✓ | ✓ | generated (`openssl rand -hex 32`); the scheduler's bearer token |
 | `MFA_KEY` | Sensitive | ✓ | ✓ | generated (32 bytes, base64); encrypts two-step sign-in secrets |
+| `ADMIN_REQUIRE_MFA` | Config | not set (off) | not set (off) | `1` requires two-step sign-in for administrators; off until the owner switches it on (2026-12-12). Set it, then redeploy |
 | `METRICS_TOKEN` | Sensitive | ✓ | ✓ | generated (`openssl rand -hex 24`); bearer token for `/api/metrics` |
 | `AUTO_UPDATE_MINUTES` | Config | `0` | `0` | schedules replace the in-process timer |
 | `TRUST_PROXY` | Config | `1` | `1` | client IPs from Vercel's proxy header |

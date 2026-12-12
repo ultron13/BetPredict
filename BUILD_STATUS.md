@@ -56,7 +56,14 @@ Performance, UI/UX and Observability 72.
 - **Needs the user (loop 7):**
   - ~~Correct Radnički 1923 v FK Partizan on production.~~ Done 2026-12-11 (see loop 5
     entry below).
-  - Decide whether to require two-step sign-in for admins.
+  - ~~Decide whether to require two-step sign-in for admins.~~ Decided 2026-12-12: required,
+    but **switched off for now**; the owner turns it on once the app is fully developed.
+    - **Built:** `ADMIN_REQUIRE_MFA` (unset or 0: off; 1: on, needs `MFA_KEY`). On, an admin
+      without two-step sign-in gets 403 `admin_mfa_required` from `/api/admin/*`, and the
+      Admin page tells them to turn it on in Account settings. ADM-MFA-1 ✅.
+    - **To switch it on later:** every admin turns on two-step sign-in first (Account menu →
+      Two-step sign-in). Then set `ADMIN_REQUIRE_MFA=1` in `.env` and in the Vercel production
+      environment, and redeploy.
   - ~~Approve a scheduled run of the production smoke test.~~ Done 2026-12-12 (S-02
     follow-up below).
 - [x] **S-02 Production smoke test** (2026-12-11).
