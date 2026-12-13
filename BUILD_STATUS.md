@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (OpenLigaDB European team names) · commit see `git log -1` · tests 1856/1856 (12 skipped) · coverage 97.7 % statements_
+_Last iteration: 2026-12-13 (one copy per fixture on a slate) · commit see `git log -1` · tests 1858/1858 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A fixture listed twice on one slate is counted once (2026-12-13)
+
+- Live: 10–14 Dec hold 22 same-slate pairs of one football fixture under two spellings ("Benfica v
+  Ofi Crete" / "Benfica v OFI", "Rapid Wien" / "Rapid Vienna", …), ten of 10 Dec's graded twice;
+  `fixtureIdentities` never joined two entries of one slate ("never lists a fixture twice on
+  purpose"), so the statistics counted both.
+- Fix: before clustering across slates, football entries of one slate with the same team keys and
+  equal kick-off dates (or one not stated) are one fixture; the copy kept is settled, then
+  tipped, then dated. Other sports are left alone (a doubleheader is two games).
+- Effect on the 10–14 Dec window: 196–185 (51.4 %) → 187–182 (50.7 %); 12 graded double counts gone.
+- Test fixtures that meant separate matches but reused "Arsenal v Chelsea" on one slate now give
+  each its own away side. New tests in `tests/shared/identity.test.mjs`.
+- verify ✅ 1858/1858 (12 skipped), coverage 97.68 %.
 
 ## European club names match OpenLigaDB (2026-12-13)
 

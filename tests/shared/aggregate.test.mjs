@@ -124,9 +124,9 @@ describe('buildConsensus and the stats run (A10 wiring)', () => {
   it('computeStats measures ρ from matches with two or more expert picks', async () => {
     const { computeStats } = await import('../../scripts/lib/stats.mjs')
     const { slate, match, tip } = await import('../fixtures.mjs')
-    const picks = ['Arsenal to win', 'Chelsea to win', 'Draw']
-    // 30 matches where SportsMole and Sportskeeda always pick the same: ρ = 1.
-    const ms = Array.from({ length: 30 }, (_, i) => match({ id: `m${i}`, tips: [tip('sm', 'Match Result', picks[i % 3]), tip('sk', 'Match Result', picks[i % 3])] }))
+    const picks = (i) => ['Arsenal to win', `Chelsea ${i} to win`, 'Draw'][i % 3]
+    // 30 matches (each its own away side) where SportsMole and Sportskeeda always pick the same: ρ = 1.
+    const ms = Array.from({ length: 30 }, (_, i) => match({ id: `m${i}`, away: `Chelsea ${i}`, tips: [tip('sm', 'Match Result', picks(i)), tip('sk', 'Match Result', picks(i))] }))
     const d = computeStats([slate('2026-12-04', [{ key: 'football', name: 'Football', matches: ms }])]).dependence
     expect(d).toMatchObject({ rho: 1, pairsUsed: 1, matchesUsed: 30 })
     expect(d.pairs[0]).toMatchObject({ a: 'sk', b: 'sm', n: 30, kappa: 1 })
@@ -171,13 +171,13 @@ describe('stats: the consensus model inputs', () => {
   it('confusion counts by actual outcome and the favourite hit rate', async () => {
     const { computeStats, actualOutcome } = await import('../../scripts/lib/stats.mjs')
     const { slate, match, tip } = await import('../fixtures.mjs')
-    const settled = (id, score, pick, probs) => match({ id, probs, probsSource: probs ? 'market' : 'model', tips: [tip('sm', 'Match Result', pick)], result: { status: 'won', score, tipResults: ['won'] } })
+    const settled = (id, score, pick, probs) => match({ id, away: `Chelsea ${id}`, probs, probsSource: probs ? 'market' : 'model', tips: [tip('sm', 'Match Result', pick)], result: { status: 'won', score, tipResults: ['won'] } })
     const fav = { home: 0.5, draw: 0.3, away: 0.2 }
     const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [
       settled('a', '2-0', 'Arsenal to win', fav), // favourite (home) won; sm right
       settled('b', '1-1', 'Arsenal to win', fav), // draw: favourite lost; sm wrong
-      settled('c', '0-2', 'Chelsea to win', null), // no market price
-      match({ id: 'd', tips: [tip('sm', 'Match Result', 'Draw')] }), // not settled
+      settled('c', '0-2', 'Chelsea c to win', null), // no market price
+      match({ id: 'd', away: 'Chelsea d', tips: [tip('sm', 'Match Result', 'Draw')] }), // not settled
     ] }])
     const cm = computeStats([s]).consensusModel
     expect(cm.confusion).toEqual({ sm: { home: { home: 1 }, draw: { home: 1 }, away: { away: 1 } } })
