@@ -150,3 +150,26 @@ describe('I-05 a fixture whose id changed between runs stays one row', () => {
     expect(ticketsNeedRebuild(s)).toBe(false)
   })
 })
+
+// Live 2026-12-13: bettingexpert listed Arsenal v Bournemouth, Sunderland v Nottingham Forest
+// and PSV v Telstar an hour late; football-data.org (the competitions' schedule) had them right.
+describe('official kick-off times correct a source that is an hour out', () => {
+  it('replaces a wrong stated time with the official one and reports it', async () => {
+    const routes = { [fdWindowPath(D)]: { matches: [fd(1, '2026-12-07T14:00:00Z', BLA, NOR)] }, [fdSeasonPath('ELC')]: { matches: [] }, '/competitions/ELC/standings': { standings: [] } }
+    const late = match({ id: 'bla-nor', home: 'Blackburn', away: 'Norwich', kickoff: '15:00', kickoffUtc: '2026-12-07T15:00:00.000Z', hasExpert: true })
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [late] }])
+    const report = await addMatchStats(s, { client: createStatsClient({ apiKey: 'key', fetchImpl: api(routes) }), dateISO: D })
+    expect(report).toMatchObject({ covered: 1, kickoffs: 0, kickoffsCorrected: 1 })
+    expect([late.kickoffUtc, late.kickoff]).toEqual(['2026-12-07T14:00:00.000Z', '14:00'])
+  })
+  it('leaves a matching time alone, and does not pair a fixture more than two hours out', async () => {
+    const list = [fd(1, '2026-12-07T14:00:00Z', BLA, NOR)]
+    expect(findFdMatch({ home: 'Blackburn', away: 'Norwich', kickoffUtc: '2026-12-07T15:00:00.000Z' }, list, D).id).toBe(1)
+    expect(findFdMatch({ home: 'Blackburn', away: 'Norwich', kickoffUtc: '2026-12-07T16:30:00.000Z' }, list, D)).toBeNull()
+    const routes = { [fdWindowPath(D)]: { matches: list }, [fdSeasonPath('ELC')]: { matches: [] }, '/competitions/ELC/standings': { standings: [] } }
+    const ok = match({ id: 'bla-nor', home: 'Blackburn', away: 'Norwich', kickoff: '14:00', kickoffUtc: '2026-12-07T14:00:00.000Z', hasExpert: true })
+    const report = await addMatchStats(slate(D, [{ key: 'football', name: 'Football', matches: [ok] }]), { client: createStatsClient({ apiKey: 'key', fetchImpl: api(routes) }), dateISO: D })
+    expect(report.kickoffsCorrected).toBeUndefined()
+    expect(ok.kickoffUtc).toBe('2026-12-07T14:00:00.000Z')
+  })
+})

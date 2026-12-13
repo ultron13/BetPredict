@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (women's games keep their qualifier) · commit see `git log -1` · tests 1776/1776 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (official kick-off times correct wrong ones) · commit see `git log -1` · tests 1778/1778 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The official schedule corrects kick-off times a source stated wrongly (2026-12-13)
+
+Checked against football-data.org's own schedule for today, 3 of 29 covered fixtures on the
+live slate were an hour late: Arsenal v Bournemouth and Sunderland v Nottingham Forest at
+15:00 UTC (official 14:00) and PSV v Telstar at 12:15 (official 11:15). All three times came
+from bettingexpert's featured-game schema blocks; SoccerVital and Sports Mole had them right.
+The football-data enrichment only filled missing times and required a stated time to agree
+within 15 minutes, so it never saw these. It now pairs fixtures on the same date within two
+hours and replaces a stated time that differs with the official one (`kickoffsCorrected` in
+the fetch report). This reverses I-02's "never overwrite a stated time": the competitions'
+schedule is the better source.
+
+Tests: `tests/scripts/stats-window.test.mjs`, `tests/scripts/kickoff-times.test.mjs` (IMP-02-5).
 
 ## Women's games keep "Women" in their team names (2026-12-13)
 
