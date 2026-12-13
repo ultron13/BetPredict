@@ -309,3 +309,23 @@ describe('computeStats counts untipped matches apart from pending', () => {
     expect(summariseSlate(s)).toMatchObject({ pending: 2, untipped: 3 })
   })
 })
+
+// 2026-12-13: the "Hit rate by market" table had 17 rows, one per wording ("Over 2.5 goals",
+// "Both sides to score", "Gent to score", "St. Truiden to score", …).
+describe('statistics group tips by the app\'s markets', () => {
+  it('counts question tips, team tips and side markets under one name each', () => {
+    const m = match({
+      id: 'g', home: 'Gent', away: 'St. Truiden', hasExpert: true,
+      tips: [
+        tip('sk', 'Over 2.5 goals', 'Yes'), tip('sk', 'Both sides to score', 'No'), tip('sk', 'Gent to score', 'Yes'),
+        tip('sk', 'St. Truiden to score', 'No'), tip('sk', 'Over 10.5 corners', 'No'), tip('sk', 'Over 4.5 cards', 'Yes'),
+        tip('sk', 'First-half winners', 'Gent'), tip('sk', 'First to score', 'Gent'),
+      ],
+      result: { status: 'won', score: '3-0', tip: { source: 'sk', market: 'Gent to score', pick: 'Yes' }, tipResults: ['won', 'won', 'won', 'won', 'void', 'void', 'lost', 'won'] },
+    })
+    const st = computeStats([slate('2026-12-12', [{ key: 'football', matches: [m] }])], new Date('2026-12-13T00:00:00Z'))
+    expect(Object.keys(st.predictions.byMarket).sort()).toEqual(['Both Teams To Score', 'Cards', 'Corners', 'First Goal', 'Other', 'Team To Score', 'Total Goals'])
+    expect(st.predictions.byMarket['Team To Score']).toMatchObject({ won: 2 })
+    expect(Object.keys(st.byMarket)).toEqual(['Team To Score'])
+  })
+})

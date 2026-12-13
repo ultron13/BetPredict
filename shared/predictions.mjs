@@ -5,7 +5,7 @@
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
 import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
-import { sameTeam, teamKey } from './identity.mjs'
+import { sameTeam, teamKey, canonicalMarket } from './identity.mjs'
 
 /** Outcome keys of a match-result probability vector. */
 export const CONSENSUS_KEYS = ['home', 'draw', 'away']
@@ -136,6 +136,25 @@ export function questionTip(tip, home, away) {
   const side = team ? pickedSide(team[1], home, away) : null
   if (side) return { ...tip, market: /^score$/i.test(team[2]) ? 'Team To Score' : 'Clean Sheet', side, pick: yes ? 'Yes' : 'No' }
   return tip
+}
+
+const MARKET_GROUPS = new Set(['Match Result', 'Both Teams To Score', 'Total Goals', 'Correct Score', 'Double Chance', 'Draw No Bet', 'Moneyline', 'Total Points', 'Total Runs', 'First Goal', 'Team To Score', 'Clean Sheet'])
+
+/**
+ * The market a tip is counted under in statistics (2026-12-13: the by-market table had 17 rows,
+ * "Over 2.5 goals", "Both sides to score" and one per "<team> to score" among them): the app's
+ * market for the tip as `questionTip` reads it, "Team To Score" / "Clean Sheet" for a team that
+ * is not one of the two sides, "Corners" / "Cards", else "Other".
+ */
+export function marketGroup(tip, home, away) {
+  const c = canonicalMarket(questionTip(tip, home, away)?.market)
+  if (MARKET_GROUPS.has(c)) return c
+  const k = c.toLowerCase()
+  if (/\bto score$/.test(k)) return 'Team To Score'
+  if (/clean sheet/.test(k)) return 'Clean Sheet'
+  if (/corner/.test(k)) return 'Corners'
+  if (/\bcards?\b|booking/.test(k)) return 'Cards'
+  return 'Other'
 }
 
 const FIRST_GOAL = /^(first to score|first goal|team to score first|first team to score|first goalscorer team)$/
