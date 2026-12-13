@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-13 (settle from the same fixture on another slate) · commit see `git log -1` · tests 1750/1750 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (AS club prefix) · commit see `git log -1` · tests 1751/1751 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## AS club prefix (2026-12-13)
+
+After the twin settlement ran on production, "Brighton v As Monaco" (11 Dec slate) still did not
+join "Brighton v Monaco", settled 2-2 on the 10 Dec slate: fixture identity compares team keys,
+and AS (AS Monaco, AS Roma) is a club prefix like FC. It is now dropped from team keys.
 
 ## A game listed on another day's slate settles from its settled copy (2026-12-13)
 
