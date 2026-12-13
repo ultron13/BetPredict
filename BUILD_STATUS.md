@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-14 (Market filter by group; "Game feature …" goals tips) · commit see `git log -1` · tests 1861/1861 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (day strip: Today and dates, no "Latest") · commit see `git log -1` · tests 1862/1862 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The day strip names days by date, today's as "Today" (2026-12-14)
+
+- Live (Predictions, Results, Insights): the newest retained day was labelled "Latest" with no
+  date. After midnight that was today, next to the "Today Mon 14 Dec" switch, and read
+  "Latest 105".
+- Fix: `DateNavigator` names each day by its date and today's (viewer's clock) "Today", in the
+  visible text and the accessible name.
+- Tests in `tests/ui/date-navigator-names.test.jsx`. verify ✅ 1862/1862 (12 skipped), coverage 97.68 %.
 
 ## The Market filter lists market groups; "Game feature … goals" is Total Goals (2026-12-14)
 

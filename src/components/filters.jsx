@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X, RotateCcw } from 'lucide-react'
 import { ICON, IconButton } from './ui.jsx'
-import { fmtDateShort } from '../lib/format.js'
+import { fmtDateShort, localISODate } from '../lib/format.js'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import {
   STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, activeFilterCount,
@@ -11,7 +11,9 @@ import {
  * Rolling-history navigator: older/newer arrows plus a strip of retained days,
  * each showing its settled record. `dates` are newest first.
  */
-export function DateNavigator({ dates, value, onChange }) {
+// Each day is named by its date, today's as "Today" (live 2026-12-14: the newest day was called
+// "Latest", beside the "Today Mon 14 Dec" switch, and read "Latest 105" with no date).
+export function DateNavigator({ dates, value, onChange, today = localISODate() }) {
   const idx = dates.findIndex((d) => d.date === value)
   const stripRef = useRef(null)
   useEffect(() => {
@@ -24,7 +26,7 @@ export function DateNavigator({ dates, value, onChange }) {
     <nav className="datenav" aria-label="Retained days">
       <IconButton icon={ChevronLeft} label="Previous day" disabled={!older} onClick={() => onChange(older)} />
       <div className="datenav-strip" ref={stripRef}>
-        {dates.map((d, i) => {
+        {dates.map((d) => {
           const on = d.date === value
           return (
             <button
@@ -35,9 +37,9 @@ export function DateNavigator({ dates, value, onChange }) {
               onClick={() => onChange(d.date)}
               // One name that starts with the visible text (WCAG 2.5.3). Built from separate
               // spans it read "Sat 12 Dec , 101 won 115 lost" (2026-12-13).
-              aria-label={`${i === 0 ? `Latest, ${fmtDateShort(d.date)}` : fmtDateShort(d.date)}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}
+              aria-label={`${d.date === today ? `Today, ${fmtDateShort(d.date)}` : fmtDateShort(d.date)}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}
             >
-              <span className="daychip-day">{i === 0 ? 'Latest' : fmtDateShort(d.date)}</span>
+              <span className="daychip-day">{d.date === today ? 'Today' : fmtDateShort(d.date)}</span>
               <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : `${d.total ?? ''}`}</span>
             </button>
           )
