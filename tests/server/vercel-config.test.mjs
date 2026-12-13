@@ -196,3 +196,15 @@ describe('V-14 Node.js version', () => {
     expect(pkg.engines.node).toMatch(/^>=20\.12 /)
   })
 })
+
+describe('robots.txt (live 2026-12-14: /robots.txt was 404)', () => {
+  it('is served from public/ (the SPA rewrite skips paths with a dot) and keeps crawlers off the API', () => {
+    const robots = readFileSync(new URL('../../public/robots.txt', import.meta.url), 'utf8')
+    expect(robots).toMatch(/^User-agent: \*$/m)
+    expect(robots).toMatch(/^Disallow: \/api\/$/m)
+    expect(robots).toMatch(/^Disallow: \/data\/$/m)
+    expect(robots).not.toMatch(/^Disallow: \/$/m) // the pages stay indexable
+    const spa = config.rewrites.find((r) => r.destination === '/index.html')
+    expect(new RegExp(`^${spa.source.replace(/\(\?!/g, '(?!')}$`).test('/robots.txt')).toBe(false)
+  })
+})

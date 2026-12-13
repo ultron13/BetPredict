@@ -1,0 +1,6 @@
+# BetPredict: pages may be indexed; the API and the static data snapshots are not pages
+# (each crawl of /api/* runs a function).
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /data/
