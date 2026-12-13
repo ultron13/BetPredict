@@ -3,7 +3,7 @@ import { DateNavigator } from '../components/filters.jsx'
 import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
 import { slateKpis, SETTLED } from '../lib/matches.js'
-import { fmtDateLong, fmtDateTime, fmtPct } from '../lib/format.js'
+import { fmtDateLong, fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
 import { ciText, nText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
 
@@ -12,6 +12,9 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
   const settled = matches.filter((m) => SETTLED.has(m.status))
   // Daily series oldest → newest. stats.daily is preferred; the dates index is the fallback.
   const daily = stats?.daily?.length ? stats.daily : [...dates].reverse()
+  // The newest earlier day with graded picks, offered when this day has none (live 2026-12-13:
+  // Results opened on a morning slate with nothing settled while yesterday had 211).
+  const lastSettled = settled.length ? null : dates.find((d) => d.date < slate.slateDate && d.won + d.lost > 0)
 
   return (
     <div className="page page--results">
@@ -65,6 +68,14 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
             Results appear after the settlement run finds final scores.{' '}
             {k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending
             {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}.
+            {lastSettled && (
+              <>
+                {' '}
+                <button type="button" className="btn btn--ghost" onClick={() => setDate(lastSettled.date)}>
+                  See {fmtDateShort(lastSettled.date)}: {lastSettled.won} won, {lastSettled.lost} lost
+                </button>
+              </>
+            )}
           </EmptyState>
         )}
       </Panel>

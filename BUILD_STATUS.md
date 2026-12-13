@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-13 (Overview says why a ticket has no chance) · commit see `git log -1` · tests 1704/1704 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-13 (Results points to the latest settled day) · commit see `git log -1` · tests 1707/1707 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Results points to the latest settled day (2026-12-13)
+
+Found on the live Results page (375 px, 04:00 UTC): it opens on the newest slate, which has
+nothing settled in the morning, so it said "No settled matches for this day" while 12 Dec
+had 211 graded picks one chip along the date strip. The empty state now ends with a button,
+"See Sat 12 Dec: 100 won, 111 lost", that opens the newest **earlier** day with graded picks.
+No button when no earlier day has any, and never one pointing to a newer day (tests).
 
 ## Overview says why a ticket has no chance (2026-12-13)
 
