@@ -10,6 +10,7 @@ import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../component
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff } from '../lib/format.js'
+import { legStart } from '../lib/matches.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -81,21 +82,7 @@ import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
 import { DaySwitch } from '../components/filters.jsx'
 
 
-/**
- * A leg's start from its match on the slate (or, for a mixed ticket, the other day's slate):
- * tickets are built at midnight and legs built before 2026-12-13 carry only a UTC clock, which
- * may also predate a corrected kick-off. Falls back to what the leg itself stored.
- */
-export function legStart(leg, slates) {
-  for (const s of slates) {
-    if (!s || (leg.date && s.slateDate !== leg.date)) continue
-    for (const sp of s.sports || []) {
-      const m = sp.key === leg.sport && sp.matches?.find((x) => x.id === leg.matchId)
-      if (m?.kickoffUtc) return m.kickoffUtc
-    }
-  }
-  return leg.kickoffUtc ?? null
-}
+export { legStart } // kept here for callers of the page module
 
 export function AccumulatorCard({ acca, slate, go, others = null }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])

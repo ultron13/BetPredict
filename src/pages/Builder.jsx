@@ -16,6 +16,7 @@ import {
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
+import { legStart } from '../lib/matches.js'
 
 /** What a leg's market means for the bet (B13). */
 const legNote = (market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
@@ -77,7 +78,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
         <span className="leg-n num" aria-hidden="true">{index + 1}</span>
         <div className="leg-match">
           <p className="leg-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> {leg.home} v {leg.away}</p>
-          <p className="leg-meta">{fmtDateShort(leg.date)} · {fmtKickoff(leg) || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
+          <p className="leg-meta">{fmtDateShort(leg.date)} · {fmtKickoff({ ...leg, kickoffUtc: legStart(leg, [slate]) }) || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
           {legNote(leg.market) && <p className={`leg-note ${isHighUncertainty(leg.market) ? 'tag-uncertain' : ''}`}>{legNote(leg.market)}</p>}
         </div>
         <ResultBadge status={grade} />
