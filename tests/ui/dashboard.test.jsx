@@ -126,6 +126,30 @@ describe('FeaturedAccaPanel', () => {
     expect(line).not.toHaveTextContent('—')
   })
 
+  it('says why a ticket of expert picks has no chance or fair odds (live 2026-12-13: a bare "—")', () => {
+    const ms = Array.from({ length: 6 }, (_, i) => match({
+      id: `x${i}`, home: `Home${i}`, away: `Away${i}`, probs: null,
+      tips: [i % 2 ? tip('sm', 'Total Goals', 'Over 2.5') : tip('sm', 'Match Result', `Home${i} to win`)],
+    }))
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: ms }])
+    s.accumulators = buildAccumulators(s, { sizes: [2] })
+    const acca = s.accumulators.find((a) => a.status === 'built')
+    expect(acca.combinedProb).toBeNull()
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    const panel = screen.getByRole('region', { name: 'BetPredict accumulator' })
+    expect(panel).toHaveTextContent('Estimated chanceNot available')
+    expect(panel).toHaveTextContent('Fair oddsNot available')
+    expect(panel).toHaveTextContent(`${acca.unestimatedLegs} of 2 legs are expert picks with no probability estimate, so the chance is not shown rather than guessed.`)
+  })
+
+  it('shows no such note when every leg has an estimate', () => {
+    const s = accaSlate()
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    const panel = screen.getByRole('region', { name: 'BetPredict accumulator' })
+    expect(panel).not.toHaveTextContent('Not available')
+    expect(panel).not.toHaveTextContent('no probability estimate')
+  })
+
   it('has empty states for no accumulator, no winner, and an unreachable API', async () => {
     const s = slate(D)
     const { unmount } = render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
