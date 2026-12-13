@@ -21,7 +21,7 @@ export const fmtDateTime = (iso) =>
 export function fmtKickoff(x, timeZone) {
   const t = Date.parse(x?.kickoffUtc ?? '')
   if (!Number.isFinite(t)) return x?.kickoff && x.kickoff !== 'TBD' ? x.kickoff : null
-  return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, ...(timeZone ? { timeZone } : {}) })
+  return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
 }
 
 /** The viewer's calendar date ("YYYY-MM-DD") of a UTC instant; null without one. */

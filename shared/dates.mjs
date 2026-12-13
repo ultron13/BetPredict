@@ -17,7 +17,7 @@ export function kickoffText(m, tz = slateZone()) {
     return m?.kickoff && m.kickoff !== 'TBD' ? `${m.kickoff} (as listed by the source; time zone not stated)` : 'not listed'
   }
   const at = new Date(t)
-  const local = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })
+  const local = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz })
   return tz === 'UTC' ? `${at.toISOString().slice(11, 16)} UTC` : `${local} ${tz} time (${at.toISOString().slice(11, 16)} UTC)`
 }
 

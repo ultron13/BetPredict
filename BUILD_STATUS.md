@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (a ticket never holds one game twice) · commit see `git log -1` · tests 1795/1795 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (local times use an explicit 00–23 clock) · commit see `git log -1` · tests 1795/1795 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Local kick-off times use an explicit 00–23 clock (2026-12-13)
+
+The local-time formatting added today (`fmtKickoff`, `kickoffText`, the assistant's reset
+time) asked for `hour12: false`, which some JavaScript engines resolve to a 1–24 hour cycle
+and print midnight as "24:00"; the formatted time also orders the match lists. They now ask
+for `hourCycle: 'h23'`, as `zoneOffset` in shared/dates.mjs already did.
+
+Also checked (no change): three finished games with a SoccerVital page are unsettled because
+SoccerVital has not yet put their score in the page (it does so hours, sometimes a day, after
+the game; settled pages carry "FT" and are read). The "2:1" in its day-page row is its
+predicted score, not a result.
+
+Test: `tests/ui/local-kickoff.test.jsx`.
 
 ## A ticket never holds one game twice under two spellings (2026-12-13)
 

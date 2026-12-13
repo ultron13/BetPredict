@@ -14,6 +14,9 @@ describe('kick-offs in the viewer\'s time zone', () => {
     expect(fmtKickoff({ kickoff: '18:00' }, 'Africa/Johannesburg')).toBe('18:00') // zone unknown
     expect(fmtKickoff({ kickoff: 'TBD' })).toBeNull()
     expect(fmtKickoff(null)).toBeNull()
+    // Midnight is 00:00, never 24:00 (hour12: false gives h24 in some engines; h23 is explicit).
+    expect(fmtKickoff({ kickoffUtc: '2026-12-13T22:00:00.000Z' }, 'Africa/Johannesburg')).toBe('00:00')
+    expect(fmtKickoff({ kickoffUtc: '2026-12-13T00:05:00.000Z' }, 'UTC')).toBe('00:05')
   })
   it('dates a late game on the viewer\'s day', () => {
     expect(localDateOf('2026-12-13T23:00:00.000Z', 'Africa/Johannesburg')).toBe('2026-12-14')
