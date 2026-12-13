@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (ticket AI summary: allowance note) · commit see `git log -1` · tests 1838/1838 (12 skipped) · coverage 97.69 % statements_
+_Last iteration: 2026-12-13 (ticket AI summary: day ends before reset) · commit see `git log -1` · tests 1839/1839 (12 skipped) · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A missing AI summary says when it will not come (2026-12-13)
+
+- Follow-up to PR #133: `fillSummaries` retries only today's slate in the slate zone
+  (Africa/Johannesburg), which ends at 22:00 UTC, two hours before the allowance resets at
+  midnight UTC. So "written on the next run after that" was untrue for 13 Dec's tickets.
+- Fix: `aiPendingText(meta, tz, { slateDate, zone })` compares the reset (next midnight UTC after
+  `retriedAt`) with the end of the slate day; past it, the card says no summary will come.
+- verify ✅ 1839/1839 (12 skipped), coverage 97.69 %.
 
 ## A waiting AI summary says the allowance is used up (2026-12-13)
 

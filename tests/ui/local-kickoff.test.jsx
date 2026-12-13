@@ -147,9 +147,15 @@ describe('the Sports page counts today\'s settled games (live 2026-12-13: footba
 
 describe('a ticket\'s pending AI summary says why (live 2026-12-13: "Check back shortly" for five hours)', async () => {
   const { aiPendingText } = await import('../../src/pages/Accumulators.jsx')
+  const meta = { status: 'pending', note: 'free daily allowance used up', retriedAt: '2026-12-13T19:57:09.683Z' }
   it('names the used-up allowance and when it resets, in the viewer\'s clock', () => {
-    expect(aiPendingText({ status: 'pending', note: 'free daily allowance used up' }, 'Africa/Johannesburg'))
+    // A slate day in UTC still lasts when the allowance resets, so the summary is still written.
+    expect(aiPendingText(meta, 'Africa/Johannesburg', { slateDate: '2026-12-14', zone: 'UTC' }))
       .toBe("The AI summary is waiting: today's free AI allowance is used up. It resets at 02:00 (midnight UTC), and the summary is written on the next run after that.")
+  })
+  it('says no summary will come when the slate day ends before the reset (live: 13 Dec ends 22:00 UTC)', () => {
+    expect(aiPendingText(meta, 'Africa/Johannesburg', { slateDate: '2026-12-13', zone: 'Africa/Johannesburg' }))
+      .toBe("No AI summary for this ticket: the free AI allowance ran out today and resets at 02:00 (midnight UTC), after this day's tickets stop being summarised.")
   })
   it('keeps the short note while a run is still writing', () => {
     expect(aiPendingText({ status: 'pending' })).toBe('The AI summary is still being written. Check back shortly.')

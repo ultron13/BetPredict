@@ -1,5 +1,6 @@
 // BetPredict's own accumulators: legs chosen from the slate's expert and model
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
+import { slateZone, zonedToUtc, addDays } from '../../shared/dates.mjs'
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
@@ -87,12 +88,21 @@ export { legStart } // kept here for callers of the page module
 /**
  * Why a ticket's AI summary is not there yet. When the run recorded that the free daily
  * allowance is used up (live 2026-12-13: "Check back shortly" stood for five hours), say so and
- * when it comes back: the allowance resets at midnight UTC, shown in the viewer's clock.
+ * when it comes back: the allowance resets at midnight UTC, shown in the viewer's clock. Missing
+ * summaries are retried only while the slate's day lasts in the slate's zone
+ * (`fillSummaries`), so when the reset comes after that day ends the summary will not come.
  */
-export function aiPendingText(meta, timeZone) {
+export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } = {}) {
   if (!/allowance/i.test(meta?.note ?? '')) return 'The AI summary is still being written. Check back shortly.'
-  const reset = new Date(0).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
-  return `The AI summary is waiting: today's free AI allowance is used up. It resets at ${reset} (midnight UTC), and the summary is written on the next run after that.`
+  const at = Date.parse(meta?.retriedAt ?? '')
+  const from = Number.isFinite(at) ? at : Date.now()
+  const reset = Math.floor(from / 86_400_000) * 86_400_000 + 86_400_000
+  const clock = new Date(reset).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
+  const dayEnd = slateDate ? Date.parse(zonedToUtc(addDays(slateDate, 1), '00:00', zone) ?? '') : NaN
+  if (Number.isFinite(dayEnd) && reset >= dayEnd) {
+    return `No AI summary for this ticket: the free AI allowance ran out today and resets at ${clock} (midnight UTC), after this day's tickets stop being summarised.`
+  }
+  return `The AI summary is waiting: today's free AI allowance is used up. It resets at ${clock} (midnight UTC), and the summary is written on the next run after that.`
 }
 
 export function AccumulatorCard({ acca, slate, go, others = null }) {
@@ -149,7 +159,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
           ? <p className="muted">Not shown: it was written from the retired placeholder model&apos;s numbers.</p>
           : acca.ai?.summary ? <p>{acca.ai.summary}</p>
             : acca.aiSkipped ? <p className="muted">No AI summary for this ticket (summaries are written for ticket 1 of each size).</p>
-              : acca.aiPending ? <p className="muted">{aiPendingText(slate.accumulatorsMeta?.ai)}</p>
+              : acca.aiPending ? <p className="muted">{aiPendingText(slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })}</p>
               : <p className="muted">No AI summary was generated for this accumulator.</p>}
       </section>
 
