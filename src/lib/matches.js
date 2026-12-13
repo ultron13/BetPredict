@@ -2,7 +2,7 @@
 // needs precomputed once per slate (headline, consensus, status), plus filtering.
 import { pickHeadline, buildConsensus, pickOutcome, sourceKind } from '../../shared/predictions.mjs'
 import { sportMeta } from './catalog.js'
-import { fmtDayMonth } from './format.js'
+import { fmtDayMonth, fmtKickoff, localDateOf } from './format.js'
 import { isNoResultSource } from '../../shared/coverage.mjs'
 
 /**
@@ -28,9 +28,9 @@ export function matchStatus(m, slateDate, now = new Date(), todayISO) {
   return mins > now.getHours() * 60 + now.getMinutes() ? 'upcoming' : 'awaiting'
 }
 
-/** "8 Dec" when the stated kick-off (UTC) is on another date than the slate; otherwise null. */
-export function kickoffDay(m, slateDate) {
-  const d = /^\d{4}-\d{2}-\d{2}/.exec(m.kickoffUtc ?? '')?.[0]
+/** "8 Dec" when the kick-off falls on another date than the slate, in the viewer's time; otherwise null. */
+export function kickoffDay(m, slateDate, timeZone) {
+  const d = localDateOf(m.kickoffUtc, timeZone)
   return d && d !== slateDate ? fmtDayMonth(d) : null
 }
 
@@ -47,9 +47,9 @@ export function visibleMatches(matches, { slateDate, today, path }) {
 
 /**
  * @param {any} slate
- * @param {{ now?: Date, todayISO?: string }} [opts]
+ * @param {{ now?: Date, todayISO?: string, timeZone?: string }} [opts]
  */
-export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
+export function enrichSlate(slate, { now = new Date(), todayISO, timeZone } = {}) {
   if (!slate) return []
   const out = []
   for (const sport of slate.sports || []) {
@@ -78,13 +78,14 @@ export function enrichSlate(slate, { now = new Date(), todayISO } = {}) {
         hasMarket: m.tips.some((t) => sourceKind(t.source) === 'market') || m.probsSource === 'market',
         hasOdds: m.tips.some((t) => Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
         status: matchStatus(m, slate.slateDate, now, todayISO),
-        kickoffDay: kickoffDay(m, slate.slateDate),
+        kickoffDay: kickoffDay(m, slate.slateDate, timeZone),
+        time: fmtKickoff(m, timeZone),
         // Why a match has no statistics (B12): the provider's state on the run that built the slate.
         statsStatus: sport.key === 'football' ? (slate.statsMeta?.status ?? 'not_configured') : 'not_supported',
       })
     }
   }
-  return out.sort((a, b) => kickoffKey(a.kickoff) - kickoffKey(b.kickoff) || a.home.localeCompare(b.home))
+  return out.sort((a, b) => kickoffKey(a.time ?? a.kickoff) - kickoffKey(b.time ?? b.kickoff) || a.home.localeCompare(b.home))
 }
 
 const kickoffKey = (k) => {

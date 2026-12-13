@@ -9,7 +9,7 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
-import { fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff } from '../lib/format.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -169,7 +169,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
                 <tr key={`${l.sport}|${l.matchId}`}>
                   <td className="ta-r num muted">{i + 1}</td>
                   <td><span className="acca-sport"><Icon {...ICON} size={14} /><span className="sr-only">{name}</span></span> {l.home} v {l.away}</td>
-                  <td className="num">{l.date && l.date !== slate.slateDate ? `${fmtDateShort(l.date)} ` : ''}{l.kickoff || 'TBC'}</td>
+                  <td className="num">{l.date && l.date !== slate.slateDate ? `${fmtDateShort(l.date)} ` : ''}{fmtKickoff(l) || 'TBC'}</td>
                   <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
                   <td>
                     {(() => {

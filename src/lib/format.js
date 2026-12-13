@@ -13,6 +13,24 @@ export const fmtDayMonth = (iso) => (iso ? noon(iso).toLocaleDateString('en-GB',
 export const fmtDateTime = (iso) =>
   iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
 
+/**
+ * A kick-off in the viewer's own clock time ("16:00" in Johannesburg for 14:00 UTC). Sources'
+ * times are stored in UTC and were shown unlabelled, so a viewer outside UTC read every
+ * start as hours early (2026-12-13). Without a UTC instant the stated time is shown as given.
+ */
+export function fmtKickoff(x, timeZone) {
+  const t = Date.parse(x?.kickoffUtc ?? '')
+  if (!Number.isFinite(t)) return x?.kickoff && x.kickoff !== 'TBD' ? x.kickoff : null
+  return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, ...(timeZone ? { timeZone } : {}) })
+}
+
+/** The viewer's calendar date ("YYYY-MM-DD") of a UTC instant; null without one. */
+export function localDateOf(iso, timeZone) {
+  const t = Date.parse(iso ?? '')
+  if (!Number.isFinite(t)) return null
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', ...(timeZone ? { timeZone } : {}) }).format(new Date(t))
+}
+
 /** "3 min ago" / "5 h ago" / "2 d ago" relative to `now`. */
 export function fmtAgo(iso, now = Date.now()) {
   if (!iso) return '—'

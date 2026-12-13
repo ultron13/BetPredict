@@ -31,6 +31,9 @@ export default defineConfig({
         test: {
           name: 'ui',
           environment: 'jsdom',
+          // Kick-offs are shown in the viewer's time zone: fix it, so a run in Johannesburg
+          // and one on CI (UTC) see the same times.
+          env: { TZ: 'UTC' },
           include: ['tests/ui/**/*.test.{js,jsx}'],
           setupFiles: ['tests/ui/setup.js'],
           // Full-app renders under jsdom can exceed the 5 s default on a loaded machine; the

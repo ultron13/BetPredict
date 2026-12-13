@@ -141,6 +141,7 @@ export function legCandidates(match, sportKey) {
       home: match.home,
       away: match.away,
       kickoff: match.kickoff || null,
+      ...(match.kickoffUtc ? { kickoffUtc: match.kickoffUtc } : {}),
       link: match.link || null,
       market: e.market,
       pick: e.pick,
