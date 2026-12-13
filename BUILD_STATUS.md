@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (keyboard-reachable table scroll) · commit see `git log -1` · tests 1768/1768 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (match detail heading levels) · commit see `git log -1` · tests 1770/1770 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Match details use heading levels that follow their section (2026-12-13)
+
+A by-hand accessibility pass over 13 live pages (unnamed buttons and links, unlabelled fields,
+images without alt, duplicate ids, skipped heading levels) found one fault: a match's details
+put "Expert consensus", "Bookmaker market" and "BetPredict Model" in h4 and "Match statistics"
+in h3, directly under the page's h1. New `SectionHeading` (src/components/ui.jsx) takes its
+level from the section, h2 under a page title and h3 inside a titled panel, as `EmptyState`
+already did.
 
 ## Sideways-scrolling tables are reachable by keyboard (2026-12-13)
 

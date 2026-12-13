@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from 'react'
 import {
   CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash,
 } from 'lucide-react'
-import { ICON, ExternalAnchor, TableScroll } from './ui.jsx'
+import { ICON, ExternalAnchor, TableScroll, SectionHeading } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
 import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
@@ -261,7 +261,7 @@ export function SignalComparison({ match }) {
   return (
     <div className="signals">
       <div className="signal">
-        <h4 className="signal-title"><Users {...ICON} size={14} /> Expert consensus</h4>
+        <SectionHeading className="signal-title"><Users {...ICON} size={14} /> Expert consensus</SectionHeading>
         {c.n ? (
           <table className="mini-table">
             <tbody>
@@ -282,7 +282,7 @@ export function SignalComparison({ match }) {
         <ConsensusProbability match={match} />
       </div>
       <div className="signal">
-        <h4 className="signal-title"><Landmark {...ICON} size={14} /> Bookmaker market</h4>
+        <SectionHeading className="signal-title"><Landmark {...ICON} size={14} /> Bookmaker market</SectionHeading>
         {probsSource === 'market' ? (
           <>
             <p>Favourite: <strong>{outcomeName(c.market, home, away)}</strong></p>
@@ -295,7 +295,7 @@ export function SignalComparison({ match }) {
         )}
       </div>
       <div className="signal">
-        <h4 className="signal-title"><Bot {...ICON} size={14} /> BetPredict Model</h4>
+        <SectionHeading className="signal-title"><Bot {...ICON} size={14} /> BetPredict Model</SectionHeading>
         {c.model ? (
           <>
             <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>

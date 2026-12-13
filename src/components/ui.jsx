@@ -53,6 +53,15 @@ export function Panel({ title, meta, actions, children, className = '', id }) {
   )
 }
 
+/**
+ * A heading at the level of the section it is in: h2 under the page title, h3 inside a titled
+ * panel (2026-12-13: a match's details used h4 and h3 under the page's h1, skipping levels).
+ */
+export function SectionHeading({ className, children }) {
+  const H = useContext(HeadingLevel) === 3 ? 'h3' : 'h2'
+  return <H className={className}>{children}</H>
+}
+
 export function EmptyState({ title, children, action }) {
   const H = useContext(HeadingLevel) === 3 ? 'h3' : 'h2'
   return (
