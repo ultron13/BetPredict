@@ -217,6 +217,18 @@ describe('scrapers (mocked network)', () => {
     expect(map.get('celtics|knicks').probs).toBeTruthy()
     expect(report).toMatchObject({ status: 'ok', count: 1 })
   })
+  it('Sportskeeda other sports: the slug\'s date goes with the verdict, so a past preview can leave the slate (2026-12-13)', async () => {
+    quiet()
+    const old = '/basketball/okc-thunder-vs-brooklyn-nets-preview-betting-tips-game-prediction-mar-18-2025-26-nba-season'
+    stubNetwork([
+      ['https://www.sportskeeda.com/basketball/okc-thunder-vs-brooklyn-nets', 'Moneyline: Thunder (-900), Nets (+600)'],
+      ['https://www.sportskeeda.com/basketball/celtics-vs-knicks', 'Moneyline: Celtics (-200), Knicks (+150)'],
+      ['https://www.sportskeeda.com/basketball', `<a href="${old}">x</a><a href="/basketball/celtics-vs-knicks-prediction-odds">y</a>`],
+    ])
+    const { map } = await scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball'])
+    expect(map.get('okc thunder|brooklyn nets')?.matchDate ?? [...map.values()].find((v) => v.link.endsWith(old))?.matchDate).toBe('2026-03-18')
+    expect(map.get('celtics|knicks')).not.toHaveProperty('matchDate')
+  })
   it('Sportskeeda other sports: unreachable sections are an error', async () => {
     quiet()
     stubNetwork([])
