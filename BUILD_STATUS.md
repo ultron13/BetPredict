@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (Sportskeeda sport previews dated by slug) · commit see `git log -1` · tests 1727/1727 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (yes/no question tips graded) · commit see `git log -1` · tests 1731/1731 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Yes/no question tips graded from the score (2026-12-13)
+
+Sportskeeda writes some tips as questions, and they were all graded void although the final
+score decides them: "Over 2.5 goals: Yes" (the goals rule looks for a line in the pick),
+"Game to feature more than 2.5 goals: Yes", "Both sides to score: Yes" (only "both teams" was
+known) and "Hibernian to score: Yes". 13 such tips were on the 13 Dec slate. New
+`questionTip` (shared/predictions.mjs) maps over/more than N goals to Total Goals Over N (No:
+Under N), under/fewer than N to Under N, both teams/sides to score to Both Teams To Score, and
+"<team> to score" to that side scoring when the team is one of the two. `settleTip` applies it
+first, so tips already stored settle correctly; the tip-line parser applies it, so new tips show
+in the app's markets. Cards, corners, first scorer and player tips stay void (no data for them).
 
 ## Sportskeeda basketball/cricket previews dated by their slug (2026-12-13)
 

@@ -32,7 +32,7 @@ describe('I-17 Sportskeeda football predictions', () => {
     expect(tips).toEqual([
       { market: 'Result', pick: 'Barcelona to win', odds: null, oddsKind: null, confidence: null },
       { market: 'Total Goals', pick: 'Over 2.5', odds: null, oddsKind: null, confidence: null },
-      { market: 'Both teams to score', pick: 'Yes', odds: null, oddsKind: null, confidence: null },
+      { market: 'Both Teams To Score', pick: 'Yes', odds: null, oddsKind: null, confidence: null },
     ])
     expect(tips.map((t) => canonicalMarket(t.market))).toEqual(['Match Result', 'Total Goals', 'Both Teams To Score'])
     // the older format still reads
@@ -61,7 +61,7 @@ describe('I-17 Sportskeeda football predictions', () => {
     expect(e).toMatchObject({ source: 'sk', hg: 2, ag: 1, home: 'Barcelona', away: 'Manchester City', link: URL_BARCA, matchDate: '2026-12-08' })
     expect(e.kickoffUtc).toBeUndefined() // a date, never a guessed time
     expect(tipsFromProvider(e, 'Barcelona', 'Manchester City').map((t) => [t.market, t.pick])).toEqual([
-      ['Result', 'Barcelona to win'], ['Total Goals', 'Over 2.5'], ['Both teams to score', 'Yes'], ['Correct Score', '2-1'],
+      ['Result', 'Barcelona to win'], ['Total Goals', 'Over 2.5'], ['Both Teams To Score', 'Yes'], ['Correct Score', '2-1'],
     ])
     expect(report).toMatchObject({ status: 'ok', count: 1 }) // West Brom's page answered 404: skipped
     expect(f.mock.calls.map(([u]) => String(u))).toContain('https://www.sportskeeda.com/news-sitemap.xml')
@@ -119,6 +119,13 @@ describe('Sportskeeda match date from the article slug (2026-12-12)', () => {
     const slate = { slateDate: '2026-12-13', sports: [{ ...bball, count: matches.length, matches }] }
     dropOtherDayMatches(slate, '2026-12-13')
     expect(slate.sports[0].matches.map((m) => m.home)).toEqual(['Celtics'])
+  })
+
+  it('question-style tip lines come out in the app\'s markets (2026-12-13)', () => {
+    const html = '<p>Tip 1 - Over 2.5 goals: Yes</p><p>Tip 2 - Both sides to score: No</p><p>Tip 3 - Hibernian to score: Yes</p>'
+    expect(extractTipLines(html).map((t) => [t.market, t.pick])).toEqual([
+      ['Total Goals', 'Over 2.5'], ['Both Teams To Score', 'No'], ['Hibernian to score', 'Yes'],
+    ])
   })
 
   const sk = (key, home, away, matchDate, extra = {}) => [key, { source: 'sk', hg: 1, ag: 0, extra: [], home, away, link: `https://x/${key}`, ...(matchDate ? { matchDate } : {}), ...extra }]

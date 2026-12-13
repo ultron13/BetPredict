@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   pickOutcome, pickHeadline, settleTip, normalizeTip, normalizeMatch, normalizeSlate, probsSourceOf,
-  buildConsensus, sourceKind, isResultMarket, normName,
+  buildConsensus, sourceKind, isResultMarket, normName, questionTip,
 } from '../../shared/predictions.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
 import { selectionOptions } from '../../shared/slip.mjs'
@@ -278,5 +278,53 @@ describe('retired placeholder model in stored slates (A3 slice 2)', () => {
     expect(n.accumulators[1].legacy).toBeUndefined()
     expect(normalizeSlate(slate()).legacyModel).toBe(false) // the shared fixture stands in for a fitted model
     expect(normalizeSlate(slate('2026-12-05', [{ key: 'football', matches: [match({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] })] }])).legacyModel).toBe(false)
+  })
+})
+
+// 2026-12-13: Sportskeeda writes some tips as yes/no questions. "Over 2.5 goals: Yes" (Real
+// Sociedad v Getafe), "Game to feature more than 2.5 goals: Yes" (Lyon v Marseille), "Both
+// sides to score: Yes" and "Hibernian to score: Yes" were all graded void.
+describe('yes/no question tips', () => {
+  const H = 'Hibernian'
+  const A = 'Rangers'
+  const g = (market, pick, hg, ag) => settleTip(tip('sk', market, pick), hg, ag, H, A)
+
+  it('reads goal lines, both-teams-to-score and a named team scoring', () => {
+    expect(questionTip({ market: 'Over 2.5 goals', pick: 'Yes' })).toMatchObject({ market: 'Total Goals', pick: 'Over 2.5' })
+    expect(questionTip({ market: 'Over 2.5 goals', pick: 'No' })).toMatchObject({ market: 'Total Goals', pick: 'Under 2.5' })
+    expect(questionTip({ market: 'Game to feature more than 2.5 goals', pick: 'Yes' })).toMatchObject({ market: 'Total Goals', pick: 'Over 2.5' })
+    expect(questionTip({ market: 'Under 3.5 goals', pick: 'No' })).toMatchObject({ market: 'Total Goals', pick: 'Over 3.5' })
+    expect(questionTip({ market: 'Match to have fewer than 1.5 goals', pick: 'yes.' })).toMatchObject({ market: 'Total Goals', pick: 'Under 1.5' })
+    expect(questionTip({ market: 'Both sides to score', pick: 'Yes' })).toMatchObject({ market: 'Both Teams To Score', pick: 'Yes' })
+    expect(questionTip({ market: 'Hibernian to score', pick: 'Yes' }, H, A)).toMatchObject({ market: 'Team To Score', side: 'home', pick: 'Yes' })
+    expect(questionTip({ market: 'Rangers to score', pick: 'No' }, H, A)).toMatchObject({ side: 'away', pick: 'No' })
+  })
+
+  it('leaves everything else as it was', () => {
+    for (const t of [
+      { market: 'Over 4.5 cards', pick: 'No' },
+      { market: 'Over 10.5 corners', pick: 'Yes' },
+      { market: 'First to score', pick: 'Bayern' },
+      { market: 'Amine Gouiri to score or assist for Marseille', pick: 'Yes' },
+      { market: 'Total Goals', pick: 'Over 2.5' },
+      { market: 'Over 2.5 goals', pick: 'Maybe' },
+    ]) expect(questionTip(t, H, A)).toBe(t)
+    const player = { market: 'Kevin Nisbet to score', pick: 'Yes' }
+    expect(questionTip(player, H, A)).toBe(player) // a player, not a side: stays void
+    expect(questionTip({ market: 'Hibernian to score', pick: 'Yes' })).toMatchObject({ market: 'Hibernian to score' }) // no teams given
+  })
+
+  it('grades them from the final score', () => {
+    expect(g('Over 2.5 goals', 'Yes', 2, 1)).toBe('won')
+    expect(g('Over 2.5 goals', 'Yes', 1, 1)).toBe('lost')
+    expect(g('Over 2.5 goals', 'No', 1, 1)).toBe('won')
+    expect(g('Game to feature more than 2.5 goals', 'Yes', 0, 3)).toBe('won')
+    expect(g('Both sides to score', 'Yes', 1, 1)).toBe('won')
+    expect(g('Both sides to score', 'Yes', 2, 0)).toBe('lost')
+    expect(g('Hibernian to score', 'Yes', 1, 2)).toBe('won')
+    expect(g('Hibernian to score', 'Yes', 0, 2)).toBe('lost')
+    expect(g('Rangers to score', 'No', 1, 0)).toBe('won')
+    expect(g('Over 4.5 cards', 'No', 1, 0)).toBe('void')
+    expect(g('Kevin Nisbet to score', 'Yes', 1, 0)).toBe('void')
   })
 })
