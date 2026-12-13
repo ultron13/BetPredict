@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from 'react'
 import {
   CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash,
 } from 'lucide-react'
-import { ICON, ExternalAnchor } from './ui.jsx'
+import { ICON, ExternalAnchor, TableScroll } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
 import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
@@ -361,7 +361,7 @@ export function PredictionBreakdown({ match }) {
     <div className="breakdown">
       <SignalComparison match={match} />
       {rows.length === 0 ? <p className="muted breakdown-empty">No source has a prediction for this match.</p> : (
-      <div className="table-scroll">
+      <TableScroll className="table-scroll">
         <table className="data-table breakdown-table">
           <caption className="sr-only">All predictions for {match.home} vs {match.away}</caption>
           <thead>
@@ -405,7 +405,7 @@ export function PredictionBreakdown({ match }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       )}
       <p className="breakdown-foot">
         <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).

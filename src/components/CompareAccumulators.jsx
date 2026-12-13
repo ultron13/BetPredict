@@ -5,7 +5,7 @@ import { AlertTriangle, X } from 'lucide-react'
 import { compareSlips } from '../../shared/compare.mjs'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 import { fmtOdds } from '../lib/format.js'
-import { IconButton, ICON } from './ui.jsx'
+import { IconButton, ICON, TableScroll } from './ui.jsx'
 
 /** A chance as a percentage with two significant figures (0.0012 → 0.12%; 1 → 100%). */
 export function fmtChance(p) {
@@ -49,7 +49,7 @@ export default function CompareAccumulators({ slips, onClose }) {
         </ul>
       )}
 
-      <div className="table-wrap">
+      <TableScroll className="table-wrap">
         <table className="data-table compare-table">
           <caption className="sr-only">Figures for each accumulator</caption>
           <thead>
@@ -61,13 +61,13 @@ export default function CompareAccumulators({ slips, onClose }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
 
       <h3 className="compare-sub">Shared matches</h3>
       {r.shared.length === 0
         ? <p className="muted panel-pad">No match appears in more than one of these accumulators.</p>
         : (
-          <div className="table-wrap">
+          <TableScroll className="table-wrap">
             <table className="data-table">
               <caption className="sr-only">Matches in more than one accumulator</caption>
               <thead><tr><th scope="col">Match</th>{r.items.map((it) => <th key={it.index} scope="col">{it.name}</th>)}<th scope="col">Relation</th></tr></thead>
@@ -84,11 +84,11 @@ export default function CompareAccumulators({ slips, onClose }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         )}
 
       <h3 className="compare-sub">Together</h3>
-      <div className="table-wrap">
+      <TableScroll className="table-wrap">
         <table className="data-table">
           <caption className="sr-only">Chances for each pair of accumulators</caption>
           <thead>
@@ -113,7 +113,7 @@ export default function CompareAccumulators({ slips, onClose }) {
             )}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <p className="acca-note">
         “Both win” treats a selection in both accumulators as one event, and legs of the same match jointly; “If independent” multiplies the two chances as if they shared nothing.
         φ is the correlation between the two accumulators winning: 0 when independent, positive when they tend to win together, negative when one winning makes the other less likely.

@@ -2,6 +2,7 @@
 // football-data.org. Every field without data says "Not available" and why; nothing is
 // estimated or filled in.
 import { fmtDateTime, fmtDayMonth } from '../lib/format.js'
+import { TableScroll } from './ui.jsx'
 
 const REASON = {
   not_supported: 'Statistics are collected for football only.',
@@ -59,13 +60,13 @@ export function MatchStats({ match: m }) {
   return (
     <section className="match-stats" aria-label="Match statistics">
       {title}
-      <div className="table-scroll">
+      <TableScroll className="table-scroll">
         <table className="data-table">
           <caption className="sr-only">{`${s.competition.name}: league table and form`}</caption>
           <thead><tr><th scope="col">{s.competition.name}</th><th scope="col">Position</th><th scope="col">Points / played</th><th scope="col">Goals (diff.)</th><th scope="col">Form, last 5 <span className="muted">(goals)</span></th></tr></thead>
           <tbody><Side label={m.home} side={s.home} /><Side label={m.away} side={s.away} /></tbody>
         </table>
-      </div>
+      </TableScroll>
       <p className="stats-h2h">
         <strong>Head-to-head this season: </strong>
         {!h ? NA : h.matches.length === 0 ? 'No meeting yet this season in this competition.' : (

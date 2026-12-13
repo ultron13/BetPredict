@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (track record loading state) · commit see `git log -1` · tests 1765/1765 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (keyboard-reachable table scroll) · commit see `git log -1` · tests 1768/1768 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Sideways-scrolling tables are reachable by keyboard (2026-12-13)
+
+On production at 390 px, a scan of eleven pages found tables that scroll sideways inside boxes
+with no link or button: Accumulators (536 px in 305), Results (786 in 341) and one on Sources
+(780 in 341). A keyboard user could not scroll them (WCAG 2.1.1). New `TableScroll`
+(src/components/ui.jsx) replaces all 23 `table-scroll` / `table-wrap` boxes: while its content
+is wider than the box it is a focusable region named after its table ("… (scrolls sideways)"),
+so the arrow keys scroll it; when the table fits it adds no Tab stop. Test:
+tests/ui/table-scroll.test.jsx.
 
 ## Track records say "Loading…" while the statistics load (2026-12-13)
 

@@ -2,7 +2,7 @@
 // from the assistant); odds and returns are calculated here, never invented.
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
-import { Panel, EmptyState, ICON, IconButton } from '../components/ui.jsx'
+import { Panel, EmptyState, ICON, IconButton, TableScroll } from '../components/ui.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import CompareAccumulators from '../components/CompareAccumulators.jsx'
 import { MAX_COMPARE } from '../../shared/compare.mjs'
@@ -310,7 +310,7 @@ function SavedList({ slipApi, slates }) {
       {canCurrent && <label className="compare-current">{check(CURRENT, 'Compare the accumulator being built')} Include the accumulator being built</label>}
       <button type="button" className="btn" disabled={ids.length < 2} onClick={() => setOpen(true)}>Compare ({ids.length})</button>
     </div>
-    <div className="table-wrap">
+    <TableScroll className="table-wrap">
       <table className="data-table">
         <caption className="sr-only">Saved accumulators</caption>
         <thead>
@@ -350,7 +350,7 @@ function SavedList({ slipApi, slates }) {
           })}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
     {showing && <CompareAccumulators slips={slips} onClose={() => setOpen(false)} />}
     </>
   )

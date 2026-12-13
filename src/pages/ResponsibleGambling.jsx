@@ -1,7 +1,7 @@
 // Responsible gambling: what BetPredict is and is not, warning signs, tools, and where
 // to get free help (backlog B3). Organisations are listed with their own websites so
 // readers can confirm current numbers there.
-import { Panel } from '../components/ui.jsx'
+import { Panel, TableScroll } from '../components/ui.jsx'
 
 const ext = { target: '_blank', rel: 'noreferrer noopener' }
 
@@ -54,7 +54,7 @@ export default function ResponsibleGambling() {
       </Panel>
 
       <Panel title="Free, confidential help" id="rg-4">
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="table">
             <caption className="sr-only">Support organisations by region</caption>
             <thead><tr><th scope="col">Where</th><th scope="col">Organisation</th><th scope="col">What they offer</th></tr></thead>
@@ -68,7 +68,7 @@ export default function ResponsibleGambling() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
         <p className="dash-note">Numbers and services can change; each organisation's website has the current details. If you are in immediate danger, call your local emergency number.</p>
       </Panel>
     </div>

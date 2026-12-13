@@ -2,7 +2,7 @@
 // Lower is better for every score. The model is judged against the market only on the
 // matches both forecast, and a difference is called evidence only when Diebold–Mariano
 // says so.
-import { EmptyState } from './ui.jsx'
+import { EmptyState, TableScroll } from './ui.jsx'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const f3 = (x) => (Number.isFinite(x) ? x.toFixed(3) : '—')
@@ -39,7 +39,7 @@ export function ProbabilityScores({ scores }) {
   const ex = scores.excluded || {}
   return (
     <>
-      <div className="table-scroll">
+      <TableScroll className="table-scroll">
         <table className="table">
           <caption className="sr-only">Average proper scores of each forecaster (lower is better)</caption>
           <thead>
@@ -66,7 +66,7 @@ export function ProbabilityScores({ scores }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <p className="dash-line">{verdict(scores.paired)}</p>
       <p className="dash-note">
         Lower is better. Log loss is the main score; RPS respects the order home, draw, away; Brier is the squared error.
