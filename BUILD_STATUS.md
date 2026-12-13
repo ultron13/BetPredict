@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-13 (Results points to the latest settled day) · commit see `git log -1` · tests 1707/1707 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-13 (Accumulators: fair odds say Not available) · commit see `git log -1` · tests 1707/1707 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Accumulators: fair odds say "Not available"; size column stays on one line (2026-12-13)
+
+Found on the live Accumulators page (360 px): a ticket without an estimate showed "Estimated
+chance: Not available" beside "Fair odds: —". Both now say "Not available" (the two existing
+tests check both figures). In the track-record table the Size column wrapped "2 legs" onto
+two lines at phone width; it no longer wraps (`.nowrap`).
 
 ## Results points to the latest settled day (2026-12-13)
 
