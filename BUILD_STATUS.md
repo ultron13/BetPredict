@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (bettingexpert times read as Danish time) · commit see `git log -1` · tests 1779/1779 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (one women's marker in Statarea names) · commit see `git log -1` · tests 1780/1780 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Statarea names carry one women's marker (2026-12-13)
+
+Statarea appends "(w)" even to names that already say so, so the live slate showed "Brighton &
+Hove Albion Women (w)", "Granada Femenino (w)" and "Atletico Madrid Femenino (w)". A trailing
+"(w)" is now dropped when the name already says Women, Ladies, Femenino, Feminino, Femminile or
+Frauen; "Athletic Club (w)" keeps it, as it is the only marker. Team keys already read both as
+one women's side, so matching is unchanged.
+
+Test: `tests/scripts/women-fixtures.test.mjs`.
 
 ## bettingexpert's kick-off times are read as Danish time, not UTC (2026-12-13)
 

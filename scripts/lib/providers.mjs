@@ -363,6 +363,9 @@ export async function scrapeSportsMole() {
 // Checked again 2026-12-13 against 43 kick-offs known from other sources: European leagues read
 // UTC+2 (Athens), but J-League, Turkish lower leagues and Central America read UTC+1 (13 of
 // 43), so no single zone converts its times; 151 of today's 159 Statarea-only matches stay TBD.
+/** Statarea adds "(w)" even to a name that already says so ("Granada Femenino (w)"): keep one. */
+export const oneWomenMark = (name) => (/\b(women|ladies|femenino|feminino|femminile|frauen)\b/i.test(name) ? name.replace(/\s*\(w\)\s*$/i, '') : name)
+
 export const STATAREA_URL = 'https://www.statarea.com/predictions'
 const STATAREA_TIPS = new Set(['1', 'X', '2'])
 
@@ -381,8 +384,8 @@ export function parseStatarea(html) {
       if (!tip || !STATAREA_TIPS.has(tip) || !date || !host || !guest) continue
       // A played match shows its score as a link; an upcoming one shows "-".
       if (!/<div class='goals'>-<\/div>/.test(host[1])) continue
-      const home = decode(host[2]).slice(0, 80)
-      const away = decode(guest[2]).slice(0, 80)
+      const home = oneWomenMark(decode(host[2]).slice(0, 80))
+      const away = oneWomenMark(decode(guest[2]).slice(0, 80))
       const pick = tip === '1' ? `${home} to win` : tip === '2' ? `${away} to win` : 'Draw'
       out.push({ home, away, date, league: league ? decode(league).slice(0, 80) : null, tip, pick })
     }
