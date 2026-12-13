@@ -4,6 +4,11 @@
 import { fmtDateTime } from '../lib/format.js'
 
 const SCHEDULE = 'New tickets are posted every day at midnight.'
+// Why the day's published tickets were rebuilt (accumulatorsMeta.rebuilt.reason).
+const REBUILT_REASON = {
+  excluded: 'a ticket held a match taken off the slate by hand',
+  invalid: 'a ticket held a match no longer on the slate, or one match twice',
+}
 
 export function postedTickets(slate) {
   const built = (slate?.accumulators || []).filter((a) => a.status === 'built')
@@ -24,10 +29,15 @@ export default function TicketsPosted({ slate, className = 'dash-line' }) {
     )
   }
   if (!count) return <p className={className}><span>No tickets posted for this date. {SCHEDULE}</span></p>
+  const rebuilt = slate?.accumulatorsMeta?.rebuilt
   return (
     <p className={className}><span>
       {count} ticket{count === 1 ? '' : 's'} posted{' '}
-      {at ? <time dateTime={at}>{fmtDateTime(at)}</time> : 'with the daily update'}. {SCHEDULE}
+      {at ? <time dateTime={at}>{fmtDateTime(at)}</time> : 'with the daily update'}.{' '}
+      {rebuilt?.previousBuiltAt && (
+        <>Rebuilt then: {REBUILT_REASON[rebuilt.reason] ?? 'a published ticket was found to be wrong'} (first posted <time dateTime={rebuilt.previousBuiltAt}>{fmtDateTime(rebuilt.previousBuiltAt)}</time>).{' '}</>
+      )}
+      {SCHEDULE}
     </span></p>
   )
 }

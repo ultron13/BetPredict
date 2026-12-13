@@ -508,11 +508,23 @@ describe('TicketsPosted in a flex line', () => {
     ['provisional', { ...s, accumulatorsMeta: { ...s.accumulatorsMeta, provisional: true } }],
     ['none', { accumulators: [] }],
     ['no time', { accumulators: [{ status: 'built' }] }],
+    ['rebuilt', { ...s, accumulatorsMeta: { ...s.accumulatorsMeta, rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-11T22:00:00Z' } } }],
   ])('keeps the %s sentence in a single child of the line', (_, sl) => {
     const { container } = render(<TicketsPosted slate={sl} className="dash-line" />)
     const p = container.querySelector('p.dash-line')
     expect(p.childNodes).toHaveLength(1)
     expect(p.firstChild.nodeType).toBe(1)
     expect(p.textContent).toMatch(/\.$/)
+  })
+})
+
+describe('TicketsPosted says why the day\'s tickets were rebuilt (2026-12-13)', () => {
+  it('names the reason and when the replaced tickets were posted', () => {
+    const base = { accumulators: [{ status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-13T15:29:00Z' } }
+    const text = (meta) => render(<TicketsPosted slate={{ ...base, accumulatorsMeta: { ...base.accumulatorsMeta, ...meta } }} />).container.textContent
+    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: a ticket held a match no longer on the slate, or one match twice \(first posted .+\)\. New tickets are posted every day at midnight\.$/)
+    expect(text({ rebuilt: { reason: 'excluded', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/taken off the slate by hand/)
+    expect(text({ rebuilt: { reason: 'other', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/a published ticket was found to be wrong/)
+    expect(text({})).not.toMatch(/Rebuilt/)
   })
 })

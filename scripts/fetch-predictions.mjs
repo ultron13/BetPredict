@@ -267,12 +267,16 @@ export async function run({
 
   // Matches excluded by hand (config/excluded-matches.json) leave the slate on every run,
   // also when the stored slate carried them. Published tickets holding one are rebuilt.
+  // Why published tickets were rebuilt during the day, shown with them (2026-12-13: today's
+  // read "posted 17:29 … posted every day at midnight" with no reason).
+  let rebuilt = null
   const excludedList = excluded ?? await loadExcludedMatches()
   const { removed, sizesHit } = dropExcludedMatches(payload, excludedList)
   if (removed.length) {
     console.log(`[fetch] excluded by config/excluded-matches.json: ${removed.join(', ')}`)
     if (sizesHit.length) {
       console.log(`[fetch] rebuilding the published accumulators: sizes ${sizesHit.join(', ')} held an excluded match`)
+      rebuilt = { reason: 'excluded', previousBuiltAt: payload.accumulatorsMeta?.builtAt ?? null }
       delete payload.accumulators
       delete payload.accumulatorsMeta
     }
@@ -295,6 +299,7 @@ export async function run({
   // (I-05): rebuild like an excluded match.
   if (payload.accumulators && ticketsNeedRebuild(payload)) {
     console.log('[fetch] rebuilding the published accumulators: a ticket held a match twice or a match no longer on the slate')
+    rebuilt ??= { reason: 'invalid', previousBuiltAt: payload.accumulatorsMeta?.builtAt ?? null }
     delete payload.accumulators
     delete payload.accumulatorsMeta
   }
@@ -331,7 +336,7 @@ export async function run({
     // Deferred: a deadline already passed marks every ticket to summarise as pending (and the
     // ones beyond ACCA_AI_MAX as skipped) without calling the model.
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}), ...(deferSummaries ? { deadline: 0 } : {}) })
-    payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}) }
+    payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}), ...(rebuilt?.previousBuiltAt ? { rebuilt } : {}) }
   }
   const built = payload.accumulators.filter((a) => a.status === 'built')
   const perSize = ACCA_SIZES.map((n) => `${n}×${built.filter((a) => a.size === n).length}`)

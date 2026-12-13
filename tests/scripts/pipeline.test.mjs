@@ -405,6 +405,12 @@ describe('fetch-predictions run (mocked providers)', () => {
     expect(cleaned.totals.matches).toBe(1)
     expect(cleaned.accumulators.some((acc) => acc.legs?.some((l) => l.matchId === 'celtics-vs-knicks'))).toBe(false)
     expect(cleaned.accumulatorsMeta.excludedMatches).toEqual(['basketball|celtics-vs-knicks'])
+    // Why they were rebuilt, and when the replaced ones were posted (shown with the tickets).
+    expect(cleaned.accumulatorsMeta.rebuilt).toEqual({ reason: 'excluded', previousBuiltAt: holding.accumulatorsMeta.builtAt })
+    expect(holding.accumulatorsMeta.builtAt).toEqual(expect.any(String))
+    const gone = { ...structuredClone(published), accumulators: [{ size: 6, status: 'built', legs: [{ sport: 'football', matchId: 'no-such-match' }] }] }
+    const fixed = await run({ dateISO: '2026-12-04', out: join(dir, 'p4c.json'), save, load: async () => gone, aiKey: 'k', aiModel: 'm', summarise, db: memDb(), env: {} })
+    expect(fixed.accumulatorsMeta.rebuilt).toEqual({ reason: 'invalid', previousBuiltAt: gone.accumulatorsMeta.builtAt })
     expect(summarise).toHaveBeenCalled()
     // V-5: newly built tickets with summaries deferred: the model is asked for nothing now.
     summarise.mockClear()

@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (Statarea results by the slate's day) · commit see `git log -1` · tests 1824/1824 (12 skipped) · coverage 97.66 % statements_
+_Last iteration: 2026-12-13 (a mid-day ticket rebuild says why) · commit see `git log -1` · tests see verify · coverage see verify_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A mid-day ticket rebuild says why (2026-12-13)
+
+Live: the Overview read "65 tickets posted 13 Dec, 17:29. New tickets are posted every day at
+midnight." The day's tickets had been rebuilt at 15:29 UTC by one of the I-05 rules (a ticket
+held an excluded match, a match no longer on the slate, or one match twice), and nothing said
+so; the run's log is past the Hobby plan's retention, so its reason cannot be recovered.
+
+- The fetch run records `accumulatorsMeta.rebuilt = { reason: 'excluded' | 'invalid',
+  previousBuiltAt }` when it replaces published tickets.
+- `TicketsPosted` adds "Rebuilt then: <reason> (first posted <time>)."
+- Tests: `tests/scripts/pipeline.test.mjs` (EXCL-05 and a missing-match rebuild),
+  `tests/ui/dashboard.test.jsx`.
 
 ## Statarea results by the slate's day too (2026-12-13)
 
