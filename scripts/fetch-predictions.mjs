@@ -144,6 +144,12 @@ export async function fillSummaries({
   if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(before)) {
     return { status: 'nothing', date: dateISO, ai: before ?? null }
   }
+  // The free daily allowance ran out earlier this UTC day: no request can succeed before it
+  // resets at midnight UTC, so none is sent (the step runs every 15 min overnight, hourly by day).
+  const last = slate.accumulatorsMeta?.ai
+  if (/allowance/i.test(last?.note ?? '') && String(last?.retriedAt ?? '').slice(0, 10) === new Date(now()).toISOString().slice(0, 10)) {
+    return { status: 'nothing', date: dateISO, ai: before, note: 'free daily allowance used up; it resets at midnight UTC' }
+  }
   // Every missing summary has failed its tries: nothing left worth a request.
   if (!slate.accumulators.some((a) => a.status === 'built' && !a.aiSkipped && !a.ai?.summary && (a.aiTries ?? 0) < ACCA_AI_TRIES)) {
     return { status: 'nothing', date: dateISO, ai: before, note: 'missing summaries have used their tries' }
