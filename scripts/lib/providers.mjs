@@ -470,8 +470,10 @@ export async function scrapeStatarea(dateISO) {
       })
     }
     const postponed = parseStatareaPostponed(html).map((r) => ({ ...r, date: dateISO }))
-    const starts = parseStatareaStarts(html).filter((r) => r.date === dateISO)
-    console.log(`[fetch] Statarea: ${map.size} tips${postponed.length ? `, ${postponed.length} postponed` : ''}`)
+    // The page's dates are in the visitor's zone (the server's may be far from the slate's):
+    // a start belongs to the slate when it falls on the slate's day in the slate's zone.
+    const starts = parseStatareaStarts(html).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO }))
+    console.log(`[fetch] Statarea: ${map.size} tips, ${starts.length} starts (page zone ${statareaZone(html) ?? 'not named'})${postponed.length ? `, ${postponed.length} postponed` : ''}`)
     return { map, report: report(map.size), postponed, starts }
   } catch (e) {
     console.warn(`[fetch] Statarea failed: ${e.message}`)

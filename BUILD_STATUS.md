@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-13 (starts of played games from Statarea) · commit see `git log -1` · tests 1822/1822 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (Statarea starts by the slate's day) · commit see `git log -1` · tests 1823/1823 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -17,6 +17,10 @@ The page still shows every row's date and time (105 of 105 played rows checked).
 - The fetch run fills each football match with no stated start from the same fixture (same
   teams, same order, exactly one hit) via `fillKickoffs`; a stated start is never changed.
 - Tests: `tests/scripts/statarea-postponed.test.mjs`.
+- Follow-up (live after PR #125: 0 filled on production, 79 of 82 locally): the page's dates
+  are in the visitor's zone, and production's is not the slate's, so filtering starts by the
+  page's own date dropped them. Starts are now kept when they fall on the slate's day in the
+  slate's zone, and the Statarea log line names the starts read and the page's zone.
 
 ## A kick-off stated on an earlier run is kept (2026-12-13)
 
