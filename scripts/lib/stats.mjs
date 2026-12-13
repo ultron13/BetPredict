@@ -273,6 +273,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const daily = []
   const seenMatches = new Set()
   let pending = 0
+  let untipped = 0
   let noSource = 0
   let totalMatches = 0
   const expertPicks = [] // { source: outcome } per match with ≥ 2 expert picks
@@ -281,7 +282,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const scored = []
 
   for (const slate of slates) {
-    const day = { date: slate.slateDate, ...blank(), pending: 0, noSource: 0 }
+    const day = { date: slate.slateDate, ...blank(), pending: 0, untipped: 0, noSource: 0 }
     for (const sport of slate.sports) {
       bySport[sport.key] ??= blank()
       for (const m of sport.matches) {
@@ -293,7 +294,9 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         const experts = buildConsensus(m).experts
         if (experts.length >= 2) expertPicks.push(Object.fromEntries(experts.map((e) => [e.source, e.outcome])))
         if (!m.result) {
-          if (isNoResultSource(m, slate.slateDate, now)) { noSource++; day.noSource++ } else { pending++; day.pending++ }
+          // As in summariseSlate: a match with no gradable tip can never settle, so it is
+          // `untipped`, not pending (live 2026-12-13: "Pending 1,496 of 1,856" over 31 days).
+          if (!gradable(m)) { untipped++; day.untipped++ } else if (isNoResultSource(m, slate.slateDate, now)) { noSource++; day.noSource++ } else { pending++; day.pending++ }
           continue
         }
         const actual = actualOutcome(m, sport.key)
@@ -345,6 +348,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     windowDays: Math.min(days, RETAIN_DAYS),
     totalMatches,
     pending,
+    untipped,
     // Tipped matches no result source lists, 48 h past kick-off: never settle (I-03).
     noSource,
     overall: withAcc(overall),
