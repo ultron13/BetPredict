@@ -1,9 +1,26 @@
 # Build status
-_Last iteration: 2026-12-13 (assistant states kick-offs in local time) · commit see `git log -1` · tests 1785/1785 (12 skipped) · coverage 97.66 % statements_
+_Last iteration: 2026-12-13 (free daily AI allowance told apart) · commit see `git log -1` · tests 1789/1789 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant says when the free daily AI allowance is used up (2026-12-13)
+
+From early afternoon the live assistant answered every question with "busy right now, try again
+in a minute". OpenRouter's reply showed the real cause: the account's free-model allowance
+(50 requests a day, `limit_source: openrouter_free_tier_daily`) was used up, and every model is
+refused until midnight UTC, so a retry or a fallback model cannot help. The client now codes
+that 429 as `quota` (a short-term 429 stays `rate_limited`), the API returns `assistant_quota`,
+and the panel says the allowance is used up and when it is back, in the viewer's clock ("from
+02:00 (midnight UTC)" in Johannesburg). The ticket summaries share the allowance: on `quota`
+they stop calling and leave the remaining tickets `aiPending` for a later run, instead of
+failing each one.
+
+Owner decision (not taken): OpenRouter lifts the free allowance to 1000 a day once the account
+holds 10 credits; buying credits is the owner's call.
+
+Tests: `tests/server/assistant-quota.test.mjs`, `tests/shared/accumulators.test.mjs`.
 
 ## The assistant states kick-offs in the app's time zone, labelled (2026-12-13)
 

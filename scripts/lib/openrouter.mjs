@@ -5,12 +5,23 @@ export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 export const DEFAULT_MODEL = 'nvidia/nemotron-3.5-super-vl:free'
 
 export class OpenRouterError extends Error {
-  /** code: timeout | network | rate_limited | upstream | empty */
+  /** code: timeout | network | rate_limited | quota | upstream | empty */
   constructor(code, detail = {}) {
     super(code)
     this.code = code
     Object.assign(this, detail)
   }
+}
+
+/**
+ * The code for an error OpenRouter returned: 'quota' when the account's free-model allowance
+ * for the day is used up (live 2026-12-13: 50 a day, every model refused until midnight UTC,
+ * which a retry or another model cannot help), 'rate_limited' for a short-term 429.
+ */
+export function errorCode(status, error) {
+  if (status !== 429) return 'upstream'
+  const src = String(error?.metadata?.limit_source ?? '')
+  return /daily/.test(src) || /per-day/.test(String(error?.message ?? '')) ? 'quota' : 'rate_limited'
 }
 
 /**
@@ -46,7 +57,7 @@ export async function chat({
   try { json = await res.json() } catch { /* non-JSON body */ }
   if (!res.ok || json?.error) {
     const status = res.ok ? json.error.code : res.status
-    throw new OpenRouterError(status === 429 ? 'rate_limited' : 'upstream', { status })
+    throw new OpenRouterError(errorCode(status, json?.error), { status })
   }
   const choice = json?.choices?.[0]
   const text = typeof choice?.message?.content === 'string' ? choice.message.content.trim() : ''
@@ -86,7 +97,9 @@ export async function chatStream({
       throw new OpenRouterError(e.name === 'AbortError' ? 'timeout' : 'network')
     }
     if (!res.ok || !res.body) {
-      throw new OpenRouterError(res.status === 429 ? 'rate_limited' : 'upstream', { status: res.status })
+      let err = null
+      try { err = (await res.json())?.error } catch { /* non-JSON body */ }
+      throw new OpenRouterError(errorCode(res.status, err), { status: res.status })
     }
 
     let text = ''
@@ -102,7 +115,7 @@ export async function chatStream({
       if (!payload || payload === '[DONE]') return
       let json
       try { json = JSON.parse(payload) } catch { return }
-      if (json.error) throw new OpenRouterError(json.error.code === 429 ? 'rate_limited' : 'upstream', { status: json.error.code })
+      if (json.error) throw new OpenRouterError(errorCode(json.error.code, json.error), { status: json.error.code })
       if (json.model) served = json.model
       if (json.usage?.total_tokens != null) tokens = json.usage.total_tokens
       const choice = json.choices?.[0]

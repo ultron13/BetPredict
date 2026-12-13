@@ -84,9 +84,12 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
   let ok = onlyMissing ? built.filter((a) => a.ai?.summary).length : 0
   const errors = []
   let pending = 0
+  // The day's free-model allowance is account-wide: once it is used up every further call fails
+  // until midnight UTC, so the rest wait for a later run instead of failing one by one.
+  let quota = false
   for (const a of built) {
     if (onlyMissing && a.ai?.summary) continue
-    if (now() >= deadline) {
+    if (quota || now() >= deadline) {
       Object.assign(a, { ai: null, aiPending: true })
       pending++
       continue
@@ -97,12 +100,18 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
       a.ai = { summary: out.text, model: out.model }
       ok++
     } catch (e) {
+      if (e.code === 'quota') {
+        quota = true
+        Object.assign(a, { ai: null, aiPending: true })
+        pending++
+        continue
+      }
       a.ai = null
       errors.push(`${a.size}: ${e.code || e.message}`)
     }
   }
-  log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${pending ? `, ${pending} left for the next run` : ''}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
+  log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${pending ? `, ${pending} left for the next run${quota ? ' (free daily allowance used up)' : ''}` : ''}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
   // 'pending': work remains that a later run will do; it outranks partial/error so it is resumed.
   const status = pending ? 'pending' : ok === built.length ? 'ok' : ok > 0 ? 'partial' : 'error'
-  return { status, count: ok, model, ...(pending ? { pending } : {}), ...(errors.length ? { error: errors.join('; ') } : {}) }
+  return { status, count: ok, model, ...(pending ? { pending } : {}), ...(quota ? { note: 'free daily allowance used up' } : {}), ...(errors.length ? { error: errors.join('; ') } : {}) }
 }
