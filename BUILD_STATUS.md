@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (ticket legs find renamed matches) · commit see `git log -1` · tests 1747/1747 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (settle from the same fixture on another slate) · commit see `git log -1` · tests 1750/1750 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A game listed on another day's slate settles from its settled copy (2026-12-13)
+
+Seven tickets of 10 and 11 Dec stayed pending: the 11 Dec slate, built before other days' games
+were taken off slates, listed games already settled on the 10 Dec slate (Jagiellonia v Crystal
+Palace 2-2, Hearts v Borac Banja Luka 1-0, Lech Poznan v Ferencvaros 2-1) and games kicking off
+on the 13th (Lazio v Roma, Real Madrid v Osasuna, Ajax v Cambuur). The results lookup searches
+a slate's date and the next day only. New `settleFixtureTwins` (scripts/lib/settlement.mjs), run
+by settle after the per-slate pass: an unsettled football match takes the score of the same
+fixture settled on another slate (`fixtureIdentities`: same teams in order, same kick-off date,
+or slates at most 3 days apart when undated), graded with its own tips and marked `twinOf`. A
+settled match is never rewritten, reversed fixtures and other kick-off dates are not joined, a
+copy never feeds another copy, and other sports are left out (a pairing can recur within days).
+Statistics already count each fixture once.
 
 ## Ticket legs find a match renamed by a rebuild (2026-12-13)
 
