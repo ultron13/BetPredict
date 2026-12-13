@@ -145,11 +145,17 @@ function trackRecordLines(stats, sources) {
   const result = Object.entries(stats?.predictions?.bySourceMarket || {})
     .map(([id, byM]) => [id, byM['Match Result'] || byM.Moneyline])
     .filter(([, r]) => r?.settled > 0)
-  if (result.length > 1) {
-    lines.push('These overall rates mix markets, and the sources tip different ones (a correct score rarely hits), so they do not rank the sources. On match-result picks only, like for like:')
-    for (const [id, r] of result) lines.push(`[${sourceName(id, sources)}] ${r.accuracy}% over ${r.settled} settled match-result picks (${r.won} won, ${r.lost} lost)`)
-  }
-  return lines
+  if (result.length < 2) return lines
+  // Live 2026-12-13: given these after the overall rates, the model still ranked the overall
+  // rates; the like-for-like comparison comes first, best first, and the overall rates after.
+  const rateOf = (r) => r.rate ?? r.accuracy / 100
+  result.sort((a, b) => rateOf(b[1]) - rateOf(a[1]))
+  return [
+    'Like for like, on match-result picks only (use these to compare or rank the sources):',
+    ...result.map(([id, r]) => `[${sourceName(id, sources)}] ${r.accuracy}% over ${r.settled} settled match-result picks (${r.won} won, ${r.lost} lost)`),
+    'All markets together (these mix markets, and the sources tip different ones; a correct score rarely hits, so these do not rank the sources):',
+    ...lines,
+  ]
 }
 
 /**
@@ -208,6 +214,7 @@ export const SYSTEM_PROMPT = `You are the BetPredict assistant, a companion to a
 
 Rules:
 - Answer only from the DATA block below. If the data does not contain the answer, say so plainly.
+- To compare or rank the sources' accuracy, use the like-for-like match-result rates, never the all-markets rates, and give the sample sizes.
 - The match list is a selection of the slate. For how many picks won or lost on the day, quote the Results line; never count the listed matches as if they were all of them.
 - Cite where each fact comes from using the source labels exactly as written in the data, in square brackets, e.g. [SportsMole], [BetPredict Model], [The Odds API]. Cite only those provider labels: never cite "DATA", a tool name or a field name; counts and figures from tools need no citation.
 - Keep sourced information separate from your own reasoning. Start any sentence that is your own inference with "Inference:".
