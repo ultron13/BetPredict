@@ -104,6 +104,7 @@ describe('stats', () => {
     expect(st.predictions.bySource.model).toMatchObject({ lost: 2, void: 1 })
     expect(st.daily.map((d) => d.date)).toEqual(['2026-11-30', '2026-12-01'])
     expect(st.daily[1]).toMatchObject({ won: 2, lost: 1, pending: 1 })
+    expect(st.untipped).toBe(0)
     expect(st.updatedAt).toBe(NOW)
     expect(st.windowDays).toBe(31)
   })
@@ -182,7 +183,8 @@ describe('TRK-01 hit rate for 7, 14 and 31 days against a hand count', () => {
   // 7 days (11-28 … 12-04):  won 3, lost 3, void 1, pending 1 → 3 / 6 = 50 %
   // 14 days (11-21 … 12-04): + 11-25 → won 6, lost 3, void 2, pending 1 → 6 / 9 = 66.7 %
   // 31 days (all):            + 11-20, 11-08 → won 7, lost 5, void 2, pending 2 → 7 / 12 = 58.3 %
-  const m = (id, status) => ({ id, home: `H${id}`, away: `A${id}`, tips: [], ...(status === 'P' ? {} : { result: { status: { W: 'won', L: 'lost', V: 'void' }[status], score: '1-0', tip: { source: 'sm', market: 'Match Result', pick: 'x' } } }) })
+  // A pending match has a tip to grade; one without any is `untipped`, never pending.
+  const m = (id, status) => ({ id, home: `H${id}`, away: `A${id}`, tips: status === 'P' ? [{ source: 'sm', market: 'Match Result', pick: `H${id} to win` }] : [], ...(status === 'P' ? {} : { result: { status: { W: 'won', L: 'lost', V: 'void' }[status], score: '1-0', tip: { source: 'sm', market: 'Match Result', pick: 'x' } } }) })
   const day = (slateDate, codes) => ({ slateDate, sports: [{ key: 'football', matches: codes.split(' ').map((c, i) => m(`${slateDate}-${i}`, c)) }] })
   const slates = [day('2026-12-04', 'W W L V P'), day('2026-12-01', 'W L L'), day('2026-11-25', 'W W W V'), day('2026-11-20', 'L P'), day('2026-11-08', 'W L')]
   it.each([
@@ -276,5 +278,22 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
     const { scores } = computeStats([s], new Date(NOW))
     expect(Number.isFinite(scores.market.logLoss)).toBe(true)
     expect(scores.market.logLoss).toBeGreaterThan(30)
+  })
+})
+
+// Live 2026-12-13: Performance showed "Pending 1,496 of 1,856 matches" over 31 days. The
+// window counted every unsettled match, about 1,000 of them with no tip to grade, while each
+// day's summary (summariseSlate) already kept those apart as `untipped`.
+describe('computeStats counts untipped matches apart from pending', () => {
+  it('pending = unsettled with a gradable tip; untipped = unsettled with none, per day and overall', () => {
+    const tipped = (id) => match({ id, home: `T${id}`, away: `U${id}`, tips: [tip('sm', 'Match Result', `T${id} to win`)] })
+    const bare = (id) => match({ id, home: `B${id}`, away: `C${id}`, tips: [] })
+    const s = slate('2026-12-04', [{ key: 'football', matches: [tipped('1'), tipped('2'), bare('3'), bare('4'), bare('5')] }])
+    const st = computeStats([s], new Date('2026-12-04T12:00:00Z'))
+    expect(st.totalMatches).toBe(5)
+    expect(st.pending).toBe(2)
+    expect(st.untipped).toBe(3)
+    expect(st.daily[0]).toMatchObject({ pending: 2, untipped: 3 })
+    expect(summariseSlate(s)).toMatchObject({ pending: 2, untipped: 3 })
   })
 })

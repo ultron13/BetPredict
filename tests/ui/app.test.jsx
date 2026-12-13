@@ -274,6 +274,11 @@ describe('App — live API', () => {
     expect(await screen.findByRole('heading', { name: 'By provider' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '7-day rolling hit rate' })).toBeInTheDocument()
     expect(screen.getByText(/One graded headline pick per match/)).toBeInTheDocument()
+    // Pending counts tipped matches only; the untipped are named apart (live 2026-12-13).
+    const st = computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'))
+    const pendingTile = screen.getByText('Pending', { selector: 'dt' }).closest('.figure')
+    expect(pendingTile.querySelector('dd')).toHaveTextContent(String(st.pending))
+    expect(pendingTile).toHaveTextContent(`Tipped, no final score yet · of ${st.totalMatches} matches${st.untipped ? `, ${st.untipped} with no tip` : ''}`)
     await userEvent.click(screen.getByRole('button', { name: 'Individual predictions' }))
     expect(window.location.search).toBe('?level=prediction')
     expect(screen.getByText(/Every tip graded/)).toBeInTheDocument()

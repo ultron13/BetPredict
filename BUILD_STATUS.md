@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (the model's status reads Not available) · commit see `git log -1` · tests 1716/1716 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (window stats: pending counts tipped matches only) · commit see `git log -1` · tests 1717/1717 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Window stats: pending counts tipped matches only (2026-12-13)
+
+Found on the live Performance page: "Pending 1,496 of 1,856 matches" over 31 days against
+344 graded. `computeStats` counted every unsettled match as pending, including those with no
+gradable tip, which can never settle; `summariseSlate` (one day) already kept them apart as
+`untipped`. The window now does the same: `stats.untipped` overall and per day, pending only
+for matches with a gradable tip (no-result-source matches stay apart as before). The page
+reads "Tipped, no final score yet · of N matches, M with no tip". Same fix as the Overview
+tile earlier today. Tests: `tests/scripts/settlement-stats.test.mjs`, `tests/ui/app.test.jsx`.
 
 ## Statarea kick-off times: still not usable (2026-12-13, no behaviour change)
 
