@@ -156,7 +156,7 @@ describe('comparison and breakdown', () => {
     withCtx(<PredictionBreakdown match={m} />)
     const rows = within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row').slice(1)
     expect(rows.map((r) => r.cells[0].textContent)).toEqual(['SportsMole', 'The Odds API', 'BetPredict Model', 'bettingexpert'])
-    expect(rows[0]).toHaveTextContent('58.3% (n = 12 · small sample)')
+    expect(rows[0]).toHaveTextContent('58.3% (n = 12 · small sample) all markets') // no per-market record in this context
     expect(rows[0]).toHaveTextContent('Strong home form')
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', 'https://www.sportsmole.co.uk/football/x.html')
     expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', 'https://the-odds-api.com')
@@ -395,5 +395,24 @@ describe('IMP-13 empty-state titles are headings', () => {
     r.unmount()
     render(<Panel><EmptyState title="Bare" /></Panel>)
     expect(screen.getByRole('heading', { level: 2, name: 'Bare' })).toBeInTheDocument()
+  })
+})
+
+// 2026-12-13: every tip row showed its source's all-markets rate: 39 % for a SoccerVital correct
+// score and for its match-result pick, which hit 59 % on match-result picks.
+describe('PredictionBreakdown track record per market', () => {
+  it('shows the source\'s record on the tip\'s market, and the all-markets one labelled when it has none', () => {
+    const m = viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('sm', 'Correct Score', '2-1'), tip('sm', 'Over 4.5 cards', 'Yes')] })
+    render(
+      <SlateContext.Provider value={{ ...ctx, trackRecord: { sm: { settled: 200, accuracy: 39 } }, trackRecordByMarket: { sm: { 'Match Result': { settled: 106, accuracy: 59.4 }, 'Correct Score': { settled: 90, accuracy: 7.8 } } } }}>
+        <PredictionBreakdown match={m} />
+      </SlateContext.Provider>,
+    )
+    const rows = within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row').slice(1)
+    const byPick = Object.fromEntries(rows.map((r) => [r.cells[3].textContent.split('High')[0], r]))
+    expect(byPick['Arsenal to win']).toHaveTextContent('59.4% (n = 106)')
+    expect(byPick['Arsenal to win']).not.toHaveTextContent('all markets')
+    expect(byPick['2-1']).toHaveTextContent('7.8% (n = 90)')
+    expect(byPick.Yes).toHaveTextContent('39% (n = 200) all markets')
   })
 })

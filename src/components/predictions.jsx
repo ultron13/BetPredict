@@ -10,13 +10,13 @@ import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
-import { OUTCOME_LABEL, sourceKind, consensusProbability } from '../../shared/predictions.mjs'
+import { OUTCOME_LABEL, sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
 import { selectionOptions } from '../../shared/slip.mjs'
 import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 
 /** Slate-wide context: source registry, track records, retrieval time. */
-export const SlateContext = createContext({ sources: {}, trackRecord: {}, dependence: null, consensusModel: null, generatedAt: null, slateDate: null })
+export const SlateContext = createContext({ sources: {}, trackRecord: {}, trackRecordByMarket: {}, dependence: null, consensusModel: null, generatedAt: null, slateDate: null })
 export const useSlateContext = () => useContext(SlateContext)
 
 const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
@@ -345,7 +345,7 @@ const retiredNote = (n) => (n === 0 ? null
     : ` ${n} picks from the retired placeholder model are hidden: they were not real predictions.`)
 
 export function PredictionBreakdown({ match }) {
-  const { sources, trackRecord, generatedAt, slateDate } = useSlateContext()
+  const { sources, trackRecord, trackRecordByMarket, generatedAt, slateDate } = useSlateContext()
   const grades = match.result?.tipResults
   // Selections this match offers the slip (open matches only), by market + pick.
   const options = useMemo(() => {
@@ -380,7 +380,13 @@ export function PredictionBreakdown({ match }) {
           </thead>
           <tbody>
             {rows.map(({ t, i, kind }) => {
-              const tr = trackRecord[t.source]
+              // The source's record on this tip's market (2026-12-13: every row showed the
+              // source's all-markets rate, 39 % for a SoccerVital correct score and for its
+              // match-result pick, which hit 59 %); the all-markets rate, labelled, without one.
+              const group = marketGroup(t, match.home, match.away)
+              const mr = trackRecordByMarket?.[t.source]?.[group]
+              const tr = mr?.settled ? mr : trackRecord[t.source]
+              const trNote = mr?.settled ? `${sources[t.source]?.name ?? t.source} on ${group} tips` : `${sources[t.source]?.name ?? t.source}, all markets: no ${group} tips graded yet`
               const link = tipLink(t, match, sources)
               return (
                 <tr key={i}>
@@ -390,7 +396,7 @@ export function PredictionBreakdown({ match }) {
                   <td className="strong">{t.pick}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
-                  <td className="num">{tr?.settled ? `${tr.accuracy}% (${nText(tr.settled)})` : <span className="muted">No sample</span>}</td>
+                  <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${tr.accuracy}% (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
                   <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
                   {options.size > 0 && <td><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}
