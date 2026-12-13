@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (Overview awaiting note: tipped matches) · commit see `git log -1` · tests 1827/1827 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (Sports page: settled today) · commit see `git log -1` · tests 1828/1828 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The Sports page counts today's settled games (2026-12-13)
+
+- Live 20:18 UTC: Sports showed football "Settled today —" though 24 of today's 392 football games
+  had a final score. The page got only the listed matches, and on today's slate finished games are
+  left out of lists (I-19), so the column could never count anything on today's slate.
+- Fix: `Sports` takes `allMatches` (as the Overview does); "Settled today" counts from the whole
+  slate, the other columns stay the listed matches the View link opens, and a sport whose games
+  have all finished stays in the table.
+- Test: `tests/ui/local-kickoff.test.jsx` renders the page with listed vs whole slate (fails before
+  the fix: '—' vs '1–1').
+- verify ✅ 1828/1828 (12 skipped), coverage 97.68 %.
 
 ## The Overview's awaiting note counts tipped matches (2026-12-13)
 

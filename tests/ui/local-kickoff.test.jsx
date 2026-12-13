@@ -117,3 +117,30 @@ describe('the Overview\'s awaiting note counts tipped matches, like Pending (liv
     expect(k.pending - k.untipped).toBe(2) // the Pending tile: 1 awaiting + 1 upcoming, both tipped
   })
 })
+
+describe('the Sports page counts today\'s settled games (live 2026-12-13: football 24 settled, shown as —)', async () => {
+  const { render, screen, within } = await import('@testing-library/react')
+  const { default: Sports } = await import('../../src/pages/Sports.jsx')
+  const { visibleMatches } = await import('../../src/lib/matches.js')
+  it('reads them from the whole slate, though the listed matches leave them out', () => {
+    const now = new Date('2026-12-13T12:00:00Z')
+    const s = slate('2026-12-13', [
+      { key: 'football', name: 'Football', matches: [
+        match({ id: 'a', kickoffUtc: '2026-12-13T10:00:00.000Z', result: { status: 'won', score: '2-0' } }),
+        match({ id: 'b', home: 'B', away: 'C', kickoffUtc: '2026-12-13T10:00:00.000Z', result: { status: 'lost', score: '0-1' } }),
+        match({ id: 'c', home: 'D', away: 'E', kickoffUtc: '2026-12-13T20:00:00.000Z' }),
+      ] },
+      { key: 'basketball', name: 'Basketball', matches: [
+        match({ id: 'n', sport: 'basketball', home: 'F', away: 'G', kickoffUtc: '2026-12-13T09:00:00.000Z', result: { status: 'void', score: '' } }),
+      ] },
+    ])
+    const all = enrichSlate(s, { now, todayISO: '2026-12-13', timeZone: 'UTC' })
+    const listed = visibleMatches(all, { slateDate: '2026-12-13', today: '2026-12-13', path: '/sports' })
+    expect(listed).toHaveLength(1)
+    render(<Sports matches={listed} allMatches={all} stats={null} go={() => {}} />)
+    const row = (name) => within(screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tr')).getAllByRole('cell').map((c) => c.textContent)
+    expect(row('Football')[0]).toBe('1') // listed matches, as the View link shows
+    expect(row('Football')[4]).toBe('1–1')
+    expect(row('Basketball')[4]).toBe('0–0 (1 void)') // every game finished: the sport stays in the table
+  })
+})
