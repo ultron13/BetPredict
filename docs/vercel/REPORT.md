@@ -18,7 +18,7 @@ string appears here.
 | Predictions | **VERIFIED** | On production: `/api/cron/fetch` built slate 2026-12-10 (168, later 170 matches, 94 with tips, 66 tickets, USC v Penn State excluded). The **scheduled** settle at 12:35:15 UTC collected 2 final scores (TheSportsDB) and settled Radnički 1923 v FK Partizan 0–0, tip lost. `/api/dates` shows `settled: 1, lost: 1` |
 | External integrations | **VERIFIED** | From the production fetch: bettingexpert 224, SoccerVital 56, Sportskeeda 50, SportsMole 42, Statarea 32, all `ok`. football-data.org stats `ok`. OpenRouter wrote 8 AI summaries. The Odds API is `not_configured` (optional key not set) |
 | Background jobs | **VERIFIED** | Fetch, settle and summaries run in process inside the function: fetch 25.5 s, settle 1.5–3 s, summaries 164.9 s (budget 150 s + save), all under 300 s. A repeat fetch is skipped as `fresh`. Pending summaries carry over to the next run |
-| Scheduled jobs | **VERIFIED** | 4 static Vercel Schedules, `active`, Africa/Johannesburg. On their own on production: settle 10:35, 11:35 and 12:35 UTC `succeeded` (the 12:35 one settled the first match), fetch 11:05 UTC `succeeded`. The two runs before Redis existed failed fast as expected. Wrong or missing token 401, logged without the token. Still to be seen once: the 00:01 build and the 04:15 backup on their own. Paused by the owner on 2026-12-10 and **resumed on 2026-12-11**: all four `active` |
+| Scheduled jobs | **VERIFIED** | 4 static Vercel Schedules, `active`, Africa/Johannesburg. On their own on production: settle 10:35, 11:35 and 12:35 UTC `succeeded` (the 12:35 one settled the first match), fetch 11:05 UTC `succeeded`. The two runs before Redis existed failed fast as expected. Wrong or missing token 401, logged without the token. Still to be seen once: the 00:01 build and the 04:15 backup on their own. Paused by the owner on 2026-12-10 and **resumed on 2026-12-11**. A fifth schedule, `summaries-daytime`, was added on 2026-12-12. **Re-checked 2026-12-13 03:30 UTC:** the latest runs of all five (`fetch-hourly`, `settle-hourly`, `summaries-daytime`, `summaries-overnight`, `backup-daily`) `succeeded`; `/api/health` SLOs ok (slate built 22 min, settle 49 min, backup 73 min earlier); `POST /api/cron/fetch` without the token 401 |
 | Secrets | **VERIFIED** | 5 Sensitive secrets per environment, piped, never printed or committed. Validated against the app's config rules. `REDIS_URL` set by the integration. A probe token was found 0 times in the logs. `.env`, `.env.local` and `.vercel` are git-ignored, and `.vercelignore` keeps `.env*` out of uploads |
 | CI/CD | **VERIFIED** | GitHub Actions `CI` on `vercel/deploy` (pushed at the owner's request): latest run 48551521260 green on `c05bc90` (verify 1m52s, e2e 52s, secrets 11s, image 46s). Two earlier runs failed and were fixed, not loosened: the secrets scan on a fake V-4 test token (exact value allowed, `beaf06e`), and the production dependency audit on a high-severity `zod` that `@vercel/blob` pulled in (patched by an override, `c05bc90`). Vercel builds verified (`npm run build:vercel`, Node 22.x). Since 2026-12-10 the repo is connected and `main` is protected: changes reach `main` only by PR with these four checks green, and each merge deploys production (PRs #1–#6, latest `7b16c42`, CI green). Other branches make no deployment (`git.deploymentEnabled`). Before that, deploys were CLI-only |
 | HTTPS | **VERIFIED** | `http://` 308 to `https://`. Certificate valid; HTTP/2. HSTS `max-age=31536000; includeSubDomains`. Secure cookies |
@@ -32,9 +32,10 @@ All 16 rows are VERIFIED, with evidence in PROGRESS.
 1. **Vercel workspace:** `belo-s-projects` (Hobby).
 2. **Project name:** `betpredict`.
 3. **Project ID:** `prj_SfIePtXJr2VbYkf3Q7jRsN2QKLXN`.
-4. **Git repository and branch:** `ultron13/BetPredict`, branch `vercel/deploy` (not pushed;
-   the loop may not push). Latest deployed code is commit `d9ad0c7` (code identical to
-   `5e06ac1`) plus the docs since.
+4. **Git repository and branch:** `ultron13/BetPredict`, branch `main` (protected; changes
+   merge through pull requests with green CI, and each merge deploys production). On
+   2026-12-13 production served `main` at `416389e` (PR #60), CI green. `vercel/deploy` is
+   fully merged.
 5. **Architecture:** Vite static build on the Vercel CDN. All of `/api/*` goes to one Node 22
    function running the same Express app. Redis is the only data store. Jobs run in process,
    called by Vercel Schedules. See `docs/VERCEL_ARCHITECTURE.md`.
