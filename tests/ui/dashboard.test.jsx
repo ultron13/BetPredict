@@ -350,6 +350,22 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
   })
 })
 
+describe('the Pending tile counts tipped matches, as Results does (live 2026-12-13)', () => {
+  // The tile read 462 "Upcoming + awaiting result" (every unfinished match, the Upcoming tile
+  // again) while Results said 220 pending and 242 with no tip to grade.
+  it('counts unfinished matches with a tip and names the untipped ones', async () => {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = accaSlate()
+    s.sports[0].matches.push(match({ id: 'n1', home: 'Nopick', away: 'One', tips: [] }), match({ id: 'n2', home: 'Nopick', away: 'Two', tips: [] }))
+    const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
+    render(<Providers s={s}><Overview matches={matches} slate={s} stats={null} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
+    const tile = screen.getByText('Pending', { selector: 'dt' }).closest('.figure')
+    expect(tile.querySelector('dd')).toHaveTextContent(/^6/)
+    expect(tile).toHaveTextContent('Tipped, no final score yet · 2 more have no tip')
+  })
+})
+
 describe("Overview on today's slate, where finished games are not listed (2026-12-12)", () => {
   // The owner's rule (2026-12-08): finished games leave today's pages except Results. The
   // Settled tile and the Recently settled panel were computed from that filtered list, so on
