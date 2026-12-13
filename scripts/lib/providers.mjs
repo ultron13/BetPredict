@@ -473,20 +473,39 @@ export function sportskeedaFootballLinks(htmls, cap = SPORTSKEEDA_MAX_ARTICLES) 
 }
 
 const SK_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+// Full names first, so "march" is not read as "mar" + "ch"; "sept" before "sep".
+const SK_MONTH_RE = [...SK_MONTHS, 'sept', ...SK_MONTHS.map((m) => m.slice(0, 3))].join('|')
+const skMonth = (name) => SK_MONTHS.findIndex((m) => m.startsWith(name.slice(0, 3))) + 1
 /**
- * The match date a Sportskeeda article slug states ("…-december-10th-2026" or
- * "…-8th-december-2026"), as YYYY-MM-DD; null when it states none or an impossible one. A
- * date only: the slug states no time, so no kick-off is made from it (2026-12-12).
+ * The match date a Sportskeeda article slug states ("…-december-10th-2026",
+ * "…-8th-december-2026", or a season form, "…-mar-18-2025-26-nba-season"), as YYYY-MM-DD;
+ * null when it states none or an impossible one. In a season form a month from July on is
+ * in the first year, earlier months in the second. A date only: the slug states no time, so
+ * no kick-off is made from it (2026-12-12; season form 2026-12-13: a March NBA preview sat
+ * on every slate because none was read).
  */
 export function sportskeedaSlugDate(path) {
-  const mon = SK_MONTHS.join('|')
-  const m = new RegExp(`-(?:(${mon})-(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})(?:st|nd|rd|th)?-(${mon}))-(\\d{4})(?:$|[-/?#])`).exec(String(path))
-  if (!m) return null
-  const month = SK_MONTHS.indexOf(m[1] ?? m[4]) + 1
-  const day = Number(m[2] ?? m[3])
-  const year = Number(m[5])
-  const d = new Date(Date.UTC(year, month - 1, day))
-  if (d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null
+  const mon = SK_MONTH_RE
+  const day = '(\\d{1,2})(?:st|nd|rd|th)?'
+  const end = '(?:$|[-/?#])'
+  const p = String(path)
+  let month, dd, year
+  const season = new RegExp(`-(${mon})-${day}-(\\d{4})-(\\d{2})-(?:[a-z]+-)?season${end}`).exec(p)
+  if (season) {
+    month = skMonth(season[1])
+    dd = Number(season[2])
+    const first = Number(season[3])
+    if ((first + 1) % 100 !== Number(season[4])) return null
+    year = month >= 7 ? first : first + 1
+  } else {
+    const m = new RegExp(`-(?:(${mon})-${day}|${day}-(${mon}))-(\\d{4})${end}`).exec(p)
+    if (!m) return null
+    month = skMonth(m[1] ?? m[4])
+    dd = Number(m[2] ?? m[3])
+    year = Number(m[5])
+  }
+  const d = new Date(Date.UTC(year, month - 1, dd))
+  if (d.getUTCMonth() !== month - 1 || d.getUTCDate() !== dd) return null
   return d.toISOString().slice(0, 10)
 }
 
@@ -576,7 +595,8 @@ export async function scrapeSportskeedaSport(route, sectionUrls) {
       const html = await getHtml(`https://www.sportskeeda.com${path}`)
       const { tips, probs } = parseSportskeedaArticle(html, home, away)
       if (!tips.length) return
-      map.set(`${norm(home)}|${norm(awaySlug)}`, { home, away, link: `https://www.sportskeeda.com${path}`, tips, probs })
+      const matchDate = sportskeedaSlugDate(path)
+      map.set(`${norm(home)}|${norm(awaySlug)}`, { home, away, link: `https://www.sportskeeda.com${path}`, tips, probs, ...(matchDate ? { matchDate } : {}) })
     })
     console.log(`[fetch] Sportskeeda ${route}: ${map.size} verdicts`)
     return { map, report: report(map.size) }

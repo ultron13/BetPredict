@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (team keys: transliteration, initials, short forms) · commit see `git log -1` · tests 1724/1724 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (Sportskeeda sport previews dated by slug) · commit see `git log -1` · tests 1727/1727 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Sportskeeda basketball/cricket previews dated by their slug (2026-12-13)
+
+An NBA preview from March ("OKC Thunder v Brooklyn Nets", slug
+"…-mar-18-2025-26-nba-season") sat on every day's slate, 12 and 13 Dec included, with a
+93 % market favourite pick that could never be graded. `scrapeSportskeedaSport` never read a
+date from the slug, and `sportskeedaSlugDate` knew only full month names. It now reads short
+months ("dec-13-2026", "14th-dec-2026", "sept") and the season form ("mar-18-2025-26-nba-season":
+July on is the first year, earlier months the second; a non-consecutive season is null), and the
+basketball/cricket verdicts carry `matchDate`, so `dropOtherDayMatches` takes a past preview
+off the slate and moves tomorrow's to tomorrow's. Tests: slug forms, the scraper stamping the
+date, and the slate dropping the dated preview. Closed slates are not rebuilt.
 
 ## Team keys: transliteration, initials, short forms (2026-12-13)
 

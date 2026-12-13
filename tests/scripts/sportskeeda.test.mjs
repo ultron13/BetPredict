@@ -93,6 +93,34 @@ describe('Sportskeeda match date from the article slug (2026-12-12)', () => {
     expect(sportskeedaSlugDate('/football/a-vs-b-prediction-betting-tips-february-30th-2026')).toBeNull()
   })
 
+  // 2026-12-13: an NBA preview from March ("…-mar-18-2025-26-nba-season") sat on every day's
+  // slate: the short month and the season form were not read, so it had no date at all.
+  it('reads short month names and the season form; a season month from July is the first year', () => {
+    expect(sportskeedaSlugDate('/basketball/okc-thunder-vs-brooklyn-nets-preview-starting-lineups-tonight-betting-tips-game-prediction-mar-18-2025-26-nba-season')).toBe('2026-03-18')
+    expect(sportskeedaSlugDate('/basketball/a-vs-b-prediction-dec-13-2026-27-nba-season')).toBe('2026-12-13')
+    expect(sportskeedaSlugDate('/basketball/a-vs-b-prediction-sept-30-2026-27-season')).toBe('2026-09-30')
+    expect(sportskeedaSlugDate('/cricket/a-vs-b-prediction-dec-14-2026')).toBe('2026-12-14')
+    expect(sportskeedaSlugDate('/cricket/a-vs-b-prediction-14th-dec-2026')).toBe('2026-12-14')
+    expect(sportskeedaSlugDate('/football/a-vs-b-prediction-march-18-2026')).toBe('2026-03-18')
+    expect(sportskeedaSlugDate('/basketball/a-vs-b-prediction-mar-18-2025-27-nba-season')).toBeNull() // not one season
+    expect(sportskeedaSlugDate('/basketball/a-vs-b-prediction-feb-30-2025-26-nba-season')).toBeNull()
+    expect(sportskeedaSlugDate('/basketball/maryland-vs-decatur-prediction')).toBeNull() // team names are not months
+  })
+
+  it('a dated basketball preview from another day leaves the slate (2026-12-13)', () => {
+    const bball = { key: 'basketball', name: 'Basketball', draws: false }
+    const tip = { source: 'sk', market: 'Moneyline', pick: 'OKC Thunder to win', odds: 1.11, oddsKind: 'quoted', confidence: null }
+    const extras = new Map([
+      ['okcthunder|brooklynnets', { home: 'OKC Thunder', away: 'Brooklyn Nets', link: 'https://x/okc', tips: [tip], probs: { home: 0.9, draw: 0, away: 0.1 }, matchDate: '2026-03-18' }],
+      ['celtics|knicks', { home: 'Celtics', away: 'Knicks', link: 'https://x/ck', tips: [{ ...tip, pick: 'Celtics to win' }], probs: { home: 0.6, draw: 0, away: 0.4 } }],
+    ])
+    const matches = buildSportMatches(bball, [], extras, '2026-12-13', '2026-12-13T06:00:00Z')
+    expect(matches.find((m) => m.home === 'OKC Thunder')).toMatchObject({ matchDate: '2026-03-18' })
+    const slate = { slateDate: '2026-12-13', sports: [{ ...bball, count: matches.length, matches }] }
+    dropOtherDayMatches(slate, '2026-12-13')
+    expect(slate.sports[0].matches.map((m) => m.home)).toEqual(['Celtics'])
+  })
+
   const sk = (key, home, away, matchDate, extra = {}) => [key, { source: 'sk', hg: 1, ag: 0, extra: [], home, away, link: `https://x/${key}`, ...(matchDate ? { matchDate } : {}), ...extra }]
   const merge = (entries, date = '2026-12-12', more = []) => mergeFootballExtras([new Map(entries), ...more], tipsFromProvider, date)
   const sport = { key: 'football', name: 'Football', draws: true }
