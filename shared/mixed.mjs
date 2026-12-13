@@ -101,7 +101,7 @@ export function stampMixedResults(slate, slatesByDate) {
         let map = byId(leg.date)
         if (!map?.has(`${leg.sport}|${leg.matchId}`)) map = findAnywhere()
         const g = gradeLeg({ ...leg, result: undefined }, map, { byTeams: true })
-        if (g !== 'pending') { leg.result = g; changed++ }
+        if (SETTLED.has(g)) { leg.result = g; changed++ }
       }
     }
   }

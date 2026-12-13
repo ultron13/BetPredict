@@ -212,3 +212,24 @@ describe('the Results day panel says when its matches are counted on another day
     expect(dayMeta(1)).toMatch(/1 of this day's matches is also listed/)
   })
 })
+
+describe('ticket legs on a postponed match (live 2026-12-13: 12 of the 12 Dec tickets)', async () => {
+  const { gradeAccumulator, gradeLeg } = await import('../../shared/accumulators.mjs')
+  const { stampMixedResults } = await import('../../shared/mixed.mjs')
+  const leg = (matchId, pick) => ({ sport: 'football', matchId, market: 'Match Result', pick })
+  const s = () => slate('2026-12-12', [{ key: 'football', matches: [
+    sa('gut', 'FC Gutersloh', 'FC Koln II', { postponed: { source: 'Statarea' } }),
+    sa('won', 'Won FC', 'B', { result: { status: 'won', score: '1-0', tipResults: ['won'] } }),
+  ] }])
+  it('read as postponed, and the ticket stays pending with the count', () => {
+    const a = { legs: [leg('gut', 'FC Gutersloh to win'), leg('won', 'Won FC to win')] }
+    expect(gradeAccumulator(a, s())).toEqual({ status: 'pending', legResults: ['postponed', 'won'], won: 1, lost: 0, void: 0, pending: 1, postponed: 1 })
+    expect(gradeLeg(leg('none', 'x'), new Map())).toBe('pending')
+  })
+  it('a mixed ticket never stores "postponed" as a leg\'s final result', () => {
+    const day = s()
+    const later = slate('2026-12-11', [{ key: 'football', matches: [] }], { mixed: { batches: [{ id: '2026-12-11-mix1', tickets: [{ legs: [{ ...leg('gut', 'FC Gutersloh to win'), date: '2026-12-12', home: 'FC Gutersloh', away: 'FC Koln II' }] }] }] } })
+    expect(stampMixedResults(later, new Map([['2026-12-12', day], ['2026-12-11', later]]))).toBe(0)
+    expect(later.mixed.batches[0].tickets[0].legs[0].result).toBeUndefined()
+  })
+})

@@ -349,7 +349,6 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
 
 export { normalizeAccumulators } from './predictions.mjs'
 
-/** Grade one leg from the ledger: 'won' | 'lost' | 'void' | 'pending'. */
 /**
  * The leg's match: by id, else (2026-12-13) the one fixture of the leg's sport with the same
  * teams in the same order. A rebuilt slate can give a match another id ("bologna-vs-como"
@@ -366,7 +365,8 @@ export function legMatch(leg, matchesById) {
 }
 
 /**
- * Grade one leg. A leg on another day's slate (a mixed ticket, I-21) carries the grade
+ * Grade one leg: 'won' | 'lost' | 'void' | 'pending' | 'postponed' (unsettled, its match
+ * postponed). A leg on another day's slate (a mixed ticket, I-21) carries the grade
  * settlement gave it and is not looked for by teams on this slate, which never holds it
  * (that scan made /api/stats take 9 s, 2026-12-13); `byTeams` turns the search on for the
  * caller that grades it against its own day's slate.
@@ -375,7 +375,9 @@ export function gradeLeg(leg, matchesById, { byTeams = !leg.date } = {}) {
   const direct = matchesById?.get(`${leg.sport}|${leg.matchId}`)
   if (!direct && ['won', 'lost', 'void'].includes(leg.result)) return leg.result
   const m = direct ?? (byTeams ? legMatch(leg, matchesById) : undefined)
-  if (!m?.result) return 'pending'
+  // A source says the match was postponed: still unsettled, shown as such (2026-12-13: nine of
+  // the 12 Dec tickets held one, each leg reading "Pending" with no reason).
+  if (!m?.result) return m?.postponed ? 'postponed' : 'pending'
   const i = (m.tips || []).findIndex((t) => t.market === leg.market && t.pick === leg.pick)
   const g = i >= 0 ? m.result.tipResults?.[i] : undefined
   return ['won', 'lost', 'void'].includes(g) ? g : 'pending'
@@ -395,7 +397,8 @@ export function gradeAccumulator(acca, slate) {
   // A leg dated on this slate (or undated) is looked for by teams too; a leg for another day is not.
   const legResults = acca.legs.map((l) => gradeLeg(l, byId, { byTeams: !l.date || l.date === slate.slateDate }))
   const n = (s) => legResults.filter((r) => r === s).length
-  const counts = { won: n('won'), lost: n('lost'), void: n('void'), pending: n('pending') }
+  // `pending` includes the postponed legs; `postponed` says how many of them are.
+  const counts = { won: n('won'), lost: n('lost'), void: n('void'), pending: n('pending') + n('postponed'), postponed: n('postponed') }
   let status = 'pending'
   if (counts.lost > 0) status = 'lost'
   else if (counts.pending === 0) status = counts.won > 0 ? 'won' : 'void'
