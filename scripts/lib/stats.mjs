@@ -269,7 +269,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   const bySource = {}
   const bySport = {}
   const byMarket = {}
-  const pred = { overall: blank(), bySource: {}, byMarket: {}, bySport: {}, bySourceSport: {} }
+  const pred = { overall: blank(), bySource: {}, byMarket: {}, bySport: {}, bySourceSport: {}, bySourceMarket: {} }
   const daily = []
   const seenMatches = new Set()
   let pending = 0
@@ -334,7 +334,11 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
           seenTips.add(tk)
           pred.overall[g]++
           ;(pred.bySource[t.source] ??= blank())[g]++
-          ;(pred.byMarket[marketGroup(t, m.home, m.away)] ??= blank())[g]++
+          const mg = marketGroup(t, m.home, m.away)
+          ;(pred.byMarket[mg] ??= blank())[g]++
+          // Sources tip different mixes of markets (Statarea only results; the others also
+          // correct scores, which rarely hit), so a like-for-like comparison is per market.
+          ;((pred.bySourceMarket[t.source] ??= {})[mg] ??= blank())[g]++
           ;(pred.bySport[sport.key] ??= blank())[g]++
           ;((pred.bySourceSport[t.source] ??= {})[sport.key] ??= blank())[g]++
         })
@@ -362,6 +366,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
       bySport: finalise(pred.bySport),
       // Each provider's record on each sport: source → sport → record.
       bySourceSport: Object.fromEntries(Object.entries(pred.bySourceSport).map(([k, v]) => [k, finalise(v)])),
+      bySourceMarket: Object.fromEntries(Object.entries(pred.bySourceMarket).map(([k, v]) => [k, finalise(v)])),
     },
     daily: daily.sort((a, b) => a.date.localeCompare(b.date)),
     // Which competitions' tipped matches a result source lists (I-03).

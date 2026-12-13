@@ -433,3 +433,17 @@ describe('the day\'s record in the context', () => {
     expect(dayRecordLine(day, null, new Date('2026-12-13T00:00:00Z'))).toContain('1 won, 2 lost')
   })
 })
+
+describe('track record like for like', () => {
+  it('adds match-result-only rates and says the overall ones do not rank the sources', () => {
+    const s = slate('2026-12-12', [{ key: 'football', name: 'Football', matches: [match()] }], { sources: { sa: { name: 'Statarea' }, sm: { name: 'SportsMole' } } })
+    const stats = { predictions: {
+      bySource: { sa: { settled: 252, accuracy: 51.6, won: 130, lost: 122 }, sm: { settled: 322, accuracy: 38.8, won: 125, lost: 197 } },
+      bySourceMarket: { sa: { 'Match Result': { settled: 252, accuracy: 51.6, won: 130, lost: 122 } }, sm: { 'Match Result': { settled: 100, accuracy: 55, won: 55, lost: 45 }, 'Correct Score': { settled: 100, accuracy: 9, won: 9, lost: 91 } } },
+    } }
+    const { text } = buildContext({ slate: s, stats, question: 'which source is best' })
+    expect(text).toContain('do not rank the sources')
+    expect(text).toContain('[SportsMole] 55% over 100 settled match-result picks (55 won, 45 lost)')
+    expect(text).toContain('[Statarea] 51.6% over 252 settled match-result picks')
+  })
+})

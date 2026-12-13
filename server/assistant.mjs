@@ -139,7 +139,17 @@ function trackRecordLines(stats, sources) {
   const by = stats?.predictions?.bySource || stats?.bySource || {}
   const rows = Object.entries(by).filter(([, r]) => r.settled > 0)
   if (!rows.length) return ['No settled predictions in the 31-day window yet, so no track record is available.']
-  return rows.map(([id, r]) => `[${sourceName(id, sources)}] ${r.accuracy}% hit rate over ${r.settled} settled predictions (${r.won} won, ${r.lost} lost${r.void ? `, ${r.void} void` : ''})`)
+  const lines = rows.map(([id, r]) => `[${sourceName(id, sources)}] ${r.accuracy}% hit rate over ${r.settled} settled predictions (${r.won} won, ${r.lost} lost${r.void ? `, ${r.void} void` : ''})`)
+  // 2026-12-13: asked which source was most accurate, the assistant ranked these overall rates,
+  // though the sources tip different markets (correct scores rarely hit). Like for like:
+  const result = Object.entries(stats?.predictions?.bySourceMarket || {})
+    .map(([id, byM]) => [id, byM['Match Result'] || byM.Moneyline])
+    .filter(([, r]) => r?.settled > 0)
+  if (result.length > 1) {
+    lines.push('These overall rates mix markets, and the sources tip different ones (a correct score rarely hits), so they do not rank the sources. On match-result picks only, like for like:')
+    for (const [id, r] of result) lines.push(`[${sourceName(id, sources)}] ${r.accuracy}% over ${r.settled} settled match-result picks (${r.won} won, ${r.lost} lost)`)
+  }
+  return lines
 }
 
 /**

@@ -62,6 +62,13 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
     )
   }
   const block = level === 'match' ? stats : stats.predictions
+  // Each provider's match-result record (2026-12-13), when at least two providers have one.
+  const resultBySource = (() => {
+    const rows = Object.fromEntries(Object.entries(stats.predictions?.bySourceMarket ?? {})
+      .map(([id, byM]) => [id, byM['Match Result'] ?? byM.Moneyline])
+      .filter(([, r]) => r?.settled > 0))
+    return Object.keys(rows).length > 1 ? rows : null
+  })()
   const srcName = (k) => sourcesMap[k]?.name || k
 
   return (
@@ -95,6 +102,11 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
             <Panel title="By provider" meta="Hit rate and won–lost record.">
               <AccuracyBars rows={toRows(block.bySource, srcName)} caption="Hit rate by provider" />
             </Panel>
+            {level === 'prediction' && resultBySource && (
+              <Panel title="By provider, match-result picks" meta="Like for like: the providers tip different markets, and a correct score rarely hits, so the overall rates above do not rank them.">
+                <AccuracyBars rows={toRows(resultBySource, srcName)} caption="Hit rate by provider on match-result picks" />
+              </Panel>
+            )}
             <Panel title="By sport">
               <AccuracyBars rows={toRows(block.bySport, (k) => sportMeta(k).name)} caption="Hit rate by sport" />
             </Panel>

@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (assistant day totals) · commit see `git log -1` · tests 1761/1761 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (providers like for like) · commit see `git log -1` · tests 1763/1763 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Providers compared like for like on match-result picks (2026-12-13)
+
+Asked "Which source has been the most accurate over the last month?", the live assistant ranked
+the providers' overall hit rates (Statarea 51.6 %, SoccerVital 39 %, SportsMole 38.8 %,
+Sportskeeda 35.2 %). Those mix markets: Statarea tips only results, the others also tip correct
+scores, which hit 22 times in 297. Statistics now carry `predictions.bySourceMarket` (provider →
+market → record). The assistant's track record adds each provider's match-result hit rate and
+says the overall rates do not rank them; at "Individual predictions" the Analytics page adds a
+"By provider, match-result picks" panel.
 
 ## The assistant quotes the day's record, not a count of its sample (2026-12-13)
 
