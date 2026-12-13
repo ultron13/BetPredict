@@ -82,3 +82,21 @@ describe('failed summaries stop being retried', () => {
     expect(chatImpl).toHaveBeenCalledTimes(1) // the spent ticket costs nothing
   })
 })
+
+describe('fillSummaries waits for the allowance to reset (live 2026-12-14: a refused request every 15 min)', () => {
+  const quotaSlate = (retriedAt) => ({ ...slateWith('pending', [ticket(2)]), accumulatorsMeta: { builtAt: '2026-12-13T22:06:00Z', ai: { status: 'pending', note: 'free daily allowance used up', retriedAt } } })
+  it('sends no request later the same UTC day', async () => {
+    const summarise = vi.fn()
+    const save = vi.fn()
+    const out = await fillSummaries({ dateISO: '2026-12-14', load: async () => quotaSlate('2026-12-13T22:17:12.660Z'), save, summarise, aiKey: 'k', now: () => Date.parse('2026-12-13T23:45:00Z') })
+    expect(out).toMatchObject({ status: 'nothing', note: 'free daily allowance used up; it resets at midnight UTC' })
+    expect(summarise).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+  it('tries again once the UTC day has turned', async () => {
+    const summarise = vi.fn(async () => ({ status: 'ok', count: 1, model: 'm' }))
+    const out = await fillSummaries({ dateISO: '2026-12-14', load: async () => quotaSlate('2026-12-13T23:45:00Z'), save: vi.fn(), summarise, aiKey: 'k', env: {}, now: () => Date.parse('2026-12-14T00:00:30Z'), log: () => {} })
+    expect(summarise).toHaveBeenCalledOnce()
+    expect(out.status).toBe('ok')
+  })
+})

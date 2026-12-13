@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (filters: a value from an old link stays visible) · commit see `git log -1` · tests 1868/1868 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (AI summaries wait for the allowance reset) · commit see `git log -1` · tests 1870/1870 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## AI summaries wait for the daily allowance to reset (2026-12-14)
+- **Found live:** after the free OpenRouter allowance ran out at 22:17 UTC, the summaries schedule kept running every 15 minutes overnight. Each run sent another request, OpenRouter refused it, and the slate was saved again with the same note. Nothing can succeed before midnight UTC, so those were wasted calls and function runs.
+- **Fix:** `fillSummaries` (scripts/fetch-predictions.mjs) returns `nothing` without a request when the last run's note says the allowance was used up and that run was on the same UTC day. The first run after midnight UTC tries again.
+- **Tests:** tests/scripts/fill-summaries.test.mjs: no request and no save later the same UTC day; a request once the day has turned.
+- Verify: 1870 passed (12 skipped), coverage 97.68 % statements.
 
 ## A filter value from an old link stays visible and still matches (2026-12-14)
 
