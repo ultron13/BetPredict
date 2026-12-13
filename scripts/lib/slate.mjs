@@ -406,6 +406,15 @@ export function carryForward(prev, next) {
       } else if (pm.formerIds?.length) {
         nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...pm.formerIds])]
       }
+      // A start a source stated on an earlier run outlives a run that lists the match without
+      // one (live 2026-12-13: FC St. Pauli II v SV Atlas Delmenhorst lost its 13:00 UTC kick-off
+      // once Statarea, which stated it, showed the match postponed and bettingexpert listed it
+      // with no time). A stated time on this run always wins.
+      if (!nm.kickoffUtc && pm.kickoffUtc) {
+        nm.kickoffUtc = pm.kickoffUtc
+        nm.kickoff = pm.kickoff && pm.kickoff !== 'TBD' ? pm.kickoff : pm.kickoffUtc.slice(11, 16)
+        delete nm.matchDate
+      }
       const f = mergeForecasts(pm.forecasts, nm.forecasts)
       if (f && Object.keys(f).length) nm.forecasts = f
       // Settlement's record of which source lists the match (I-03); the next settle updates it.
