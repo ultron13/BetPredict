@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-13 (AI ticket summaries ask only for what the legs support) · commit see `git log -1` · tests 1716/1716 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (the model's status reads Not available) · commit see `git log -1` · tests 1716/1716 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The model's status reads "Not available", not "Not reported" (2026-12-13)
+
+Found on the live Overview ("Recently updated sources") and Data sources page: the BetPredict
+Model row said "Not reported". The fetch does report it, as `unavailable` with the note "No
+fitted model yet: BetPredict publishes no model probabilities until one is validated", but
+`ProviderStatus` had no label for that status and fell back to "Not reported", which reads
+like a failed run. It now says "Not available" in the muted style of the other off states.
 
 ## AI ticket summaries ask only for what the legs support (2026-12-13)
 
