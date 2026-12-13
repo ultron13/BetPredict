@@ -4,7 +4,24 @@
 // vocabulary. Conservative by design: when in doubt two entries stay separate (a missed
 // merge shows a duplicate row; a wrong merge would attach one match's tips to another).
 
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+// Letters NFD does not decompose (Ł, Ø, ß, Đ, Æ) first: "Widzew Łódź" = "Widzew Lodz" (live 2026-12-13).
+const SPECIAL = { ł: 'l', Ł: 'l', ø: 'o', Ø: 'o', ß: 'ss', đ: 'd', Đ: 'd', æ: 'ae', Æ: 'ae' }
+const fold = (s) => String(s ?? '').replace(/[łŁøØßđĐæÆ]/g, (c) => SPECIAL[c]).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+// A written-out umlaut between consonants ("Duesseldorf", "Nuernberg") = the plain vowel that
+// NFD leaves after "Düsseldorf". Between consonants only, so "Queens" or "Rueda" are untouched
+// in meaning either way: both spellings of a name get the same key.
+const umlaut = (w) => w.replace(/([b-df-hj-np-tv-z])(ue|oe|ae)(?=[b-df-hj-np-tv-z])/g, (_, c, d) => c + d[0])
+// Initials written with dots or spaces ("L. R. Vicenza") = written together ("LR Vicenza").
+function joinInitials(words) {
+  const out = []
+  let run = false
+  for (const w of words) {
+    if (w.length === 1 && run) out[out.length - 1] += w
+    else out.push(w)
+    run = w.length === 1 && (run || out[out.length - 1].length === 1)
+  }
+  return out
+}
 
 // Words that carry no identity on their own: dropped from keys, and never enough to
 // match a team by themselves ("United" must not match every United).
@@ -37,14 +54,14 @@ export const TEAM_ALIASES = {
   'peterborough utd': 'peterborough united', 'rotherham utd': 'rotherham united', 'carlisle utd': 'carlisle united',
   // Live 2026-12-13: these split one 12 Dec fixture into a graded row and a pending one.
   'sporting lisbon': 'sporting cp', 'sporting clube de portugal': 'sporting cp', 'borussia mbach': 'borussia monchengladbach',
-  'borussia moenchengladbach': 'borussia monchengladbach', 'moenchengladbach': 'borussia monchengladbach',
   'stade brestois 29': 'brest', 'stade brestois': 'brest', 'mk dons': 'milton keynes dons',
+  'rapid wien': 'rapid vienna', 'g osaka': 'gamba osaka', 'c osaka': 'cerezo osaka', 'atletico madrileno': 'atletico madrid b',
   'erzurum bb': 'erzurumspor', 'bb erzurumspor': 'erzurumspor',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
 export function teamKey(name) {
-  const words = fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean)
+  const words = joinInitials(fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).map(umlaut))
   const joined = words.join(' ')
   if (TEAM_ALIASES[joined]) return TEAM_ALIASES[joined]
   const kept = words.map((w) => w.replace(/'/g, '')).filter((w) => w && !DROP.has(w))

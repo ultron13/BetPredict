@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (settlement takes a score two sources agree on) · commit see `git log -1` · tests 1723/1723 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (team keys: transliteration, initials, short forms) · commit see `git log -1` · tests 1724/1724 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Team keys: transliteration, initials, short forms (2026-12-13)
+
+A scan of the live 11-13 Dec slates for fixtures listed twice (pairs whose team names share
+a distinctive word but did not merge) found 37 candidates. `teamKey` now also: maps letters
+NFD does not decompose (Ł Ø ß Đ Æ: "Widzew Łódź" = "Widzew Lodz"); reads a written-out umlaut
+between consonants as the plain vowel ("Duesseldorf" = "Düsseldorf", "Nuernberg" = "Nürnberg";
+both spellings get the same key, so "Queens" and the alias tables are unaffected); joins
+dotted initials ("L. R. Vicenza" = "LR Vicenza"); and knows rapid wien = rapid vienna,
+G-/C-Osaka = Gamba/Cerezo Osaka, Atletico Madrileno = Atletico Madrid B. Rescan: 30 left,
+deliberately: U19 and women's sides one source does not mark (a wrong merge would attach one
+match's tips to another), different games the rough scan paired, and loose spellings
+(Taawon/Taawoun, Paks/Paksi SE). Tests include pairs that must stay apart (LKS v Widzew Lodz,
+Atletico Madrid B v Atletico Madrid, Rapid v Austria Wien, Bayern (w) v Bayern).
 
 ## Settlement takes a score that two sources agree on (2026-12-13)
 
