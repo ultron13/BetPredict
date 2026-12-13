@@ -891,3 +891,18 @@ The owner accepted the Redis Cloud terms (OA-10) and said "continue".
   with their crons and Africa/Johannesburg unchanged.
 - **Recorded:** docs/VERCEL_OPERATIONS.md now says active and how to pause again; the REPORT's
   Scheduled jobs row and item 11 say resumed.
+
+## 2026-12-13, loop `loop/task-20261213-032801`, iteration 1: production re-verified
+
+- **Prompt:** "Be the boss until January 13". VERCEL.md has no new rules; no PLAN item is open
+  or blocked.
+- **Live, 03:28–03:32 UTC** (`https://betpredict-xi.vercel.app`):
+  - `/` 200; `/api/live` 200; `/api/health` 200 `redis:true`, all SLOs ok (slate 22 min,
+    settle 49 min, backup 73 min old); `/api/dates` lists 2026-12-13 (462 matches, 220 tips
+    pending) and 2026-12-12 (211 settled, 100 won, 111 lost, 2 void);
+  - `POST /api/cron/fetch` without the token 401;
+  - latest production deployment Ready (14 h old); CI on `main` green for `416389e` (PR #60);
+  - `vercel schedules executions list` for all five schedules: latest runs `succeeded`.
+- **Report fixed:** the Scheduled jobs row counted 4 schedules (now 5, with
+  `summaries-daytime`), and item 4 still named the old `vercel/deploy` branch.
+- **Acceptance:** all 16 rows of 20.19 still met.
