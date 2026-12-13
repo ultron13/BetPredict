@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (saved slip legs show their match's start) · commit see `git log -1` · tests 1793/1793 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (a ticket never holds one game twice) · commit see `git log -1` · tests 1795/1795 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A ticket never holds one game twice under two spellings (2026-12-13)
+
+This morning's tickets held "Psv v Telstar" and "PSV Eindhoven v Telstar", or "Guimaraes v
+Alverca" and "Vitória SC v Alverca", as two legs: the ticket builder kept legs apart only by
+match id, and the slate had listed the game twice until the merge fixes. The fixtures now
+merge, but the builder no longer relies on it: `sameGameOnTicket` skips a candidate whose
+teams are a leg's already on the ticket (either way round). On a mixed ticket over several
+days a basketball or hockey rematch days apart is still allowed; football has no
+double-headers, so a football pair is one game whatever the dates.
+
+Test: `tests/shared/accumulators.test.mjs` (fails without the guard).
 
 ## Saved slip legs show their match's start too (2026-12-13)
 
