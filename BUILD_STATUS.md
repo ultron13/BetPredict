@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-13 (KF/NK prefixes, player tips) · commit see `git log -1` · tests 1740/1740 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (day button names) · commit see `git log -1` · tests 1741/1741 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Day buttons have one clean accessible name (2026-12-13)
+
+On production the Results day buttons were read as "Sat 12 Dec , 101 won 115 lost" and
+"Latest , Sun 13 Dec, …": the name was joined from the visible day and a screen-reader span, and
+the browser put a space between them. The button now carries one `aria-label` that starts with
+its visible text (WCAG 2.5.3): "Sat 12 Dec, 101 won 115 lost". Test:
+tests/ui/date-navigator-names.test.jsx.
 
 ## KF/NK club prefixes; player tips for a side that did not score (2026-12-13)
 
