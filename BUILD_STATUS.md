@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (saved slips: postponed legs) · commit see `git log -1` · tests 1819/1819 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (an earlier stated kick-off is kept) · commit see `git log -1` · tests 1820/1820 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A kick-off stated on an earlier run is kept (2026-12-13)
+
+Live: FC St. Pauli II v SV Atlas Delmenhorst had a 13:00 UTC kick-off at 16:23 and "TBD" an
+hour later. Statarea, which stated the time, now shows the match postponed (no tip row), and
+bettingexpert lists it with no time; `carryForward` folded the stored copy into the timeless
+one and kept none of its start.
+
+- `carryForward`: when this run's match has no `kickoffUtc` and the stored one has, the stored
+  start is kept (`kickoff`, `kickoffUtc`; `matchDate` dropped). A time stated on this run
+  still wins, so corrections are unaffected.
+- Tests: `tests/scripts/statarea-postponed.test.mjs` (fails without the fix).
 
 ## Saved slips: a leg on a postponed match reads as postponed (2026-12-13)
 

@@ -257,3 +257,22 @@ describe('a saved slip with a leg on a postponed match', async () => {
     expect(gradeWithStored({ legs: [l, l2], results: { k1: 'void' } }, slates).grades).toEqual(['void', 'won'])
   })
 })
+
+describe('a kick-off stated on an earlier run is kept (live 2026-12-13: St. Pauli II lost its 13:00 UTC)', async () => {
+  const { carryForward } = await import('../../scripts/lib/slate.mjs')
+  it('when this run lists the match without one; a time stated now wins', () => {
+    const prev = slate('2026-12-13', [{ key: 'football', matches: [
+      match({ id: 'fcstpauliii-vs-svatlasdelmenhorst', home: 'FC St. Pauli II', away: 'SV Atlas Delmenhorst', kickoff: '13:00', kickoffUtc: '2026-12-13T13:00:00.000Z' }),
+      match({ id: 'ars', home: 'Arsenal', away: 'Chelsea', kickoff: '14:00', kickoffUtc: '2026-12-13T14:00:00.000Z' }),
+    ] }])
+    const next = slate('2026-12-13', [{ key: 'football', matches: [
+      match({ id: 'sv-atlas-delmenhorst-vs-st-pauli-ii', home: 'FC St. Pauli II', away: 'SV Atlas Delmenhorst', kickoff: 'TBD', kickoffUtc: null, matchDate: '2026-12-13' }),
+      match({ id: 'ars', home: 'Arsenal', away: 'Chelsea', kickoff: '14:30', kickoffUtc: '2026-12-13T14:30:00.000Z' }),
+    ] }])
+    carryForward(prev, next)
+    const [pauli, ars] = next.sports[0].matches
+    expect(pauli).toMatchObject({ kickoff: '13:00', kickoffUtc: '2026-12-13T13:00:00.000Z', formerIds: ['fcstpauliii-vs-svatlasdelmenhorst'] })
+    expect(pauli.matchDate).toBeUndefined()
+    expect(ars).toMatchObject({ kickoff: '14:30', kickoffUtc: '2026-12-13T14:30:00.000Z' }) // corrected time kept
+  })
+})
