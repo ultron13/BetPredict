@@ -140,9 +140,10 @@ export default function App() {
     const p = data.stats?.predictions?.bySource
     return p && Object.keys(p).length ? p : data.stats?.bySource || {}
   }, [data.stats])
+  const trackRecordByMarket = useMemo(() => data.stats?.predictions?.bySourceMarket ?? {}, [data.stats])
   const dependence = data.stats?.dependence ?? null
   const consensusModel = data.stats?.consensusModel ?? null
-  const ctx = useMemo(() => ({ sources: sourcesMap, trackRecord, dependence, consensusModel, generatedAt: slate?.generatedAt, slateDate: slate?.slateDate }), [sourcesMap, trackRecord, dependence, consensusModel, slate?.generatedAt, slate?.slateDate])
+  const ctx = useMemo(() => ({ sources: sourcesMap, trackRecord, trackRecordByMarket, dependence, consensusModel, generatedAt: slate?.generatedAt, slateDate: slate?.slateDate }), [sourcesMap, trackRecord, trackRecordByMarket, dependence, consensusModel, slate?.generatedAt, slate?.slateDate])
 
   // Dates for the navigator: the retained index, or just this slate if no index.
   const dates = useMemo(() => {

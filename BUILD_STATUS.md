@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (providers like for like) · commit see `git log -1` · tests 1763/1763 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (track record per market) · commit see `git log -1` · tests 1764/1764 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A tip's track record is its source's record on that market (2026-12-13)
+
+The "Track record" column of a match's prediction table showed each source's all-markets hit
+rate on every row: 39 % for a SoccerVital correct-score tip and for its match-result pick alike,
+though SoccerVital hits 59.4 % of its match-result picks and correct scores rarely hit. A row now
+shows the source's record on that tip's market (`marketGroup`, from `predictions.bySourceMarket`,
+named in the cell's title), and the all-markets rate, marked "all markets", only when the source
+has no graded tip of that market yet.
 
 ## Providers compared like for like on match-result picks (2026-12-13)
 
