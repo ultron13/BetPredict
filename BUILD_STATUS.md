@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (ticket legs on postponed matches) · commit see `git log -1` · tests 1817/1817 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (saved slips: postponed legs) · commit see `git log -1` · tests 1819/1819 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Saved slips: a leg on a postponed match reads as postponed (2026-12-13)
+
+The Builder and Tracker grade saved slips with their own code (`shared/slip.mjs`), which
+still read a leg on a postponed match as plain "Pending".
+
+- `gradeSlipLeg` gives 'postponed' for it; `slipStatus` keeps the slip pending (lost if
+  another leg lost), so `settleSlip` gives no money figures until it is decided.
+- `gradeWithStored` prefers a stored final grade and never stores 'postponed'.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`.
+
+Considered and left: Statarea's "(w)" / "(u19)" name markers read unlike "Women" / "U19"
+elsewhere, but renaming them changes tip picks and match ids, which would log false pick
+changes and rebuild published tickets.
 
 ## Ticket legs on a postponed match read as postponed (2026-12-13)
 

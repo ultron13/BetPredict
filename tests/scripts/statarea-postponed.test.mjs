@@ -233,3 +233,27 @@ describe('ticket legs on a postponed match (live 2026-12-13: 12 of the 12 Dec ti
     expect(later.mixed.batches[0].tickets[0].legs[0].result).toBeUndefined()
   })
 })
+
+describe('a saved slip with a leg on a postponed match', async () => {
+  const { gradeSlipLeg, slipStatus, gradeWithStored, settleSlip } = await import('../../shared/slip.mjs')
+  const m = { id: 'gut', home: 'FC Gutersloh', away: 'FC Koln II', postponed: { source: 'Statarea' } }
+  const l = { key: 'k1', sport: 'football', matchId: 'gut', date: '2026-12-12', market: 'Match Result', pick: 'FC Gutersloh to win', odds: 2 }
+  const l2 = { key: 'k2', sport: 'football', matchId: 'won', date: '2026-12-12', market: 'Match Result', pick: 'Won FC to win', odds: 1.5 }
+  it('reads the leg as postponed, the slip as pending, with no money figures', () => {
+    expect(gradeSlipLeg(l, m)).toBe('postponed')
+    expect(gradeSlipLeg(l, { ...m, postponed: undefined })).toBe('pending')
+    expect(slipStatus(['won', 'postponed'])).toBe('pending')
+    expect(slipStatus(['lost', 'postponed'])).toBe('lost')
+    expect(settleSlip({ stake: 10, legs: [l2, l] }, ['won', 'postponed'])).toEqual({ status: 'pending', returns: null, profit: null })
+  })
+  it('a stored final grade wins; "postponed" is never stored', () => {
+    const slates = new Map([['2026-12-12', slate('2026-12-12', [{ key: 'football', matches: [
+      match({ ...m, tips: [] }),
+      match({ id: 'won', home: 'Won FC', away: 'B', result: { status: 'won', score: '1-0' } }),
+    ] }])]])
+    const out = gradeWithStored({ legs: [l, l2], results: {} }, slates)
+    expect(out.grades).toEqual(['postponed', 'won'])
+    expect(out.results).toEqual({ k2: 'won' })
+    expect(gradeWithStored({ legs: [l, l2], results: { k1: 'void' } }, slates).grades).toEqual(['void', 'won'])
+  })
+})

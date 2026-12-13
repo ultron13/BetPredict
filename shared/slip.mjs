@@ -443,10 +443,11 @@ export function legFactor(grade, odds) {
 
 /**
  * Grade one leg against a match from the ledger: 'won' | 'lost' | 'void' | 'pending', or
- * for quarter-line handicaps 'half-won' | 'half-lost'. Draw No Bet: a draw is void.
+ * for quarter-line handicaps 'half-won' | 'half-lost'. Draw No Bet: a draw is void. An
+ * unsettled leg whose match a source says was postponed is 'postponed' (still undecided).
  */
 export function gradeSlipLeg(leg, match) {
-  if (!match?.result) return 'pending'
+  if (!match?.result) return match?.postponed ? 'postponed' : 'pending'
   const mm = String(match.result.score || '').match(/^(\d+)-(\d+)$/)
   if (!mm) return match.result.status === 'void' ? 'void' : 'pending'
   const hg = +mm[1]
@@ -469,7 +470,7 @@ export function gradeSlipLeg(leg, match) {
  */
 export function slipStatus(grades) {
   if (grades.includes('lost')) return 'lost'
-  if (grades.length === 0 || grades.includes('pending')) return 'pending'
+  if (grades.length === 0 || grades.includes('pending') || grades.includes('postponed')) return 'pending'
   if (grades.includes('won') || grades.includes('half-won')) return 'won'
   return grades.includes('half-lost') ? 'lost' : 'void'
 }
@@ -493,7 +494,7 @@ export function cleanResults(results, legs) {
 export function gradeWithStored(slip, slatesByDate) {
   const stored = cleanResults(slip.results, slip.legs)
   const live = gradeSlip(slip, slatesByDate).grades
-  const grades = (slip.legs || []).map((l, i) => (live[i] !== 'pending' ? live[i] : stored[l.key] ?? 'pending'))
+  const grades = (slip.legs || []).map((l, i) => (FINAL.has(live[i]) ? live[i] : stored[l.key] ?? live[i]))
   const next = { ...stored }
   ;(slip.legs || []).forEach((l, i) => { if (FINAL.has(grades[i])) next[l.key] = grades[i] })
   const changed = Object.keys(next).length !== Object.keys(stored).length || Object.keys(next).some((k) => next[k] !== stored[k])
