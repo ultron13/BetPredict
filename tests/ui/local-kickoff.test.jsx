@@ -72,3 +72,25 @@ describe('match details name the time zone', async () => {
     expect(kickoffDetail(ars)).toBe('Sun 13 Dec, 14:00 UTC') // the test run's zone is UTC
   })
 })
+
+describe('a postponed match', async () => {
+  const { render, screen } = await import('@testing-library/react')
+  const { ResultBadge } = await import('../../src/components/predictions.jsx')
+  const { slateKpis, STATUS_OPTIONS, filterMatches, FILTER_DEFAULTS } = await import('../../src/lib/matches.js')
+  it('reads as postponed, not awaiting a result; a result still wins', () => {
+    const s = slate('2026-12-12', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'gut', home: 'FC Gutersloh', away: 'FC Koln II', kickoffUtc: '2026-12-12T15:00:00.000Z', postponed: { source: 'Statarea' } }),
+      match({ id: 'wie', home: 'Wiedenbruck', away: 'Rhynern', kickoffUtc: '2026-12-12T15:00:00.000Z' }),
+      match({ id: 'set', home: 'A', away: 'B', postponed: { source: 'Statarea' }, result: { status: 'won', score: '1-0' } }),
+    ] }])
+    const out = enrichSlate(s, { now: new Date('2026-12-13T09:00:00Z'), todayISO: '2026-12-13', timeZone: 'UTC' })
+    const st = Object.fromEntries(out.map((m) => [m.id, m.status]))
+    expect(st).toEqual({ gut: 'postponed', wie: 'awaiting', set: 'won' })
+    const k = slateKpis(out)
+    expect(k).toMatchObject({ postponed: 1, awaiting: 1, won: 1, pending: 1 })
+    expect(STATUS_OPTIONS).toContainEqual(['postponed', 'Postponed'])
+    expect(filterMatches(out, { ...FILTER_DEFAULTS, status: 'postponed' }).map((m) => m.id)).toEqual(['gut'])
+    render(<ResultBadge status="postponed" />)
+    expect(screen.getByText('Postponed')).toBeTruthy()
+  })
+})

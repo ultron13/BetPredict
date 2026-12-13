@@ -88,6 +88,11 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       {open && (
         <div id={panelId} className="match-detail">
           <p className="match-kickoff muted">Kick-off: {kickoffDetail(m)}</p>
+          {m.postponed && !m.result && (
+            <p className="match-kickoff">
+              {m.postponed.source} lists this match as postponed. Its tips stay unsettled: none is graded until a result is published.
+            </p>
+          )}
           <PredictionBreakdown match={m} />
           <MatchStats match={m} />
         </div>

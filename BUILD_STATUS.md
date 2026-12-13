@@ -1,9 +1,25 @@
 # Build status
-_Last iteration: 2026-12-13 (match details name the time zone) · commit see `git log -1` · tests 1800/1800 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (postponed matches read as postponed) · commit see `git log -1` · tests 1806/1806 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Postponed matches read as postponed (2026-12-13)
+
+Live: 36 tipped matches of 12 Dec were still unsettled on the 13th. Statarea's 12 Dec page
+marks five of them postponed (result cell "post", score "-:-"): FC Gutersloh v FC Koln II,
+SC Wiedenbruck v Westfalia Rhynern, Stranraer v Forfar Athletic among them. Nothing read the
+mark, so they showed as "Awaiting result" for good.
+
+- `parseStatareaPostponed` reads those rows (any competition); `statareaPages` reads each
+  date page once for scores and postponements (`statareaFinals` is unchanged).
+- The settle run sets `m.postponed = { source, competition, checkedAt }` on the unsettled
+  football matches of that day (same fixture, same order). Nothing is graded: how a postponed
+  match's tips settle is a grading rule, left to the owner.
+- The UI shows the status "Postponed" (badge, filter, Overview count; not counted as pending),
+  the match details say why, and the assistant states it.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`, `tests/ui/local-kickoff.test.jsx`.
 
 ## Match details name the time zone; README times corrected (2026-12-13)
 
