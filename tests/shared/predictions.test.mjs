@@ -328,3 +328,28 @@ describe('yes/no question tips', () => {
     expect(g('Kevin Nisbet to score', 'Yes', 1, 0)).toBe('void')
   })
 })
+
+// 2026-12-13: 18 result tips on the 12 Dec slate were graded void because the pick used a
+// short name the match did not contain ("West Ham to win" for West Ham United).
+describe('pickOutcome with short team names', () => {
+  const po = (pick, home, away) => pickOutcome(tip('sa', 'Match Result', pick), home, away)
+  it('reads the side from the name in the pick', () => {
+    expect(po('West Ham to win', 'West Ham United', 'Bristol City')).toBe('home')
+    expect(po('QPR to win', 'Queens Park Rangers', 'Watford')).toBe('home')
+    expect(po('Sheffield Utd to win', 'Sheffield United', 'Burnley')).toBe('home')
+    expect(po('Swansea to win', 'Charlton Athletic', 'Swansea City')).toBe('away')
+    expect(po('Dundee United to win', 'Dundee Utd', 'St Mirren')).toBe('home')
+    expect(po('Alaves to win', 'Levante', 'Deportivo Alaves')).toBe('away')
+    expect(po('Birmingham', 'Portsmouth', 'Birmingham City')).toBe('away')
+    expect(po('PSG to win', 'Paris Saint Germain', 'Paris FC')).toBe('home') // exact key decides
+  })
+  it('names no side when the pick fits both or neither', () => {
+    expect(po('Manchester to win', 'Manchester United', 'Manchester City')).toBeNull()
+    expect(po('Liverpool to win', 'West Ham United', 'Bristol City')).toBeNull()
+    expect(po('', 'West Ham United', 'Bristol City')).toBeNull()
+  })
+  it('grades them from the score', () => {
+    expect(settleTip(tip('sa', 'Match Result', 'West Ham to win'), 2, 0, 'West Ham United', 'Bristol City')).toBe('won')
+    expect(settleTip(tip('sa', 'Match Result', 'Blackburn to win'), 0, 1, 'Blackburn Rovers', 'Derby County')).toBe('lost')
+  })
+})

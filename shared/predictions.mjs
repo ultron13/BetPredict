@@ -5,7 +5,7 @@
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
 import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
-import { sameTeam } from './identity.mjs'
+import { sameTeam, teamKey } from './identity.mjs'
 
 /** Outcome keys of a match-result probability vector. */
 export const CONSENSUS_KEYS = ['home', 'draw', 'away']
@@ -38,6 +38,15 @@ export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, 
  * When both names appear (e.g. "Al Ahli" inside "Al Ahli Jeddah") the longer wins.
  */
 export function pickOutcome(tip, home, away) {
+  const named = namedOutcome(tip, home, away)
+  return named !== undefined ? named : pickedSide(tip.pick, home, away)
+}
+
+/**
+ * The outcome a result pick names by the full team name (or "draw"); null for a tip that is
+ * not a result pick, undefined when the pick names neither team in full.
+ */
+export function namedOutcome(tip, home, away) {
   if (!tip || !isResultMarket(tip.market)) return null
   const p = normName(tip.pick)
   if (/draw/.test(String(tip.pick).toLowerCase())) return 'draw'
@@ -48,7 +57,30 @@ export function pickOutcome(tip, home, away) {
   if (hitH && hitA) return h.length >= a.length ? 'home' : 'away'
   if (hitH) return 'home'
   if (hitA) return 'away'
-  return null
+  return undefined
+}
+
+/**
+ * The side a pick names when it does not contain the full team name (2026-12-13: 18 result
+ * tips on the 12 Dec slate were graded void: "West Ham to win" for West Ham United, "QPR to
+ * win" for Queens Park Rangers, "Sheffield Utd to win" for Sheffield United). The team is read
+ * from the pick ("X to win", "X win", "X"), matched by team key first, then by `sameTeam` when
+ * only one side fits. A pick that could be either side (PSG v Paris FC by the loose rule)
+ * names neither.
+ */
+function pickedSide(pick, home, away) {
+  const name = String(pick ?? '').replace(/\s+(?:to win|win|to beat\b.*|victory|ml|moneyline)\s*$/i, '').trim()
+  if (!name || !home || !away) return null
+  const k = teamKey(name)
+  const kh = teamKey(home)
+  const ka = teamKey(away)
+  if (k && kh !== ka) {
+    if (k === kh) return 'home'
+    if (k === ka) return 'away'
+  }
+  const h = sameTeam(name, home)
+  const a = sameTeam(name, away)
+  return h === a ? null : h ? 'home' : 'away'
 }
 
 /**

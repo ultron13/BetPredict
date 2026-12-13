@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (yes/no question tips graded) · commit see `git log -1` · tests 1731/1731 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (result picks with short team names) · commit see `git log -1` · tests 1734/1734 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Result picks with short team names graded (2026-12-13)
+
+18 result tips on the settled 12 Dec slate were graded void although the score decided them:
+the pick used a shorter name than the match ("West Ham to win" for West Ham United, "QPR to
+win" for Queens Park Rangers, "Sheffield Utd", "Swansea", "Blackburn", "Alaves", "PSG"), and
+`pickOutcome` only looked for the full team name inside the pick. It now falls back to the team
+the pick names ("X to win", "X win", "X"), matched by team key first (so "PSG" is Paris Saint
+Germain, not Paris FC), then by `sameTeam` only when exactly one side fits ("Manchester" for
+United v City names neither). The full-name check is `namedOutcome`; `restatePicks` uses it, so
+short picks are still rewritten with the fixture's names when slates are built. Grading,
+consensus, headlines and the slip all use `pickOutcome`. Past void grades are not rewritten.
 
 ## Yes/no question tips graded from the score (2026-12-13)
 

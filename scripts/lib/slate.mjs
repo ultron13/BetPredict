@@ -18,17 +18,18 @@ export function sameMatch(sportKey, a, b) {
   if (!da || da !== kickoffDate(b)) return null
   return sameFixture({ home: a.home, away: a.away }, { home: b.home, away: b.away })
 }
-import { isRetiredModelTip, isResultMarket, pickOutcome } from '../../shared/predictions.mjs'
+import { isRetiredModelTip, isResultMarket, pickOutcome, namedOutcome } from '../../shared/predictions.mjs'
 
 /**
  * A source's "<team> to win" written with its own spelling ("Aris") can fail to name the
  * fixture's team ("Aris Limassol") and would be graded void. Restate such a pick with the
  * fixture's name for the side the source meant (its own home/away, flipped when it listed
- * the teams the other way round). Picks that already resolve are left as written (I-04).
+ * the teams the other way round). Picks that already name a fixture team in full are left as
+ * written (I-04); short names that `pickOutcome` also reads ("West Ham") are restated too.
  */
 export function restatePicks(tips, ex, reversed, fix) {
   return tips.map((t) => {
-    if (!isResultMarket(t.market) || pickOutcome(t, fix.home, fix.away)) return t
+    if (!isResultMarket(t.market) || namedOutcome(t, fix.home, fix.away)) return t
     const o = pickOutcome(t, ex.home, ex.away)
     if (o !== 'home' && o !== 'away') return t
     const side = (o === 'home') !== reversed ? 'home' : 'away'
