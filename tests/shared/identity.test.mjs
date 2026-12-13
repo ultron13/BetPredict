@@ -183,3 +183,14 @@ describe('teamKey memo', () => {
     expect(teamKey(null)).toBe(teamKey(''))
   })
 })
+
+describe('football-data.org Ligue 1 names (live 2026-12-13: Rennes v Monaco, Lyon v Marseille had no fixture)', () => {
+  it.each([
+    ['Lyon', 'Olympique Lyonnais'], ['Rennes', 'Stade Rennais FC 1901'], ['Rennes', 'Stade Rennais'],
+    ['Estac Troyes', 'ES Troyes AC'], ['Troyes', 'ES Troyes AC'], ['RC Lens', 'Racing Club de Lens'], ['Lens', 'Racing Club de Lens'],
+  ])('%s is %s', (a, b) => expect(sameTeam(a, b)).toBe(true))
+  it('keeps other sides apart', () => {
+    expect(sameTeam('Lyon', 'Lyon (w)')).toBe(false)
+    expect(sameTeam('Rennes', 'Lens')).toBe(false)
+  })
+})

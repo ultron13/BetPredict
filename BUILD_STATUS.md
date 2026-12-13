@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (Sports page: settled today) · commit see `git log -1` · tests 1828/1828 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (Ligue 1 team names for football-data.org) · commit see `git log -1` · tests 1836/1836 (12 skipped) · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Ligue 1 clubs match football-data.org's names (2026-12-13)
+
+- Live 22:29 SAST: Rennes v Monaco (kick-off 18:15) and Lyon v Marseille were Ligue 1 games with
+  no football-data.org fixture found, so they waited on SoccerVital; Rennes v Monaco is a leg of
+  today's 6-leg Ticket 1 and was still pending four hours after kick-off.
+- Cause: `sameTeam('Rennes', 'Stade Rennais FC 1901')` and `('Lyon', 'Olympique Lyonnais')` were
+  false; checked every Ligue 1 club: Troyes (Estac / ES Troyes AC) and "RC Lens" also missed.
+- Fix: aliases in `shared/identity.mjs` `TEAM_ALIASES`; tests in `tests/shared/identity.test.mjs`.
+- verify ✅ 1836/1836 (12 skipped), coverage 97.69 %.
 
 ## The Sports page counts today's settled games (2026-12-13)
 
