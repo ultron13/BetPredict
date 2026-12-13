@@ -638,3 +638,18 @@ describe('a ticket never holds one game twice under two spellings', () => {
     expect(sameGameOnTicket(on, leg('ice-hockey', '2026-12-13', 'Lakers', 'Celtics'))).toBe(false)
   })
 })
+
+describe('the spread rule yields when its pool cannot pass the market cap (live 2026-12-14)', () => {
+  it('keeps building a size whose spare matches are all one market', () => {
+    // 20 matches with only a result tip, 4 with only a goals tip. An 8-leg ticket takes at most
+    // 4 legs of one market, so it needs all 4 goals matches; after 3 tickets they are spent
+    // under the spread rule, and the 20 spare result matches alone cannot fill a ticket.
+    const result = Array.from({ length: 20 }, (_, i) => match({ id: `r${i}`, home: `Home${i}`, away: `Away${i}`, probs: null, probsSource: 'unavailable', hasExpert: true, tips: [tip('sm', 'Match Result', `Home${i} to win`)] }))
+    const goals = Array.from({ length: 4 }, (_, i) => match({ id: `g${i}`, home: `GHome${i}`, away: `GAway${i}`, probs: null, probsSource: 'unavailable', hasExpert: true, tips: [tip('sm', 'Total Goals', 'Over 2.5')] }))
+    const built = buildAccumulators(slateOf([...result, ...goals]), { sizes: [8] }).filter((a) => a.status === 'built')
+    // Before: the spread rule's pool failed the cap at ticket 4 and the size stopped at 3.
+    expect(built.length).toBeGreaterThan(3)
+    for (const t of built) expect(t.legs.filter((l) => l.group === 'Totals')).toHaveLength(4)
+    expect(new Set(built.map((t) => t.legs.map((l) => l.matchId).sort().join('|'))).size).toBe(built.length) // all different
+  })
+})

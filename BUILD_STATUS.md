@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (one copy per fixture on a slate) · commit see `git log -1` · tests 1858/1858 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (tickets: spread rule yields to the market cap) · commit see `git log -1` · tests 1859/1859 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Large ticket sizes no longer stop early (2026-12-14)
+
+- Live midnight build (22:06 UTC, 60 tickets): checked, no leg had kicked off and no ticket repeats a
+  match; but 16 legs built 5 tickets, 20 built 4 and 25 built 3, while 30 built 6.
+- Cause (`buildAccumulators`): the spread rule (no match in more than half of a size's tickets)
+  narrows the pool whenever enough spare matches remain by count; under the market cap those
+  could not fill a ticket (17 of 20 legs, 24 of 25), and the size stopped instead of falling back.
+- Fix: when the spread pool cannot fill a ticket, the full pool is used, as when too few matches
+  are spare. On the live 14 Dec slate every size now builds 6, and the first tickets of each size
+  are unchanged. Published tickets are not rebuilt: it applies from the next midnight build.
+- Known limit, left: when a ticket repeats an earlier one, the repeat-removal drops the weakest
+  legs first, which can be a market the cap needs (synthetic test: 5 of 6).
+- Test in `tests/shared/accumulators.test.mjs` (3 tickets before). verify ✅ 1859/1859 (12 skipped), coverage 97.68 %.
 
 ## A fixture listed twice on one slate is counted once (2026-12-13)
 

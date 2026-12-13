@@ -293,7 +293,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
       const sorted = [...candidates].sort(byUse)
       // No match in more than half of this size's tickets, while the pool can spare it.
       const spread = sorted.filter((c) => (usage[legKey(c)] || 0) < maxPerSize)
-      const ordered = new Set(spread.map(legKey)).size >= size ? spread : sorted
+      let ordered = new Set(spread.map(legKey)).size >= size ? spread : sorted
       // Sport cap ladder: two-thirds of the legs; failing that, all but one leg (so a
       // second sport still gets in); failing that, none.
       const fill = (pool) => {
@@ -313,6 +313,13 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
         return { legs: picked, sportCapRelaxed: relaxed }
       }
       let { legs, sportCapRelaxed } = fill(ordered)
+      // Enough spare matches by count can still fail the market cap (live 2026-12-14: 25 spare
+      // matches gave 17 of 20 legs, so the 20-leg size stopped at 4 tickets while 30 legs made 6):
+      // then the spread rule yields, as it does when too few matches are spare.
+      if (legs.length < size && ordered !== sorted) {
+        ordered = sorted
+        ;({ legs, sportCapRelaxed } = fill(ordered))
+      }
       if (legs.length < size) {
         if (!built.length) return [{ id: `${date}-${size}-1`, size, ticket: 1, status: 'insufficient', qualifying: Math.min(legs.length, matchesAvailable), legs: [] }]
         break
