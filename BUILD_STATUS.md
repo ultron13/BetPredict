@@ -1,9 +1,20 @@
 # Build status
-_Last iteration: 2026-12-13 (Statarea kick-offs read in the zone it names) · commit see `git log -1` · tests 1799/1799 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (match details name the time zone) · commit see `git log -1` · tests 1800/1800 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Match details name the time zone; README times corrected (2026-12-13)
+
+README asks to "show times in the user's time zone with the zone name on detail views". The
+rows now show the viewer's local time, but an opened match named no zone. Its details now
+start with "Kick-off: Sun 13 Dec, 16:00 Africa/Johannesburg time (14:00 UTC)"
+(`kickoffDetail`); a time without a UTC instant says it is the source's, zone not stated.
+README's source notes were stale after today's fixes and now say that bettingexpert's times
+are Danish time and that Statarea's are read in the zone its page names.
+
+Test: `tests/ui/local-kickoff.test.jsx`.
 
 ## Statarea's kick-off times are read in the zone the page names (2026-12-13)
 

@@ -59,3 +59,16 @@ describe('saved slip legs also take their start from the match', async () => {
     expect(legStart({ sport: 'football', matchId: 'psv-vs-telstar', date: '2026-12-14' }, [today])).toBeNull() // another day's slate
   })
 })
+
+describe('match details name the time zone', async () => {
+  const { kickoffDetail } = await import('../../src/lib/format.js')
+  it('states the local time with its zone and UTC, or what the source gave', () => {
+    const ars = { kickoff: '14:00', kickoffUtc: '2026-12-13T14:00:00.000Z' }
+    expect(kickoffDetail(ars, 'Africa/Johannesburg')).toBe('Sun 13 Dec, 16:00 Africa/Johannesburg time (14:00 UTC)')
+    expect(kickoffDetail(ars, 'UTC')).toBe('Sun 13 Dec, 14:00 UTC')
+    expect(kickoffDetail({ kickoffUtc: '2026-12-13T22:30:00.000Z' }, 'America/New_York')).toBe('Sun 13 Dec, 17:30 America/New York time (22:30 UTC)')
+    expect(kickoffDetail({ kickoff: '18:00' })).toBe('18:00, as listed by the source (time zone not stated)')
+    expect(kickoffDetail({ kickoff: 'TBD' })).toBe('Time not listed yet')
+    expect(kickoffDetail(ars)).toBe('Sun 13 Dec, 14:00 UTC') // the test run's zone is UTC
+  })
+})

@@ -295,8 +295,9 @@ code or an outbound bet action.
 
 - **A day's slate holds that day's games.** A game whose stated kick-off falls on another local
   day (`SLATE_TZ`, default Africa/Johannesburg) leaves it. bettingexpert's fixture list states
-  the day in `<h4>` headings above each group of games, and its times are UTC
-  (`dateHeadings`, `parseFixtures`). A game with no stated date stays.
+  the day in `<h4>` headings above each group of games, and its times (list and schema.org
+  alike) are Danish wall-clock time, converted from Europe/Copenhagen (`dateHeadings`,
+  `parseFixtures`, `BETTINGEXPERT_TZ`; read as UTC they were an hour late, 2026-12-13). A game with no stated date stays.
 - **Tomorrow and the day after** are saved by each fetch as slates of their own, outside the
   dated index: `saveSlate(date, slate, { index: false })` stores `slate:{date}` without adding
   it to `slate:index`. Stats, settlement, the auto-update and the midnight build therefore still
@@ -629,8 +630,10 @@ say nothing about the free predictions page or automated reading. BetPredict rea
 **X** → "Draw", **2** → "<away> to win", as a Match Result pick with no price and no
 confidence. Its percentages are Statarea's own model, not market odds, and are not used;
 Double Chance tips (1X, X2) are skipped because settlement does not grade that market; played
-matches are skipped; the page's clock time is in a zone it does not name, so no kick-off time is
-taken from it. Other sites checked the same day and not added: Forebet and PredictZ (HTTP 403 to
+matches are skipped. The page shows its clock times in the zone it detected for the visitor and
+names it in its zone menu; times are converted with that zone (`statareaZone`), and a page
+naming none keeps the date only (2026-12-13: 43 of 43 agreed with SoccerVital and
+football-data.org). Other sites checked the same day and not added: Forebet and PredictZ (HTTP 403 to
 an automated client), WinDrawWin (403 on its pages and terms), OLBG (robots.txt blocks ClaudeBot,
 anthropic-ai, GPTBot, CCBot), Vitibet (robots.txt blocks AI crawlers), footballpredictions.net
 and FreeSuperTips (terms: copying "only for personal, non-commercial use unless expressly agreed
