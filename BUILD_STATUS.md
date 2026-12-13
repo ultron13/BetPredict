@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (stats grouped by market) · commit see `git log -1` · tests 1738/1738 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (KF/NK prefixes, player tips) · commit see `git log -1` · tests 1740/1740 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## KF/NK club prefixes; player tips for a side that did not score (2026-12-13)
+
+Re-grading every void tip of 10-12 Dec with the current rules left one name and one player tip
+the score decides. "Egnatia Rrogozhinë to win" for "Kf Egnatia": KF (Albania, Kosovo) and NK
+(Slovenia, Croatia) are club-type prefixes like FC and FK and are now dropped from team keys
+("NK Celje" = "Celje"). "Louis Mafouta to score for Le Mans: Yes" in a 2-0 home win: a player
+"to score (or assist) for <team>" is settled when that team scored nothing (Yes lost, No won)
+and stays void otherwise. What remains void is corners, cards, a first scorer when both sides
+scored, and player tips for a side that scored.
 
 ## Statistics group tips by market, not by wording (2026-12-13)
 

@@ -399,3 +399,14 @@ describe('marketGroup', () => {
     expect(g('First-half winners', 'Rangers')).toBe('Other')
   })
 })
+
+describe('player to score for a team', () => {
+  const g = (market, pick, hg, ag) => settleTip(tip('sk', market, pick), hg, ag, 'Le Havre', 'Le Mans')
+  it('is settled only when that team did not score', () => {
+    expect(g('Louis Mafouta to score for Le Mans', 'Yes', 2, 0)).toBe('lost')
+    expect(g('Louis Mafouta to score for Le Mans', 'No', 2, 0)).toBe('won')
+    expect(g('Louis Mafouta to score for Le Mans', 'Yes', 2, 1)).toBe('void')
+    expect(g('Amine Gouiri to score or assist for Le Havre', 'Yes', 0, 0)).toBe('lost')
+    expect(g('Amine Gouiri to score or assist for Marseille', 'Yes', 0, 0)).toBe('void') // not a side
+  })
+})
