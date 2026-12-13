@@ -1,9 +1,25 @@
 # Build status
-_Last iteration: 2026-12-13 (builder: one option per result outcome) · commit see `git log -1` · tests 1721/1721 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (team aliases that split 12 Dec fixtures) · commit see `git log -1` · tests 1722/1722 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Team aliases that split 12 Dec fixtures (2026-12-13)
+
+On the live 12 Dec slate, five fixtures were listed twice, one row graded and the other
+pending for good, because sources spell a team differently: Gil Vicente v Sporting Lisbon
+(SportsMole) / v Sporting CP; Borussia Mbach v Frankfurt / Borussia Monchengladbach v
+Eintracht Frankfurt; Brest v Troyes / Stade Brestois 29 v Estac Troyes; Mk Dons v Cambridge /
+Milton Keynes Dons v Cambridge United; Erzurumspor FK v Kasimpasa / Erzurum BB v Kasimpasa.
+`TEAM_ALIASES` gained the unambiguous forms (sporting lisbon / sporting clube de portugal →
+sporting cp; borussia mbach / (borussia) moenchengladbach → borussia monchengladbach; stade
+brestois (29) → brest; mk dons → milton keynes dons; erzurum bb / bb erzurumspor →
+erzurumspor). New slates merge these rows; the pending 12 Dec twins can now be matched by the
+result sources that use the other spelling (Statarea results, football-data.org) on the next
+settle runs. Gil Vicente's two rows also differ by an hour in kick-off (20:30 vs 21:30 UTC), so
+they still will not merge on a slate; settlement by name is unaffected. Tests in
+`tests/shared/identity.test.mjs`, with pairs that must stay apart.
 
 ## Builder: one option per result outcome (2026-12-13)
 

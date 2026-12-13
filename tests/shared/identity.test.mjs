@@ -28,6 +28,18 @@ describe('team identity', () => {
       ['', 'Arsenal'], ['FC', 'FC'],
     ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
   })
+  // Live 2026-12-13: on the 12 Dec slate these fixtures were listed twice, once graded and
+  // once pending for good, because the sources spell a team differently.
+  it('matches the spellings that split fixtures on 12 Dec', () => {
+    for (const [a, b] of [
+      ['Sporting Lisbon', 'Sporting CP'], ['Sporting Lisbon', 'Sporting Clube de Portugal'], ['Borussia Mbach', 'Borussia Monchengladbach'], ['Borussia Moenchengladbach', 'Borussia Mönchengladbach'],
+      ['Brest', 'Stade Brestois 29'], ['Stade Brestois', 'Brest'], ['Mk Dons', 'Milton Keynes Dons'], ['MK Dons', 'Milton Keynes Dons FC'],
+      ['Erzurum BB', 'Erzurumspor FK'], ['BB Erzurumspor', 'Erzurumspor'],
+    ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
+    for (const [a, b] of [['Sporting Lisbon', 'Sporting Gijon'], ['Brest', 'Brestois Rovers'], ['Mk Dons', 'AFC Wimbledon'], ['Erzurum BB', 'Erzincanspor']]) {
+      expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
+    }
+  })
   it('IMP-03-11 matches the short forms football-data.org spells out (found settling 7 Dec)', () => {
     expect(sameTeam('West Brom', 'West Bromwich Albion FC')).toBe(true)
     expect(sameTeam('Athletic Bilbao', 'Athletic Club')).toBe(true)

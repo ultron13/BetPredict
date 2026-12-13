@@ -35,6 +35,11 @@ export const TEAM_ALIASES = {
   // Slate spellings of Europa League sides (I-24, OpenLigaDB).
   'union sg': 'union saint gilloise', 'b leverkusen': 'bayer leverkusen',
   'peterborough utd': 'peterborough united', 'rotherham utd': 'rotherham united', 'carlisle utd': 'carlisle united',
+  // Live 2026-12-13: these split one 12 Dec fixture into a graded row and a pending one.
+  'sporting lisbon': 'sporting cp', 'sporting clube de portugal': 'sporting cp', 'borussia mbach': 'borussia monchengladbach',
+  'borussia moenchengladbach': 'borussia monchengladbach', 'moenchengladbach': 'borussia monchengladbach',
+  'stade brestois 29': 'brest', 'stade brestois': 'brest', 'mk dons': 'milton keynes dons',
+  'erzurum bb': 'erzurumspor', 'bb erzurumspor': 'erzurumspor',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
