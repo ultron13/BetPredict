@@ -60,7 +60,22 @@ export const TEAM_ALIASES = {
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
+// teamKey is pure and called with the same few thousand names over and over (statistics,
+// ticket grading, twin settlement): 18 s of the stats computation on four live slates
+// (2026-12-13) was spent recomputing it. Bounded, so a long-lived server cannot grow it forever.
+const KEY_CACHE = new Map()
+const KEY_CACHE_MAX = 20_000
 export function teamKey(name) {
+  const k = String(name ?? '')
+  const hit = KEY_CACHE.get(k)
+  if (hit !== undefined) return hit
+  const v = computeTeamKey(k)
+  if (KEY_CACHE.size >= KEY_CACHE_MAX) KEY_CACHE.clear()
+  KEY_CACHE.set(k, v)
+  return v
+}
+
+function computeTeamKey(name) {
   const words = joinInitials(fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).map(umlaut))
   const joined = words.join(' ')
   if (TEAM_ALIASES[joined]) return TEAM_ALIASES[joined]

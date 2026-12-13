@@ -353,10 +353,16 @@ export function legMatch(leg, matchesById) {
   return hits.length === 1 ? hits[0] : undefined
 }
 
-export function gradeLeg(leg, matchesById) {
-  const m = legMatch(leg, matchesById)
-  // A leg on another day's slate (a mixed ticket, I-21) carries the grade settlement gave it.
-  if (!m && ['won', 'lost', 'void'].includes(leg.result)) return leg.result
+/**
+ * Grade one leg. A leg on another day's slate (a mixed ticket, I-21) carries the grade
+ * settlement gave it and is not looked for by teams on this slate, which never holds it
+ * (that scan made /api/stats take 9 s, 2026-12-13); `byTeams` turns the search on for the
+ * caller that grades it against its own day's slate.
+ */
+export function gradeLeg(leg, matchesById, { byTeams = !leg.date } = {}) {
+  const direct = matchesById?.get(`${leg.sport}|${leg.matchId}`)
+  if (!direct && ['won', 'lost', 'void'].includes(leg.result)) return leg.result
+  const m = direct ?? (byTeams ? legMatch(leg, matchesById) : undefined)
   if (!m?.result) return 'pending'
   const i = (m.tips || []).findIndex((t) => t.market === leg.market && t.pick === leg.pick)
   const g = i >= 0 ? m.result.tipResults?.[i] : undefined
@@ -364,9 +370,18 @@ export function gradeLeg(leg, matchesById) {
 }
 
 /** Grade a built accumulator against its slate's settlement ledger. */
+// One id index per slate object, not one per ticket graded (66+ tickets a slate).
+const SLATE_INDEX = new WeakMap()
+const slateIndex = (slate) => {
+  let byId = SLATE_INDEX.get(slate)
+  if (!byId) SLATE_INDEX.set(slate, (byId = new Map(slate.sports.flatMap((s) => s.matches.map((m) => [`${s.key}|${m.id}`, m])))))
+  return byId
+}
+
 export function gradeAccumulator(acca, slate) {
-  const byId = new Map(slate.sports.flatMap((s) => s.matches.map((m) => [`${s.key}|${m.id}`, m])))
-  const legResults = acca.legs.map((l) => gradeLeg(l, byId))
+  const byId = slateIndex(slate)
+  // A leg dated on this slate (or undated) is looked for by teams too; a leg for another day is not.
+  const legResults = acca.legs.map((l) => gradeLeg(l, byId, { byTeams: !l.date || l.date === slate.slateDate }))
   const n = (s) => legResults.filter((r) => r === s).length
   const counts = { won: n('won'), lost: n('lost'), void: n('void'), pending: n('pending') }
   let status = 'pending'

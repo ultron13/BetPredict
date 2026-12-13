@@ -572,3 +572,30 @@ describe('a leg whose match was renamed by a rebuild', () => {
     expect(gradeAccumulator({ legs: [leg] }, slateOf(byId, settledMatch('como-vs-bologna', 'Como', 'Bologna')))).toMatchObject({ status: 'lost' })
   })
 })
+
+// 2026-12-13: /api/stats took 9 s on production. Each mixed leg for another day's game was
+// looked for by teams on the batch's slate (it is never there), and that scan also let an
+// unsettled copy there hide the grade the leg had from its own day.
+describe('grading legs for other days', () => {
+  const m = (id, home, away, result) => ({ id, home, away, tips: [{ source: 'sa', market: 'Match Result', pick: `${home} to win` }], ...(result ? { result } : {}) })
+  const slateOf = (slateDate, matches) => ({ slateDate, sports: [{ key: 'football', matches }] })
+  it('keeps a leg\'s own-day grade, and does not search this slate for it', () => {
+    const leg = { sport: 'football', matchId: 'gone', date: '2026-12-12', home: 'Gladbach', away: 'Frankfurt', market: 'Match Result', pick: 'Frankfurt to win', result: 'lost' }
+    const s = slateOf('2026-12-11', [m('gladbach-v-frankfurt', 'Gladbach', 'Frankfurt')]) // an unsettled preview copy
+    expect(gradeAccumulator({ legs: [leg] }, s)).toMatchObject({ status: 'lost', lost: 1 })
+    expect(gradeAccumulator({ legs: [{ ...leg, result: undefined }] }, s)).toMatchObject({ status: 'pending' })
+  })
+  it('still finds a renamed match for a leg dated on this slate', () => {
+    const leg = { sport: 'football', matchId: 'dortmund-vs-augsburg', date: '2026-12-12', home: 'Dortmund', away: 'Augsburg', market: 'Match Result', pick: 'Dortmund to win' }
+    const s = slateOf('2026-12-12', [m('borussiadortmund-vs-fcaugsburg', 'Borussia Dortmund', 'FC Augsburg', { status: 'won', score: '5-2', tipResults: ['won'] })])
+    s.sports[0].matches[0].tips[0].pick = 'Dortmund to win'
+    expect(gradeAccumulator({ legs: [leg] }, s)).toMatchObject({ status: 'won' })
+  })
+  it('indexes a slate once for all its tickets', () => {
+    const s = slateOf('2026-12-12', [m('a', 'A', 'B', { status: 'won', score: '1-0', tipResults: ['won'] })])
+    const leg = { sport: 'football', matchId: 'a', home: 'A', away: 'B', market: 'Match Result', pick: 'A to win' }
+    expect(gradeAccumulator({ legs: [leg] }, s).status).toBe('won')
+    s.sports[0].matches.push(m('c', 'C', 'D')) // the index is per slate object: built at first use
+    expect(gradeAccumulator({ legs: [leg] }, s).status).toBe('won')
+  })
+})
