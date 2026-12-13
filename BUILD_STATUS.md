@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-13 (AS club prefix) · commit see `git log -1` · tests 1751/1751 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (twins by team names) · commit see `git log -1` · tests 1753/1753 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Twin settlement matches team names, not exact keys (2026-12-13)
+
+"Liverpool v Leeds United" (10 Dec slate, kick-off 12 Dec 15:00) stayed pending although
+"Liverpool v Leeds" was settled 0-0 on the 12 Dec slate: `fixtureIdentities` groups by exact team
+key, and "leeds united" is not "leeds". `settleFixtureTwins` now finds copies with `sameFixture`
+(team matching, kick-off times agreeing when both known), on the same kick-off date when both
+state one, else dated at most 3 days apart; every copy found must agree on the score.
 
 ## AS club prefix (2026-12-13)
 
