@@ -110,17 +110,13 @@ export function pickHeadline(tips = []) {
 }
 
 /**
- * Grade one tip against a final score: 'won' | 'lost' | 'void'.
- * 'void' = a market a scoreline cannot settle (handicaps, scorers, unnamed lines).
- */
-/**
  * A yes/no question tip in the app's markets (2026-12-13: Sportskeeda's "Over 2.5 goals: Yes",
  * "Game to feature more than 2.5 goals: Yes" and "Both sides to score: Yes" were graded void,
  * as the goals rule looks for a line in the pick and "both sides" was not "both teams"):
  * over/more than N goals → Total Goals Over N (No: Under N), under/fewer than N goals → Under N
- * (No: Over N), both teams/sides to score → Both Teams To Score Yes/No. "<team> to score: Yes"
- * becomes "<team> To Score" with the side named, when `home`/`away` are given and the team is
- * one of them. Any other tip is returned unchanged.
+ * (No: Over N), both teams/sides to score → Both Teams To Score Yes/No. "<team> to score" and
+ * "<team> to keep a clean sheet" become Team To Score / Clean Sheet with the side named, when
+ * `home`/`away` are given and the pick names exactly one of them. Any other tip is unchanged.
  */
 export function questionTip(tip, home, away) {
   if (!tip) return tip
@@ -134,20 +130,38 @@ export function questionTip(tip, home, away) {
     return { ...tip, market: 'Total Goals', pick: `${over ? 'Over' : 'Under'} ${goals[2]}` }
   }
   if (/^both (?:teams|sides) to score$/i.test(m)) return { ...tip, market: 'Both Teams To Score', pick: yes ? 'Yes' : 'No' }
-  const team = /^(.+?) to score$/i.exec(m)
-  if (team && home != null && away != null) {
-    const side = sameTeam(team[1], home) ? 'home' : sameTeam(team[1], away) ? 'away' : null
-    if (side && !(sameTeam(team[1], home) && sameTeam(team[1], away))) return { ...tip, market: 'Team To Score', side, pick: yes ? 'Yes' : 'No' }
-  }
+  // "<team> to score" / "<team> to keep a clean sheet" (2026-12-13: "Brest to keep a clean
+  // sheet: Yes" was graded void), when the team is one of the two sides.
+  const team = /^(.+?) to (score|keep a clean sheet)$/i.exec(m)
+  const side = team ? pickedSide(team[1], home, away) : null
+  if (side) return { ...tip, market: /^score$/i.test(team[2]) ? 'Team To Score' : 'Clean Sheet', side, pick: yes ? 'Yes' : 'No' }
   return tip
 }
 
+const FIRST_GOAL = /^(first to score|first goal|team to score first|first team to score|first goalscorer team)$/
+
+/**
+ * Grade one tip against a final score: 'won' | 'lost' | 'void'.
+ * 'void' = a market a scoreline cannot settle (handicaps, scorers, unnamed lines).
+ */
 export function settleTip(tip, hg, ag, home, away) {
   if (hg == null || ag == null || !tip) return 'void'
   tip = questionTip(tip, home, away)
-  if (tip.market === 'Team To Score' && (tip.side === 'home' || tip.side === 'away')) {
-    const scored = (tip.side === 'home' ? hg : ag) > 0
-    return (String(tip.pick).toLowerCase() === 'yes') === scored ? 'won' : 'lost'
+  if ((tip.market === 'Team To Score' || tip.market === 'Clean Sheet') && (tip.side === 'home' || tip.side === 'away')) {
+    const yes = String(tip.pick).toLowerCase() === 'yes'
+    const happened = tip.market === 'Team To Score' ? (tip.side === 'home' ? hg : ag) > 0 : (tip.side === 'home' ? ag : hg) === 0
+    return yes === happened ? 'won' : 'lost'
+  }
+  // First to score (2026-12-13: "First to score: Sporting CP" was graded void): the score
+  // settles it when at most one side scored; with both on the sheet the order is not known.
+  if (FIRST_GOAL.test(String(tip.market || '').toLowerCase().trim())) {
+    const none = /^(no goal|no goals|none|neither)$/i.test(String(tip.pick ?? '').trim())
+    if (hg + ag === 0) return none ? 'won' : pickedSide(tip.pick, home, away) ? 'lost' : 'void'
+    if (none) return 'lost'
+    const picked = pickedSide(tip.pick, home, away)
+    if (!picked) return 'void'
+    if (hg > 0 && ag > 0) return 'void'
+    return (hg > 0 ? 'home' : 'away') === picked ? 'won' : 'lost'
   }
   const m = String(tip.market || '').toLowerCase()
   const p = String(tip.pick || '').toLowerCase()

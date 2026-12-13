@@ -129,7 +129,7 @@ const MARKETS = [
   [/^(moneyline|money line|ml)$/, 'Moneyline'],
   [/^(total points|points total|over\/under points)$/, 'Total Points'],
   [/^(total runs|runs)$/, 'Total Runs'],
-  [/^(first goal|first goalscorer team|team to score first)$/, 'First Goal'],
+  [/^(first goal|first goalscorer team|team to score first|first to score|first team to score)$/, 'First Goal'],
 ]
 /** A provider's market name in the app's vocabulary; unknown names are kept, tidied. */
 export function canonicalMarket(name) {

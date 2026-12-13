@@ -353,3 +353,29 @@ describe('pickOutcome with short team names', () => {
     expect(settleTip(tip('sa', 'Match Result', 'Blackburn to win'), 0, 1, 'Blackburn Rovers', 'Derby County')).toBe('lost')
   })
 })
+
+// 2026-12-13: "Brest to keep a clean sheet: Yes" and "First to score: Sporting CP" were graded
+// void on the 12 Dec slate; the final score decides the first always and the second unless
+// both sides scored.
+describe('clean sheet and first to score', () => {
+  const H = 'Sporting CP'
+  const A = 'Brest'
+  const g = (market, pick, hg, ag) => settleTip(tip('sk', market, pick), hg, ag, H, A)
+  it('grades a named side keeping a clean sheet', () => {
+    expect(g('Brest to keep a clean sheet', 'Yes', 0, 1)).toBe('won')
+    expect(g('Brest to keep a clean sheet', 'Yes', 1, 1)).toBe('lost')
+    expect(g('Brest to keep a clean sheet', 'No', 2, 0)).toBe('won')
+    expect(g('Sporting CP to keep a clean sheet', 'Yes', 3, 0)).toBe('won')
+    expect(g('Juventus to keep a clean sheet', 'Yes', 0, 0)).toBe('void') // not a side here
+  })
+  it('grades first to score when at most one side scored', () => {
+    expect(g('First to score', 'Sporting CP', 2, 0)).toBe('won')
+    expect(g('First to score', 'Sporting CP', 0, 1)).toBe('lost')
+    expect(g('First to score', 'Brest', 0, 0)).toBe('lost') // no goal
+    expect(g('First to score', 'No goal', 0, 0)).toBe('won')
+    expect(g('First to score', 'No goal', 1, 0)).toBe('lost')
+    expect(g('First Goal', 'Sporting Lisbon', 1, 0)).toBe('won')
+    expect(g('First to score', 'Sporting CP', 2, 1)).toBe('void') // order unknown
+    expect(g('First to score', 'Juventus', 1, 0)).toBe('void')
+  })
+})

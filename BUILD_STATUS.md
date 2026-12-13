@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (result picks with short team names) · commit see `git log -1` · tests 1734/1734 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (clean sheet, first to score) · commit see `git log -1` · tests 1736/1736 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Clean sheet and first to score graded where the score decides (2026-12-13)
+
+Two more kinds of void tip on the 12 Dec slate can be settled from the final score:
+"<team> to keep a clean sheet: Yes/No" (the other side's goals decide it) and "First to score:
+<team>" (decided when at most one side scored: the side that scored was first, and with no goal
+a team pick lost and "No goal" won; with both sides on the sheet the order is unknown, so it
+stays void). `questionTip` names the side with `pickedSide` (team key, then `sameTeam` only when
+one side fits), and "first to score" / "first team to score" now map to the First Goal market.
+Corners, cards and player tips stay void.
 
 ## Result picks with short team names graded (2026-12-13)
 
