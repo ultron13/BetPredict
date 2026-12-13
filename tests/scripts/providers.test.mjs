@@ -105,6 +105,19 @@ describe('scraped verdict helpers', () => {
   it('title-cases slugs keeping known acronyms', () => {
     expect(titleCase('psg-fc-nantes')).toBe('PSG FC Nantes')
   })
+  it('keeps club prefixes and abbreviations in capitals (or their own mixed case)', () => {
+    expect(titleCase('psv-eindhoven')).toBe('PSV Eindhoven')
+    expect(titleCase('kf-egnatia')).toBe('KF Egnatia')
+    expect(titleCase('fk-kauno-zalgiris')).toBe('FK Kauno Zalgiris')
+    expect(titleCase('az-alkmaar')).toBe('AZ Alkmaar')
+    expect(titleCase('as-monaco')).toBe('AS Monaco')
+    expect(titleCase('nec-nijmegen')).toBe('NEC Nijmegen')
+    expect(titleCase('agf')).toBe('AGF')
+    expect(titleCase('vfb-stuttgart')).toBe('VfB Stuttgart')
+    expect(titleCase('vfl-wolfsburg')).toBe('VfL Wolfsburg')
+    expect(titleCase('las-palmas')).toBe('Las Palmas')
+    expect(titleCase('telstar')).toBe('Telstar')
+  })
   it('derives tips from a scoreline without inventing prices', () => {
     const t = scorelineTips(2, 1, 'A', 'B')
     expect(t.map((x) => x.pick)).toEqual(['A to win', '2-1', 'Over 2.5', 'Yes'])
