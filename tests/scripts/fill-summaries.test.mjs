@@ -57,3 +57,28 @@ describe('V-5 fillSummaries', () => {
     await expect(fillSummaries({ dateISO: '2026-12-10', load: async () => slateWith('pending', [ticket(2)]), save: async () => { throw new Error('write failed') }, summarise, aiKey: 'k', env: {} })).rejects.toThrow('write failed')
   })
 })
+
+// 2026-12-13: missing summaries were retried on every one of 36 runs a day, two requests per
+// failure, against a free allowance of 50 requests a day shared with the assistant.
+describe('failed summaries stop being retried', () => {
+  it('skips the step when every missing summary has used its tries', async () => {
+    const { ACCA_AI_TRIES } = await import('../../scripts/lib/acca-ai.mjs')
+    const save = vi.fn()
+    const summarise = vi.fn()
+    const spent = { ...ticket(2), aiTries: ACCA_AI_TRIES }
+    const out = await fillSummaries({ dateISO: '2026-12-10', load: async () => slateWith('partial', [ticket(4, { summary: 's' }), spent]), save, summarise, aiKey: 'k' })
+    expect(out).toMatchObject({ status: 'nothing', note: 'missing summaries have used their tries' })
+    expect(summarise).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+  it('counts a failed try on the ticket and leaves a spent one alone', async () => {
+    const { summariseAccumulators, ACCA_AI_TRIES } = await import('../../scripts/lib/acca-ai.mjs')
+    const fail = Object.assign(new Error('upstream'), { code: 'upstream' })
+    const chatImpl = vi.fn(async () => { throw fail })
+    const fresh = ticket(2)
+    const spent = { ...ticket(4), aiTries: ACCA_AI_TRIES }
+    await summariseAccumulators([fresh, spent], { apiKey: 'k', model: 'm', chatImpl, onlyMissing: true })
+    expect(fresh.aiTries).toBe(1)
+    expect(chatImpl).toHaveBeenCalledTimes(1) // the spent ticket costs nothing
+  })
+})

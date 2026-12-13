@@ -73,6 +73,11 @@ async function summariseOne(chatImpl, { apiKey, model, messages }) {
 // `deadline` (V-5, Vercel): a summary is only started before this time (ms since the epoch),
 // so a run fits the function time limit. Tickets not reached are left `aiPending` (no summary,
 // no error) for the next run, which passes onlyMissing; nothing is invented meanwhile.
+// A ticket whose summary failed this many runs is left without one. The scheduled step retries
+// missing summaries up to 36 times a day and each failure costs two requests, against a free
+// allowance of 50 a day that the assistant shares (2026-12-13).
+export const ACCA_AI_TRIES = 3
+
 export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = (..._args) => {}, max = ACCA_AI_MAX, onlyMissing = false, deadline = Infinity, now = Date.now } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
@@ -89,6 +94,7 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
   let quota = false
   for (const a of built) {
     if (onlyMissing && a.ai?.summary) continue
+    if ((a.aiTries ?? 0) >= ACCA_AI_TRIES) continue
     if (quota || now() >= deadline) {
       Object.assign(a, { ai: null, aiPending: true })
       pending++
@@ -107,6 +113,7 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
         continue
       }
       a.ai = null
+      a.aiTries = (a.aiTries ?? 0) + 1
       errors.push(`${a.size}: ${e.code || e.message}`)
     }
   }
