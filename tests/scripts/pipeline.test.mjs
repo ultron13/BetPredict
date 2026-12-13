@@ -594,6 +594,8 @@ describe('ingestion jobs and source switches (B10)', () => {
     const prev = { startedAt: 'T0', meta: { sources: { a: { count: 3 }, b: { count: 0 } } } }
     expect(markDrift({ a: { status: 'empty', count: 0 }, b: { status: 'empty', count: 0 }, c: { status: 'empty', count: 0 } }, prev)).toMatchObject({ a: { status: 'degraded' }, b: { status: 'empty' }, c: { status: 'empty' } })
     expect(markDrift({ a: { status: 'empty', count: 0 } }, null).a.status).toBe('empty')
+    // Live 2026-12-13 23:06: SoccerVital listed the day's games, all kicked off: not drift.
+    expect(markDrift({ a: { status: 'empty', count: 0, listed: 12 } }, prev).a.status).toBe('empty')
   })
 })
 

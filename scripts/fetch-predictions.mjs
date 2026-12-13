@@ -108,7 +108,8 @@ export function markDrift(reports, previousJob) {
   const out = {}
   for (const [id, r] of Object.entries(reports)) {
     const before = previousJob?.meta?.sources?.[id]?.count ?? 0
-    out[id] = r.status === 'empty' && before > 0
+    // A page that listed rows (all of them filtered out, e.g. kicked off) did parse.
+    out[id] = r.status === 'empty' && before > 0 && !(r.listed > 0)
       ? { ...r, status: 'degraded', error: `Returned no items; the previous run (${previousJob.startedAt}) returned ${before}. The page layout may have changed.` }
       : r
   }
