@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (Accumulators: fair odds say Not available) · commit see `git log -1` · tests 1707/1707 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-13 (Predictions: hide matches with no pick) · commit see `git log -1` · tests 1710/1710 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Predictions: hide matches with no pick (2026-12-13)
+
+Found on the live Predictions page (375 px): 242 of today's 467 matches have no tip, and the
+list opened on one ("No prediction · No external verdict"). The match count now ends with
+"· Hide the N with no pick" (N counted in the selected sport), which sets a new type filter,
+"Has a pick" (also in Filters, and in the URL as `type=picked`). The default view is
+unchanged, so nothing disappears without the user asking. Tests: the filter, the count per
+sport, and no button once a type filter is set or when every match has a pick.
 
 ## Accumulators: fair odds say "Not available"; size column stays on one line (2026-12-13)
 
