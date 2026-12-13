@@ -6,6 +6,21 @@ export const DEFAULT_TZ = 'Africa/Johannesburg'
 
 /** The configured zone (env SLATE_TZ), or the default when unset or not a valid IANA zone. */
 // globalThis.process: this module is shared with the browser, which has no `process` (B-06).
+/**
+ * A kick-off for text read by people or the assistant: the UTC instant in the app's zone,
+ * labelled ("16:00 Africa/Johannesburg time (14:00 UTC)"), so "14:00" is never read as local
+ * time (2026-12-13). A time without a UTC instant is labelled as the source's, zone unstated.
+ */
+export function kickoffText(m, tz = slateZone()) {
+  const t = Date.parse(m?.kickoffUtc ?? '')
+  if (!Number.isFinite(t)) {
+    return m?.kickoff && m.kickoff !== 'TBD' ? `${m.kickoff} (as listed by the source; time zone not stated)` : 'not listed'
+  }
+  const at = new Date(t)
+  const local = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })
+  return tz === 'UTC' ? `${at.toISOString().slice(11, 16)} UTC` : `${local} ${tz} time (${at.toISOString().slice(11, 16)} UTC)`
+}
+
 export function slateZone(env = globalThis.process?.env) {
   const tz = env?.SLATE_TZ
   if (!tz) return DEFAULT_TZ

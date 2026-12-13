@@ -95,7 +95,7 @@ describe('get_fixtures (AI-TOOL-01)', () => {
     const st = state()
     const all = await runTool('get_fixtures', {}, st)
     expect(all).toMatchObject({ date: D, total: 4, counts: { open: 4, settled: 0 } })
-    expect(all.fixtures[0]).toEqual({ match_id: `${D}|football|ars-che`, match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', kickoff: '15:00', status: 'open', predictions: 6 })
+    expect(all.fixtures[0]).toEqual({ match_id: `${D}|football|ars-che`, match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', kickoff: '15:00 (as listed by the source; time zone not stated)', status: 'open', predictions: 6 })
     expect((await runTool('get_fixtures', { sport: 'basketball' }, st)).fixtures.map((f) => f.match)).toEqual(['Celtics v Knicks'])
     expect(await runTool('get_fixtures', { limit: 2, sport: 'football' }, st)).toMatchObject({ total: 3, counts: { open: 3, settled: 0 }, fixtures: [{}, {}] })
     const prev = await runTool('get_fixtures', { date: PREV, status: 'settled' }, st)

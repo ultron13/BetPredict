@@ -1,9 +1,20 @@
 # Build status
-_Last iteration: 2026-12-13 (kick-offs shown in the viewer's time zone) · commit see `git log -1` · tests 1783/1783 (12 skipped) · coverage 97.66 % statements_
+_Last iteration: 2026-12-13 (assistant states kick-offs in local time) · commit see `git log -1` · tests 1785/1785 (12 skipped) · coverage 97.66 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant states kick-offs in the app's time zone, labelled (2026-12-13)
+
+After the pages moved to local time, the assistant was still given "kick-off 14:00 (as listed
+by the source; time zone not stated)" for Arsenal v Bournemouth, whose start is a known UTC
+instant, so it could only answer a Johannesburg user with 14:00 (16:00 there). Its match lines
+and every slip tool result (`get_fixtures`, selections, matches) now use `kickoffText`: "16:00
+Africa/Johannesburg time (14:00 UTC)" from the configured slate zone; a time without a UTC
+instant is still labelled as the source's, zone unstated.
+
+Test: `tests/shared/kickoff-text.test.mjs`.
 
 ## Kick-offs are shown in the viewer's time zone (2026-12-13)
 

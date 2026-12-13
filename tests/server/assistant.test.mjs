@@ -103,7 +103,7 @@ describe('describeMatch', () => {
   it('covers model-only, two-way, unlisted and settled matches', () => {
     const m = match({ kickoff: null, probs: { home: 0.6, draw: null, away: 0.4 }, result: { score: '2-1', status: 'won' } })
     const text = describeMatch({ ...m, sportName: 'Basketball' }, undefined)
-    expect(text).toContain('kick-off time not listed')
+    expect(text).toContain('kick-off not listed')
     expect(text).toContain('model estimate: home 60%, away 40%')
     expect(text).toContain('No external expert result prediction for this match.')
     expect(text).toContain('[BetPredict Model]')
