@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (one women's marker in Statarea names) · commit see `git log -1` · tests 1780/1780 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (kick-offs shown in the viewer's time zone) · commit see `git log -1` · tests 1783/1783 (12 skipped) · coverage 97.66 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Kick-offs are shown in the viewer's time zone (2026-12-13)
+
+Kick-off times are stored in UTC and every page showed them as they are stored, with no zone,
+so the owner in Johannesburg (UTC+2) read Arsenal v Bournemouth as 14:00 when it starts at
+16:00 there; every start looked two hours early. Matches now carry `time`, the UTC instant in
+the browser's own zone (`fmtKickoff`), used by the match rows, the Builder, the assistant's
+fixture list and ticket legs; the day tag ("14 Dec") uses the viewer's date too, and lists sort
+by the local time. A time stated without a UTC instant is shown as given. Ticket and slip legs
+now carry `kickoffUtc`, so new tickets show local times (legs already stored keep their UTC
+clock until rebuilt). UI tests run with TZ=UTC so local and CI runs agree.
+
+Test: `tests/ui/local-kickoff.test.jsx`.
 
 ## Statarea names carry one women's marker (2026-12-13)
 

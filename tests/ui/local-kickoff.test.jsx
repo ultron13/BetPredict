@@ -1,0 +1,34 @@
+// Live 2026-12-13: kick-offs were stored in UTC and shown unlabelled, so a viewer in
+// Johannesburg read Arsenal v Bournemouth (14:00 UTC, 16:00 there) as starting at 14:00.
+import { describe, it, expect } from 'vitest'
+import { fmtKickoff, localDateOf } from '../../src/lib/format.js'
+import { enrichSlate, kickoffDay } from '../../src/lib/matches.js'
+import { slate, match } from '../fixtures.mjs'
+
+describe('kick-offs in the viewer\'s time zone', () => {
+  it('formats the UTC instant in the given zone, and a bare time as stated', () => {
+    const ars = { kickoff: '14:00', kickoffUtc: '2026-12-13T14:00:00.000Z' }
+    expect(fmtKickoff(ars, 'Africa/Johannesburg')).toBe('16:00')
+    expect(fmtKickoff(ars, 'UTC')).toBe('14:00')
+    expect(fmtKickoff(ars, 'America/New_York')).toBe('09:00')
+    expect(fmtKickoff({ kickoff: '18:00' }, 'Africa/Johannesburg')).toBe('18:00') // zone unknown
+    expect(fmtKickoff({ kickoff: 'TBD' })).toBeNull()
+    expect(fmtKickoff(null)).toBeNull()
+  })
+  it('dates a late game on the viewer\'s day', () => {
+    expect(localDateOf('2026-12-13T23:00:00.000Z', 'Africa/Johannesburg')).toBe('2026-12-14')
+    expect(localDateOf('2026-12-13T23:00:00.000Z', 'UTC')).toBe('2026-12-13')
+    expect(localDateOf(undefined)).toBeNull()
+    expect(kickoffDay({ kickoffUtc: '2026-12-13T23:00:00.000Z' }, '2026-12-13', 'Africa/Johannesburg')).toBe('14 Dec')
+    expect(kickoffDay({ kickoffUtc: '2026-12-13T23:00:00.000Z' }, '2026-12-13', 'UTC')).toBeNull()
+  })
+  it('gives each enriched match its local time and orders by it', () => {
+    const s = slate('2026-12-13', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'late', home: 'Late', away: 'B', kickoff: '19:00', kickoffUtc: '2026-12-13T19:00:00.000Z' }),
+      match({ id: 'ars', home: 'Arsenal', away: 'Bournemouth', kickoff: '14:00', kickoffUtc: '2026-12-13T14:00:00.000Z' }),
+      match({ id: 'tbd', home: 'Tbd', away: 'C', kickoff: 'TBD' }),
+    ] }])
+    const out = enrichSlate(s, { now: new Date('2026-12-13T08:00:00Z'), todayISO: '2026-12-13', timeZone: 'Africa/Johannesburg' })
+    expect(out.map((m) => [m.id, m.time])).toEqual([['ars', '16:00'], ['late', '21:00'], ['tbd', null]])
+  })
+})

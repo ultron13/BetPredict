@@ -260,7 +260,7 @@ export function selectionOptions(match, sport, date) {
   return opts.map((o) => {
     const leg = {
       ...o, date, sport, matchId: match.id, home: match.home, away: match.away,
-      kickoff: match.kickoff || null, group: slipGroup(o.market), ...(goals ? { goals } : {}),
+      kickoff: match.kickoff || null, ...(match.kickoffUtc ? { kickoffUtc: match.kickoffUtc } : {}), group: slipGroup(o.market), ...(goals ? { goals } : {}),
     }
     return { ...leg, key: selectionKey(leg) }
   })
@@ -632,9 +632,13 @@ export function sanitizeSlip(raw) {
       oddsKind: ['bookmaker', 'quoted', 'model-fair', 'estimate'].includes(l.oddsKind) ? l.oddsKind : null,
       userOdds: isValidOdds(l.userOdds) ? l.userOdds : null,
     }
+    /** @type {Record<string, any>} */
+    const extra = {}
+    if (str(l.kickoffUtc, 30) && Number.isFinite(Date.parse(l.kickoffUtc))) extra.kickoffUtc = l.kickoffUtc
     const goals = goalRates(l.goals)
-    if (goals) leg.goals = goals
-    return [{ ...leg, key: selectionKey(leg) }]
+    if (goals) extra.goals = goals
+    const full = { ...leg, ...extra }
+    return [{ ...full, key: selectionKey(full) }]
   })
   return {
     legs,

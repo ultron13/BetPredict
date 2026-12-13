@@ -98,7 +98,7 @@ export function FixtureCards({ matches, onOpenMatch }) {
         <li key={`${m.sportKey}:${m.id}`} className="chat-fixture">
           <span className="chat-fixture-teams"><strong>{m.home} v {m.away}</strong></span>
           <span className="chat-fixture-meta">
-            {[m.league || m.sportName, m.kickoff, m.headline ? `Top pick: ${m.headline.pick}` : 'No prediction'].filter(Boolean).join(' · ')}
+            {[m.league || m.sportName, m.time ?? m.kickoff, m.headline ? `Top pick: ${m.headline.pick}` : 'No prediction'].filter(Boolean).join(' · ')}
           </span>
           {onOpenMatch && (
             <button type="button" className="btn btn--ghost chat-fixture-open" onClick={() => onOpenMatch(m)} aria-label={`Show ${m.home} v ${m.away} in predictions`}>
