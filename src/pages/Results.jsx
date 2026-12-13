@@ -14,6 +14,17 @@ export function pendingNote(k) {
   return parts.join('. ')
 }
 
+/**
+ * The day panel's description. The daily record counts each fixture once, on its preferred
+ * day (I-01), so a day's panel can show more matches than its bar (live 2026-12-13: the bar
+ * read 101-115, the panel 104-115): say how many are counted on another day.
+ */
+export function dayMeta(duplicates) {
+  const base = "Match-level grading of each match's headline pick."
+  if (!duplicates) return base
+  return `${base} ${duplicates} of this day's ${duplicates === 1 ? 'matches is' : 'matches are'} also listed on another day and counted there in the record above.`
+}
+
 export default function Results({ matches, slate, stats, dates, date, setDate }) {
   const k = slateKpis(matches)
   const settled = matches.filter((m) => SETTLED.has(m.status))
@@ -31,7 +42,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
 
       <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
 
-      <Panel title={fmtDateLong(slate.slateDate)} meta="Match-level grading of each match's headline pick.">
+      <Panel title={fmtDateLong(slate.slateDate)} meta={dayMeta(dates.find((d) => d.date === slate.slateDate)?.duplicates)}>
         <dl className="figures figures--inline">
           <Figure label="Won" value={k.won} tone="won" />
           <Figure label="Lost" value={k.lost} tone="lost" />

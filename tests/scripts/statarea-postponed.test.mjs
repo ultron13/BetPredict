@@ -186,3 +186,29 @@ describe('a match SoccerVital has moved to a later date (live 2026-12-13: Piast 
     expect(describeMatch({ ...slates['2026-12-12'].sports[0].matches[0] }, {})).toContain('Postponed (per SoccerVital, now dated 2026-12-14)')
   })
 })
+
+describe('postponed matches in the statistics (live 2026-12-13: 12 Dec read "pending 35")', async () => {
+  const { summariseSlate, computeStats } = await import('../../scripts/lib/stats.mjs')
+  it('are counted apart from pending, per day and over the window', () => {
+    const s = slate('2026-12-12', [{ key: 'football', matches: [
+      sa('gut', 'FC Gutersloh', 'FC Koln II', { postponed: { source: 'Statarea' } }),
+      sa('wie', 'SC Wiedenbruck 2000', 'Westfalia Rhynern'),
+      match({ id: 'none', home: 'A', away: 'B', tips: [] }),
+    ] }])
+    const now = new Date('2026-12-13T09:00:00Z')
+    expect(summariseSlate(s, now)).toMatchObject({ pending: 1, postponed: 1, untipped: 1, noSource: 0 })
+    const st = computeStats([s], now)
+    expect(st).toMatchObject({ pending: 1, postponed: 1, untipped: 1 })
+    expect(st.daily[0]).toMatchObject({ pending: 1, postponed: 1 })
+  })
+})
+
+describe('the Results day panel says when its matches are counted on another day', async () => {
+  const { dayMeta } = await import('../../src/pages/Results.jsx')
+  it('names how many', () => {
+    expect(dayMeta(0)).toBe("Match-level grading of each match's headline pick.")
+    expect(dayMeta(undefined)).toBe("Match-level grading of each match's headline pick.")
+    expect(dayMeta(4)).toBe("Match-level grading of each match's headline pick. 4 of this day's matches are also listed on another day and counted there in the record above.")
+    expect(dayMeta(1)).toMatch(/1 of this day's matches is also listed/)
+  })
+})

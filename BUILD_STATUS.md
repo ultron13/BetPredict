@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (matches SoccerVital moved read as postponed) · commit see `git log -1` · tests 1813/1813 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (stats count postponed apart; Results notes cross-day duplicates) · commit see `git log -1` · tests 1815/1815 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Statistics count postponed matches apart; Results says what the daily bar leaves out (2026-12-13)
+
+Live: the daily record still counted the 12 Dec postponed matches as pending (35, while the
+day panel read 31 plus 5 postponed), and the 12 Dec bar read 101-115 while the panel below it
+read 104-115 with no word why (the bar counts each fixture once, on its preferred day; 4 of the
+day's matches are counted on another day).
+
+- `summariseSlate` and `computeStats` (overall and per day) count `postponed` apart from
+  `pending` and `noSource`. Analytics' Pending note names them.
+- The Results day panel says how many of its matches are counted on another day
+  (`dayMeta`, from the dates index's `duplicates`).
+- Tests: `tests/scripts/statarea-postponed.test.mjs`; the summary and /api/dates tests gained
+  the `postponed` field.
 
 ## Matches SoccerVital moved to a later date read as postponed (2026-12-13)
 
