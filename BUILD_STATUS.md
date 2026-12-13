@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (Ligue 1 team names for football-data.org) · commit see `git log -1` · tests 1836/1836 (12 skipped) · coverage 97.69 % statements_
+_Last iteration: 2026-12-13 (ticket AI summary: allowance note) · commit see `git log -1` · tests 1838/1838 (12 skipped) · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A waiting AI summary says the allowance is used up (2026-12-13)
+
+- Live 22:29 SAST: every ticket-1 card said "The AI summary is still being written. Check back
+  shortly." five hours after posting; `accumulatorsMeta.ai.note` recorded "free daily allowance
+  used up" (11 pending, no tries spent).
+- Fix: `aiPendingText(meta, timeZone)` in `src/pages/Accumulators.jsx` names the used-up allowance
+  and its reset (midnight UTC, in the viewer's clock); without that note the short text stays.
+- Tests in `tests/ui/local-kickoff.test.jsx`. verify ✅ 1838/1838 (12 skipped), coverage 97.69 %.
 
 ## Ligue 1 clubs match football-data.org's names (2026-12-13)
 
