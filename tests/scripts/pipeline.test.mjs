@@ -585,6 +585,20 @@ describe('fixture identity, provenance and history (B10 slice 2)', () => {
   const fix = (slug, home, away, extra = {}) => ({ slug, home, away, kickoff: '15:00', link: `https://www.bettingexpert.com/football/${slug}`, ...extra })
   const entry = (home, away, tips, extra = {}) => ({ home, away, link: `https://src.test/${home}-${away}`, tips, ...extra })
 
+  // Live 2026-12-13: Western Sydney v Wellington, listed by no fixture source, took Sportskeeda's
+  // missing time and lost SoccerVital's stated 08:00 UTC.
+  it('an unlisted match covered by two sources keeps the kick-off and competition the later one states', () => {
+    const extras = new Map([
+      ['westernsydneywanderersfc|wellingtonphoenix', entry('Western Sydney Wanderers FC', 'Wellington Phoenix', [tip('sk', 'Match Result', 'Draw')], { matchDate: '2026-12-13' })],
+      ['westernsydneywanderers|wellingtonphoenix', entry('Western Sydney Wanderers', 'Wellington Phoenix', [tip('sv', 'Total Goals', 'Over 2.5')], { kickoffUtc: '2026-12-13T08:00:00.000Z', kickoff: '08:00', league: 'A-League' })],
+    ])
+    const ms = buildSportMatches(football, [], extras, '2026-12-13', AT)
+    expect(ms).toHaveLength(1)
+    expect(ms[0]).toMatchObject({ kickoff: '08:00', kickoffUtc: '2026-12-13T08:00:00.000Z', league: 'A-League' })
+    expect(ms[0].matchDate).toBeUndefined()
+    expect(ms[0].tips.map((t) => t.source)).toEqual(expect.arrayContaining(['sk', 'sv']))
+  })
+
   it('ING-06 two sources spelling the teams differently become one match with both providers\' tips', () => {
     const extras = new Map([
       ['manutd|wolves', entry('Man Utd', 'Wolves', [tip('sm', 'Match Result', 'Man Utd to win')])],
