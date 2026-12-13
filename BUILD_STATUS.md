@@ -5,6 +5,16 @@ Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `READ
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## Statarea kick-off times: still not usable (2026-12-13, no behaviour change)
+
+151 of today's 159 Statarea-only tipped matches show "TBD": the parser keeps only the date
+because the page names no time zone. Re-checked with one fetch of today's page (robots.txt
+allows it) against 43 kick-offs known from other sources: 30 read UTC+2 (Athens; e.g.
+Arsenal v Bournemouth 16:00 vs 14:00 UTC), 13 read UTC+1 (all J-League, Turkish lower
+leagues, Central America; e.g. Yokohama F. Marinos v V-Varen Nagasaki 06:00 vs 05:00 UTC).
+No single zone fits, so guessing would put wrong times on the page; left as TBD, and the
+evidence is in the parser's comment.
+
 ## The model's status reads "Not available", not "Not reported" (2026-12-13)
 
 Found on the live Overview ("Recently updated sources") and Data sources page: the BetPredict

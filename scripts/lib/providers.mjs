@@ -322,6 +322,9 @@ export async function scrapeSportsMole() {
 // also shows Statarea's own percentages (its model, not market odds): not used. Double
 // Chance tips (1X, X2, 12) are not taken: settlement does not grade that market. The page
 // states a date and a clock time in a zone it does not name, so only the date is used.
+// Checked again 2026-12-13 against 43 kick-offs known from other sources: European leagues read
+// UTC+2 (Athens), but J-League, Turkish lower leagues and Central America read UTC+1 (13 of
+// 43), so no single zone converts its times; 151 of today's 159 Statarea-only matches stay TBD.
 export const STATAREA_URL = 'https://www.statarea.com/predictions'
 const STATAREA_TIPS = new Set(['1', 'X', '2'])
 
