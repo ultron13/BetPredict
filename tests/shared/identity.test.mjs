@@ -40,6 +40,22 @@ describe('team identity', () => {
       expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
     }
   })
+  // Live 2026-12-13: a scan of the 11-13 Dec slates found fixtures listed twice because of
+  // written-out umlauts, letters NFD does not decompose (Ł), dotted initials and short forms.
+  it('matches transliterations, dotted initials and short forms seen on 11-13 Dec', () => {
+    for (const [a, b] of [
+      ['Fortuna Dusseldorf', 'Fortuna Duesseldorf'], ['Nuernberg', 'Nürnberg'], ['Borussia Moenchengladbach', 'Borussia Mönchengladbach'],
+      ['Widzew Lodz', 'Widzew Łódź'], ['L. R. Vicenza', 'LR Vicenza'], ['Rapid Wien', 'Rapid Vienna'],
+      ['G-Osaka', 'Gamba Osaka'], ['C-Osaka', 'Cerezo Osaka'], ['Atletico Madrileno', 'Atletico Madrid B'],
+    ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
+    for (const [a, b] of [
+      ['Queens Park Rangers', 'QPR'], ['Brøndby', 'Brondby IF'],
+    ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
+    for (const [a, b] of [
+      ['LKS Lodz', 'Widzew Lodz'], ['Atletico Madrid B', 'Atletico Madrid'], ['Bayern Munich (w)', 'Bayern Munich'],
+      ['Gamba Osaka', 'Cerezo Osaka'], ['Rapid Wien', 'Austria Wien'],
+    ]) expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
+  })
   it('IMP-03-11 matches the short forms football-data.org spells out (found settling 7 Dec)', () => {
     expect(sameTeam('West Brom', 'West Bromwich Albion FC')).toBe(true)
     expect(sameTeam('Athletic Bilbao', 'Athletic Club')).toBe(true)
