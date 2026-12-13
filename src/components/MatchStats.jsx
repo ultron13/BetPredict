@@ -2,7 +2,7 @@
 // football-data.org. Every field without data says "Not available" and why; nothing is
 // estimated or filled in.
 import { fmtDateTime, fmtDayMonth } from '../lib/format.js'
-import { TableScroll } from './ui.jsx'
+import { TableScroll, SectionHeading } from './ui.jsx'
 
 const REASON = {
   not_supported: 'Statistics are collected for football only.',
@@ -44,7 +44,7 @@ function Side({ label, side }) {
 
 export function MatchStats({ match: m }) {
   const s = m.stats
-  const title = <h3 className="detail-title">Match statistics</h3>
+  const title = <SectionHeading className="detail-title">Match statistics</SectionHeading>
   if (!s) {
     return (
       <section className="match-stats" aria-label="Match statistics">

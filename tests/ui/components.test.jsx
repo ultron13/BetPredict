@@ -428,3 +428,17 @@ describe('PredictionBreakdown while the statistics load', () => {
     expect(row()).toHaveTextContent('No sample')
   })
 })
+
+// 2026-12-13: a match's details used h4 (signals) and h3 (statistics) under the page's h1.
+describe('match detail heading levels', () => {
+  it('follow the section the match list is in', async () => {
+    const { Panel } = await import('../../src/components/ui.jsx')
+    const m = viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] })
+    const { unmount } = withCtx(<SignalComparison match={m} />)
+    expect(screen.getByRole('heading', { level: 2, name: /Expert consensus/ })).toBeInTheDocument()
+    unmount()
+    withCtx(<Panel title="Matches" id="p"><SignalComparison match={m} /></Panel>)
+    expect(screen.getByRole('heading', { level: 3, name: /Expert consensus/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 4 })).toBeNull()
+  })
+})
