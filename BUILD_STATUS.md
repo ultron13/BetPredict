@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-13 (a mid-day ticket rebuild says why) · commit see `git log -1` · tests see verify · coverage see verify_
+_Last iteration: 2026-12-13 (Overview awaiting note: tipped matches) · commit see `git log -1` · tests 1827/1827 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The Overview's awaiting note counts tipped matches (2026-12-13)
+
+Live: "Upcoming 53 · 722 awaiting a result" beside "Pending 189 · tipped, no final score yet".
+The note counted every kicked-off match without a result, 586 of them with no tip at all
+(never graded). `slateKpis` now counts `awaitingTipped`; the note reads "N tipped matches have
+kicked off, awaiting a result", in step with the Pending tile.
+Tests: `tests/ui/local-kickoff.test.jsx`.
 
 ## A mid-day ticket rebuild says why (2026-12-13)
 

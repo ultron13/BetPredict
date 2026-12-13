@@ -103,3 +103,17 @@ describe('the Results page counts postponed matches apart', async () => {
     expect(pendingNote({ untipped: 0, postponed: 1 })).toBe('No final score yet. 1 postponed match is not counted')
   })
 })
+
+describe('the Overview\'s awaiting note counts tipped matches, like Pending (live 2026-12-13: 722 vs 189)', async () => {
+  const { slateKpis } = await import('../../src/lib/matches.js')
+  it('leaves out matches with no tip', () => {
+    const s = slate('2026-12-13', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'a', kickoffUtc: '2026-12-13T10:00:00.000Z' }),
+      match({ id: 'b', home: 'B', away: 'C', kickoffUtc: '2026-12-13T10:00:00.000Z', tips: [] }),
+      match({ id: 'c', home: 'D', away: 'E', kickoffUtc: '2026-12-13T20:00:00.000Z' }),
+    ] }])
+    const k = slateKpis(enrichSlate(s, { now: new Date('2026-12-13T12:00:00Z'), todayISO: '2026-12-13', timeZone: 'UTC' }))
+    expect(k).toMatchObject({ awaiting: 2, awaitingTipped: 1, upcoming: 1, untipped: 1 })
+    expect(k.pending - k.untipped).toBe(2) // the Pending tile: 1 awaiting + 1 upcoming, both tipped
+  })
+})

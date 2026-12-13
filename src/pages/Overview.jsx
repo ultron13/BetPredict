@@ -27,7 +27,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
       <dl className="figures">
         <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sports on this slate`} />
         <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
-        <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaiting)} awaiting a result`} />
+        <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaitingTipped)} tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result`} />
         <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
         {/* Same meaning as Results: tipped and not yet graded. Untipped matches are named apart. */}
         <Figure label="Pending" value={fmtInt(k.pending - k.untipped)} note={`Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more have no tip` : ''}`} />
