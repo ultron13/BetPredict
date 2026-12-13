@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (match detail heading levels) · commit see `git log -1` · tests 1770/1770 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (club abbreviations keep their capitals) · commit see `git log -1` · tests 1771/1771 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Club abbreviations keep their capitals in names rebuilt from slugs (2026-12-13)
+
+Sportskeeda match names are rebuilt from the URL slug, and `titleCase` only knew a few acronyms,
+so the live slates showed "Psv Eindhoven", "Kf Egnatia", "Fk Kauno Zalgiris", "Az Alkmaar",
+"As Monaco", "Nec Nijmegen", "Agf" and "Vfb Stuttgart" (a count over the live slates found 25+
+such names, all from Sportskeeda). `titleCase` now knows the common club prefixes and
+abbreviations (FK, KF, NK, SK, SV, BK, IK, IF, AS, AD, CD, UD, SD, AZ, PSV, NEC, AGF, AIK, HJK,
+AEK, PAOK, CSKA, LASK, QPR, FCSB and others) and the mixed-case VfB, VfL and VfR. Matching is
+unaffected because team keys fold case; only newly built slates change.
+
+Test: `tests/scripts/providers.test.mjs` (abbreviations, mixed case, and ordinary words such as
+"Las Palmas" left alone).
 
 ## Match details use heading levels that follow their section (2026-12-13)
 

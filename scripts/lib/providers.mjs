@@ -161,10 +161,19 @@ export function modelPredict(fix, sport, dateISO, model = null, marketProbs = nu
 }
 
 // ---------- scraped verdict helpers ----------
-const UPPER_WORDS = new Set(['fc', 'sc', 'cf', 'afc', 'ac', 'usc', 'ucla', 'okc', 'lsu', 'smu', 'byu', 'tcu', 'vcu', 'unlv', 'uconn', 'lafc', 'psg', 'rb', 'tnt', 'uae', 'usa'])
+// Club abbreviations a lower-case slug loses (2026-12-13: "Psv Eindhoven", "Kf Egnatia", "Fk
+// Kauno Zalgiris", "Az Alkmaar", "As Monaco", "Vfb Stuttgart" on the live slates).
+const UPPER_WORDS = new Set([
+  'fc', 'sc', 'cf', 'afc', 'ac', 'usc', 'ucla', 'okc', 'lsu', 'smu', 'byu', 'tcu', 'vcu', 'unlv', 'uconn', 'lafc', 'psg', 'rb', 'tnt', 'uae', 'usa',
+  'fk', 'kf', 'nk', 'sk', 'sv', 'bk', 'ik', 'if', 'as', 'ad', 'cd', 'ud', 'sd', 'sad', 'mk', 'az', 'psv', 'nec', 'agf', 'aik', 'hjk', 'ofi', 'aek', 'paok', 'cska', 'lask', 'ado', 'nac', 'vvv', 'rkc', 'pec', 'tsv', 'fsv', 'ssv', 'tsg', 'qpr', 'mtk', 'dac', 'fcsb',
+])
+const MIXED_WORDS = { vfb: 'VfB', vfl: 'VfL', vfr: 'VfR' }
 export const titleCase = (slug) =>
   slug.split('-').filter(Boolean)
-    .map((w) => (UPPER_WORDS.has(w.toLowerCase()) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .map((w) => {
+      const k = w.toLowerCase()
+      return MIXED_WORDS[k] ?? (UPPER_WORDS.has(k) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))
+    })
     .join(' ')
 
 /** Tips derived from a published scoreline ("Home X-Y Away"). No invented prices. */
