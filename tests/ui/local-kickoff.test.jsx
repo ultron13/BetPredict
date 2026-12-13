@@ -144,3 +144,15 @@ describe('the Sports page counts today\'s settled games (live 2026-12-13: footba
     expect(row('Basketball')[4]).toBe('0–0 (1 void)') // every game finished: the sport stays in the table
   })
 })
+
+describe('a ticket\'s pending AI summary says why (live 2026-12-13: "Check back shortly" for five hours)', async () => {
+  const { aiPendingText } = await import('../../src/pages/Accumulators.jsx')
+  it('names the used-up allowance and when it resets, in the viewer\'s clock', () => {
+    expect(aiPendingText({ status: 'pending', note: 'free daily allowance used up' }, 'Africa/Johannesburg'))
+      .toBe("The AI summary is waiting: today's free AI allowance is used up. It resets at 02:00 (midnight UTC), and the summary is written on the next run after that.")
+  })
+  it('keeps the short note while a run is still writing', () => {
+    expect(aiPendingText({ status: 'pending' })).toBe('The AI summary is still being written. Check back shortly.')
+    expect(aiPendingText(undefined)).toBe('The AI summary is still being written. Check back shortly.')
+  })
+})
