@@ -66,6 +66,16 @@ export const TEAM_ALIASES = {
   // found no fixture there and waited on SoccerVital instead.
   'olympique lyonnais': 'lyon', 'stade rennais 1901': 'rennes', 'stade rennais': 'rennes',
   'es troyes': 'troyes', 'estac troyes': 'troyes', 'rc lens': 'lens', 'racing de lens': 'lens',
+  // OpenLigaDB's Europa/Conference League names against the slate's (live 2026-12-13: H Beer
+  // Sheva v Juventus and Getafe v Inter Escaldes found no fixture; a scan of 10–14 Dec found these).
+  'union st gilloise': 'union saint gilloise', 'crvena zvezda': 'red star belgrade',
+  'st truiden': 'sint truiden', 'vv sint truiden': 'sint truiden', 'agf aarhus': 'agf',
+  pafos: 'paphos', 'celtic glasgow': 'celtic', 'sparta prague': 'sparta praha',
+  olympiakos: 'olympiacos', 'olympiakos piraeus': 'olympiacos', 'olympiacos piraeus': 'olympiacos',
+  'zalgiris kaunas': 'kauno zalgiris', 'ofi crete': 'ofi',
+  ferencvarosi: 'ferencvaros', 'ferencvarosi tc': 'ferencvaros', 'ferencvaros budapest': 'ferencvaros',
+  'h beer sheva': 'hapoel beer sheva', 'hapol beer sheva': 'hapoel beer sheva',
+  'inter descaldes': 'inter escaldes',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
