@@ -10,7 +10,7 @@ import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
-  selectionOptions, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
+  selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
   isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -68,7 +68,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
   const alternatives = useMemo(() => {
     if (slate?.slateDate !== leg.date) return []
     const m = slate.sports.find((s) => s.key === leg.sport)?.matches.find((x) => x.id === leg.matchId)
-    return m && !m.result ? selectionOptions(m, leg.sport, leg.date) : []
+    return m && !m.result ? dedupeByOutcome(selectionOptions(m, leg.sport, leg.date), leg.key) : []
   }, [slate, leg])
   const own = isValidOdds(leg.userOdds)
   return (
@@ -226,7 +226,7 @@ function Picker({ slate, slipApi }) {
       .filter(({ m }) => !query || `${m.home} ${m.away}`.toLowerCase().includes(query))
       .map(({ m, sport: sk }) => ({
         m, sport: sk,
-        options: selectionOptions(m, sk, slate.slateDate).filter((o) => (!group || o.group === group) && (!min || o.prob >= min)),
+        options: dedupeByOutcome(selectionOptions(m, sk, slate.slateDate)).filter((o) => (!group || o.group === group) && (!min || o.prob >= min)),
       }))
       .filter((r) => r.options.length)
   }, [slate, sport, market, minProb, query])

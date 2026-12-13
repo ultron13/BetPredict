@@ -266,6 +266,43 @@ export function selectionOptions(match, sport, date) {
   })
 }
 
+/**
+ * One option per result outcome for display, however sources spell the team ("Norwich to
+ * win" and "Norwich City to win", live 2026-12-13). Keeps the option whose key is `keepKey`
+ * (the leg's own), else the first, and merges the others' backers into it. Keys are not
+ * changed: saved slips and ticket legs still find their option. Other markets and picks
+ * that name neither team are left as they are.
+ */
+export function dedupeByOutcome(options, keepKey = null) {
+  const outcomeOf = (x) => (isResultMarket(x.market) ? pickOutcome(x, x.home, x.away) : null)
+  const groups = new Map()
+  for (const x of options) {
+    const out = outcomeOf(x)
+    if (!out) continue
+    const g = `${x.market}|${out}`
+    if (!groups.has(g)) groups.set(g, [])
+    groups.get(g).push(x)
+  }
+  const kept = new Map()
+  for (const [g, xs] of groups) {
+    if (xs.length < 2) continue
+    const keep = xs.find((x) => x.key === keepKey) ?? xs[0]
+    const backers = [...keep.backers]
+    for (const x of xs) for (const b of x.backers) if (!backers.includes(b)) backers.push(b)
+    kept.set(g, { ...keep, backers })
+  }
+  if (!kept.size) return options
+  const out = []
+  for (const x of options) {
+    const o = outcomeOf(x)
+    const g = o && `${x.market}|${o}`
+    if (!g || !kept.has(g)) { out.push(x); continue }
+    const k = kept.get(g)
+    if (x.key === k.key) out.push(k)
+  }
+  return out
+}
+
 /** Matches still open for selection (not settled). */
 /** A match by id, also by an id it had in an earlier fetch run (`formerIds`, I-05). */
 export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? matches?.find((x) => x.formerIds?.includes(id)) ?? null
