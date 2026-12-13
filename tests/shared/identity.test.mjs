@@ -237,3 +237,14 @@ describe('OpenLigaDB European names (live 2026-12-13: H Beer Sheva v Juventus, G
     expect(sameTeam('Zalgiris Vilnius', 'FK Kauno Žalgiris')).toBe(false)
   })
 })
+
+describe('Guatemala names (live 2026-12-14: Antigua Guatemala v Club Xelaju and Antigua GFC v Xelaju were two rows)', () => {
+  it('matches bettingexpert\'s and Statarea\'s names for Antigua', () => {
+    expect(sameTeam('Antigua Guatemala', 'Antigua GFC')).toBe(true)
+    expect(sameTeam('Club Xelaju', 'Xelaju')).toBe(true)
+    expect(sameTeam('Antigua GFC', 'Antigua and Barbuda')).toBe(false)
+  })
+  it('treats the two rows as one fixture', () => {
+    expect(sameFixture({ home: 'Antigua Guatemala', away: 'Club Xelaju' }, { home: 'Antigua GFC', away: 'Xelaju' })).toBe('same')
+  })
+})

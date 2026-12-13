@@ -76,6 +76,8 @@ export const TEAM_ALIASES = {
   ferencvarosi: 'ferencvaros', 'ferencvarosi tc': 'ferencvaros', 'ferencvaros budapest': 'ferencvaros',
   'h beer sheva': 'hapoel beer sheva', 'hapol beer sheva': 'hapoel beer sheva',
   'inter descaldes': 'inter escaldes',
+  // Guatemala (live 2026-12-14: bettingexpert and Statarea listed the same playoff twice)
+  'antigua guatemala': 'antigua gfc',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
