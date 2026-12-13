@@ -13,7 +13,9 @@ bettingexpert fixtures an hour wrong besides (built before the Danish-time fix).
 now comes from its match on the slate (or the other day's slate for a mixed ticket, `legStart`),
 falling back to what the leg stored, and is shown in the viewer's time.
 
-Test: `tests/ui/local-kickoff.test.jsx`.
+Test: `tests/ui/local-kickoff.test.jsx`. CI's E2E-07 failed once on this branch: it read the
+recovery codes before the list rendered (`allTextContents` does not wait); it now waits for all
+eight.
 
 ## Failed ticket summaries stop being retried after three tries (2026-12-13)
 

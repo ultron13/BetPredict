@@ -174,7 +174,10 @@ test('E2E-07 two-step sign-in: set up, sign in with a code and with a recovery c
   const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret), digits: 6, period: 30, algorithm: 'SHA1' })
   await s.getByLabel('Code from the app').fill(totp.generate())
   await s.getByRole('button', { name: 'Turn on' }).click()
-  const codes = await s.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem').allTextContents()
+  // allTextContents does not wait: read the codes once all eight are shown (flaked on CI 2026-12-13).
+  const items = s.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem')
+  await expect(items).toHaveCount(8)
+  const codes = await items.allTextContents()
   expect(codes).toHaveLength(8)
   await s.getByRole('button', { name: 'I have saved these codes' }).click()
   await expect(s.getByText('On', { exact: true })).toBeVisible()
