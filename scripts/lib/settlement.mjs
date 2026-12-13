@@ -1,7 +1,7 @@
 // Grading predictions against final scores. The pure grading rules live in
 // shared/predictions.mjs so the frontend and the pipeline can never disagree.
 import { pickHeadline, settleTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
-import { sameFixture, fixtureIdentities, occurrenceKey } from '../../shared/identity.mjs'
+import { sameFixture, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
 import { addDays } from '../../shared/dates.mjs'
 
 export { pickHeadline, settleTip }
@@ -101,21 +101,23 @@ const TWIN_SPORTS = new Set(['football'])
  * 11 Dec slate, built before other days' games were taken off it, listed Jagiellonia v Crystal
  * Palace, played and settled on the 10 Dec slate, and Lazio v Roma, kicking off on the 13th;
  * the results lookup searches the slate's date and the next day only, so those matches and
- * the tickets holding them stayed pending). Fixture identity is `fixtureIdentities` (same
- * teams in order, same kick-off date, or slates at most PREVIEW_DAYS apart when undated).
- * Only unsettled matches change; a settled one is never rewritten. Returns the slates changed.
+ * the tickets holding them stayed pending). The same fixture: the same teams in the same order
+ * (`sameFixture`, so "Leeds United" is "Leeds"; kick-off times agree when both are known), on
+ * the same kick-off date when both state one, else dated at most PREVIEW_DAYS apart (a match's
+ * date is its kick-off date, else its slate's). All copies found must agree on the score. Only
+ * unsettled matches change; a settled one is never rewritten, and a copy settled this way never
+ * feeds another. Returns the slates changed.
  */
 export function settleFixtureTwins(slates, now = new Date().toISOString()) {
-  const ids = fixtureIdentities(slates)
-  const settledBy = new Map()
+  const dateOf = (m) => kickoffDate(m) ?? m.matchDate ?? null
+  const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000)
+  const settled = []
   for (const s of slates) {
     for (const sp of s.sports) {
       if (!TWIN_SPORTS.has(sp.key)) continue
       for (const m of sp.matches) {
         const mm = /^(\d+)-(\d+)$/.exec(m.result?.score ?? '')
-        if (!mm || m.result.twinOf) continue
-        const id = ids.idOf.get(occurrenceKey(s.slateDate, sp.key, m.id))
-        if (id && !settledBy.has(id)) settledBy.set(id, { hg: +mm[1], ag: +mm[2], date: s.slateDate, source: m.result.source ?? null })
+        if (mm && !m.result.twinOf) settled.push({ sport: sp.key, m, slateDate: s.slateDate, day: dateOf(m) ?? s.slateDate, kick: dateOf(m), hg: +mm[1], ag: +mm[2] })
       }
     }
   }
@@ -125,10 +127,15 @@ export function settleFixtureTwins(slates, now = new Date().toISOString()) {
       if (!TWIN_SPORTS.has(sp.key)) continue
       for (const m of sp.matches) {
         if (m.result) continue
-        const twin = settledBy.get(ids.idOf.get(occurrenceKey(s.slateDate, sp.key, m.id)))
-        if (!twin || twin.date === s.slateDate) continue
-        if (settleMatch(m, { hg: twin.hg, ag: twin.ag, ...(twin.source ? { source: twin.source } : {}) }, now)) {
-          m.result.twinOf = twin.date // the slate whose settled copy gave the score
+        const kick = dateOf(m)
+        const day = kick ?? s.slateDate
+        const hits = settled.filter((c) => c.sport === sp.key && c.slateDate !== s.slateDate
+          && (kick && c.kick ? kick === c.kick : Math.abs(dayNo(day) - dayNo(c.day)) <= PREVIEW_DAYS)
+          && sameFixture(m, c.m) === 'same')
+        if (!hits.length || hits.some((h) => h.hg !== hits[0].hg || h.ag !== hits[0].ag)) continue
+        const twin = hits[0]
+        if (settleMatch(m, { hg: twin.hg, ag: twin.ag, ...(twin.m.result.source ? { source: twin.m.result.source } : {}) }, now)) {
+          m.result.twinOf = twin.slateDate // the slate whose settled copy gave the score
           changed.add(s)
         }
       }

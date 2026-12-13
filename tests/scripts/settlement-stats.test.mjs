@@ -376,3 +376,26 @@ describe('settleFixtureTwins', async () => {
     for (const m of [rev, otherDate, far, hoops]) expect(m.result).toBeUndefined()
   })
 })
+
+describe('settleFixtureTwins by team names, not exact keys', async () => {
+  const { settleFixtureTwins } = await import('../../scripts/lib/settlement.mjs')
+  const fx = (id, home, away, extra = {}) => match({ id, home, away, hasExpert: true, tips: [tip('sk', 'Match Result', `${home} to win`)], probs: null, ...extra })
+  const day = (date, matches) => slate(date, [{ key: 'football', name: 'Football', matches }])
+  it('joins "Leeds United" to "Leeds" on the same kick-off date (2026-12-13)', () => {
+    const early = fx('liverpool-vs-leedsunited', 'Liverpool', 'Leeds United', { kickoffUtc: '2026-12-12T15:00:00.000Z' })
+    const onDay = fx('liverpool-vs-leeds', 'Liverpool', 'Leeds', { kickoffUtc: '2026-12-12T15:00:00.000Z', result: { status: 'lost', score: '0-0', tipResults: ['lost'] } })
+    settleFixtureTwins([day('2026-12-10', [early]), day('2026-12-12', [onDay])])
+    expect(early.result).toMatchObject({ score: '0-0', status: 'lost', twinOf: '2026-12-12' })
+  })
+  it('skips when the copies disagree on the score, or kick-off times differ', () => {
+    const m1 = fx('a', 'Lazio', 'Roma')
+    const t1 = fx('b', 'Lazio', 'Roma', { result: { status: 'won', score: '1-0', tipResults: ['won'] } })
+    const t2 = fx('c', 'Lazio', 'Roma', { result: { status: 'lost', score: '0-1', tipResults: ['lost'] } })
+    settleFixtureTwins([day('2026-12-11', [m1]), day('2026-12-10', [t1]), day('2026-12-12', [t2])])
+    expect(m1.result).toBeUndefined()
+    const m2 = fx('d', 'Arsenal', 'Burnley', { kickoffUtc: '2026-12-12T12:30:00.000Z' })
+    const t3 = fx('e', 'Arsenal', 'Burnley', { kickoffUtc: '2026-12-12T20:00:00.000Z', result: { status: 'won', score: '1-0', tipResults: ['won'] } })
+    settleFixtureTwins([day('2026-12-11', [m2]), day('2026-12-12', [t3])])
+    expect(m2.result).toBeUndefined()
+  })
+})
