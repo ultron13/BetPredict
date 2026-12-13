@@ -30,6 +30,18 @@ describe('team identity', () => {
   })
   // Live 2026-12-13: on the 12 Dec slate these fixtures were listed twice, once graded and
   // once pending for good, because the sources spell a team differently.
+  // Live 2026-12-13: these spellings listed one fixture twice on today's slate.
+  it('matches "Spor" written apart, reserve sides of aliased clubs, and renamed Borneo', () => {
+    for (const [a, b] of [['Soma Spor Dernegi', 'Somaspor'], ['68 Aksaray Belediyespor', '68 Aksaray Belediye Spor'], ['Petkim Spor', 'Petkimspor'],
+      ['Athletic Club B', 'Athletic Bilbao B'], ['Pusamania Borneo', 'Borneo Samarinda'], ['Pusamania Borneo', 'Borneo FC Samarinda']]) {
+      expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
+    }
+    for (const [a, b] of [['Athletic Club', 'Athletic Bilbao B'], ['Istanbul', 'Istanbulspor'], ['Spor Toto', 'Totospor']]) {
+      expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
+    }
+    expect(teamKey('Spor Toto')).toBe('spor toto')
+    expect(teamKey('Isparta 32 Spor')).toBe('isparta 32 spor')
+  })
   // Live 2026-12-13: Sports Mole's "Psv", "Az" and "Guimaraes" listed three fixtures twice.
   it("matches Sports Mole's short Dutch and Portuguese club names", () => {
     for (const [a, b] of [['Psv', 'PSV Eindhoven'], ['PSV', 'PSV Eindhoven'], ['Az', 'AZ Alkmaar'], ['AZ', 'AZ Alkmaar'],
