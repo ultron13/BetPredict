@@ -14,6 +14,10 @@ scores, which hit 22 times in 297. Statistics now carry `predictions.bySourceMar
 market → record). The assistant's track record adds each provider's match-result hit rate and
 says the overall rates do not rank them; at "Individual predictions" the Analytics page adds a
 "By provider, match-result picks" panel.
+After the deploy the assistant still ranked the overall rates (with a caveat), so the like-for-like
+rates now come first in its context, best first, and the system prompt says to compare sources
+on them only. Live, on match-result picks: SoccerVital 59.4 % (63–43), Statarea 51.6 % (130–122),
+Sportskeeda 48.1 % (26–28), SportsMole 36.8 % (28–48).
 
 ## The assistant quotes the day's record, not a count of its sample (2026-12-13)
 
