@@ -13,6 +13,18 @@ describe('lookup', () => {
     expect(lookup(results, 'Chelsea', 'Arsenal')).toEqual({ hg: 1, ag: 2 })
     expect(lookup(results, 'Spurs', 'Chelsea')).toBeNull()
   })
+  // Live 2026-12-13: "Brest v Troyes" stayed pending because football-data.org and Statarea
+  // both listed the game (as Stade Brestois 29 v ESTAC Troyes), and two hits were refused.
+  it('takes a score that every source naming the fixture agrees on, and none when they differ', () => {
+    const date = '2026-12-12'
+    const fd = { home: 'Stade Brestois 29', away: 'ESTAC Troyes', hg: 0, ag: 1, date, source: 'football-data.org' }
+    const sa = { home: 'Stade Brestois 29', away: 'Estac Troyes', hg: 0, ag: 1, date, source: 'Statarea' }
+    expect(lookup(new Map(), 'Brest', 'Troyes', { list: [fd, sa], date })).toEqual({ hg: 0, ag: 1, source: 'football-data.org' })
+    expect(lookup(new Map(), 'Troyes', 'Brest', { list: [fd, sa], date })).toEqual({ hg: 1, ag: 0, source: 'football-data.org' })
+    expect(lookup(new Map(), 'Brest', 'Troyes', { list: [fd, { ...sa, hg: 1, ag: 1 }], date })).toBeNull()
+    // Two hits from one source are two games matching a loose name: still ambiguous.
+    expect(lookup(new Map(), 'Brest', 'Troyes', { list: [fd, { ...fd, away: 'Troyes AC' }], date })).toBeNull()
+  })
 })
 
 describe('settleMatch', () => {

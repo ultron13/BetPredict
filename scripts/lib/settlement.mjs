@@ -28,7 +28,13 @@ export function lookup(results, home, away, { list = [], date = null } = {}) {
     if (how === 'same') hits.push({ hg: r.hg, ag: r.ag, ...tag(r) })
     else if (how === 'reversed') hits.push({ hg: r.ag, ag: r.hg, ...tag(r) })
   }
-  return hits.length === 1 ? hits[0] : null
+  if (hits.length === 1) return hits[0]
+  // Several sources may list the same game (football-data.org and Statarea, live 2026-12-13):
+  // take the score when each hit is from a different source and all agree. Two hits from one
+  // source are two games matching a loose name, so stay ambiguous, as do disagreeing scores.
+  const sources = hits.map((h) => h.source ?? '')
+  const distinct = new Set(sources).size === hits.length && !sources.includes('')
+  return hits.length && distinct && hits.every((h) => h.hg === hits[0].hg && h.ag === hits[0].ag) ? hits[0] : null
 }
 
 /**
