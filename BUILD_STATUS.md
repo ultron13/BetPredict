@@ -1,9 +1,24 @@
 # Build status
-_Last iteration: 2026-12-13 (local times use an explicit 00–23 clock) · commit see `git log -1` · tests 1795/1795 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (unlisted matches keep a later source's kick-off) · commit see `git log -1` · tests 1796/1796 (12 skipped) · coverage 97.66 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## An unlisted match keeps the kick-off a later source states (2026-12-13)
+
+A game no fixture source lists is built from the first expert source that covers it; a second
+source covering it only added its tips. So Western Sydney Wanderers v Wellington Phoenix took
+Sportskeeda's missing time and showed "TBD", although SoccerVital stated 08:00 UTC; without a
+start it also cannot be timed for settlement, ordered, or kept off tickets once started. The
+merge now also takes the later source's UTC kick-off (and its competition) when the match has
+none.
+
+Also checked (no change): at 360 px wide no page scrolls sideways (the day chips and sport
+tabs sit in their own scroll strips); every tip on 12–13 Dec grades, the voids being corners,
+cards and first goal with both sides scoring, by design.
+
+Test: `tests/scripts/pipeline.test.mjs` (fails without the fix).
 
 ## Local kick-off times use an explicit 00–23 clock (2026-12-13)
 

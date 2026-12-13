@@ -236,6 +236,14 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
         const tips = stamp(sameMatch(sport.key, same.entry, ex) === 'reversed' ? orientTips(ex.tips) : ex.tips, ex)
         same.match.tips = dedupeTips([...same.match.tips, ...tips])
         same.match.hasExpert ||= tips.some((t) => t.source !== 'oddsapi')
+        // The kick-off and competition a later source states are kept too (live 2026-12-13:
+        // Western Sydney v Wellington took Sportskeeda's missing time, not SoccerVital's 08:00 UTC).
+        if (ex.kickoffUtc && !same.match.kickoffUtc) {
+          same.match.kickoffUtc = ex.kickoffUtc
+          if (!same.match.kickoff || same.match.kickoff === 'TBD') same.match.kickoff = ex.kickoffUtc.slice(11, 16)
+          delete same.match.matchDate
+        } else if (ex.matchDate && !same.match.kickoffUtc && !same.match.matchDate) same.match.matchDate = ex.matchDate
+        if (ex.league && !same.match.league) same.match.league = ex.league
         continue
       }
       const kickoff = ex.kickoff || 'TBD'
