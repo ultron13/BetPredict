@@ -97,15 +97,35 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
 export const MatchRow = memo(MatchRowImpl)
 
 /** The ledger list. Rows are memoised; filtering only re-renders changed rows. */
+/** Rows drawn at first and per "Show more": a full slate (467 matches, about 22,600 elements)
+ * took about 0.86 s to draw on a desktop after the data arrived (live, 2026-12-13). */
+export const MATCH_PAGE = 60
+
 export function MatchList({ matches, showSport, target = null }) {
+  // A linked match (?match=) is always drawn, however far down the list it is.
+  const targetAt = target == null ? -1 : matches.findIndex((m) => m.id === target)
+  const first = Math.max(MATCH_PAGE, targetAt + 1)
+  // The count belongs to one list: a new list (another filter or day) starts from the first page.
+  const [paged, setPaged] = useState({ list: matches, n: first })
+  const n = paged.list === matches ? Math.max(paged.n, first) : first
+  const hidden = matches.length - n
   return (
-    <div className="ledger" role="list">
-      <div className="ledger-head" aria-hidden="true">
-        <span>Kick-off</span><span>Match</span><span>Win probability</span><span>Top pick</span><span>Agreement · sources</span><span />
+    <>
+      <div className="ledger" role="list">
+        <div className="ledger-head" aria-hidden="true">
+          <span>Kick-off</span><span>Match</span><span>Win probability</span><span>Top pick</span><span>Agreement · sources</span><span />
+        </div>
+        {matches.slice(0, n).map((m) => (
+          <div role="listitem" key={`${m.sportKey}:${m.id}`}><MatchRow match={m} showSport={showSport} target={target != null && m.id === target} /></div>
+        ))}
       </div>
-      {matches.map((m) => (
-        <div role="listitem" key={`${m.sportKey}:${m.id}`}><MatchRow match={m} showSport={showSport} target={target != null && m.id === target} /></div>
-      ))}
-    </div>
+      {hidden > 0 && (
+        <p className="ledger-more">
+          <button type="button" className="btn" onClick={() => setPaged({ list: matches, n: n + MATCH_PAGE })}>
+            Show {Math.min(MATCH_PAGE, hidden)} more ({hidden} not shown)
+          </button>
+        </p>
+      )}
+    </>
   )
 }

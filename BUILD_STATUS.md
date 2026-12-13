@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (Predictions: hide matches with no pick) · commit see `git log -1` · tests 1710/1710 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-13 (match lists draw 60 rows at a time) · commit see `git log -1` · tests 1714/1714 (12 skipped) · coverage 97.73 % statements · e2e 27/27_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Match lists draw 60 rows at a time (2026-12-13)
+
+Measured on the live Predictions page (desktop Chromium, warm): every API call finished
+within 0.35 s and `/api/slate` (78 KB gzip, 1.09 MB JSON) by 0.56 s, but the list appeared at
+1.42 s: about 0.86 s went on drawing all 467 matches, 22,631 elements, of which a phone shows
+two or three. `MatchList` (Predictions, Insights) now draws `MATCH_PAGE` = 60 rows and a
+"Show 60 more (N not shown)" button; a linked match (`?match=`, from the assistant's cards) is
+always drawn however far down; a new list (another filter or day) starts from the first page;
+the "Showing X of Y matches" count is unchanged. Trade-off: the browser's own find-in-page
+sees only the drawn rows; the page's team search covers every match. Tests:
+`tests/ui/match-list-paging.test.jsx`; verify green, e2e 27/27.
 
 ## Predictions: hide matches with no pick (2026-12-13)
 
