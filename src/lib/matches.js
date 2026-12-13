@@ -173,7 +173,8 @@ export function filterMatches(matches, f) {
     if (f.type === 'model' && m.hasExternal) return false
     if (f.type === 'picked' && !hasPick(m)) return false
     if (f.outcome !== 'all' && m.headlineOutcome !== f.outcome) return false
-    if (f.market !== 'all' && !m.tips.some((t) => !t.retired && marketGroup(t, m.home, m.away) === f.market)) return false
+    // A group (the filter's options) or a tip's own wording (links made before groups).
+    if (f.market !== 'all' && !m.tips.some((t) => !t.retired && (marketGroup(t, m.home, m.away) === f.market || t.market === f.market))) return false
     if (f.agreement === 'agree' && !(m.consensus.n > 0 && !disagrees(m.consensus))) return false
     if (f.agreement === 'disagree' && !disagrees(m.consensus)) return false
     if (f.agreement === 'none' && m.consensus.n > 0) return false

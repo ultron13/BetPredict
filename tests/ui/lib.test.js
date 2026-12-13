@@ -290,3 +290,12 @@ describe('the Market filter lists market groups, not tip wording (live 2026-12-1
     expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Match Result' }).map((m) => m.id).sort()).toEqual(['h', 'x'])
   })
 })
+
+describe('a market value from an old link still finds its tips (live 2026-12-14: 0 of 111 shown)', () => {
+  it('matches the tip wording as well as the group', () => {
+    const ms = enrichSlate({ slateDate: '2026-12-14', sources: {}, sports: [{ key: 'football', name: 'Football', matches: [
+      { id: 'h', home: 'Hull City', away: 'Spurs', kickoff: '20:00', probs: null, tips: [{ source: 'sk', market: 'Game feature fewer than 2.5 goals', pick: 'Yes' }] },
+    ] }] }, { now: new Date('2026-12-14T08:00:00Z'), todayISO: '2026-12-14', timeZone: 'UTC' })
+    expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Game feature fewer than 2.5 goals' }).map((m) => m.id)).toEqual(['h'])
+  })
+})

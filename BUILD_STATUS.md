@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-14 (robots.txt) · commit see `git log -1` · tests 1866/1866 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (filters: a value from an old link stays visible) · commit see `git log -1` · tests 1868/1868 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A filter value from an old link stays visible and still matches (2026-12-14)
+
+- Live: `/predictions?market=Game feature fewer than 2.5 goals` (a link from before the Market
+  filter listed groups) showed "Any market" yet "Showing 0 of 111 matches": the value was applied
+  but no option held it. Any `?market=` or `?source=` value absent from the day did the same.
+- Fix: `Select` shows a value its options lack as an option of its own; the market filter
+  matches a tip's group or its own wording.
+- Checked, no change: an accessibility scan of 11 pages (unnamed controls, unlabelled inputs,
+  duplicate ids, heading skips, images without alt) found nothing; the stats breakdowns (source,
+  sport, market, day) all sum to the overall 275–236.
+- Tests in `tests/ui/components.test.jsx` and `tests/ui/lib.test.js`. verify ✅ 1868/1868 (12 skipped), coverage 97.68 %.
 
 ## robots.txt (2026-12-14)
 
