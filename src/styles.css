@@ -821,7 +821,14 @@ kbd {
 .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .segmented button { flex-shrink: 0; white-space: nowrap; }
 .data-table td.num:first-child { white-space: nowrap; }
-@media (max-width: 520px) { .segmented button { padding: 5px 9px; } }
+@media (max-width: 520px) {
+  .segmented button { padding: 5px 9px; }
+  /* Other short option sets (tracker status, reporting period, Performance period and level,
+     Insights view, mixed batch) wrap instead of scrolling behind a hidden scrollbar: on the
+     live tracker at 360 px, "Void" was cut in half at the screen edge (2026-12-13). The grids
+     below (sizes, tickets, day switch) are more specific and keep their layout. */
+  .segmented { flex-wrap: wrap; overflow-x: visible; }
+}
 /* The accumulator size and ticket pickers are short, fixed sets: on a phone they wrap into a
    grid rather than scrolling sideways behind a hidden scrollbar, so Ticket 6 and size 30 are
    always visible. */

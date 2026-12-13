@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (Overview Pending tile means what Results means) · commit see `git log -1` · tests 1715/1715 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (option rows wrap on phones) · commit see `git log -1` · tests 1715/1715 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Option rows wrap on phones (2026-12-13)
+
+Sweep of every live page at 360 and 375 px: no console errors, no "NaN"/"undefined" text, no
+page wider than the screen. One clipped control: the Bet tracker's status filter (All · Won ·
+Lost · Pending · Void with counts) scrolled sideways behind a hidden scrollbar, and "Void" was
+cut in half at the edge (buttons reached 399 px on a 345 px wide page). Under 520 px the
+`.segmented` option rows now wrap instead (the size, ticket and day grids keep their own
+layout). Checked by applying the rule to the live page: the row ends at 245 px, two lines.
 
 ## Overview's Pending tile means what Results means (2026-12-13)
 
