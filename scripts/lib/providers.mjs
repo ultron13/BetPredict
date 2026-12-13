@@ -44,6 +44,21 @@ const report = (count, error) => ({
 // ---------- bettingexpert fixtures ----------
 
 /**
+ * bettingexpert (a Danish site) shows Danish wall-clock times and writes the same clock with a
+ * "Z" in its schema blocks. Checked 2026-12-13 against football-data.org's schedule: all six
+ * covered games, list and schema alike, were exactly an hour late read as UTC (Arsenal v
+ * Bournemouth "15:00", official 14:00 UTC). Read both in this zone.
+ */
+export const BETTINGEXPERT_TZ = 'Europe/Copenhagen'
+const beClock = (date, clock) => zonedToUtc(date, clock, BETTINGEXPERT_TZ)
+function beStart(startDate) {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z)?$/.exec(String(startDate ?? ''))
+  if (m) return beClock(m[1], m[2]) // a bare or "Z" clock: Danish time
+  const t = Date.parse(startDate) // an explicit offset is taken as written
+  return Number.isFinite(t) ? new Date(t).toISOString() : null
+}
+
+/**
  * schema.org SportsEvent blocks on a bettingexpert page, by match path: the UTC start time
  * and the competition. Only some fixtures carry one; the rest keep a bare local time.
  */
@@ -53,12 +68,11 @@ export function parseEventSchemas(html) {
     let j
     try { j = JSON.parse(m[1]) } catch { continue }
     if (j?.['@type'] !== 'SportsEvent' || typeof j.url !== 'string') continue
-    const start = Date.parse(j.startDate)
     let path
     try { path = new URL(j.url).pathname } catch { continue }
     const team = (t) => (typeof t?.name === 'string' ? decode(t.name).trim().slice(0, 80) : null)
     out.set(path, {
-      kickoffUtc: Number.isFinite(start) ? new Date(start).toISOString() : null,
+      kickoffUtc: beStart(j.startDate),
       league: typeof j.organizer?.name === 'string' ? decode(j.organizer.name).slice(0, 80) : null,
       home: team(j.homeTeam),
       away: team(j.awayTeam),
@@ -100,7 +114,7 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   // div (font-os …) and two team name divs (font-ms truncate …).
   const anchorRe = new RegExp(`href="/${sport}/([a-z0-9-]+)"([\\s\\S]{0,500}?)</a>`, 'g')
   // The list groups games under date headings ("Wednesday, 9 December 2026"); its clock
-  // times are UTC (they equal the schema.org startDate of the same games). I-22.
+  // times equal the schema.org startDate of the same games (I-22), both in Danish time.
   const headings = dateHeadings(html)
   const dayAt = (i) => { let d = null; for (const h of headings) { if (h.at > i) break; d = h.date } return d }
   let m
@@ -115,12 +129,12 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
     seen.add(slug)
     const ev = events.get(`/${sport}/${slug}`)
     const clock = /^\d{1,2}:\d{2}$/.test(rawTime) ? rawTime : null
-    const listed = clock && dayAt(m.index) ? `${dayAt(m.index)}T${clock.padStart(5, '0')}:00.000Z` : null
+    const listed = clock && dayAt(m.index) ? beClock(dayAt(m.index), clock.padStart(5, '0')) : null
     out.push({
       slug,
       home: withSquad(slug, teams[0]),
       away: withSquad(slug, teams[1]),
-      kickoff: clock ?? 'TBD',
+      kickoff: listed ? listed.slice(11, 16) : clock ?? 'TBD',
       // The heading the page shows the game under wins over its schema block (seen 2026-12-09:
       // a game listed under 9 Dec whose schema said 3 Mar 2027).
       ...(listed ?? ev?.kickoffUtc ? { kickoffUtc: listed ?? ev.kickoffUtc } : {}),

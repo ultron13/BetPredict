@@ -1,9 +1,25 @@
 # Build status
-_Last iteration: 2026-12-13 (official kick-off times correct wrong ones) · commit see `git log -1` · tests 1778/1778 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (bettingexpert times read as Danish time) · commit see `git log -1` · tests 1779/1779 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## bettingexpert's kick-off times are read as Danish time, not UTC (2026-12-13)
+
+The previous iteration corrected three football times from football-data.org; the cause is
+the parser. bettingexpert is a Danish site: its fixture list and its schema.org startDate (written
+with a "Z") both give Danish wall-clock time. Read as UTC, all six of today's bettingexpert
+football fixtures that football-data.org covers were exactly an hour late (Arsenal v
+Bournemouth, Nottingham Forest v Sunderland, PSV v Telstar, Atlético v Valencia, ADO v
+Willem II, Groningen v Feyenoord). Every bettingexpert sport is affected, and only football
+has an official schedule to correct it. The parser now converts both from Europe/Copenhagen
+(winter +1 h, summer +2 h, through `zonedToUtc`); a schema time with an explicit offset is
+taken as written. The real page re-parsed with the fix matches the official times for all six.
+
+I-22's note that the list times "are UTC" was wrong; the tests that encoded it (IMP-22-1,
+ING-10, featured fixtures) now expect Danish time. Tests: `tests/scripts/integrity-i22.test.mjs`,
+`tests/scripts/pipeline.test.mjs`.
 
 ## The official schedule corrects kick-off times a source stated wrongly (2026-12-13)
 
