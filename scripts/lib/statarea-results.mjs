@@ -12,6 +12,7 @@
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { EXTRA_TIME_POSSIBLE, isTipped } from '../../shared/coverage.mjs'
 import { STATAREA_URL } from './providers.mjs'
+import { sameFixture } from '../../shared/identity.mjs'
 
 export { EXTRA_TIME_POSSIBLE }
 export const STATAREA_RESULT_DAYS = 3
@@ -40,24 +41,74 @@ export function parseStatareaFinals(html) {
   return out
 }
 
+/**
+ * [{ home, away, competition }] for the matches a Statarea date page marks postponed: the
+ * result cell then holds "post" and the score "-:-" (live 2026-12-13: FC Gutersloh v FC Koln II
+ * and Stranraer v Forfar Athletic on 12 Dec, whose tips otherwise stay pending for good). Any
+ * competition: a postponement does not depend on extra time.
+ */
+export function parseStatareaPostponed(html) {
+  const out = []
+  for (const block of String(html).split("<div class='competition").slice(1)) {
+    const competition = text(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '')
+    for (const row of block.split("<div class='cmatch'>").slice(1)) {
+      if (!/<div class='result'><div class='cancel'>\s*post\s*<\/div>/i.test(row)) continue
+      const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
+      if (teams) out.push({ home: text(teams[1]), away: text(teams[2]), competition })
+    }
+  }
+  return out
+}
+
+/**
+ * Mark the slate's unsettled football matches that a date page of the same day lists as
+ * postponed: `m.postponed = { source, competition, checkedAt }`. Nothing is graded: the tips
+ * stay unsettled (a postponed match may be replayed, and how its tips settle is a bookmaker's
+ * rule), but the match no longer reads as awaiting a result. Returns how many were marked.
+ */
+export function markPostponed(slate, postponed, checkedAt = new Date().toISOString()) {
+  let n = 0
+  const day = postponed.filter((p) => p.date === slate?.slateDate)
+  if (!day.length) return 0
+  for (const sp of slate.sports ?? []) {
+    if (sp.key !== 'football') continue
+    for (const m of sp.matches ?? []) {
+      if (m.result || m.postponed) continue
+      const p = day.find((x) => sameFixture({ home: m.home, away: m.away }, { home: x.home, away: x.away }) === 'same')
+      if (!p) continue
+      m.postponed = { source: 'Statarea', competition: p.competition || null, checkedAt }
+      n++
+    }
+  }
+  return n
+}
+
 const hasOpenTip = (s) => (s?.sports ?? []).some((sp) => sp.key === 'football' && (sp.matches ?? []).some((m) => !m.result && isTipped(m)))
 
 /**
  * Scores for the slates whose local day is over (up to STATAREA_RESULT_DAYS days back) and that
  * still have an unsettled tipped football match; each dated by its slate.
  */
-export async function statareaFinals(slates, { fetchHtml, now = new Date(), log = (..._args) => {} }) {
+export async function statareaFinals(slates, opts) {
+  return (await statareaPages(slates, opts)).finals
+}
+
+/** The same date pages read once: their final scores and their postponed matches, each dated by its slate. */
+export async function statareaPages(slates, { fetchHtml, now = new Date(), log = (..._args) => {} }) {
   const today = localDate(now, slateZone())
-  const out = []
+  const finals = []
+  const postponed = []
   for (const s of slates) {
     const d = s?.slateDate
     if (!d || !(today > d && today <= addDays(d, STATAREA_RESULT_DAYS)) || !hasOpenTip(s)) continue
     const url = `${STATAREA_URL}/date/${d}`
     try {
-      for (const r of parseStatareaFinals(await fetchHtml(url))) out.push({ ...r, date: d })
+      const html = await fetchHtml(url)
+      for (const r of parseStatareaFinals(html)) finals.push({ ...r, date: d })
+      for (const r of parseStatareaPostponed(html)) postponed.push({ ...r, date: d })
     } catch (e) {
       log(`[settle] Statarea ${url}: ${e.message}`)
     }
   }
-  return out
+  return { finals, postponed }
 }

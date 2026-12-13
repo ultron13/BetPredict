@@ -11,9 +11,11 @@ import { isNoResultSource } from '../../shared/coverage.mjs'
  *  - upcoming: current-day slate, listed kick-off not yet reached
  *  - awaiting: kick-off passed (or past slate) without a settled result
  *  - scheduled: current-day slate, kick-off time not published (TBD)
+ *  - postponed: a result source says the match was postponed (unsettled, never graded)
  */
 export function matchStatus(m, slateDate, now = new Date(), todayISO) {
   if (m.result?.status) return m.result.status
+  if (m.postponed) return 'postponed'
   // No result source lists it, 48 h past kick-off: it will never settle (I-03).
   if (isNoResultSource(m, slateDate, now)) return 'no_source'
   // A stated UTC kick-off is an instant: compare it with now, whatever the slate's date
@@ -113,6 +115,7 @@ export const STATUS_OPTIONS = [
   ['upcoming', 'Upcoming'],
   ['awaiting', 'Awaiting result'],
   ['no_source', 'No result source'],
+  ['postponed', 'Postponed'],
   ['settled', 'Settled (any)'],
   ['won', 'Won'],
   ['lost', 'Lost'],
@@ -195,7 +198,7 @@ export const hasPick = (m) => m.tips.some((t) => !t.retired)
 
 /** Overview KPIs, all derived from the slate in view. */
 export function slateKpis(matches) {
-  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0 }
+  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0 }
   for (const m of matches) {
     const live = m.tips.filter((t) => !t.retired)
     k.predictions += live.length

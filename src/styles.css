@@ -378,7 +378,7 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .result-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 5px; border-radius: 3px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .result-badge--won { background: var(--won-bg); color: var(--won); }
 .result-badge--lost { background: var(--lost-bg); color: var(--lost); }
-.result-badge--void { background: var(--void-bg); color: var(--void); }
+.result-badge--void, .result-badge--postponed { background: var(--void-bg); color: var(--void); }
 .result-badge--cashed { background: var(--void-bg); color: var(--link); }
 .result-badge--upcoming, .result-badge--scheduled { background: transparent; color: var(--ink-3); padding-left: 0; font-weight: 500; }
 .result-badge--awaiting, .result-badge--pending { background: var(--pending-bg); color: var(--pending); }
