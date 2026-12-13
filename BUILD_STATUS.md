@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (stats 18 s → 0.3 s) · commit see `git log -1` · tests 1759/1759 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (assistant day totals) · commit see `git log -1` · tests 1761/1761 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant quotes the day's record, not a count of its sample (2026-12-13)
+
+Asked on production "How did the 12 December headline picks do?", the assistant answered "9 won,
+15 lost": it had been given 27 of the slate's matches and counted those. The day was 101 won and
+115 lost. The context now carries a Results line from the statistics' daily row (each fixture
+counted once, as the Results page shows; the slate itself when no row exists), the match list
+says when it is a selection, and the system prompt tells the model to quote the Results line and
+never count the list as if it were all of it.
 
 ## /api/stats: 18 s of computation down to 0.3 s (2026-12-13)
 

@@ -412,3 +412,24 @@ describe('assistant API routes', () => {
     expect(limited.body.error).toBe('rate_limited')
   })
 })
+
+// 2026-12-13: asked how 12 Dec's headline picks did, the live assistant counted the 27 matches
+// it was shown ("9 won, 15 lost") instead of the day's 101 won and 115 lost.
+describe('the day\'s record in the context', () => {
+  const settled = (id, status) => match({ id, home: `H${id}`, away: `A${id}`, tips: [tip('sm', 'Match Result', `H${id} to win`)], result: { status, score: '1-0', tipResults: [status] } })
+  const day = slate('2026-12-12', [{ key: 'football', name: 'Football', matches: [settled('a', 'won'), settled('b', 'lost'), settled('c', 'lost'), match({ id: 'd', home: 'Hd', away: 'Ad', tips: [tip('sm', 'Match Result', 'Hd to win')] })] }])
+  it('quotes the statistics\' daily row for the slate date, and says the list is a selection', async () => {
+    const { dayRecordLine } = await import('../../server/assistant.mjs')
+    const stats = { daily: [{ date: '2026-12-12', won: 101, lost: 115, void: 2, pending: 35 }] }
+    expect(dayRecordLine(day, stats)).toBe('Results for 2026-12-12 (each match\'s headline pick, as the Results page counts them): 101 won, 115 lost, 2 void, 35 waiting for a result.')
+    const { text } = buildContext({ slate: day, stats, focusId: 'a', question: 'how did it go' })
+    expect(text).toContain('101 won, 115 lost')
+    expect(text).toMatch(/Matches \(1 of 4, a selection: use the Results line above/)
+    expect(SYSTEM_PROMPT).toContain('never count the listed matches as if they were all of them')
+  })
+  it('falls back to counting the slate when the statistics have no row for it', async () => {
+    const { dayRecordLine } = await import('../../server/assistant.mjs')
+    expect(dayRecordLine(day, { daily: [] }, new Date('2026-12-13T00:00:00Z'))).toContain(': 1 won, 2 lost, 0 void, 1 waiting for a result.')
+    expect(dayRecordLine(day, null, new Date('2026-12-13T00:00:00Z'))).toContain('1 won, 2 lost')
+  })
+})

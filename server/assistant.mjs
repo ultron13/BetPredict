@@ -10,6 +10,7 @@ import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
 import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
 import { gradeAccumulator, probFromLabel } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
+import { summariseSlate } from '../scripts/lib/stats.mjs'
 import { TOOL_DEFS, TOOL_NAMES, runTool, slipView } from './slip-tools.mjs'
 
 export { DEFAULT_MODEL }
@@ -142,6 +143,18 @@ function trackRecordLines(stats, sources) {
 }
 
 /**
+ * The slate's settled record as the Results page shows it (2026-12-13: asked how 12 Dec's
+ * headline picks did, the assistant counted the 27 matches it was shown, "9 won, 15 lost",
+ * against 101 won and 115 lost). From the statistics' daily row (each fixture counted once),
+ * else from the slate itself.
+ */
+export function dayRecordLine(slate, stats, now = new Date()) {
+  const row = stats?.daily?.find((d) => d.date === slate.slateDate) ?? summariseSlate(slate, now)
+  const n = (k) => row?.[k] ?? 0
+  return `Results for ${slate.slateDate} (each match's headline pick, as the Results page counts them): ${n('won')} won, ${n('lost')} lost, ${n('void')} void, ${n('pending')} waiting for a result.`
+}
+
+/**
  * Build the grounding context: focused match, matches named in the question,
  * otherwise the expert-covered matches; plus slate totals and track records.
  */
@@ -160,12 +173,13 @@ export function buildContext({ slate, stats, focusId, question }) {
   const head = [
     `Slate date: ${slate.slateDate} (generated ${slate.generatedAt}).`,
     `Totals: ${slate.totals?.matches ?? all.length} matches across ${slate.sports.map((s) => `${s.name} ${s.count ?? s.matches.length}`).join(', ')}.`,
+    dayRecordLine(slate, stats),
     focusId && picked[0]?.id === focusId ? `The user is looking at match [${focusId}].` : null,
     '',
     'Provider track record (last 31 days):',
     ...trackRecordLines(stats, slate.sources),
     '',
-    'Matches:',
+    `Matches${picked.length < all.length ? ` (${picked.length} of ${all.length}, a selection: use the Results line above for the day's totals, never a count of this list)` : ''}:`,
   ].filter((l) => l !== null)
   let text = head.join('\n')
   const ids = []
@@ -184,6 +198,7 @@ export const SYSTEM_PROMPT = `You are the BetPredict assistant, a companion to a
 
 Rules:
 - Answer only from the DATA block below. If the data does not contain the answer, say so plainly.
+- The match list is a selection of the slate. For how many picks won or lost on the day, quote the Results line; never count the listed matches as if they were all of them.
 - Cite where each fact comes from using the source labels exactly as written in the data, in square brackets, e.g. [SportsMole], [BetPredict Model], [The Odds API]. Cite only those provider labels: never cite "DATA", a tool name or a field name; counts and figures from tools need no citation.
 - Keep sourced information separate from your own reasoning. Start any sentence that is your own inference with "Inference:".
 - Bookmaker probabilities are market prices, not expert opinions. The BetPredict Model is an algorithm, not an expert.
