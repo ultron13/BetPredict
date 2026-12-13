@@ -196,6 +196,12 @@ describe('ConsensusPanel', () => {
     render(<ConsensusPanel matches={[]} go={go} />)
     expect(screen.getByText('No multi-source agreement today')).toBeInTheDocument()
   })
+  it('leaves out matches that have kicked off (live 2026-12-13: two games in play led the panel)', () => {
+    const live = matches.map((x) => (x.id === 'b' ? { ...x, status: 'awaiting' } : { ...x, status: 'upcoming' }))
+    expect(strongestConsensus(live).map((x) => x.id)).toEqual(['c', 'a'])
+    render(<ConsensusPanel matches={live.map((x) => ({ ...x, status: 'awaiting' }))} go={vi.fn()} />)
+    expect(screen.getByText('No agreement left to act on')).toBeInTheDocument()
+  })
 })
 
 describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {

@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (ticket AI summary: day ends before reset) · commit see `git log -1` · tests 1839/1839 (12 skipped) · coverage 97.69 % statements_
+_Last iteration: 2026-12-13 (agreement panel: games not started) · commit see `git log -1` · tests 1840/1840 (12 skipped) · coverage 97.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The agreement panel lists games not yet started (2026-12-13)
+
+- Live 22:58 SAST: the Overview's "Strongest source agreement" led with Real Madrid v Osasuna and
+  Ajax v Cambuur, both in play; pre-match agreement on a started game cannot be acted on.
+- Fix: `strongestConsensus` leaves out matches with status 'awaiting'; when only started games
+  agree, the panel says so ("No agreement left to act on") instead of "No multi-source agreement".
+- Checked, no change: Groningen v Feyenoord 6-5 is football-data.org's FINISHED, REGULAR score
+  (3-2 at half time); Serie A/Ligue 1 preview copies settled by other sources agree with it.
+- Tests in `tests/ui/dashboard.test.jsx`. verify ✅ 1840/1840 (12 skipped), coverage 97.7 %.
 
 ## A missing AI summary says when it will not come (2026-12-13)
 

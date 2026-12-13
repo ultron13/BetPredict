@@ -209,10 +209,17 @@ export function FeaturedAccaPanel({ slate, go }) {
   )
 }
 
-/** Matches where the most expert sources agree on the result (≥ 2 sources). */
+// A match that has kicked off (status 'awaiting'): its pre-match agreement can no longer be acted on.
+const started = (m) => m.status === 'awaiting'
+const agreed = (m) => m.consensus.n >= 2 && m.consensus.outcome
+
+/**
+ * Matches where the most expert sources agree on the result (≥ 2 sources), not yet kicked off
+ * (live 2026-12-13, 22:58: the panel led with Real Madrid v Osasuna and Ajax v Cambuur, in play).
+ */
 export function strongestConsensus(matches, limit = 6) {
   return matches
-    .filter((m) => m.consensus.n >= 2 && m.consensus.outcome)
+    .filter((m) => agreed(m) && !started(m))
     .sort((a, b) => b.consensus.agreement - a.consensus.agreement || b.consensus.n - a.consensus.n || a.home.localeCompare(b.home))
     .slice(0, limit)
 }
@@ -241,7 +248,9 @@ export function ConsensusPanel({ matches, go }) {
           })}
         </ul>
       ) : (
-        <EmptyState title="No multi-source agreement today">No match has two or more expert sources picking a result on this slate.</EmptyState>
+        matches.some((m) => agreed(m) && started(m))
+          ? <EmptyState title="No agreement left to act on">Every match where two or more expert sources pick the same result has kicked off.</EmptyState>
+          : <EmptyState title="No multi-source agreement today">No match has two or more expert sources picking a result on this slate.</EmptyState>
       )}
       <p className="dash-note">
         Agreement between sources is not a probability: 3 of 3 sources agreeing does not mean a 100% chance.{' '}
