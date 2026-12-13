@@ -442,3 +442,13 @@ describe('match detail heading levels', () => {
     expect(screen.queryByRole('heading', { level: 4 })).toBeNull()
   })
 })
+
+describe('a filter select shows a value its options lack (live 2026-12-14)', async () => {
+  const { Select } = await import('../../src/components/filters.jsx')
+  it('adds the value as an option, selected, instead of reading "Any market"', () => {
+    render(<Select label="Market" value="Over 2.5 goals" options={[['all', 'Any market'], ['Total Goals', 'Total Goals']]} onChange={vi.fn()} />)
+    const select = screen.getByRole('combobox', { name: 'Market' })
+    expect(select).toHaveValue('Over 2.5 goals')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Any market', 'Total Goals', 'Over 2.5 goals'])
+  })
+})

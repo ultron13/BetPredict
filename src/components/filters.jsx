@@ -117,12 +117,16 @@ export function SearchBar({ value, onChange, placeholder = 'Search teams' }) {
   )
 }
 
+// A value the options do not hold (a link from another day, or one made before the Market
+// filter listed groups, live 2026-12-14) is still applied: it is shown as an option of its own,
+// so the control never reads "Any …" while hiding every match.
 export function Select({ label, value, options, onChange }) {
+  const shown = value == null || options.some(([v]) => v === value) ? options : [...options, [value, value]]
   return (
     <label className="select">
       <span className="sr-only">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        {shown.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </label>
   )
