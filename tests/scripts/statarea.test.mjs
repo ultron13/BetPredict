@@ -91,3 +91,26 @@ describe('I-04 Statarea', () => {
     expect(pickOutcome(lei.tips[0], lei.home, lei.away)).toBe('home')
   })
 })
+
+// 2026-12-13: Statarea shows times in the zone it detected for the visitor and names it in its
+// zone menu. Read in that zone, 43 of 43 games also timed by SoccerVital or football-data.org agree.
+describe('Statarea kick-off times, in the zone the page names', async () => {
+  const { statareaZone } = await import('../../scripts/lib/providers.mjs')
+  const zoned = (zone) => PAGE.replace("<div class='competition", `<div class='timezonenavigator'><div class='value'><div class='gmt'>GMT +2</div><div class='zoneastext'>${zone}</div></div></div><div class='competition`)
+  it('converts the clock time with the stated zone', () => {
+    const fio = parseStatarea(zoned('Africa/Johannesburg')).find((r) => r.home === 'Fiorentina')
+    expect(fio.kickoffUtc).toBe('2026-12-07T19:45:00.000Z') // shown 21:45; the official start
+    expect(parseStatarea(zoned('UTC')).find((r) => r.home === 'Fiorentina').kickoffUtc).toBe('2026-12-07T21:45:00.000Z')
+  })
+  it('keeps the date only when the page names no zone or an unknown one', () => {
+    expect(statareaZone(PAGE)).toBeNull()
+    expect(statareaZone(zoned('Mars/Olympus'))).toBeNull()
+    expect(statareaZone(zoned('Europe/Athens'))).toBe('Europe/Athens')
+    expect(parseStatarea(zoned('Mars/Olympus')).find((r) => r.home === 'Fiorentina').kickoffUtc).toBeUndefined()
+  })
+  it('passes the start on to the extras', async () => {
+    stubNetwork([[STATAREA_URL, zoned('Africa/Johannesburg')]])
+    const { map } = await scrapeStatarea('2026-12-07')
+    expect([...map.values()].find((e) => e.home === 'Fiorentina')).toMatchObject({ kickoffUtc: '2026-12-07T19:45:00.000Z', kickoff: '19:45' })
+  })
+})

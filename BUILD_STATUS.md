@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (unlisted matches keep a later source's kick-off) · commit see `git log -1` · tests 1796/1796 (12 skipped) · coverage 97.66 % statements_
+_Last iteration: 2026-12-13 (Statarea kick-offs read in the zone it names) · commit see `git log -1` · tests 1799/1799 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Statarea's kick-off times are read in the zone the page names (2026-12-13)
+
+158 of today's football games came only from Statarea and showed "TBD": the parser used only
+the date, because an earlier check found no single zone fitting Statarea's clock times. The
+page does name its zone: it shows times in the zone it detected for the visitor and states it
+in its zone menu (`<div class='zoneastext'>Africa/Johannesburg</div>`). Read in that zone, all
+43 of its 13–14 Dec games that SoccerVital (UTC) or football-data.org also time agree to the
+minute. The earlier mismatch (13 of 43 an hour out) was measured against bettingexpert's
+times, which were themselves an hour late until today's Danish-time fix. `statareaZone` reads
+the zone (validated as an IANA name); rows and extras now carry `kickoffUtc`, and a page with
+no zone, or an unknown one, keeps the date only as before.
+
+Test: `tests/scripts/statarea.test.mjs`.
 
 ## An unlisted match keeps the kick-off a later source states (2026-12-13)
 

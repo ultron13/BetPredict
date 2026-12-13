@@ -359,25 +359,40 @@ export async function scrapeSportsMole() {
 // blocks no AI crawler; the terms restrict sharing *purchased* information only. The page
 // also shows Statarea's own percentages (its model, not market odds): not used. Double
 // Chance tips (1X, X2, 12) are not taken: settlement does not grade that market. The page
-// states a date and a clock time in a zone it does not name, so only the date is used.
-// Checked again 2026-12-13 against 43 kick-offs known from other sources: European leagues read
-// UTC+2 (Athens), but J-League, Turkish lower leagues and Central America read UTC+1 (13 of
-// 43), so no single zone converts its times; 151 of today's 159 Statarea-only matches stay TBD.
+// shows its clock times in the zone it detected for the visitor and names it in its zone menu
+// (<div class='zoneastext'>Africa/Johannesburg</div>). Read in that zone, all 43 of its 13–14
+// Dec games that SoccerVital or football-data.org also time agree to the minute (2026-12-13).
+// An earlier check that found 13 of 43 an hour out compared against bettingexpert's times,
+// which were themselves an hour late until they were read as Danish time.
 /** Statarea adds "(w)" even to a name that already says so ("Granada Femenino (w)"): keep one. */
 export const oneWomenMark = (name) => (/\b(women|ladies|femenino|feminino|femminile|frauen)\b/i.test(name) ? name.replace(/\s*\(w\)\s*$/i, '') : name)
 
 export const STATAREA_URL = 'https://www.statarea.com/predictions'
 const STATAREA_TIPS = new Set(['1', 'X', '2'])
 
+/** The IANA zone a Statarea page names for its clock times, or null when absent or unknown. */
+export function statareaZone(html) {
+  const z = /<div class='zoneastext'>([A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2})<\/div>/.exec(String(html))?.[1]
+  if (!z) return null
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: z })
+    return z
+  } catch {
+    return null
+  }
+}
+
 /** Upcoming matches with a 1 / X / 2 tip on a Statarea predictions page. */
 export function parseStatarea(html) {
   const out = []
+  const zone = statareaZone(html)
   const blocks = String(html).split("<div class='competition").slice(1)
   for (const block of blocks) {
     const league = /<div class='name'>([^<]+)<\/div>/.exec(block)?.[1]
     for (const chunk of block.split("<div class='match' id='").slice(1)) {
       const tip = /<div class='tip'><div class='ownheader'>TIP<\/div><div class='value[^']*'><div class='type\w*'>([^<]*)<\/div>/.exec(chunk)?.[1]?.trim()
-      const date = /<div class='marker'>&nbsp;<\/div>(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}<\/div>/.exec(chunk)?.[1]
+      const when = /<div class='marker'>&nbsp;<\/div>(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})<\/div>/.exec(chunk)
+      const date = when?.[1]
       const side = (cls) => new RegExp(`<div class='${cls}'>([\\s\\S]*?)<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)
       const host = side('hostteam')
       const guest = side('guestteam')
@@ -387,7 +402,8 @@ export function parseStatarea(html) {
       const home = oneWomenMark(decode(host[2]).slice(0, 80))
       const away = oneWomenMark(decode(guest[2]).slice(0, 80))
       const pick = tip === '1' ? `${home} to win` : tip === '2' ? `${away} to win` : 'Draw'
-      out.push({ home, away, date, league: league ? decode(league).slice(0, 80) : null, tip, pick })
+      const kickoffUtc = zone ? zonedToUtc(date, when[2], zone) : null
+      out.push({ home, away, date, ...(kickoffUtc ? { kickoffUtc } : {}), league: league ? decode(league).slice(0, 80) : null, tip, pick })
     }
   }
   return out
@@ -402,6 +418,7 @@ export async function scrapeStatarea(dateISO) {
     for (const r of rows) {
       map.set(`${norm(r.home)}|${norm(r.away)}`, {
         source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link, league: r.league,
+        ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : {}),
         extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
       })
     }
