@@ -14,6 +14,8 @@ with no link or button: Accumulators (536 px in 305), Results (786 in 341) and o
 is wider than the box it is a focusable region named after its table ("… (scrolls sideways)"),
 so the arrow keys scroll it; when the table fits it adds no Tab stop. Test:
 tests/ui/table-scroll.test.jsx.
+Live, three regions were named only "Table" (most tables have no label or caption); a region now
+takes its panel's heading when its table has neither.
 
 ## Track records say "Loading…" while the statistics load (2026-12-13)
 
