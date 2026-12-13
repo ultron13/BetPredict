@@ -15,6 +15,7 @@ const STATUS = {
   not_configured: { Icon: CirclePause, label: 'Not configured' },
   skipped: { Icon: CirclePause, label: 'Not configured' }, // slates before B10
   inactive: { Icon: CirclePause, label: 'Inactive' },
+  unavailable: { Icon: CirclePause, label: 'Not available' }, // the model, until one is validated
   unreported: { Icon: CircleDashed, label: 'Not reported' },
 }
 

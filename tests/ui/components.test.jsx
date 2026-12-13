@@ -345,10 +345,12 @@ describe('charts', () => {
 })
 
 describe('ProviderStatus (B10 statuses)', () => {
+  // Live 2026-12-13: the model's ingest status is "unavailable" (no validated model yet), which
+  // had no label and showed "Not reported", as if the run had failed to report it.
   it('labels disabled, not configured and degraded sources, and older slates', async () => {
     const { ProviderStatus } = await import('../../src/pages/Sources.jsx')
     const { render: r, screen: sc } = await import('@testing-library/react')
-    const cases = [['disabled', 'Disabled'], ['not_configured', 'Not configured'], ['degraded', 'No items: page may have changed'], ['skipped', 'Not configured'], ['mystery', 'Not reported']]
+    const cases = [['disabled', 'Disabled'], ['not_configured', 'Not configured'], ['degraded', 'No items: page may have changed'], ['skipped', 'Not configured'], ['unavailable', 'Not available'], ['mystery', 'Not reported']]
     for (const [status, label] of cases) {
       const { container, unmount } = r(<ProviderStatus status={status} />)
       expect(sc.getByText(label)).toBeInTheDocument()
