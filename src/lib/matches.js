@@ -198,7 +198,7 @@ export const hasPick = (m) => m.tips.some((t) => !t.retired)
 
 /** Overview KPIs, all derived from the slate in view. */
 export function slateKpis(matches) {
-  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0 }
+  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0, awaitingTipped: 0 }
   for (const m of matches) {
     const live = m.tips.filter((t) => !t.retired)
     k.predictions += live.length
@@ -207,7 +207,10 @@ export function slateKpis(matches) {
     // Unsettled with no tip: nothing will ever be graded for it.
     if (!live.length && !SETTLED.has(m.status)) k.untipped++
     if (m.status === 'upcoming' || m.status === 'scheduled') k.upcoming++
-    else if (m.status === 'awaiting') k.awaiting++
+    else if (m.status === 'awaiting') {
+      k.awaiting++
+      if (live.length) k.awaitingTipped++
+    }
     else if (m.status === 'no_source') k.noSource++
     else k[m.status]++
   }
