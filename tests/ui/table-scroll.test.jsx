@@ -32,4 +32,9 @@ describe('TableScroll', () => {
     expect(screen.queryByRole('region')).toBeNull()
     expect(container.firstChild).not.toHaveAttribute('tabindex')
   })
+  it('is named after its panel\'s heading when the table has no label or caption', () => {
+    sizes(500, 300)
+    render(<section className="panel"><h2>Settled matches</h2><TableScroll><table><tbody><tr><td>x</td></tr></tbody></table></TableScroll></section>)
+    expect(screen.getByRole('region', { name: 'Settled matches (scrolls sideways)' })).toBeInTheDocument()
+  })
 })

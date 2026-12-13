@@ -126,7 +126,10 @@ export function TableScroll({ className = 'table-scroll', label, children }) {
     if (!el) return undefined
     const update = () => {
       const table = el.querySelector('table')
-      const name = label ?? table?.getAttribute('aria-label') ?? table?.querySelector('caption')?.textContent?.trim() ?? 'Table'
+      // Its table's label or caption; else the heading of the panel it sits in (live 2026-12-13:
+      // most tables have neither, and their regions were all named "Table").
+      const heading = el.closest('section, .panel')?.querySelector('h2, h3')?.textContent?.trim()
+      const name = label ?? table?.getAttribute('aria-label') ?? (table?.querySelector('caption')?.textContent?.trim() || null) ?? heading ?? 'Table'
       if (el.scrollWidth > el.clientWidth + 1) {
         el.setAttribute('tabindex', '0')
         el.setAttribute('role', 'region')
