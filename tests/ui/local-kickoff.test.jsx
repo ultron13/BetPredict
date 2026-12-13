@@ -32,3 +32,18 @@ describe('kick-offs in the viewer\'s time zone', () => {
     expect(out.map((m) => [m.id, m.time])).toEqual([['ars', '16:00'], ['late', '21:00'], ['tbd', null]])
   })
 })
+
+describe('ticket legs take their start from the match', async () => {
+  const { legStart } = await import('../../src/pages/Accumulators.jsx')
+  const day = (date, matches) => ({ slateDate: date, sports: [{ key: 'football', matches }] })
+  it('uses the match on the leg\'s day, the leg\'s own instant, or nothing', () => {
+    const today = day('2026-12-13', [{ id: 'ars', kickoffUtc: '2026-12-13T14:00:00.000Z' }])
+    const tomorrow = day('2026-12-14', [{ id: 'ars', kickoffUtc: '2026-12-14T19:00:00.000Z' }])
+    // A leg built at midnight with the old, hour-late UTC clock and no instant.
+    expect(legStart({ sport: 'football', matchId: 'ars', kickoff: '15:00' }, [today])).toBe('2026-12-13T14:00:00.000Z')
+    expect(legStart({ sport: 'football', matchId: 'ars', date: '2026-12-14' }, [today, tomorrow])).toBe('2026-12-14T19:00:00.000Z')
+    expect(legStart({ sport: 'basketball', matchId: 'ars', kickoffUtc: '2026-12-13T01:00:00.000Z' }, [today])).toBe('2026-12-13T01:00:00.000Z')
+    expect(legStart({ sport: 'football', matchId: 'nope' }, [today, null])).toBeNull()
+    expect(fmtKickoff({ kickoff: '15:00', kickoffUtc: legStart({ sport: 'football', matchId: 'ars', kickoff: '15:00' }, [today]) }, 'Africa/Johannesburg')).toBe('16:00')
+  })
+})
