@@ -31,3 +31,13 @@ describe("women's and youth games keep their qualifier", () => {
     expect(teamKey('Women')).toBe('women')
   })
 })
+
+describe('Statarea names carry one women\'s marker', () => {
+  it('drops a trailing "(w)" only when the name already says Women', async () => {
+    const { oneWomenMark } = await import('../../scripts/lib/providers.mjs')
+    expect(oneWomenMark('Brighton & Hove Albion Women (w)')).toBe('Brighton & Hove Albion Women')
+    expect(oneWomenMark('Granada Femenino (w)')).toBe('Granada Femenino')
+    expect(oneWomenMark('Athletic Club (w)')).toBe('Athletic Club (w)')
+    expect(oneWomenMark('Arsenal')).toBe('Arsenal')
+  })
+})
