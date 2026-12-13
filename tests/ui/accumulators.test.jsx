@@ -70,7 +70,8 @@ describe('Accumulators page', () => {
     renderPage(s)
     const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
     expect(within(card).getByRole('note')).toHaveTextContent(/retired placeholder model/)
-    expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
+    // Estimated chance and fair odds both say so (live 2026-12-13: fair odds read a bare "—").
+    expect(within(card).getAllByText('Not available', { selector: 'dd' }).map((dd) => dd.previousSibling.textContent)).toEqual(['Estimated chance', 'Fair odds'])
     expect(within(card).getByText('Strongest legs · Chance band not available · every leg must win')).toBeInTheDocument()
     expect(within(card).queryByText(chanceText(six(s).combinedProb))).toBeNull()
     expect(within(card).queryByText('Six legs with one expert agreement.')).toBeNull()
@@ -191,7 +192,8 @@ describe('Accumulators page', () => {
     const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
     expect(screen.queryByRole('group', { name: 'Tickets for 6 selections' })).toBeNull()
     expect(screen.getByText(/1 of 6 tickets: only 6 qualifying matches/)).toBeInTheDocument()
-    expect(within(card).getByText('Not available', { selector: 'dd' })).toBeInTheDocument()
+    // Estimated chance and fair odds both say so (live 2026-12-13: fair odds read a bare "—").
+    expect(within(card).getAllByText('Not available', { selector: 'dd' }).map((dd) => dd.previousSibling.textContent)).toEqual(['Estimated chance', 'Fair odds'])
     expect(within(card).getByText(/6 of 6 legs are expert picks with no probability estimate/)).toBeInTheDocument()
     expect(within(card).queryByText(/\d+%/, { selector: 'td' })).toBeNull()
     expect(selectionsText(six(s))).not.toMatch(/estimated chance/)

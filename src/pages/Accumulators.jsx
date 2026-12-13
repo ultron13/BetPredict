@@ -115,7 +115,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
       )}
       <dl className="acca-figures">
         <div><dt>Estimated chance</dt><dd className="num">{chance ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
-        <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : '—'}</dd></div>
+        <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : 'Not available'}</dd></div>
         <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
         <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
       </dl>
@@ -208,7 +208,7 @@ function TrackRecord({ rows }) {
             const r = rows[s]
             return (
               <tr key={s}>
-                <td>{s} legs</td>
+                <td className="nowrap">{s} legs</td>
                 <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
                 <td>{r.settled ? <AccuracyText row={r} /> : <span className="muted">Not settled yet</span>}</td>
                 <td>{r.legs.settled ? <>{fmtPct(r.legs.accuracy)} <span className="muted">n = {r.legs.settled}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
