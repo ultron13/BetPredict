@@ -1,9 +1,20 @@
 # Build status
-_Last iteration: 2026-12-14 (Health page: pipeline objectives) · commit see `git log -1` · tests 1865/1865 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (robots.txt) · commit see `git log -1` · tests 1866/1866 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## robots.txt (2026-12-14)
+
+- Live: `/robots.txt` was 404, so crawlers were free to fetch every `/api/*` URL (each a function
+  run) and the static `/data/` snapshots.
+- Fix: `public/robots.txt` allows the pages and disallows `/api/` and `/data/`; a test in
+  `tests/server/vercel-config.test.mjs` checks it and that the SPA rewrite does not shadow it.
+- Checked this iteration, no change: the 10 pending 2-leg mixed tickets all have a leg on 14 or
+  15 Dec; the tracker's history (320 tickets, 20 won, 67 pending) matches the track record; the
+  23:06 run left the published 14 Dec tickets untouched.
+- verify ✅ 1866/1866 (12 skipped), coverage 97.68 %.
 
 ## The Health page grades the pipeline by the server's objectives (2026-12-14)
 
