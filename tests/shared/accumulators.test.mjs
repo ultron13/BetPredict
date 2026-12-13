@@ -218,6 +218,17 @@ describe('labels', () => {
 describe('AI summaries', () => {
   const accas = () => buildAccumulators(slateOf(manyMatches(8, { expertOn: (i) => i < 2 })), { sizes: [6, 8, 10], tickets: 1 })
 
+  // Live 2026-12-13: the account's 50 free requests a day were used up; every later call failed.
+  it('stops at the free daily allowance and leaves the rest for a later run', async () => {
+    const quota = Object.assign(new Error('quota'), { code: 'quota' })
+    const chatImpl = vi.fn(async () => { if (chatImpl.mock.calls.length > 1) throw quota; return { text: 'Fine.', truncated: false, model: 'm' } })
+    const list = buildAccumulators(slateOf(manyMatches(8, { expertOn: (i) => i < 2 })), { sizes: [2, 4, 6], tickets: 1 })
+    const report = await summariseAccumulators(list, { apiKey: 'k', model: 'm', chatImpl })
+    expect(chatImpl).toHaveBeenCalledTimes(2) // no call after the allowance ran out
+    expect(report).toMatchObject({ status: 'pending', count: 1, pending: 2, note: 'free daily allowance used up' })
+    expect(list.filter((a) => a.aiPending)).toHaveLength(2)
+  })
+
   it('regression: retries a cut-off or empty reply with more room, and never stores half a sentence', async () => {
     const empty = Object.assign(new Error('empty'), { code: 'empty' })
     // 1st ticket: cut off, then complete on retry. 2nd: cut off twice → trimmed. 3rd: empty twice → no summary.

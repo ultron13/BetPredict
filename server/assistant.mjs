@@ -269,6 +269,7 @@ export class AssistantError extends Error {
 const UPSTREAM = {
   timeout: ['assistant_timeout', 504],
   rate_limited: ['assistant_busy', 429],
+  quota: ['assistant_quota', 429],
 }
 
 export function createAssistant({

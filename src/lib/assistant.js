@@ -3,6 +3,7 @@
 
 export const ERROR_TEXT = {
   assistant_busy: 'The assistant is busy right now. Try again in a minute.',
+  assistant_quota: 'The assistant has used today\'s free allowance of questions. It is available again after midnight UTC.',
   rate_limited: 'Too many questions in a short time. Wait a minute and try again.',
   assistant_timeout: 'The assistant took too long to answer. Try a shorter question.',
   assistant_unavailable: 'The assistant could not answer just now. Try again shortly.',
@@ -14,7 +15,15 @@ export const ERROR_TEXT = {
   unauthenticated: 'You were signed out. Try again to continue without saving the conversation.',
 }
 
-export const errorText = (code) => ERROR_TEXT[code] ?? ERROR_TEXT.assistant_unavailable
+/** The next midnight UTC in the viewer's clock ("02:00"), when the free allowance resets. */
+export function quotaResetText(now = new Date(), timeZone) {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
+  return next.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, ...(timeZone ? { timeZone } : {}) })
+}
+
+export const errorText = (code, now = new Date(), timeZone) => (code === 'assistant_quota'
+  ? `The assistant has used today's free allowance of questions. It is available again from ${quotaResetText(now, timeZone)} (midnight UTC).`
+  : ERROR_TEXT[code] ?? ERROR_TEXT.assistant_unavailable)
 
 /** What the assistant is doing, for each tool it can run (shown while it works). */
 export const STEP_TEXT = {
