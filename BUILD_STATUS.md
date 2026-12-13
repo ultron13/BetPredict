@@ -1,5 +1,5 @@
 # Build status
-_Last iteration: 2026-12-13 (postponed matches read as postponed) · commit see `git log -1` · tests 1806/1806 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (postponed matches read as postponed) · commit see `git log -1` · tests 1807/1807 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
@@ -20,6 +20,8 @@ mark, so they showed as "Awaiting result" for good.
 - The UI shows the status "Postponed" (badge, filter, Overview count; not counted as pending),
   the match details say why, and the assistant states it.
 - Tests: `tests/scripts/statarea-postponed.test.mjs`, `tests/ui/local-kickoff.test.jsx`.
+- Live after PR #117: the settle run marked 5 matches of 12 Dec postponed. The Results page's
+  Pending figure (36 → 31) now notes "5 postponed matches are not counted" (PR follow-up).
 
 ## Match details name the time zone; README times corrected (2026-12-13)
 
