@@ -194,3 +194,19 @@ describe('football-data.org Ligue 1 names (live 2026-12-13: Rennes v Monaco, Lyo
     expect(sameTeam('Rennes', 'Lens')).toBe(false)
   })
 })
+
+describe('OpenLigaDB European names (live 2026-12-13: H Beer Sheva v Juventus, Getafe v Inter Escaldes had no fixture)', () => {
+  it.each([
+    ['Union St Gilloise', 'Union Saint-Gilloise'], ['Crvena Zvezda', 'Red Star Belgrade'], ['St Truiden', 'VV Sint-Truiden'],
+    ['Agf', 'AGF Aarhus'], ['Pafos FC', 'Paphos FC'], ['Celtic', 'Celtic Glasgow'], ['Sparta Praha', 'Sparta Prague'],
+    ['Olympiakos Piraeus', 'Olympiacos Piraeus'], ['Olympiacos', 'Olympiacos Piraeus'], ['FK Zalgiris Kaunas', 'FK Kauno Žalgiris'],
+    ['OFI', 'OFI Crete'], ['Ferencvarosi TC', 'Ferencváros Budapest'], ['H Beer Sheva', 'Hapoel Beer Sheva'],
+    ['Inter Escaldes', "Inter Club d'Escaldes"],
+  ])('%s is %s', (a, b) => expect(sameTeam(a, b)).toBe(true))
+  it('keeps other sides apart', () => {
+    expect(sameTeam('Celtic', 'Celtic (w)')).toBe(false)
+    expect(sameTeam('Inter Escaldes', 'Inter Milan')).toBe(false)
+    expect(sameTeam('Sparta Praha', 'Sparta Rotterdam')).toBe(false)
+    expect(sameTeam('Zalgiris Vilnius', 'FK Kauno Žalgiris')).toBe(false)
+  })
+})

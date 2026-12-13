@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (SoccerVital: no false drift after kick-offs) · commit see `git log -1` · tests 1841/1841 (12 skipped) · coverage 97.7 % statements_
+_Last iteration: 2026-12-13 (OpenLigaDB European team names) · commit see `git log -1` · tests 1856/1856 (12 skipped) · coverage 97.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## European club names match OpenLigaDB (2026-12-13)
+
+- Live (Data sources, settlement coverage): Europa League and Conference League each had a tipped
+  match with no result source although OpenLigaDB lists both competitions: H Beer Sheva v Juventus
+  ("Hapoel Beer Sheva") and Getafe v Inter Escaldes ("Inter Club d'Escaldes").
+- A scan of OpenLigaDB's fixtures against the 10–14 Dec slates (one side matching, the other not)
+  found 13 spellings in all; aliases added in `shared/identity.mjs`, with tests that keep other
+  sides apart (Celtic (w), Sparta Rotterdam, Zalgiris Vilnius).
+- Left alone (stored past data): Sportskeeda previews of 8–9 Dec games (Millwall v Sheffield United,
+  Aston Villa v PSG, …) sit untimed on the 10–11 Dec slates and count as "no result source";
+  13–14 Dec have none, so new slates no longer collect them.
+- verify ✅ 1856/1856 (12 skipped), coverage 97.7 %.
 
 ## SoccerVital is not "page may have changed" once the day's games kick off (2026-12-13)
 
