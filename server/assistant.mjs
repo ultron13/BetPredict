@@ -11,6 +11,7 @@ import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib
 import { gradeAccumulator, probFromLabel } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
 import { summariseSlate } from '../scripts/lib/stats.mjs'
+import { kickoffText } from '../shared/dates.mjs'
 import { TOOL_DEFS, TOOL_NAMES, runTool, slipView } from './slip-tools.mjs'
 
 export { DEFAULT_MODEL }
@@ -39,7 +40,7 @@ function priceText(t) {
 
 /** One match as compact, source-labelled text lines. */
 export function describeMatch(m, sources) {
-  const lines = [`[${m.id}] ${m.sportName} · ${m.home} v ${m.away} · kick-off ${m.kickoff || 'time not listed'} (as listed by the source; time zone not stated)`]
+  const lines = [`[${m.id}] ${m.sportName} · ${m.home} v ${m.away} · kick-off ${kickoffText(m)}`]
   if (m.probs) {
     const label = m.probsSource === 'market' ? 'market-implied (bookmaker prices, margin removed)' : 'model estimate'
     const parts = [`home ${pct(m.probs.home)}`]

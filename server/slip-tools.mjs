@@ -18,6 +18,7 @@ import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbabili
 import { probFromLabel } from '../shared/accumulators.mjs'
 import { categories } from './accumulators.mjs'
 import { DbError } from '../scripts/lib/db.mjs'
+import { kickoffText } from '../shared/dates.mjs'
 
 const MARKETS = Object.keys(MARKET_FILTERS)
 const fn = (name, description, properties = {}, required = []) => ({
@@ -98,7 +99,7 @@ export function selectionView(o, sources) {
     id: o.key,
     match: `${o.home} v ${o.away}`,
     sport: o.sport,
-    kickoff: o.kickoff || 'not listed',
+    kickoff: kickoffText(o),
     market: o.market,
     pick: o.pick,
     estimated_chance: pct(o.prob),
@@ -197,7 +198,7 @@ function fixtureView({ m, sport }, date) {
     match: `${m.home} v ${m.away}`,
     sport,
     league: m.league || null,
-    kickoff: m.kickoff || 'not listed',
+    kickoff: kickoffText(m),
     status: m.result ? 'settled' : 'open',
     ...(m.result?.score ? { score: m.result.score } : {}),
     predictions: (m.tips || []).filter((t) => !t.retired).length,
@@ -288,7 +289,7 @@ export async function runTool(name, args, state) {
       if (!found.length) return { error: `No match on the ${slate.slateDate} slate involves "${a.team}".` }
       return {
         matches: found.slice(0, 3).map(({ m, sport }) => ({
-          match: `${m.home} v ${m.away}`, sport, kickoff: m.kickoff || 'not listed', settled: Boolean(m.result),
+          match: `${m.home} v ${m.away}`, sport, kickoff: kickoffText(m), settled: Boolean(m.result),
           options: m.result ? [] : dedupeByOutcome(selectionOptions(m, sport, slate.slateDate)).map((o) => selectionView(o, state.sources)),
         })),
       }
@@ -400,7 +401,7 @@ export async function runTool(name, args, state) {
       const providers = [...new Set((m.tips || []).filter((t) => !t.retired).map((t) => t.source))]
       const bySourceSport = state.stats?.predictions?.bySourceSport ?? {}
       return {
-        match: `${m.home} v ${m.away}`, sport, league: m.league || null, kickoff: m.kickoff || 'not listed',
+        match: `${m.home} v ${m.away}`, sport, league: m.league || null, kickoff: kickoffText(m),
         result: m.result?.score ?? null,
         probabilities: m.probs ? { home_win: pct(m.probs.home), draw: m.probs.draw != null ? pct(m.probs.draw) : null, away_win: pct(m.probs.away), source: PROBS_FROM[probsSourceOf(m)] ?? 'unknown' } : 'unavailable: no probability strip for this match',
         goal_model: m.goals && Number.isFinite(m.goals.lambda)
