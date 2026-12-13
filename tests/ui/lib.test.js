@@ -272,3 +272,21 @@ describe('IMP-19 today\'s view leaves out finished games', async () => {
     expect(visibleMatches(ms, { slateDate: '2026-12-05', today: '2026-12-08', path: '/predictions' })).toBe(ms)
   })
 })
+
+describe('the Market filter lists market groups, not tip wording (live 2026-12-14)', () => {
+  it('groups odd wordings and filters by the group', () => {
+    const tips = [
+      { source: 'sk', market: 'Game feature fewer than 2.5 goals', pick: 'Yes' },
+      { source: 'sk', market: 'Tottenham to score in the first half', pick: 'Yes' },
+      { source: 'sk', market: 'Over 10.5 corners', pick: 'No' },
+      { source: 'sm', market: 'Match Result', pick: 'Spurs to win' },
+    ]
+    const ms = enrichSlate({ slateDate: '2026-12-14', sources: {}, sports: [{ key: 'football', name: 'Football', matches: [
+      { id: 'h', home: 'Hull City', away: 'Spurs', kickoff: '20:00', probs: null, tips },
+      { id: 'x', home: 'Leeds', away: 'Hull', kickoff: '20:00', probs: null, tips: [{ source: 'sm', market: 'Match Result', pick: 'Leeds to win' }] },
+    ] }] }, { now: new Date('2026-12-14T08:00:00Z'), todayISO: '2026-12-14', timeZone: 'UTC' })
+    expect(filterFacets(ms).markets).toEqual(['Corners', 'Match Result', 'Other', 'Total Goals'])
+    expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Total Goals' }).map((m) => m.id)).toEqual(['h'])
+    expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Match Result' }).map((m) => m.id).sort()).toEqual(['h', 'x'])
+  })
+})

@@ -410,3 +410,11 @@ describe('player to score for a team', () => {
     expect(g('Amine Gouiri to score or assist for Marseille', 'Yes', 0, 0)).toBe('void') // not a side
   })
 })
+
+describe('questionTip reads "Game feature …" without "to" (live 2026-12-14, Hull City v Spurs)', async () => {
+  const { questionTip } = await import('../../shared/predictions.mjs')
+  it('is Total Goals', () => {
+    expect(questionTip({ market: 'Game feature fewer than 2.5 goals', pick: 'Yes' })).toMatchObject({ market: 'Total Goals', pick: 'Under 2.5' })
+    expect(questionTip({ market: 'Match feature more than 2.5 goals', pick: 'No' })).toMatchObject({ market: 'Total Goals', pick: 'Under 2.5' })
+  })
+})
