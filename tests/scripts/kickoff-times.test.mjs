@@ -70,7 +70,7 @@ describe('I-02 kick-off times', () => {
     expect(buildSportMatches(SPORTS[0], [], withLeague, '2026-12-07')[0].league).toBe('Championship')
   })
 
-  it('IMP-02-5 football-data.org fills a missing kick-off, never overwrites a stated one, and leaves others TBD', async () => {
+  it('IMP-02-5 football-data.org fills a missing kick-off, corrects a stated one that differs (official schedule, 2026-12-13), and leaves others TBD', async () => {
     const D = '2026-12-07'
     const day = { matches: [
       { id: 1, utcDate: '2026-12-07T17:30:00Z', competition: { code: 'SA', name: 'Serie A' }, homeTeam: { id: 10, name: 'Venezia FC' }, awayTeam: { id: 11, name: 'US Sassuolo Calcio' } },
@@ -89,7 +89,7 @@ describe('I-02 kick-off times', () => {
     const report = await addMatchStats(s, { client: createStatsClient({ apiKey: 'key', fetchImpl }), dateISO: D })
     const [ven, fio, kas] = s.sports[0].matches
     expect(ven).toMatchObject({ kickoffUtc: '2026-12-07T17:30:00.000Z', kickoff: '17:30' })
-    expect(fio.kickoffUtc).toBe('2026-12-07T19:40:00.000Z')
+    expect(fio).toMatchObject({ kickoffUtc: '2026-12-07T19:45:00.000Z', kickoff: '19:45' })
     expect(kas.kickoffUtc).toBeUndefined()
     expect(kas.kickoff).toBe('18:00')
     expect(report.kickoffs).toBe(1)
