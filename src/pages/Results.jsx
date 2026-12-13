@@ -7,6 +7,13 @@ import { fmtDateLong, fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js
 import { ciText, nText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
 
+/** The Pending figure's note: what is not yet graded, and the postponed matches it leaves out. */
+export function pendingNote(k) {
+  const parts = [k.untipped ? `No final score yet; ${k.untipped} more have no tip to grade` : 'No final score yet']
+  if (k.postponed) parts.push(`${k.postponed} postponed ${k.postponed === 1 ? 'match is' : 'matches are'} not counted`)
+  return parts.join('. ')
+}
+
 export default function Results({ matches, slate, stats, dates, date, setDate }) {
   const k = slateKpis(matches)
   const settled = matches.filter((m) => SETTLED.has(m.status))
@@ -29,7 +36,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
           <Figure label="Won" value={k.won} tone="won" />
           <Figure label="Lost" value={k.lost} tone="lost" />
           <Figure label="Void" value={k.void} note="Market not gradable from the score" />
-          <Figure label="Pending" value={k.pending - k.untipped} note={k.untipped ? `No final score yet; ${k.untipped} more have no tip to grade` : 'No final score yet'} />
+          <Figure label="Pending" value={k.pending - k.untipped} note={pendingNote(k)} />
           <Figure label="Hit rate" value={k.accuracy != null ? fmtPct(k.accuracy) : '—'} note={k.won + k.lost ? `${nText(k.won + k.lost)} · ${ciText(k)}` : 'No graded picks'} />
         </dl>
         {settled.length ? (
@@ -67,7 +74,8 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
           <EmptyState title="No settled matches for this day">
             Results appear after the settlement run finds final scores.{' '}
             {k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending
-            {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}.
+            {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}
+            {k.postponed ? `; ${k.postponed} ${k.postponed === 1 ? 'was' : 'were'} postponed` : ''}.
             {lastSettled && (
               <>
                 {' '}

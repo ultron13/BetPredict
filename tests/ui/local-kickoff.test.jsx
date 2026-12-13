@@ -94,3 +94,12 @@ describe('a postponed match', async () => {
     expect(screen.getByText('Postponed')).toBeTruthy()
   })
 })
+
+describe('the Results page counts postponed matches apart', async () => {
+  const { pendingNote } = await import('../../src/pages/Results.jsx')
+  it('names them in the Pending note', () => {
+    expect(pendingNote({ untipped: 0, postponed: 0 })).toBe('No final score yet')
+    expect(pendingNote({ untipped: 3, postponed: 5 })).toBe('No final score yet; 3 more have no tip to grade. 5 postponed matches are not counted')
+    expect(pendingNote({ untipped: 0, postponed: 1 })).toBe('No final score yet. 1 postponed match is not counted')
+  })
+})
