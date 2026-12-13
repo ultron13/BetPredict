@@ -13,7 +13,7 @@
       "destination": "/api?__path=:path*"
     },
     {
-      "source": "/((?!api/|api$).*)",
+      "source": "/((?!api/|api$|assets/|data/)[^.]*)",
       "destination": "/index.html"
     }
   ],

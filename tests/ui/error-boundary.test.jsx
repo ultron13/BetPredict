@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ErrorBoundary from '../../src/components/ErrorBoundary.jsx'
+import ErrorBoundary, { isChunkLoadError } from '../../src/components/ErrorBoundary.jsx'
 import { linkLabel } from '../../src/lib/catalog.js'
 
 afterEach(() => vi.restoreAllMocks())
@@ -39,5 +39,33 @@ describe('ErrorBoundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<ErrorBoundary><Boom /></ErrorBoundary>)
     expect(screen.queryByRole('button', { name: 'Go to overview' })).toBeNull()
+  })
+})
+
+// 2026-12-13: a tab opened before a deploy cannot load a page's code (its files are gone), and
+// the page said "Something in its data was not as expected".
+describe('ErrorBoundary after a deploy', () => {
+  it('recognises a failed page load in each browser\'s wording', () => {
+    for (const m of [
+      'Failed to fetch dynamically imported module: https://x/assets/Results-abc.js', // Chrome
+      'error loading dynamically imported module: https://x/assets/Results-abc.js', // Firefox
+      'Importing a module script failed.', // Safari
+      'Unable to preload CSS for /assets/Results-abc.css', // Vite
+    ]) expect(isChunkLoadError(new TypeError(m))).toBe(true)
+    expect(isChunkLoadError(new Error('bad data'))).toBe(false)
+    expect(isChunkLoadError(null)).toBe(false)
+  })
+
+  it('asks for a reload to get the new version', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+    function Stale() { throw new TypeError('Failed to fetch dynamically imported module: https://x/assets/Results-old.js') }
+    render(<ErrorBoundary onHome={vi.fn()}><Stale /></ErrorBoundary>)
+    expect(screen.getByRole('alert')).toHaveTextContent('BetPredict has been updated')
+    expect(screen.queryByText(/not as expected/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Reload the page' }))
+    expect(reload).toHaveBeenCalled()
+    vi.unstubAllGlobals()
   })
 })
