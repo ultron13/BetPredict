@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
-import { settleSlate } from './lib/settlement.mjs'
+import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
 import { statareaFinals, statareaEnabled } from './lib/statarea-results.mjs'
@@ -112,6 +112,10 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       backfilled += n.backfilled
       slates.push(slate)
     }
+    // A match listed on another day's slate takes the score of the same fixture settled there.
+    const twins = settleFixtureTwins(slates)
+    for (const s of twins) await store.saveSlate(s.slateDate, s)
+    if (twins.length) log.log(`[settle] settled matches from the same fixture on another day's slate on ${twins.length} slate(s)`)
     // Mixed tickets (I-21): legs on later days' slates take those slates' grades.
     const byDate = new Map(slates.map((s) => [s.slateDate, s]))
     for (const s of slates) if (stampMixedResults(s, byDate)) await store.saveSlate(s.slateDate, s)

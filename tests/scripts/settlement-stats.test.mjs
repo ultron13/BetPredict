@@ -329,3 +329,50 @@ describe('statistics group tips by the app\'s markets', () => {
     expect(Object.keys(st.byMarket)).toEqual(['Team To Score'])
   })
 })
+
+// 2026-12-13: the 11 Dec slate (built before other days' games were taken off it) listed games
+// settled on the 10 Dec slate and games kicking off on the 13th; their tickets stayed pending.
+describe('settleFixtureTwins', async () => {
+  const { settleFixtureTwins } = await import('../../scripts/lib/settlement.mjs')
+  const fx = (id, home, away, extra = {}) => match({ id, home, away, hasExpert: true, tips: [tip('sk', 'Match Result', `${home} to win`), tip('sk', 'Total Goals', 'Over 2.5')], probs: null, ...extra })
+  const day = (date, matches, key = 'football') => slate(date, [{ key, name: key, matches }])
+
+  it('settles an unsettled copy from the settled one on another slate, and only that', () => {
+    const played = fx('jag-v-cp', 'Jagiellonia Bialystok', 'Crystal Palace', { result: { status: 'lost', score: '2-2', tipResults: ['lost', 'won'], source: 'football-data.org' } })
+    const copy = fx('jagielloniabialystok-vs-crystalpalace', 'Jagiellonia Bialystok', 'Crystal Palace')
+    const other = fx('lazio-vs-roma', 'Lazio', 'Roma', { kickoffUtc: '2026-12-13T11:30:00.000Z' })
+    const s10 = day('2026-12-10', [played])
+    const s11 = day('2026-12-11', [copy, other])
+    const changed = settleFixtureTwins([s10, s11], '2026-12-13T09:00:00Z')
+    expect(changed).toEqual([s11])
+    expect(copy.result).toMatchObject({ score: '2-2', status: 'lost', tipResults: ['lost', 'won'], source: 'football-data.org', twinOf: '2026-12-10', settledAt: '2026-12-13T09:00:00Z' })
+    expect(other.result).toBeUndefined()
+    expect(played.result.twinOf).toBeUndefined()
+    // a second run changes nothing
+    expect(settleFixtureTwins([s10, s11])).toEqual([])
+  })
+
+  it('takes a later day\'s result for a game listed early, by kick-off date', () => {
+    const early = fx('lazio-vs-roma', 'Lazio', 'Roma', { kickoffUtc: '2026-12-13T11:30:00.000Z' })
+    const onDay = fx('lazio-vs-roma', 'Lazio', 'Roma', { kickoffUtc: '2026-12-13T11:30:00.000Z', result: { status: 'won', score: '1-0', tipResults: ['won', 'lost'] } })
+    settleFixtureTwins([day('2026-12-11', [early]), day('2026-12-13', [onDay])])
+    expect(early.result).toMatchObject({ score: '1-0', status: 'won', twinOf: '2026-12-13' })
+  })
+
+  it('leaves reversed fixtures, other kick-off dates, far-apart undated copies and other sports alone', () => {
+    const settled = (id, h, a, extra = {}) => fx(id, h, a, { ...extra, result: { status: 'won', score: '1-0', tipResults: ['won', 'lost'] } })
+    const rev = fx('roma-vs-lazio', 'Roma', 'Lazio')
+    const otherDate = fx('a-v-b', 'Arsenal', 'Burnley', { kickoffUtc: '2026-12-20T15:00:00.000Z' })
+    const far = fx('c-v-d', 'Celtic', 'Dundee')
+    const hoops = fx('k-v-c', 'Knicks', 'Celtics')
+    const slates = [
+      day('2026-12-01', [settled('c-v-d', 'Celtic', 'Dundee')]),
+      day('2026-12-10', [settled('lazio-vs-roma', 'Lazio', 'Roma'), settled('a-v-b', 'Arsenal', 'Burnley', { kickoffUtc: '2026-12-10T15:00:00.000Z' })]),
+      day('2026-12-11', [rev, otherDate, far]),
+      day('2026-12-10', [settled('k-v-c', 'Knicks', 'Celtics')], 'basketball'),
+      { ...day('2026-12-11', [hoops], 'basketball'), slateDate: '2026-12-11' },
+    ]
+    expect(settleFixtureTwins(slates)).toEqual([])
+    for (const m of [rev, otherDate, far, hoops]) expect(m.result).toBeUndefined()
+  })
+})
