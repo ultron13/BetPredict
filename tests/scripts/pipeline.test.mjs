@@ -496,13 +496,13 @@ describe('settle run', () => {
 })
 
 describe('ingestion jobs and source switches (B10)', () => {
-  const net = (smArticle = sportsMoleArticle('Arsenal', 2, 0, 'Chelsea')) => stubNetwork([
+  const net = (smArticle = sportsMoleArticle('Arsenal', 2, 0, 'Chelsea'), saPage = '<html><body>no predictions</body></html>') => stubNetwork([
     [/sportsmole\.co\.uk\/football\/premier-league/, smArticle],
     ['https://www.sportsmole.co.uk/football/preview/', sportsMoleIndex([['arsenal', 'chelsea']])],
     ['https://www.sportskeeda.com/', { status: 503, body: 'down' }],
     ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea']])],
     ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
-    ['https://www.statarea.com/', '<html><body>no predictions</body></html>'],
+    ['https://www.statarea.com/', saPage],
     ['https://www.soccervital.com/', '<html><body>no games</body></html>'],
   ])
   const go = async (db, extra = {}) => {
@@ -544,6 +544,17 @@ describe('ingestion jobs and source switches (B10)', () => {
     await db.setSetting('sources.disabled', ['sm', 'bettingexpert', 'sa', 'sv'])
     await go(db)
     expect((await db.listJobs(5, { failures: true })).map((j) => j.status)).toEqual(['error'])
+  })
+
+  it('a match Statarea\'s page for the day marks postponed is marked on the slate and kept off the tickets (live 2026-12-13)', async () => {
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    net(undefined, "<div class='competition'><div class='header'><div class='name'>ENGLAND - PREMIER LEAGUE</div></div><div class='cmatch'><div class='time'>15:00</div><div class='result'><div class='cancel'>post</div><div class='goals'>-:-</div></div><div class='teams'><a href='#'>Arsenal</a> - <a href='#'>Chelsea</a></div></div>")
+    const p = await go(db)
+    const ars = p.sports.find((x) => x.key === 'football').matches.find((m) => m.home === 'Arsenal')
+    expect(ars.postponed).toMatchObject({ source: 'Statarea', competition: 'ENGLAND - PREMIER LEAGUE' })
+    expect(ars.result).toBeFalsy()
+    expect(p.accumulators.flatMap((a) => a.legs ?? []).some((l) => l.matchId === ars.id)).toBe(false)
+    expect(console.log).toHaveBeenCalledWith('[fetch] 1 match(es) postponed per Statarea')
   })
 
   it('ING-05 a page that stops parsing is degraded, not empty, and the other sources still ingest', async () => {

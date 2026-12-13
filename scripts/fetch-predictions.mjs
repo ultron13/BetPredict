@@ -31,6 +31,7 @@ import {
 } from './lib/providers.mjs'
 import { loadFootballModel } from './lib/models/football-model.mjs'
 import { monitorModel } from './lib/models/model-monitor.mjs'
+import { markPostponed } from './lib/statarea-results.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
@@ -192,7 +193,7 @@ export async function run({
   const off = (id) => ({ status: gate(id), count: 0, at: new Date().toISOString() })
   const ms = {}
   const timed = async (id, fn) => { const t = Date.now(); try { return await fn() } finally { ms[id] = (ms[id] ?? 0) + Date.now() - t } }
-  const none = (id) => ({ map: new Map(), report: off(id) })
+  const none = (id) => ({ map: new Map(), report: off(id), postponed: [] })
   takeRetries()
 
   const [sm, sk, skBasket, skCricket, sa, sv] = await Promise.all([
@@ -284,6 +285,9 @@ export async function run({
   // statistics and tickets.
   const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
   const aheadFresh = ahead.map((iso) => nextDaySlate(structuredClone(payload), otherDay.taken, iso))
+  // Matches Statarea's page for the day marks postponed: shown as such, never a new ticket's leg.
+  const postponedNow = markPostponed(payload, sa.postponed ?? [], clock().toISOString())
+  if (postponedNow) console.log(`[fetch] ${postponedNow} match(es) postponed per Statarea`)
   // A ticket whose leg names no match on the slate, or that holds one match twice, is wrong
   // (I-05): rebuild like an excluded match.
   if (payload.accumulators && ticketsNeedRebuild(payload)) {
