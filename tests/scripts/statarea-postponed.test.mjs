@@ -312,21 +312,32 @@ describe('starts Statarea lists for games already played (live 2026-12-13: 82 ga
   })
 })
 
-describe('starts from a page in a far-off zone (the server\'s, not the slate\'s)', () => {
-  it('keep the starts that fall on the slate\'s day in its zone, and log what was read', async () => {
+describe('a page in a far-off zone (production is served New York time)', () => {
+  it('reads the pages that cover the slate\'s day and keeps the rows that fall on it', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    // A New York page: a 23:30 UTC 12 Dec start is listed under 12 Dec, 18:30 there, and is
-    // 13 Dec 01:30 in Johannesburg; a 03:00 UTC 13 Dec start is listed under 12 Dec too.
-    const row = (id, home, away, date, time) => `<div class='match' id='${id}'><div class='date'><div class='marker'>&nbsp;</div>${date} ${time}</div><div class='hostteam'><div class='goals'><a href='#' class='goals'>1</a></div><div class='name'><a href='#'>${home}</a></div></div><div class='guestteam'><div class='goals'><a href='#' class='goals'>0</a></div><div class='name'><a href='#'>${away}</a></div></div></div>`
-    const page = `<div class='zoneastext'>America/New_York</div><div class='competition'><div class='name'>X</div>${row(1, 'Late FC', 'B', '2026-12-12', '18:30')}${row(2, 'Early FC', 'C', '2026-12-12', '22:00')}${row(3, 'Prev FC', 'D', '2026-12-12', '15:00')}</div>`
-    stubNetwork([[STATAREA_URL, page]])
-    const out = await scrapeStatarea('2026-12-13')
-    expect(out.starts.map((r) => [r.home, r.kickoffUtc, r.date])).toEqual([
-      ['Late FC', '2026-12-12T23:30:00.000Z', '2026-12-13'],
-      ['Early FC', '2026-12-13T03:00:00.000Z', '2026-12-13'],
+    const { statareaPageDates } = await import('../../scripts/lib/providers.mjs')
+    expect(statareaPageDates('2026-12-13', 'America/New_York', 'Africa/Johannesburg')).toEqual(['2026-12-13', '2026-12-12'])
+    expect(statareaPageDates('2026-12-13', 'Africa/Johannesburg', 'Africa/Johannesburg')).toEqual(['2026-12-13'])
+    expect(statareaPageDates('2026-12-13', 'Asia/Tokyo', 'Africa/Johannesburg')).toEqual(['2026-12-13', '2026-12-14'])
+    expect(statareaPageDates('2026-12-13', null)).toEqual(['2026-12-13'])
+    const row = (id, home, away, date, time, played = false) => `<div class='match' id='${id}'><div class='date'><div class='marker'>&nbsp;</div>${date} ${time}</div><div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='type1'>1</div></div></div><div class='hostteam'>${played ? "<div class='goals'><a href='#' class='goals'>1</a></div>" : "<div class='goals'>-</div>"}<div class='name'><a href='#'>${home}</a></div></div><div class='guestteam'><div class='goals'>-</div><div class='name'><a href='#'>${away}</a></div></div></div>`
+    const page = (rows) => `<div class='zoneastext'>America/New_York</div><div class='competition'><div class='name'>X</div>${rows}</div>`
+    // New York 12 Dec 18:30 = 23:30 UTC = 13 Dec 01:30 in Johannesburg: on the 13 Dec slate.
+    // New York 12 Dec 15:00 = 20:00 UTC = 12 Dec 22:00 there: not. New York 13 Dec 20:00 =
+    // 14 Dec 01:00 UTC = 14 Dec 03:00 there: not.
+    stubNetwork([
+      [`${STATAREA_URL}/date/2026-12-12`, page(row(1, 'Late FC', 'B', '2026-12-12', '18:30') + row(2, 'Prev FC', 'D', '2026-12-12', '15:00') + row(3, 'Played FC', 'E', '2026-12-12', '20:00', true))],
+      [`${STATAREA_URL}/date/2026-12-13`, page(row(4, 'Noon FC', 'C', '2026-12-13', '07:00') + row(5, 'Next FC', 'F', '2026-12-13', '20:00'))],
     ])
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 starts (page zone America/New_York)'))
+    const out = await scrapeStatarea('2026-12-13')
+    expect([...out.map.values()].map((e) => [e.home, e.kickoffUtc, e.link.slice(-10)])).toEqual([
+      ['Noon FC', '2026-12-13T12:00:00.000Z', '2026-12-13'],
+      ['Late FC', '2026-12-12T23:30:00.000Z', '2026-12-12'],
+    ])
+    expect(out.starts.map((r) => r.home).sort()).toEqual(['Late FC', 'Noon FC', 'Played FC'])
+    expect(out.starts.every((r) => r.date === '2026-12-13')).toBe(true)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 tips, 3 starts from 2 page(s) (page zone America/New_York)'))
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   }, 15000)

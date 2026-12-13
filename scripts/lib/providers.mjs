@@ -452,28 +452,51 @@ export function parseStatareaStarts(html) {
 }
 
 /**
- * Statarea's tips for one date, as football extras ({ map, report, postponed }). `postponed`
- * lists the page's postponed matches, dated, so the day's slate shows them as such before its
- * tickets are built.
+ * The dates of Statarea pages, in the page's zone, that cover the slate's day in the slate's
+ * zone: one, or two when the zones differ (live 2026-12-13: production is served New York
+ * time, where a 01:00 UTC game of the Johannesburg day is listed under the day before).
+ */
+export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
+  const from = zonedToUtc(dateISO, '00:00', tz)
+  if (!pageZone || !from) return [dateISO]
+  const to = new Date(Date.parse(from) + 86_400_000 - 60_000).toISOString()
+  return [...new Set([dateISO, localDate(from, pageZone), localDate(to, pageZone)])]
+}
+
+/**
+ * Statarea's tips for one slate date, as football extras ({ map, report, postponed, starts }).
+ * A row belongs to the slate when its start falls on the slate's day in the slate's zone (the
+ * page's own dates are in the visitor's zone); a row with no stated instant, by the page's date.
+ * `postponed` lists the day page's postponed matches; `starts` every listed match's start.
  */
 export async function scrapeStatarea(dateISO) {
   const map = new Map()
   const link = `${STATAREA_URL}/date/${dateISO}`
   try {
     const html = await getHtml(link)
-    const rows = parseStatarea(html).filter((r) => r.date === dateISO)
-    for (const r of rows) {
-      map.set(`${norm(r.home)}|${norm(r.away)}`, {
-        source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link, league: r.league,
-        ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : {}),
-        extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
-      })
+    const zone = statareaZone(html)
+    const pages = [{ html, link }]
+    for (const d of statareaPageDates(dateISO, zone)) {
+      if (d === dateISO) continue
+      const other = `${STATAREA_URL}/date/${d}`
+      try { pages.push({ html: await getHtml(other), link: other }) } catch (e) { console.warn(`[fetch] Statarea ${other}: ${e.message}`) }
+    }
+    const onSlate = (r) => (r.kickoffUtc ? localDate(r.kickoffUtc, slateZone()) === dateISO : r.date === dateISO)
+    const starts = []
+    for (const p of pages) {
+      for (const r of parseStatarea(p.html).filter(onSlate)) {
+        const key = `${norm(r.home)}|${norm(r.away)}`
+        if (map.has(key)) continue
+        map.set(key, {
+          source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link: p.link, league: r.league,
+          ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : {}),
+          extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
+        })
+      }
+      starts.push(...parseStatareaStarts(p.html).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO })))
     }
     const postponed = parseStatareaPostponed(html).map((r) => ({ ...r, date: dateISO }))
-    // The page's dates are in the visitor's zone (the server's may be far from the slate's):
-    // a start belongs to the slate when it falls on the slate's day in the slate's zone.
-    const starts = parseStatareaStarts(html).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO }))
-    console.log(`[fetch] Statarea: ${map.size} tips, ${starts.length} starts (page zone ${statareaZone(html) ?? 'not named'})${postponed.length ? `, ${postponed.length} postponed` : ''}`)
+    console.log(`[fetch] Statarea: ${map.size} tips, ${starts.length} starts from ${pages.length} page(s) (page zone ${zone ?? 'not named'})${postponed.length ? `, ${postponed.length} postponed` : ''}`)
     return { map, report: report(map.size), postponed, starts }
   } catch (e) {
     console.warn(`[fetch] Statarea failed: ${e.message}`)
