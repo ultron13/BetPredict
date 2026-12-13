@@ -2,7 +2,28 @@ import { RefreshCw, CircleCheck, CircleX, CircleDashed, TriangleAlert } from 'lu
 import { Panel, ICON } from '../components/ui.jsx'
 import { fmtDateTime, fmtAgo } from '../lib/format.js'
 
-const STALE_HOURS = 26 // the cron runs daily; allow a little slack
+// Without the API (static snapshot) there is no objective to read: a slate older than one
+// daily cycle is flagged. With it, the server's objectives (server/slo.mjs) grade the pipeline:
+// the slate is rebuilt hourly and expected within 90 min (live 2026-12-14: this page called a
+// slate fine until it was 26 h old, and did not show settlement or the backup at all).
+const STALE_HOURS = 26
+const SLO_STATE = { ok: 'ok', warn: 'warn', breach: 'bad', unknown: 'unknown', off: 'unknown' }
+
+/** "18 min", "3 h 5 min", "18 h". */
+export function fmtMinutes(min) {
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return m && h < 10 ? `${h} h ${m} min` : `${h} h`
+}
+
+/** A pipeline objective as a check row: its state and a sentence with the target. */
+export function sloCheck(o, what) {
+  if (!o) return null
+  if (o.minutes == null) return { state: SLO_STATE[o.status] ?? 'unknown', detail: o.note ? o.note[0].toUpperCase() + o.note.slice(1) : 'Not measured' }
+  const missed = o.status === 'warn' || o.status === 'breach'
+  return { state: SLO_STATE[o.status] ?? 'unknown', detail: `${what} ${fmtMinutes(o.minutes)} ago; target: ${o.target}${missed ? ' (missed)' : ''}` }
+}
 
 function Check({ state, label, detail }) {
   const Icon = state === 'ok' ? CircleCheck : state === 'bad' ? CircleX : state === 'warn' ? TriangleAlert : CircleDashed
@@ -23,6 +44,10 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
   const ageH = slate && now ? (now - new Date(slate.generatedAt).getTime()) / 3_600_000 : null
   const api = health?.reachable
   const redis = api ? health.redis : null
+  const slo = api ? health.slo?.objectives : null
+  const slateSlo = sloCheck(slo?.slate, slate ? `Slate built ${fmtDateTime(slate.generatedAt)},` : 'Slate built')
+  const settleSlo = sloCheck(slo?.settlement, 'Last successful settle run')
+  const backupSlo = sloCheck(slo?.backup, 'Last successful backup')
   return (
     <div className="page page--health">
       <Panel
@@ -46,11 +71,17 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
             label="Slate data"
             detail={slateOrigin === 'live' ? 'Served live from Redis' : slateOrigin === 'static' ? 'Served from the static snapshot' : 'Not loaded'}
           />
-          <Check
-            state={ageH == null ? 'unknown' : ageH > STALE_HOURS ? 'warn' : 'ok'}
-            label="Data freshness"
-            detail={slate ? `Slate built ${fmtDateTime(slate.generatedAt)} (${fmtAgo(slate.generatedAt, now ?? undefined)})${ageH > STALE_HOURS ? ' — older than one daily cycle' : ''}` : '—'}
-          />
+          {slateSlo ? (
+            <Check state={slateSlo.state} label="Data freshness" detail={slateSlo.detail} />
+          ) : (
+            <Check
+              state={ageH == null ? 'unknown' : ageH > STALE_HOURS ? 'warn' : 'ok'}
+              label="Data freshness"
+              detail={slate ? `Slate built ${fmtDateTime(slate.generatedAt)} (${fmtAgo(slate.generatedAt, now ?? undefined)})${ageH > STALE_HOURS ? ' — older than one daily cycle' : ''}` : '—'}
+            />
+          )}
+          {settleSlo && <Check state={settleSlo.state} label="Settlement" detail={settleSlo.detail} />}
+          {backupSlo && <Check state={backupSlo.state} label="Backup" detail={backupSlo.detail} />}
           <Check
             state={origins.stats === 'unavailable' ? 'warn' : 'ok'}
             label="Statistics"

@@ -1,0 +1,41 @@
+// The System health page (live 2026-12-14): it graded the slate against a 26 h "daily cycle"
+// though fetches run hourly, and did not show settlement or the backup that /api/health reports.
+import { describe, it, expect } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import Health, { fmtMinutes, sloCheck } from '../../src/pages/Health.jsx'
+
+const slate = { generatedAt: '2026-12-14T00:06:00.000Z' }
+const base = { slate, slateOrigin: 'live', origins: { stats: 'live' }, retainedDates: ['2026-12-14'], stats: { updatedAt: '2026-12-14T00:44:00.000Z' }, onRefresh: () => {} }
+const row = (label) => screen.getByText(label).closest('li')
+
+describe('Health page', () => {
+  it('formats minutes', () => {
+    expect([fmtMinutes(18), fmtMinutes(185), fmtMinutes(1122)]).toEqual(['18 min', '3 h 5 min', '18 h'])
+  })
+
+  it('grades freshness, settlement and backup by the server\'s objectives', () => {
+    const health = {
+      reachable: true, httpStatus: 200, redis: true, checkedAt: '2026-12-14T03:10:00.000Z',
+      slo: { objectives: {
+        slate: { status: 'breach', minutes: 304, target: 'built within 90 min' },
+        settlement: { status: 'ok', minutes: 18, target: 'a successful settle run within 90 min' },
+        backup: { status: 'unknown', note: 'no successful backup on record yet' },
+      } },
+    }
+    render(<Health {...base} health={health} />)
+    expect(row('Data freshness')).toHaveClass('check--bad') // 5 h old: the 26 h rule called this fine
+    expect(row('Data freshness')).toHaveTextContent(/Slate built 14 Dec, \d\d:06, 5 h 4 min ago; target: built within 90 min \(missed\)/)
+    expect(row('Settlement')).toHaveClass('check--ok')
+    expect(row('Settlement')).toHaveTextContent('Last successful settle run 18 min ago; target: a successful settle run within 90 min')
+    expect(row('Backup')).toHaveClass('check--unknown')
+    expect(row('Backup')).toHaveTextContent('No successful backup on record yet')
+  })
+
+  it('without the API, falls back to the daily-cycle rule and shows no pipeline rows', () => {
+    render(<Health {...base} health={{ reachable: false, checkedAt: '2026-12-14T03:10:00.000Z' }} slateOrigin="static" />)
+    expect(row('Data freshness')).toHaveClass('check--ok')
+    expect(screen.queryByText('Settlement')).toBeNull()
+    expect(screen.queryByText('Backup')).toBeNull()
+    expect(sloCheck(undefined, 'x')).toBeNull()
+  })
+})

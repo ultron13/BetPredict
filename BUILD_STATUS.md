@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-14 (day strip: Today and dates, no "Latest") · commit see `git log -1` · tests 1862/1862 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (Health page: pipeline objectives) · commit see `git log -1` · tests 1865/1865 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The Health page grades the pipeline by the server's objectives (2026-12-14)
+
+- Live: System health called the slate fresh until it was 26 h old ("the cron runs daily"),
+  though fetch runs hourly and `/api/health` targets 90 min; settlement and the backup, which
+  `/api/health` reports (`slo.objectives`), were not shown at all.
+- Fix: with the API reachable, Data freshness, Settlement and Backup rows take their state and
+  target from the server's objectives (`server/slo.mjs`: ok / warn / breach); the 26 h rule is
+  kept only for the static snapshot.
+- New `tests/ui/health.test.jsx` (the page had none). verify ✅ 1865/1865 (12 skipped), coverage 97.68 %.
 
 ## The day strip names days by date, today's as "Today" (2026-12-14)
 
