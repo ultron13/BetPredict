@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (an earlier stated kick-off is kept) · commit see `git log -1` · tests 1820/1820 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (starts of played games from Statarea) · commit see `git log -1` · tests 1822/1822 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Starts of games already played are read from Statarea (2026-12-13)
+
+Live: by evening 82 of the day's football games read "TBD" (Fenerbahce v Trabzonspor,
+Hajduk Split v Rijeka, Anderlecht v Charleroi). `parseStatarea` skips a played row (no tip is
+taken from it), so a game whose only stated start came from Statarea lost it once it began.
+The page still shows every row's date and time (105 of 105 played rows checked).
+
+- `parseStatareaStarts` reads every row's start in the zone the page names (none when no zone
+  is named); `scrapeStatarea` returns them as `starts`, today's only.
+- The fetch run fills each football match with no stated start from the same fixture (same
+  teams, same order, exactly one hit) via `fillKickoffs`; a stated start is never changed.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`.
 
 ## A kick-off stated on an earlier run is kept (2026-12-13)
 

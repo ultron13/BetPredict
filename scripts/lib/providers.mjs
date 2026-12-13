@@ -429,6 +429,29 @@ export function parseStatareaPostponed(html) {
 }
 
 /**
+ * The start of every match a Statarea predictions page lists, played ones included
+ * ([{ home, away, date, kickoffUtc }]): a played match keeps its time on the page, but no tip
+ * is read from it, so its start was lost once the match began (live 2026-12-13: 82 games of
+ * the day, Fenerbahce v Trabzonspor among them, read "TBD" by the evening).
+ */
+export function parseStatareaStarts(html) {
+  const out = []
+  const zone = statareaZone(html)
+  if (!zone) return out
+  for (const block of String(html).split("<div class='competition").slice(1)) {
+    for (const chunk of block.split("<div class='match' id='").slice(1)) {
+      const when = /<div class='marker'>&nbsp;<\/div>(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})<\/div>/.exec(chunk)
+      const side = (cls) => new RegExp(`<div class='${cls}'>[\\s\\S]*?<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)?.[1]
+      const home = side('hostteam')
+      const away = side('guestteam')
+      const kickoffUtc = when && zonedToUtc(when[1], when[2], zone)
+      if (home && away && kickoffUtc) out.push({ home: oneWomenMark(decode(home).slice(0, 80)), away: oneWomenMark(decode(away).slice(0, 80)), date: when[1], kickoffUtc })
+    }
+  }
+  return out
+}
+
+/**
  * Statarea's tips for one date, as football extras ({ map, report, postponed }). `postponed`
  * lists the page's postponed matches, dated, so the day's slate shows them as such before its
  * tickets are built.
@@ -447,11 +470,12 @@ export async function scrapeStatarea(dateISO) {
       })
     }
     const postponed = parseStatareaPostponed(html).map((r) => ({ ...r, date: dateISO }))
+    const starts = parseStatareaStarts(html).filter((r) => r.date === dateISO)
     console.log(`[fetch] Statarea: ${map.size} tips${postponed.length ? `, ${postponed.length} postponed` : ''}`)
-    return { map, report: report(map.size), postponed }
+    return { map, report: report(map.size), postponed, starts }
   } catch (e) {
     console.warn(`[fetch] Statarea failed: ${e.message}`)
-    return { map, report: report(map.size, e.message), postponed: [] }
+    return { map, report: report(map.size, e.message), postponed: [], starts: [] }
   }
 }
 

@@ -450,3 +450,27 @@ export function carryForward(prev, next) {
   }
   return next
 }
+
+/**
+ * Give the slate's football matches that have no stated start the one a source lists for the
+ * same fixture (same teams, same order) on the slate's date: `starts` [{ home, away, date,
+ * kickoffUtc }]. A stated start is never changed. Returns how many matches got one.
+ */
+export function fillKickoffs(slate, starts = []) {
+  const day = starts.filter((r) => r.date === slate?.slateDate && r.kickoffUtc)
+  if (!day.length) return 0
+  let n = 0
+  for (const sp of slate.sports ?? []) {
+    if (sp.key !== 'football') continue
+    for (const m of sp.matches ?? []) {
+      if (m.kickoffUtc) continue
+      const hits = day.filter((r) => sameFixture({ home: m.home, away: m.away }, { home: r.home, away: r.away }) === 'same')
+      if (hits.length !== 1) continue
+      m.kickoffUtc = hits[0].kickoffUtc
+      m.kickoff = hits[0].kickoffUtc.slice(11, 16)
+      delete m.matchDate
+      n++
+    }
+  }
+  return n
+}

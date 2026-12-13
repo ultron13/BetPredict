@@ -276,3 +276,38 @@ describe('a kick-off stated on an earlier run is kept (live 2026-12-13: St. Paul
     expect(ars).toMatchObject({ kickoff: '14:30', kickoffUtc: '2026-12-13T14:30:00.000Z' }) // corrected time kept
   })
 })
+
+describe('starts Statarea lists for games already played (live 2026-12-13: 82 games read "TBD")', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { parseStatarea, parseStatareaStarts } = await import('../../scripts/lib/providers.mjs')
+  const { fillKickoffs } = await import('../../scripts/lib/slate.mjs')
+  const SA = readFileSync(new URL('./fixtures/statarea-predictions.html', import.meta.url), 'utf8')
+  const zoned = SA.replace("<div class='competition", "<div class='zoneastext'>Africa/Johannesburg</div><div class='competition")
+  it('reads every listed match\'s start, played ones included, in the zone the page names', () => {
+    const starts = parseStatareaStarts(zoned)
+    expect(starts.length).toBeGreaterThan(parseStatarea(zoned).length) // played rows too
+    const fio = starts.find((r) => r.home === 'Fiorentina')
+    expect(fio).toMatchObject({ away: 'Cagliari', date: '2026-12-07' })
+    expect(fio.kickoffUtc).toMatch(/^2026-12-07T\d{2}:\d{2}:00\.000Z$/)
+    expect(parseStatareaStarts(SA)).toEqual([]) // no zone named: no instant
+  })
+  it('fills a match with no start from the same fixture of the day, and never changes a stated one', () => {
+    const s = slate('2026-12-13', [{ key: 'football', matches: [
+      match({ id: 'fen', home: 'Fenerbahce', away: 'Trabzonspor', kickoff: 'TBD', kickoffUtc: null, matchDate: '2026-12-13' }),
+      match({ id: 'rev', home: 'Trabzonspor', away: 'Fenerbahce', kickoff: 'TBD', kickoffUtc: null }),
+      match({ id: 'ars', home: 'Arsenal', away: 'Chelsea', kickoff: '14:00', kickoffUtc: '2026-12-13T14:00:00.000Z' }),
+    ] }])
+    const starts = [
+      { home: 'Fenerbahce', away: 'Trabzonspor', date: '2026-12-13', kickoffUtc: '2026-12-13T16:00:00.000Z' },
+      { home: 'Arsenal', away: 'Chelsea', date: '2026-12-13', kickoffUtc: '2026-12-13T15:00:00.000Z' },
+      { home: 'Fenerbahce', away: 'Trabzonspor', date: '2026-12-14', kickoffUtc: '2026-12-14T16:00:00.000Z' },
+    ]
+    expect(fillKickoffs(s, starts)).toBe(1)
+    const [fen, rev, ars] = s.sports[0].matches
+    expect(fen).toMatchObject({ kickoff: '16:00', kickoffUtc: '2026-12-13T16:00:00.000Z' })
+    expect(fen.matchDate).toBeUndefined()
+    expect(rev.kickoffUtc).toBeNull()
+    expect(ars.kickoffUtc).toBe('2026-12-13T14:00:00.000Z')
+    expect(fillKickoffs(s, [])).toBe(0)
+  })
+})
