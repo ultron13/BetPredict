@@ -57,6 +57,9 @@ export const TEAM_ALIASES = {
   'stade brestois 29': 'brest', 'stade brestois': 'brest', 'mk dons': 'milton keynes dons',
   'rapid wien': 'rapid vienna', 'g osaka': 'gamba osaka', 'c osaka': 'cerezo osaka', 'atletico madrileno': 'atletico madrid b',
   'erzurum bb': 'erzurumspor', 'bb erzurumspor': 'erzurumspor',
+  // Live 2026-12-13: Sports Mole's short names split three Eredivisie/Primeira Liga fixtures in two.
+  psv: 'psv eindhoven', az: 'az alkmaar',
+  guimaras: 'vitoria guimaras', 'vitoria sc': 'vitoria guimaras', 'vitoria de guimaras': 'vitoria guimaras',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */

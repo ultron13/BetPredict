@@ -117,6 +117,7 @@ describe('scraped verdict helpers', () => {
     expect(titleCase('vfl-wolfsburg')).toBe('VfL Wolfsburg')
     expect(titleCase('las-palmas')).toBe('Las Palmas')
     expect(titleCase('telstar')).toBe('Telstar')
+    expect(titleCase('willem-ii')).toBe('Willem II')
   })
   it('derives tips from a scoreline without inventing prices', () => {
     const t = scorelineTips(2, 1, 'A', 'B')

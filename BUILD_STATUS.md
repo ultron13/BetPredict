@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (club abbreviations keep their capitals) · commit see `git log -1` · tests 1771/1771 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (Sports Mole short club names merge) · commit see `git log -1` · tests 1772/1772 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Sports Mole's short club names no longer split fixtures in two (2026-12-13)
+
+Today's live slate listed three fixtures twice: "Psv v Telstar" (Sports Mole only) beside
+"PSV Eindhoven v Telstar" (Sportskeeda, SoccerVital), "Az v Nijmegen" beside "AZ Alkmaar v NEC
+Nijmegen", and "Guimaraes v Alverca" beside "Vitória SC v Alverca". Each copy carried only part
+of the experts' tips, so consensus and tickets saw half the evidence. "Psv" and "Az" are under
+four letters, so `sameTeam` rightly will not match them by containment, and "Guimaraes" shares
+no word with "Vitória SC". They are now aliases (`psv`, `az`, `guimaraes`, `vitoria sc`,
+`vitoria de guimaraes`), while Jong PSV, AZ women and Vitória Setúbal stay apart. Names rebuilt
+from slugs also keep roman numerals in capitals ("Willem II").
+
+Tests: `tests/shared/identity.test.mjs`, `tests/scripts/providers.test.mjs`.
 
 ## Club abbreviations keep their capitals in names rebuilt from slugs (2026-12-13)
 

@@ -30,6 +30,16 @@ describe('team identity', () => {
   })
   // Live 2026-12-13: on the 12 Dec slate these fixtures were listed twice, once graded and
   // once pending for good, because the sources spell a team differently.
+  // Live 2026-12-13: Sports Mole's "Psv", "Az" and "Guimaraes" listed three fixtures twice.
+  it("matches Sports Mole's short Dutch and Portuguese club names", () => {
+    for (const [a, b] of [['Psv', 'PSV Eindhoven'], ['PSV', 'PSV Eindhoven'], ['Az', 'AZ Alkmaar'], ['AZ', 'AZ Alkmaar'],
+      ['Guimaraes', 'Vitória SC'], ['Guimarães', 'Vitória de Guimarães'], ['Vitoria Guimaraes', 'Vitória SC']]) {
+      expect([a, b, sameTeam(a, b)]).toEqual([a, b, true])
+    }
+    for (const [a, b] of [['Psv', 'Jong PSV'], ['Az', 'AZ (w)'], ['Psv', 'Ajax'], ['Az', 'Jong AZ'], ['Guimaraes', 'Vitória Setúbal']]) {
+      expect([a, b, sameTeam(a, b)]).toEqual([a, b, false])
+    }
+  })
   it('matches the spellings that split fixtures on 12 Dec', () => {
     for (const [a, b] of [
       ['Sporting Lisbon', 'Sporting CP'], ['Sporting Lisbon', 'Sporting Clube de Portugal'], ['Borussia Mbach', 'Borussia Monchengladbach'], ['Borussia Moenchengladbach', 'Borussia Mönchengladbach'],
