@@ -180,7 +180,7 @@ function fits(cluster, e) {
   return [...cluster.dates].some((d) => Math.abs(dayNo(d) - dayNo(e.slateDate)) <= PREVIEW_DAYS)
 }
 
-const rank = (e) => [e.kick === e.slateDate ? 1 : 0, e.settled ? 1 : 0, e.slateDate]
+const rank = (e) => [e.twin ? 0 : 1, e.kick === e.slateDate ? 1 : 0, e.settled ? 1 : 0, e.slateDate]
 function better(a, b) {
   const [x, y] = [rank(a), rank(b)]
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b
@@ -203,12 +203,18 @@ export function fixtureIdentities(slates) {
         seen.add(key)
         const g = `${sp.key}|${teamKey(m.home)}|${teamKey(m.away)}`
         const list = groups.get(g) ?? groups.set(g, []).get(g)
-        list.push({ key, slateDate: s.slateDate, kick: kickoffDate(m), settled: Boolean(m.result) })
+        // A copy settled from the same fixture on another slate (`twinOf`) ranks below the
+        // copy settled from a result source, and is never the one counted while that slate is
+        // in the set (2026-12-13: "Liverpool v Leeds United", settled from "Liverpool v Leeds",
+        // has another team key, so it would have been counted twice).
+        const twin = m.result?.twinOf ?? null
+        list.push({ key, slateDate: s.slateDate, kick: kickoffDate(m), settled: m.result ? (twin ? 1 : 2) : 0, twin })
       }
     }
   }
   const idOf = new Map()
   const duplicates = new Set()
+  const dates = new Set(slates.map((s) => s?.slateDate))
   for (const [g, list] of groups) {
     const clusters = []
     // Dated entries first, so an undated one joins the fixture whose date it fits.
@@ -225,7 +231,7 @@ export function fixtureIdentities(slates) {
       const id = `${g}|${c.kick ?? keep.slateDate}`
       for (const e of c.items) {
         idOf.set(e.key, id)
-        if (e !== keep) duplicates.add(e.key)
+        if (e !== keep || (e.twin && dates.has(e.twin))) duplicates.add(e.key)
       }
     }
   }

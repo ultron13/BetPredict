@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-13 (twins by team names) · commit see `git log -1` · tests 1753/1753 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (twin copies counted once) · commit see `git log -1` · tests 1755/1755 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A twin-settled copy is never counted twice (2026-12-13)
+
+Once twin settlement matched team names, "Liverpool v Leeds United" (10 Dec) took the 0-0 of
+"Liverpool v Leeds" (12 Dec), whose team key differs, so statistics (which count each fixture
+once by exact key) would count the game twice. `fixtureIdentities` now treats a copy settled from
+another slate (`twinOf`) as a duplicate whenever that slate is in the set, and ranks copies that
+are not twins first, so the copy settled from a result source is the one counted.
 
 ## Twin settlement matches team names, not exact keys (2026-12-13)
 

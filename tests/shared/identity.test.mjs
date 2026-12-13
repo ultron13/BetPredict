@@ -129,3 +129,27 @@ describe('AS club prefix', () => {
     expect(sameTeam('AS Monaco', 'Monaco')).toBe(true)
   })
 })
+
+// 2026-12-13: a match settled from its copy on another slate (`twinOf`) must not be counted
+// again: "Liverpool v Leeds United" (10 Dec) took the 0-0 of "Liverpool v Leeds" (12 Dec),
+// whose team key differs, and both would have counted.
+describe('fixture identity and twin-settled copies', () => {
+  const m = (id, home, away, result, extra = {}) => ({ id, home, away, ...(result ? { result } : {}), ...extra })
+  const day = (slateDate, matches) => ({ slateDate, sports: [{ key: 'football', matches }] })
+  it('never counts a twin copy while its source slate is in the set', async () => {
+    const { fixtureIdentities, dedupeSlates } = await import('../../shared/identity.mjs')
+    const slates = [
+      day('2026-12-10', [m('liverpool-vs-leedsunited', 'Liverpool', 'Leeds United', { score: '0-0', twinOf: '2026-12-12' }, { kickoffUtc: '2026-12-12T15:00:00.000Z' }),
+        m('jag', 'Jagiellonia', 'Crystal Palace', { score: '2-2' })]),
+      day('2026-12-11', [m('jag2', 'Jagiellonia', 'Crystal Palace', { score: '2-2', twinOf: '2026-12-10' })]),
+      day('2026-12-12', [m('liverpool-vs-leeds', 'Liverpool', 'Leeds', { score: '0-0' }, { kickoffUtc: '2026-12-12T15:00:00.000Z' })]),
+    ]
+    const kept = dedupeSlates(slates, fixtureIdentities(slates)).flatMap((s) => s.sports[0].matches.map((x) => `${s.slateDate}:${x.id}`))
+    expect(kept.sort()).toEqual(['2026-12-10:jag', '2026-12-12:liverpool-vs-leeds'])
+  })
+  it('counts a twin copy when its source slate is outside the set', async () => {
+    const { fixtureIdentities } = await import('../../shared/identity.mjs')
+    const slates = [day('2026-12-11', [m('jag2', 'Jagiellonia', 'Crystal Palace', { score: '2-2', twinOf: '2026-12-10' })])]
+    expect(fixtureIdentities(slates).duplicates.size).toBe(0)
+  })
+})
