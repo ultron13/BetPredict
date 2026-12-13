@@ -214,7 +214,7 @@ describe('filters and navigation', () => {
     expect(onChange).toHaveBeenLastCalledWith('2026-12-02')
     await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
     expect(onChange).toHaveBeenLastCalledWith('2026-12-04')
-    await userEvent.click(screen.getByText('Latest'))
+    await userEvent.click(screen.getByText('Fri 4 Dec'))
     expect(onChange).toHaveBeenLastCalledWith('2026-12-04')
     rerender(<DateNavigator dates={dates} value="2026-12-04" onChange={onChange} />)
     expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
