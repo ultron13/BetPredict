@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (day button names) · commit see `git log -1` · tests 1741/1741 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (missing files 404, stale-tab reload) · commit see `git log -1` · tests 1744/1744 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Missing files are a 404 on Vercel; a stale tab is told to reload (2026-12-13)
+
+On production a missing `/assets` file (an old bundle name after a deploy) was answered with
+index.html, status 200 and the one-year immutable cache header of `/assets`, and `/robots.txt`,
+`/favicon.ico` and `/sitemap.xml` were index.html too. The container route already returned 404
+for a missing asset; vercel.json's catch-all did not. The front-end rewrite now covers page
+paths only (`/((?!api/|api$|assets/|data/)[^.]*)`), so a missing file gets the platform's 404;
+the security headers still apply to every front-end response. And a tab opened before a deploy
+that cannot load a page's code now says "BetPredict has been updated … Reload to open it"
+instead of "Something in its data was not as expected" (`isChunkLoadError`: Chrome, Firefox,
+Safari and Vite wordings). Tests: tests/server/vercel-config.test.mjs,
+tests/ui/error-boundary.test.jsx.
 
 ## Day buttons have one clean accessible name (2026-12-13)
 

@@ -29,9 +29,21 @@ describe('V-1 vercel.json', () => {
   it('sends every /api path to the function with the original path, and nothing else', () => {
     const [api, spa] = config.rewrites
     expect(api).toEqual({ source: '/api/:path*', destination: '/api?__path=:path*' })
-    for (const p of ['/', '/accumulators', '/admin', '/history/2026-12-10', '/apiary']) expect(matches(spa.source, p)).toBe(true)
+    for (const p of ['/', '/accumulators', '/admin', '/history/2026-12-10', '/apiary', '/results']) expect(matches(spa.source, p)).toBe(true)
     for (const p of ['/api/health', '/api/auth/login', '/api']) expect(matches(spa.source, p)).toBe(false)
     expect(spa.destination).toBe('/index.html')
+  })
+
+  // 2026-12-13: on production a missing /assets file (an old bundle name after a deploy) was
+  // answered with index.html, status 200 and the one-year immutable cache header of /assets;
+  // /robots.txt and /favicon.ico were index.html too. As in the container route, only page
+  // paths fall back to the app; a missing file is the platform's 404.
+  it('never answers a missing file with the app page', () => {
+    const [, spa] = config.rewrites
+    for (const p of ['/assets/index-OLDHASH.js', '/assets/Results-x.css', '/data/slate.json', '/robots.txt', '/favicon.ico', '/sitemap.xml', '/apple-touch-icon.png']) {
+      expect(matches(spa.source, p)).toBe(false)
+    }
+    for (const r of ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/admin', '/responsible-gambling']) expect(matches(spa.source, r)).toBe(true) // App.jsx ROUTES and RG_PATH
   })
 
   it('gives the front end exactly the security headers Helmet gives it in the container route', async () => {
@@ -39,7 +51,7 @@ describe('V-1 vercel.json', () => {
     const res = await request(app).get('/')
     const helmetNames = Object.keys(res.headers).filter((h) => /^(content-security-policy|cross-origin-|origin-agent-cluster|referrer-policy|strict-transport-security|x-content-type-options|x-dns-prefetch-control|x-download-options|x-frame-options|x-permitted-cross-domain-policies|x-xss-protection|permissions-policy)/.test(h))
     const fromHelmet = Object.fromEntries(helmetNames.map((h) => [h, res.headers[h]]))
-    const rule = config.headers.find((h) => h.source === config.rewrites[1].source)
+    const rule = config.headers.find((h) => h.source === '/((?!api/|api$).*)') // every front-end response, files included
     const fromVercel = Object.fromEntries(rule.headers.map(({ key, value }) => [key.toLowerCase(), value]))
     expect(fromVercel).toEqual(fromHelmet)
     expect(Object.keys(fromVercel)).toContain('content-security-policy')

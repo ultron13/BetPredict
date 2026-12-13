@@ -3,6 +3,14 @@
 // another page starts fresh.
 import { Component } from 'react'
 
+/**
+ * A page's code could not be loaded (2026-12-13): after a deploy the previous bundle's files
+ * are gone, so a tab opened before it fails to load a page it had not opened yet. Chrome,
+ * Firefox and Safari word it differently; Vite's preload helper says "Unable to preload CSS".
+ */
+export const isChunkLoadError = (error) =>
+  /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError/i.test(`${error?.name ?? ''} ${error?.message ?? ''}`)
+
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
@@ -19,6 +27,17 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children
+    if (isChunkLoadError(this.state.error)) {
+      return (
+        <div className="state state--error" role="alert">
+          <p className="state-title">BetPredict has been updated</p>
+          <p className="state-body">This page is part of the new version. Reload to open it.</p>
+          <p className="state-actions">
+            <button type="button" className="btn" onClick={() => window.location.reload()}>Reload the page</button>
+          </p>
+        </div>
+      )
+    }
     return (
       <div className="state state--error" role="alert">
         <p className="state-title">This page could not be shown</p>
