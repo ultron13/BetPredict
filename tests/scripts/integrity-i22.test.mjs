@@ -5,7 +5,7 @@
 //  - bettingexpert's fixture list groups games under date headings ("Wednesday, 9 December
 //    2026"); the parser ignored them, so 225 games of the next day sat undated on 8 Dec.
 import { describe, it, expect } from 'vitest'
-import { parseFixtures } from '../../scripts/lib/providers.mjs'
+import { parseFixtures, parseEventSchemas } from '../../scripts/lib/providers.mjs'
 import { nextDaySlate, dropOtherDayMatches } from '../../scripts/lib/exclusions.mjs'
 import { carryForward } from '../../scripts/lib/slate.mjs'
 import { addMixedBatch, stampMixedResults } from '../../shared/mixed.mjs'
@@ -20,14 +20,14 @@ const day = (date, ids) => slate(date, [{ key: 'football', name: 'Football', mat
 const ids = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`)
 
 describe('IMP-22 bettingexpert date headings date the fixture list', () => {
-  it('IMP-22-1 a listed time takes the date of the heading above it (UTC, as the page shows)', () => {
+  it('IMP-22-1 a listed time takes the date of the heading above it (the page shows Danish time: 2026-12-13)', () => {
     const html = `<h3>Events starting soon</h3><div><h4 class="x">Wednesday, 9 December 2026</h4>${row('ice-hockey', 'a-vs-b', '18:00', 'A', 'B')}${row('ice-hockey', 'c-vs-d', '23:30', 'C', 'D')}`
       + `<h4>Thursday, 10 December 2026</h4>${row('ice-hockey', 'e-vs-f', '00:30', 'E', 'F')}${row('ice-hockey', 'g-vs-h', 'Live', 'G', 'H')}</div><h4>Information</h4>`
     const fx = parseFixtures(html, 'ice-hockey')
     expect(fx.map((f) => [f.slug, f.kickoffUtc ?? null])).toEqual([
-      ['a-vs-b', '2026-12-09T18:00:00.000Z'],
-      ['c-vs-d', '2026-12-09T23:30:00.000Z'],
-      ['e-vs-f', '2026-12-10T00:30:00.000Z'],
+      ['a-vs-b', '2026-12-09T17:00:00.000Z'],
+      ['c-vs-d', '2026-12-09T22:30:00.000Z'],
+      ['e-vs-f', '2026-12-09T23:30:00.000Z'], // 00:30 in Copenhagen is still 9 Dec in UTC
       ['g-vs-h', null], // no clock time: nothing to date
     ])
     // No heading: unchanged (undated).
@@ -71,5 +71,20 @@ describe('IMP-22 mixed batches stay on their own day', () => {
     tenth.sports[0].matches.push({ ...moved, result: { home: 1, away: 0, tipResults: moved.tips.map(() => 'won') } })
     stampMixedResults(today, new Map([['2026-12-09', today], ['2026-12-10', tenth]]))
     expect(leg.result).toBe('won')
+  })
+})
+
+// Live 2026-12-13: read as UTC, every bettingexpert time was an hour behind football-data.org's
+// official schedule (Arsenal v Bournemouth "15:00", official 14:00 UTC).
+describe('bettingexpert times are Danish wall-clock time', () => {
+  it('converts a listed time and a schema start, winter and summer, and keeps an explicit offset', () => {
+    const list = `<h4>Sunday, 13 December 2026</h4>${row('football', 'arsenal-vs-bournemouth', '15:00', 'Arsenal', 'Bournemouth')}<h4>Sunday, 13 June 2027</h4>${row('football', 'c-vs-d', '20:00', 'C', 'D')}`
+    const [ars, cd] = parseFixtures(list, 'football')
+    expect([ars.kickoff, ars.kickoffUtc]).toEqual(['14:00', '2026-12-13T14:00:00.000Z'])
+    expect(cd.kickoffUtc).toBe('2027-06-13T18:00:00.000Z') // summer time: two hours ahead
+    const ld = (start) => `<script type="application/ld+json">${JSON.stringify({ '@type': 'SportsEvent', url: 'https://www.bettingexpert.com/football/x-vs-y', startDate: start })}</script>`
+    expect(parseEventSchemas(ld('2026-12-13T15:00:00.000Z')).get('/football/x-vs-y').kickoffUtc).toBe('2026-12-13T14:00:00.000Z')
+    expect(parseEventSchemas(ld('2026-12-13T15:00')).get('/football/x-vs-y').kickoffUtc).toBe('2026-12-13T14:00:00.000Z')
+    expect(parseEventSchemas(ld('2026-12-13T15:00:00+00:00')).get('/football/x-vs-y').kickoffUtc).toBe('2026-12-13T15:00:00.000Z')
   })
 })

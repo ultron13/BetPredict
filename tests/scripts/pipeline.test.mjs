@@ -706,14 +706,15 @@ describe('fixture identity, provenance and history (B10 slice 2)', () => {
       + '<script type="application/ld+json">{"@type":"Organization","url":"https://x"}</script>'
       + ld('not a url', '2026-12-05T15:30:00.000Z', 'X')
     const [mainz, other] = parseFixtures(html, 'football')
-    expect(mainz).toMatchObject({ kickoff: '16:30', kickoffUtc: '2026-12-05T15:30:00.000Z', league: 'Bundesliga & Co' })
+    // The schema's "Z" clock is Danish time (2026-12-13): 15:30 in Copenhagen = 14:30 UTC.
+    expect(mainz).toMatchObject({ kickoff: '16:30', kickoffUtc: '2026-12-05T14:30:00.000Z', league: 'Bundesliga & Co' })
     expect(other.kickoffUtc).toBeUndefined()
     expect(other.league).toBeUndefined()
     expect(parseEventSchemas('').size).toBe(0)
     const noDate = parseEventSchemas(ld('https://www.bettingexpert.com/football/x-vs-y', 'soon', 'L'))
     expect(noDate.get('/football/x-vs-y')).toEqual({ kickoffUtc: null, league: 'L', home: null, away: null })
     const [m] = buildSportMatches(football, [mainz], null, '2026-12-05', AT)
-    expect(m).toMatchObject({ league: 'Bundesliga & Co', kickoffUtc: '2026-12-05T15:30:00.000Z' })
+    expect(m).toMatchObject({ league: 'Bundesliga & Co', kickoffUtc: '2026-12-05T14:30:00.000Z' })
   })
 
   it('featured matches, in other card markup, come from their schema.org block and lead the list', () => {
@@ -726,9 +727,9 @@ describe('fixture identity, provenance and history (B10 slice 2)', () => {
       + bettingexpertHtml('football', [['a-vs-b', '17:00', 'A', 'B']])
     const fx = parseFixtures(html, 'football')
     expect(fx.map((f) => [f.slug, f.home, f.away, f.kickoff, f.kickoffUtc ?? null])).toEqual([
-      ['mainz-05-vs-rb-leipzig', 'RB Leipzig', 'Mainz 05', '18:30', '2026-12-05T18:30:00.000Z'],
+      ['mainz-05-vs-rb-leipzig', 'RB Leipzig', 'Mainz 05', '17:30', '2026-12-05T17:30:00.000Z'], // Danish 18:30
       ['eintracht-frankfurt-vs-werder-bremen', 'Eintracht Frankfurt', 'Werder Bremen', 'TBD', null],
-      ['a-vs-b', 'A', 'B', '17:00', '2026-12-05T18:30:00.000Z'],
+      ['a-vs-b', 'A', 'B', '17:00', '2026-12-05T17:30:00.000Z'],
     ])
     expect(parseFixtures(html, 'football', 2)).toHaveLength(2)
     // A SportsMole verdict naming the teams more briefly now lands on the featured fixture.
