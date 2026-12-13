@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (Statarea starts by the slate's day) · commit see `git log -1` · tests 1823/1823 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (Statarea tips by the slate's day) · commit see `git log -1` · tests 1823/1823 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Statarea tips by the slate's day, from every page that covers it (2026-12-13)
+
+Production is served Statarea in New York time (log: "page zone America/New_York"). The
+scraper read one page, dated in that zone, and kept rows whose page date equalled the slate
+date: games of the Johannesburg day kicking off before 05:00 UTC (Asian and Australian
+football, late American games) sit on New York's previous-day page and were never read.
+
+- `statareaPageDates` gives the page dates that cover the slate's day (one when the zones
+  agree, two otherwise); `scrapeStatarea` reads them (at most one extra request a run).
+- A row is the slate's when its start falls on the slate's day in the slate's zone; a row with
+  no stated instant still goes by the page's date. Each tip links the page it came from.
+- The log line names the tips, starts, pages read and the page's zone.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`.
 
 ## Starts of games already played are read from Statarea (2026-12-13)
 
