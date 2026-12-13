@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { MatchList } from '../components/MatchRow.jsx'
 import { DateNavigator, DaySwitch, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
 import { EmptyState, ICON } from '../components/ui.jsx'
-import { filterMatches, filterFacets, FILTER_DEFAULTS } from '../lib/matches.js'
+import { filterMatches, filterFacets, FILTER_DEFAULTS, hasPick } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
 
 export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params, upcoming, today, days }) {
@@ -20,6 +20,8 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
   const visible = useMemo(() => filterMatches(matches, deferred), [matches, deferred])
   const reset = () => setFilters(Object.fromEntries(Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport').map((k) => [k, FILTER_DEFAULTS[k]])))
   const inSport = filters.sport === 'all' ? matches.length : counts[filters.sport] || 0
+  // Live 2026-12-13: about half of a slate's matches have no tip, and the list opened on one.
+  const noPick = useMemo(() => matches.filter((m) => (filters.sport === 'all' || m.sportKey === filters.sport) && !hasPick(m)).length, [matches, filters.sport])
 
   return (
     <div className="page page--predictions">
@@ -34,6 +36,14 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
       </div>
       <p className="result-count" aria-live="polite">
         Showing <strong className="num">{visible.length}</strong> of <span className="num">{inSport}</span> matches
+        {filters.type === 'all' && noPick > 0 && (
+          <>
+            {' · '}
+            <button type="button" className="btn btn--ghost" onClick={() => setFilters({ type: 'picked' })}>
+              Hide the {noPick} with no pick
+            </button>
+          </>
+        )}
       </p>
       {visible.length ? (
         <MatchList matches={visible} showSport={filters.sport === 'all'} target={target} />

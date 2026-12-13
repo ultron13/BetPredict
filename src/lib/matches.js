@@ -122,6 +122,7 @@ export const TYPE_OPTIONS = [
   ['expert', 'Has expert verdict'],
   ['market', 'Has bookmaker market'],
   ['model', 'Model only'],
+  ['picked', 'Has a pick'],
 ]
 export const OUTCOME_OPTIONS = [
   ['all', 'Any top pick'],
@@ -166,6 +167,7 @@ export function filterMatches(matches, f) {
     if (f.type === 'expert' && !m.hasExpert) return false
     if (f.type === 'market' && !m.hasMarket) return false
     if (f.type === 'model' && m.hasExternal) return false
+    if (f.type === 'picked' && !hasPick(m)) return false
     if (f.outcome !== 'all' && m.headlineOutcome !== f.outcome) return false
     if (f.market !== 'all' && !m.tips.some((t) => t.market === f.market)) return false
     if (f.agreement === 'agree' && !(m.consensus.n > 0 && !disagrees(m.consensus))) return false
@@ -186,6 +188,9 @@ export function filterFacets(matches) {
   }
   return { markets: [...markets].sort(), sources: [...sources].sort() }
 }
+
+/** A match with at least one current (not retired) tip: something to read and to grade. */
+export const hasPick = (m) => m.tips.some((t) => !t.retired)
 
 /** Overview KPIs, all derived from the slate in view. */
 export function slateKpis(matches) {

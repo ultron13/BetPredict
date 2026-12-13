@@ -153,6 +153,7 @@ describe('filters', () => {
     expect(f({ type: 'expert' })).toEqual(['b', 'c'])
     expect(f({ type: 'market' })).toEqual(['d'])
     expect(f({ type: 'model' })).toEqual(['a', 'e'])
+    expect(f({ type: 'picked' })).toEqual(['a', 'b', 'c', 'd'])
     expect(f({ outcome: 'home' })).toEqual(['a', 'c', 'd'])
     expect(f({ market: 'Total Goals' })).toEqual(['a'])
     expect(f({ agreement: 'agree' })).toEqual(['c'])
