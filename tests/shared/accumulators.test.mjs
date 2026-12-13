@@ -546,3 +546,29 @@ describe('legacy flag on rebuilt slates', () => {
     expect(n.accumulators.filter((a) => a.size === 6).every((a) => !a.legacy)).toBe(true)
   })
 })
+
+// 2026-12-13: on production a 12 Dec ticket leg pointed at "bologna-vs-como", but a later
+// build of the slate named that match "como-vs-bologna"; Como won 2-1 and the leg stayed
+// pending.
+describe('a leg whose match was renamed by a rebuild', () => {
+  const settledMatch = (id, home, away, extra = {}) => ({
+    id, home, away, tips: [{ source: 'sa', market: 'Match Result', pick: `${home} to win` }],
+    result: { status: 'won', score: '2-1', tipResults: ['won'] }, ...extra,
+  })
+  const leg = { sport: 'football', matchId: 'bologna-vs-como', home: 'Como', away: 'Bologna', market: 'Match Result', pick: 'Como to win' }
+  const slateOf = (...matches) => ({ slateDate: '2026-12-12', sports: [{ key: 'football', matches }, { key: 'basketball', matches: [settledMatch('x', 'Como', 'Bologna')] }] })
+
+  it('is graded from the match with the same teams in the same order', () => {
+    const s = slateOf(settledMatch('como-vs-bologna', 'Como', 'Bologna'))
+    expect(gradeAccumulator({ legs: [leg] }, s)).toMatchObject({ status: 'won', won: 1, pending: 0 })
+  })
+  it('stays pending when no match, or more than one, fits', () => {
+    expect(gradeAccumulator({ legs: [leg] }, slateOf(settledMatch('bologna-vs-como', 'Bologna', 'Como')))).toMatchObject({ status: 'pending' }) // reversed is another fixture
+    expect(gradeAccumulator({ legs: [leg] }, slateOf(settledMatch('a', 'Como', 'Bologna'), settledMatch('b', 'Como 1907', 'Bologna FC')))).toMatchObject({ status: 'pending' })
+    expect(gradeAccumulator({ legs: [{ ...leg, sport: 'tennis' }] }, slateOf(settledMatch('como-vs-bologna', 'Como', 'Bologna')))).toMatchObject({ status: 'pending' })
+  })
+  it('still prefers the id', () => {
+    const byId = settledMatch('bologna-vs-como', 'Como', 'Bologna', { result: { status: 'lost', score: '0-1', tipResults: ['lost'] } })
+    expect(gradeAccumulator({ legs: [leg] }, slateOf(byId, settledMatch('como-vs-bologna', 'Como', 'Bologna')))).toMatchObject({ status: 'lost' })
+  })
+})

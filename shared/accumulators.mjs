@@ -14,6 +14,7 @@
  * there is no separate accumulator settlement.
  */
 import { isResultMarket, pickOutcome, sourceKind } from './predictions.mjs'
+import { sameFixture } from './identity.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 import { riskBand, oneInN } from './acca-math.mjs'
 
@@ -337,8 +338,23 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
 export { normalizeAccumulators } from './predictions.mjs'
 
 /** Grade one leg from the ledger: 'won' | 'lost' | 'void' | 'pending'. */
+/**
+ * The leg's match: by id, else (2026-12-13) the one fixture of the leg's sport with the same
+ * teams in the same order. A rebuilt slate can give a match another id ("bologna-vs-como"
+ * became "como-vs-bologna" on 12 Dec), and the leg then stayed pending although its match was
+ * settled. More than one candidate is ambiguous and finds none.
+ */
+export function legMatch(leg, matchesById) {
+  const direct = matchesById?.get(`${leg.sport}|${leg.matchId}`)
+  if (direct || !matchesById || !leg.home || !leg.away) return direct
+  const prefix = `${leg.sport}|`
+  const hits = []
+  for (const [k, m] of matchesById) if (k.startsWith(prefix) && sameFixture(leg, m) === 'same') hits.push(m)
+  return hits.length === 1 ? hits[0] : undefined
+}
+
 export function gradeLeg(leg, matchesById) {
-  const m = matchesById.get(`${leg.sport}|${leg.matchId}`)
+  const m = legMatch(leg, matchesById)
   // A leg on another day's slate (a mixed ticket, I-21) carries the grade settlement gave it.
   if (!m && ['won', 'lost', 'void'].includes(leg.result)) return leg.result
   if (!m?.result) return 'pending'
