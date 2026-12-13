@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-13 (match lists draw 60 rows at a time) · commit see `git log -1` · tests 1714/1714 (12 skipped) · coverage 97.73 % statements · e2e 27/27_
+_Last iteration: 2026-12-13 (Overview Pending tile means what Results means) · commit see `git log -1` · tests 1715/1715 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Overview's Pending tile means what Results means (2026-12-13)
+
+Found on the live Overview: the Pending tile read 462, "Upcoming + awaiting result", which
+was every unfinished match (the Upcoming tile again), while Results said 220 pending and 242
+with no tip to grade. The tile now counts tipped matches without a final score and names the
+rest: "Tipped, no final score yet · 242 more have no tip". Test in `tests/ui/dashboard.test.jsx`.
 
 ## Match lists draw 60 rows at a time (2026-12-13)
 
@@ -16,6 +23,8 @@ always drawn however far down; a new list (another filter or day) starts from th
 the "Showing X of Y matches" count is unchanged. Trade-off: the browser's own find-in-page
 sees only the drawn rows; the page's team search covers every match. Tests:
 `tests/ui/match-list-paging.test.jsx`; verify green, e2e 27/27.
+**After (live, PR #66, same browser, warm):** list visible at 0.57 s (was 1.42 s), slate
+loaded at 0.26 s, 2,837 elements (was 22,631), 60 rows and "Show 60 more (407 not shown)".
 
 ## Predictions: hide matches with no pick (2026-12-13)
 
