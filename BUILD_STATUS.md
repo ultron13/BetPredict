@@ -1,9 +1,20 @@
 # Build status
-_Last iteration: 2026-12-13 (team aliases that split 12 Dec fixtures) · commit see `git log -1` · tests 1722/1722 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (settlement takes a score two sources agree on) · commit see `git log -1` · tests 1723/1723 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Settlement takes a score that two sources agree on (2026-12-13)
+
+After the aliases shipped, a settle run on production (triggered through the protected
+endpoint) graded Mk Dons v Cambridge (lost 4-1) and Erzurumspor FK v Kasimpasa (lost 0-1)
+from Statarea, but Brest v Troyes, Borussia Mbach v Frankfurt and Gil Vicente v Sporting
+Lisbon stayed pending. Their leagues are on football-data.org *and* Statarea, so the name
+lookup found two entries for each game and `lookup` refused any count but one. It now takes
+the score when every hit comes from a different source and all agree (the first source is
+recorded); two hits from one source (two games matching a loose name) or disagreeing scores
+stay ambiguous, as before. Tests in `tests/scripts/settlement-stats.test.mjs`.
 
 ## Team aliases that split 12 Dec fixtures (2026-12-13)
 
