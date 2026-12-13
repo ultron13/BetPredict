@@ -78,6 +78,19 @@ export function dateHeadings(html) {
   return out
 }
 
+/**
+ * bettingexpert names a women's or youth game's teams without the qualifier ("Lazio",
+ * "Sassuolo") and keeps it only in the link ("lazio-women-vs-sassuolo-women"). Without it the
+ * game reads as, merges with and is settled as the men's first teams (live 2026-12-13: 26
+ * such games, "Sassuolo v Lazio" beside the men's derby). Put it back on each name.
+ */
+const SIDE_MARK = /\b(women|womens|ladies|w|u\d{2})\b|\(w\)|femen|femin|frauen/i
+export function withSquad(slug, name) {
+  const q = /^.+-(women|u\d{2})-vs-.+-(women|u\d{2})$/.exec(slug)
+  if (!q || q[1] !== q[2] || !name || SIDE_MARK.test(name)) return name
+  return `${name} ${q[1] === 'women' ? 'Women' : q[1].toUpperCase()}`
+}
+
 /** Parse a bettingexpert sport landing page into a list of fixtures. */
 export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   const out = []
@@ -105,8 +118,8 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
     const listed = clock && dayAt(m.index) ? `${dayAt(m.index)}T${clock.padStart(5, '0')}:00.000Z` : null
     out.push({
       slug,
-      home: teams[0],
-      away: teams[1],
+      home: withSquad(slug, teams[0]),
+      away: withSquad(slug, teams[1]),
       kickoff: clock ?? 'TBD',
       // The heading the page shows the game under wins over its schema block (seen 2026-12-09:
       // a game listed under 9 Dec whose schema said 3 Mar 2027).
@@ -125,7 +138,7 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
     if (!slug || slug.includes('/') || seen.has(slug) || !/-vs-/.test(slug) || !ev.home || !ev.away) continue
     seen.add(slug)
     featured.push({
-      slug, home: ev.home, away: ev.away,
+      slug, home: withSquad(slug, ev.home), away: withSquad(slug, ev.away),
       kickoff: ev.kickoffUtc ? ev.kickoffUtc.slice(11, 16) : 'TBD',
       ...(ev.kickoffUtc ? { kickoffUtc: ev.kickoffUtc } : {}),
       ...(ev.league ? { league: ev.league } : {}),

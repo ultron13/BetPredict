@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (Spor spellings and aliased reserve sides merge) · commit see `git log -1` · tests 1773/1773 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (women's games keep their qualifier) · commit see `git log -1` · tests 1776/1776 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Women's games keep "Women" in their team names (2026-12-13)
+
+bettingexpert names a women's game's teams without the qualifier and keeps it only in the link
+("lazio-women-vs-sassuolo-women" was listed as "Sassuolo v Lazio"). Today's live slate had 26
+such games across football, basketball, handball and volleyball, so they read as the men's
+first teams, and could merge with, or be settled from, the men's fixture. The parser now puts
+the qualifier from the link back on each name ("Sassuolo Women"), when both sides of the link
+carry it and the name does not already say so. Team keys also read every spelling of a
+women's side ("Women", "(w)", "Ladies", "Femenino", "Frauen") as one squad marker, so "Lazio
+Women" and Statarea's "Lazio (w)" are one team while "Lazio" stays the men's side.
+
+Tests: `tests/scripts/women-fixtures.test.mjs`.
 
 ## "Spor" written apart, reserve sides of aliased clubs and Borneo's old name merge (2026-12-13)
 
