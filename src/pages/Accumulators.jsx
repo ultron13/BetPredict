@@ -108,7 +108,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
         </div>
         <div className="acca-status">
           <ResultBadge status={grade.status} />
-          <span className="acca-progress num">{grade.won} won · {grade.lost} lost{grade.void ? ` · ${grade.void} void` : ''} · {grade.pending} pending</span>
+          <span className="acca-progress num">{grade.won} won · {grade.lost} lost{grade.void ? ` · ${grade.void} void` : ''} · {grade.pending} pending{grade.postponed ? ` (${grade.postponed} postponed)` : ''}</span>
         </div>
       </header>
 

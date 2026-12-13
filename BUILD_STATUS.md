@@ -1,9 +1,20 @@
 # Build status
-_Last iteration: 2026-12-13 (stats count postponed apart; Results notes cross-day duplicates) · commit see `git log -1` · tests 1815/1815 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (ticket legs on postponed matches) · commit see `git log -1` · tests 1817/1817 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Ticket legs on a postponed match read as postponed (2026-12-13)
+
+Live: 9 daily and 3 mixed tickets of 12 Dec held a leg on a match since marked postponed;
+each read "Pending" with no reason.
+
+- `gradeLeg` gives 'postponed' for an unsettled leg whose match is postponed. The ticket stays
+  pending (`pending` includes those legs; `postponed` counts them); no outcome changes.
+- The Accumulators page shows the leg's Postponed badge and "· N pending (M postponed)".
+- `stampMixedResults` stores only won / lost / void on a mixed leg, never 'postponed'.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`.
 
 ## Statistics count postponed matches apart; Results says what the daily bar leaves out (2026-12-13)
 
