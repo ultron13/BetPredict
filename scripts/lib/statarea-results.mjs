@@ -11,10 +11,10 @@
 //   because the page would not say whether the score is after 90 minutes.
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { EXTRA_TIME_POSSIBLE, isTipped } from '../../shared/coverage.mjs'
-import { STATAREA_URL } from './providers.mjs'
+import { STATAREA_URL, parseStatareaPostponed } from './providers.mjs'
 import { sameFixture } from '../../shared/identity.mjs'
 
-export { EXTRA_TIME_POSSIBLE }
+export { EXTRA_TIME_POSSIBLE, parseStatareaPostponed }
 export const STATAREA_RESULT_DAYS = 3
 
 /**
@@ -36,25 +36,6 @@ export function parseStatareaFinals(html) {
       const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
       if (!score || !teams) continue
       out.push({ home: text(teams[1]), away: text(teams[2]), hg: Number(score[1]), ag: Number(score[2]), competition })
-    }
-  }
-  return out
-}
-
-/**
- * [{ home, away, competition }] for the matches a Statarea date page marks postponed: the
- * result cell then holds "post" and the score "-:-" (live 2026-12-13: FC Gutersloh v FC Koln II
- * and Stranraer v Forfar Athletic on 12 Dec, whose tips otherwise stay pending for good). Any
- * competition: a postponement does not depend on extra time.
- */
-export function parseStatareaPostponed(html) {
-  const out = []
-  for (const block of String(html).split("<div class='competition").slice(1)) {
-    const competition = text(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '')
-    for (const row of block.split("<div class='cmatch'>").slice(1)) {
-      if (!/<div class='result'><div class='cancel'>\s*post\s*<\/div>/i.test(row)) continue
-      const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
-      if (teams) out.push({ home: text(teams[1]), away: text(teams[2]), competition })
     }
   }
   return out

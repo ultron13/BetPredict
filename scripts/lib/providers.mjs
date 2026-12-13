@@ -409,12 +409,36 @@ export function parseStatarea(html) {
   return out
 }
 
-/** Statarea's tips for one date, as football extras ({ map, report }). */
+/**
+ * [{ home, away, competition }] for the matches a Statarea date page marks postponed: the
+ * result cell then holds "post" and the score "-:-" (live 2026-12-13: FC Gutersloh v FC Koln II
+ * and Stranraer v Forfar Athletic on 12 Dec, whose tips otherwise stay pending for good). Any
+ * competition: a postponement does not depend on extra time.
+ */
+export function parseStatareaPostponed(html) {
+  const out = []
+  for (const block of String(html).split("<div class='competition").slice(1)) {
+    const competition = decode(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '').trim()
+    for (const row of block.split("<div class='cmatch'>").slice(1)) {
+      if (!/<div class='result'><div class='cancel'>\s*post\s*<\/div>/i.test(row)) continue
+      const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
+      if (teams) out.push({ home: oneWomenMark(decode(teams[1]).trim()), away: oneWomenMark(decode(teams[2]).trim()), competition })
+    }
+  }
+  return out
+}
+
+/**
+ * Statarea's tips for one date, as football extras ({ map, report, postponed }). `postponed`
+ * lists the page's postponed matches, dated, so the day's slate shows them as such before its
+ * tickets are built.
+ */
 export async function scrapeStatarea(dateISO) {
   const map = new Map()
   const link = `${STATAREA_URL}/date/${dateISO}`
   try {
-    const rows = parseStatarea(await getHtml(link)).filter((r) => r.date === dateISO)
+    const html = await getHtml(link)
+    const rows = parseStatarea(html).filter((r) => r.date === dateISO)
     for (const r of rows) {
       map.set(`${norm(r.home)}|${norm(r.away)}`, {
         source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link, league: r.league,
@@ -422,11 +446,12 @@ export async function scrapeStatarea(dateISO) {
         extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
       })
     }
-    console.log(`[fetch] Statarea: ${map.size} tips`)
-    return { map, report: report(map.size) }
+    const postponed = parseStatareaPostponed(html).map((r) => ({ ...r, date: dateISO }))
+    console.log(`[fetch] Statarea: ${map.size} tips${postponed.length ? `, ${postponed.length} postponed` : ''}`)
+    return { map, report: report(map.size), postponed }
   } catch (e) {
     console.warn(`[fetch] Statarea failed: ${e.message}`)
-    return { map, report: report(map.size, e.message) }
+    return { map, report: report(map.size, e.message), postponed: [] }
   }
 }
 

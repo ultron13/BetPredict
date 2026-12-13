@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (postponed matches read as postponed) · commit see `git log -1` · tests 1807/1807 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (postponed games marked on the day, kept off tickets) · commit see `git log -1` · tests 1810/1810 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Postponed on the day: marked hourly and kept off tickets (2026-12-13)
+
+Statarea's page for today already marked two games postponed (FC St. Pauli II v SV Atlas
+Delmenhorst, VSG Altglienicke v SV Babelsberg 03), but the mark was only read the day after,
+by the settle run; until then they read "Awaiting result" and could be picked for a ticket.
+
+- `scrapeStatarea` (the hourly fetch) returns the page's postponed matches from the page it
+  already reads (`parseStatareaPostponed` now lives in providers.mjs).
+- The fetch run marks them on the day's slate (`markPostponed`) before tickets are built.
+- `buildAccumulators` never takes a postponed match. Tickets already published are kept.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`, `tests/scripts/pipeline.test.mjs`.
 
 ## Postponed matches read as postponed (2026-12-13)
 

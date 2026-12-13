@@ -9,6 +9,9 @@ import { parseStatareaPostponed, markPostponed, statareaPages } from '../../scri
 import { run } from '../../scripts/settle.mjs'
 import { describeMatch } from '../../server/assistant.mjs'
 import { tip, match, slate, clone } from '../fixtures.mjs'
+import { scrapeStatarea, STATAREA_URL } from '../../scripts/lib/providers.mjs'
+import { buildAccumulators } from '../../shared/accumulators.mjs'
+import { stubNetwork } from './net.mjs'
 
 const row = (home, away, result) => `<div class='cmatch'><div class='time'>15:00</div><div class='expand'>&nbsp</div><div class='tip'><div class='value cancel'><div class='type1'>1</div></div></div><div class='result'>${result}</div><div class='teams'><a href='https://www.statarea.com/compare/teams/x/y'>${home}</a> - <a href='https://www.statarea.com/compare/teams/x/y'>${away}</a></div><div class='clearfix'></div></div>`
 const POST = "<div class='cancel'>post</div><div class='goals'>-:-</div>"
@@ -89,5 +92,36 @@ describe('postponed matches from Statarea date pages', () => {
   it('the assistant says the match was postponed', () => {
     const text = describeMatch(sa('gut', 'FC Gutersloh', 'FC Koln II', { postponed: { source: 'Statarea' } }), {})
     expect(text).toContain('Postponed (per Statarea); its tips are not graded')
+  })
+})
+
+describe('postponed matches on the day itself (live 2026-12-13: two Regionalliga games)', () => {
+  it('the hourly Statarea read returns the page\'s postponed matches, dated', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubNetwork([[STATAREA_URL, PAGE]])
+    const out = await scrapeStatarea('2026-12-13')
+    expect(out.postponed).toEqual([
+      { home: 'FC Gutersloh', away: 'FC Koln II', competition: 'GERMANY - REGIONALLIGA WEST', date: '2026-12-13' },
+      { home: 'Hornchurch', away: 'Maidstone', competition: 'ENGLAND - FA TROPHY', date: '2026-12-13' },
+    ])
+    stubNetwork([[STATAREA_URL, { status: 503, body: '' }]])
+    expect((await scrapeStatarea('2026-12-13')).postponed).toEqual([])
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  }, 15000)
+
+  it('a postponed match never becomes a ticket leg', () => {
+    const ms = Array.from({ length: 7 }, (_, i) => match({
+      id: `m${i}`, home: `Home${i}`, away: `Away${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+      tips: [tip('model', 'Match Result', `Home${i} to win`, { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.6 })],
+    }))
+    const s = () => slate('2026-12-13', [{ key: 'football', name: 'Football', matches: ms }])
+    expect(buildAccumulators(s(), { sizes: [6], tickets: 1 })[0].legs.some((l) => l.matchId === 'm0')).toBe(true)
+    ms[0].postponed = { source: 'Statarea' }
+    const [six] = buildAccumulators(s(), { sizes: [6], tickets: 1 })
+    expect(six.status).toBe('built')
+    expect(six.legs.some((l) => l.matchId === 'm0')).toBe(false)
+    expect(buildAccumulators(s(), { sizes: [8], tickets: 1 })[0]).toMatchObject({ status: 'insufficient', qualifying: 6 })
   })
 })

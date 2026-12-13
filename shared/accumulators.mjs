@@ -167,8 +167,8 @@ function hash(str) {
   return h >>> 0
 }
 
-/** Matches still to be played (settled ones cannot join a new accumulator). */
-const open = (m) => !m.result
+/** Matches still to be played (settled or postponed ones cannot join a new accumulator). */
+const open = (m) => !m.result && !m.postponed
 
 export const TICKETS_PER_SIZE = 6
 
