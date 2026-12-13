@@ -62,6 +62,10 @@ export const TEAM_ALIASES = {
   psv: 'psv eindhoven', az: 'az alkmaar',
   'pusamania borneo': 'borneo samarinda', 'borneo fc samarinda': 'borneo samarinda',
   guimaras: 'vitoria guimaras', 'vitoria sc': 'vitoria guimaras', 'vitoria de guimaras': 'vitoria guimaras',
+  // Live 2026-12-13: football-data.org's Ligue 1 names; Rennes v Monaco and Lyon v Marseille
+  // found no fixture there and waited on SoccerVital instead.
+  'olympique lyonnais': 'lyon', 'stade rennais 1901': 'rennes', 'stade rennais': 'rennes',
+  'es troyes': 'troyes', 'estac troyes': 'troyes', 'rc lens': 'lens', 'racing de lens': 'lens',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
