@@ -610,3 +610,31 @@ describe('grading legs for other days', () => {
     expect(gradeAccumulator({ legs: [leg] }, s).status).toBe('won')
   })
 })
+
+// Live 2026-12-13: midnight tickets held "Psv v Telstar" and "PSV Eindhoven v Telstar" (one
+// game listed twice under two spellings) as two legs.
+describe('a ticket never holds one game twice under two spellings', () => {
+  it('skips a leg whose teams match a leg already on the ticket', () => {
+    const strong = (id, home, away) => match({ id, home, away, probs: { home: 0.8, draw: 0.1, away: 0.1 }, tips: [
+      tip('model', 'Match Result', `${home} to win`, { prob: 0.8 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.8 }), tip('sm', 'Match Result', `${home} to win`),
+    ] })
+    const twins = [strong('psv-vs-telstar', 'Psv', 'Telstar'), strong('psv-eindhoven-vs-telstar', 'PSV Eindhoven', 'Telstar'), strong('telstar-vs-psv', 'Telstar', 'PSV')]
+    const list = buildAccumulators(slateOf([...twins, ...manyMatches(8)]), { sizes: [2, 4, 5, 6], tickets: 3 })
+    const built = list.filter((a) => a.status === 'built')
+    expect(built.length).toBeGreaterThan(0)
+    for (const a of built) {
+      expect([a.id, a.legs.filter((l) => /telstar/.test(l.matchId)).length]).toEqual([a.id, Math.min(1, a.legs.filter((l) => /telstar/.test(l.matchId)).length)])
+    }
+    expect(built.some((a) => a.legs.some((l) => /telstar/.test(l.matchId)))).toBe(true)
+  })
+  it('on a mixed ticket allows a basketball rematch days apart, never a football one', async () => {
+    const { sameGameOnTicket } = await import('../../shared/accumulators.mjs')
+    const leg = (sport, date, home, away) => ({ sport, date, home, away })
+    const on = [leg('basketball', '2026-12-13', 'Lakers', 'Celtics'), leg('football', '2026-12-13', 'PSV Eindhoven', 'Telstar')]
+    expect(sameGameOnTicket(on, leg('basketball', '2026-12-15', 'Celtics', 'Lakers'))).toBe(false)
+    expect(sameGameOnTicket(on, leg('basketball', '2026-12-13', 'Celtics', 'Lakers'))).toBe(true)
+    expect(sameGameOnTicket(on, leg('football', '2026-12-14', 'Telstar', 'Psv'))).toBe(true)
+    expect(sameGameOnTicket(on, leg('football', '2026-12-13', 'Psv', 'Ajax'))).toBe(false)
+    expect(sameGameOnTicket(on, leg('ice-hockey', '2026-12-13', 'Lakers', 'Celtics'))).toBe(false)
+  })
+})

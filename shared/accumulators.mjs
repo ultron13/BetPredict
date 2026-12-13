@@ -173,6 +173,16 @@ const open = (m) => !m.result
 export const TICKETS_PER_SIZE = 6
 
 const legKey = (c) => `${c.sport}|${c.matchId}`
+
+/**
+ * Whether `c` is a game already on the ticket under another spelling (live 2026-12-13: "Psv v
+ * Telstar" and "PSV Eindhoven v Telstar" were two legs of one ticket). On a mixed ticket over
+ * several days only football rules out a rematch (no double-headers); two basketball or hockey
+ * games between the same sides days apart are two games.
+ */
+export const sameGameOnTicket = (legs, c) => legs.some((l) => l.sport === c.sport
+  && (c.sport === 'football' || !l.date || !c.date || l.date === c.date)
+  && sameFixture({ home: l.home, away: l.away }, { home: c.home, away: c.away }) !== null)
 const countBy = (xs, f) => xs.reduce((o, x) => ((o[f(x)] = (o[f(x)] || 0) + 1), o), {})
 
 /**
@@ -189,6 +199,7 @@ function fillTicket(ordered, size, sportCap, mixBy = 'sport') {
     if (legs.length === size) break
     const key = legKey(c)
     if (used.has(key) || (groups[c.group] || 0) >= groupCap || (sports[c[mixBy]] || 0) >= sportCap) continue
+    if (sameGameOnTicket(legs, c)) continue
     used.add(key)
     groups[c.group] = (groups[c.group] || 0) + 1
     sports[c[mixBy]] = (sports[c[mixBy]] || 0) + 1
