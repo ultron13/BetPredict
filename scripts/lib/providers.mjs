@@ -165,7 +165,7 @@ export function modelPredict(fix, sport, dateISO, model = null, marketProbs = nu
 // Kauno Zalgiris", "Az Alkmaar", "As Monaco", "Vfb Stuttgart" on the live slates).
 const UPPER_WORDS = new Set([
   'fc', 'sc', 'cf', 'afc', 'ac', 'usc', 'ucla', 'okc', 'lsu', 'smu', 'byu', 'tcu', 'vcu', 'unlv', 'uconn', 'lafc', 'psg', 'rb', 'tnt', 'uae', 'usa',
-  'fk', 'kf', 'nk', 'sk', 'sv', 'bk', 'ik', 'if', 'as', 'ad', 'cd', 'ud', 'sd', 'sad', 'mk', 'az', 'psv', 'nec', 'agf', 'aik', 'hjk', 'ofi', 'aek', 'paok', 'cska', 'lask', 'ado', 'nac', 'vvv', 'rkc', 'pec', 'tsv', 'fsv', 'ssv', 'tsg', 'qpr', 'mtk', 'dac', 'fcsb',
+  'fk', 'kf', 'nk', 'sk', 'sv', 'bk', 'ik', 'if', 'as', 'ad', 'cd', 'ud', 'sd', 'sad', 'mk', 'az', 'psv', 'nec', 'agf', 'aik', 'hjk', 'ofi', 'aek', 'paok', 'cska', 'lask', 'ado', 'nac', 'vvv', 'rkc', 'pec', 'tsv', 'fsv', 'ssv', 'tsg', 'qpr', 'mtk', 'dac', 'fcsb', 'ii', 'iii',
 ])
 const MIXED_WORDS = { vfb: 'VfB', vfl: 'VfL', vfr: 'VfR' }
 export const titleCase = (slug) =>
