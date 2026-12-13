@@ -18,7 +18,7 @@ export const ERROR_TEXT = {
 /** The next midnight UTC in the viewer's clock ("02:00"), when the free allowance resets. */
 export function quotaResetText(now = new Date(), timeZone) {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
-  return next.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, ...(timeZone ? { timeZone } : {}) })
+  return next.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
 }
 
 export const errorText = (code, now = new Date(), timeZone) => (code === 'assistant_quota'
