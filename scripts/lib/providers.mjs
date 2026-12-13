@@ -8,7 +8,7 @@
 // 'model-fair'.
 import { footballModelForecast } from './models/football-model.mjs'
 import { getHtml, pool } from './http.mjs'
-import { normName as norm } from '../../shared/predictions.mjs'
+import { normName as norm, questionTip } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
 import { ratingMethod } from '../../shared/ratings/index.mjs'
 import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mjs'
@@ -214,6 +214,8 @@ export function extractTipLines(html) {
       // "Goals - Over/Under 2.5" / "Over 2.5 goals" → Total Goals / Over 2.5
       const ou = /^(over|under)\s*(\d+(?:\.\d)?)\b/i.exec(pick)
       if (ou && /goals|over\/under/i.test(market)) [market, pick] = ['Total Goals', `${ou[1][0].toUpperCase()}${ou[1].slice(1).toLowerCase()} ${ou[2]}`]
+      // "Over 2.5 goals: Yes" / "Both sides to score: Yes" → Total Goals Over 2.5 / BTTS Yes (2026-12-13)
+      ;({ market, pick } = questionTip({ market, pick }))
       return { market, pick: pick.slice(0, 60), odds: null, oddsKind: null, confidence: null }
     })
     .filter(Boolean)

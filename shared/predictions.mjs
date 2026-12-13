@@ -5,6 +5,7 @@
 
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
 import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
+import { sameTeam } from './identity.mjs'
 
 /** Outcome keys of a match-result probability vector. */
 export const CONSENSUS_KEYS = ['home', 'draw', 'away']
@@ -80,8 +81,42 @@ export function pickHeadline(tips = []) {
  * Grade one tip against a final score: 'won' | 'lost' | 'void'.
  * 'void' = a market a scoreline cannot settle (handicaps, scorers, unnamed lines).
  */
+/**
+ * A yes/no question tip in the app's markets (2026-12-13: Sportskeeda's "Over 2.5 goals: Yes",
+ * "Game to feature more than 2.5 goals: Yes" and "Both sides to score: Yes" were graded void,
+ * as the goals rule looks for a line in the pick and "both sides" was not "both teams"):
+ * over/more than N goals → Total Goals Over N (No: Under N), under/fewer than N goals → Under N
+ * (No: Over N), both teams/sides to score → Both Teams To Score Yes/No. "<team> to score: Yes"
+ * becomes "<team> To Score" with the side named, when `home`/`away` are given and the team is
+ * one of them. Any other tip is returned unchanged.
+ */
+export function questionTip(tip, home, away) {
+  if (!tip) return tip
+  const m = String(tip.market ?? '').replace(/\s+/g, ' ').trim()
+  const p = String(tip.pick ?? '').trim().toLowerCase().replace(/[.!]$/, '')
+  const yes = p === 'yes' ? true : p === 'no' ? false : null
+  if (yes == null) return tip
+  const goals = /^(?:(?:the )?(?:game|match) to (?:feature|have|see) )?(over|more than|under|fewer than|less than) (\d+(?:\.\d+)?) (?:total )?goals$/i.exec(m)
+  if (goals) {
+    const over = /^(over|more than)$/i.test(goals[1]) === yes
+    return { ...tip, market: 'Total Goals', pick: `${over ? 'Over' : 'Under'} ${goals[2]}` }
+  }
+  if (/^both (?:teams|sides) to score$/i.test(m)) return { ...tip, market: 'Both Teams To Score', pick: yes ? 'Yes' : 'No' }
+  const team = /^(.+?) to score$/i.exec(m)
+  if (team && home != null && away != null) {
+    const side = sameTeam(team[1], home) ? 'home' : sameTeam(team[1], away) ? 'away' : null
+    if (side && !(sameTeam(team[1], home) && sameTeam(team[1], away))) return { ...tip, market: 'Team To Score', side, pick: yes ? 'Yes' : 'No' }
+  }
+  return tip
+}
+
 export function settleTip(tip, hg, ag, home, away) {
   if (hg == null || ag == null || !tip) return 'void'
+  tip = questionTip(tip, home, away)
+  if (tip.market === 'Team To Score' && (tip.side === 'home' || tip.side === 'away')) {
+    const scored = (tip.side === 'home' ? hg : ag) > 0
+    return (String(tip.pick).toLowerCase() === 'yes') === scored ? 'won' : 'lost'
+  }
   const m = String(tip.market || '').toLowerCase()
   const p = String(tip.pick || '').toLowerCase()
   const total = hg + ag
