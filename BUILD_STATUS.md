@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (Statarea tips by the slate's day) · commit see `git log -1` · tests 1823/1823 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (Statarea results by the slate's day) · commit see `git log -1` · tests 1824/1824 (12 skipped) · coverage 97.66 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Statarea results by the slate's day too (2026-12-13)
+
+The settle run read one Statarea results page per slate day, dated in the page's zone (New
+York on production), and took every score on it for that slate: scores of the slate day's
+games before 05:00 UTC (on New York's previous-day page) were never read, and the page's
+evening games of the next Johannesburg day were dated to the wrong slate.
+
+- `statareaPages` reads every page covering the slate's day (`statareaPageDates`) and keeps a
+  score or postponement when the row's start (page date + its time, in the page's zone) falls
+  on the slate's day; each fixture once. With no zone named it reads the one page, as before.
+- `parseStatareaFinals` / `parseStatareaPostponed` take `{ withTime }` for the row's clock.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`.
 
 ## Statarea tips by the slate's day, from every page that covers it (2026-12-13)
 

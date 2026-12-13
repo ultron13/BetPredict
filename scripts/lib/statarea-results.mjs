@@ -9,9 +9,9 @@
 // - only an "N:N" score is taken, so a match without one settles nothing;
 // - competitions where a tie can go to extra time (cups, knockouts, play-offs) are skipped,
 //   because the page would not say whether the score is after 90 minutes.
-import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
+import { localDate, slateZone, addDays, zonedToUtc } from '../../shared/dates.mjs'
 import { EXTRA_TIME_POSSIBLE, isTipped } from '../../shared/coverage.mjs'
-import { STATAREA_URL, parseStatareaPostponed } from './providers.mjs'
+import { STATAREA_URL, parseStatareaPostponed, statareaZone, statareaPageDates } from './providers.mjs'
 import { sameFixture } from '../../shared/identity.mjs'
 
 export { EXTRA_TIME_POSSIBLE, parseStatareaPostponed }
@@ -26,7 +26,7 @@ export const statareaEnabled = (env = process.env) => env.STATAREA_RESULTS === '
 const text = (s) => s.replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').trim()
 
 /** [{ home, away, hg, ag, competition }] from a Statarea date page, league matches only. */
-export function parseStatareaFinals(html) {
+export function parseStatareaFinals(html, { withTime = false } = {}) {
   const out = []
   for (const block of String(html).split("<div class='competition").slice(1)) {
     const competition = text(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '')
@@ -35,7 +35,8 @@ export function parseStatareaFinals(html) {
       const score = /<div class='result'><a [^>]*class='goals'>(\d{1,2}):(\d{1,2})<\/a><\/div>/.exec(row)
       const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
       if (!score || !teams) continue
-      out.push({ home: text(teams[1]), away: text(teams[2]), hg: Number(score[1]), ag: Number(score[2]), competition })
+      const time = withTime ? /<div class='time'>(\d{2}:\d{2})<\/div>/.exec(row)?.[1] ?? null : undefined
+      out.push({ home: text(teams[1]), away: text(teams[2]), hg: Number(score[1]), ag: Number(score[2]), competition, ...(withTime ? { time } : {}) })
     }
   }
   return out
@@ -82,14 +83,38 @@ export async function statareaPages(slates, { fetchHtml, now = new Date(), log =
   for (const s of slates) {
     const d = s?.slateDate
     if (!d || !(today > d && today <= addDays(d, STATAREA_RESULT_DAYS)) || !hasOpenTip(s)) continue
-    const url = `${STATAREA_URL}/date/${d}`
-    try {
-      const html = await fetchHtml(url)
-      for (const r of parseStatareaFinals(html)) finals.push({ ...r, date: d })
-      for (const r of parseStatareaPostponed(html)) postponed.push({ ...r, date: d })
-    } catch (e) {
-      log(`[settle] Statarea ${url}: ${e.message}`)
+    // The page is dated in the visitor's zone (production: New York): read every page that
+    // covers the slate's day, and keep the rows whose start falls on it (2026-12-13).
+    let zone = null
+    const seen = new Set()
+    const read = async (pd) => {
+      const url = `${STATAREA_URL}/date/${pd}`
+      try {
+        const html = await fetchHtml(url)
+        zone ??= statareaZone(html)
+        const onSlate = (r) => {
+          if (!zone) return pd === d
+          const k = r.time ? zonedToUtc(pd, r.time, zone) : null
+          return k ? localDate(new Date(k), slateZone()) === d : pd === d
+        }
+        for (const r of parseStatareaFinals(html, { withTime: true })) {
+          const key = `${r.home}|${r.away}`
+          if (!onSlate(r) || seen.has(key)) continue
+          seen.add(key)
+          const { time: _t, ...rest } = r
+          finals.push({ ...rest, date: d })
+        }
+        for (const r of parseStatareaPostponed(html, { withTime: true })) {
+          if (!onSlate(r)) continue
+          const { time: _t, ...rest } = r
+          postponed.push({ ...rest, date: d })
+        }
+      } catch (e) {
+        log(`[settle] Statarea ${url}: ${e.message}`)
+      }
     }
+    await read(d)
+    for (const pd of statareaPageDates(d, zone)) if (pd !== d) await read(pd)
   }
   return { finals, postponed }
 }

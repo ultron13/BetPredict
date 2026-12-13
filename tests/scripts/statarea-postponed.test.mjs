@@ -342,3 +342,23 @@ describe('a page in a far-off zone (production is served New York time)', () => 
     vi.restoreAllMocks()
   }, 15000)
 })
+
+describe('settlement reads the results pages that cover the slate\'s day (New York pages)', () => {
+  it('keeps the scores and postponements whose start falls on the slate\'s day', async () => {
+    const row = (home, away, time, result) => `<div class='cmatch'><div class='time'>${time}</div><div class='result'>${result}</div><div class='teams'><a href='#'>${home}</a> - <a href='#'>${away}</a></div></div>`
+    const page = (rows) => `<div class='zoneastext'>America/New_York</div><div class='competition'><div class='header'><div class='name'>JAPAN - J1 LEAGUE</div></div>${rows}</div>`
+    const score = (a, b) => `<a href='#' class='goals'>${a}:${b}</a>`
+    const pages = {
+      // New York 11 Dec 20:00 = 12 Dec 01:00 UTC = 12 Dec 03:00 in Johannesburg: the 12 Dec slate's.
+      '2026-12-11': page(row('Kashima', 'Urawa', '20:00', score(2, 0)) + row('Old FC', 'X', '12:00', score(1, 1))),
+      // New York 12 Dec 20:00 = 13 Dec 03:00 in Johannesburg: not the 12 Dec slate's.
+      '2026-12-12': page(row('Late FC', 'Y', '20:00', score(0, 1)) + row('Noon FC', 'Z', '10:00', score(3, 2)) + row('Off FC', 'W', '11:00', POST)),
+    }
+    const fetchHtml = vi.fn(async (u) => pages[u.slice(-10)])
+    const s = slate('2026-12-12', [{ key: 'football', matches: [sa('k', 'Kashima', 'Urawa')] }])
+    const out = await statareaPages([s], { fetchHtml, now: new Date('2026-12-13T09:00:00Z') })
+    expect(fetchHtml.mock.calls.map(([u]) => u.slice(-10))).toEqual(['2026-12-12', '2026-12-11'])
+    expect(out.finals.map((r) => [r.home, r.hg, r.ag, r.date]).sort()).toEqual([['Kashima', 2, 0, '2026-12-12'], ['Noon FC', 3, 2, '2026-12-12']])
+    expect(out.postponed.map((r) => r.home)).toEqual(['Off FC'])
+  })
+})
