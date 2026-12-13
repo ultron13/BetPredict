@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-14 (tickets: spread rule yields to the market cap) · commit see `git log -1` · tests 1859/1859 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (Market filter by group; "Game feature …" goals tips) · commit see `git log -1` · tests 1861/1861 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The Market filter lists market groups; "Game feature … goals" is Total Goals (2026-12-14)
+
+- Live: the Predictions page's Market filter offered "Game feature fewer than 2.5 goals" and
+  "Tottenham to score in the first half" (Sportskeeda's Hull City v Spurs). The first is an
+  Under 2.5 tip `questionTip` missed: its pattern wanted "game to feature".
+- Fix: "to" is optional in that pattern (ingest and grading both read tips through it), and the
+  filter lists and matches `marketGroup` (the groups the statistics count under: Corners, Cards,
+  Other, …) instead of each tip's wording.
+- Tests in `tests/shared/predictions.test.mjs` and `tests/ui/lib.test.js`. verify ✅ 1861/1861 (12 skipped), coverage 97.68 %.
 
 ## Large ticket sizes no longer stop early (2026-12-14)
 

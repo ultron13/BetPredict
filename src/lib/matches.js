@@ -1,6 +1,6 @@
 // Turns a normalised slate into a flat list of "view matches" with everything the UI
 // needs precomputed once per slate (headline, consensus, status), plus filtering.
-import { pickHeadline, buildConsensus, pickOutcome, sourceKind } from '../../shared/predictions.mjs'
+import { pickHeadline, buildConsensus, pickOutcome, sourceKind, marketGroup } from '../../shared/predictions.mjs'
 import { sportMeta } from './catalog.js'
 import { fmtDayMonth, fmtKickoff, localDateOf } from './format.js'
 import { isNoResultSource } from '../../shared/coverage.mjs'
@@ -173,7 +173,7 @@ export function filterMatches(matches, f) {
     if (f.type === 'model' && m.hasExternal) return false
     if (f.type === 'picked' && !hasPick(m)) return false
     if (f.outcome !== 'all' && m.headlineOutcome !== f.outcome) return false
-    if (f.market !== 'all' && !m.tips.some((t) => t.market === f.market)) return false
+    if (f.market !== 'all' && !m.tips.some((t) => !t.retired && marketGroup(t, m.home, m.away) === f.market)) return false
     if (f.agreement === 'agree' && !(m.consensus.n > 0 && !disagrees(m.consensus))) return false
     if (f.agreement === 'disagree' && !disagrees(m.consensus)) return false
     if (f.agreement === 'none' && m.consensus.n > 0) return false
@@ -183,12 +183,16 @@ export function filterMatches(matches, f) {
   })
 }
 
-/** Distinct values present in the slate, for filter dropdowns. */
+/**
+ * Distinct values present in the slate, for filter dropdowns. Markets are the groups the
+ * statistics count under (`marketGroup`), not each tip's wording (live 2026-12-14: the list
+ * offered "Game feature fewer than 2.5 goals" and "Tottenham to score in the first half").
+ */
 export function filterFacets(matches) {
   const markets = new Set()
   const sources = new Set()
   for (const m of matches) {
-    for (const t of m.tips) if (!t.retired) { markets.add(t.market); sources.add(t.source) }
+    for (const t of m.tips) if (!t.retired) { markets.add(marketGroup(t, m.home, m.away)); sources.add(t.source) }
   }
   return { markets: [...markets].sort(), sources: [...sources].sort() }
 }

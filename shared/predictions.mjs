@@ -114,7 +114,7 @@ export function pickHeadline(tips = []) {
  * "Game to feature more than 2.5 goals: Yes" and "Both sides to score: Yes" were graded void,
  * as the goals rule looks for a line in the pick and "both sides" was not "both teams"):
  * over/more than N goals → Total Goals Over N (No: Under N), under/fewer than N goals → Under N
- * (No: Over N), both teams/sides to score → Both Teams To Score Yes/No. "<team> to score" and
+ * (No: Over N) ("Game feature fewer than 2.5 goals", without "to", live 2026-12-14), both teams/sides to score → Both Teams To Score Yes/No. "<team> to score" and
  * "<team> to keep a clean sheet" become Team To Score / Clean Sheet with the side named, when
  * `home`/`away` are given and the pick names exactly one of them. Any other tip is unchanged.
  */
@@ -124,7 +124,7 @@ export function questionTip(tip, home, away) {
   const p = String(tip.pick ?? '').trim().toLowerCase().replace(/[.!]$/, '')
   const yes = p === 'yes' ? true : p === 'no' ? false : null
   if (yes == null) return tip
-  const goals = /^(?:(?:the )?(?:game|match) to (?:feature|have|see) )?(over|more than|under|fewer than|less than) (\d+(?:\.\d+)?) (?:total )?goals$/i.exec(m)
+  const goals = /^(?:(?:the )?(?:game|match) (?:to )?(?:feature|have|see) )?(over|more than|under|fewer than|less than) (\d+(?:\.\d+)?) (?:total )?goals$/i.exec(m)
   if (goals) {
     const over = /^(over|more than)$/i.test(goals[1]) === yes
     return { ...tip, market: 'Total Goals', pick: `${over ? 'Over' : 'Under'} ${goals[2]}` }
