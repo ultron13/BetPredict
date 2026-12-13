@@ -95,7 +95,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams }
             <Figure label="Won" value={fmtInt(block.overall.won)} tone="won" />
             <Figure label="Lost" value={fmtInt(block.overall.lost)} tone="lost" />
             <Figure label="Void" value={fmtInt(block.overall.void)} note="Excluded from hit rate" />
-            {level === 'match' && <Figure label="Pending" value={fmtInt(stats.pending)} note={`Tipped, no final score yet · of ${fmtInt(stats.totalMatches)} matches${stats.untipped ? `, ${fmtInt(stats.untipped)} with no tip` : ''}`} />}
+            {level === 'match' && <Figure label="Pending" value={fmtInt(stats.pending)} note={`Tipped, no final score yet · of ${fmtInt(stats.totalMatches)} matches${stats.untipped ? `, ${fmtInt(stats.untipped)} with no tip` : ''}${stats.postponed ? `, ${fmtInt(stats.postponed)} postponed` : ''}`} />}
           </dl>
 
           <div className="analytics-grid">
