@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (failed summaries stop being retried) · commit see `git log -1` · tests 1791/1791 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (ticket legs show their match's start) · commit see `git log -1` · tests 1792/1792 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Ticket legs show their match's start, in local time (2026-12-13)
+
+Today's tickets were built at midnight, before legs stored the UTC instant, so the Accumulators
+page still showed their legs' stored UTC clock: two hours early for the owner, and for
+bettingexpert fixtures an hour wrong besides (built before the Danish-time fix). A leg's start
+now comes from its match on the slate (or the other day's slate for a mixed ticket, `legStart`),
+falling back to what the leg stored, and is shown in the viewer's time.
+
+Test: `tests/ui/local-kickoff.test.jsx`. CI's E2E-07 failed once on this branch: it read the
+recovery codes before the list rendered (`allTextContents` does not wait); it now waits for all
+eight.
 
 ## Failed ticket summaries stop being retried after three tries (2026-12-13)
 

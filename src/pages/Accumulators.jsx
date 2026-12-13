@@ -81,8 +81,26 @@ import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
 import { DaySwitch } from '../components/filters.jsx'
 
 
+/**
+ * A leg's start from its match on the slate (or, for a mixed ticket, the other day's slate):
+ * tickets are built at midnight and legs built before 2026-12-13 carry only a UTC clock, which
+ * may also predate a corrected kick-off. Falls back to what the leg itself stored.
+ */
+export function legStart(leg, slates) {
+  for (const s of slates) {
+    if (!s || (leg.date && s.slateDate !== leg.date)) continue
+    for (const sp of s.sports || []) {
+      const m = sp.key === leg.sport && sp.matches?.find((x) => x.id === leg.matchId)
+      if (m?.kickoffUtc) return m.kickoffUtc
+    }
+  }
+  return leg.kickoffUtc ?? null
+}
+
 export function AccumulatorCard({ acca, slate, go, others = null }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
+  // `others`: the other days' slates by date (a mixed ticket's legs).
+  const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
   const slip = useSlipContext()
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
@@ -169,7 +187,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
                 <tr key={`${l.sport}|${l.matchId}`}>
                   <td className="ta-r num muted">{i + 1}</td>
                   <td><span className="acca-sport"><Icon {...ICON} size={14} /><span className="sr-only">{name}</span></span> {l.home} v {l.away}</td>
-                  <td className="num">{l.date && l.date !== slate.slateDate ? `${fmtDateShort(l.date)} ` : ''}{fmtKickoff(l) || 'TBC'}</td>
+                  <td className="num">{l.date && l.date !== slate.slateDate ? `${fmtDateShort(l.date)} ` : ''}{fmtKickoff({ ...l, kickoffUtc: legStart(l, slates) }) || 'TBC'}</td>
                   <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
                   <td>
                     {(() => {
