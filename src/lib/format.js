@@ -24,6 +24,23 @@ export function fmtKickoff(x, timeZone) {
   return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
 }
 
+/**
+ * A match's kick-off for its detail view, with the zone named (README: "show times in the
+ * user's time zone with the zone name on detail views"): "Sun 13 Dec, 16:00
+ * Africa/Johannesburg time (14:00 UTC)". A time without a UTC instant is labelled as the source's.
+ */
+export function kickoffDetail(x, timeZone) {
+  const t = Date.parse(x?.kickoffUtc ?? '')
+  if (!Number.isFinite(t)) {
+    return x?.kickoff && x.kickoff !== 'TBD' ? `${x.kickoff}, as listed by the source (time zone not stated)` : 'Time not listed yet'
+  }
+  const at = new Date(t)
+  const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  const day = at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone })
+  const utc = at.toISOString().slice(11, 16)
+  return zone === 'UTC' || zone === 'Etc/UTC' ? `${day}, ${utc} UTC` : `${day}, ${fmtKickoff(x, zone)} ${zone.replace(/_/g, ' ')} time (${utc} UTC)`
+}
+
 /** The viewer's calendar date ("YYYY-MM-DD") of a UTC instant; null without one. */
 export function localDateOf(iso, timeZone) {
   const t = Date.parse(iso ?? '')

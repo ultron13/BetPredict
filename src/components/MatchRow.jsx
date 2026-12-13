@@ -4,6 +4,7 @@ import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
 } from './predictions.jsx'
+import { kickoffDetail } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
@@ -86,6 +87,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       </div>
       {open && (
         <div id={panelId} className="match-detail">
+          <p className="match-kickoff muted">Kick-off: {kickoffDetail(m)}</p>
           <PredictionBreakdown match={m} />
           <MatchStats match={m} />
         </div>
