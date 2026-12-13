@@ -1,9 +1,20 @@
 # Build status
-_Last iteration: 2026-12-13 (agreement panel: games not started) · commit see `git log -1` · tests 1840/1840 (12 skipped) · coverage 97.7 % statements_
+_Last iteration: 2026-12-13 (SoccerVital: no false drift after kick-offs) · commit see `git log -1` · tests 1841/1841 (12 skipped) · coverage 97.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## SoccerVital is not "page may have changed" once the day's games kick off (2026-12-13)
+
+- Live 23:06 SAST: the Overview showed SoccerVital "No items: page may have changed". The page
+  had parsed; `scrapeSoccerVital` keeps only games not yet kicked off, and by then all had, so
+  `markDrift` (empty now, items before) called it parser drift.
+- Fix: the SoccerVital report carries `listed` (the day's rows on the page, started or not) and a
+  note when all have kicked off; `markDrift` never marks a report with `listed > 0` as drift.
+- Same row at 375 px: the long status label squeezed the provider's name to 0 px and widened the
+  Overview by 10 px. The name column keeps 72 px and the label wraps.
+- Tests in `tests/scripts/soccervital.test.mjs` and `pipeline.test.mjs`. verify ✅ 1841/1841 (12 skipped), coverage 97.7 %.
 
 ## The agreement panel lists games not yet started (2026-12-13)
 

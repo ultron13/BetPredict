@@ -56,6 +56,7 @@ describe('I-14 SoccerVital', () => {
     expect(homes).not.toContain('Real Cartagena')
     expect(homes).toContain('Viking')
     expect(report).toMatchObject({ status: 'ok', count: map.size })
+    expect(report.listed).toBeGreaterThanOrEqual(map.size)
     expect(map.size).toBe(17)
     const barca = [...map.values()].find((e) => e.home === 'Barcelona')
     expect(barca).toMatchObject({ source: 'sv', hg: 4, ag: 2, league: 'UEFA Champions League', kickoffUtc: '2026-12-08T20:00:00.000Z', kickoff: '20:00', link: 'https://www.soccervital.com/barcelona-vs-manchester-city-soccer-prediction-jggaaga59.html' })
@@ -78,8 +79,20 @@ describe('I-14 SoccerVital', () => {
     stubNetwork([[SOCCERVITAL_URL, PAGE]]) // every URL answers with the 8 Dec page
     const { report } = await scrapeSoccerVital('2026-12-10', { now: new Date('2026-12-09T23:00:00Z') })
     expect(report).toMatchObject({ status: 'empty', count: 0 })
+    expect(report.listed).toBe(0) // nothing listed for the day: still a candidate for drift
     stubNetwork([[SOCCERVITAL_URL, { status: 503, body: '' }]])
     expect((await scrapeSoccerVital('2026-12-08', { now: new Date('2026-12-08T10:00:00Z') })).report.status).toBe('error')
+  })
+
+  it('late in the day every listed match has kicked off: empty, with the count listed (live 2026-12-13)', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubNetwork([[`${SOCCERVITAL_URL}/soccer-games/?date=08-12-2026`, PAGE], [SOCCERVITAL_URL, '<p>no games</p>']])
+    const { map, report } = await scrapeSoccerVital('2026-12-08', { now: new Date('2026-12-08T21:59:00Z') })
+    expect(map.size).toBe(0)
+    expect(report.status).toBe('empty')
+    expect(report.listed).toBeGreaterThan(0)
+    expect(report.note).toBe(`All ${report.listed} of the day's listed matches have kicked off`)
   })
 
   it('IMP-14-5 is registered with what was checked and the user\'s decision, enabled, labelled, and shown on Data sources', () => {

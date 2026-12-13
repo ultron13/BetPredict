@@ -554,12 +554,18 @@ export function parseSoccerVital(html) {
  */
 export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZone() } = {}) {
   const map = new Map()
+  // Rows the pages list for the slate date, kicked off or not: late in the day every one has
+  // started and none is kept, which is not a page that failed to parse (live 2026-12-13, 23:06:
+  // "No items: page may have changed").
+  let listed = 0
   try {
     const pages = await Promise.all([addDays(dateISO, -1), dateISO].map(async (d) => ({ d, page: parseSoccerVital(await getHtml(soccerVitalUrl(d))) })))
     for (const { d, page } of pages) {
       if (page.date !== d) continue // the site answered with another day
       for (const r of page.rows) {
-        if (!r.kickoffUtc || localDate(r.kickoffUtc, tz) !== dateISO || Date.parse(r.kickoffUtc) <= now.getTime()) continue
+        if (!r.kickoffUtc || localDate(r.kickoffUtc, tz) !== dateISO) continue
+        listed++
+        if (Date.parse(r.kickoffUtc) <= now.getTime()) continue
         const side = SV_RESULT[r.tip]
         const extra = []
         if (side) extra.push({ market: 'Match Result', pick: side === 'home' ? `${r.home} to win` : side === 'away' ? `${r.away} to win` : 'Draw', odds: null, oddsKind: null, confidence: null })
@@ -571,8 +577,9 @@ export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZ
         })
       }
     }
-    console.log(`[fetch] SoccerVital: ${map.size} matches with tips`)
-    return { map, report: report(map.size) }
+    console.log(`[fetch] SoccerVital: ${map.size} matches with tips (${listed} listed for the day)`)
+    const started = !map.size && listed ? { listed, note: `All ${listed} of the day's listed matches have kicked off` } : { listed }
+    return { map, report: { ...report(map.size), ...started } }
   } catch (e) {
     console.warn(`[fetch] SoccerVital failed: ${e.message}`)
     return { map, report: report(map.size, e.message) }
