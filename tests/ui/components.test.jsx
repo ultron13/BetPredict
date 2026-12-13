@@ -416,3 +416,15 @@ describe('PredictionBreakdown track record per market', () => {
     expect(byPick.Yes).toHaveTextContent('39% (n = 200) all markets')
   })
 })
+
+describe('PredictionBreakdown while the statistics load', () => {
+  it('says the track record is loading, not that there is no sample', () => {
+    const m = viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] })
+    const { rerender } = render(<SlateContext.Provider value={{ ...ctx, trackRecord: {}, statsLoading: true }}><PredictionBreakdown match={m} /></SlateContext.Provider>)
+    const row = () => within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row')[1]
+    expect(row()).toHaveTextContent('Loading…')
+    expect(row()).not.toHaveTextContent('No sample')
+    rerender(<SlateContext.Provider value={{ ...ctx, trackRecord: {}, statsLoading: false }}><PredictionBreakdown match={m} /></SlateContext.Provider>)
+    expect(row()).toHaveTextContent('No sample')
+  })
+})
