@@ -4,10 +4,14 @@ import { SPORT_ORDER, sportMeta } from '../lib/catalog.js'
 import { slateKpis } from '../lib/matches.js'
 import { fmtInt } from '../lib/format.js'
 
-export default function Sports({ matches, stats, go }) {
+// `matches` is what the other pages list (today's finished games left out, I-19); the
+// "Settled today" column counts those finished games from the whole slate, as the Overview does.
+export default function Sports({ matches, allMatches = matches, stats, go }) {
   const bySport = {}
+  const allBySport = {}
   for (const m of matches) (bySport[m.sportKey] ??= []).push(m)
-  const keys = SPORT_ORDER.filter((k) => bySport[k]).concat(Object.keys(bySport).filter((k) => !SPORT_ORDER.includes(k)))
+  for (const m of allMatches) (allBySport[m.sportKey] ??= []).push(m)
+  const keys = SPORT_ORDER.filter((k) => allBySport[k]).concat(Object.keys(allBySport).filter((k) => !SPORT_ORDER.includes(k)))
 
   return (
     <div className="page page--sports">
@@ -28,8 +32,9 @@ export default function Sports({ matches, stats, go }) {
             </thead>
             <tbody>
               {keys.map((k) => {
-                const ms = bySport[k]
+                const ms = bySport[k] ?? []
                 const kp = slateKpis(ms)
+                const done = slateKpis(allBySport[k])
                 const { Icon, name } = sportMeta(k)
                 return (
                   <tr key={k}>
@@ -38,7 +43,7 @@ export default function Sports({ matches, stats, go }) {
                     <td className="ta-r num">{fmtInt(kp.predictions)}</td>
                     <td className="ta-r num">{fmtInt(kp.expertMatches)}</td>
                     <td className="ta-r num">{fmtInt(ms.filter((m) => m.probsSource === 'market').length)}</td>
-                    <td className="ta-r num">{kp.settled ? `${kp.won}–${kp.lost}${kp.void ? ` (${kp.void} void)` : ''}` : '—'}</td>
+                    <td className="ta-r num">{done.settled ? `${done.won}–${done.lost}${done.void ? ` (${done.void} void)` : ''}` : '—'}</td>
                     <td><AccuracyText row={stats?.bySport?.[k]} /></td>
                     <td>
                       <button type="button" className="btn btn--ghost" onClick={() => go('/predictions', { sport: k })} aria-label={`View ${name} predictions`}>
