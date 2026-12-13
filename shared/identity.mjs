@@ -29,6 +29,7 @@ const DROP = new Set(['fc', 'afc', 'cf', 'sc', 'fk', 'kf', 'nk', 'as', 'sk', 'ac
 const GENERIC = new Set(['united', 'city', 'town', 'rovers', 'athletic', 'county', 'wanderers', 'albion', 'real', 'sporting', 'olympic', 'olympique', 'dynamo', 'dinamo', 'inter', 'saint', 'st', 'borough', 'hotspur', 'rangers', 'celtic', 'women', 'u21', 'u23', 'u19', 'u20', 'u18', 'ii', 'b', 'reserves'])
 // Squad qualifiers: a reserve, youth or women's side is a different team.
 const SQUAD = /\b(u\d{2}|ii|b|reserves?|women|w)\b/
+const SQUAD_WORD = /^(u\d{2}|ii|b|reserves?|women|w)$/
 
 // Common short forms, by their key. Only unambiguous ones.
 export const TEAM_ALIASES = {
@@ -59,6 +60,7 @@ export const TEAM_ALIASES = {
   'erzurum bb': 'erzurumspor', 'bb erzurumspor': 'erzurumspor',
   // Live 2026-12-13: Sports Mole's short names split three Eredivisie/Primeira Liga fixtures in two.
   psv: 'psv eindhoven', az: 'az alkmaar',
+  'pusamania borneo': 'borneo samarinda', 'borneo fc samarinda': 'borneo samarinda',
   guimaras: 'vitoria guimaras', 'vitoria sc': 'vitoria guimaras', 'vitoria de guimaras': 'vitoria guimaras',
 }
 
@@ -82,9 +84,24 @@ function computeTeamKey(name) {
   const words = joinInitials(fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).map(umlaut))
   const joined = words.join(' ')
   if (TEAM_ALIASES[joined]) return TEAM_ALIASES[joined]
-  const kept = words.map((w) => w.replace(/'/g, '')).filter((w) => w && !DROP.has(w))
+  const kept = joinSpor(words.map((w) => w.replace(/'/g, '')).filter((w) => w && !DROP.has(w)))
   const key = kept.join(' ')
-  return TEAM_ALIASES[key] ?? key
+  if (TEAM_ALIASES[key]) return TEAM_ALIASES[key]
+  // A reserve or youth side of an aliased club ("Athletic Bilbao B" = "Athletic Club B").
+  const squad = kept.length > 1 && SQUAD_WORD.test(kept[kept.length - 1]) ? kept[kept.length - 1] : null
+  const base = squad && TEAM_ALIASES[kept.slice(0, -1).join(' ')]
+  return base ? `${base} ${squad}` : key
+}
+
+// Turkish clubs are written "Somaspor" and "Soma Spor" by different sources: join a
+// trailing "spor" onto the word before it so both spellings key alike (live 2026-12-13).
+function joinSpor(words) {
+  const out = []
+  for (const w of words) {
+    if (w === 'spor' && out.length && !/^\d+$/.test(out[out.length - 1])) out[out.length - 1] += 'spor'
+    else out.push(w)
+  }
+  return out
 }
 
 /**

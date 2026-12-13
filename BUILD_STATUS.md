@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (Sports Mole short club names merge) · commit see `git log -1` · tests 1772/1772 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (Spor spellings and aliased reserve sides merge) · commit see `git log -1` · tests 1773/1773 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## "Spor" written apart, reserve sides of aliased clubs and Borneo's old name merge (2026-12-13)
+
+A scan of today's live slate for same-day football fixtures sharing exactly one team found
+more fixtures listed twice: "Menemen v Soma Spor Dernegi" beside "Menemen Belediye v Somaspor",
+"Erbaaspor v 68 Aksaray Belediyespor" beside "… Belediye Spor", "Athletic Club B v Ourense"
+beside "Athletic Bilbao B v UD Ourense", and "Borneo Samarinda v Persebaya Surabaya" beside
+"Pusamania Borneo v Persebaya Surabaya". Team keys now join a trailing "spor" onto the word
+before it (not after a number, so "Isparta 32 Spor" and "Spor Toto" are unchanged), apply an
+alias to a club's reserve or youth side ("Athletic Bilbao B" = "Athletic Club B", while the
+first team stays apart), and know Pusamania Borneo as Borneo Samarinda. "Istanbul" (Sports
+Mole's Başakşehir) still does not match Istanbulspor.
+
+Test: `tests/shared/identity.test.mjs`.
 
 ## Sports Mole's short club names no longer split fixtures in two (2026-12-13)
 
