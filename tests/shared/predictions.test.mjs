@@ -379,3 +379,23 @@ describe('clean sheet and first to score', () => {
     expect(g('First to score', 'Juventus', 1, 0)).toBe('void')
   })
 })
+
+describe('marketGroup', () => {
+  it('names the market a tip is counted under', async () => {
+    const { marketGroup } = await import('../../shared/predictions.mjs')
+    const g = (market, pick = 'Yes') => marketGroup(tip('sk', market, pick), 'Hibernian', 'Rangers')
+    expect(g('Match Result', 'Hibernian to win')).toBe('Match Result')
+    expect(g('Over 2.5 goals')).toBe('Total Goals')
+    expect(g('Game to feature fewer than 2.5 goals')).toBe('Total Goals')
+    expect(g('Both sides to score')).toBe('Both Teams To Score')
+    expect(g('btts')).toBe('Both Teams To Score')
+    expect(g('Hibernian to score')).toBe('Team To Score')
+    expect(g('Celtic to score')).toBe('Team To Score') // not a side here, still a team-to-score tip
+    expect(g('Rangers to keep a clean sheet')).toBe('Clean Sheet')
+    expect(g('First to score', 'Rangers')).toBe('First Goal')
+    expect(g('Over 10.5 corners', 'No')).toBe('Corners')
+    expect(g('Over 4.5 cards', 'No')).toBe('Cards')
+    expect(g('Amine Gouiri to score or assist for Marseille')).toBe('Other')
+    expect(g('First-half winners', 'Rangers')).toBe('Other')
+  })
+})

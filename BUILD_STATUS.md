@@ -1,9 +1,19 @@
 # Build status
-_Last iteration: 2026-12-13 (clean sheet, first to score) · commit see `git log -1` · tests 1736/1736 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (stats grouped by market) · commit see `git log -1` · tests 1738/1738 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Statistics group tips by market, not by wording (2026-12-13)
+
+The Analytics "Hit rate by market" table had 17 rows on production: "Over 2.5 goals", "Both
+sides to score", "Game to feature more than 2.5 goals" and one row per "<team> to score" ("Gent",
+"St. Truiden", "Pafos FC", "Millwall"…). New `marketGroup` (shared/predictions.mjs) names the
+market a tip is counted under: the app's market for the tip as `questionTip` reads it (so the
+goal and both-teams questions join Total Goals and Both Teams To Score), Team To Score and Clean
+Sheet for any team, Corners, Cards, else Other. `computeStats` uses it for the match-level and
+prediction-level by-market counts. Stored tips are unchanged.
 
 ## Clean sheet and first to score graded where the score decides (2026-12-13)
 

@@ -13,7 +13,7 @@
 // (percent, 1 dp) and `settled` (= n) are kept for display and older clients.
 import { RETAIN_DAYS } from './store.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
-import { pickHeadline, normalizeMatch } from '../../shared/predictions.mjs'
+import { pickHeadline, normalizeMatch, marketGroup } from '../../shared/predictions.mjs'
 import { wilson, SMALL_SAMPLE, logLoss, rps, brier, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 import { FORECASTERS, outcomeIndex, isPreKickoff } from '../../shared/forecasts.mjs'
 import { buildConsensus, probsSourceOf, CONSENSUS_KEYS } from '../../shared/predictions.mjs'
@@ -320,7 +320,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         bySport[sport.key][st]++
         const src = m.result.tip?.source ?? 'unknown'
         ;(bySource[src] ??= blank())[st]++
-        const market = m.result.tip?.market ?? 'Unknown'
+        const market = m.result.tip ? marketGroup(m.result.tip, m.home, m.away) : 'Unknown'
         ;(byMarket[market] ??= blank())[st]++
 
         const grades = m.result.tipResults
@@ -334,7 +334,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
           seenTips.add(tk)
           pred.overall[g]++
           ;(pred.bySource[t.source] ??= blank())[g]++
-          ;(pred.byMarket[t.market] ??= blank())[g]++
+          ;(pred.byMarket[marketGroup(t, m.home, m.away)] ??= blank())[g]++
           ;(pred.bySport[sport.key] ??= blank())[g]++
           ;((pred.bySourceSport[t.source] ??= {})[sport.key] ??= blank())[g]++
         })
