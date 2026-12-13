@@ -33,10 +33,11 @@ export function DateNavigator({ dates, value, onChange }) {
               className={`daychip ${on ? 'is-on' : ''}`}
               aria-current={on ? 'date' : undefined}
               onClick={() => onChange(d.date)}
+              // One name that starts with the visible text (WCAG 2.5.3). Built from separate
+              // spans it read "Sat 12 Dec , 101 won 115 lost" (2026-12-13).
+              aria-label={`${i === 0 ? `Latest, ${fmtDateShort(d.date)}` : fmtDateShort(d.date)}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}
             >
-              {/* Visible text is part of the name (WCAG 2.5.3); the rest is for screen readers. */}
               <span className="daychip-day">{i === 0 ? 'Latest' : fmtDateShort(d.date)}</span>
-              <span className="sr-only">{`${i === 0 ? `, ${fmtDateShort(d.date)}` : ''}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}</span>
               <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : `${d.total ?? ''}`}</span>
             </button>
           )
