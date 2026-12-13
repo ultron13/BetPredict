@@ -415,14 +415,15 @@ export function parseStatarea(html) {
  * and Stranraer v Forfar Athletic on 12 Dec, whose tips otherwise stay pending for good). Any
  * competition: a postponement does not depend on extra time.
  */
-export function parseStatareaPostponed(html) {
+export function parseStatareaPostponed(html, { withTime = false } = {}) {
   const out = []
   for (const block of String(html).split("<div class='competition").slice(1)) {
     const competition = decode(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '').trim()
     for (const row of block.split("<div class='cmatch'>").slice(1)) {
       if (!/<div class='result'><div class='cancel'>\s*post\s*<\/div>/i.test(row)) continue
       const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
-      if (teams) out.push({ home: oneWomenMark(decode(teams[1]).trim()), away: oneWomenMark(decode(teams[2]).trim()), competition })
+      const time = withTime ? /<div class='time'>(\d{2}:\d{2})<\/div>/.exec(row)?.[1] ?? null : undefined
+      if (teams) out.push({ home: oneWomenMark(decode(teams[1]).trim()), away: oneWomenMark(decode(teams[2]).trim()), competition, ...(withTime ? { time } : {}) })
     }
   }
   return out
