@@ -171,6 +171,17 @@ export function settleTip(tip, hg, ag, home, away) {
     const happened = tip.market === 'Team To Score' ? (tip.side === 'home' ? hg : ag) > 0 : (tip.side === 'home' ? ag : hg) === 0
     return yes === happened ? 'won' : 'lost'
   }
+  // A player "to score (or assist) for <team>" (2026-12-13: "Louis Mafouta to score for Le
+  // Mans: Yes" in a 2-0 home win): settled only when that team scored nothing, as nobody
+  // scored or assisted for it; otherwise who scored is not known.
+  const player = /^.+? to (?:score|assist|score or assist) for (.+)$/i.exec(String(tip.market || '').trim())
+  if (player) {
+    const yes = /^yes$/i.test(String(tip.pick).trim())
+    const no = /^no$/i.test(String(tip.pick).trim())
+    const side = pickedSide(player[1], home, away)
+    if (!side || (!yes && !no) || (side === 'home' ? hg : ag) > 0) return 'void'
+    return yes ? 'lost' : 'won'
+  }
   // First to score (2026-12-13: "First to score: Sporting CP" was graded void): the score
   // settles it when at most one side scored; with both on the sheet the order is not known.
   if (FIRST_GOAL.test(String(tip.market || '').toLowerCase().trim())) {

@@ -104,3 +104,16 @@ describe('ING-07 and ING-10: tips and markets', () => {
     expect(dedupeTips()).toEqual([])
   })
 })
+
+// 2026-12-13: "Egnatia Rrogozhinë to win" was graded void for "Kf Egnatia" v Kauno Zalgiris:
+// KF (Albania, Kosovo) and NK (Slovenia, Croatia) are club-type prefixes like FC and FK.
+describe('KF and NK club prefixes', () => {
+  it('are dropped like FC and FK', async () => {
+    const { teamKey, sameTeam } = await import('../../shared/identity.mjs')
+    expect(teamKey('Kf Egnatia')).toBe('egnatia')
+    expect(teamKey('NK Celje')).toBe('celje')
+    expect(sameTeam('Egnatia Rrogozhinë', 'Kf Egnatia')).toBe(true)
+    expect(sameTeam('NK Celje', 'Celje')).toBe(true)
+    expect(sameTeam('NK Maribor', 'NK Celje')).toBe(false)
+  })
+})
