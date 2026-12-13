@@ -345,7 +345,7 @@ const retiredNote = (n) => (n === 0 ? null
     : ` ${n} picks from the retired placeholder model are hidden: they were not real predictions.`)
 
 export function PredictionBreakdown({ match }) {
-  const { sources, trackRecord, trackRecordByMarket, generatedAt, slateDate } = useSlateContext()
+  const { sources, trackRecord, trackRecordByMarket, statsLoading, generatedAt, slateDate } = useSlateContext()
   const grades = match.result?.tipResults
   // Selections this match offers the slip (open matches only), by market + pick.
   const options = useMemo(() => {
@@ -396,7 +396,7 @@ export function PredictionBreakdown({ match }) {
                   <td className="strong">{t.pick}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
-                  <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${tr.accuracy}% (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : <span className="muted">No sample</span>}</td>
+                  <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${tr.accuracy}% (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : statsLoading ? <span className="muted" aria-busy="true">Loading…</span> : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
                   <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
                   {options.size > 0 && <td><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}

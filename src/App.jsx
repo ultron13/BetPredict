@@ -143,7 +143,9 @@ export default function App() {
   const trackRecordByMarket = useMemo(() => data.stats?.predictions?.bySourceMarket ?? {}, [data.stats])
   const dependence = data.stats?.dependence ?? null
   const consensusModel = data.stats?.consensusModel ?? null
-  const ctx = useMemo(() => ({ sources: sourcesMap, trackRecord, trackRecordByMarket, dependence, consensusModel, generatedAt: slate?.generatedAt, slateDate: slate?.slateDate }), [sourcesMap, trackRecord, trackRecordByMarket, dependence, consensusModel, slate?.generatedAt, slate?.slateDate])
+  // While the statistics load (2 s on a cold API), a tip's track record is "loading", not "No sample".
+  const statsLoading = data.metaStatus === 'loading'
+  const ctx = useMemo(() => ({ sources: sourcesMap, trackRecord, trackRecordByMarket, statsLoading, dependence, consensusModel, generatedAt: slate?.generatedAt, slateDate: slate?.slateDate }), [sourcesMap, trackRecord, trackRecordByMarket, statsLoading, dependence, consensusModel, slate?.generatedAt, slate?.slateDate])
 
   // Dates for the navigator: the retained index, or just this slate if no index.
   const dates = useMemo(() => {

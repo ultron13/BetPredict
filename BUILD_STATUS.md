@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-13 (track record per market) · commit see `git log -1` · tests 1764/1764 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (track record loading state) · commit see `git log -1` · tests 1765/1765 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Track records say "Loading…" while the statistics load (2026-12-13)
+
+On a live match page every row of the prediction table read "No sample" for the 2 s the
+statistics took to load, then changed to the real figures. While they load (`metaStatus`), the
+cell now reads "Loading…" (`aria-busy`); "No sample" is kept for a source with no graded tips.
 
 ## A tip's track record is its source's record on that market (2026-12-13)
 
