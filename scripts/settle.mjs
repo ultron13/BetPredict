@@ -87,10 +87,16 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     // I-15: final scores from SoccerVital match pages for matches the APIs do not list.
     // I-24: oldest slate first. Its pages are the likeliest to be final, and the newest slate
     // (its evening matches just over) can no longer use up the run's page budget.
+    const svMoved = new Set()
     for (const [, slate] of [...loaded].reverse()) {
-      for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg) })) {
+      const moved = []
+      for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg), moved })) {
         addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital')
         svFinals++
+      }
+      if (moved.length) {
+        svMoved.add(slate)
+        log.log(`[settle] ${slate.slateDate}: ${moved.length} match(es) moved to a later date per SoccerVital`)
       }
     }
     // I-24: Statarea date pages, one per slate day that is over (league matches only), only
@@ -110,7 +116,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       // Matches the source says were postponed: shown as such, never graded.
       const postponed = markPostponed(slate, saPages.postponed, now().toISOString())
       if (postponed) log.log(`[settle] ${d}: ${postponed} match(es) postponed per Statarea`)
-      if (n.settled || n.backfilled || marked || named || postponed) await store.saveSlate(d, slate)
+      if (n.settled || n.backfilled || marked || named || postponed || svMoved.has(slate)) await store.saveSlate(d, slate)
       settled += n.settled
       backfilled += n.backfilled
       slates.push(slate)

@@ -29,12 +29,33 @@ export function parseSoccerVitalFinal(html) {
   return m ? { hg: Number(m[1]), ag: Number(m[2]) } : null
 }
 
+const SV_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+/**
+ * The match date a SoccerVital match page states in its title ("… Match Preview - Monday 14th
+ * December 2026 - Poland Ekstraklasa"), as YYYY-MM-DD, else null. A page keeps its address when
+ * the match is moved, and the title then names the new date (live 2026-12-13: Piast Gliwice v
+ * Zaglebie Lubin, listed for 12 Dec, now "Monday 14th December 2026").
+ */
+export function parseSoccerVitalDate(html) {
+  const title = /<title>([^<]*)<\/title>/i.exec(String(html))?.[1] ?? ''
+  const m = /\b(\d{1,2})(?:st|nd|rd|th)\s+([A-Za-z]+)\s+(\d{4})\b/.exec(title)
+  if (!m) return null
+  const month = SV_MONTHS.indexOf(m[2].toLowerCase())
+  if (month < 0) return null
+  const d = new Date(Date.UTC(Number(m[3]), month, Number(m[1])))
+  return d.getUTCDate() === Number(m[1]) ? d.toISOString().slice(0, 10) : null
+}
+
 /**
  * Final scores for `slate`'s unsettled football matches with a SoccerVital page:
  * [{ home, away, hg, ag, date }] in the slate's own team names. Uses and decrements
- * `budget.left` per page fetched; a failed fetch is skipped (tried again next run).
+ * `budget.left` per page fetched; a failed fetch is skipped (tried again next run). A page
+ * without a final score whose title dates the match after the day it was due marks the match
+ * postponed (`m.postponed`, with the new date); `moved` collects those matches. The page is
+ * still read on later runs, so the match settles once it is played.
  */
-export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = new Date(), budget = { left: SV_PAGES_PER_RUN }, log = (..._args) => {} } = {}) {
+export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = new Date(), budget = { left: SV_PAGES_PER_RUN }, log = (..._args) => {}, moved = [] } = {}) {
   const out = []
   for (const sport of slate?.sports ?? []) {
     if (sport.key !== 'football') continue
@@ -48,8 +69,21 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
       if (!page) continue
       budget.left--
       try {
-        const final = parseSoccerVitalFinal(await fetchHtml(page))
+        const html = await fetchHtml(page)
+        const final = parseSoccerVitalFinal(html)
         if (final) out.push({ home: m.home, away: m.away, ...final, date: slate.slateDate })
+        else {
+          const due = m.kickoffUtc ? m.kickoffUtc.slice(0, 10) : slate.slateDate
+          // Near midnight UTC the title's day may be the next one in another zone: only a
+          // move of two days or more counts then.
+          const hour = m.kickoffUtc ? Number(m.kickoffUtc.slice(11, 13)) : 12
+          const after = due && (hour >= 22 || hour < 2) ? addDays(due, 1) : due
+          const to = parseSoccerVitalDate(html)
+          if (to && after && to > after && m.postponed?.rescheduledTo !== to) {
+            m.postponed = { source: 'SoccerVital', rescheduledTo: to, checkedAt: now.toISOString() }
+            moved.push(m)
+          }
+        }
       } catch (e) {
         log(`[settle] SoccerVital ${page}: ${e.message}`)
       }

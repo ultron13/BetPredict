@@ -125,3 +125,64 @@ describe('postponed matches on the day itself (live 2026-12-13: two Regionalliga
     expect(buildAccumulators(s(), { sizes: [8], tickets: 1 })[0]).toMatchObject({ status: 'insufficient', qualifying: 6 })
   })
 })
+
+describe('a match SoccerVital has moved to a later date (live 2026-12-13: Piast Gliwice v Zaglebie Lubin)', async () => {
+  const { parseSoccerVitalDate, soccerVitalFinals } = await import('../../scripts/lib/soccervital-results.mjs')
+  const page = (date, result = '<div class="resultitle"></div> <div class="timeresult">18:00</div>') =>
+    `<html><head><title>Piast Gliwice vs Zaglebie Lubin Prediction, Tip and Match Preview - ${date} - Poland Ekstraklasa</title></head><body><td id="loadresult" class="score"> ${result} </td></body></html>`
+  const svTip = (url) => ({ ...tip('sv', 'Match Result', 'Piast Gliwice to win'), sourceUrl: url })
+  const sv = (id, kickoffUtc) => match({ id, home: `Home ${id}`, away: `Away ${id}`, kickoffUtc, tips: [svTip(`https://www.soccervital.com/${id}-soccer-prediction-x.html`)] })
+
+  it('reads the date the page title states', () => {
+    expect(parseSoccerVitalDate(page('Monday 14th December 2026'))).toBe('2026-12-14')
+    expect(parseSoccerVitalDate(page('Saturday 1st August 2026'))).toBe('2026-08-01')
+    expect(parseSoccerVitalDate(page('Monday 31st February 2026'))).toBeNull()
+    expect(parseSoccerVitalDate('<title>no date</title>')).toBeNull()
+  })
+
+  it('marks a match whose page now names a later date, keeps reading it, and settles a played one', async () => {
+    const s = slate('2026-12-12', [{ key: 'football', matches: [
+      sv('moved', '2026-12-12T17:00:00.000Z'),
+      sv('same', '2026-12-12T15:00:00.000Z'),
+      sv('late', '2026-12-12T23:30:00.000Z'), // a next-day title near midnight is not a move
+      sv('played', '2026-12-12T13:00:00.000Z'),
+    ] }])
+    const pages = {
+      moved: page('Monday 14th December 2026'),
+      same: page('Saturday 12th December 2026'),
+      late: page('Sunday 13th December 2026'),
+      played: page('Monday 14th December 2026', '<div class="resultitle">2 - 1</div> <div class="timeresult">FT</div>'),
+    }
+    const fetchHtml = vi.fn(async (u) => pages[/com\/(\w+)-soccer/.exec(u)[1]])
+    const moved = []
+    const out = await soccerVitalFinals(s, { fetchHtml, now: new Date('2026-12-13T09:00:00Z'), moved })
+    expect(out).toEqual([{ home: 'Home played', away: 'Away played', hg: 2, ag: 1, date: '2026-12-12' }])
+    const by = Object.fromEntries(s.sports[0].matches.map((m) => [m.id, m]))
+    expect(by.moved.postponed).toEqual({ source: 'SoccerVital', rescheduledTo: '2026-12-14', checkedAt: '2026-12-13T09:00:00.000Z' })
+    expect(moved).toEqual([by.moved])
+    for (const id of ['same', 'late', 'played']) expect(by[id].postponed).toBeUndefined()
+    // a later run reports it again only if the date changes
+    const again = []
+    await soccerVitalFinals(s, { fetchHtml, now: new Date('2026-12-13T10:00:00Z'), moved: again })
+    expect(again).toEqual([])
+    expect(fetchHtml.mock.calls.filter(([u]) => u.includes('/moved-')).length).toBe(2)
+  })
+
+  it('the settle run saves the slate and the details name the new date', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-sv-'))
+    const slates = { '2026-12-12': slate('2026-12-12', [{ key: 'football', matches: [sv('moved', '2026-12-12T17:00:00.000Z')] }]) }
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-12'],
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: vi.fn(async (d, s) => { slates[d] = s }),
+    }
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-14' } })
+    const log = { log: vi.fn(), warn: () => {} }
+    await run({ dataDir, store, collect, fetchHtml: async (u) => (u.includes('soccervital') ? page('Monday 14th December 2026') : ''), env: {}, now: () => new Date('2026-12-13T09:00:00Z'), log })
+    expect(store.saveSlate).toHaveBeenCalled()
+    expect(slates['2026-12-12'].sports[0].matches[0].postponed).toMatchObject({ source: 'SoccerVital', rescheduledTo: '2026-12-14' })
+    expect(log.log).toHaveBeenCalledWith('[settle] 2026-12-12: 1 match(es) moved to a later date per SoccerVital')
+    expect(describeMatch({ ...slates['2026-12-12'].sports[0].matches[0] }, {})).toContain('Postponed (per SoccerVital, now dated 2026-12-14)')
+  })
+})
