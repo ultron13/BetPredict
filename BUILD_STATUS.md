@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-12 (Overview counts today's finished games) · commit see `git log -1` · tests 1702/1702 (12 skipped) · coverage 97.72 % statements_
+_Last iteration: 2026-12-13 (Overview says why a ticket has no chance) · commit see `git log -1` · tests 1704/1704 (12 skipped) · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Overview says why a ticket has no chance (2026-12-13)
+
+Found on the live Overview (375 px): all 66 of today's tickets have no estimated chance,
+because no leg has a probability (`THE_ODDS_API_KEY` is not set and the model is off; both
+are the owner's decisions, under "Needs the user"). The BetPredict accumulator card showed
+"Estimated chance —" and "Fair odds —" with no reason. It now says "Not available" and
+"N of M legs are expert picks with no probability estimate, so the chance is not shown
+rather than guessed", the wording the Accumulators page already uses. Tickets with estimates
+are unchanged (test). Also checked on the live data and left alone, because they are
+correct: yesterday's 44 pending tips are in competitions with no permitted result source
+(16 FA Trophy ties, which Statarea results skip on purpose because a cup score may include
+extra time), and spot-checked grades (2-2 with a "Draw" tip won) are right.
 
 ## Overview counts today's finished games (2026-12-12)
 

@@ -159,6 +159,8 @@ export function FeaturedAccaPanel({ slate, go }) {
   const winner = useLatestWinner()
   const acca = (slate.accumulators || []).find((a) => a.status === 'built')
   const grade = acca ? gradeAccumulator(acca, slate) : null
+  // Same wording as the Accumulators page: a ticket with an unpriced leg shows no chance.
+  const unestimated = Boolean(acca && !acca.legacy && acca.unestimatedLegs > 0 && !(acca.combinedProb > 0))
   return (
     <Panel
       title="BetPredict accumulator"
@@ -174,11 +176,16 @@ export function FeaturedAccaPanel({ slate, go }) {
           </div>
           {acca.legacy && <p className="dash-note">Built with the retired placeholder model: its chance and fair odds are not shown.</p>}
           <dl className="mini-figures">
-            <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? '—' : oneIn(acca.combinedProb)}</dd></div>
-            <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : fmtOdds(acca.fairOdds)}</dd></div>
+            <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? '—' : unestimated ? 'Not available' : oneIn(acca.combinedProb)}</dd></div>
+            <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : unestimated ? 'Not available' : fmtOdds(acca.fairOdds)}</dd></div>
             <div><dt>Expert + model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
             <div><dt>Legs won</dt><dd className="num">{grade.won} of {acca.size} <small className="muted">{grade.lost} lost · {grade.pending} pending</small></dd></div>
           </dl>
+          {unestimated && (
+            <p className="dash-note">
+              {acca.unestimatedLegs} of {acca.size} legs are expert picks with no probability estimate, so the chance is not shown rather than guessed.
+            </p>
+          )}
           {slip && (
             <button type="button" className="btn" onClick={() => { slip.loadLegs(accaToSlipLegs(acca, slate), `BetPredict ${acca.size}-selection`); go('/builder') }}>
               <Calculator {...ICON} /> Open in builder
