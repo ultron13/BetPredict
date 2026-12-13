@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (AI summaries wait for the allowance reset) · commit see `git log -1` · tests 1870/1870 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (Guatemala team names: one fixture, not two) · commit see `git log -1` · tests 1872/1872 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Guatemala team names: one fixture, not two (2026-12-14)
+- **Found live:** today's slate listed the Guatemalan playoff twice: "Antigua Guatemala v Club Xelaju" (bettingexpert, no tip) and "Antigua GFC v Xelaju" (Statarea, tipped). `sameTeam('Antigua Guatemala', 'Antigua GFC')` was false.
+- **Fix:** TEAM_ALIASES `'antigua guatemala': 'antigua gfc'` (shared/identity.mjs). "Antigua and Barbuda" stays a different team.
+- **Tests:** tests/shared/identity.test.mjs: the names match and `sameFixture` calls the rows the same fixture.
+- Also seen, not changed: SoccerVital match pages state the final score only after the site's overnight rebuild (12 Dec: every SoccerVital result landed at 00:39 UTC). Reading the score earlier would need SoccerVital's separate score file, which was not used.
+- Verify: 1872 passed (12 skipped), coverage 97.68 % statements.
 
 ## AI summaries wait for the daily allowance to reset (2026-12-14)
 - **Found live:** after the free OpenRouter allowance ran out at 22:17 UTC, the summaries schedule kept running every 15 minutes overnight. Each run sent another request, OpenRouter refused it, and the slate was saved again with the same note. Nothing can succeed before midnight UTC, so those were wasted calls and function runs.
