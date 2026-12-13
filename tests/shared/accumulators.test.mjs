@@ -321,6 +321,21 @@ describe('AI summaries', () => {
     expect(p).toContain('backed by BetPredict Model and SportsMole')
     expect(accaPrompt(six)).toContain('backed by BetPredict Model and sm')
     expect(p.split('\n').filter((l) => /^\d+\. /.test(l))).toHaveLength(6)
+    // Estimates and model picks exist here, so the weakest legs and the agreement are asked for.
+    expect(p).toMatch(/name the one or two weakest legs/)
+    expect(p).toMatch(/backed by both an expert source and the BetPredict Model/)
+  })
+  // Live 2026-12-13: with no estimate and no model pick on any leg, the fixed instructions
+  // still asked for the weakest legs by probability and the expert-model agreement, and the
+  // summary read "Zero legs are backed by both … so both legs are the weakest on the ticket".
+  it('asks only for what the legs can support when no leg has an estimate or a model pick', () => {
+    const legs = ['A', 'B'].map((h) => ({ home: h, away: `${h}2`, sport: 'football', market: 'Match Result', pick: `${h} to win`, prob: null, probFrom: null, backers: ['sm', 'sk'] }))
+    const p = accaPrompt({ size: 2, ticket: 1, combinedProb: null, legs })
+    expect(p).toMatch(/No leg has a probability estimate/)
+    expect(p).toMatch(/do not call any leg weak, weakest or strongest/)
+    expect(p).not.toMatch(/name the one or two weakest legs/)
+    expect(p).toMatch(/No leg has a BetPredict Model pick: do not mention the model/)
+    expect(p).not.toMatch(/backed by both an expert source and the BetPredict Model/)
   })
 })
 

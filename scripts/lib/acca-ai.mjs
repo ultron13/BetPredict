@@ -4,13 +4,33 @@ import { chat } from './openrouter.mjs'
 import { oneIn, probFromLabel, ACCA_SIZES } from '../../shared/accumulators.mjs'
 
 const PROMPT = `You write a short, neutral summary of a sports accumulator for BetPredict.
-Use only the legs listed. In 2-3 sentences: say how many legs are backed by both an expert source and the BetPredict Model, name the market mix, and name the one or two weakest legs (lowest estimated probability).
+Use only the legs listed. In 2-3 sentences, cover what the "Write about" lines after the legs ask for, and nothing they rule out.
 State the estimated chance exactly as given. Never present anything as certain or free of risk. No staking advice, no instructions to bet. Plain text, no lists, no headings.`
 
 export function accaPrompt(acca, sources = {}) {
   const name = (s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
   const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${l.backers.map(name).join(' and ')}`)
-  return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}`
+  return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
+}
+
+/**
+ * What the summary may cover, from what the legs actually carry. Live 2026-12-13: with no
+ * estimate and no model pick on any leg, fixed instructions to name the weakest legs by
+ * probability and count expert-model agreement gave "Zero legs are backed by both … so both
+ * legs are the weakest on the ticket".
+ */
+export function accaAsks(acca) {
+  const asks = ['the market mix']
+  if (acca.legs.some((l) => l.backers.includes('model'))) asks.push('how many legs are backed by both an expert source and the BetPredict Model')
+  else asks.push('No leg has a BetPredict Model pick: do not mention the model')
+  const estimated = acca.legs.filter((l) => Number.isFinite(l.prob))
+  if (estimated.length) asks.push('name the one or two weakest legs (lowest estimated probability)')
+  if (estimated.length < acca.legs.length) {
+    asks.push(estimated.length
+      ? 'legs marked "no probability estimate" cannot be ranked: do not call them weak, weakest or strongest'
+      : 'No leg has a probability estimate: say so once, and do not call any leg weak, weakest or strongest; you may say how many sources back each leg')
+  }
+  return asks
 }
 
 /** Default number of tickets summarised per day: ticket 1 of each size (11 since 2-, 4- and 5-leg tickets were added). */

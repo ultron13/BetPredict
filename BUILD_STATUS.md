@@ -1,9 +1,27 @@
 # Build status
-_Last iteration: 2026-12-13 (option rows wrap on phones) · commit see `git log -1` · tests 1715/1715 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (AI ticket summaries ask only for what the legs support) · commit see `git log -1` · tests 1716/1716 (12 skipped) · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## AI ticket summaries ask only for what the legs support (2026-12-13)
+
+Found on the live slate: today's 2-leg ticket 1 summary read "Zero legs are backed by both an
+expert source and the BetPredict Model, and neither selection has a probability estimate, so
+both legs are the weakest on the ticket." The fixed instructions always asked for the weakest
+legs by estimated probability and the expert-model agreement, though no leg had an estimate or
+a model pick. `accaPrompt` now ends with "Write about" lines from `accaAsks(acca)`: the
+agreement only when a leg has a model pick (otherwise "do not mention the model"); the weakest
+legs only among legs with an estimate; legs without one are never called weak or strongest.
+Tried on today's real tickets with the free model:
+- 2 legs: "…The first leg is backed by four sources and the second by three sources, but no
+  leg has a probability estimate. The estimated chance that every leg wins is not available
+  (some legs have no estimate)."
+- 6 legs: "…three Match Result selections with three Total Goals Over 2.5 selections. No leg
+  has a probability estimate, … The first three legs are each backed by four sources, while
+  the final three are each backed by three sources."
+Today's stored summaries stay as written; the midnight build writes the next ones.
 
 ## Option rows wrap on phones (2026-12-13)
 
