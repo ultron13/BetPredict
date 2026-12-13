@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (twin copies counted once) · commit see `git log -1` · tests 1755/1755 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (stats 18 s → 0.3 s) · commit see `git log -1` · tests 1759/1759 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## /api/stats: 18 s of computation down to 0.3 s (2026-12-13)
+
+On production a cold `/api/stats` took about 9 s (each period computed separately); locally
+`computeStats` on the four live slates took 17.9 s. Almost all of it was `teamKey`/`sameTeam`,
+called from the renamed-match fallback (`legMatch`): every mixed-ticket leg for another day's
+game was looked for by teams on the batch's slate, which never holds it, and every ticket rebuilt
+the slate's id index. Now a leg for another day is not searched for (it carries the grade its own
+day gave it; the settle step that stamps those grades asks for the search), a slate's index is
+built once (`WeakMap`), and `teamKey` is memoised (bounded at 20,000 names). 0.33 s locally. The
+output was compared with main's on the same slates: identical except 4 mixed legs (Gladbach v
+Frankfurt, 12 Dec) that main showed pending because an unsettled preview copy on the batch's
+slate hid the grade they had from their own day; they now show it.
 
 ## A twin-settled copy is never counted twice (2026-12-13)
 

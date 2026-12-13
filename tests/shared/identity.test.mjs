@@ -153,3 +153,11 @@ describe('fixture identity and twin-settled copies', () => {
     expect(fixtureIdentities(slates).duplicates.size).toBe(0)
   })
 })
+
+describe('teamKey memo', () => {
+  it('returns the same key from the cache as computed', async () => {
+    const { teamKey } = await import('../../shared/identity.mjs')
+    for (const n of ['Borussia Mönchengladbach', 'AS Monaco', 'Kf Egnatia', '', null, undefined]) expect(teamKey(n)).toBe(teamKey(n))
+    expect(teamKey(null)).toBe(teamKey(''))
+  })
+})
