@@ -460,7 +460,7 @@ export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
   const from = zonedToUtc(dateISO, '00:00', tz)
   if (!pageZone || !from) return [dateISO]
   const to = new Date(Date.parse(from) + 86_400_000 - 60_000).toISOString()
-  return [...new Set([dateISO, localDate(from, pageZone), localDate(to, pageZone)])]
+  return [...new Set([dateISO, localDate(new Date(from), pageZone), localDate(new Date(to), pageZone)])]
 }
 
 /**
