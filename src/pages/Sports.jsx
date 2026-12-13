@@ -1,5 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
-import { Panel, AccuracyText, ICON } from '../components/ui.jsx'
+import { Panel, AccuracyText, ICON, TableScroll } from '../components/ui.jsx'
 import { SPORT_ORDER, sportMeta } from '../lib/catalog.js'
 import { slateKpis } from '../lib/matches.js'
 import { fmtInt } from '../lib/format.js'
@@ -12,7 +12,7 @@ export default function Sports({ matches, stats, go }) {
   return (
     <div className="page page--sports">
       <Panel title="Coverage by sport" meta="Today's slate per sport, with each sport's settled record over the retained window.">
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
@@ -50,7 +50,7 @@ export default function Sports({ matches, stats, go }) {
               })}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
     </div>
   )

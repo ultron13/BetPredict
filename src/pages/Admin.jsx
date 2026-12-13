@@ -3,7 +3,7 @@
 // endpoint and then reloads what it changed.
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, Power, ChevronDown, ChevronRight } from 'lucide-react'
-import { Panel, EmptyState, LoadingSkeleton, Figure, ICON } from '../components/ui.jsx'
+import { Panel, EmptyState, LoadingSkeleton, Figure, ICON, TableScroll } from '../components/ui.jsx'
 import { ProviderStatus } from '../components/ProviderStatus.jsx'
 import { admin } from '../lib/admin.js'
 import { useAuth } from '../hooks/useAuth.js'
@@ -71,7 +71,7 @@ function SourcesPanel() {
     <Panel title="Sources" id="admin-sources" meta="Switches apply from the next fetch run. Last run: the most recent finished fetch.">
       <Notice notice={act.notice} />
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No sources are registered' }}>
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead><tr><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Last run</th><th scope="col">Items</th><th scope="col">Switch</th></tr></thead>
             <tbody>
@@ -94,7 +94,7 @@ function SourcesPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </PanelBody>
     </Panel>
   )
@@ -259,12 +259,12 @@ function JobsPanel({ reloadKey }) {
       )}
     >
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: failures ? 'No failed runs' : 'No runs recorded yet', body: failures ? null : 'Runs are recorded when the fetch can reach the database.' }}>
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead><tr><th scope="col">Started</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Took</th><th scope="col">Error</th></tr></thead>
             <tbody>{(load.data ?? []).map((j) => <JobRow key={j.id} job={j} />)}</tbody>
           </table>
-        </div>
+        </TableScroll>
       </PanelBody>
     </Panel>
   )
@@ -278,7 +278,7 @@ function UsersPanel() {
     <Panel title="Users" id="admin-users" meta="Disabling an account signs it out everywhere and blocks sign-in. You cannot change your own account.">
       <Notice notice={act.notice} />
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No users yet' }}>
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead><tr><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Two-step sign-in</th><th scope="col">Joined</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
@@ -310,7 +310,7 @@ function UsersPanel() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </PanelBody>
     </Panel>
   )
@@ -361,7 +361,7 @@ function UsagePanel() {
   return (
     <Panel title="Assistant tool usage" id="admin-usage" meta="Every action the assistant has run, since counting began." actions={<button type="button" className="btn btn--ghost" onClick={load.reload}><RefreshCw {...ICON} size={14} /> Reload</button>}>
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'The assistant has not run any actions yet' }}>
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead><tr><th scope="col">Action</th><th scope="col">Calls</th><th scope="col">Failed</th></tr></thead>
             <tbody>
@@ -370,7 +370,7 @@ function UsagePanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </PanelBody>
     </Panel>
   )
@@ -397,7 +397,7 @@ function AuditPanel() {
   return (
     <Panel title="Admin changes" id="admin-audit" meta="The latest changes made in this console, newest first." actions={<button type="button" className="btn btn--ghost" onClick={load.reload}><RefreshCw {...ICON} size={14} /> Reload</button>}>
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No admin changes recorded yet' }}>
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead><tr><th scope="col">When</th><th scope="col">Admin</th><th scope="col">Change</th></tr></thead>
             <tbody>
@@ -406,7 +406,7 @@ function AuditPanel() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </PanelBody>
     </Panel>
   )

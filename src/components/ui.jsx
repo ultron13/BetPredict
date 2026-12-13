@@ -1,5 +1,5 @@
 // Small presentation primitives shared by every page.
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef } from 'react'
 import { RefreshCw, TriangleAlert, Inbox, ExternalLink } from 'lucide-react'
 import { ciText, nText } from '../lib/analytics.js'
 
@@ -110,4 +110,40 @@ export function AccuracyText({ row }) {
       <strong className="num">{row.accuracy}%</strong> <span className="muted num">{nText(row.settled)}{ciText(row) && ` · ${ciText(row)}`}</span>
     </span>
   )
+}
+
+/**
+ * A table's horizontal scroll box (2026-12-13: on a 390 px screen the Accumulators, Results and
+ * Sources tables scrolled sideways inside boxes a keyboard could not reach, as they held no
+ * link or button; WCAG 2.1.1). While its content is wider than the box it is a focusable region
+ * named after its table, so the arrow keys scroll it; otherwise it is a plain box and adds no
+ * Tab stop.
+ */
+export function TableScroll({ className = 'table-scroll', label, children }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const update = () => {
+      const table = el.querySelector('table')
+      const name = label ?? table?.getAttribute('aria-label') ?? table?.querySelector('caption')?.textContent?.trim() ?? 'Table'
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.setAttribute('tabindex', '0')
+        el.setAttribute('role', 'region')
+        el.setAttribute('aria-label', `${name} (scrolls sideways)`)
+      } else {
+        el.removeAttribute('tabindex')
+        el.removeAttribute('role')
+        el.removeAttribute('aria-label')
+      }
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    const table = el.querySelector('table')
+    if (table) ro.observe(table)
+    return () => ro.disconnect()
+  }, [label])
+  return <div ref={ref} className={className}>{children}</div>
 }

@@ -1,4 +1,4 @@
-import { Panel, ExternalAnchor, ICON } from '../components/ui.jsx'
+import { Panel, ExternalAnchor, ICON, TableScroll } from '../components/ui.jsx'
 import { KindTag } from '../components/predictions.jsx'
 import { PROVIDERS, sportMeta } from '../lib/catalog.js'
 import { fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
@@ -25,7 +25,7 @@ export function SettlementCoverage({ coverage }) {
         {/* ODbL 1.0 attribution, as www.openligadb.de/lizenz asks (I-24). */}
         Daten von OpenLigaDB (<a href="https://www.openligadb.de" target="_blank" rel="noreferrer">www.openligadb.de</a>), lizenziert unter ODbL 1.0
       </p>
-      <div className="table-scroll">
+      <TableScroll className="table-scroll">
         <table className="data-table" aria-label="Settlement coverage per competition">
           <thead>
             <tr>
@@ -52,7 +52,7 @@ export function SettlementCoverage({ coverage }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </>
   )
 }
@@ -85,7 +85,7 @@ export default function Sources({ slate, matches, origin, stats }) {
           ? `Integration report from the run that built ${slate.slateDate} (finished ${fmtDateTime(slate.ingest.finishedAt)}).`
           : `This slate (${slate.slateDate}) predates integration reports, so no provider status was recorded. Counts below are taken from the slate itself.`}
       >
-        <div className="table-scroll">
+        <TableScroll className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
@@ -120,7 +120,7 @@ export default function Sources({ slate, matches, origin, stats }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       </Panel>
 
       <Panel title="Settlement coverage" meta="Tipped matches over the last 31 days, each fixture once, by whether a result source lists them.">

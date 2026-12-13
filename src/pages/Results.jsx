@@ -1,4 +1,4 @@
-import { Panel, Figure, EmptyState } from '../components/ui.jsx'
+import { Panel, Figure, EmptyState, TableScroll } from '../components/ui.jsx'
 import { DateNavigator } from '../components/filters.jsx'
 import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
@@ -33,7 +33,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
           <Figure label="Hit rate" value={k.accuracy != null ? fmtPct(k.accuracy) : '—'} note={k.won + k.lost ? `${nText(k.won + k.lost)} · ${ciText(k)}` : 'No graded picks'} />
         </dl>
         {settled.length ? (
-          <div className="table-scroll">
+          <TableScroll className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
@@ -62,7 +62,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         ) : (
           <EmptyState title="No settled matches for this day">
             Results appear after the settlement run finds final scores.{' '}

@@ -6,7 +6,7 @@ import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneI
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
-import { Panel, EmptyState, ICON, AccuracyText } from '../components/ui.jsx'
+import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
@@ -153,7 +153,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
         )}
       </div>
 
-      <div className="table-wrap">
+      <TableScroll className="table-wrap">
         <table className="data-table acca-legs">
           <caption className="sr-only">Selections in the {acca.size}-selection accumulator</caption>
           <thead>
@@ -186,7 +186,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </article>
   )
 }
@@ -195,7 +195,7 @@ function TrackRecord({ rows }) {
   const sizes = ACCA_SIZES.filter((s) => rows?.[s])
   if (!sizes.length) return <p className="muted panel-pad">No accumulators have been graded in the 31-day window yet.</p>
   return (
-    <div className="table-wrap">
+    <TableScroll className="table-wrap">
       <table className="data-table">
         <thead>
           <tr>
@@ -217,7 +217,7 @@ function TrackRecord({ rows }) {
           })}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

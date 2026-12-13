@@ -3,7 +3,7 @@
 // own daily accumulators, with the winners.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton } from '../components/ui.jsx'
+import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
 import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
@@ -212,7 +212,7 @@ function MyBets({ slate, go }) {
       {rows.length === 0 ? (
         <p className="muted">No {filter === 'cashed' ? 'cashed-out' : filter} bets.</p>
       ) : (
-        <div className="table-wrap">
+        <TableScroll className="table-wrap">
           <table className="data-table">
             <caption className="sr-only">Tracked bets</caption>
             <thead>
@@ -269,7 +269,7 @@ function MyBets({ slate, go }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
       <p className="acca-note">
         Returns use your own price for a leg when you entered one, otherwise the slate price, which may be a model or estimated fair price.
@@ -384,7 +384,7 @@ function SizeBreakdown({ bets, currency }) {
   return (
     <section aria-labelledby="size-title" className="tracker-chart">
       <h3 id="size-title" className="subhead">By size</h3>
-      <div className="table-wrap">
+      <TableScroll className="table-wrap">
         <table className="data-table">
           <caption className="sr-only">Tracked bets by number of legs</caption>
           <thead>
@@ -409,7 +409,7 @@ function SizeBreakdown({ bets, currency }) {
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </section>
   )
 }
@@ -479,7 +479,7 @@ function AccaHistory() {
       {rows.length === 0 ? (
         <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the retained window yet.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the retained window.`}</p>
       ) : (
-        <div className="table-wrap">
+        <TableScroll className="table-wrap">
           <table className="data-table">
             <caption className="sr-only">BetPredict accumulator history</caption>
             <thead>
@@ -490,7 +490,7 @@ function AccaHistory() {
             </thead>
             <tbody>{rows.map((a) => <HistoryRow key={`${a.date}|${a.size}|${a.ticket ?? 1}`} a={a} />)}</tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
     </>
   )
@@ -521,7 +521,7 @@ export function SavedOutcomes({ slate }) {
         <Figure label="Pending" value={o.pending} />
         <Figure label="Win rate" value={o.winRate != null ? fmtPct(o.winRate) : '—'} note={nText(o.settled)} />
       </dl>
-      <div className="table-scroll">
+      <TableScroll className="table-scroll">
         <table className="data-table">
           <caption className="sr-only">Saved accumulator outcomes by category</caption>
           <thead><tr><th scope="col">Category</th><th scope="col" className="ta-r">Saved</th><th scope="col" className="ta-r">Won–lost</th><th scope="col" className="ta-r">Void</th><th scope="col" className="ta-r">Pending</th><th scope="col" className="ta-r">Win rate</th></tr></thead>
@@ -538,7 +538,7 @@ export function SavedOutcomes({ slate }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <p className="muted panel-foot">An accumulator can be in several categories (a 3-leg Saturday slip is low-leg, daily and weekend). Win rate = won ÷ (won + lost).</p>
     </>
   )
