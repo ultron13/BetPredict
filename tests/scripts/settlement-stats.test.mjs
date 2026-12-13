@@ -83,8 +83,10 @@ describe('settleSlate', () => {
 })
 
 describe('stats', () => {
+  // Each id its own fixture: one slate listing the same teams twice is one match (identity.mjs).
   const settled = (id, status, extra = {}) => match({
     id,
+    away: `Chelsea ${id}`,
     result: { status, score: '1-0', tip: { source: 'sm', market: 'Match Result', pick: 'Arsenal to win' }, ...extra },
   })
 
@@ -98,7 +100,7 @@ describe('stats', () => {
     const dup = settled('a', 'won', { tipResults: ['won', 'won', 'lost'] })
     dup.tips = [tip('sm', 'Match Result', 'Arsenal to win'), tip('sm', 'Match Result', 'Arsenal to win'), tip('model', 'Total Goals', 'Over 2.5')]
     const s1 = slate('2026-12-01', [
-      { key: 'football', matches: [dup, dup, settled('b', 'lost', { tipResults: ['lost', 'void'] }), match({ id: 'p' })] },
+      { key: 'football', matches: [dup, dup, settled('b', 'lost', { tipResults: ['lost', 'void'] }), match({ id: 'p', away: 'Chelsea p' })] },
       { key: 'tennis', matches: [match({ id: 't', result: { status: 'won', score: '2-0' } })] },
     ])
     const s2 = slate('2026-11-30', [{ key: 'football', matches: [{ ...settled('x', 'void'), home: 'Leeds', away: 'Everton' }, match({ id: 'y', home: 'Fulham', away: 'Brentford', result: { status: 'odd' } })] }])
@@ -123,7 +125,7 @@ describe('stats', () => {
 
   it('ALG-CI-07: every rate carries n, the unrounded rate, a 95 % Wilson interval and a small-sample flag', () => {
     const s1 = slate('2026-12-01', [
-      { key: 'football', matches: [settled('a', 'won', { tipResults: ['won'] }), settled('b', 'lost', { tipResults: ['lost'] }), settled('c', 'void'), match({ id: 'p' })] },
+      { key: 'football', matches: [settled('a', 'won', { tipResults: ['won'] }), settled('b', 'lost', { tipResults: ['lost'] }), settled('c', 'void'), match({ id: 'p', away: 'Chelsea p' })] },
     ])
     const st = computeStats([s1], new Date(NOW))
     const rates = [
@@ -217,6 +219,7 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
   const KO = '2026-12-01T15:00:00.000Z'
   const fm = (id, score, market, model, extra = {}) => match({
     id,
+    away: `Chelsea ${id}`,
     result: { status: 'won', score, tip: { source: 'model', market: 'Match Result', pick: 'x' } },
     forecasts: {
       ...(market ? { market: { probs: market, createdAt: T0, snapshotAt: T0, commenceAt: KO, ...extra.market } } : {}),
@@ -231,7 +234,7 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
       // In-play: the snapshot was taken at kickoff. Excluded for both forecasters.
       fm('m3', '0-1', [0.1, 0.1, 0.8], [0.3, 0.3, 0.4], { market: { snapshotAt: KO }, modelAt: '2026-12-01T16:00:00.000Z' }),
       fm('m4', 'abandoned', [0.5, 0.3, 0.2], U), // no usable score
-      match({ id: 'm5', forecasts: { market: { probs: [0.5, 0.3, 0.2], createdAt: T0 } } }), // pending
+      match({ id: 'm5', away: 'Chelsea m5', forecasts: { market: { probs: [0.5, 0.3, 0.2], createdAt: T0 } } }), // pending
     ] },
     { key: 'basketball', matches: [
       // A tie cannot be scored against a two-way vector; a win can. No start time: kept, counted as unverified.

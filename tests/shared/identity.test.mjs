@@ -169,6 +169,33 @@ describe('fixture identity and twin-settled copies', () => {
     const kept = dedupeSlates(slates, fixtureIdentities(slates)).flatMap((s) => s.sports[0].matches.map((x) => `${s.slateDate}:${x.id}`))
     expect(kept.sort()).toEqual(['2026-12-10:jag', '2026-12-12:liverpool-vs-leeds'])
   })
+  it('counts one copy of a fixture one slate lists under two spellings (live 2026-12-13: 22 pairs)', async () => {
+    const { fixtureIdentities, dedupeSlates } = await import('../../shared/identity.mjs')
+    const tips = [{ source: 'sa', market: 'Match Result', pick: 'Benfica to win' }]
+    const slates = [
+      day('2026-12-10', [
+        m('benfica-vs-oficrete', 'Benfica', 'Ofi Crete', { score: '6-1' }, { tips, kickoffUtc: '2026-12-10T20:00:00.000Z' }),
+        m('benfica-vs-ofi', 'Benfica', 'OFI', { score: '6-1' }, { tips }), // undated copy: the same fixture
+        m('mjallby-vs-pafos', 'Mjallby', 'Pafos FC', { score: '0-1' }, { tips }),
+        m('mjaellby-vs-pafos', 'Mjallby', 'Paphos FC', null, { kickoffUtc: '2026-12-10T17:45:00.000Z', tips: [] }), // open, no tip
+      ]),
+      // Another sport: the same teams twice in a day stay two games (a doubleheader).
+      { slateDate: '2026-12-10', sports: [{ key: 'baseball', matches: [m('g1', 'Mets', 'Braves', { score: '3-2' }), m('g2', 'Mets', 'Braves', { score: '1-4' })] }] },
+    ]
+    const ids = fixtureIdentities(slates)
+    const kept = dedupeSlates(slates, ids).flatMap((s) => s.sports.flatMap((sp) => sp.matches.map((x) => x.id)))
+    expect(kept.sort()).toEqual(['benfica-vs-oficrete', 'g1', 'g2', 'mjallby-vs-pafos'])
+    // the dropped copy shares the kept one's fixture id
+    expect(ids.idOf.get('2026-12-10|football|benfica-vs-ofi')).toBe(ids.idOf.get('2026-12-10|football|benfica-vs-oficrete'))
+  })
+  it('keeps two dated games of the same teams on different dates apart, even on one slate', async () => {
+    const { fixtureIdentities } = await import('../../shared/identity.mjs')
+    const slates = [day('2026-12-10', [
+      m('a', 'Getafe', 'Escaldes', null, { kickoffUtc: '2026-12-10T17:45:00.000Z' }),
+      m('b', 'Getafe', 'Escaldes', null, { kickoffUtc: '2026-12-17T17:45:00.000Z' }),
+    ])]
+    expect(fixtureIdentities(slates).duplicates.size).toBe(0)
+  })
   it('counts a twin copy when its source slate is outside the set', async () => {
     const { fixtureIdentities } = await import('../../shared/identity.mjs')
     const slates = [day('2026-12-11', [m('jag2', 'Jagiellonia', 'Crystal Palace', { score: '2-2', twinOf: '2026-12-10' })])]

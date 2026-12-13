@@ -270,12 +270,31 @@ export function fixtureIdentities(slates) {
         // in the set (2026-12-13: "Liverpool v Leeds United", settled from "Liverpool v Leeds",
         // has another team key, so it would have been counted twice).
         const twin = m.result?.twinOf ?? null
-        list.push({ key, slateDate: s.slateDate, kick: kickoffDate(m), settled: m.result ? (twin ? 1 : 2) : 0, twin })
+        list.push({ key, slateDate: s.slateDate, kick: kickoffDate(m), settled: m.result ? (twin ? 1 : 2) : 0, twin, tipped: (m.tips ?? []).length > 0 })
       }
     }
   }
   const idOf = new Map()
   const duplicates = new Set()
+  // One slate can list a fixture twice under two spellings ("Benfica v Ofi Crete" and "Benfica v
+  // OFI", live 2026-12-13: 22 such pairs in 10–14 Dec, ten of them graded twice). Same teams on
+  // one slate, kick-offs equal or one not stated: one fixture. The copy kept is settled, then
+  // tipped, then dated; only it takes part in the clustering across slates below.
+  const sameSlate = new Map() // dropped copy's key → kept copy's key
+  for (const [g, list] of groups) {
+    // Football only: elsewhere the same teams can meet twice in a day (a baseball doubleheader).
+    if (!g.startsWith('football|')) continue
+    const kept = []
+    for (const e of list) {
+      const k = kept.find((x) => x.slateDate === e.slateDate && (!x.kick || !e.kick || x.kick === e.kick))
+      if (!k) { kept.push(e); continue }
+      const [win, lose] = sameSlateRank(e) > sameSlateRank(k) ? [e, k] : [k, e]
+      if (win === e) kept[kept.indexOf(k)] = e
+      win.kick ??= lose.kick
+      sameSlate.set(lose.key, win)
+    }
+    groups.set(g, kept)
+  }
   const dates = new Set(slates.map((s) => s?.slateDate))
   for (const [g, list] of groups) {
     const clusters = []
@@ -297,8 +316,17 @@ export function fixtureIdentities(slates) {
       }
     }
   }
+  for (const [key, win] of sameSlate) {
+    let w = win
+    while (sameSlate.has(w.key)) w = sameSlate.get(w.key)
+    idOf.set(key, idOf.get(w.key))
+    duplicates.add(key)
+  }
   return { idOf, duplicates }
 }
+
+/** Which of two copies of a fixture on one slate is counted: settled, then tipped, then dated. */
+const sameSlateRank = (e) => e.settled * 4 + (e.tipped ? 2 : 0) + (e.kick ? 1 : 0)
 
 /**
  * Slates with each fixture kept on its preferred slate only. New objects are made only for
