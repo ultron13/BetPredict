@@ -217,6 +217,19 @@ describe('Builder page', () => {
     expect(within(slip).getByText('1 of 30 selections')).toBeInTheDocument()
   })
 
+  it('offers one option per result outcome however sources spell the team (live 2026-12-13)', async () => {
+    const s = testSlate()
+    // SportsMole says "Burnley to win"; another source says "Burnley FC to win".
+    s.sports[0].matches[1].tips.push(tip('sm', 'Match Result', 'Burnley to win'), tip('sk', 'Match Result', 'Burnley FC to win'))
+    renderWith(s, <Builder slate={s} />)
+    api.add(sel(s, 'm1', 'Match Result', 'Burnley FC to win'))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    const box = await waitFor(() => visible(slip).getByRole('combobox', { name: 'Selection for Burnley v Burnley Rovers' }))
+    const texts = [...box.options].map((o) => o.text)
+    expect(texts.filter((t) => /^Match Result: Burnley/.test(t))).toEqual(['Match Result: Burnley FC to win'])
+    expect(box.value).toBe(`${D}|football|m1|Match Result|Burnley FC to win`)
+  })
+
   it('changes a leg’s market, takes the user’s price and stake, and calculates returns', async () => {
     const s = testSlate()
     renderWith(s, <Builder slate={s} />)

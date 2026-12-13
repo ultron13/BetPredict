@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (window stats: pending counts tipped matches only) · commit see `git log -1` · tests 1717/1717 (12 skipped) · coverage 97.73 % statements_
+_Last iteration: 2026-12-13 (builder: one option per result outcome) · commit see `git log -1` · tests 1721/1721 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Builder: one option per result outcome (2026-12-13)
+
+Found by opening today's ticket in the live builder: the Lincoln v Norwich leg offered both
+"Match Result: Norwich to win" and "Match Result: Norwich City to win", one pick spelt two
+ways by two sources. `dedupeByOutcome(options, keepKey)` (`shared/slip.mjs`) keeps one
+result option per outcome (via `pickOutcome`), the leg's own if it is one of them, else the
+first, and merges the others' backers into it. Used by the builder's leg selector and its
+"Add selections" list, and by the assistant's selection tool. Option keys are unchanged, so
+saved slips and ticket legs still find their option, and the match cards' per-tip lookup is
+untouched. Tests: `tests/shared/slip-dedupe.test.mjs`, and a builder test that fails on the
+old page.
 
 ## Window stats: pending counts tipped matches only (2026-12-13)
 

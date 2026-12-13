@@ -11,7 +11,7 @@
  * or id that is not there is an error and nothing changes.
  */
 import {
-  findSelections, findSelection, selectionOptions, autoBuild, slipSummary, legOdds, isValidStake,
+  findSelections, findSelection, selectionOptions, dedupeByOutcome, autoBuild, slipSummary, legOdds, isValidStake,
   CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
 } from '../shared/slip.mjs'
 import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbability } from '../shared/predictions.mjs'
@@ -289,7 +289,7 @@ export async function runTool(name, args, state) {
       return {
         matches: found.slice(0, 3).map(({ m, sport }) => ({
           match: `${m.home} v ${m.away}`, sport, kickoff: m.kickoff || 'not listed', settled: Boolean(m.result),
-          options: m.result ? [] : selectionOptions(m, sport, slate.slateDate).map((o) => selectionView(o, state.sources)),
+          options: m.result ? [] : dedupeByOutcome(selectionOptions(m, sport, slate.slateDate)).map((o) => selectionView(o, state.sources)),
         })),
       }
     }
