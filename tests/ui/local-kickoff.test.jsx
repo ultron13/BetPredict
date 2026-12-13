@@ -47,3 +47,12 @@ describe('ticket legs take their start from the match', async () => {
     expect(fmtKickoff({ kickoff: '15:00', kickoffUtc: legStart({ sport: 'football', matchId: 'ars', kickoff: '15:00' }, [today]) }, 'Africa/Johannesburg')).toBe('16:00')
   })
 })
+
+describe('saved slip legs also take their start from the match', async () => {
+  const { legStart } = await import('../../src/lib/matches.js')
+  it('finds the match by an earlier id', () => {
+    const today = { slateDate: '2026-12-13', sports: [{ key: 'football', matches: [{ id: 'psv-eindhoven-vs-telstar', formerIds: ['psv-vs-telstar'], kickoffUtc: '2026-12-13T11:15:00.000Z' }] }] }
+    expect(legStart({ sport: 'football', matchId: 'psv-vs-telstar', date: '2026-12-13', kickoff: '11:15' }, [today])).toBe('2026-12-13T11:15:00.000Z')
+    expect(legStart({ sport: 'football', matchId: 'psv-vs-telstar', date: '2026-12-14' }, [today])).toBeNull() // another day's slate
+  })
+})

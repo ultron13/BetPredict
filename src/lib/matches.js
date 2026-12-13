@@ -213,3 +213,20 @@ export function slateKpis(matches) {
   k.accuracy = k.won + k.lost ? Math.round((k.won / (k.won + k.lost)) * 1000) / 10 : null
   return k
 }
+
+/**
+ * A leg's start from its match on the slate (or, for a mixed ticket, the other day's slate):
+ * legs of tickets and saved slips built before 2026-12-13 carry only a UTC clock, which may
+ * also predate a corrected kick-off. Also by a match's earlier id (`formerIds`). Falls back to
+ * what the leg itself stored.
+ */
+export function legStart(leg, slates) {
+  for (const s of slates) {
+    if (!s || (leg.date && s.slateDate !== leg.date)) continue
+    for (const sp of s.sports || []) {
+      const m = sp.key === leg.sport && (sp.matches?.find((x) => x.id === leg.matchId) ?? sp.matches?.find((x) => x.formerIds?.includes(leg.matchId)))
+      if (m?.kickoffUtc) return m.kickoffUtc
+    }
+  }
+  return leg.kickoffUtc ?? null
+}

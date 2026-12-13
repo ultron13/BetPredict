@@ -1,9 +1,22 @@
 # Build status
-_Last iteration: 2026-12-13 (ticket legs show their match's start) · commit see `git log -1` · tests 1792/1792 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (saved slip legs show their match's start) · commit see `git log -1` · tests 1793/1793 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Saved slip legs show their match's start too (2026-12-13)
+
+Legs already in a saved slip carry only a UTC clock, so the Builder still showed Real Sociedad
+v Getafe at "17:30" (19:30 in Johannesburg). The Builder now takes a leg's start from its match
+on the slate like the ticket cards (`legStart`, moved to `src/lib/matches.js`), also by a
+match's earlier id (`formerIds`), so a leg saved before two fixtures merged still finds it.
+
+Also checked: today's tickets show "posted 13:56" because the 11:56 UTC fetch rebuilt them. That
+was right: the midnight tickets held the same game twice under two spellings (ticket 30-2 had
+"Psv v Telstar" and "PSV Eindhoven v Telstar"), which `ticketsNeedRebuild` catches.
+
+Test: `tests/ui/local-kickoff.test.jsx`.
 
 ## Ticket legs show their match's start, in local time (2026-12-13)
 
