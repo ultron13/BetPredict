@@ -1,9 +1,21 @@
 # Build status
-_Last iteration: 2026-12-13 (free daily AI allowance told apart) · commit see `git log -1` · tests 1789/1789 (12 skipped) · coverage 97.67 % statements_
+_Last iteration: 2026-12-13 (failed summaries stop being retried) · commit see `git log -1` · tests 1791/1791 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Failed ticket summaries stop being retried after three tries (2026-12-13)
+
+The free AI allowance (50 requests a day) is shared by the assistant and the ticket summaries.
+The scheduled summaries step runs 36 times a day and retried every missing summary on each
+run, two requests per failure, so a ticket the model kept failing on could use the whole
+day's allowance and leave the assistant refusing everyone. Each failed try is now counted on
+the ticket (`aiTries`); after `ACCA_AI_TRIES` (3) it is left without a summary, and the step
+does nothing, without loading the model or saving, once every missing summary is spent. The
+free-allowance stop from the previous iteration still ends a batch at once.
+
+Tests: `tests/scripts/fill-summaries.test.mjs`.
 
 ## The assistant says when the free daily AI allowance is used up (2026-12-13)
 

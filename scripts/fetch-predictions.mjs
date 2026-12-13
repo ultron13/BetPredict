@@ -35,7 +35,7 @@ import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, ticketsNee
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
 import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate } from './lib/exclusions.mjs'
-import { summariseAccumulators } from './lib/acca-ai.mjs'
+import { summariseAccumulators, ACCA_AI_TRIES } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
 import { localDate, slateZone, addDays } from '../shared/dates.mjs'
@@ -141,6 +141,10 @@ export async function fillSummaries({
   const before = slate?.accumulatorsMeta?.ai?.status
   if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(before)) {
     return { status: 'nothing', date: dateISO, ai: before ?? null }
+  }
+  // Every missing summary has failed its tries: nothing left worth a request.
+  if (!slate.accumulators.some((a) => a.status === 'built' && !a.aiSkipped && !a.ai?.summary && (a.aiTries ?? 0) < ACCA_AI_TRIES)) {
+    return { status: 'nothing', date: dateISO, ai: before, note: 'missing summaries have used their tries' }
   }
   if (!aiKey) return { status: 'skipped', date: dateISO, note: 'OPENROUTER_API_KEY not set' }
   const aiMax = Number.parseInt(env.ACCA_AI_MAX ?? '', 10)
