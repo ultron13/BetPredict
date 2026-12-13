@@ -117,3 +117,15 @@ describe('KF and NK club prefixes', () => {
     expect(sameTeam('NK Maribor', 'NK Celje')).toBe(false)
   })
 })
+
+// 2026-12-13: "Brighton v As Monaco" (11 Dec slate) did not join "Brighton v Monaco", settled on
+// the 10 Dec slate: fixture identity compares team keys, and AS is a club prefix like FC.
+describe('AS club prefix', () => {
+  it('is dropped like FC', async () => {
+    const { teamKey, sameTeam } = await import('../../shared/identity.mjs')
+    expect(teamKey('As Monaco')).toBe('monaco')
+    expect(teamKey('AS Roma')).toBe('roma')
+    expect(teamKey('Las Palmas')).toBe('las palmas')
+    expect(sameTeam('AS Monaco', 'Monaco')).toBe(true)
+  })
+})
