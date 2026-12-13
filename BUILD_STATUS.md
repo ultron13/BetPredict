@@ -1,9 +1,18 @@
 # Build status
-_Last iteration: 2026-12-13 (missing files 404, stale-tab reload) · commit see `git log -1` · tests 1744/1744 (12 skipped) · coverage 97.74 % statements_
+_Last iteration: 2026-12-13 (ticket legs find renamed matches) · commit see `git log -1` · tests 1747/1747 (12 skipped) · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Ticket legs find a match renamed by a rebuild (2026-12-13)
+
+A 12 Dec ticket leg ("Como to win") pointed at match id "bologna-vs-como", but a later build of
+that slate named the match "como-vs-bologna"; Como won 2-1 and the leg stayed pending, so the
+ticket could never settle as won. `gradeLeg` now finds the leg's match by id, else (`legMatch`)
+the one fixture of the leg's sport with the same teams in the same order (`sameFixture`); a
+reversed listing is another fixture, and two candidates find none. Daily and mixed tickets both
+grade through it. Tests in tests/shared/accumulators.test.mjs.
 
 ## Missing files are a 404 on Vercel; a stale tab is told to reload (2026-12-13)
 
