@@ -1,9 +1,23 @@
 # Build status
-_Last iteration: 2026-12-13 (postponed games marked on the day, kept off tickets) · commit see `git log -1` · tests 1810/1810 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-13 (matches SoccerVital moved read as postponed) · commit see `git log -1` · tests 1813/1813 (12 skipped) · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Matches SoccerVital moved to a later date read as postponed (2026-12-13)
+
+Live: Piast Gliwice v Zaglebie Lubin (Ekstraklasa) sat on the 12 Dec slate at 17:00 UTC with
+three SoccerVital tips, unsettled. Its SoccerVital page, which settlement reads every run, now
+titles it "Monday 14th December 2026": the match was moved, and nothing said so.
+
+- `parseSoccerVitalDate` reads the date in a match page's title. `soccerVitalFinals` marks a
+  match whose page has no final score and names a later date than it was due:
+  `m.postponed = { source: 'SoccerVital', rescheduledTo, checkedAt }`. Near midnight UTC
+  (22:00-02:00) only a move of two days or more counts (the title's zone is not stated).
+- The page is still read on later runs, so the match settles once played. The settle run
+  saves the slate; match details and the assistant name the new date.
+- Tests: `tests/scripts/statarea-postponed.test.mjs`.
 
 ## Postponed on the day: marked hourly and kept off tickets (2026-12-13)
 

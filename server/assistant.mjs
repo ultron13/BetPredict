@@ -67,7 +67,7 @@ export function describeMatch(m, sources) {
     lines.push('  No external expert result prediction for this match.')
   }
   if (m.result) lines.push(`  Settled: final score ${m.result.score}; headline pick ${m.result.status}`)
-  else if (m.postponed) lines.push(`  Postponed (per ${m.postponed.source}); its tips are not graded`)
+  else if (m.postponed) lines.push(`  Postponed (per ${m.postponed.source}${m.postponed.rescheduledTo ? `, now dated ${m.postponed.rescheduledTo}` : ''}); its tips are not graded`)
   return lines.join('\n')
 }
 

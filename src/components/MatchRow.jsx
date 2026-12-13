@@ -4,7 +4,7 @@ import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
 } from './predictions.jsx'
-import { kickoffDetail } from '../lib/format.js'
+import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
@@ -90,7 +90,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
           <p className="match-kickoff muted">Kick-off: {kickoffDetail(m)}</p>
           {m.postponed && !m.result && (
             <p className="match-kickoff">
-              {m.postponed.source} lists this match as postponed. Its tips stay unsettled: none is graded until a result is published.
+              {m.postponed.source} lists this match as postponed{m.postponed.rescheduledTo ? `, now dated ${fmtDateShort(m.postponed.rescheduledTo)}` : ''}. Its tips stay unsettled: none is graded until a result is published.
             </p>
           )}
           <PredictionBreakdown match={m} />
