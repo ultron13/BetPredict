@@ -81,7 +81,7 @@ export function teamKey(name) {
 }
 
 function computeTeamKey(name) {
-  const words = joinInitials(fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).map(umlaut))
+  const words = womenAsW(joinInitials(fold(name).replace(/&/g, ' and ').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean).map(umlaut)))
   const joined = words.join(' ')
   if (TEAM_ALIASES[joined]) return TEAM_ALIASES[joined]
   const kept = joinSpor(words.map((w) => w.replace(/'/g, '')).filter((w) => w && !DROP.has(w)))
@@ -91,6 +91,19 @@ function computeTeamKey(name) {
   const squad = kept.length > 1 && SQUAD_WORD.test(kept[kept.length - 1]) ? kept[kept.length - 1] : null
   const base = squad && TEAM_ALIASES[kept.slice(0, -1).join(' ')]
   return base ? `${base} ${squad}` : key
+}
+
+// A women's side is written "Lazio Women", "Lazio (w)", "Lazio Ladies", "Atletico Madrid
+// Femenino (w)": one qualifier, "w", so the squad check compares like with like (2026-12-13).
+const WOMEN = new Set(['women', 'womens', 'ladies', 'frauen', 'femenino', 'feminino', 'femminile', 'feminin', 'feminine', 'w'])
+function womenAsW(words) {
+  const out = []
+  for (const w of words) {
+    if (!WOMEN.has(w)) out.push(w)
+    else if (out.length && !out.includes('w')) out.push('w')
+    else if (!out.length) out.push(w)
+  }
+  return out
 }
 
 // Turkish clubs are written "Somaspor" and "Soma Spor" by different sources: join a
