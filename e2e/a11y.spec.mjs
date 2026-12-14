@@ -2,7 +2,7 @@
 // on every page and in the states a user opens: match details, the command palette, the
 // sign-in dialog, the phone menu, the builder with picks. Added after live scans on
 // 2026-12-14 found six violations that no other test caught (PRs #164, #165).
-import { test, expect } from '@playwright/test'
+import { test, expect } from './test.mjs'
 import { axeViolations } from './axe.mjs'
 import { adult, openSignIn, pick } from './helpers.mjs'
 import { obscuredFocus } from './focus-obscured.mjs'

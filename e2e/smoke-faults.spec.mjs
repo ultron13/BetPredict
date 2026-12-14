@@ -1,7 +1,7 @@
 // S-02: proves the production smoke checks (e2e/smoke.mjs) catch each fault they are for, and
 // pass a clean page. A throwaway local server serves one page per fault; nothing touches
 // production. Runs in the normal `npm run e2e` (TEST.md S02-2).
-import { test, expect } from '@playwright/test'
+import { test, expect } from './test.mjs'
 import http from 'node:http'
 import { pageProblems, healthProblems } from './smoke.mjs'
 
