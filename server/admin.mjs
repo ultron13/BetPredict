@@ -15,7 +15,7 @@
 //   GET   /usage              assistant tool-usage counters
 import express from 'express'
 import { settlementCoverage } from '../shared/coverage.mjs'
-import rateLimit from 'express-rate-limit'
+import { rateLimit } from 'express-rate-limit'
 import { SOURCES, SOURCE_IDS } from '../shared/sources.mjs'
 import { DbError, SETTINGS } from '../scripts/lib/db.mjs'
 
