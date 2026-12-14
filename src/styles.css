@@ -1137,3 +1137,10 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
   .stale-notice { flex-wrap: wrap; }
   .stale-notice .btn { width: 100%; justify-content: center; min-height: 44px; }
 }
+
+/* B-35: on touch phones the main controls are at least 44 px, the size a fingertip needs
+   (WCAG 2.5.5 AAA; the top bar already was, UI-RESP-01). Mouse pointers keep the compact sizes. */
+@media (pointer: coarse) and (max-width: 480px) {
+  .btn, .sporttab, .pick-opt, .palette-trigger, .daychip, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+  .icon-btn { min-width: 44px; min-height: 44px; }
+}
