@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (mixed-currency totals carry no single symbol) · commit see `git log -1` · tests 1991/1991 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (every CI job has a time limit; a hung browser download is retried) · commit see `git log -1` · tests 1993/1993 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — a hung CI step no longer holds a PR for six hours
+
+Found while shipping PR #219: its e2e job sat for over ten minutes in the Chromium download, and no CI job had a time limit, so GitHub's default of six hours applied and the auto-merge waited (the run was cancelled and re-run by hand). Each job in ci.yml now has `timeout-minutes` (verify 20, e2e 25, image 20, secrets 10; the jobs take about 3 minutes), and scripts/ci/install-chromium.sh cuts each install attempt off after 5 minutes and retries it. Tests: tests/scripts/install-chromium.test.mjs (a hanging attempt is retried; every job has a limit; both fail on the old files).
 
 ## 2026-12-14 — a total over several currencies no longer shows one currency's symbol
 
