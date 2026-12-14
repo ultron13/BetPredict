@@ -166,3 +166,21 @@ test('at 375 px with the menu drawer open there are no accessibility violations 
   await expect(page.getByRole('complementary', { name: 'Main navigation' })).toBeVisible()
   expect(await axeViolations(page), 'menu open').toEqual([])
 })
+
+// Live 2026-12-14 on a throttled phone: CLS 0.16-0.19 on every page, almost all of it the
+// footer, visible under the short loading skeleton, pushed off the screen by the content.
+test('at 375 px the page does not jump when its data arrives (CLS under 0.1)', async ({ page }) => {
+  await adult(page)
+  await page.addInitScript(() => {
+    window.__cls = 0
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  // Hold the slate back so the loading state is what paints first, as on a slow connection.
+  await page.route(/\/api\/slate/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+  for (const path of ['/results', '/predictions']) {
+    await page.goto(path)
+    await settled(page)
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => window.__cls), path).toBeLessThan(0.1)
+  }
+})
