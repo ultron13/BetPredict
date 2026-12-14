@@ -36,6 +36,32 @@ test('E2E-07 at 375 px: the menu drawer, the assistant sheet and the builder wor
   await noSideways(page)
 })
 
+test('at 375 px a control reached with Tab while the assistant sheet is open is never hidden behind the sheet (WCAG 2.4.11)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  await settled(page)
+  await page.getByRole('banner').getByRole('button', { name: 'Ask the assistant' }).click()
+  await expect(page.getByRole('textbox', { name: 'Ask the assistant' })).toBeVisible()
+  const hidden = []
+  let outside = 0
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab')
+    const r = await page.evaluate(() => {
+      const a = document.activeElement
+      const sheet = document.querySelector('aside.assistant')
+      if (!a || a === document.body || sheet.contains(a)) return null
+      const e = a.getBoundingClientRect()
+      const top = document.elementFromPoint(e.left + e.width / 2, e.top + e.height / 2)
+      return { name: (a.getAttribute('aria-label') || a.textContent || '').trim().slice(0, 40), hidden: !top || sheet.contains(top) }
+    })
+    if (!r) continue
+    outside++
+    if (r.hidden) hidden.push(r.name)
+  }
+  expect(outside).toBeGreaterThan(10)
+  expect(hidden).toEqual([])
+})
+
 test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at least 44 px; the menu opens', async ({ page }) => {
   // It loads every page: 22.8-28.7 s on a quiet machine, so the 30 s default failed under load (B-15).
   test.setTimeout(90_000)
