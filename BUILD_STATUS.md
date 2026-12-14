@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (restore says what the 200 limit left out) · commit see `git log -1` · tests 2008/2008 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (no-ticket wording in the right tense) · commit see `git log -1` · tests 2011/2011 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — a day without tickets is described in the right tense
+
+- Live, Thu 17 Dec (4 games, no predictions yet): Accumulators said "Only 0 matches had a selection that qualifies … on this date", and the Overview "There were not enough qualifying selections, or this slate predates accumulators", as if the day were over.
+- `src/lib/ticketText.js`: `shortfallText` ("No match has a selection that qualifies … yet"; "Only 1 match has …"; past days keep "had") and `noTicketText` (a day ahead: "No accumulator for this date yet · Its tickets are built from the predictions in by midnight before it; none qualify yet."), used by `Accumulators.jsx` and the Overview's accumulator panel.
+- Tests: `tests/ui/ticket-text.test.js`, and `tests/ui/accumulators.test.jsx` (fails on the old page).
 
 ## 2026-12-15 — restoring a backup says what the 200 limit left out
 

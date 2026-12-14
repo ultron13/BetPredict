@@ -10,7 +10,8 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
-import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff, fmtInt } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
+import { shortfallText } from '../lib/ticketText.js'
 import { legStart, legDate } from '../lib/matches.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
@@ -396,7 +397,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
         <AccumulatorCard acca={acca} slate={slate} go={go} others={mixedView ? aheadSlates : null} />
       ) : (
         <EmptyState title={`Not enough selections for ${size} legs`}>
-          {`Only ${acca?.qualifying ?? 0} matches had a selection that qualifies (gradable, and either estimated at 50% or better or picked by an expert) on this date.`}
+          {shortfallText(acca?.qualifying, slate.slateDate, slateToday())}
         </EmptyState>
       )}
 
