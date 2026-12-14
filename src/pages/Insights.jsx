@@ -18,6 +18,9 @@ export default function Insights({ matches, dates, date, setDate, params, setPar
   }, [covered, only])
   const nDis = covered.filter((m) => disagrees(m.consensus)).length
   const unanimous = covered.filter((m) => m.consensus.status === 'unanimous').length
+  // "Only the model has picks" was said of slates with no model pick either (live 2026-12-15,
+  // Thu 17 Dec: four games, no predictions at all).
+  const modelPicks = matches.some((m) => (m.tips ?? []).some((t) => t.source === 'model' && !t.retired))
 
   return (
     <div className="page page--insights">
@@ -44,7 +47,7 @@ export default function Insights({ matches, dates, date, setDate, params, setPar
         <MatchList matches={list} showSport />
       ) : (
         <EmptyState title={only ? 'No disagreements on this day' : 'No expert verdicts on this day'}>
-          {only ? 'Every covered match has providers pointing the same way.' : 'Only the model has picks for this slate. Try another day.'}
+          {only ? 'Every covered match has providers pointing the same way.' : `${modelPicks ? 'Only the model has picks for this slate.' : 'No expert source has given a match-result verdict on this slate yet.'} Try another day.`}
         </EmptyState>
       )}
     </div>

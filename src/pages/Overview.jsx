@@ -99,7 +99,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
               ))}
             </ul>
           ) : (
-            <EmptyState title="No expert verdicts on this slate">Only the model has picks for these matches.</EmptyState>
+            <EmptyState title="No expert verdicts on this slate">{matches.some((m) => (m.tips ?? []).some((t) => t.source === 'model' && !t.retired)) ? 'Only the model has picks for these matches.' : 'No expert source has given a match-result verdict on this slate yet.'}</EmptyState>
           )}
         </Panel>
 
