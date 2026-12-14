@@ -29,6 +29,26 @@ function memoryStore(slates, { down = false } = {}) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('rebuild-accas (ACCA-T-10)', () => {
+  it("never puts a game that has kicked off into today's rebuilt tickets, but rebuilds a past slate whole", () => {
+    // m0–m5 kicked off at 10:00 UTC; m6–m11 start at 18:00 UTC. Rebuilt at 12:00 UTC.
+    const today = () => {
+      const s = stored('2026-12-14')
+      s.sports[0].matches.forEach((m, i) => { m.kickoffUtc = i < 6 ? '2026-12-14T10:00:00Z' : '2026-12-14T18:00:00Z' })
+      return s
+    }
+    const now = new Date('2026-12-14T12:00:00Z')
+    const started = new Set(['m0', 'm1', 'm2', 'm3', 'm4', 'm5'])
+    const legsOf = (s) => s.accumulators.filter((a) => a.status === 'built').flatMap((a) => a.legs)
+    for (const s of [rebuild(today(), { now }), rebuild(today(), { now, sizes: [2, 4] })]) {
+      const legs = legsOf(s)
+      expect(legs.length).toBeGreaterThan(0)
+      expect(legs.filter((l) => started.has(l.matchId))).toEqual([])
+    }
+    // The same slate rebuilt the next day keeps every game: it is rebuilt as it stood.
+    const past = legsOf(rebuild(today(), { now: new Date('2026-12-15T12:00:00Z') }))
+    expect(past.some((l) => started.has(l.matchId))).toBe(true)
+  })
+
   it('rebuilds the latest Redis slate into tickets without any network call, and materialises the snapshot', async () => {
     const fetch = vi.fn(() => { throw new Error('no network in this test') })
     vi.stubGlobal('fetch', fetch)
