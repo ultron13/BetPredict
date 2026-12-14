@@ -18,19 +18,28 @@ function readSeen() {
   }
 }
 
+/** How many bets' last-seen statuses are kept (the most recently seen). */
+export const MAX_SEEN = 500
+
 /**
  * Compare bets with the last-seen statuses. Returns the bets that settled since
  * (seen as pending, now settled) and the next seen map. A settled status is never
  * replaced by pending, so a slate that has not loaded yet cannot cause a repeat.
+ * Bets not in `bets` keep their entry: a signed-in list is empty while it loads, and
+ * signing out shows the browser's list, so dropping them lost every "pending" mark and
+ * the notice never came (2026-12-14). The map keeps the MAX_SEEN most recently seen.
  */
 export function diffSettled(bets, seen) {
-  const next = {}
+  const next = { ...seen }
   const settled = []
   for (const b of bets) {
     const before = seen[b.id]
     if (before === 'pending' && SETTLED.has(b.status)) settled.push(b)
+    delete next[b.id]
     next[b.id] = SETTLED.has(before) && b.status === 'pending' ? before : b.status
   }
+  const keys = Object.keys(next)
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_SEEN))) delete next[k]
   return { settled, next }
 }
 

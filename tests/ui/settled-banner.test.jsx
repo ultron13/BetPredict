@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { SettledBanner, diffSettled, SEEN_KEY } from '../../src/components/SettledBanner.jsx'
+import { SettledBanner, diffSettled, SEEN_KEY, MAX_SEEN } from '../../src/components/SettledBanner.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { slate, match } from '../fixtures.mjs'
+import { fromServer } from '../../src/lib/accumulators.js'
 
 const D = '2026-12-04'
 function testSlate() {
@@ -16,8 +17,8 @@ function testSlate() {
 }
 const leg = (id, h, a) => ({ date: D, sport: 'football', matchId: id, home: h, away: a, market: 'Match Result', pick: `${h} to win`, odds: 2.5 })
 const saved = (id, name, legs) => ({ id, name, legs, stake: 10, currency: 'R', savedAt: 'x', placedAt: `2026-12-04T0${id.length}:00:00Z` })
-function Providers({ s, children }) {
-  const value = useSlipState()
+function Providers({ s, children, user = null, remote = undefined }) {
+  const value = useSlipState(user ? { user, remote } : undefined)
   return (
     <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
@@ -36,11 +37,40 @@ describe('diffSettled', () => {
     const seen = { a: 'pending', b: 'pending', c: 'pending', old: 'won', still: 'pending', gone: 'won' }
     const { settled, next } = diffSettled(bets, seen)
     expect(settled.map((b) => b.id)).toEqual(['a', 'b', 'c'])
-    expect(next).toEqual({ a: 'won', b: 'lost', c: 'void', new: 'won', old: 'won', still: 'pending' })
+    expect(next).toEqual({ a: 'won', b: 'lost', c: 'void', new: 'won', old: 'won', still: 'pending', gone: 'won' })
+  })
+
+  it('keeps the marks of bets not in the list (a signed-in list is empty while it loads), up to MAX_SEEN', () => {
+    // While loading: no bets. The pending mark must survive, or the notice never comes.
+    const { next: afterLoad } = diffSettled([], { srv1: 'pending' })
+    expect(afterLoad).toEqual({ srv1: 'pending' })
+    const { settled } = diffSettled([{ id: 'srv1', status: 'won' }], afterLoad)
+    expect(settled.map((b) => b.id)).toEqual(['srv1'])
+    // Bounded: the least recently seen go first.
+    const many = Object.fromEntries(Array.from({ length: MAX_SEEN }, (_, i) => [`x${i}`, 'won']))
+    const { next } = diffSettled([{ id: 'x0', status: 'won' }, { id: 'fresh', status: 'pending' }], many)
+    expect(Object.keys(next)).toHaveLength(MAX_SEEN)
+    expect(next).not.toHaveProperty('x1')
+    expect(next).toMatchObject({ x0: 'won', fresh: 'pending' })
   })
 })
 
 describe('SettledBanner', () => {
+  it('signed in: announces a bet that settled while away, though the account list loads after the page', async () => {
+    window.localStorage.setItem(SEEN_KEY, JSON.stringify({ srv1: 'pending' }))
+    let release
+    const remote = {
+      // As the server sends them: legs carry their selection key.
+      list: vi.fn(() => new Promise((r) => { release = () => r([fromServer({ ...saved('srv1', 'Account bet', [{ ...leg('w', 'Arsenal', 'Chelsea'), key: `${D}|football|w|Match Result|Arsenal to win` }]), rev: 1, results: {} })]) })),
+      create: vi.fn(), update: vi.fn(async (id, x) => fromServer({ ...x, id, rev: 2 })), remove: vi.fn(async () => null), importItems: vi.fn(),
+    }
+    const s = testSlate()
+    render(<Providers s={s} user={{ id: 'u1', email: 'u@example.com', role: 'user' }} remote={remote}><SettledBanner slate={s} go={vi.fn()} /></Providers>)
+    await waitFor(() => expect(remote.list).toHaveBeenCalled())
+    await act(async () => { release() })
+    expect(await screen.findByRole('status')).toHaveTextContent('Account bet won')
+  })
+
   it('stays quiet on a first visit and records what it saw', () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea')])]))
     const s = testSlate()

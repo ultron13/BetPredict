@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (a full account never deletes a bet to make room) · commit see `git log -1` · tests 1985/1985 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (signed-in users get the "settled since your last visit" notice) · commit see `git log -1` · tests 1987/1987 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — the "settled since your last visit" notice works when signed in
+
+The notice compares tracked bets with the statuses last seen in this browser, and rewrote that record from the current list only. Signed in, the list is empty until the account's bets load, so the first pass wiped every "pending" mark and no bet ever read as newly settled: signed-in users never got the notice (signing out did the same to the account's marks). `diffSettled` now keeps the marks of bets not in the list, holding the 500 most recently seen. Tests: tests/ui/settled-banner.test.jsx, including a signed-in account whose list loads after the page (all fail on the old code).
 
 ## 2026-12-14 — a full account no longer deletes a bet on the server to make room
 
