@@ -6,8 +6,11 @@ on:
   pull_request:
 
 jobs:
+  # Every job has a time limit: without one GitHub allows six hours, and a hung browser
+  # download held PR #219's e2e job for over ten minutes (2026-12-14).
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       # A real Redis for the integration tests only (B-20), on 6380 so the app's default
       # (6379) stays unreachable and no unit test can quietly depend on Redis again.
@@ -37,6 +40,7 @@ jobs:
   e2e:
     # The browser journeys (B-16): production build, in-memory server, desktop and 375 px.
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,6 +61,7 @@ jobs:
   image:
     # The production image builds, runs as non-root, and answers liveness and readiness (B-25).
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t betpredict:ci .
@@ -82,6 +87,7 @@ jobs:
     # Secret scan of the whole history (gitleaks default rules, .gitleaks.toml for the two
     # reviewed false positives). Any new finding fails the build (B-26).
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

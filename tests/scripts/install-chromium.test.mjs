@@ -8,14 +8,14 @@ import { join } from 'node:path'
 
 const SCRIPT = join(process.cwd(), 'scripts', 'ci', 'install-chromium.sh')
 
-/** Runs the script with a fake npx that fails its first `failures` calls. */
-function run(failures, attempts = 3) {
+/** Runs the script with a fake npx that fails its first `failures` calls (`hangs`: hangs instead). */
+function run(failures, attempts = 3, { hangs = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'npx-'))
   const count = join(dir, 'count')
   writeFileSync(count, '0')
-  writeFileSync(join(dir, 'npx'), `#!/usr/bin/env bash\nn=$(( $(cat "${count}") + 1 )); echo $n > "${count}"; echo "npx $*"; [ $n -gt ${failures} ]\n`)
+  writeFileSync(join(dir, 'npx'), `#!/usr/bin/env bash\nn=$(( $(cat "${count}") + 1 )); echo $n > "${count}"; echo "npx $*"; if [ $n -le ${failures} ]; then ${hangs ? 'sleep 30; ' : ''}exit 1; fi\n`)
   chmodSync(join(dir, 'npx'), 0o755)
-  const r = spawnSync('bash', [SCRIPT], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ATTEMPTS: String(attempts), WAIT_SECONDS: '0' }, encoding: 'utf8' })
+  const r = spawnSync('bash', [SCRIPT], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ATTEMPTS: String(attempts), WAIT_SECONDS: '0', ATTEMPT_SECONDS: '1' }, encoding: 'utf8' })
   return { status: r.status, calls: Number(readFileSync(count, 'utf8')), out: r.stdout }
 }
 
@@ -32,6 +32,17 @@ describe('CI browser install', () => {
     const r = run(5)
     expect(r).toMatchObject({ status: 1, calls: 3 })
     expect(r.out).toContain('Browser install failed after 3 attempts')
+  })
+  it('cuts off an attempt that hangs and retries it', () => {
+    const t = Date.now()
+    expect(run(1, 3, { hangs: true })).toMatchObject({ status: 0, calls: 2 })
+    expect(Date.now() - t).toBeLessThan(15_000)
+  })
+  it('every CI job has a time limit', () => {
+    const y = readFileSync(join(process.cwd(), '.github', 'workflows', 'ci.yml'), 'utf8')
+    const jobs = y.slice(y.indexOf('\njobs:\n')).split(/\n(?= {2}[a-z0-9-]+:\n)/).slice(1)
+    expect(jobs.length).toBeGreaterThanOrEqual(4)
+    for (const j of jobs) expect(j, j.split('\n')[0]).toMatch(/\n {4}timeout-minutes: \d+\n/)
   })
   it('is what both browser jobs run', () => {
     for (const wf of ['ci.yml', 'smoke-prod.yml']) {
