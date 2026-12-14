@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (the command palette finds teams by their full names) · commit see `git log -1` · tests 1996/1996 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (the assistant finds a match by "Home v Away" and full names) · commit see `git log -1` · tests 1999/1999 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — the assistant's tools find a match by "Home v Away" and by full names
+
+Tried locally on the live 14 Dec slate (no model call, so no use of the shared AI allowance): the tools that take a `match` (predictions, statistics, options, adding a selection) matched one team's listed name only, so "Espanyol v Celta Vigo" (the fixture as the tools themselves show it), "Hull v Tottenham", and "Tottenham" for the slate's "Spurs" were all "No match". `resolveMatch` (server/slip-tools.mjs) now takes "Home v Away" in either order (v, vs, versus, x, @, at, -), and knows a team by a short form or its full name (`teamKey`), accents ignored; a pair that is not a fixture still finds nothing, and an ambiguous name still asks which match. Tests: tests/server/assistant-tools.test.mjs (fail on the old code).
 
 ## 2026-12-14 — the command palette finds a team by its full name
 
