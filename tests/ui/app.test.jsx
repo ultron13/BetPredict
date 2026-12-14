@@ -139,12 +139,14 @@ describe('App — live API', () => {
     mockServer()
     renderAt('/?date=2026-12-03')
     await screen.findByText('Hit rate, 31 days')
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus() // not on the first load
     for (const [label, path] of [['Predictions', '/predictions'], ['Sports', '/sports'], ['Expert insights', '/insights'], ['Results & history', '/results'], ['Performance', '/analytics'], ['Data sources', '/sources'], ['System health', '/health'], ['Overview', '/']]) {
       await userEvent.click(within(nav()).getByRole('link', { name: label }))
       expect(window.location.pathname).toBe(path)
       expect(window.location.search).toBe('?date=2026-12-03')
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(label)
       expect(document.title).toBe(`${label} · BetPredict`) // WCAG 2.4.2: each page its own title
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()) // focus moves to the new page
     }
     expect(within(nav()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     window.history.back()
