@@ -144,6 +144,7 @@ describe('App — live API', () => {
       expect(window.location.pathname).toBe(path)
       expect(window.location.search).toBe('?date=2026-12-03')
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(label)
+      expect(document.title).toBe(`${label} · BetPredict`) // WCAG 2.4.2: each page its own title
     }
     expect(within(nav()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     window.history.back()
@@ -490,5 +491,15 @@ describe('FRESH-06 freshness and settled results', () => {
     const lost = await screen.findByRole('row', { name: /Derby v Stoke/ })
     expect(lost).toHaveTextContent(/lost/i)
     expect(lost).toHaveTextContent('0-1')
+  })
+})
+
+describe('page titles (WCAG 2.4.2)', () => {
+  it('names the page, and falls back to the site title', async () => {
+    const { pageTitle, SITE_TITLE } = await import('../../src/App.jsx')
+    expect(pageTitle('Results & history')).toBe('Results & history · BetPredict')
+    expect(pageTitle(null)).toBe(SITE_TITLE)
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync('index.html', 'utf8')).toContain(`<title>${SITE_TITLE}</title>`) // the same as before the app loads
   })
 })

@@ -1,9 +1,14 @@
 # Build status
-_Last iteration: 2026-12-14 (no deprecated rate-limit import) · commit see `git log -1` · tests 1897/1897 (12 skipped) · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (each page has its own title) · commit see `git log -1` · tests 1898/1898 (12 skipped) · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Each page has its own title (2026-12-14)
+- **Found live:** every page's document title was "BetPredict — Sports Prediction Intelligence" (/results, /builder, /health …), so browser tabs, history and screen readers could not tell pages apart (WCAG 2.4.2 Page Titled).
+- **Fix:** src/App.jsx sets `document.title` to "<page label> · BetPredict" on each route ("Not found · BetPredict" for an unknown path); the age gate keeps the site title (`pageTitle`, `SITE_TITLE`).
+- **Tests:** tests/ui/app.test.jsx (each sidebar page's title; the fallback equals index.html's title).
 
 ## No deprecated rate-limit import (2026-12-14)
 - **Found live (02:39 UTC settle log):** after express-rate-limit 8.7 (PR #155) every run logged `WRN_ERL_DEPRECATED_DEFAULT_EXPORT`: server/app.mjs and server/admin.mjs imported its default export, which the next major version removes.
