@@ -286,7 +286,11 @@ describe('Bet tracker', () => {
     const input = within(form).getByLabelText('Stake')
     expect(input).toHaveFocus()
     await userEvent.type(input, '0{Enter}')
-    expect(within(form).getByRole('alert')).toHaveTextContent('Enter a stake above 0 and up to 1,000,000.')
+    expect(within(form).getByRole('alert')).toHaveTextContent('Enter a stake above 0 and up to 1,000,000, without thousands separators')
+    // "1,000" could be a thousand or one: it is refused, never read as 1.
+    await userEvent.clear(input)
+    await userEvent.type(input, '1,000{Enter}')
+    expect(within(form).getByRole('alert')).toHaveTextContent('without thousands separators')
     await userEvent.selectOptions(within(form).getByLabelText('Currency'), '£')
     await userEvent.clear(input)
     await userEvent.type(input, '25,50{Enter}')

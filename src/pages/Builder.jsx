@@ -10,7 +10,7 @@ import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
-  selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
+  selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MARKET_FILTERS, parseDecimal,
   isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs, hasStarted,
 } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -43,20 +43,28 @@ function useCopy() {
   return [msg, copy]
 }
 
-/** Number input that keeps what the user types and reports valid numbers only. */
-function NumberField({ label, value, onCommit, min, max, step = '0.01', placeholder, className = '' }) {
+/**
+ * Decimal input that keeps what the user types and reports valid numbers only. A text field,
+ * not type="number": browsers drop a typed comma there, so "10,50" became a stake of 1050.
+ */
+function NumberField({ label, value, onCommit, placeholder, className = '' }) {
   const [draft, setDraft] = useState(value ?? '')
   const [prev, setPrev] = useState(value)
-  if (prev !== value) { setPrev(value); setDraft(value ?? '') }
+  // A new value from outside (undo, a loaded slip) replaces the draft; the value this box just
+  // reported does not, so a half-typed "10," stays as typed.
+  if (prev !== value) { setPrev(value); if (value !== parseDecimal(draft)) setDraft(value ?? '') }
+  const typed = String(draft).trim()
+  // Not flagged mid-number ("10,"): only something that cannot become a number, or "1,000".
+  const invalid = typed !== '' && parseDecimal(typed) == null && !/^\d+[.,]$/.test(typed)
   return (
     <label className={`numfield ${className}`}>
       <span className="numfield-label">{label}</span>
       <input
-        type="number" inputMode="decimal" min={min} max={max} step={step} placeholder={placeholder} value={draft}
+        type="text" inputMode="decimal" autoComplete="off" placeholder={placeholder} value={draft}
+        aria-invalid={invalid || undefined}
         onChange={(e) => {
           setDraft(e.target.value)
-          const n = e.target.value === '' ? null : Number(e.target.value)
-          onCommit(Number.isFinite(n) ? n : null)
+          onCommit(parseDecimal(e.target.value))
         }}
       />
     </label>
@@ -102,7 +110,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
           label="Your price"
           className={own ? 'is-set' : ''}
           value={leg.userOdds}
-          min="1.01" max="1000" placeholder="Optional"
+          placeholder="Optional"
           onCommit={(v) => slipApi.setUserOdds(leg.key, v)}
         />
       </div>
@@ -159,7 +167,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
 
           <div className="stake-row">
             <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'No symbol'])} onChange={slipApi.setCurrency} />
-            <NumberField label="Stake" value={slip.stake} min="0.01" max={String(MAX_STAKE)} placeholder="Enter a stake" onCommit={slipApi.setStake} />
+            <NumberField label="Stake" value={slip.stake} placeholder="Enter a stake" onCommit={slipApi.setStake} />
           </div>
 
           <dl className="acca-figures slip-figures">
