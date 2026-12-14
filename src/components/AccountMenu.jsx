@@ -227,7 +227,8 @@ function TwoStepSection() {
   const auth = useAuth()
   const id = useId()
   const on = Boolean(auth.user?.mfaEnabled)
-  const [stage, setStage] = useState(null) // null | { secret, uri } while confirming | { codes } once on
+  const [stage, setStage] = useState(null) // null | { secret, uri } while confirming | { codes, renewed? } once on
+  const [renewing, setRenewing] = useState(false) // B-41: the new-codes form is open
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState(null)
@@ -267,6 +268,14 @@ function TwoStepSection() {
     focusNext.current = 'list'
     setStage({ codes })
   })
+  const renew = (e) => run(e, async () => {
+    const codes = await auth.mfaRenewRecovery(password, code.trim())
+    setPassword('')
+    setCode('')
+    setRenewing(false)
+    focusNext.current = 'list'
+    setStage({ codes, renewed: true })
+  })
   const turnOff = (e) => run(e, async () => {
     await auth.mfaDisable(password, code.trim())
     setPassword('')
@@ -279,7 +288,7 @@ function TwoStepSection() {
   if (stage?.codes) {
     body = (
       <>
-        <p role="status" className="auth-ok">Two-step sign-in is on.</p>
+        <p role="status" className="auth-ok">{stage.renewed ? 'New recovery codes made. Your old codes no longer work.' : 'Two-step sign-in is on.'}</p>
         <p className="muted">Save these recovery codes somewhere safe, such as a password manager. Each one signs you in once if you lose your phone. They are not shown again.</p>
         <ul className="mfa-codes" aria-label="Recovery codes" tabIndex={-1} ref={listRef}>{stage.codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
         <button type="button" className="btn btn--primary auth-submit" onClick={() => { focusNext.current = 'heading'; setStage(null) }}>I have saved these codes</button>
@@ -300,8 +309,34 @@ function TwoStepSection() {
         <button type="button" className="btn btn--ghost" onClick={() => { focusNext.current = 'heading'; setStage(null); setCode(''); setError(null) }}>Cancel</button>
       </form>
     )
-  } else if (on) {
+  } else if (on && renewing) {
     body = (
+      <form onSubmit={renew} noValidate>
+        <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
+        <p className="muted">You get 8 new codes. Every code you have now stops working.</p>
+        <label className="auth-field">
+          <span>Password</span>
+          <input type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
+        </label>
+        <label className="auth-field">
+          <span>Code or recovery code</span>
+          <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
+        </label>
+        {err}
+        <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !password || !code.trim()}>{busy ? 'Please wait…' : 'Make new recovery codes'}</button>
+        <button type="button" className="btn btn--ghost" onClick={() => { focusNext.current = 'heading'; setRenewing(false); setPassword(''); setCode(''); setError(null) }}>Cancel</button>
+      </form>
+    )
+  } else if (on) {
+    const left = auth.user?.mfaRecoveryLeft
+    body = (
+      <>
+      {left != null && (
+        <p className={left <= 2 ? 'auth-error' : 'muted'}>
+          {left === 0 ? 'You have no recovery codes left.' : `Recovery codes left: ${left} of 8.`}{' '}
+          <button type="button" className="btn btn--ghost" onClick={() => { setError(null); setPassword(''); setCode(''); setRenewing(true) }}>Get new recovery codes</button>
+        </p>
+      )}
       <form onSubmit={turnOff} noValidate>
         <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
         <label className="auth-field">
@@ -315,6 +350,7 @@ function TwoStepSection() {
         {err}
         <button type="submit" className="btn auth-submit" disabled={busy || !password || !code.trim()}>{busy ? 'Please wait…' : 'Turn off two-step sign-in'}</button>
       </form>
+      </>
     )
   } else {
     body = (

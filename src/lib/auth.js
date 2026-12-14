@@ -66,3 +66,5 @@ export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { pass
 export const mfaSetup = (password) => post('/api/auth/mfa/setup', { password })
 export const mfaEnable = async (code) => (await post('/api/auth/mfa/enable', { code })).recoveryCodes
 export const mfaDisable = async (password, code) => (await post('/api/auth/mfa/disable', { password, code })).user
+/** B-41: 8 new recovery codes, replacing the old ones; also the account with its new count. */
+export const mfaRenewRecovery = (password, code) => post('/api/auth/mfa/recovery', { password, code })
