@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (a full browser list never deletes a running tracked bet) · commit see `git log -1` · tests 1984/1984 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (a full account never deletes a bet to make room) · commit see `git log -1` · tests 1985/1985 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — a full account no longer deletes a bet on the server to make room
+
+Signed in, the browser trimmed the account's list to 200 like its own list; the sync step then saw an entry gone and deleted it on the server. So with 200 saved, each new save or track silently deleted one of the account's bets, and the server's own refusal ("You can keep at most 200 saved accumulators. Delete some first.") never fired. An account's list is no longer trimmed in the browser: the server refuses the new one, the browser drops it, and the sync notice shows the message. Test: tests/ui/sync.test.jsx (on the old code a server delete was called).
 
 ## 2026-12-14 — a full browser list no longer deletes the oldest tracked bet
 

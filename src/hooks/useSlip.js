@@ -145,9 +145,12 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   // Bumped to load the account list again (e.g. after the assistant saved to it).
   const [reloads, setReloads] = useState(0)
   const reloadSaved = useCallback(() => setReloads((n) => n + 1), [])
-  // List cap: trimming an account list to the browser's 50 would delete the rest on the server.
-  const cap = useRef(user ? MAX_SAVED_ACCOUNT : MAX_SAVED)
-  useEffect(() => { cap.current = userId ? MAX_SAVED_ACCOUNT : MAX_SAVED }, [userId])
+  // List cap: only the browser's list is trimmed here. An account's list is never trimmed in
+  // the browser: whatever left the list was then deleted on the server, so a full account
+  // silently lost a bet to each new one. The server refuses the new one instead ("at most
+  // 200 … Delete some first."), and the sync notice says so.
+  const cap = useRef(user ? Infinity : MAX_SAVED)
+  useEffect(() => { cap.current = userId ? Infinity : MAX_SAVED }, [userId])
 
   useEffect(() => write(SLIP_KEY, slip), [slip])
   useEffect(() => { if (!userId) write(SAVED_KEY, saved) }, [saved, userId])
