@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (light theme contrast; e2e scans the real light theme) · commit see `git log -1` · tests 1908/1908 (12 skipped), e2e 55/55 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (light theme muted text on tints) · commit see `git log -1` · tests 1908/1908 (12 skipped), e2e 56/56 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Light theme: muted text on tinted backgrounds (2026-12-14)
+- **Found (production, light theme, opened states):** on a selected builder option the odds text (`.muted`, `--ink-3` #66717f) was 4.34:1 on `--won-bg`. The same grey measures 4.30–4.35:1 on every light tint (won, lost, void).
+- **Fix:** light `--ink-3` is #5f6a78: 5.5:1 on white and at least 4.77:1 on each tint.
+- **Tests:** `tests/ui/theme.test.jsx` checks `--ink-2` and `--ink-3` on each status tint as well as the status colour (failed before: ink-3 on won-bg, lost-bg, void-bg). `e2e/a11y.spec.mjs` runs the opened-states scan in both themes (the e2e fixture's builder option has no odds text, so the unit check is the guard for this case).
+- **Verify:** 1908 passed (12 skipped), coverage 97.70 % statements; e2e 56/56.
 
 ## Light theme contrast, and the e2e scan now really uses the light theme (2026-12-14)
 - **Gap:** `e2e/a11y.spec.mjs` emulated `prefers-color-scheme: light`, but the theme is the app's own setting (`betpredict.theme` in localStorage), so both runs scanned the dark theme.

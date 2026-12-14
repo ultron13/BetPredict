@@ -19,7 +19,7 @@
 
   --ink: #16202e;
   --ink-2: #4a5668;
-  --ink-3: #66717f;
+  --ink-3: #5f6a78; /* 4.8:1 or more on every tint (#66717f was 4.3:1 on --won-bg / --lost-bg: a selected builder option, axe 2026-12-14) */
   --link: #1d5fa8;
 
   --home: #2457c5;
