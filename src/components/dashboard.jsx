@@ -15,7 +15,8 @@ import { fmtMoney as money } from '../../shared/slip.mjs'
 import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { gradeAccumulator, oneIn, hasModelOn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
-import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
+import { fmtDateShort, fmtOdds, fmtPct, slateToday } from '../lib/format.js'
+import { noTicketText } from '../lib/ticketText.js'
 import { nText } from '../lib/analytics.js'
 import TicketsPosted from './TicketsPosted.jsx'
 
@@ -193,7 +194,7 @@ export function FeaturedAccaPanel({ slate, go }) {
           )}
         </>
       ) : (
-        <EmptyState title="No accumulator for this date">There were not enough qualifying selections, or this slate predates accumulators.</EmptyState>
+        <EmptyState title={noTicketText(slate.slateDate, slateToday()).title}>{noTicketText(slate.slateDate, slateToday()).body}</EmptyState>
       )}
       <TicketsPosted slate={slate} className="dash-line muted" />
       <p className="dash-line dash-line--icon">

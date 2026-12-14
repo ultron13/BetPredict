@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
@@ -87,6 +87,16 @@ describe('Accumulators page', () => {
     renderPage(testSlate(), { size: 13 })
     expect(screen.getByText('Not enough selections for 13 legs')).toBeInTheDocument()
     expect(screen.getByText(/Only 8 matches had a selection/)).toBeInTheDocument()
+  })
+
+  it('on a day still to come with nothing that qualifies, says so in the present (live Thu 17 Dec: "Only 0 matches had …")', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
+    onTestFinished(() => vi.useRealTimers())
+    const s = testSlate()
+    for (const a of s.accumulators) if (a.size === 13) a.qualifying = 0
+    renderPage(s, { size: 13 })
+    expect(screen.getByText(/^No match has a selection that qualifies .* on this date yet\.$/)).toBeInTheDocument()
   })
 
   it("says a provisional ticket's AI summary comes with the final tickets at midnight, not that it failed", () => {
