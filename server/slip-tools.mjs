@@ -12,14 +12,13 @@
  */
 import {
   findSelections, findSelection, selectionOptions, dedupeByOutcome, autoBuild, slipSummary, legOdds, isValidStake,
-  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET, hasStarted,
+  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET, hasStarted, matchFitsName,
 } from '../shared/slip.mjs'
 import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbability } from '../shared/predictions.mjs'
 import { probFromLabel } from '../shared/accumulators.mjs'
 import { categories } from './accumulators.mjs'
 import { DbError } from '../scripts/lib/db.mjs'
 import { kickoffText } from '../shared/dates.mjs'
-import { teamKey } from '../shared/identity.mjs'
 
 const MARKETS = Object.keys(MARKET_FILTERS)
 const fn = (name, description, properties = {}, required = []) => ({
@@ -223,20 +222,6 @@ function slateFor(state, date) {
   return [...(state.retained?.slates || []), ...(state.retained?.ahead || [])].find((s) => s?.slateDate === date) ?? null
 }
 
-// Letters only, accents folded ("Atlético" is "atletico", not "atltico").
-const letters = (s) => normName(String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
-// "Home v Away" as the model writes it (and as fixtures are shown): v, vs, versus, x, @, at, -.
-const SIDES = /\s+(?:v|vs\.?|versus|x|@|at|-|–)\s+/i
-/**
- * Whether a team name fits what was asked: part of the name as listed, or the same team by its
- * full name or a short form ("Tottenham" for a slate's "Spurs", 2026-12-14).
- */
-function teamFits(name, text) {
-  const t = letters(text)
-  if (!t) return false
-  return letters(name).includes(t) || teamKey(name) === teamKey(text) || letters(teamKey(name)).includes(letters(teamKey(text)))
-}
-
 /**
  * Find one match on the slate by id ("date|sport|id"), by "Home v Away" (either order), or by
  * one team's name. Returns { m, sport } or { error } (unknown, or several matches fit).
@@ -252,11 +237,8 @@ function resolveMatch(slate, text, state = null) {
     const hit = day && matchesOf(day).find(({ m, sport }) => sport === parts[1] && m.id === parts[2])
     return hit || { error: `No match with id ${text} on the ${parts[0]} slate. Use get_fixtures.` }
   }
-  if (!letters(text)) return { error: 'Give a team name or a match id.' }
-  const sides = text.split(SIDES).map((x) => x.trim()).filter(Boolean)
-  const found = sides.length === 2
-    ? all.filter(({ m }) => (teamFits(m.home, sides[0]) && teamFits(m.away, sides[1])) || (teamFits(m.home, sides[1]) && teamFits(m.away, sides[0])))
-    : all.filter(({ m }) => teamFits(m.home, text) || teamFits(m.away, text))
+  if (!normName(text)) return { error: 'Give a team name or a match id.' }
+  const found = all.filter(({ m }) => matchFitsName(m, text))
   if (!found.length) return { error: `No match on the ${slate.slateDate} slate involves "${text}".` }
   if (found.length > 1) return { error: `"${text}" fits ${found.length} matches; ask the user which one, or use a match id.`, candidates: found.slice(0, 5).map((f) => fixtureView(f, slate.slateDate)) }
   return found[0]
@@ -329,9 +311,8 @@ export async function runTool(name, args, state) {
     }
     case 'get_match_options': {
       if (needDay()) return needDay()
-      const t = normName(a.team)
-      if (!t) return { error: 'Give a team name.' }
-      const found = day.sports.flatMap((s) => s.matches.filter((m) => normName(m.home).includes(t) || normName(m.away).includes(t)).map((m) => ({ m, sport: s.key })))
+      if (!normName(a.team)) return { error: 'Give a team name.' }
+      const found = day.sports.flatMap((s) => s.matches.filter((m) => matchFitsName(m, a.team)).map((m) => ({ m, sport: s.key })))
       if (!found.length) return { error: `No match on the ${day.slateDate} slate involves "${a.team}".` }
       return {
         matches: found.slice(0, 3).map(({ m, sport }) => ({

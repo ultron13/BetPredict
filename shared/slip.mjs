@@ -19,7 +19,7 @@ import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
-import { sameFixture, sameFixtureOnDay } from './identity.mjs'
+import { sameFixture, sameFixtureOnDay, teamKey } from './identity.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
 export const TYPICAL_MARGIN = 0.05
@@ -340,6 +340,31 @@ export function findSelection(slate, key) {
   return selectionOptions(m, sport, date).find((o) => o.key === k) ?? null
 }
 
+// Letters only, accents folded ("Atlético" is "atletico", not "atltico").
+const nameLetters = (s) => normName(String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+// "Home v Away" as people and the assistant write it: v, vs, versus, x, @, at, -.
+const FIXTURE_SIDES = /\s+(?:v|vs\.?|versus|x|@|at|-|–)\s+/i
+
+/**
+ * Whether a team name fits what was asked: part of the name as listed, or the same team by its
+ * full name or a short form ("Tottenham" for a slate's "Spurs").
+ */
+export function teamFits(name, text) {
+  const t = nameLetters(text)
+  if (!t) return false
+  return nameLetters(name).includes(t) || teamKey(name) === teamKey(text) || nameLetters(teamKey(name)).includes(nameLetters(teamKey(text)))
+}
+
+/**
+ * Whether a match fits a name: "Home v Away" in either order, or one team (2026-12-14: only one
+ * team's listed name worked, so "Espanyol v Celta Vigo" and "Tottenham" for "Spurs" did not).
+ */
+export function matchFitsName(m, text) {
+  const sides = String(text ?? '').split(FIXTURE_SIDES).map((x) => x.trim()).filter(Boolean)
+  if (sides.length === 2) return (teamFits(m.home, sides[0]) && teamFits(m.away, sides[1])) || (teamFits(m.home, sides[1]) && teamFits(m.away, sides[0]))
+  return teamFits(m.home, text) || teamFits(m.away, text)
+}
+
 /**
  * Selections that match the filters, best first: expert + model agreement, then
  * expert only, then model / derived, then estimated chance.
@@ -348,11 +373,11 @@ export function findSelection(slate, key) {
  */
 export function findSelections(slate, f = {}) {
   const group = MARKET_FILTERS[f.market ?? 'any']
-  const team = normName(f.team)
+  const team = nameLetters(f.team) ? f.team : null
   const out = []
   for (const { m, sport } of openMatches(slate, f.now ?? null)) {
     if (f.sport && sport !== f.sport) continue
-    if (team && !normName(m.home).includes(team) && !normName(m.away).includes(team)) continue
+    if (team && !matchFitsName(m, team)) continue
     for (const o of selectionOptions(m, sport, slate.slateDate)) {
       if (group && o.group !== group) continue
       if (f.minProb != null && !(o.prob >= f.minProb)) continue
