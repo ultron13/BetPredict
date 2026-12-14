@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (axe scan of opened states: landmarks) · commit see `git log -1` · tests 1904/1904 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (axe accessibility checks in the e2e suite) · commit see `git log -1` · tests 1904/1904 (12 skipped), e2e 54/54 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Accessibility checks in the e2e suite (2026-12-14)
+- **Gap:** the six violations fixed in PRs #164 and #165 were found by one-off scans of production; nothing in `npm run e2e` or CI would catch them coming back.
+- **Change:** `@axe-core/playwright` (dev only). `e2e/a11y.spec.mjs` runs axe (WCAG 2.0/2.1/2.2 A+AA, best practice) on all 12 pages in dark and light, the 18+ gate, and opened states (two matches open, command palette, sign-in dialog, builder with a pick); `e2e/mobile.spec.mjs` adds 375 px with the menu drawer open. Shared helper `e2e/axe.mjs` lists each violation as rule, impact and elements. TEST.md A11Y-AXE-1.
+- **Proof it bites:** with the statistics label reverted to "Match statistics", the opened-states test fails naming `landmark-unique`.
+- **Verify:** 1904 passed (12 skipped), coverage 97.70 % statements; e2e 54/54 (was 27).
 
 ## Accessibility scan of opened states: landmarks (2026-12-14)
 - **Found:** axe-core over production with things opened (match details, command palette, sign-in dialog, phone menu, accumulator and result details, builder with picks), at 1280 px and 375 px touch:
