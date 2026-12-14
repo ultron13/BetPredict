@@ -76,7 +76,12 @@ export function summariseSlates(slates, now = new Date()) {
   return kept.map((s, i) => {
     const all = slates[i].sports.reduce((n, sp) => n + sp.matches.length, 0)
     const row = summariseSlate(s, now)
-    return { ...row, duplicates: all - row.total }
+    // Which of this slate's matches those are ("sport|id"), so a page listing the day can leave
+    // them out of its figures as the record does (live 2026-12-14: Results showed 11 Dec as
+    // 58–44 under a chart reading 39–29).
+    const date = slates[i].slateDate
+    const duplicateIds = slates[i].sports.flatMap((sp) => sp.matches.filter((m) => ids.duplicates.has(occurrenceKey(date, sp.key, m.id))).map((m) => `${sp.key}|${m.id}`))
+    return { ...row, duplicates: all - row.total, duplicateIds: [...new Set(duplicateIds)] }
   })
 }
 

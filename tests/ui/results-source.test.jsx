@@ -17,3 +17,26 @@ describe('I-24 score source on the Results page', () => {
     expect(within(screen.getByRole('row', { name: /Home b/ })).getByText('Not recorded')).toBeInTheDocument()
   })
 })
+
+describe('the day\'s figures agree with its record (live 2026-12-14: 11 Dec read 58–44 under a bar of 39–29)', () => {
+  const lost = (id) => ({ ...row(id), status: 'lost', result: { ...row(id).result, status: 'lost' } })
+  const matches = [row('a'), row('b'), lost('c'), lost('d')]
+  const render4 = (dates) => render(<Results matches={matches} slate={{ slateDate: '2026-12-11' }} stats={null} dates={dates} date="2026-12-11" setDate={() => {}} />)
+  const fig = (label) => screen.getByText(label, { selector: 'dt' }).nextElementSibling.textContent
+  it('leaves out the matches counted on another day, and marks them in the table', () => {
+    render4([{ date: '2026-12-11', won: 1, lost: 1, duplicates: 2, duplicateIds: ['football|b', 'football|d'] }])
+    expect(fig('Won')).toBe('1')
+    expect(fig('Lost')).toBe('1')
+    expect(screen.getByText(/2 of this day's matches are also listed on another day and counted there in the record above; they are left out of these figures and marked in the table\./)).toBeInTheDocument()
+    const table = screen.getByRole('columnheader', { name: 'Score from' }).closest('table')
+    expect(within(table).getAllByRole('row')).toHaveLength(5) // all four graded matches stay listed
+    expect(within(screen.getByRole('row', { name: /Home b/ })).getByText(/counted on another day/)).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Home a/ })).queryByText(/counted on another day/)).toBeNull()
+  })
+  it('counts every match when the index does not name them (an older API)', () => {
+    render4([{ date: '2026-12-11', duplicates: 2 }])
+    expect(fig('Won')).toBe('2')
+    expect(screen.getByText(/counted there in the record above\.$/)).toBeInTheDocument()
+    expect(screen.queryByText(/counted on another day/)).toBeNull()
+  })
+})

@@ -54,6 +54,11 @@ describe('I-01 each fixture counts once', () => {
     expect(rows.reduce((s, r) => s + r.settled, 0)).toBe(3)
     expect(rows.reduce((s, r) => s + r.total, 0)).toBe(3)
     expect(rows.find((r) => r.duplicates === 1)).toBeTruthy()
+    // and names the copy left out, so the Results page can leave it out too (live 2026-12-14)
+    const dup = rows.find((r) => r.duplicates === 1)
+    expect(dup.duplicateIds).toHaveLength(1)
+    expect(dup.duplicateIds[0]).toMatch(/^football\|chelsea-(fc-)?vs-liverpool$/)
+    expect(rows.find((r) => r !== dup).duplicateIds).toEqual([])
     // one slate alone still counts everything it holds
     expect(summariseSlate(slates[0]).total).toBe(2)
   })
