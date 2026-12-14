@@ -505,3 +505,11 @@ describe('page titles (WCAG 2.4.2)', () => {
     expect(readFileSync('index.html', 'utf8')).toContain(`<title>${SITE_TITLE}</title>`) // the same as before the app loads
   })
 })
+
+describe('page paths', () => {
+  it('the server\'s and Vercel\'s page list is exactly the app\'s routes', async () => {
+    const { ROUTES } = await import('../../src/App.jsx')
+    const { PAGE_PATHS } = await import('../../shared/pages.mjs')
+    expect([...PAGE_PATHS].sort()).toEqual(ROUTES.map((r) => r.path).sort())
+  })
+})

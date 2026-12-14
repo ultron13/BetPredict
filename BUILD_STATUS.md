@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (Overview hit-rate tile while stats load) · commit see `git log -1` · tests 1912/1912 (12 skipped), e2e 60/60 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (real 404 for unknown addresses) · commit see `git log -1` · tests 1914/1914 (12 skipped), e2e 61/61 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Unknown addresses are a real 404 (2026-12-14)
+- **Found (production):** `/nope`, `/predictions/extra` and every other unknown path without a dot answered 200 with the app (a soft 404): the app said "Not found", but crawlers (robots.txt allows pages) and uptime monitors saw a working page.
+- **Fix:** `shared/pages.mjs` `PAGE_PATHS` is the one page list. `vercel.json` rewrites only those paths to `/index.html`; anything else reaches `dist/404.html`, a copy of the built `index.html` made by a Vite build plugin, which Vercel serves with status 404 (vercel.com/docs/routing/custom-404-pages: never with a catch-all rewrite, never under `/api`). The Express fallback answers non-page paths with the same shell and 404. The app still shows its "Not found" page.
+- **Tests:** `tests/server/vercel-config.test.mjs` (only page paths rewritten, no catch-all, the build makes 404.html), `tests/server/app.test.mjs` (Express: page 200, unknown 404 with the shell); both failed before the fix. `tests/ui/app.test.jsx`: `PAGE_PATHS` equals `ROUTES`. `e2e/features.spec.mjs`: `/no-such-page` is 404 and shows "Not found".
+- **Verify:** 1914 passed (12 skipped), coverage 97.70 % statements; e2e 61/61.
 
 ## Overview hit-rate tile while the statistics load (2026-12-14)
 - **Found (production, 375 px throttled):** CLS 0.05–0.10 on the Overview, one shift: the "Hit rate, 31 days" tile's note grew from one line to three when `/api/stats` arrived, moving everything below 18 px. While loading, the note said "No settled sample yet", which was untrue, and it said the same when the statistics failed.

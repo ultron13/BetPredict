@@ -23,6 +23,7 @@
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
  */
+import { PAGE_PATHS } from '../shared/pages.mjs'
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { gzip as gzipCb } from 'node:zlib'
@@ -482,6 +483,8 @@ export function createApp({
     app.use((req, res, next) => {
       if ((req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api')) {
         res.set('Cache-Control', 'no-cache')
+        // A page is 200; any other path gets the same shell with 404, as on Vercel (404.html).
+        if (!PAGE_PATHS.includes(req.path)) res.status(404)
         return res.sendFile(join(distDir, 'index.html'))
       }
       next()

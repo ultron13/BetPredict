@@ -10,6 +10,7 @@ import helmet from 'helmet'
 import { permissionsPolicy, PERMISSIONS_POLICY, HELMET_OPTIONS } from '../../server/security-headers.mjs'
 import request from 'supertest'
 import { CRON_TASKS_DEFERRED } from '../../server/cron.mjs'
+import { PAGE_PATHS } from '../../shared/pages.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const config = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'))
@@ -29,7 +30,7 @@ describe('V-1 vercel.json', () => {
   it('sends every /api path to the function with the original path, and nothing else', () => {
     const [api, spa] = config.rewrites
     expect(api).toEqual({ source: '/api/:path*', destination: '/api?__path=:path*' })
-    for (const p of ['/', '/accumulators', '/admin', '/history/2026-12-10', '/apiary', '/results']) expect(matches(spa.source, p)).toBe(true)
+    for (const p of ['/accumulators', '/admin', '/results']) expect(matches(spa.source, p)).toBe(true)
     for (const p of ['/api/health', '/api/auth/login', '/api']) expect(matches(spa.source, p)).toBe(false)
     expect(spa.destination).toBe('/index.html')
   })
@@ -43,7 +44,19 @@ describe('V-1 vercel.json', () => {
     for (const p of ['/assets/index-OLDHASH.js', '/assets/Results-x.css', '/data/slate.json', '/robots.txt', '/favicon.ico', '/sitemap.xml', '/apple-touch-icon.png']) {
       expect(matches(spa.source, p)).toBe(false)
     }
-    for (const r of ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/admin', '/responsible-gambling']) expect(matches(spa.source, r)).toBe(true) // App.jsx ROUTES and RG_PATH
+    // Every page but "/" (served as the index.html file itself) is rewritten to the app.
+    for (const r of PAGE_PATHS.filter((p) => p !== '/')) expect(matches(spa.source, r)).toBe(true)
+  })
+
+  // Live 2026-12-14: every unknown path (/nope, /predictions/extra) was the app with status 200,
+  // a soft 404 that crawlers index and monitors miss. Only pages are rewritten; anything else
+  // falls to dist/404.html, the same shell, which Vercel serves with 404 (vercel.com/docs/routing/custom-404-pages).
+  it('rewrites only the page paths, so any other path is a real 404 with the app shell', () => {
+    const [, spa] = config.rewrites
+    for (const p of ['/nope', '/predictions/extra', '/history/2026-12-10', '/apiary', '/Predictions', '/admin/x']) expect(matches(spa.source, p)).toBe(false)
+    expect(config.rewrites.filter((r) => r.destination === '/index.html')).toHaveLength(1) // no catch-all behind it
+    const vite = readFileSync(join(ROOT, 'vite.config.js'), 'utf8')
+    expect(vite).toMatch(/copyFileSync\(join\(outDir, 'index\.html'\), join\(outDir, '404\.html'\)\)/)
   })
 
   it('gives the front end exactly the security headers Helmet gives it in the container route', async () => {

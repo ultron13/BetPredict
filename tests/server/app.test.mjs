@@ -238,6 +238,12 @@ describe('API', () => {
     const deep = await request(app).get('/predictions?sport=football')
     expect(deep.status).toBe(200)
     expect(deep.text).toContain('id="root"')
+    // Not a page: the same shell, with a real 404 (live 2026-12-14 these were 200).
+    for (const p of ['/nope', '/predictions/extra']) {
+      const miss = await request(app).get(p)
+      expect(miss.status).toBe(404)
+      expect(miss.text).toContain('id="root"')
+    }
     expect((await request(app).post('/predictions')).status).toBe(404)
     expect((await request(createApp({ store: fakeStore(data), distDir: join(dist, 'missing') })).get('/x')).status).toBe(404)
   })
