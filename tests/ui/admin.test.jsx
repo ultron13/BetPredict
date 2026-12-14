@@ -118,7 +118,8 @@ describe('ADM-08 admin console', () => {
     expect(await screen.findByText('No slate stored yet')).toBeInTheDocument()
     expect(await screen.findByText('No users yet')).toBeInTheDocument()
     expect(await screen.findByText('The assistant has not run any actions yet')).toBeInTheDocument()
-    expect(await screen.findByText('This server cannot run the fetch.')).toBeInTheDocument()
+    // On Vercel (no refresher) it says the schedules do it and where to see how recent they are.
+    expect(await within(panel('Refresh')).findByText(/run on their hourly schedule, not from here\. How recent they are is under Data quality\./)).toBeInTheDocument()
     expect(within(panel('Refresh')).getByRole('button', { name: 'Refresh now' })).toBeDisabled()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Failures only' }))
     expect(await screen.findByText('No failed runs')).toBeInTheDocument()

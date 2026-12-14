@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (CI retries the browser install) · commit see `git log -1` · tests 1921/1921 (12 skipped), e2e 61/61 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (admin Refresh explains the schedule) · commit see `git log -1` · tests 1921/1921 (12 skipped), e2e 61/61 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Admin Refresh says the schedule runs the fetch (2026-12-14)
+- **Found:** on the Vercel deployment the Admin page's Refresh panel showed a disabled "Refresh now" and "This server cannot run the fetch.", with no word that the hourly schedules run the fetch and settlement there, or where to see how recent they are.
+- **Fix:** the panel says the fetch and settlement run on their hourly schedule, not from here, and that how recent they are is under Data quality (the pipeline objectives). Only the Vercel build has no refresher (`server/build.mjs`).
+- **Also checked, no change:** every endpoint the README documents exists on production with the documented auth (27); login is limited to 10 per 15 minutes per address plus a per-account limit; the assistant panel has no axe violations open or after a reply (1280 px both themes, 375 px) and its log is a polite live region; today's tipped football matches all have a kick-off and all but one a competition.
+- **Verify:** 1921 passed (12 skipped), coverage 97.71 % statements; e2e 61/61.
 
 ## CI retries a failed browser install (2026-12-14)
 - **Found:** PR #177's e2e job failed before any test ran: `npx playwright install --with-deps chromium` stopped when the runner's apt mirror (packages.microsoft.com) answered 403. A re-run of the same job passed, so it blocked a merge for no code reason.
