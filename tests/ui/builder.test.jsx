@@ -527,3 +527,19 @@ describe('CALC-07 every surface shows the same figures for the same slip', () =>
     expect(cells('Stake → return')).toEqual(['R500.00 → R2,700.00', 'R500.00 → R2,700.00'])
   })
 })
+
+// 2026-12-14: a slip with a game no result source lists may never settle; say so.
+describe('builder: legs no result source lists', () => {
+  it('warns about those legs only', async () => {
+    const s = testSlate()
+    const fb = s.sports.find((x) => x.key === 'football').matches
+    fb[0].resultSource = { provider: 'Statarea', competition: null, checkedAt: '2026-12-04T08:39:00Z' }
+    fb[1].resultSource = { provider: null, competition: null, checkedAt: '2026-12-04T08:39:00Z' }
+    renderWith(s, <Builder slate={s} onAsk={vi.fn()} />)
+    await userEvent.click(visible().getByRole('button', { name: /^Add Arsenal v Arsenal Rovers: Match Result Arsenal to win, odds/ }))
+    const slip = visible().getByRole('region', { name: 'Your accumulator' })
+    expect(within(slip).queryByText(/No result source lists/)).toBeNull()
+    await userEvent.click(visible().getByRole('button', { name: /^Add Burnley v Burnley Rovers: Total Goals Over 2\.5, odds/ }))
+    expect(within(slip).getByText(/No result source lists Burnley v Burnley Rovers, so this leg may never be graded/)).toBeInTheDocument()
+  })
+})

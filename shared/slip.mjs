@@ -501,6 +501,18 @@ export function gradeWithStored(slip, slatesByDate) {
   return { grades, results: changed ? next : null }
 }
 
+/**
+ * Unsettled legs whose match settlement found no result source for (its last check recorded
+ * `resultSource.provider` null): a slip holding one may never settle (2026-12-14: published
+ * tickets with such legs stayed pending for days). A match not checked yet is not counted.
+ */
+export function unsourcedLegs(slip, slatesByDate) {
+  return (slip.legs || []).filter((l) => {
+    const m = matchById(slatesByDate.get(l.date)?.sports.find((x) => x.key === l.sport)?.matches, l.matchId)
+    return Boolean(m && !m.result && m.resultSource && m.resultSource.provider == null)
+  })
+}
+
 /** Grade every leg whose slate is available. `slatesByDate`: Map date → slate. */
 export function gradeSlip(slip, slatesByDate) {
   const grades = (slip.legs || []).map((l) => {

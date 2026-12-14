@@ -487,3 +487,15 @@ describe('CALC: the TEST.md §3.2 vectors, exactly', () => {
     expect(slipText({ legs: [L('a', 1.5), L('b', null)] })).not.toContain(INDEPENDENCE_NOTE) // an unpriced leg: no combined odds
   })
 })
+
+describe('unsourcedLegs (2026-12-14)', () => {
+  it('lists unsettled legs whose match was checked and has no result source, also by a former id', async () => {
+    const { unsourcedLegs } = await import('../../shared/slip.mjs')
+    const m = (id, rs, extra = {}) => ({ id, home: id, away: 'X', ...(rs === undefined ? {} : { resultSource: rs }), ...extra })
+    const s = { slateDate: '2026-12-14', sports: [{ key: 'football', matches: [m('a', { provider: null }), m('b', { provider: 'Statarea' }), m('c', undefined), m('d', { provider: null }, { result: { status: 'won' } }), m('e', { provider: null }, { formerIds: ['old-e'] })] }] }
+    const leg = (matchId) => ({ date: '2026-12-14', sport: 'football', matchId })
+    const out = unsourcedLegs({ legs: ['a', 'b', 'c', 'd', 'old-e', 'zz'].map(leg) }, new Map([['2026-12-14', s]]))
+    expect(out.map((l) => l.matchId)).toEqual(['a', 'old-e'])
+    expect(unsourcedLegs({ legs: [leg('a')] }, new Map())).toEqual([])
+  })
+})
