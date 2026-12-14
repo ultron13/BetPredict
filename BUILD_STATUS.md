@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (the assistant sees the best-covered matches) · commit see `git log -1` · tests 1964/1964 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (the assistant's tools reach the next days and sort by expert coverage) · commit see `git log -1` · tests 1966/1966 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant's tools reach the next days and sort by expert coverage (2026-12-14)
+- **Found (production, two questions to `POST /api/assistant`):** "Which matches tomorrow have the most expert sources?" got "the data does not include tomorrow", though the app shows tomorrow's slate; "how many football matches have more than one expert source?" was counted over the 40 matches in its context only ("16 of the 40 shown"). The tools could not help: `get_fixtures` saw only the dated index (tomorrow's slate is saved ahead, outside it) and listed no expert counts, and an id it returned for another day was rejected by `get_match_predictions` / `get_match_statistics` ("not on the slate").
+- **Fix:** the assistant route (`server/app.mjs`) also loads the next two days' slates; `server/slip-tools.mjs`: `get_fixtures` reaches them, gives each fixture `expert_sources` and `agreement`, and takes `sort: "experts"`; a match id names its day, and the match tools find it on that day's slate (today, a retained day or a day ahead). The system prompt says to use `get_fixtures` with `sort: "experts"` for whole-day questions, since DATA is a selection.
+- **Changed on purpose:** an id for a retained past day used to be refused by the match tools; it now resolves (`tests/server/assistant-tools.test.mjs` updated).
+- **Tests:** `tests/server/assistant-tools.test.mjs` (tomorrow via `ahead`, sort by experts, ids from tomorrow and yesterday; the API passes tomorrow's slate to the tools); both fail on the old code.
+- **Verify:** 1966 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## The assistant sees the best-covered matches (2026-12-14)
 - **Found (production, one question to `POST /api/assistant`):** asked "Which match today has the strongest expert agreement?", the assistant named Gaziantep v Besiktas and Atalanta v Genoa (3 of 3) and said every other match had less. Juventus v Monza and Benfica v Braga were unanimous 4 of 4. With no match named in the question, its context was the 40 earliest expert-covered matches by kick-off, and those evening games were not among them.

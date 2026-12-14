@@ -40,6 +40,7 @@ import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
+import { addDays } from '../shared/dates.mjs'
 import { createAuth, csrfGuard } from './auth.mjs'
 import { pipelineSlo } from './slo.mjs'
 import { loadFootballModel } from '../scripts/lib/models/football-model.mjs'
@@ -184,6 +185,14 @@ export function createApp({
       // Normalised on read: the assistant, its tools and the stats never see the retired
       // placeholder model's seeded numbers (shared/predictions.mjs).
       return { dates, slates: raw.map(normalizeSlate) }
+    })
+  // The next two days' slates, saved ahead outside the dated index (I-20): the app shows them
+  // as Tomorrow and the day after, so the assistant's tools can reach them too.
+  const loadAhead = (latest) =>
+    cached(`ahead:${latest}`, async () => {
+      if (!latest) return []
+      const raw = await Promise.all([1, 2].map((n) => store.getSlate(addDays(latest, n)).catch(() => null)))
+      return raw.filter(Boolean).map(normalizeSlate)
     })
   const resolveDate = async (req, res) => {
     const { date, error } = parseDateParam(req.query.date)
@@ -430,10 +439,11 @@ export function createApp({
     }
 
     const { dates, slates } = await loadRetained()
+    const ahead = await loadAhead(dates[0])
     const day = date ?? dates[0]
-    const slate = day ? slates.find((s) => s.slateDate === day) ?? null : null
+    const slate = day ? [...slates, ...ahead].find((s) => s.slateDate === day) ?? null : null
     const args = {
-      messages, slate, stats: await statsFor(RETAIN_DAYS), focusId, slip: req.body?.slip, retained: { dates, slates }, user: req.user ?? null, getDb,
+      messages, slate, stats: await statsFor(RETAIN_DAYS), focusId, slip: req.body?.slip, retained: { dates, slates, ahead }, user: req.user ?? null, getDb,
       options: { model: ai.model, maxToolRounds: ai.maxToolRounds },
     }
 

@@ -40,10 +40,11 @@ export const TOOL_DEFS = [
   fn('get_match_options', 'List every selection (the available markets and picks, with ids) for the match(es) of one team. This is also how to get the available markets for a match.', {
     team: { type: 'string' },
   }, ['team']),
-  fn('get_fixtures', "List fixtures on a slate. Each slate holds one day; omit date for the current slate. Dates before the retained window or not yet published have no slate (the result says so). `total` and `counts` cover every matching fixture whatever the limit, so use them to count; limit only caps the list.", {
+  fn('get_fixtures', "List fixtures on a slate, with each one's number of expert sources and their agreement. Each slate holds one day; omit date for the current slate; tomorrow and the day after are available once published. Dates before the retained window or not yet published have no slate (the result says so). `total` and `counts` cover every matching fixture whatever the limit, so use them to count; limit only caps the list.", {
     date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'YYYY-MM-DD' },
     sport: { type: 'string', description: 'Sport key, e.g. football.' },
     status: { type: 'string', enum: ['all', 'open', 'settled'] },
+    sort: { type: 'string', enum: ['kickoff', 'experts'], description: '"experts": most expert sources first (then kick-off), for questions about the best-covered or most agreed matches. Default kick-off.' },
     limit: { type: 'integer', minimum: 1, maximum: 50 },
   }),
   fn('get_match_predictions', "Every prediction for one match, by provider, with the expert consensus counts. Consensus is how many sources agree, not a probability.", {
@@ -202,19 +203,35 @@ function fixtureView({ m, sport }, date) {
     status: m.result ? 'settled' : 'open',
     ...(m.result?.score ? { score: m.result.score } : {}),
     predictions: (m.tips || []).filter((t) => !t.retired).length,
+    ...expertView(m),
   }
+}
+
+/** Expert sources on a match and how they agree on the result (agreement, not probability). */
+function expertView(m) {
+  const c = buildConsensus(m)
+  return { expert_sources: expertSources(m), agreement: c.n ? `${c.status}${c.outcome ? `, ${c.counts[c.outcome]} of ${c.n}` : ''}` : 'none' }
+}
+const expertSources = (m) => new Set((m.tips || []).filter((t) => !t.retired && sourceKind(t.source) === 'expert').map((t) => t.source)).size
+
+/** The slate for `date`: the current one, a retained day, or one of the next days saved ahead. */
+function slateFor(state, date) {
+  if (date === state.slate?.slateDate) return state.slate
+  return [...(state.retained?.slates || []), ...(state.retained?.ahead || [])].find((s) => s?.slateDate === date) ?? null
 }
 
 /**
  * Find one match on the slate by id ("date|sport|id") or team name. Returns { m, sport }
  * or { error } (unknown, or several matches fit the name).
  */
-function resolveMatch(slate, text) {
+function resolveMatch(slate, text, state = null) {
   const all = matchesOf(slate)
   const parts = text.split('|')
   if (parts.length === 3) {
-    const hit = parts[0] === slate.slateDate && all.find(({ m, sport }) => sport === parts[1] && m.id === parts[2])
-    return hit || { error: `No match with id ${text} on the ${slate.slateDate} slate. Use get_fixtures.` }
+    // An id from get_fixtures names its day: another day's match is found on that day's slate.
+    const day = parts[0] === slate.slateDate ? slate : state ? slateFor(state, parts[0]) : null
+    const hit = day && matchesOf(day).find(({ m, sport }) => sport === parts[1] && m.id === parts[2])
+    return hit || { error: `No match with id ${text} on the ${parts[0]} slate. Use get_fixtures.` }
   }
   const t = normName(text)
   if (!t) return { error: 'Give a team name or a match id.' }
@@ -340,7 +357,7 @@ export async function runTool(name, args, state) {
       const dates = state.retained?.dates ?? (slate ? [slate.slateDate] : [])
       const date = a.date ?? slate?.slateDate
       if (!date) return { error: 'No prediction slate is available.' }
-      const day = date === slate?.slateDate ? slate : state.retained?.slates?.find((s) => s?.slateDate === date)
+      const day = slateFor(state, date)
       if (!day) {
         const reason = !dates.length ? 'No slates are retained.'
           : date > dates[0] ? `There is no slate for ${date} yet: slates are published daily, the latest is ${dates[0]}.`
@@ -350,6 +367,7 @@ export async function runTool(name, args, state) {
       const status = a.status ?? 'all'
       const inSport = matchesOf(day).filter(({ sport }) => !a.sport || sport === a.sport)
       const rows = inSport.filter(({ m }) => status === 'all' || (status === 'settled') === Boolean(m.result))
+      if (a.sort === 'experts') rows.sort((x, y) => expertSources(y.m) - expertSources(x.m) || (x.m.kickoff || '').localeCompare(y.m.kickoff || ''))
       const limit = a.limit ?? 20
       const settled = inSport.filter(({ m }) => m.result).length
       return {
@@ -360,7 +378,7 @@ export async function runTool(name, args, state) {
     }
     case 'get_match_predictions': {
       if (needSlate()) return needSlate()
-      const hit = resolveMatch(slate, a.match)
+      const hit = resolveMatch(slate, a.match, state)
       if (hit.error) return hit
       const { m } = hit
       const rho = state.stats?.dependence?.rho ?? null
@@ -395,7 +413,7 @@ export async function runTool(name, args, state) {
     }
     case 'get_match_statistics': {
       if (needSlate()) return needSlate()
-      const hit = resolveMatch(slate, a.match)
+      const hit = resolveMatch(slate, a.match, state)
       if (hit.error) return hit
       const { m, sport } = hit
       const providers = [...new Set((m.tips || []).filter((t) => !t.retired).map((t) => t.source))]

@@ -95,7 +95,7 @@ describe('get_fixtures (AI-TOOL-01)', () => {
     const st = state()
     const all = await runTool('get_fixtures', {}, st)
     expect(all).toMatchObject({ date: D, total: 4, counts: { open: 4, settled: 0 } })
-    expect(all.fixtures[0]).toEqual({ match_id: `${D}|football|ars-che`, match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', kickoff: '15:00 (as listed by the source; time zone not stated)', status: 'open', predictions: 6 })
+    expect(all.fixtures[0]).toEqual({ match_id: `${D}|football|ars-che`, match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', kickoff: '15:00 (as listed by the source; time zone not stated)', status: 'open', predictions: 6, expert_sources: 3, agreement: 'unanimous, 3 of 3' })
     expect((await runTool('get_fixtures', { sport: 'basketball' }, st)).fixtures.map((f) => f.match)).toEqual(['Celtics v Knicks'])
     expect(await runTool('get_fixtures', { limit: 2, sport: 'football' }, st)).toMatchObject({ total: 3, counts: { open: 3, settled: 0 }, fixtures: [{}, {}] })
     const prev = await runTool('get_fixtures', { date: PREV, status: 'settled' }, st)
@@ -109,6 +109,30 @@ describe('get_fixtures (AI-TOOL-01)', () => {
     expect((await runTool('get_fixtures', { date: '2026-10-01' }, st)).reason).toBe(`There is no slate for 2026-10-01: the retained window is ${PREV} to ${D}.`)
     expect((await runTool('get_fixtures', { date: D }, { ...st, retained: undefined })).total).toBe(4) // current slate without an index
     expect((await runTool('get_fixtures', { date: PREV }, { ...st, retained: { dates: [], slates: [] } })).reason).toBe('No slates are retained.')
+  })
+})
+
+// 2026-12-14: asked about tomorrow, the live assistant said it had no data; an id from
+// get_fixtures for another day was not found by the match tools.
+describe('get_fixtures over the next days and by expert coverage', () => {
+  const NEXT = '2026-12-05'
+  const tomorrow = () => slate(NEXT, [{ key: 'football', name: 'Football', matches: [
+    match({ id: 'one', home: 'Onetown', away: 'Twotown', kickoff: '12:00', tips: [tip('sm', 'Match Result', 'Onetown to win')] }),
+    match({ id: 'many', home: 'Juventus', away: 'Monza', kickoff: '19:45', tips: ['sm', 'sk', 'sa'].map((src) => tip(src, 'Match Result', 'Juventus to win')) }),
+  ] }])
+  it('reaches tomorrow\'s slate saved ahead, sorts by expert sources, and its ids work in the match tools', async () => {
+    const st = state()
+    st.retained = { ...st.retained, ahead: [tomorrow()] }
+    const out = await runTool('get_fixtures', { date: NEXT, sort: 'experts' }, st)
+    expect(out).toMatchObject({ date: NEXT, total: 2 })
+    expect(out.fixtures.map((f) => [f.match, f.expert_sources, f.agreement])).toEqual([['Juventus v Monza', 3, 'unanimous, 3 of 3'], ['Onetown v Twotown', 1, 'single, 1 of 1']])
+    expect((await runTool('get_fixtures', { date: NEXT }, st)).fixtures[0].match).toBe('Onetown v Twotown') // kick-off order by default
+    const preds = await runTool('get_match_predictions', { match: out.fixtures[0].match_id }, st)
+    expect(preds).toMatchObject({ match: 'Juventus v Monza', expert_consensus: { experts: 3, status: 'unanimous' } })
+    expect(await runTool('get_match_statistics', { match: out.fixtures[0].match_id }, st)).toMatchObject({ match: 'Juventus v Monza' })
+    expect((await runTool('get_match_predictions', { match: `${NEXT}|football|nope` }, st)).error).toBe(`No match with id ${NEXT}|football|nope on the ${NEXT} slate. Use get_fixtures.`)
+    // A retained past day's id works the same way.
+    expect(await runTool('get_match_predictions', { match: `${PREV}|football|old` }, st)).toMatchObject({ match: 'Oldtown v Newtown' })
   })
 })
 
@@ -176,7 +200,9 @@ describe('anti-hallucination (AI-TOOL-07)', () => {
     const st = state()
     expect(await runTool('get_match_predictions', { match: 'Real Madrid' }, st)).toEqual({ error: `No match on the ${D} slate involves "Real Madrid".` })
     expect((await runTool('get_match_statistics', { match: `${D}|football|nope` }, st)).error).toMatch(/^No match with id/)
-    expect((await runTool('get_match_statistics', { match: `${PREV}|football|old` }, st)).error).toMatch(/^No match with id/) // not today's slate
+    // A retained day's id is found on that day's slate (2026-12-14); a day not held is not.
+    expect(await runTool('get_match_statistics', { match: `${PREV}|football|old` }, st)).toMatchObject({ match: 'Oldtown v Newtown' })
+    expect((await runTool('get_match_statistics', { match: '2026-11-01|football|old' }, st)).error).toMatch(/^No match with id/)
     const amb = await runTool('get_match_predictions', { match: 'Arsenal' }, st)
     expect(amb.error).toBe('"Arsenal" fits 2 matches; ask the user which one, or use a match id.')
     expect(amb.candidates.map((c) => c.match)).toEqual(['Arsenal v Chelsea', 'Arsenal U21 v Spurs U21'])
@@ -311,5 +337,21 @@ describe('through the API', () => {
     expect(res.body.actions).toEqual([{ tool: 'add_selection', ok: true }, { tool: 'save_accumulator', ok: true }])
     const user = await db.getUserByEmail('ann@example.com')
     expect((await db.listAccumulators(user.id, 5)).map((x) => x.name)).toEqual(['From chat'])
+  })
+
+  it('gives the tools tomorrow\'s slate, saved ahead of the dated index', async () => {
+    const s = today()
+    const next = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'juv-mon', home: 'Juventus', away: 'Monza', tips: [tip('sm', 'Match Result', 'Juventus to win')] })] }])
+    const byDate = { [D]: s, '2026-12-05': next }
+    const store = { listDates: async () => [D], getSlate: async (d) => byDate[d] ?? null, getSlates: async () => [s], ping: async () => true }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(reply({ content: null, tool_calls: [call('a', 'get_fixtures', { date: '2026-12-05' })] }, 'tool_calls'))
+      .mockResolvedValueOnce(reply({ content: 'Juventus v Monza.' }))
+    const app = createApp({ store, log: () => {}, assistant: createAssistant({ apiKey: 'k', fetchImpl }) })
+    const res = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [{ role: 'user', content: 'What is on tomorrow?' }] })
+    expect(res.status).toBe(200)
+    const sent = JSON.parse(fetchImpl.mock.calls[1][1].body).messages.at(-1)
+    expect(sent.role).toBe('tool')
+    expect(JSON.parse(sent.content)).toMatchObject({ date: '2026-12-05', total: 1, fixtures: [{ match: 'Juventus v Monza' }] })
   })
 })
