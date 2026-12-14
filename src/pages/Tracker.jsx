@@ -151,6 +151,9 @@ function MyBets({ slate, go }) {
   const sum = trackerSummary(bets)
   const currency = bets.find((b) => b.currency)?.currency ?? ''
   const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
+  // A sum over several currencies is not an amount in any one of them: no symbol on it
+  // (it read "R200" for R100 and £100).
+  const totalCurrency = mixed ? '' : currency
   const [sort, setSort] = useState({ key: 'placed', dir: 'desc' })
   const onSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: BET_SORTS[key].first }))
   const rows = sortBets(filter === 'all' ? bets : bets.filter((b) => b.status === filter), sort.key, sort.dir)
@@ -193,11 +196,11 @@ function MyBets({ slate, go }) {
         <Figure label="Bets tracked" value={sum.bets} note={`${sum.pending} pending · ${sum.void} void${sum.cashed ? ` · ${sum.cashed} cashed out` : ''}`} />
         <Figure label="Won" value={sum.won} note={`of ${sum.won + sum.lost} settled`} tone={sum.won ? 'won' : undefined} />
         <Figure label="Hit rate" value={sum.hitRate != null ? fmtPct(sum.hitRate) : '—'} note={nText(sum.won + sum.lost)} />
-        <Figure label="Staked (settled)" value={money(sum.staked, currency)} note={`${sum.settledWithStake} bets with a stake`} />
-        <Figure label="Profit / loss" value={signed(sum.profit, currency)} tone={sum.profit > 0 ? 'won' : sum.profit < 0 ? 'lost' : undefined} note={`Returned ${money(sum.returned, currency)}`} />
+        <Figure label="Staked (settled)" value={money(sum.staked, totalCurrency)} note={`${sum.settledWithStake} bets with a stake`} />
+        <Figure label="Profit / loss" value={signed(sum.profit, totalCurrency)} tone={sum.profit > 0 ? 'won' : sum.profit < 0 ? 'lost' : undefined} note={`Returned ${money(sum.returned, totalCurrency)}`} />
         <Figure label="ROI" value={sum.roi != null ? fmtPct(sum.roi) : '—'} note={`Profit ÷ settled stake · ${nText(sum.settledWithStake)}`} />
       </dl>
-      {mixed && <p className="acca-note">Your bets use more than one currency; the totals add the amounts as entered.</p>}
+      {mixed && <p className="acca-note">Your bets use more than one currency; the totals add the amounts as entered, so they carry no currency symbol.</p>}
       <Highlights bets={bets} mixed={mixed} />
       <SizeBreakdown bets={bets} currency={mixed ? null : currency} />
       {!mixed && (

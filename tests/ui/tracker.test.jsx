@@ -83,6 +83,23 @@ describe('Bet tracker', () => {
     expect(screen.queryByRole('list', { name: 'Legs of Three legs' })).toBeNull()
   })
 
+  it('puts no single currency symbol on totals that add bets in different currencies', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      saved('a', 'Rand winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)]),
+      saved('b', 'Pound loser', [leg('l', 'Leeds', 'Hull', 2)], { currency: '£', placedAt: '2026-12-04T10:00:00Z' }),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    const fig = (label) => within(mine).getByText(label, { selector: 'dt' }).nextElementSibling
+    expect(fig('Staked (settled)')).toHaveTextContent(/^200\.00$/)
+    expect(fig('Profit / loss')).toHaveTextContent(/^\+50\.00$/)
+    expect(within(mine).getByText(/more than one currency/)).toHaveTextContent('no currency symbol')
+    // Each bet keeps its own currency.
+    const rows = within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row').slice(1)
+    expect(rows.find((r) => r.textContent.includes('Pound loser'))).toHaveTextContent('−£100.00')
+  })
+
   it('grades placed bets and totals profit, loss, hit rate and ROI', async () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([
       saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)]),

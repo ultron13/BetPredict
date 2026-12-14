@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (tickets say "No model yet" instead of "0 of 6" agree) · commit see `git log -1` · tests 1990/1990 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (mixed-currency totals carry no single symbol) · commit see `git log -1` · tests 1991/1991 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — a total over several currencies no longer shows one currency's symbol
+
+The bet tracker adds stakes and returns as entered; with bets in R and £ it said so in a note, but still labelled the sums with the first bet's symbol (R100 and £100 staked read "R200.00"). With more than one currency, the staked, profit / loss and returned totals now carry no symbol, and the note says why; each bet still shows its own currency. Test: tests/ui/tracker.test.jsx (fails on the old code). Also checked live: every page has its own title, robots.txt keeps crawlers off /api/, the security headers are set, and the sign-in form validates its fields.
 
 ## 2026-12-14 — "Expert and model agree: 0 of 6" no longer shown when there is no model
 
