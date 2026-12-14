@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (the used-up AI allowance is said before a question) · commit see `git log -1` · tests 1977/1977 (12 skipped), e2e 65/65 · coverage 97.69 % statements_
+_Last iteration: 2026-12-14 (opening the assistant re-checks the allowance) · commit see `git log -1` · tests 1978/1978 (12 skipped), e2e 65/65 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Opening the assistant re-checks the allowance (2026-12-14)
+- **Found (code read, after PR #207):** the app read the assistant's status once, when the page loaded; a tab opened before the allowance ran out still invited a question the server then refused.
+- **Fix:** `App` asks for the status again each time the panel opens and takes its `quotaUntil`; the timer that clears it is capped at the browser's longest delay (a later time fired at once).
+- **Tests:** `tests/ui/a11y.test.jsx` (loaded with the allowance, used up before opening: the box is disabled on opening); fails on the old code.
+- **Verify:** 1978 passed (12 skipped), coverage 97.70 % statements; e2e 65/65.
 
 ## The used-up AI allowance is said before a question (2026-12-14)
 - **Found (production):** the free model's daily allowance ran out; `GET /api/assistant` still said `configured: true` with nothing more, so the panel invited a question and only the answer to it said the allowance was used up, and every later question was still sent to the model.
