@@ -13,7 +13,7 @@ import { useTrackedBets } from '../hooks/useTrackedBets.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
-import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
+import { gradeAccumulator, oneIn, hasModelOn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtOdds, fmtPct } from '../lib/format.js'
 import { nText } from '../lib/analytics.js'
@@ -178,7 +178,7 @@ export function FeaturedAccaPanel({ slate, go }) {
           <dl className="mini-figures">
             <div><dt>Estimated chance</dt><dd className="num">{acca.legacy ? '—' : unestimated ? 'Not available' : oneIn(acca.combinedProb)}</dd></div>
             <div><dt>Fair odds</dt><dd className="num">{acca.legacy ? '—' : unestimated ? 'Not available' : fmtOdds(acca.fairOdds)}</dd></div>
-            <div><dt>Expert + model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
+            <div><dt>Expert + model agree</dt><dd className="num">{acca.legacy ? '—' : hasModelOn([slate]) ? `${acca.agreeLegs} of ${acca.size}` : 'No model yet'}</dd></div>
             <div><dt>Legs won</dt><dd className="num">{grade.won} of {acca.size} <small className="muted">{grade.lost} lost · {grade.pending} pending</small></dd></div>
           </dl>
           {unestimated && (

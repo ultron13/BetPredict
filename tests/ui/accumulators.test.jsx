@@ -97,6 +97,21 @@ describe('Accumulators page', () => {
     expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
   })
 
+  it('says there is no model yet instead of "0 of N" agreeing when no match on the slate has a model', () => {
+    const s = testSlate()
+    for (const sp of s.sports) for (const m of sp.matches) delete m.modelVersion
+    renderPage(s, { size: 6 })
+    const fig = screen.getByText('Expert and model agree', { selector: 'dt' }).nextElementSibling
+    expect(fig).toHaveTextContent('No model yet')
+  })
+
+  it('counts the legs where expert and model agree when the slate has a model', () => {
+    const s = testSlate()
+    renderPage(s, { size: 6 })
+    const fig = screen.getByText('Expert and model agree', { selector: 'dt' }).nextElementSibling
+    expect(fig).toHaveTextContent(/^\d+ of 6$/)
+  })
+
   it('shows the AI fallback and the track record', () => {
     const s = testSlate()
     const stats = { accumulators: accumulatorStats([s]) }
