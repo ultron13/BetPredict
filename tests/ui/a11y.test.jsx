@@ -100,6 +100,18 @@ describe('UI-A11Y-01 accessible names on every page', () => {
     expect(await visible().findByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument() // loaded on demand (I-09)
     expect(unnamed()).toEqual([])
   })
+
+  it('closing the assistant with Escape returns focus to the button that opened it (live 2026-12-14: it went to <body>)', async () => {
+    mockServer()
+    renderAt('/')
+    await waitFor(() => expect(document.querySelectorAll(INTERACTIVE).length).toBeGreaterThan(3))
+    const opener = await visible().findByRole('button', { name: 'Ask the assistant' })
+    await userEvent.click(opener)
+    expect(await visible().findByRole('textbox', { name: 'Ask the assistant' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'AI assistant' })).toBeNull())
+    expect(opener).toHaveFocus()
+  })
 })
 
 // UI-BTN-01: no dead controls. React keeps each element's props on its DOM node

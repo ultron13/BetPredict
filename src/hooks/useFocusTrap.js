@@ -1,7 +1,7 @@
 // Modal focus handling: while `active`, focus moves into the container, Tab and
 // Shift+Tab cycle inside it, Escape calls onEscape, and focus returns to where it
 // was when the trap ends.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -14,10 +14,15 @@ export function useFocusTrap(ref, active, onEscape) {
   const escRef = useRef(onEscape)
   useEffect(() => { escRef.current = onEscape })
 
+  // A control with autoFocus inside the container takes focus before this effect runs, so
+  // the element focused when the trap first rendered is kept too (live 2026-12-14: closing the
+  // sign-in dialog left focus on <body>, not on its Sign in button).
+  const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
+
   useEffect(() => {
     const root = ref.current
     if (!active || !root) return undefined
-    const restore = document.activeElement
+    const restore = root.contains(document.activeElement) ? opener : document.activeElement
     if (!root.contains(document.activeElement)) focusables(root)[0]?.focus()
 
     const onKey = (e) => {
@@ -36,5 +41,5 @@ export function useFocusTrap(ref, active, onEscape) {
       document.removeEventListener('keydown', onKey)
       if (restore instanceof HTMLElement && restore.isConnected) restore.focus()
     }
-  }, [ref, active])
+  }, [ref, active, opener])
 }

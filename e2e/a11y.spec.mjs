@@ -57,3 +57,19 @@ test('opened states have no accessibility violations: match details, palette, si
   await pick(page, 'Arsenal', 'Chelsea', 'Match Result', 'Arsenal to win')
   expect(await axeViolations(page), 'builder with a pick').toEqual([])
 })
+
+test('closing a dialog or the assistant with Escape returns focus to the button that opened it', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  await settled(page)
+  const banner = page.getByRole('banner')
+  for (const name of ['Sign in', 'Ask the assistant', /^Search pages/]) {
+    const opener = banner.getByRole('button', { name }).first()
+    await opener.focus()
+    await page.keyboard.press('Enter')
+    // Focus moved into what opened (the assistant's button is renamed while it is open).
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toMatch(/^(INPUT|TEXTAREA)$/)
+    await page.keyboard.press('Escape')
+    await expect(opener, String(name)).toBeFocused()
+  }
+})

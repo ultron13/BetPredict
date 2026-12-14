@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (axe accessibility checks in the e2e suite) · commit see `git log -1` · tests 1904/1904 (12 skipped), e2e 54/54 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (focus returns to the opener) · commit see `git log -1` · tests 1906/1906 (12 skipped), e2e 55/55 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Focus returns to the button that opened the sign-in dialog or the assistant (2026-12-14)
+- **Found (production, keyboard):** Escape on the sign-in dialog and on the assistant left focus on `<body>` at 1280 and 375 px, so keyboard and screen-reader users were sent back to the top of the page (WCAG 2.4.3). The command palette and the phone menu were fine.
+- **Cause:** the sign-in dialog's email field has `autoFocus`, which moves focus in before `useFocusTrap`'s effect records where focus was, so it "restored" the removed field. The assistant panel focused its input on open and never restored anything.
+- **Fix:** `useFocusTrap` also keeps the element focused when the trap first rendered and uses it when focus is already inside. `AssistantPanel` remembers its opener and refocuses it on close, unless the user has already moved focus elsewhere.
+- **Tests:** `tests/ui/focus-trap.test.jsx` (autoFocus field inside, Escape, opener focused), `tests/ui/a11y.test.jsx` (assistant in the real app: Escape returns to "Ask the assistant"); both failed before the fix. `e2e/a11y.spec.mjs`: Escape returns focus for sign-in, the assistant and the palette.
+- **Verify:** 1906 passed (12 skipped), coverage 97.71 % statements; e2e 55/55.
 
 ## Accessibility checks in the e2e suite (2026-12-14)
 - **Gap:** the six violations fixed in PRs #164 and #165 were found by one-off scans of production; nothing in `npm run e2e` or CI would catch them coming back.
