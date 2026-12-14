@@ -271,6 +271,34 @@ describe('autoBuild', () => {
     expect(autoBuild(s, { legs: 0, market: 'totals' }).legs).toHaveLength(1)
     expect(autoBuild(s, { legs: 99 }).error).toMatch(/^Only \d+ matches/)
   })
+  // Live 2026-12-14: no leg had an estimated chance (model off, no bookmaker prices), so
+  // every build the assistant tried failed with "Only 0 matches have a selection that fits".
+  it('with no estimated chances, builds from the picks most expert sources back, chance unknown', () => {
+    const tips = (srcs, pick) => srcs.map((src) => tip(src, 'Match Result', pick))
+    const s = slate('2026-12-14', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'one', home: 'Onetown', away: 'Twotown', kickoff: '12:00', probs: null, tips: tips(['sa'], 'Onetown to win') }),
+      // Four sources, two spellings of one team: one outcome backed by four.
+      match({ id: 'juv', home: 'Juventus', away: 'Monza', kickoff: '19:45', probs: null, tips: [...tips(['sm', 'sk'], 'Juventus to win'), ...tips(['sa', 'sv'], 'Juventus FC to win')] }),
+      match({ id: 'ben', home: 'Benfica', away: 'Braga', kickoff: '20:15', probs: null, tips: [...tips(['sm', 'sk', 'sa'], 'Benfica to win'), tip('sm', 'Total Goals', 'Over 2.5'), tip('sk', 'Total Goals', 'Over 2.5')] }),
+      match({ id: 'cs', home: 'Csville', away: 'Dstown', kickoff: '10:00', probs: null, tips: [tip('sm', 'Correct Score', '1-0'), tip('sk', 'Correct Score', '1-0'), tip('sa', 'Correct Score', '1-0')] }),
+    ] }])
+    const out = autoBuild(s, { legs: 2 })
+    expect(out.unestimated).toBe(true)
+    // Juventus first (four sources over two spellings); markets mixed as usual (two legs: at
+    // most one result pick), so Benfica's leg is its two-source Over 2.5.
+    expect(out.legs.map((l) => l.matchId)).toEqual(['juv', 'ben'])
+    expect(out.legs[0].pick).toMatch(/^Juventus/)
+    expect(out.legs[1].pick).toBe('Over 2.5')
+    // One market asked for: no mixing cap, best-backed first.
+    const three = autoBuild(s, { legs: 3, market: 'result' })
+    expect(three.legs.map((l) => l.matchId)).toEqual(['juv', 'ben', 'one'])
+    expect(three.legs.some((l) => l.market === 'Correct Score')).toBe(false) // never chosen automatically
+    // A risk band or an odds or chance limit needs real numbers: still refused.
+    expect(autoBuild(s, { legs: 2, risk: 'balanced' }).error).toMatch(/^Only 0 matches/)
+    expect(autoBuild(s, { legs: 2, minTotalOdds: 3 }).error).toMatch(/^Only 0 matches/)
+    expect(autoBuild(s, { legs: 2, minProb: 0.5 }).error).toMatch(/^Only 0 matches/)
+    expect(autoBuild(s, { legs: 5 }).error).toMatch(/^Only 0 matches/)
+  })
   it('explains when not enough matches qualify', () => {
     const out = autoBuild(slateOf(matches(3)), { legs: 5, risk: 'conservative', market: 'result', sport: 'football' })
     expect(out.legs).toEqual([])

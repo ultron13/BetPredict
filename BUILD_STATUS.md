@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (the assistant builds from tomorrow's slate) · commit see `git log -1` · tests 1969/1969 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (the assistant can build an accumulator again) · commit see `git log -1` · tests 1971/1971 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant can build an accumulator again (2026-12-14)
+- **Found (production, after PR #203; reproduced locally with the same model):** "Build me a 3-leg accumulator from tomorrow's matches." still ended in a 502: `build_accumulator` failed with "Only 0 matches have a selection that fits (an estimated chance)", and the model added legs one by one until it ran out of rounds and replied empty. The same error came for today with any options: `autoBuild` takes only legs with an estimated chance and a price, and none has one while the model is off and no bookmaker prices are collected. Every automatic build has been failing.
+- **Fix:** `autoBuild` (`shared/slip.mjs`): when too few legs have a chance and no risk band, odds window or per-leg floor was asked for, it takes the picks the most expert sources back (a team's spellings merged; one per match; markets mixed as before; correct score never) and marks the result `unestimated`. `build_accumulator` then tells the model the combined chance and odds are unknown and not to state any. A band or odds window still needs real numbers and is still refused.
+- **Checked on live data (locally):** today: Juventus to win and Benfica to win (4 sources each), Atalanta v Genoa Over 2.5 (3); tomorrow: Bologna v Palermo BTTS, Man City to win, Zaragoza v Barcelona BTTS (2 each); "balanced" refused.
+- **Tests:** `tests/shared/slip.test.mjs` (fallback order, merged spellings, mixing, refusals), `tests/server/assistant-tools.test.mjs` (the note); fail on the old code.
+- **Verify:** 1971 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## The assistant builds from tomorrow's slate (2026-12-14)
 - **Found (production, after PR #202):** "Build me a 3-leg accumulator from tomorrow's matches." failed twice with `assistant_unavailable` (502): the logs show 11 and 5 tool calls, then an empty model reply. `find_selections`, `get_match_options` and `build_accumulator` had no date and worked on today's slate only; `add_selection`, `replace_selection` and `calculate_accumulator` looked ids up on today's slate.

@@ -329,7 +329,10 @@ export async function runTool(name, args, state) {
         maxTotalOdds: Number.isFinite(a.max_total_odds) ? a.max_total_odds : undefined,
       })
       if (out.error) return { error: out.error, matches_available: out.available, accumulator_unchanged: true }
-      return change(out.legs.map(strip))
+      const done = change(out.legs.map(strip))
+      return out.unestimated
+        ? { ...done, note: 'Built from the picks most expert sources back: no estimated chance or price is available for these legs, so the combined chance and odds are unknown. Say so; never give a chance or odds for this accumulator.' }
+        : done
     }
     case 'add_selection': {
       const o = selectionOn(a.selection_id)
