@@ -238,6 +238,9 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('3 new since the last batch')
     expect(screen.getAllByRole('cell', { name: /^Sat 5 Dec/ }).length).toBeGreaterThan(0)
     expect(screen.queryByText(/of 6 tickets/)).toBeNull() // mixed batches hold 3 a size
+    // No AI summary is written for mixed tickets: said as such, not as a failure.
+    expect(screen.getByText(/^Mixed tickets are not summarised by the AI; each day.s own tickets are\.$/)).toBeInTheDocument()
+    expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Batch 1' }))
     expect(setParams).toHaveBeenLastCalledWith({ batch: '1', size: null, ticket: null })
     await userEvent.click(screen.getByRole('button', { name: /^Today/ }))
