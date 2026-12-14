@@ -72,6 +72,20 @@ describe('contrast', () => {
       expect(fails).toEqual([])
     })
   }
+  // Live axe 2026-12-14: the light theme's Postponed badge (--void on --void-bg) was 4.34:1.
+  // Only hex backgrounds are checked (the dark theme's badge backgrounds are translucent).
+  const darkOwn = tokens(":root[data-theme='dark']")
+  for (const [name, t, own] of [['light', light, light], ['dark', dark, darkOwn]]) {
+    it(`${name} theme status badges pass AA on their own background`, () => {
+      const fails = []
+      for (const k of ['won', 'lost', 'pending', 'void']) {
+        if (!own[`${k}-bg`]) continue // a translucent background in this theme
+        const r = ratio(t[k], own[`${k}-bg`])
+        if (r < 4.5) fails.push(`${k} on ${k}-bg: ${r.toFixed(2)}`)
+      }
+      expect(fails).toEqual([])
+    })
+  }
   it('white text on the dark accent passes AA', () => {
     expect(ratio('#ffffff', dark.accent)).toBeGreaterThanOrEqual(4.5)
   })
@@ -110,7 +124,7 @@ describe('narrow-screen layout rules', () => {
     ['external links are at least 24 px high (B-35, WCAG 2.5.8: 20 px on /sources)', /\.ext-link \{ position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 24px;/],
     ['main controls are 44 px on touch phones (B-35)', /@media \(pointer: coarse\) and \(max-width: 480px\) \{\n {2}\.btn, \.sporttab, \.pick-opt, \.palette-trigger, \.daychip, select, input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\) \{ min-height: 44px; \}\n {2}\.icon-btn \{ min-width: 44px; min-height: 44px; \}/],
     ['a day chip keeps "116 matches" on one line (live 2026-12-14 at 375 px it wrapped)', /\.daychip-rec \{ font-size: 11px; color: var\(--ink-3\); white-space: nowrap; \}/],
-    ['the count on the selected Tracker filter is not faded (live 2026-12-14 axe: 3.49:1 on green)', /\.is-on > \.seg-count \{ opacity: 1; \}/],
+    ['Tracker filter counts use a muted colour, not opacity (live 2026-12-14 axe: 3.99:1 on white, 3.49:1 on green)', /\.seg-count \{ margin-left: 6px; font-size: 11px; color: var\(--ink-3\); \}\n\.is-on > \.seg-count \{ color: inherit; \}/],
     ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
   ])('%s', (_name, re) => {
     expect(css).toMatch(re)
