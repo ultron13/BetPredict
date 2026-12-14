@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, renderHook, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useSlipState, SAVED_KEY, importedKey } from '../../src/hooks/useSlip.js'
+import { useSlipState, SAVED_KEY, importedKey, MAX_SAVED_ACCOUNT } from '../../src/hooks/useSlip.js'
 import { remoteAccumulators, SyncError, fromServer, syncFields } from '../../src/lib/accumulators.js'
 import SyncNotice from '../../src/components/SyncNotice.jsx'
 
@@ -67,6 +67,20 @@ beforeEach(() => { window.localStorage.clear() })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('saved accumulators with an account', () => {
+  it('a full account never deletes a bet on the server to make room: the server refuses the new one and the notice says so', async () => {
+    const full = Array.from({ length: MAX_SAVED_ACCOUNT }, (_, i) => ({ id: `srv-old${i}`, name: `Old ${i}`, legs: [leg(i % 9)], stake: null, currency: '', placedAt: '2026-12-01T10:00:00Z', results: {} }))
+    const remote = fakeRemote({ 'u-ann': full })
+    remote.as('u-ann')
+    remote.failNext = new SyncError(409, 'You can keep at most 200 saved accumulators. Delete some first.', 'limit')
+    const { result } = renderHook(() => useSlipState({ user: ANN, remote }))
+    await waitFor(() => expect(result.current.sync.status).toBe('ready'))
+    expect(result.current.saved).toHaveLength(MAX_SAVED_ACCOUNT)
+    act(() => { result.current.track([leg(1)], 'One too many') })
+    await waitFor(() => expect(result.current.sync.error).toMatch(/at most 200 saved accumulators/))
+    expect(remote.remove).not.toHaveBeenCalled()
+    expect(result.current.saved.map((x) => x.id)).toEqual(full.map((x) => x.id))
+  })
+
   it('signed in: loads the server list, leaves the browser list alone, and restores it on sign-out', async () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify(local))
     const remote = fakeRemote({ 'u-ann': [{ id: 'srvA', name: 'On the server', legs: [leg(2)], stake: null, currency: '', placedAt: null, results: {} }] })
