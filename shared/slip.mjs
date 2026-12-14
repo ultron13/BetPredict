@@ -19,6 +19,7 @@ import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
+import { sameFixture, sameFixtureOnDay } from './identity.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
 export const TYPICAL_MARGIN = 0.05
@@ -513,12 +514,27 @@ export function unsourcedLegs(slip, slatesByDate) {
   })
 }
 
+/**
+ * The match as the leg saw it: a row the leg's match was merged into (found by an earlier id)
+ * may spell the teams otherwise or list them the other way (live 2026-12-14: "Al Ahly v Asyut
+ * Petrol" became "Al Ahly Cairo v Asyut Petroleum"), and the leg's pick uses its own names:
+ * the leg's names, with the score turned to its order. Otherwise the match as it is.
+ */
+export function asLegSaw(leg, m) {
+  if (!m || m.id === leg.matchId || !leg.home || !leg.away) return m
+  const how = sameFixture(leg, m) ?? (leg.sport === 'football' ? sameFixtureOnDay(leg, m) : null)
+  if (!how) return m
+  const sc = /^(\d+)-(\d+)$/.exec(String(m.result?.score ?? ''))
+  const score = sc && how === 'reversed' ? `${sc[2]}-${sc[1]}` : m.result?.score
+  return { ...m, home: leg.home, away: leg.away, ...(m.result ? { result: { ...m.result, score } } : {}) }
+}
+
 /** Grade every leg whose slate is available. `slatesByDate`: Map date → slate. */
 export function gradeSlip(slip, slatesByDate) {
   const grades = (slip.legs || []).map((l) => {
     const s = slatesByDate.get(l.date)
     const m = matchById(s?.sports.find((x) => x.key === l.sport)?.matches, l.matchId)
-    return gradeSlipLeg(l, m)
+    return gradeSlipLeg(l, asLegSaw(l, m))
   })
   return { status: slipStatus(grades), grades }
 }

@@ -42,3 +42,24 @@ describe('a merged row listing the teams the other way round', () => {
     expect(gradeLeg({ ...leg, date: undefined, matchId: 'asyut-vs-ahly' }, index({ ...rev, formerIds: undefined }))).toBe('pending')
   })
 })
+
+describe('a saved bet\'s leg whose match was merged into another row', async () => {
+  const { gradeSlip, asLegSaw } = await import('../../shared/slip.mjs')
+  const slateWith = (m) => new Map([[D, { slateDate: D, sports: [{ key: 'football', matches: [m] }] }]])
+  const slipLeg = (pick, market = 'Match Result') => ({ ...leg, key: `${D}|football|alahly-vs-asyutpetrol|${market}|${pick}`, market, pick })
+  it('is graded with its own team names, so a pick worded for the old row is not void', () => {
+    const won = merged({ status: 'won', score: '3-0', tipResults: ['won'] })
+    expect(gradeSlip({ legs: [slipLeg('Asyut Petrol to win')] }, slateWith(won)).grades).toEqual(['lost'])
+    expect(gradeSlip({ legs: [slipLeg('Al Ahly to win')] }, slateWith(won)).grades).toEqual(['won'])
+  })
+  it('reads a row listed the other way round in the leg\'s order (Double Chance, correct score)', () => {
+    const rev = { id: 'asyut-vs-ahly', formerIds: ['alahly-vs-asyutpetrol'], home: 'Asyut Petroleum', away: 'Al Ahly Cairo', tips: [], result: { status: 'won', score: '0-2' } }
+    expect(gradeSlip({ legs: [slipLeg('Al Ahly or Draw', 'Double Chance'), slipLeg('2-0', 'Correct Score')] }, slateWith(rev)).grades).toEqual(['won', 'won'])
+  })
+  it('leaves a match found by its own id, or not the leg\'s game, as it is', () => {
+    const m = merged()
+    expect(asLegSaw({ ...leg, matchId: m.id }, m)).toBe(m)
+    expect(asLegSaw({ ...leg, home: 'Zamalek', away: 'Pyramids' }, m)).toBe(m)
+    expect(asLegSaw(leg, null)).toBeNull()
+  })
+})
