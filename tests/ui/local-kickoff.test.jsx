@@ -101,6 +101,9 @@ describe('the Results page counts postponed matches apart', async () => {
     expect(pendingNote({ untipped: 0, postponed: 0 })).toBe('No final score yet')
     expect(pendingNote({ untipped: 3, postponed: 5 })).toBe('No final score yet; 3 more have no tip to grade. 5 postponed matches are not counted')
     expect(pendingNote({ untipped: 0, postponed: 1 })).toBe('No final score yet. 1 postponed match is not counted')
+    // Nothing tipped: no "more", and one is "has" (live Thu 17 Dec: "4 more have no tip" beside Pending 0).
+    expect(pendingNote({ pending: 4, untipped: 4, postponed: 0 })).toBe('Nothing tipped; 4 matches have no tip to grade')
+    expect(pendingNote({ pending: 3, untipped: 1, postponed: 0 })).toBe('No final score yet; 1 more has no tip to grade')
   })
 })
 

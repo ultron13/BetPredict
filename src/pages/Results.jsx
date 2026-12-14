@@ -9,7 +9,12 @@ import { sportMeta } from '../lib/catalog.js'
 
 /** The Pending figure's note: what is not yet graded, and the postponed matches it leaves out. */
 export function pendingNote(k) {
-  const parts = [k.untipped ? `No final score yet; ${k.untipped} more have no tip to grade` : 'No final score yet']
+  // Nothing tipped (live 2026-12-15, Thu 17 Dec: "Pending 0 · No final score yet; 4 more have no tip").
+  const tipped = k.pending == null ? null : k.pending - k.untipped
+  const u = k.untipped
+  const parts = [!u ? 'No final score yet'
+    : tipped === 0 ? `Nothing tipped; ${u} ${u === 1 ? 'match has' : 'matches have'} no tip to grade`
+      : `No final score yet; ${u} more ${u === 1 ? 'has' : 'have'} no tip to grade`]
   if (k.postponed) parts.push(`${k.postponed} postponed ${k.postponed === 1 ? 'match is' : 'matches are'} not counted`)
   return parts.join('. ')
 }
@@ -96,8 +101,10 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
         ) : (
           <EmptyState title="No settled matches for this day">
             Results appear after the settlement run finds final scores.{' '}
-            {k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending
-            {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}
+            {k.pending - k.untipped === 0
+              ? `No match on this day has a tip to grade${k.untipped ? ` (${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} none)` : ''}`
+              : <>{k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending
+                {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}</>}
             {k.postponed ? `; ${k.postponed} ${k.postponed === 1 ? 'was' : 'were'} postponed` : ''}.
             {lastSettled && (
               <>
