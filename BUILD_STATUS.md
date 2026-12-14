@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (focus returns to the opener) · commit see `git log -1` · tests 1906/1906 (12 skipped), e2e 55/55 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (light theme contrast; e2e scans the real light theme) · commit see `git log -1` · tests 1908/1908 (12 skipped), e2e 55/55 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Light theme contrast, and the e2e scan now really uses the light theme (2026-12-14)
+- **Gap:** `e2e/a11y.spec.mjs` emulated `prefers-color-scheme: light`, but the theme is the app's own setting (`betpredict.theme` in localStorage), so both runs scanned the dark theme.
+- **Found (production, light theme selected):** the Postponed badge on /insights was 4.34:1 (`--void` #66717f on `--void-bg`), and the Tracker filter counts, faded with opacity 0.75, were 3.99:1 on white.
+- **Fix:** light `--void` #5f6a78 (4.8:1 on its badge, 5.5:1 on white); `.seg-count` uses `color: var(--ink-3)` instead of opacity, and `inherit` on the selected button.
+- **Tests:** `tests/ui/theme.test.jsx` now checks each status colour on its own badge background (light failed before), and pins the count rule; the e2e spec sets the stored theme and asserts `data-theme`. With the old CSS the light-theme Tracker scan fails naming `color-contrast` on `.seg-count`.
+- **Verify:** 1908 passed (12 skipped), coverage 97.71 % statements; e2e 55/55.
 
 ## Focus returns to the button that opened the sign-in dialog or the assistant (2026-12-14)
 - **Found (production, keyboard):** Escape on the sign-in dialog and on the assistant left focus on `<body>` at 1280 and 375 px, so keyboard and screen-reader users were sent back to the top of the page (WCAG 2.4.3). The command palette and the phone menu were fine.

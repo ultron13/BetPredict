@@ -13,14 +13,18 @@ const settled = async (page) => {
   await page.evaluate(() => document.fonts.ready)
 }
 
-for (const scheme of ['dark', 'light']) {
-  test.describe(`axe, ${scheme} theme`, () => {
-    test.use({ colorScheme: scheme })
+// The theme is the app's own setting (useTheme, localStorage), not the system preference:
+// emulating prefers-color-scheme scanned the dark theme twice and missed two light-theme
+// contrast failures (2026-12-14).
+for (const theme of ['dark', 'light']) {
+  test.describe(`axe, ${theme} theme`, () => {
     for (const path of PAGES) {
       test(`${path} has no accessibility violations`, async ({ page }) => {
         await adult(page)
+        await page.addInitScript((t) => { window.localStorage.setItem('betpredict.theme', t) }, theme)
         await page.goto(path)
         await settled(page)
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
         expect(await axeViolations(page)).toEqual([])
       })
     }

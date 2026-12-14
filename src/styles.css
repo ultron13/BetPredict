@@ -30,7 +30,7 @@
   --won-bg: #e5f3f0;
   --lost: #b23a0a;
   --lost-bg: #fbece4;
-  --void: #66717f;
+  --void: #5f6a78; /* 4.8:1 on --void-bg (was #66717f, 4.34:1: the Postponed badge, axe 2026-12-14) */
   --void-bg: #eef0f3;
   --pending: #7a5c0a;
   --pending-bg: #fbf4df;
@@ -732,8 +732,9 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 
 /* ---------- Bet tracker ---------- */
 .panel-title svg { vertical-align: -2px; margin-right: 4px; }
-.seg-count { margin-left: 6px; font-size: 11px; opacity: 0.75; }
-.is-on > .seg-count { opacity: 1; }
+/* A muted colour, not opacity: faded to 0.75 the count was 3.99:1 on white and 3.49:1 on the selected button (axe 2026-12-14). */
+.seg-count { margin-left: 6px; font-size: 11px; color: var(--ink-3); }
+.is-on > .seg-count { color: inherit; }
 .data-table tr.is-won td { background: var(--won-bg); }
 .data-table td.pos { color: var(--won); font-weight: 600; }
 .data-table td.neg { color: var(--lost); font-weight: 600; }
