@@ -13,7 +13,7 @@
  * Grading reads the per-tip grades in the settlement ledger (result.tipResults);
  * there is no separate accumulator settlement.
  */
-import { isResultMarket, pickOutcome, sourceKind } from './predictions.mjs'
+import { isResultMarket, pickOutcome, sourceKind, settleTip } from './predictions.mjs'
 import { sameFixture } from './identity.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 import { riskBand, oneInN } from './acca-math.mjs'
@@ -386,7 +386,15 @@ export function gradeLeg(leg, matchesById, { byTeams = !leg.date } = {}) {
   // the 12 Dec tickets held one, each leg reading "Pending" with no reason).
   if (!m?.result) return m?.postponed ? 'postponed' : 'pending'
   const i = (m.tips || []).findIndex((t) => t.market === leg.market && t.pick === leg.pick)
-  const g = i >= 0 ? m.result.tipResults?.[i] : undefined
+  if (i < 0) {
+    // The tip's pick was renamed when its row merged with another source's (2026-12-14:
+    // "Neftchi Baku to win" became "FK Neftchi to win"), so no tip has the leg's text: grade
+    // the leg from the score, by team, as a saved slip's leg is.
+    // Only for the leg's own fixture: an id reused by the reversed fixture is another game.
+    const sc = /^(\d+)-(\d+)$/.exec(String(m.result.score ?? ''))
+    return sc && sameFixture(leg, m) === 'same' ? settleTip({ market: leg.market, pick: leg.pick }, +sc[1], +sc[2], m.home, m.away) : 'pending'
+  }
+  const g = m.result.tipResults?.[i]
   return ['won', 'lost', 'void'].includes(g) ? g : 'pending'
 }
 

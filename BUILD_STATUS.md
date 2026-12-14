@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (day chips say what an unsettled day's number is) · commit see `git log -1` · tests 1874/1874 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (ticket legs grade when a merge renamed their pick) · commit see `git log -1` · tests 1876/1876 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Ticket legs grade when a merge renamed their pick (2026-12-14)
+- **Found live:** after today's rows merged, the tips' picks took the kept row's team name ("Neftchi Baku to win" became "FK Neftchi to win", "Antigua GFC to win" became "Antigua Guatemala to win"). Published ticket legs keep the old text, and `gradeLeg` looked a leg's grade up by exact market and pick, so those legs would have stayed pending after full time.
+- **Fix:** `gradeLeg` (shared/accumulators.mjs): when no tip has the leg's text, the leg is graded from the score by team (`settleTip`, as saved slips are), only if the match is the leg's own fixture (`sameFixture` 'same'; a reversed fixture reusing the id stays pending).
+- **Tests:** tests/shared/accumulators.test.mjs (won, lost, totals, stored grade still preferred, no score stays pending). Every ticket on 10–13 Dec grades the same before and after.
+- Verify: 1876 passed (12 skipped), coverage 97.68 % statements.
 
 ## Day chips say what an unsettled day's number is (2026-12-14)
 - **Found live (Results, 390 px):** the chips read "Today 107" beside "Sun 13 Dec 103–69". The 107 is the day's match count (the button's accessible name says "107 matches"), but on screen it looked like a score.

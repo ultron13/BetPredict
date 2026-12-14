@@ -653,3 +653,21 @@ describe('the spread rule yields when its pool cannot pass the market cap (live 
     expect(new Set(built.map((t) => t.legs.map((l) => l.matchId).sort().join('|'))).size).toBe(built.length) // all different
   })
 })
+
+describe('gradeLeg when the tip was renamed by a merge (live 2026-12-14: "Neftchi Baku to win" became "FK Neftchi to win")', () => {
+  const settled = (score, tips) => ({ id: 'fk-neftchi-vs-imisli-fk', home: 'FK Neftchi', away: 'Imisli FK', formerIds: ['neftchibaku-vs-imislifk'], tips, result: { status: 'won', score, tipResults: tips.map(() => 'won') } })
+  const leg = { matchId: 'neftchibaku-vs-imislifk', sport: 'football', home: 'Neftchi Baku', away: 'Imisli FK', market: 'Match Result', pick: 'Neftchi Baku to win' }
+  const byId = (m) => new Map([[`football|${m.id}`, m]])
+  it('grades the leg from the score by team', () => {
+    const tips = [{ source: 'sv', market: 'Match Result', pick: 'FK Neftchi to win' }]
+    expect(gradeLeg(leg, byId(settled('2-0', tips)))).toBe('won')
+    expect(gradeLeg(leg, byId(settled('0-1', tips)))).toBe('lost')
+    expect(gradeLeg({ ...leg, market: 'Total Goals', pick: 'Over 2.5' }, byId(settled('2-0', tips)))).toBe('lost')
+  })
+  it('still uses the stored grade when the text matches, and waits without a score', () => {
+    const tips = [{ source: 'sv', market: 'Match Result', pick: 'Neftchi Baku to win' }]
+    const m = { ...settled('0-1', tips), result: { status: 'void', score: '0-1', tipResults: ['void'] } }
+    expect(gradeLeg(leg, byId(m))).toBe('void')
+    expect(gradeLeg(leg, byId({ ...settled('2-0', []), result: { status: 'void', score: null } }))).toBe('pending')
+  })
+})
