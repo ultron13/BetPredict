@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (B-44 missing assets not cached) · commit see `git log -1` · tests 1916/1916 (12 skipped), e2e 61/61 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (competition kept across fetch runs) · commit see `git log -1` · tests 1917/1917 (12 skipped), e2e 61/61 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A match keeps the competition a source stated on an earlier run (2026-12-14)
+- **Found (production):** of 13 Dec's 36 pending tips, 24 list Statarea as their result source. 23 are Serie D games, and Statarea's page shows no score for them yet, so pending is correct. Hibernian v Rangers had a score on the page (1:3) but was skipped: its competition is "SCOTLAND - LEAGUE CUP KNOCKOUT STAGE", which `EXTRA_TIME_POSSIBLE` excludes on purpose. Our slate had `league: null`, so the match was marked as Statarea-settled and would have been eligible as a ticket leg (#154) that never settles.
+- **Cause:** `carryForward` kept an earlier run's kick-off, result source, forecasts and tips, but not the competition. Statarea lists only upcoming matches, so after kick-off the run that rebuilt the match from Sportskeeda alone dropped the league.
+- **Fix:** `carryForward` keeps `league` when this run states none; one stated now wins.
+- **Tests:** `tests/scripts/statarea-postponed.test.mjs`: the cup name survives a run without it, a new name wins, and `mayHaveResultSource` is then false (failed before the fix). No 13 Dec ticket held the match; stored past slates are not rewritten.
+- **Verify:** 1917 passed (12 skipped), coverage 97.70 % statements; e2e 61/61.
 
 ## B-44: a missing asset's 404 is no longer cached for a year (2026-12-14)
 - **Found (production):** `/assets/nope.js` answered 404 with `Cache-Control: public, max-age=31536000, immutable`, because `vercel.json` sets that header on `/assets/(.*)` by path. Vercel header rules match request properties only, not status or file existence.
