@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (copied selections name the day) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (the bets CSV names each leg's day and result) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The bets CSV names each leg's day and result (2026-12-14)
+- **Found (code read, Bet tracker):** the "My bets" CSV listed selections as "Home v Away: market pick" with no day and no per-leg grade (only a "Legs won" count), while the accumulator-history CSV beside it gives each leg's result. A tracked mixed ticket's legs span three days, and the export could not say which leg lost.
+- **Fix:** `betsCsv` (`src/pages/Tracker.jsx`) writes each selection as "2026-12-05 Home v Away: market pick (lost)".
+- **Tests:** `tests/ui/csv.test.jsx`; fails on the old code.
+- **Verify:** 1956 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## Copied selections name the day (2026-12-14)
 - **Found (code read, Accumulators):** "Copy selections" gave the ticket's size, number and legs with no date at all; on a mixed ticket (legs over three days) the pasted text did not say which day each game is played, which is what a bookmaker search needs.

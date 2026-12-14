@@ -30,7 +30,8 @@ export function betsCsv(bets) {
     ['Status', (b) => b.status],
     ['Return', (b) => b.returns],
     ['Profit / loss', (b) => b.profit],
-    ['Selections', (b) => b.legs.map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick}`).join(' | ')],
+    // Each leg's day and grade, as in the history export: a mixed ticket's legs span days.
+    ['Selections', (b) => b.legs.map((l, i) => `${l.date ? `${l.date} ` : ''}${l.home} v ${l.away}: ${l.market} ${l.pick}${b.grades?.[i] ? ` (${b.grades[i]})` : ''}`).join(' | ')],
   ])
 }
 

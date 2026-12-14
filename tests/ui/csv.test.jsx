@@ -34,10 +34,10 @@ describe('downloadText', () => {
 describe('tracker exports', () => {
   const leg = { home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win' }
   it('exports tracked bets with money, status and selections', () => {
-    const csv = betsCsv([{ name: 'Sat', placedAt: '2026-12-04T09:00:00Z', legs: [leg, leg], grades: ['won', 'lost'], summary: { combinedOdds: 3.456 }, currency: 'R', stake: 50, status: 'lost', returns: 0, profit: -50 }])
+    const csv = betsCsv([{ name: 'Sat', placedAt: '2026-12-04T09:00:00Z', legs: [{ ...leg, date: '2026-12-04' }, { ...leg, date: '2026-12-05' }], grades: ['won', 'lost'], summary: { combinedOdds: 3.456 }, currency: 'R', stake: 50, status: 'lost', returns: 0, profit: -50 }])
     const [head, row] = csv.trim().split('\r\n')
     expect(head).toBe('Accumulator,Placed,Legs,Legs won,Combined odds,Currency,Stake,Status,Return,Profit / loss,Selections')
-    expect(row).toBe('Sat,2026-12-04T09:00:00Z,2,1,3.46,R,50,lost,0,-50,Arsenal v Chelsea: Match Result Arsenal to win | Arsenal v Chelsea: Match Result Arsenal to win')
+    expect(row).toBe('Sat,2026-12-04T09:00:00Z,2,1,3.46,R,50,lost,0,-50,2026-12-04 Arsenal v Chelsea: Match Result Arsenal to win (won) | 2026-12-05 Arsenal v Chelsea: Match Result Arsenal to win (lost)')
   })
   it('exports accumulator history with leg results', () => {
     const csv = historyCsv([{ date: '2026-12-03', size: 6, ticket: 2, status: 'won', fairOdds: 11.89, combinedProb: 0.08412, won: 6, lost: 0, void: 0, pending: 0, legs: [{ ...leg, result: 'won' }] }])
