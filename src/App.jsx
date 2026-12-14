@@ -128,6 +128,13 @@ export default function App() {
     })
     return () => ctrl.abort()
   }, [])
+  // The free allowance used up (the status says until when): cleared at that time.
+  const quotaUntil = features.assistant?.quotaUntil
+  useEffect(() => {
+    if (!quotaUntil) return undefined
+    const t = setTimeout(() => setFeatures((f) => ({ assistant: f.assistant ? { ...f.assistant, quotaUntil: undefined } : null })), Math.max(0, Date.parse(quotaUntil) - Date.now()))
+    return () => clearTimeout(t)
+  }, [quotaUntil])
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   usePaletteShortcut(setPaletteOpen)
@@ -345,6 +352,7 @@ export default function App() {
             focus={focus}
             onClearFocus={() => setFocus(null)}
             model={features.assistant.model}
+            quotaUntil={features.assistant.quotaUntil ?? null}
             onOpenBuilder={() => go('/builder')}
             matches={matches}
             onOpenMatch={(m) => go('/predictions', { sport: m.sportKey, match: m.id })}

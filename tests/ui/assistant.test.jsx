@@ -232,6 +232,14 @@ describe('AssistantPanel', () => {
   }
   const input = () => screen.getByLabelText('Ask the assistant')
 
+  it('with the free allowance used up, says so before a question and does not take one (2026-12-14)', () => {
+    renderPanel({ quotaUntil: '2026-12-15T00:00:00.000Z' })
+    expect(screen.getByRole('status')).toHaveTextContent("The assistant has used today's free allowance of questions.")
+    expect(input()).toBeDisabled()
+    expect(input()).toHaveAttribute('placeholder', 'Available again after midnight UTC')
+    expect(screen.getByRole('button', { name: 'Send question' })).toBeDisabled()
+  })
+
   it('renders nothing while closed', () => {
     const { container } = render(<AssistantPanel open={false} onClose={() => {}} />)
     expect(container).toBeEmptyDOMElement()

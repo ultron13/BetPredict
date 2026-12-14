@@ -390,10 +390,29 @@ export function createApp({
     }
   }
 
+  // The free model's daily allowance (shared by every user): once a question meets the limit,
+  // the status says so until midnight UTC, so the panel says it before a question is typed,
+  // and later questions are answered at once instead of each reaching the model (2026-12-14).
+  const QUOTA_KEY = 'assistant-quota'
+  const quotaUntil = async () => {
+    try {
+      const q = await (await getDb()).cacheGet(QUOTA_KEY)
+      return q?.until && Date.parse(q.until) > Date.now() ? q.until : null
+    } catch { return null }
+  }
+  const noteQuota = async () => {
+    const now = new Date()
+    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
+    try {
+      await (await getDb()).cacheSet(QUOTA_KEY, { until: until.toISOString() }, Math.max(60, Math.ceil((until.getTime() - now.getTime()) / 1000)))
+    } catch (e) { log('warn', 'assistant_quota_not_recorded', { error: e.message }) }
+  }
+
   app.get('/api/assistant', route(async (_req, res) => {
     const ai = await aiState()
     const on = assistant.configured && ai.enabled
-    res.set('Cache-Control', 'no-store').json({ configured: on, model: on ? ai.model : null })
+    const until = on ? await quotaUntil() : null
+    res.set('Cache-Control', 'no-store').json({ configured: on, model: on ? ai.model : null, ...(until ? { quotaUntil: until } : {}) })
   }))
 
   // Model calls are slow and metered: a tighter per-IP limit and a small JSON body.
@@ -413,6 +432,7 @@ export function createApp({
     if (!assistant.configured) return res.status(503).json({ error: 'assistant_not_configured' })
     const ai = await aiState()
     if (!ai.enabled) return res.status(503).json({ error: 'assistant_disabled' })
+    if (await quotaUntil()) return res.status(429).json({ error: 'assistant_quota' })
 
     // Signed in: continue a stored conversation, whose stored messages (not the client's
     // copy) are the context, or start one when the answer arrives. Signed out: the
@@ -460,6 +480,7 @@ export function createApp({
         send('done', { ...out, slateDate: slate?.slateDate ?? null, conversationId: await persist(out) })
       } catch (e) {
         if (!(e instanceof AssistantError)) log('error', 'request_failed', { path: req.path, error: e.message })
+        if (e instanceof AssistantError && e.code === 'assistant_quota') await noteQuota()
         send('error', { error: e instanceof AssistantError ? e.code : 'assistant_unavailable' })
       }
       return res.end()
@@ -470,6 +491,7 @@ export function createApp({
       res.json({ ...out, slateDate: slate?.slateDate ?? null, conversationId: await persist(out) })
     } catch (e) {
       if (!(e instanceof AssistantError)) throw e
+      if (e.code === 'assistant_quota') await noteQuota()
       res.status(e.status).json({ error: e.code })
     }
   }))

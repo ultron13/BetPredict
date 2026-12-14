@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (an empty model reply keeps the accumulator's changes) · commit see `git log -1` · tests 1974/1974 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (the used-up AI allowance is said before a question) · commit see `git log -1` · tests 1977/1977 (12 skipped), e2e 65/65 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The used-up AI allowance is said before a question (2026-12-14)
+- **Found (production):** the free model's daily allowance ran out; `GET /api/assistant` still said `configured: true` with nothing more, so the panel invited a question and only the answer to it said the allowance was used up, and every later question was still sent to the model.
+- **Fix:** `server/app.mjs`: an `assistant_quota` answer (JSON or streamed) is recorded until midnight UTC (`cacheSet`); the status then carries `quotaUntil`, and a question is answered `assistant_quota` at once without calling the model. `App` passes `quotaUntil` to the panel and clears it at that time; `AssistantPanel` shows the allowance message up front and disables the question box ("Available again after midnight UTC").
+- **Also checked, no change:** 13 Dec's 36 unsettled tipped matches: Hibernian v Rangers was a Scottish League Cup knockout (skipped on purpose: the score may include extra time); 25 Serie D games have no score on Statarea's page at all (a gap at the source); after the 3-day window such matches show "No result source" (10 Dec: 7).
+- **Tests:** `tests/server/assistant.test.mjs` (status, no second model call, streamed too), `tests/ui/assistant.test.jsx` (notice, input disabled); fail on the old code.
+- **Verify:** 1977 passed (12 skipped), coverage 97.69 % statements; e2e 65/65.
 
 ## An empty model reply keeps the accumulator's changes (2026-12-14)
 - **Found (production logs and a local run, before PR #204):** the assistant added two legs, then the model's last reply was empty; the user got `assistant_unavailable` (502) and the added legs were lost. `reply` meant to answer "I have updated your accumulator." in that case, but an empty reply is raised as an error first, so that line never ran.
