@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (keyboard focus no longer hidden behind the phone assistant sheet) · commit see `git log -1` · tests 1981/1981 (12 skipped), e2e 66/66 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (keyboard focus no longer hidden behind the sticky top bar) · commit see `git log -1` · tests 1981/1981 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — Shift+Tab never leaves focus behind the sticky top bar
+
+Found live (desktop and 375 px): moving back up a long page with Shift+Tab (Predictions, Builder, Tracker, Accumulators) scrolled the focused control to the very top of the window, behind the sticky top bar (68 px; 61 px on phones), so it could not be seen (WCAG 2.2 SC 2.4.11). The page now has `scroll-padding-top` a little over the bar's height. New shared check e2e/focus-obscured.mjs (a control is hidden when its centre and all four corners are covered); tests in e2e/a11y.spec.mjs and e2e/mobile.spec.mjs fail on the old styles.
 
 ## 2026-12-14 — Tab never lands behind the assistant sheet on a phone
 
