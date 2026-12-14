@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (stake and price boxes take a decimal comma) · commit see `git log -1` · tests 1981/1981 (12 skipped), e2e 65/65 · coverage 97.69 % statements_
+_Last iteration: 2026-12-14 (keyboard focus no longer hidden behind the phone assistant sheet) · commit see `git log -1` · tests 1981/1981 (12 skipped), e2e 66/66 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — Tab never lands behind the assistant sheet on a phone
+
+Found live at 375 px: with the assistant open (a sheet over the bottom 58 % of the screen), 63 of 80 Tab stops on the Predictions page were controls hidden behind the sheet, so a keyboard user could not see where focus was (WCAG 2.2 SC 2.4.11, Focus Not Obscured). Under 1000 px, while the sheet is open, the page now has `scroll-padding-bottom` the sheet's height (90 % when expanded), so a focused control scrolls into the part above it, and the workspace is padded so the footer can scroll clear of it too. Test: e2e/mobile.spec.mjs (13 hidden stops on the old styles; none now).
 
 ## 2026-12-14 — a stake typed as "10,50" is no longer 1050
 
