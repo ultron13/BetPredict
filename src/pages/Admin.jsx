@@ -138,7 +138,9 @@ function RefreshPanel({ onFinished }) {
       <Notice notice={act.notice} />
       <PanelBody load={load}>
         <p className="admin-line">
-          {load.data?.available === false ? 'This server cannot run the fetch.'
+          {/* Only the Vercel deployment has no refresher: its schedules run the fetch and the
+              settlement every hour (live 2026-12-14 this said only "cannot run the fetch"). */}
+          {load.data?.available === false ? 'On this deployment the fetch and the settlement run on their hourly schedule, not from here. How recent they are is under Data quality.'
             : running ? `Running since ${fmtDateTime(running.startedAt)}.`
               : load.data?.last ? `Last ${load.data.last.by === 'auto' ? 'automatic' : 'manual'} run ${load.data.last.exitCode === 0 ? 'finished' : 'failed'} at ${fmtDateTime(load.data.last.endedAt)}${load.data.last.exitCode === 0 ? '' : ` (exit code ${load.data.last.exitCode})`}.`
                 : 'No manual refresh since the server started.'}
