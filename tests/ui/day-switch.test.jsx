@@ -58,5 +58,9 @@ describe('IMP-20 Today / Tomorrow', () => {
     expect(slateUrls('2026-12-09', { ticketCount: true }).api).toBe('/api/slate?date=2026-12-09&tickets=count')
     expect(slateUrls('2026-12-09', { ticketCount: true }).statics).toEqual(slateUrls('2026-12-09').statics) // static files stay whole
     expect(daysAhead(2, new Date(2026, 11, 31, 12))).toEqual(['2027-01-01', '2027-01-02'])
+    // The slates' day, not the viewer's (live 2026-12-14: 21:30 on 13 Dec in Honolulu is
+    // 09:30 on 14 Dec in Johannesburg; the switch offered 14 Dec as "Tomorrow").
+    expect(daysAhead(2, new Date('2026-12-14T07:30:00Z'))).toEqual(['2026-12-15', '2026-12-16'])
+    expect(daysAhead(2, new Date('2026-12-13T22:30:00Z'))).toEqual(['2026-12-15', '2026-12-16']) // 00:30 SAST on the 14th
   })
 })

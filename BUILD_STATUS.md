@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (admin Refresh explains the schedule) · commit see `git log -1` · tests 1921/1921 (12 skipped), e2e 61/61 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (today is the slates' day in every time zone) · commit see `git log -1` · tests 1921/1921 (12 skipped), e2e 63/63 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## "Today" is the slates' day in every time zone (2026-12-14)
+- **Found (production, browser in Pacific/Honolulu at 21:30 on 13 Dec = 09:30 on the 14th in Johannesburg):** the day switch said "Today Sun 13 Dec" over 14 Dec's slate, offered the 14th again as "Tomorrow" and never the 16th. The app took "today" from the viewer's local date (`localISODate()`), the slates from Africa/Johannesburg. Every viewer west of Johannesburg saw this each evening, the Americas included.
+- **Fix:** `slateToday()` (`src/lib/format.js`): today in the slates' zone (`slateZone()`), used for the day switch, `daysAhead`, which matches count as today's, the stale-slate notice, the date navigator's "Today" and the URL's default date. Kick-off times stay in the viewer's zone. The e2e server's TODAY / YESTERDAY are the slates' dates too.
+- **Tests:** `tests/ui/lib.test.js` (`slateToday` either side of 22:00 UTC), `tests/ui/day-switch.test.jsx` (`daysAhead` by Johannesburg's date), `e2e/features.spec.mjs` (Honolulu and Pago Pago: "Today" and "Tomorrow" name the slates' days; with the old code it read "Today Sun 13 Dec").
+- **Verify:** 1921 passed (12 skipped), coverage 97.71 % statements; e2e 63/63.
 
 ## Admin Refresh says the schedule runs the fetch (2026-12-14)
 - **Found:** on the Vercel deployment the Admin page's Refresh panel showed a disabled "Refresh now" and "This server cannot run the fetch.", with no word that the hourly schedules run the fetch and settlement there, or where to see how recent they are.

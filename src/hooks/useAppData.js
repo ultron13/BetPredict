@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadHealth, loadWithFallback, slateUrls } from '../lib/api.js'
-import { localISODate } from '../lib/format.js'
+import { slateToday } from '../lib/format.js'
+import { addDays } from '../../shared/dates.mjs'
 
 const isArray = (d) => Array.isArray(d)
 const isStats = (d) => d && typeof d === 'object' && 'overall' in d
@@ -15,12 +16,8 @@ export function upcomingSummary(s) {
   return { date: s.slateDate, matches: s.totals?.matches ?? 0, tickets: s.ticketCount ?? (s.accumulators || []).filter((a) => a.status === 'built').length }
 }
 
-/** The local dates `n` days from now: tomorrow and the day after (I-20, I-21). */
-export const daysAhead = (n = 2, now = new Date()) => Array.from({ length: n }, (_, i) => {
-  const d = new Date(now)
-  d.setDate(d.getDate() + i + 1)
-  return localISODate(d)
-})
+/** The `n` slate dates after today's (in the slates' zone): tomorrow and the day after (I-20, I-21). */
+export const daysAhead = (n = 2, now = new Date()) => Array.from({ length: n }, (_, i) => addDays(slateToday(now), i + 1))
 
 /**
  * Loads the dates index, stats and health once (and on refresh), plus the slate

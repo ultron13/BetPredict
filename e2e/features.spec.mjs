@@ -3,7 +3,7 @@
 // admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
 import { test, expect } from '@playwright/test'
 import { adult, signIn } from './helpers.mjs'
-import { ADMIN, SETTLED, YESTERDAY } from './server.mjs'
+import { ADMIN, SETTLED, YESTERDAY, TODAY } from './server.mjs'
 
 const SIZES = [2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30]
 
@@ -166,4 +166,24 @@ test('an unknown address is a real 404 that still shows the app\'s Not found pag
   await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible()
   await expect(page).toHaveTitle(/Not found/)
   expect((await page.goto('/results')).status()).toBe(200)
+})
+
+// Live 2026-12-14: at 21:30 on 13 Dec in Honolulu (09:30 on the 14th in Johannesburg) the day
+// switch said "Today Sun 13 Dec" over 14 Dec's slate, and offered the 14th again as "Tomorrow".
+test.describe('a viewer far behind Johannesburg', () => {
+  // UTC-10 and UTC-11: whatever the hour, one of them is on another date than Johannesburg.
+  for (const timezoneId of ['Pacific/Honolulu', 'Pacific/Pago_Pago']) {
+    test(`${timezoneId}: "Today" is the slates' day, and "Tomorrow" the day after`, async ({ browser }) => {
+      const ctx = await browser.newContext({ timezoneId })
+      const page = await ctx.newPage()
+      await adult(page)
+      await page.goto('/predictions')
+      const sw = page.getByRole('group', { name: 'Day' })
+      const [y, m, d] = TODAY.split('-').map(Number)
+      const day = (n) => new Date(Date.UTC(y, m - 1, d + n, 12)).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
+      await expect(sw.getByRole('button', { name: /^Today/ })).toContainText(day(0))
+      await expect(sw.getByRole('button', { name: /^Tomorrow/ })).toContainText(day(1))
+      await ctx.close()
+    })
+  }
 })

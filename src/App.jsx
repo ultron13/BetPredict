@@ -7,7 +7,7 @@ import { useRouter } from './hooks/useRouter.js'
 import { useAppData, daysAhead } from './hooks/useAppData.js'
 import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
-import { fmtDateLong, fmtAgo, localISODate } from './lib/format.js'
+import { fmtDateLong, fmtAgo, slateToday } from './lib/format.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
 import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
@@ -138,7 +138,7 @@ export default function App() {
   const { theme, toggle: toggleTheme } = useTheme()
 
   const slate = data.slate.data
-  const matches = useMemo(() => enrichSlate(slate, { todayISO: localISODate(), now: new Date() }), [slate])
+  const matches = useMemo(() => enrichSlate(slate, { todayISO: slateToday(), now: new Date() }), [slate])
   const sourcesMap = useMemo(() => slate?.sources || {}, [slate])
   const trackRecord = useMemo(() => {
     const p = data.stats?.predictions?.bySource
@@ -161,7 +161,7 @@ export default function App() {
   const filters = filtersFromParams(params)
   const setFilters = useCallback((patch) => setParams(patch, FILTER_DEFAULTS), [setParams])
   // Today's date (the newest retained one) is the default view and leaves the URL clean.
-  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date || d === localISODate() ? null : d }), [setParams, data.dates])
+  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date || d === slateToday() ? null : d }), [setParams, data.dates])
   const go = useCallback((p, extra = {}) => {
     const keep = Object.fromEntries(CARRY.map((k) => [k, params.get(k)]))
     navigate(p, { ...keep, ...extra })
@@ -225,7 +225,7 @@ export default function App() {
   } else {
     body = (
       <Page
-        matches={visibleMatches(matches, { slateDate: slate.slateDate, today: localISODate(), path })}
+        matches={visibleMatches(matches, { slateDate: slate.slateDate, today: slateToday(), path })}
         allMatches={matches}
         slate={slate}
         stats={data.stats}
@@ -246,7 +246,7 @@ export default function App() {
         upcoming={data.upcoming}
         aheadSlates={data.aheadSlates}
         days={daysAhead()}
-        today={localISODate()}
+        today={slateToday()}
         onRefresh={data.refresh}
         onAsk={features.assistant ? () => setAssistantOpen(true) : null}
       />
@@ -306,7 +306,7 @@ export default function App() {
           </header>
           {slate && <SettledBanner slate={slate} go={go} />}
           <main id="main" className="content" tabIndex={-1}>
-            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={localISODate()} onRefresh={data.refresh} />}
+            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={slateToday()} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>

@@ -1,4 +1,5 @@
 // Formatting helpers. Pure; locale fixed to en-GB for consistent dates.
+import { localDate, slateZone } from '../../shared/dates.mjs'
 
 const noon = (iso) => new Date(`${iso}T12:00:00`)
 
@@ -73,3 +74,11 @@ export const fmtInt = (n) => (Number.isFinite(n) ? n.toLocaleString('en-GB') : '
 /** Local calendar date as YYYY-MM-DD. */
 export const localISODate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/**
+ * Today in the slates' time zone (Africa/Johannesburg): the day "Today", "Tomorrow" and the
+ * slate dates mean. Not the viewer's local date: live 2026-12-14 at 21:30 in Honolulu the day
+ * switch said "Today Sun 13 Dec" over 14 Dec's slate and offered it again as "Tomorrow".
+ * Kick-off times are still shown in the viewer's zone.
+ */
+export const slateToday = (now = new Date()) => localDate(now, slateZone())
