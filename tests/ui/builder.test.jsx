@@ -242,6 +242,21 @@ describe('Builder page', () => {
     expect(setDate).toHaveBeenCalledWith('2026-12-05')
   })
 
+  it('on a past day whose matches are all over, offers today before the days ahead (live 2026-12-15)', async () => {
+    // The 14th's builder, just after midnight, offered "Open Wed 16 Dec" and skipped the 15th.
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T22:00:00Z'))
+    onTestFinished(() => vi.useRealTimers())
+    const s = testSlate()
+    for (const sp of s.sports) for (const m of sp.matches) m.kickoffUtc = '2026-12-04T14:00:00.000Z'
+    const setDate = vi.fn()
+    renderWith(s, <Builder slate={s} today="2026-12-05" retainedDates={[{ date: '2026-12-05', total: 40 }, { date: '2026-12-04', total: 30 }]}
+      upcoming={[{ date: '2026-12-06', matches: 12, tickets: 6 }]} setDate={setDate} />)
+    expect(screen.getByText(/Sat 5 Dec has 40 matches\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Sat 5 Dec' }))
+    expect(setDate).toHaveBeenCalledWith('2026-12-05')
+  })
+
   it('shows kick-offs in the viewer\'s clock and day, not the sources\' UTC label (live 2026-12-14)', async () => {
     // The tests run in UTC; a stale "10:00" label with a later instant shows which one is read.
     // The clock is before that kick-off: a match that has started is not offered.
