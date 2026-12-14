@@ -389,6 +389,23 @@ describe('the Pending tile counts tipped matches, as Results does (live 2026-12-
   })
 })
 
+describe('the Overview leaves out games counted on another day, as Results does (live 2026-12-14)', () => {
+  it('counts the day as the record does and says how many are counted elsewhere', async () => {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = accaSlate()
+    s.sports[0].matches.push(match({ id: 'n1', home: 'Nopick', away: 'One', tips: [] }), match({ id: 'n2', home: 'Nopick', away: 'Two', tips: [] }))
+    const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
+    const dates = [{ date: D, duplicates: 2, duplicateIds: ['football|n2', 'football|m5'] }]
+    render(<Providers s={s}><Overview matches={matches} slate={s} stats={null} dates={dates} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
+    const tile = (label) => screen.getByText(label, { selector: 'dt' }).closest('.figure')
+    expect(tile('Matches').querySelector('dd')).toHaveTextContent(/^6$/)
+    expect(tile('Matches')).toHaveTextContent('1 sport on this slate · 2 more counted on another day')
+    expect(tile('Pending').querySelector('dd')).toHaveTextContent(/^5$/)
+    expect(tile('Pending')).toHaveTextContent('Tipped, no final score yet · 1 more have no tip')
+  })
+})
+
 describe("Overview on today's slate, where finished games are not listed (2026-12-12)", () => {
   // The owner's rule (2026-12-08): finished games leave today's pages except Results. The
   // Settled tile and the Recently settled panel were computed from that filtered list, so on

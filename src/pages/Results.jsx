@@ -2,7 +2,7 @@ import { Panel, Figure, EmptyState, TableScroll } from '../components/ui.jsx'
 import { DateNavigator } from '../components/filters.jsx'
 import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
-import { slateKpis, SETTLED } from '../lib/matches.js'
+import { slateKpis, SETTLED, countedMatches } from '../lib/matches.js'
 import { fmtDateLong, fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
 import { ciText, nText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
@@ -29,11 +29,7 @@ export function dayMeta(duplicates, leftOut = false) {
   return leftOut ? `${listed}; ${one ? 'it is' : 'they are'} left out of these figures and marked in the table.` : `${listed}.`
 }
 
-/** The day's matches that count towards its figures: those not counted on another day. */
-export function countedMatches(matches, row) {
-  const elsewhere = new Set(row?.duplicateIds ?? [])
-  return elsewhere.size ? matches.filter((m) => !elsewhere.has(`${m.sportKey}|${m.id}`)) : matches
-}
+export { countedMatches } // kept here for callers of the page module
 
 export default function Results({ matches, slate, stats, dates, date, setDate }) {
   const row = dates.find((d) => d.date === slate.slateDate)

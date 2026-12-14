@@ -51,6 +51,15 @@ export function kickoffLabel(m, slateDate, timeZone) {
 /** The viewer's date ("YYYY-MM-DD") of a ticket or slip leg: from its start, else the date it was built for. */
 export const legDate = (leg, start, timeZone) => localDateOf(start, timeZone) ?? leg.date ?? null
 
+/**
+ * The day's matches that count towards its figures: those the dates index does not count on
+ * another day (`duplicateIds`, "sport|id"). Without that list, all of them.
+ */
+export function countedMatches(matches, row) {
+  const elsewhere = new Set(row?.duplicateIds ?? [])
+  return elsewhere.size ? matches.filter((m) => !elsewhere.has(`${m.sportKey}|${m.id}`)) : matches
+}
+
 export const SETTLED = new Set(['won', 'lost', 'void'])
 
 /**

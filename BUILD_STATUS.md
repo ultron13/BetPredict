@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (a tracked BetPredict ticket is filed "From BetPredict") · commit see `git log -1` · tests 1944/1944 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
+_Last iteration: 2026-12-14 (the Overview's figures count the day as the record does) · commit see `git log -1` · tests 1945/1945 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The Overview's figures count the day as the record does (2026-12-14)
+- **Found (production Overview):** "Matches 121" and "Pending 50 · 70 more have no tip" while the day switch and `/api/dates` said 116 matches and 66 with no tip: like Results before #183, the Overview counted the copies of games the record counts on another day; its Settled tile would count them too. The note also read "1 sports" for a one-sport slate.
+- **Fix:** `countedMatches()` moved to `src/lib/matches.js` (Results re-exports it); the Overview takes the dates index (`dates`) and leaves those copies out of every figure, saying "· N more counted on another day" under Matches; "1 sport".
+- **Tests:** `tests/ui/dashboard.test.jsx` (Matches 6 of 8 with the note, Pending 5 and 1 untipped); fails on the old code.
+- **Verify:** 1945 passed (12 skipped), coverage 97.75 % statements; e2e 64/64.
 
 ## A tracked BetPredict ticket is filed "From BetPredict" (2026-12-14)
 - **Found (production, browser: Accumulators 13 Dec → "Track as placed" → Bet tracker):** the tracked "BetPredict 6-selection · ticket 1" was counted under "Your own" in "Saved accumulator outcomes by category". The category reads the saved bet's `source`, which nothing in the app set: `track()` did not take one, browser storage dropped it, and the account import did not send it (the API already accepted `source: 'betpredict'` on create and keeps it unchangeable after). So "From BetPredict" could never appear.
