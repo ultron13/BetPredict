@@ -1,6 +1,30 @@
 {
   "$comment": "S-13 performance budgets (B-39). Checked by `npm run budget` after the build (verify and CI) and, for the live slate, by `npm run smoke:prod`. Raise one only with a reason in BUILD_STATUS.md.",
-  "mainJs": { "rawBytes": 358000, "gzipBytes": 117000, "reason": "the main chunk every page loads first: 325,403 B (106,034 B gzip) on 2026-12-11, plus 10 %" },
-  "mainCss": { "rawBytes": 70600, "gzipBytes": 14000, "reason": "the one stylesheet: 64,116 B (12,725 B gzip) on 2026-12-11, plus 10 %" },
-  "slate": {"gzipBytes": 80000, "rawBytes": 1000000, "gzipBytesPerMatch": 250, "rawBytesPerMatch": 3400, "reason": "/api/slate on production: 58,149 B gzip for 297 matches and 59,590 B for 332 on 2026-12-11. Its size follows the day's match count, so on 2026-12-12 (496 matches, 83,709 B gzip, 1,040,722 B raw) the cap became the larger of the floor and a per-match allowance: the most per match seen was 212 B gzip and 2,825 B raw (11 Dec late, after its mixed batches grew), plus about 18 %. A busy day passes; structural growth per match (a new per-match field, tickets doubled) still fails"}
+  "mainJs": {
+    "rawBytes": 358000,
+    "gzipBytes": 117000,
+    "reason": "the main chunk every page loads first: 325,403 B (106,034 B gzip) on 2026-12-11, plus 10 %"
+  },
+  "mainCss": {
+    "rawBytes": 70600,
+    "gzipBytes": 14000,
+    "reason": "the one stylesheet: 64,116 B (12,725 B gzip) on 2026-12-11, plus 10 %"
+  },
+  "slate": {
+    "gzipBytes": 80000,
+    "rawBytes": 1000000,
+    "gzipBytesPerMatch": 250,
+    "rawBytesPerMatch": 3400,
+    "reason": "/api/slate on production: 58,149 B gzip for 297 matches and 59,590 B for 332 on 2026-12-11. Its size follows the day's match count, so on 2026-12-12 (496 matches, 83,709 B gzip, 1,040,722 B raw) the cap became the larger of the floor and a per-match allowance: the most per match seen was 212 B gzip and 2,825 B raw (11 Dec late, after its mixed batches grew), plus about 18 %. A busy day passes; structural growth per match (a new per-match field, tickets doubled) still fails"
+  },
+  "api": {
+    "p95Ms": {
+      "/api/health": 2000,
+      "/api/dates": 2000,
+      "/api/slate?tickets=count": 2000,
+      "/api/stats": 2000
+    },
+    "samples": 10,
+    "reason": "B-39: production from the owner's network on 2026-12-14, 10 sequential GETs each: p50 104-320 ms, p95 372-812 ms (the first request of a run pays a cold start or a cache rebuild). 2 s is about 2.5 times the worst p95: it catches a regression like B-32 (0.5 s of CPU per request), not network noise."
+  }
 }

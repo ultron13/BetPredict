@@ -247,7 +247,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** `POST /api/auth/mfa/recovery` (password and a code) returning 8 new codes and replacing the old hashes; show the count left in settings.
 - **Verify:** server test that old codes stop working and new ones work once; UI test.
 
-### B-39 Performance budgets are measured but not enforced · bundle half done (S-13: `npm run budget` in verify and CI, config/budgets.json); API latency check still open
+### B-39 Performance budgets are measured but not enforced · done (2026-12-14): bundle (S-13, verify and CI) and API latency (p95 per public route in config/budgets.json, `npm run smoke:prod`)
 - **Priority:** P3   **Area:** performance / CI
 - **Where:** `npm run verify` / `.github/workflows/ci.yml`; RALPH_LP §5.8 names the budgets (main chunk size, API p95 per route).
 - **Evidence (sweep 20):** main chunk 316.82 kB (103.84 kB gzip), the same as at the loop's start; public routes p95 ≤ 155 ms at concurrency 10. No check would fail if either regressed.

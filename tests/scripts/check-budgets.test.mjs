@@ -91,3 +91,24 @@ describe('the committed budgets and the CLI', () => {
     expect(JSON.parse(await readFile(budgetsFile, 'utf8')).mainJs.rawBytes).toBe(1000) // never rewrites the budgets
   })
 })
+
+describe('B-39 API latency budget', () => {
+  it('nearest-rank percentile', async () => {
+    const { percentile } = await import('../../scripts/check-budgets.mjs')
+    expect(percentile([], 95)).toBeNull()
+    expect(percentile([5], 95)).toBe(5)
+    expect(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 95)).toBe(10)
+    expect(percentile([10, 1, 9, 2, 8, 3, 7, 4, 6, 5], 50)).toBe(5)
+    expect(percentile([3, NaN, 1], 100)).toBe(3)
+  })
+  it('passes within budget, fails over it or with no samples, ignores unbudgeted routes', async () => {
+    const { latencyProblems, loadBudgets } = await import('../../scripts/check-budgets.mjs')
+    const budgets = { api: { p95Ms: { '/a': 1000, '/b': 1000 } } }
+    expect(latencyProblems({ '/a': [100, 200, 900], '/b': [50], '/c': [9e9] }, budgets)).toEqual([])
+    expect(latencyProblems({ '/a': [100, 1500], '/b': [] }, budgets)).toEqual(['/a p95 is 1500 ms, over its 1000 ms budget', '/b: no successful response to time'])
+    // The committed budgets name the four public routes the smoke test times.
+    const real = await loadBudgets()
+    expect(Object.keys(real.api.p95Ms)).toEqual(['/api/health', '/api/dates', '/api/slate?tickets=count', '/api/stats'])
+    expect(real.api.samples).toBeGreaterThanOrEqual(5)
+  })
+})
