@@ -11,7 +11,10 @@ import { remoteAccumulators, syncFields } from '../lib/accumulators.js'
 
 export const SLIP_KEY = 'betpredict.slip.v1'
 export const SAVED_KEY = 'betpredict.saved.v1'
-export const MAX_SAVED = 50
+// The browser's list holds as many as an account (it was 50: someone tracking the six daily
+// tickets filled it in about eight days, and each new bet then deleted the oldest one).
+// A bet of 6 legs is about 1.5 KB, so 200 stay well within the browser's storage.
+export const MAX_SAVED = 200
 /** The server keeps up to 200 per account (scripts/lib/db.mjs MAX_SAVED_PER_USER). */
 export const MAX_SAVED_ACCOUNT = 200
 /** localStorage flag: this user's browser items were imported or the offer dismissed. */
@@ -50,6 +53,26 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
 function fromStorage(raw) {
   return { ...sanitizeSlip(raw), id: typeof raw?.id === 'string' ? raw.id : null, name: cleanName(raw?.name) }
 }
+/** A placed bet still running: not cashed out, and a leg without a final result. */
+const isOpenBet = (x) => Boolean(x.placedAt) && x.cashOut == null && (x.legs ?? []).some((l) => !x.results?.[l.key])
+
+/**
+ * At most `cap` saved accumulators (the list is newest first). Over the cap, the oldest
+ * drafts (never placed) go first, then the oldest settled bets; a bet still running is
+ * removed only when nothing else is left. The order of what stays is unchanged.
+ */
+export function capSaved(list, cap) {
+  const over = list.length - cap
+  if (over <= 0) return list
+  const rank = (x) => (!x.placedAt ? 0 : isOpenBet(x) ? 2 : 1)
+  const drop = new Set(list
+    .map((x, i) => ({ i, r: rank(x) }))
+    .sort((a, b) => a.r - b.r || b.i - a.i)
+    .slice(0, over)
+    .map((c) => c.i))
+  return list.filter((_, i) => !drop.has(i))
+}
+
 function savedFromStorage(raw) {
   return (Array.isArray(raw) ? raw : []).slice(0, MAX_SAVED).flatMap((s) => {
     if (!s || typeof s.id !== 'string') return []
@@ -296,7 +319,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
       const clean = sanitizeSlip(s)
       // Re-saving keeps the bet's settled leg results for legs it still has.
       const entry = { ...clean, id, name, savedAt: new Date().toISOString(), placedAt: prev?.placedAt ?? null, results: cleanResults(prev?.results, clean.legs), cashOut: prev?.cashOut ?? null }
-      return [entry, ...list.filter((x) => x.id !== id)].slice(0, cap.current)
+      return capSaved([entry, ...list.filter((x) => x.id !== id)], cap.current)
     })
     setSlip({ ...s, id, name })
     return id
@@ -310,7 +333,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     const s = saved.find((x) => x.id === id)
     if (!s) return
     const copy = { ...s, id: newId(), name: `${s.name} (copy)`.slice(0, 60), savedAt: new Date().toISOString(), placedAt: null, results: {}, cashOut: null }
-    setSaved((list) => [copy, ...list].slice(0, cap.current))
+    setSaved((list) => capSaved([copy, ...list], cap.current))
   }, [saved])
   /** Track a saved accumulator as a bet the user placed (or stop tracking it). */
   const setPlaced = useCallback((id, placed) => {
@@ -328,7 +351,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     const id = newId()
     const now = new Date().toISOString()
     const entry = { ...clean, id, name: cleanName(name) || `${clean.legs.length}-selection accumulator`, savedAt: now, placedAt: now, results: {}, cashOut: null, ...(source === 'betpredict' ? { source } : {}) }
-    setSaved((list) => [entry, ...list].slice(0, cap.current))
+    setSaved((list) => capSaved([entry, ...list], cap.current))
     return id
   }, [])
   /** Set the stake (and currency) of a saved accumulator; false when the stake is invalid. */
@@ -356,9 +379,8 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     setSaved((list) => {
       const incoming = new Map(entries.map((e) => [e.id, e]))
       const kept = list.filter((x) => !incoming.has(x.id))
-      return [...incoming.values(), ...kept]
-        .sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? '')))
-        .slice(0, cap.current)
+      return capSaved([...incoming.values(), ...kept]
+        .sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? ''))), cap.current)
     })
   }, [])
   const removeSaved = useCallback((id) => {
