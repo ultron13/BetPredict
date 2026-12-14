@@ -184,7 +184,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** the selected button's muted text inherits the button's foreground; darken the count colour to the existing muted token that passes on that background.
 - **Verify:** a UI or e2e test computing the contrast of those elements in both themes (≥ 4.5).
 
-### B-35 Small touch targets · open
+### B-35 Small touch targets · 24 px part done (2026-12-14: `.ext-link` min-height 24 px; the delete-account checkbox's label is its 24 px target; remaining under-24 px links are inline in sentences, which WCAG 2.5.8 exempts); the 44 px goal for primary controls on phones is still open
 - **Priority:** P3 (the WCAG 2.2 AA 24 px minimum is met everywhere except the case below; 44 px is RALPH_LP's own bar and AAA)
 - **Area:** a11y
 - **Evidence:** `/sources`: 7 `a.ext-link` 20 px high (88–105 × 20) at 320 and 1280 px, below 24 px (they may qualify for the spacing exception; not measured). Controls under 44 × 44: 658 on `/predictions` and 242 on `/tracker` at 320 px (mostly tip chips and table actions).

@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (B-41: new recovery codes from settings) · commit see `git log -1` · tests 1886/1886 (12 skipped) · coverage 97.69 % statements_
+_Last iteration: 2026-12-14 (B-35: external links meet the 24 px target size) · commit see `git log -1` · tests 1887/1887 (12 skipped) · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## B-35: external links meet the 24 px target size (2026-12-14)
+- **Measured live (375 px):** the 8 provider links on /sources were 20 px high (WCAG 2.2 2.5.8 asks 24 px). The other controls under 24 px on /, /predictions, /accumulators, /results and /health were links inside a sentence (exempt). The delete-account checkbox is 18 px but its label (min-height 24 px) also toggles it.
+- **Fix:** `.ext-link` gets `min-height: 24px` (src/styles.css); pinned in tests/ui/theme.test.jsx. Backlog B-35 keeps the 44 px goal for primary phone controls open.
 
 ## B-41: new recovery codes from settings (2026-12-14)
 - **Problem (backlog B-41):** a user who had spent most of their 8 two-step recovery codes could only get new ones by turning two-step sign-in off and on again, and nothing said how many were left.
