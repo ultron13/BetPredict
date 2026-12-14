@@ -637,6 +637,25 @@ describe('a ticket never holds one game twice under two spellings', () => {
     expect(sameGameOnTicket(on, leg('football', '2026-12-13', 'Psv', 'Ajax'))).toBe(false)
     expect(sameGameOnTicket(on, leg('ice-hockey', '2026-12-13', 'Lakers', 'Celtics'))).toBe(false)
   })
+  it('also by one team the same and the other spelt another way, on one day (live 2026-12-14)', async () => {
+    const { sameGameOnTicket } = await import('../../shared/accumulators.mjs')
+    const leg = (date, home, away) => ({ sport: 'football', date, home, away })
+    const on = [leg('2026-12-14', 'Al Ahly Cairo', 'Asyut Petroleum'), leg('2026-12-10', 'Leicester', 'Sheffield Wednesday')]
+    expect(sameGameOnTicket(on, leg('2026-12-14', 'Al Ahly', 'Asyut Petrol'))).toBe(true)
+    expect(sameGameOnTicket(on, leg('2026-12-10', 'Leicester', 'Sheff Weds'))).toBe(true)
+    expect(sameGameOnTicket(on, { sport: 'football', home: 'Leicester', away: 'Sheffield Wed' })).toBe(true) // a daily ticket's legs carry no date
+    expect(sameGameOnTicket(on, leg('2026-12-16', 'Al Ahly', 'Asyut Petrol'))).toBe(false) // another day: a return game
+    expect(sameGameOnTicket(on, leg('2026-12-14', 'Al Ahly', 'Zamalek'))).toBe(false)
+  })
+  it('builds tickets without two such legs', () => {
+    const strong = (id, home, away) => match({ id, home, away, probs: { home: 0.8, draw: 0.1, away: 0.1 }, tips: [
+      tip('model', 'Match Result', `${home} to win`, { prob: 0.8 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.8 }), tip('sm', 'Match Result', `${home} to win`),
+    ] })
+    const twins = [strong('leicester-vs-sheffweds', 'Leicester', 'Sheff Weds'), strong('leicester-vs-sheffield-wednesday', 'Leicester', 'Sheffield Wednesday')]
+    const built = buildAccumulators(slateOf([...twins, ...manyMatches(8)]), { sizes: [2, 4, 5, 6], tickets: 3 }).filter((a) => a.status === 'built')
+    expect(built.some((a) => a.legs.some((l) => /leicester/.test(l.matchId)))).toBe(true)
+    for (const a of built) expect(a.legs.filter((l) => /leicester/.test(l.matchId)).length).toBeLessThanOrEqual(1)
+  })
 })
 
 describe('the spread rule yields when its pool cannot pass the market cap (live 2026-12-14)', () => {

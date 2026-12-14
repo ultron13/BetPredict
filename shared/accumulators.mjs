@@ -14,7 +14,7 @@
  * there is no separate accumulator settlement.
  */
 import { isResultMarket, pickOutcome, sourceKind, settleTip } from './predictions.mjs'
-import { sameFixture } from './identity.mjs'
+import { sameFixture, sameFixtureOnDay } from './identity.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 import { riskBand, oneInN } from './acca-math.mjs'
 
@@ -180,9 +180,15 @@ const legKey = (c) => `${c.sport}|${c.matchId}`
  * several days only football rules out a rematch (no double-headers); two basketball or hockey
  * games between the same sides days apart are two games.
  */
-export const sameGameOnTicket = (legs, c) => legs.some((l) => l.sport === c.sport
-  && (c.sport === 'football' || !l.date || !c.date || l.date === c.date)
-  && sameFixture({ home: l.home, away: l.away }, { home: c.home, away: c.away }) !== null)
+// Football on one day also by one team the same and the other spelt another way
+// (sameFixtureOnDay; live 2026-12-14: "Al Ahly Cairo v Asyut Petroleum" and "Al Ahly v Asyut
+// Petrol" were two legs of four mixed tickets).
+export const sameGameOnTicket = (legs, c) => legs.some((l) => {
+  if (l.sport !== c.sport) return false
+  const sameDay = !l.date || !c.date || l.date === c.date
+  if (c.sport === 'football' && sameDay && sameFixtureOnDay(l, c)) return true
+  return (c.sport === 'football' || sameDay) && sameFixture({ home: l.home, away: l.away }, { home: c.home, away: c.away }) !== null
+})
 const countBy = (xs, f) => xs.reduce((o, x) => ((o[f(x)] = (o[f(x)] || 0) + 1), o), {})
 
 /**
