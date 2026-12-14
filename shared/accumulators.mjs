@@ -455,3 +455,10 @@ export function oneIn(p) {
   const rounded = n < 100 ? Math.round(n) : Number(n.toPrecision(2))
   return `about 1 in ${rounded.toLocaleString('en-GB')}`
 }
+
+/**
+ * Whether any match on these slates carries a fitted model's output. None is published until
+ * a model is validated, and then "expert and model agree: 0 of 6" reads as six disagreements
+ * though there was no model to agree with (2026-12-14).
+ */
+export const hasModelOn = (slates) => (slates ?? []).some((sl) => sl?.sports?.some((sp) => sp.matches?.some((m) => m.modelVersion)))

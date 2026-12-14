@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (signed-in users get the "settled since your last visit" notice) · commit see `git log -1` · tests 1987/1987 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (tickets say "No model yet" instead of "0 of 6" agree) · commit see `git log -1` · tests 1990/1990 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — "Expert and model agree: 0 of 6" no longer shown when there is no model
+
+Found live: every ticket (Accumulators page and the Overview's featured ticket) said "Expert and model agree: 0 of 6", which reads as six disagreements; but no fitted model is published until one is validated, so no match on the slate has model output at all. With no match carrying `modelVersion` on the ticket's days (new `hasModelOn`, shared/accumulators.mjs), the figure reads "No model yet". Tests: tests/ui/accumulators.test.jsx, tests/ui/dashboard.test.jsx (fail on the old code).
 
 ## 2026-12-14 — the "settled since your last visit" notice works when signed in
 

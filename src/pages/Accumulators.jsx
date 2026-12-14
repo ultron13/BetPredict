@@ -3,7 +3,7 @@
 import { slateZone, zonedToUtc, addDays } from '../../shared/dates.mjs'
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel, hasModelOn } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -115,6 +115,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   // `others`: the other days' slates by date (a mixed ticket's legs).
   const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
   const slip = useSlipContext()
+  const hasModel = useMemo(() => hasModelOn(slates), [slates])
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
@@ -152,7 +153,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
         <div><dt>Estimated chance</dt><dd className="num">{chance ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
         <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : 'Not available'}</dd></div>
         <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
-        <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : `${acca.agreeLegs} of ${acca.size}`}</dd></div>
+        <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : hasModel ? `${acca.agreeLegs} of ${acca.size}` : 'No model yet'}</dd></div>
       </dl>
       {!acca.legacy && acca.unestimatedLegs > 0 && (
         <p className="acca-note-line muted">

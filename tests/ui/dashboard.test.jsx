@@ -116,6 +116,15 @@ describe('FeaturedAccaPanel', () => {
     expect(go).toHaveBeenCalledWith('/accumulators')
   })
 
+  it('says there is no model yet, not "0 of 6" agree, when the slate has no model', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json([])))
+    const s = accaSlate()
+    for (const sp of s.sports) for (const m of sp.matches) delete m.modelVersion
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
+    const fig = screen.getByText('Expert + model agree', { selector: 'dt' }).nextElementSibling
+    expect(fig).toHaveTextContent('No model yet')
+  })
+
   it('names no fair odds for a winner whose legs had no probability (2026-12-12: read "at fair odds —")', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([{ date: '2026-12-10', size: 2, status: 'won', fairOdds: null }])))
     const s = accaSlate()
