@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (an open tab keeps its data current) · commit see `git log -1` · tests 1963/1963 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (the assistant sees the best-covered matches) · commit see `git log -1` · tests 1964/1964 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant sees the best-covered matches (2026-12-14)
+- **Found (production, one question to `POST /api/assistant`):** asked "Which match today has the strongest expert agreement?", the assistant named Gaziantep v Besiktas and Atalanta v Genoa (3 of 3) and said every other match had less. Juventus v Monza and Benfica v Braga were unanimous 4 of 4. With no match named in the question, its context was the 40 earliest expert-covered matches by kick-off, and those evening games were not among them.
+- **Fix:** `buildContext` (`server/assistant.mjs`) takes the 40 matches with the most expert sources first (ties by kick-off) and lists them by kick-off.
+- **Also checked, no change:** the public data routes are cached by the Vercel CDN (`CDN-Cache-Control: max-age=60, stale-while-revalidate=300`, `HIT`), so the 15-minute reload of open tabs mostly hits the cache.
+- **Tests:** `tests/server/assistant.test.mjs` (45 early one-source matches and a 4-source evening match: the evening match is shown, listed last); fails on the old code.
+- **Verify:** 1964 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## An open tab keeps its data current (2026-12-14)
 - **Found (code read and production, after PR #198):** apart from midnight, the app loaded its data once; a tab left open through the afternoon showed the morning's results and statuses while the server fetched and settled every hour, and "Updated … ago" stayed at its first value.

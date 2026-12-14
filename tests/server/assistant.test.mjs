@@ -413,6 +413,23 @@ describe('assistant API routes', () => {
   })
 })
 
+// 2026-12-14: asked for the strongest expert agreement, the live assistant was shown the 40
+// earliest matches and missed two 4-of-4 evening games.
+describe('the matches shown when the question names none', () => {
+  it('takes the best-covered matches first, whatever their kick-off, and lists them by kick-off', () => {
+    const early = Array.from({ length: 45 }, (_, i) => match({ id: `e${i}`, home: `Early${i}`, away: `Side${i}`, kickoff: `0${Math.floor(i / 10)}:${String(i % 10)}0`, tips: [tip('sa', 'Match Result', `Early${i} to win`)] }))
+    const late = match({ id: 'late', home: 'Juventus', away: 'Monza', kickoff: '19:45', tips: ['sm', 'sk', 'sa', 'sv'].map((src) => tip(src, 'Match Result', 'Juventus to win')) })
+    const day = slate('2026-12-14', [{ key: 'football', name: 'Football', matches: [...early, late] }])
+    const { text, matchIds } = buildContext({ slate: day, stats: null, question: 'Which match today has the strongest expert agreement?' })
+    expect(matchIds).toHaveLength(40)
+    expect(matchIds).toContain('late')
+    expect(text).toContain('unanimous, Juventus win (4 of 4 providers)')
+    // Listed by kick-off: the evening game comes last.
+    expect(matchIds.at(-1)).toBe('late')
+    expect(matchIds.slice(0, 3)).toEqual(['e0', 'e1', 'e2'])
+  })
+})
+
 // 2026-12-13: asked how 12 Dec's headline picks did, the live assistant counted the 27 matches
 // it was shown ("9 won, 15 lost") instead of the day's 101 won and 115 lost.
 describe('the day\'s record in the context', () => {
