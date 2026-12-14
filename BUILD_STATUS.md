@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (one football game a day per team: other spellings merged and counted once) · commit see `git log -1` · tests 1941/1941 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
+_Last iteration: 2026-12-14 (a ticket never holds one game twice under two spellings, on one day) · commit see `git log -1` · tests 1943/1943 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A ticket never holds one game twice under two spellings (2026-12-14)
+- **Found (production, every retained ticket checked with `sameFixtureOnDay`):** today's mixed batch has four tickets with both "Al Ahly Cairo v Asyut Petroleum" and "Al Ahly v Asyut Petrol" as legs; 10–13 Dec have 65 more such pairs ("Leicester v Sheffield Wed" / "Sheffield Wednesday" in eight tickets, "Red Bull Salzburg v Sparta Praha" / "Salzburg v Sparta Prague", "Gil Vicente v Sporting CP" / "Sporting Lisbon" before that alias existed). `sameGameOnTicket` compared names only. Tomorrow's and Wednesday's provisional tickets have none.
+- **Fix:** `sameGameOnTicket` (`shared/accumulators.mjs`) also rules out a football leg that `sameFixtureOnDay` finds to be the same game on the same day (or a daily ticket's undated legs). Tickets already published are not rebuilt (mixed batches never are; daily ones only for the stated reasons).
+- **Tests:** `tests/shared/accumulators.test.mjs` (the rule: Al Ahly / Leicester spellings, an undated leg, a return game on another day, another opponent; a build with two spellings of one game puts at most one on each ticket). Both fail on the old code.
+- **Verify:** 1943 passed (12 skipped), coverage 97.75 % statements; e2e 64/64.
 
 ## One football game a day per team: other spellings merged and counted once (2026-12-14)
 - **Found (production, Sources page → a scan of every retained slate):** "League One" listed a game with no result source: Leicester v Sheffield Wednesday (10 Dec) was on the slate three times, "Sheff Weds" (Sports Mole, 4 tips, never graded), "Sheffield Wed" (Statarea, won) and "Sheffield Wednesday" (bettingexpert, won), so it was counted twice in the record and its Sports Mole tips stayed pending. The scan found about forty such groups on 10–14 Dec ("Slavia Praha" / "Slavia Prague" v Slovan Liberec, one copy lost and one pending; "LASK v Austria Wien" / "Lask Linz v Austria Vienna"; "Tochigi Uva" / "Tochigi City"; "Lyon v Union Sg" lost beside "Olympique Lyon v Union St Gilloise" won; …). Team names alone did not match ("wed" ≠ "wednesday"), and the copies' stated times often differed by bettingexpert's old hour.
