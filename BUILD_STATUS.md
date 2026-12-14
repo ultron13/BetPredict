@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (B-39: API latency budget in the production smoke test) · commit see `git log -1` · tests 1894/1894 (12 skipped) · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (B-35: 44 px touch targets on phones) · commit see `git log -1` · tests 1895/1895 (12 skipped) · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## B-35: 44 px touch targets on phones (2026-12-14)
+- **Measured live at 375 px (mouse pointer):** icon buttons 32 px (64 on /predictions), builder options 34 px (43), selects and fields 33–36 px, ghost buttons 29–30 px, sport tabs 40 px. Only the top bar was 44 px on touch screens.
+- **Fix:** src/styles.css, `@media (pointer: coarse) and (max-width: 480px)`: `.btn`, `.sporttab`, `.pick-opt`, `.palette-trigger`, `.daychip`, selects and text fields min-height 44 px; `.icon-btn` 44 × 44. Mouse pointers keep the compact sizes. Pinned in tests/ui/theme.test.jsx; the mobile e2e project (touch, 375 px) passes 10/10, overflow checks included. Closes B-35.
 
 ## B-39: API latency budget in the production smoke test (2026-12-14)
 - **Problem (backlog B-39, second half):** API response times were measured in sweeps, but nothing failed if they regressed.

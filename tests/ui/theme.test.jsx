@@ -108,6 +108,7 @@ describe('narrow-screen layout rules', () => {
     ['the origin chip keeps its label for screen readers on narrow phones', /@media \(max-width: 420px\) \{\n {2}\.origin-label \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset\(50%\);/],
     ['source names on the Overview wrap rather than being cut (live 2026-12-14 at 390 px: "BetPredict M…", "The Odds …")', /\.sync-name \{ font-weight: 500; min-width: 0; overflow-wrap: anywhere; \}/],
     ['external links are at least 24 px high (B-35, WCAG 2.5.8: 20 px on /sources)', /\.ext-link \{ position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 24px;/],
+    ['main controls are 44 px on touch phones (B-35)', /@media \(pointer: coarse\) and \(max-width: 480px\) \{\n {2}\.btn, \.sporttab, \.pick-opt, \.palette-trigger, \.daychip, select, input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\) \{ min-height: 44px; \}\n {2}\.icon-btn \{ min-width: 44px; min-height: 44px; \}/],
     ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
   ])('%s', (_name, re) => {
     expect(css).toMatch(re)
