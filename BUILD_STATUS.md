@@ -1,9 +1,14 @@
 # Build status
-_Last iteration: 2026-12-14 (day chip label stays on one line) · commit see `git log -1` · tests 1896/1896 (12 skipped) · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (no deprecated rate-limit import) · commit see `git log -1` · tests 1897/1897 (12 skipped) · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## No deprecated rate-limit import (2026-12-14)
+- **Found live (02:39 UTC settle log):** after express-rate-limit 8.7 (PR #155) every run logged `WRN_ERL_DEPRECATED_DEFAULT_EXPORT`: server/app.mjs and server/admin.mjs imported its default export, which the next major version removes.
+- **Fix:** both use `import { rateLimit } from 'express-rate-limit'` (auth.mjs already did). tests/server/no-deprecation.test.mjs fails on any deprecation warning while the app is built and answers a request (it failed before the fix).
+- The same log: settle took 10.6 s, collected 390 scores from APIs and 564 from Statarea pages, nothing new to settle.
 
 ## Day chip label stays on one line (2026-12-14)
 - **Seen live after PR #158 (375 px, touch):** the Today chip wrapped "116 matches" onto two lines, so it was taller than the other chips. `.daychip-rec` gets `white-space: nowrap`; pinned in tests/ui/theme.test.jsx. Also confirmed live with touch emulation: 0 of 185 main controls on /, /predictions, /builder and /results are under 44 px, and none overflows.
