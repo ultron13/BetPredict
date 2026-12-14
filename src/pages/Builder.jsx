@@ -11,7 +11,7 @@ import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
   selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
-  isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
+  isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs,
 } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
@@ -111,8 +111,13 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
 
 function SlipPanel({ slate, slipApi, slates, go }) {
   const { slip } = slipApi
-  const sum = slipSummary(slip)
+  const base = slipSummary(slip)
   const { grades, status } = gradeSlip(slip, slates)
+  // No result source lists these games, so a slip with them may never settle (2026-12-14).
+  const unsourced = unsourcedLegs(slip, slates)
+  const sum = unsourced.length
+    ? { ...base, warnings: [...base.warnings, { code: 'no_result_source', text: `No result source lists ${unsourced.map((l) => `${l.home} v ${l.away}`).join(', ')}, so ${unsourced.length > 1 ? 'these legs' : 'this leg'} may never be graded and the accumulator may stay pending.` }] }
+    : base
   const [msg, copy] = useCopy()
   const [saved, setSaved] = useState(false)
   const editing = slip.id && slipApi.saved.some((s) => s.id === slip.id)

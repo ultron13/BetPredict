@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (dependencies updated within their ranges) · commit see `git log -1` · tests 1890/1890 (12 skipped), e2e 27/27 · coverage 97.69 % statements_
+_Last iteration: 2026-12-14 (builder warns about legs no result source lists) · commit see `git log -1` · tests 1892/1892 (12 skipped) · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Builder warns about legs no result source lists (2026-12-14)
+- **Why:** the midnight tickets now skip such games (PR #154), but a user could still put one in their own accumulator, which would then never settle. Settlement marks each unsettled tipped match hourly with its result source (`resultSource.provider`; 3 of today's 46 tipped games had none).
+- **Fix:** `unsourcedLegs(slip, slatesByDate)` (shared/slip.mjs): unsettled legs whose match was checked and has no source (also found by a former id). The builder adds a warning naming those games ("may never be graded and the accumulator may stay pending"). A match not checked yet is not flagged.
+- **Tests:** tests/shared/slip.test.mjs, tests/ui/builder.test.jsx.
+- Verify: 1892 passed (12 skipped), coverage 97.70 % statements.
 
 ## Dependencies updated within their ranges (2026-12-14)
 - `npm update` (lockfile only; package.json ranges unchanged): express 5.2.1 → 5.3.0, helmet 8.2.0 → 8.3.1, express-rate-limit 8.5.2 → 8.7.6, lucide-react 1.87 → 1.91, @playwright/test 1.62 → 1.66, and smaller patches. `npm audit --omit=dev`: 0 vulnerabilities before and after. Majors (React 19, Vite 8, ESLint 10, redis 6, TypeScript 7) not touched.
