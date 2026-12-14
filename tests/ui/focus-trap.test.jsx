@@ -35,6 +35,25 @@ describe('useFocusTrap', () => {
     expect(opener).toHaveFocus()
   })
 
+  it('restores focus to the opener when a field inside takes focus with autoFocus (sign-in dialog, live 2026-12-14)', async () => {
+    function Dialog({ onClose }) {
+      const ref = useRef(null)
+      useFocusTrap(ref, true, onClose)
+      return <div ref={ref} role="dialog" aria-label="Sign in"><input aria-label="Email" autoFocus /><button type="button" onClick={onClose}>Close</button></div>
+    }
+    function Host() {
+      const [open, setOpen] = useState(false)
+      return <><button type="button" onClick={() => setOpen(true)}>Sign in</button>{open && <Dialog onClose={() => setOpen(false)} />}</>
+    }
+    render(<Host />)
+    const opener = screen.getByRole('button', { name: 'Sign in' })
+    await userEvent.click(opener)
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(opener).toHaveFocus()
+  })
+
   it('calls onEscape and pulls stray focus back in', async () => {
     const onEscape = vi.fn()
     render(<Trap onEscape={onEscape}><button type="button">Inside</button></Trap>)

@@ -135,7 +135,17 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   const logRef = useRef(null)
   const opts = { date, focusId: focus?.id }
 
-  useEffect(() => { if (open) inputRef.current?.focus() }, [open])
+  // Focus goes to the input on open, and back to what opened the panel on close (live
+  // 2026-12-14: closing it left focus on <body>). Not if the user has moved focus elsewhere.
+  useEffect(() => {
+    if (!open) return undefined
+    const opener = document.activeElement
+    inputRef.current?.focus()
+    return () => {
+      const lost = !document.activeElement || document.activeElement === document.body
+      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
+  }, [open])
   useEffect(() => {
     const el = logRef.current
     if (el) el.scrollTop = el.scrollHeight
