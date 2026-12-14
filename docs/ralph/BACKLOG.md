@@ -247,13 +247,14 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** `POST /api/auth/mfa/recovery` (password and a code) returning 8 new codes and replacing the old hashes; show the count left in settings.
 - **Verify:** server test that old codes stop working and new ones work once; UI test.
 
-### B-39 Performance budgets are measured but not enforced · open
+### B-39 Performance budgets are measured but not enforced · bundle half done (S-13: `npm run budget` in verify and CI, config/budgets.json); API latency check still open
 - **Priority:** P3   **Area:** performance / CI
 - **Where:** `npm run verify` / `.github/workflows/ci.yml`; RALPH_LP §5.8 names the budgets (main chunk size, API p95 per route).
 - **Evidence (sweep 20):** main chunk 316.82 kB (103.84 kB gzip), the same as at the loop's start; public routes p95 ≤ 155 ms at concurrency 10. No check would fail if either regressed.
 - **Risk:** a regression like B-32 or a doubled bundle lands unnoticed until the next sweep.
 - **Fix:** a build-size check (e.g. fail when `dist/assets/index-*.js` exceeds 350 kB) in verify; an API latency smoke test against the e2e server with a generous p95 bound.
 - **Verify:** the check fails on an artificially inflated bundle, then passes.
+- **2026-12-14:** main JS 343,880 B of its 358,000 B budget (96 %), up from 325,403 B on 2026-12-11. Next growth will trip the check; look at what to split before raising it.
 
 ### B-38 The in-process cache keeps an entry for every date ever asked for · done (2026-12-14): expired entries swept past 100, hard cap 500 (oldest first)
 - **Priority:** P3   **Area:** performance / reliability
