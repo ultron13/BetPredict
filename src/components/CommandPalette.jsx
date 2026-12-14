@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, CornerDownLeft, Users } from 'lucide-react'
 import { ICON } from './ui.jsx'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
+import { teamKey } from '../../shared/identity.mjs'
 
 const MAX_TEAMS = 8
 
@@ -12,7 +13,8 @@ const norm = (s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').to
 
 /**
  * Build the list for a query. Pages and actions match on label and keywords;
- * teams (only when typing ≥ 2 characters) match from the start of a word in the team name.
+ * teams (only when typing ≥ 2 characters) match from the start of a word in the team's name,
+ * as listed or in full ("Man City" is also "manchester city").
  */
 export function paletteItems(commands, matches, query) {
   const q = norm(query).trim()
@@ -23,8 +25,11 @@ export function paletteItems(commands, matches, query) {
     for (const m of matches) {
       for (const team of [m.home, m.away]) {
         const key = norm(team)
-        // Match from the start of a word, so "ars" finds Arsenal, not "Stars" or "Bears".
-        const wordStart = key.startsWith(q) || key.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))
+        // Match from the start of a word, so "ars" finds Arsenal, not "Stars" or "Bears"; in the
+        // name as listed or the full one, so "manchester" finds Man City and "tottenham
+        // hotspur" finds Tottenham (as the Predictions search does).
+        const starts = (name) => name.startsWith(q) || name.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))
+        const wordStart = starts(key) || starts(teamKey(team))
         if (seen.has(key) || !wordStart) continue
         seen.add(key)
         items.push({ id: `team:${key}`, group: 'Teams', label: team, hint: `${m.home} v ${m.away}`, Icon: Users, team })

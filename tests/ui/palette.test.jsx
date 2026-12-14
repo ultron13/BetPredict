@@ -43,6 +43,11 @@ describe('paletteItems', () => {
     expect(words).toEqual([])
     expect(paletteItems([], [{ home: 'Manchester United', away: 'West Ham' }], 'uni').map((i) => i.label)).toEqual(['Manchester United'])
     expect(paletteItems([], [{ home: 'Manchester United', away: 'West Ham' }], 'manchester u').map((i) => i.label)).toEqual(['Manchester United'])
+    // By the full name too: "manchester" finds Man City, "tottenham hotspur" finds Tottenham.
+    const short = [{ home: 'Man City', away: 'Tottenham' }]
+    expect(paletteItems([], short, 'manchester').map((i) => i.label)).toEqual(['Man City'])
+    expect(paletteItems([], short, 'tottenham hotspur').map((i) => i.label)).toEqual(['Tottenham'])
+    expect(paletteItems([], short, 'manchester united')).toEqual([])
     const many = Array.from({ length: 20 }, (_, i) => ({ home: `Team${'abcdefghijklmnopqrst'[i]}`, away: 'Other' }))
     expect(paletteItems([], many, 'team')).toHaveLength(8)
   })

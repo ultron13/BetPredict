@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (match search takes both teams in any order, accents and full names) · commit see `git log -1` · tests 1996/1996 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (the command palette finds teams by their full names) · commit see `git log -1` · tests 1996/1996 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — the command palette finds a team by its full name
+
+After the Predictions search learnt full names (PR #221), the command palette's team search (Ctrl/⌘ K) still matched only the name as listed, so "manchester" did not find Man City and "tottenham hotspur" did not find Tottenham. It now also matches from the start of a word in the full name (`teamKey`); "manchester united" still finds nothing for Man City. Test: tests/ui/palette.test.jsx (fails on the old code).
 
 ## 2026-12-14 — match search finds "Hull v Leeds", "besiktas" and "manchester city"
 
