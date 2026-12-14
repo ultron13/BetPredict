@@ -1,6 +1,6 @@
 // Prediction presentation components. Pure: everything is computed upstream in
 // shared/predictions.mjs and src/lib/matches.js.
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import {
   CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash, CalendarX,
 } from 'lucide-react'
@@ -11,7 +11,7 @@ import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
 import { OUTCOME_LABEL, sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
-import { selectionOptions } from '../../shared/slip.mjs'
+import { selectionOptions, hasStarted } from '../../shared/slip.mjs'
 import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
 
@@ -348,11 +348,15 @@ const retiredNote = (n) => (n === 0 ? null
 export function PredictionBreakdown({ match }) {
   const { sources, trackRecord, trackRecordByMarket, statsLoading, generatedAt, slateDate } = useSlateContext()
   const grades = match.result?.tipResults
-  // Selections this match offers the slip (open matches only), by market + pick.
+  // Selections this match offers the slip (open matches only), by market + pick. Not once it
+  // has kicked off: the builder and the assistant refuse a started game (live 2026-12-14: the
+  // details still offered "Add to accumulator" for games in play). Checked when opened.
+  const [openedAt] = useState(() => Date.now())
+  const started = hasStarted(match, openedAt)
   const options = useMemo(() => {
-    if (match.result || !slateDate || !match.sportKey) return new Map()
+    if (match.result || started || !slateDate || !match.sportKey) return new Map()
     return new Map(selectionOptions(match, match.sportKey, slateDate).map((o) => [`${o.market}|${o.pick}`, o]))
-  }, [match, slateDate])
+  }, [match, slateDate, started])
   const order = { expert: 0, market: 1, model: 2 }
   const rows = match.tips
     .map((t, i) => ({ t, i, kind: sourceKind(t.source) }))
