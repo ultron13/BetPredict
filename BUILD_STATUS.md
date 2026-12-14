@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (tracking a mixed ticket keeps all its legs) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.72 % statements_
+_Last iteration: 2026-12-14 (a mixed ticket is tracked only once all its legs are found) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A mixed ticket is tracked only once all its legs are found (2026-12-14)
+- **Found (production, browser, after PR #192):** the next days' slates load after the Accumulators page; clicking "Track as placed" on a mixed ticket in the first seconds tracked 4 of its 6 legs (today's only), and the card then showed "Tracked" for that shorter bet.
+- **Fix:** `AccumulatorCard` (`src/pages/Accumulators.jsx`) tracks the same legs it checks for "Tracked", and disables the button while any leg is not found on its day's predictions, with a note saying how many.
+- **Tests:** `tests/ui/accumulators.test.jsx` (next day not loaded: button disabled with the note; loaded: tracked whole); fails on the old code.
+- **Verify:** 1956 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## Tracking a mixed ticket keeps all its legs (2026-12-14)
 - **Found (code read, after a production check of the 13 Dec mixed tickets):** "Track as placed" on a mixed ticket built its legs from today's slate only, so every leg on the next days was dropped: a 3-leg ticket was saved to the Bet tracker as a 1- or 2-leg bet under the name "BetPredict 3-selection". The card's "already tracked" check used all the legs, so it never showed "Tracked" and the ticket could be tracked again. "Open in builder" already passed the other days' slates.
