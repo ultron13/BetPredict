@@ -452,6 +452,25 @@ describe('provider rows never count retired placeholder picks', () => {
     expect(rows.model).toMatchObject({ status: 'inactive', items: 0, at: null, note: '1 placeholder pick retired: not predictions' })
     expect(rows.sm).toMatchObject({ status: 'ok', items: 1 })
   })
+
+  it('a run that found nothing new does not say "No items" beside the picks earlier runs left on the slate', async () => {
+    // Live 2026-12-14, 23:06: SoccerVital "No items · All 21 of the day's listed matches have
+    // kicked off" next to 73 items on the slate.
+    const { providerRows, ProviderStatus } = await import('../../src/pages/Sources.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const { normalizeSlate } = await import('../../shared/predictions.mjs')
+    const raw = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [tip('sm', 'Match Result', 'Arsenal to win')] })] }])
+    raw.ingest = { providers: { sm: { status: 'empty', count: 0, at: `${D}T21:06:00Z`, note: "All 21 of the day's listed matches have kicked off" } } }
+    const s = normalizeSlate(raw)
+    const rows = Object.fromEntries(providerRows(s, enrichSlate(s)).map((r) => [r.id, r]))
+    expect(rows.sm).toMatchObject({ status: 'kept', items: 1 })
+    render(<ProviderStatus status={rows.sm.status} />)
+    expect(document.body.textContent).toBe(' Nothing new; earlier items kept')
+    // With nothing on the slate either, it stays "No items".
+    raw.sports[0].matches[0].tips = []
+    const empty = normalizeSlate(raw)
+    expect(Object.fromEntries(providerRows(empty, enrichSlate(empty)).map((r) => [r.id, r])).sm).toMatchObject({ status: 'empty', items: 0 })
+  })
 })
 
 describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measured', () => {

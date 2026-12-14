@@ -434,7 +434,7 @@ html { scroll-padding-top: 80px; }
 .kv dd { margin: 0; }
 
 .pstatus { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 13px; white-space: nowrap; }
-.pstatus--ok { color: var(--won); }
+.pstatus--ok, .pstatus--kept { color: var(--won); }
 .pstatus--partial, .pstatus--empty, .pstatus--degraded { color: var(--pending); }
 .pstatus--error { color: var(--lost); }
 /* A long label ("No items: page may have changed") wraps rather than hide the provider's name or widen the page at 375 px. */
