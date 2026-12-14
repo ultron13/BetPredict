@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (the stale-slate notice looks again by itself) · commit see `git log -1` · tests 1960/1960 (12 skipped), e2e 65/65 · coverage 97.72 % statements_
+_Last iteration: 2026-12-14 (an open tab keeps its data current) · commit see `git log -1` · tests 1963/1963 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## An open tab keeps its data current (2026-12-14)
+- **Found (code read and production, after PR #198):** apart from midnight, the app loaded its data once; a tab left open through the afternoon showed the morning's results and statuses while the server fetched and settled every hour, and "Updated … ago" stayed at its first value.
+- **Fix:** `useAutoRefresh` (`src/hooks/useAutoRefresh.js`), used by `App`, reloads every 15 minutes while the tab is in view and at once on return to a tab hidden for longer; the page stays shown while it reloads.
+- **Tests:** `tests/ui/auto-refresh.test.jsx` (interval, hidden tab, return, quick switch), `tests/ui/app.test.jsx` (the app reloads after 15 minutes and stays shown); the app test fails on the old code.
+- **Verify:** 1963 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## The stale-slate notice looks again by itself (2026-12-14)
 - **Found (production, after PR #198):** at midnight an open tab reloads once, but the new slate is published at about 00:06, so the "not published yet" notice then stayed until "Check again" was clicked.

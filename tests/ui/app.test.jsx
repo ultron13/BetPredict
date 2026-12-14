@@ -504,6 +504,23 @@ describe('FRESH-06 freshness and settled results', () => {
     }
   })
 
+  it('an open tab reloads its data every 15 minutes, so new results show without a reload', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-04T10:00:00Z'))
+    try {
+      mockServer()
+      renderAt('/')
+      await screen.findByText('Hit rate, 31 days')
+      const fn = globalThis.fetch
+      const before = fn.mock.calls.filter(([u]) => String(u).startsWith('/api/dates')).length
+      await act(async () => { vi.advanceTimersByTime(15 * 60 * 1000) })
+      await waitFor(() => expect(fn.mock.calls.filter(([u]) => String(u).startsWith('/api/dates')).length).toBeGreaterThan(before))
+      expect(screen.getByText('Hit rate, 31 days')).toBeInTheDocument() // the page stays shown
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows settled matches as won and lost with their scores on Results', async () => {
     mockServer()
     renderAt('/results')

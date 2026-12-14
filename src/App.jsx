@@ -9,6 +9,7 @@ import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
 import { fmtDateLong, fmtAgo } from './lib/format.js'
 import { useSlateToday } from './hooks/useSlateToday.js'
+import { useAutoRefresh } from './hooks/useAutoRefresh.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
 import MissingSlate, { isMissingSlate } from './components/MissingSlate.jsx'
 import { SlateContext } from './components/predictions.jsx'
@@ -116,6 +117,7 @@ export default function App() {
     dayLoaded.current = today
     refresh()
   }, [today, refresh])
+  useAutoRefresh(refresh)
   const [menuOpen, setMenuOpen] = useState(false)
   // Optional sections appear only when the server says they are backed by real data.
   const [features, setFeatures] = useState({ assistant: null })
