@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (kick-offs in the viewer's clock on the Builder and tickets) · commit see `git log -1` · tests 1926/1926 (12 skipped), e2e 64/64 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (the ticket schedule names Johannesburg's midnight in the viewer's clock) · commit see `git log -1` · tests 1928/1928 (12 skipped), e2e 64/64 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The ticket schedule names whose midnight it means (2026-12-14)
+- **Found (production, browser in Asia/Tokyo):** Accumulators read "60 tickets posted 14 Dec, 07:06. New tickets are posted every day at midnight." The build runs at midnight in the slates' zone (Johannesburg), 07:00 in Tokyo and 17:00 in New York, so outside South Africa the two sentences disagreed. Other "midnight" notes (assistant and AI-summary allowance) already gave the viewer's clock.
+- **Also checked, no change:** kick-off times on Predictions and tickets in four zones; 375 px Builder and Accumulators in Tokyo (no overflow); 13 Dec's two unsettled Belgian Pro League games (Anderlecht v Charleroi, Club Brugge v Westerlo): Statarea, read with the app's own reader, lists no Belgian league that day, so they turn "no result source" after 48 h as designed; today's `duplicates: 4` are fixtures on both the 13th and 14th, counted once.
+- **Fix:** `midnightText()` (`src/components/TicketsPosted.jsx`): "midnight" in Johannesburg; elsewhere "midnight Johannesburg time (07:00 your time)", for the posted, none-posted and provisional lines.
+- **Tests:** `tests/ui/dashboard.test.jsx` (Tokyo, New York, Johannesburg, Harare, another slate zone, an invalid date; the three lines), updated wording in the IMP-11 tests.
+- **Verify:** 1928 passed (12 skipped), coverage 97.72 % statements; e2e 64/64.
 
 ## Kick-offs in the viewer's clock on the Builder and tickets (2026-12-14)
 - **Found (production, browsers in Johannesburg and Tokyo):** the Builder's "Add selections" list showed Juventus v Monza at "19:45" in every zone, the sources' UTC clock (`m.kickoff` of the raw slate), though it starts at 21:45 in Johannesburg and 04:45 on 15 Dec in Tokyo. Ticket legs (Accumulators, Builder slip) took their day from the date the slate was built for, so in Tokyo a leg read "04:45" (Accumulators) or "Mon 14 Dec · 04:45" (Builder) for a Tuesday start.

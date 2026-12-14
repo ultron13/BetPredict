@@ -510,14 +510,14 @@ describe('IMP-11 today\'s tickets are posted on the Overview', () => {
     const line = screen.getByText(/tickets? posted/)
     const n = s.accumulators.filter((a) => a.status === 'built').length
     expect(line).toHaveTextContent(`${n} ticket${n === 1 ? '' : 's'} posted ${new Date('2026-12-03T22:01:00Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`)
-    expect(line).toHaveTextContent('New tickets are posted every day at midnight.')
+    expect(line).toHaveTextContent('New tickets are posted every day at midnight Johannesburg time (22:00 your time).')
     expect(line.querySelector('time')).toHaveAttribute('dateTime', '2026-12-03T22:01:00Z')
   })
 
   it('IMP-11-6 with no tickets for the date it says when the next ones are posted, not a time that never happened', () => {
     const s = slate(D)
     render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
-    expect(screen.getByText(/No tickets posted for this date/)).toHaveTextContent('No tickets posted for this date. New tickets are posted every day at midnight.')
+    expect(screen.getByText(/No tickets posted for this date/)).toHaveTextContent('No tickets posted for this date. New tickets are posted every day at midnight Johannesburg time (22:00 your time).')
     expect(screen.queryByText(/tickets? posted \d/)).toBeNull()
   })
 })
@@ -541,11 +541,28 @@ describe('TicketsPosted in a flex line', () => {
   })
 })
 
+describe('TicketsPosted names whose midnight it means (live 2026-12-14: Tokyo read "posted 07:06 … at midnight")', async () => {
+  const { midnightText } = await import('../../src/components/TicketsPosted.jsx')
+  it('adds the viewer\'s clock outside the slates\' zone', () => {
+    expect(midnightText('Asia/Tokyo', 'Africa/Johannesburg', '2026-12-14')).toBe('midnight Johannesburg time (07:00 your time)')
+    expect(midnightText('America/New_York', 'Africa/Johannesburg', '2026-12-14')).toBe('midnight Johannesburg time (17:00 your time)')
+    expect(midnightText('Africa/Johannesburg', 'Africa/Johannesburg', '2026-12-14')).toBe('midnight')
+    expect(midnightText('Africa/Harare', 'Africa/Johannesburg', '2026-12-14')).toBe('midnight') // same clock
+    expect(midnightText('Europe/London', 'America/Argentina/Buenos_Aires', '2026-12-14')).toBe('midnight Buenos Aires time (03:00 your time)')
+    expect(midnightText(undefined, 'Africa/Johannesburg', 'bad')).toBe('midnight')
+  })
+  it('says it in the posted and provisional lines (tests run in UTC)', () => {
+    const s = { accumulators: [{ status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-13T22:06:00Z' } }
+    expect(render(<TicketsPosted slate={s} />).container.textContent).toMatch(/every day at midnight Johannesburg time \(22:00 your time\)\.$/)
+    expect(render(<TicketsPosted slate={{ ...s, accumulatorsMeta: { ...s.accumulatorsMeta, provisional: true } }} />).container.textContent).toMatch(/final tickets are posted at midnight Johannesburg time \(22:00 your time\)\.$/)
+  })
+})
+
 describe('TicketsPosted says why the day\'s tickets were rebuilt (2026-12-13)', () => {
   it('names the reason and when the replaced tickets were posted', () => {
     const base = { accumulators: [{ status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-13T15:29:00Z' } }
     const text = (meta) => render(<TicketsPosted slate={{ ...base, accumulatorsMeta: { ...base.accumulatorsMeta, ...meta } }} />).container.textContent
-    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: a ticket held a match no longer on the slate, or one match twice \(first posted .+\)\. New tickets are posted every day at midnight\.$/)
+    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: a ticket held a match no longer on the slate, or one match twice \(first posted .+\)\. New tickets are posted every day at midnight Johannesburg time \(22:00 your time\)\.$/)
     expect(text({ rebuilt: { reason: 'excluded', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/taken off the slate by hand/)
     expect(text({ rebuilt: { reason: 'other', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/a published ticket was found to be wrong/)
     expect(text({})).not.toMatch(/Rebuilt/)

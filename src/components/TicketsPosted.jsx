@@ -1,9 +1,21 @@
 // When the day's BetPredict tickets were posted (I-11). The API builds them at local midnight
 // every day (server/auto-update.mjs, DAILY_BUILD_TIME) and freezes them for that date; this
 // line is how the app "posts" them: how many, when, and when the next ones come.
-import { fmtDateTime } from '../lib/format.js'
+import { fmtDateTime, fmtKickoff, slateToday } from '../lib/format.js'
+import { slateZone, zonedToUtc } from '../../shared/dates.mjs'
 
-const SCHEDULE = 'New tickets are posted every day at midnight.'
+/**
+ * "midnight", in the slates' zone; to a viewer elsewhere also in their clock. In Tokyo the line
+ * read "60 tickets posted 14 Dec, 07:06. New tickets are posted every day at midnight." (live
+ * 2026-12-14): midnight in Johannesburg is 07:00 there.
+ */
+export function midnightText(timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, zone = slateZone(), today = slateToday()) {
+  const at = zonedToUtc(today, '00:00', zone)
+  const local = at && timeZone ? fmtKickoff({ kickoffUtc: at }, timeZone) : null
+  if (!local || local === '00:00') return 'midnight'
+  return `midnight ${zone.split('/').pop().replace(/_/g, ' ')} time (${local} your time)`
+}
+const schedule = () => `New tickets are posted every day at ${midnightText()}.`
 // Why the day's published tickets were rebuilt (accumulatorsMeta.rebuilt.reason).
 const REBUILT_REASON = {
   excluded: 'a ticket held a match taken off the slate by hand',
@@ -24,11 +36,11 @@ export default function TicketsPosted({ slate, className = 'dash-line' }) {
     return (
       <p className={className}><span>
         {count} provisional ticket{count === 1 ? '' : 's'} from tomorrow's previews
-        {at ? <>, built <time dateTime={at}>{fmtDateTime(at)}</time></> : ''}. They change as new previews arrive. The final tickets are posted at midnight.
+        {at ? <>, built <time dateTime={at}>{fmtDateTime(at)}</time></> : ''}. They change as new previews arrive. The final tickets are posted at {midnightText()}.
       </span></p>
     )
   }
-  if (!count) return <p className={className}><span>No tickets posted for this date. {SCHEDULE}</span></p>
+  if (!count) return <p className={className}><span>No tickets posted for this date. {schedule()}</span></p>
   const rebuilt = slate?.accumulatorsMeta?.rebuilt
   return (
     <p className={className}><span>
@@ -37,7 +49,7 @@ export default function TicketsPosted({ slate, className = 'dash-line' }) {
       {rebuilt?.previousBuiltAt && (
         <>Rebuilt then: {REBUILT_REASON[rebuilt.reason] ?? 'a published ticket was found to be wrong'} (first posted <time dateTime={rebuilt.previousBuiltAt}>{fmtDateTime(rebuilt.previousBuiltAt)}</time>).{' '}</>
       )}
-      {SCHEDULE}
+      {schedule()}
     </span></p>
   )
 }
