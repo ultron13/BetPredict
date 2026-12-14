@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (B-35: external links meet the 24 px target size) · commit see `git log -1` · tests 1887/1887 (12 skipped) · coverage 97.69 % statements_
+_Last iteration: 2026-12-14 (tickets use only games a result source covers) · commit see `git log -1` · tests 1890/1890 (12 skipped) · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Tickets use only games a result source covers (2026-12-14)
+- **Found live:** about one published ticket a day stayed pending for ever. Its open leg was on a Sportskeeda-only game no result source lists (11–12 Dec Al Nassr v Al Shabab, 13 Dec Anderlecht v Charleroi and Club Brugge v Westerlo). Across 10–13 Dec, 41–90 legs a day were on such games (most tickets lost on another leg anyway).
+- **Fix:** `mayHaveResultSource` (shared/coverage.mjs): football is settleable when football-data.org covers it (`m.stats`), it has a SoccerVital match page, or (Statarea results on) a Statarea tip outside cup competitions. `buildAccumulators` takes an optional `hasResultSource`; the midnight build passes `resultSourceRule(...)` (scripts/fetch-predictions.mjs), only when football-data.org answered in full (on a failed night legs are chosen as before). Mixed batches and next-day provisional tickets are unchanged (tomorrow's games carry no statistics yet). The "How this works" note says so.
+- **Checked on live slates (results stripped):** every size still builds 6 tickets on 11–14 Dec; legs a source settled rise from about 91 % to 94–97 %.
+- **Tests:** tests/shared/coverage.test.mjs, tests/shared/accumulators.test.mjs, tests/scripts/stats-provider.test.mjs.
+- Verify: 1890 passed (12 skipped), coverage 97.69 % statements.
 
 ## B-35: external links meet the 24 px target size (2026-12-14)
 - **Measured live (375 px):** the 8 provider links on /sources were 20 px high (WCAG 2.2 2.5.8 asks 24 px). The other controls under 24 px on /, /predictions, /accumulators, /results and /health were links inside a sentence (exempt). The delete-account checkbox is 18 px but its label (min-height 24 px) also toggles it.

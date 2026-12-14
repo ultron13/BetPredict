@@ -387,7 +387,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
         <span>
           How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the predictions on this slate. Ticket 1
           takes the strongest legs (expert and model agreement, then estimated probability); later tickets favour matches the earlier ones did not
-          use, and tickets mix sports when more than one sport has predictions. Legs without a probability estimate are real expert picks; a
+          use, and tickets mix sports when more than one sport has predictions. Only games a results source covers become legs, so every ticket can be graded. Legs without a probability estimate are real expert picks; a
           ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
           come from those estimates and are not bookmaker prices. An accumulator loses if any leg loses, so more legs means a much lower chance. Past
           results do not predict future ones. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.

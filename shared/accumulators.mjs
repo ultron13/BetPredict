@@ -257,7 +257,9 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
 // are left out (the midnight build, and tests that fix the slate in time).
 // `mixBy` (I-21): the leg field the mix cap spreads ('sport'; 'date' for tickets over several
 // days, whose matches carry `day`, copied to each leg as `date`).
-export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE, now = null, mixBy = 'sport' } = {}) {
+// `hasResultSource` (optional, (match, sportKey) => boolean): matches it rejects are never
+// legs, so a published ticket can always be settled (the midnight build passes coverage's rule).
+export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS_PER_SIZE, now = null, mixBy = 'sport', hasResultSource = null } = {}) {
   const cutoff = now ? new Date(now).getTime() : null
   const notStarted = (m) => cutoff == null || !m.kickoffUtc || !(Date.parse(m.kickoffUtc) <= cutoff)
   const date = slate.slateDate || 'slate'
@@ -267,7 +269,7 @@ export function buildAccumulators(slate, { sizes = ACCA_SIZES, tickets = TICKETS
     return tie.get(c)
   }
   const candidates = slate.sports
-    .flatMap((s) => s.matches.filter((m) => open(m) && notStarted(m)).flatMap((m) => legCandidates(m, s.key).map((c) => (m.day ? { ...c, date: m.day } : c))))
+    .flatMap((s) => s.matches.filter((m) => open(m) && notStarted(m) && (!hasResultSource || hasResultSource(m, s.key))).flatMap((m) => legCandidates(m, s.key).map((c) => (m.day ? { ...c, date: m.day } : c))))
     .sort((a, b) => strength(a, b) || tieOf(a) - tieOf(b))
   const matchesAvailable = new Set(candidates.map(legKey)).size
   // Sports that can take turns in the mix: at least two open matches. A sport with a single

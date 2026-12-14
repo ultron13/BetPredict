@@ -31,7 +31,8 @@ import {
 } from './lib/providers.mjs'
 import { loadFootballModel } from './lib/models/football-model.mjs'
 import { monitorModel } from './lib/models/model-monitor.mjs'
-import { markPostponed } from './lib/statarea-results.mjs'
+import { markPostponed, statareaEnabled } from './lib/statarea-results.mjs'
+import { mayHaveResultSource } from '../shared/coverage.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, fillKickoffs, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
@@ -339,7 +340,9 @@ export async function run({
       payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
     }
   } else {
-    payload.accumulators = buildAccumulators(payload, { now: clock() }) // never a game already started (I-19)
+    // Never a game already started (I-19), nor one no result source will settle.
+    const hasResultSource = resultSourceRule(reports.footballdata, process.env)
+    payload.accumulators = buildAccumulators(payload, { now: clock(), ...(hasResultSource ? { hasResultSource } : {}) })
     // Deferred: a deadline already passed marks every ticket to summarise as pending (and the
     // ones beyond ACCA_AI_MAX as skipped) without calling the model.
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}), ...(deferSummaries ? { deadline: 0 } : {}) })
@@ -402,6 +405,18 @@ export async function run({
  * replaces them) and no AI summaries (those come with the final tickets). Saved outside the
  * dated index and written to `file`. Resolves to the slate, or null when there is none.
  */
+/**
+ * The midnight build's leg rule (2026-12-14): a match some result source will settle, or null
+ * for no rule. Only when football-data.org answered in full (`ok`, or `empty` with nothing to
+ * cover): without its statistics every game it covers would look unlisted, so on a night it
+ * failed (or is not configured) the legs are chosen as before.
+ */
+export function resultSourceRule(fdReport, env = process.env) {
+  if (!['ok', 'empty'].includes(fdReport?.status)) return null
+  const statarea = statareaEnabled(env)
+  return (m, sport) => mayHaveResultSource(m, sport, { statarea })
+}
+
 export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], file, now = new Date() }) {
   let prev = null
   try {

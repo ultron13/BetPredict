@@ -28,6 +28,19 @@ export const EXTRA_TIME_POSSIBLE = /\b(CUP|SUPERCUP|POKAL|COPA|COPPA|COUPE|TACA|
 const hasStatareaTip = (m) => !EXTRA_TIME_POSSIBLE.test(m.league ?? '') && (m.tips ?? []).some((t) => t.source === 'sa')
 const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / DAY)
 
+/**
+ * Whether settlement will find a final score for this match, as far as the slate can tell
+ * when tickets are built (2026-12-14: legs on Sportskeeda-only games no source lists, such as
+ * Al Nassr v Al Shabab and Anderlecht v Charleroi, kept about one ticket a day pending for
+ * ever). Football: football-data.org covers it (its statistics are attached, `m.stats`), it
+ * has a SoccerVital match page, or (with Statarea results on) a Statarea tip outside
+ * competitions with extra time. Other sports are not judged here (true).
+ */
+export function mayHaveResultSource(m, sportKey, { statarea = false } = {}) {
+  if (sportKey !== 'football') return true
+  return Boolean(m?.stats) || hasSoccerVitalPage(m) || (statarea && hasStatareaTip(m))
+}
+
 /** Whether a match has a tip that can be graded. */
 export const isTipped = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
 

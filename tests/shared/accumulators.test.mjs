@@ -671,3 +671,17 @@ describe('gradeLeg when the tip was renamed by a merge (live 2026-12-14: "Neftch
     expect(gradeLeg(leg, byId({ ...settled('2-0', []), result: { status: 'void', score: null } }))).toBe('pending')
   })
 })
+
+describe('buildAccumulators hasResultSource (2026-12-14: legs no source would ever settle)', () => {
+  it('never uses a match the rule rejects', () => {
+    const ms = Array.from({ length: 12 }, (_, i) => match({ id: `m${i}`, modelVersion: undefined, home: `Home ${i}`, away: `Away ${i}`, probs: null, probsSource: 'unavailable', tips: [i % 2 ? tip('sm', 'Total Goals', 'Over 2.5') : tip('sm', 'Match Result', `Home ${i} to win`)], ...(i < 6 ? { stats: { provider: 'football-data.org' } } : {}) }))
+    const s = slate('2026-12-14', [{ key: 'football', name: 'Football', icon: '⚽', count: ms.length, matches: ms }])
+    const rule = (m) => Boolean(m.stats)
+    const built = buildAccumulators(s, { sizes: [2, 4], hasResultSource: rule }).filter((a) => a.status === 'built')
+    expect(built.length).toBeGreaterThan(0)
+    for (const a of built) for (const l of a.legs) expect(Number(l.matchId.slice(1))).toBeLessThan(6)
+    // Without the rule the other matches are used too.
+    const all = buildAccumulators(s, { sizes: [4] }).flatMap((a) => a.legs.map((l) => Number(l.matchId.slice(1))))
+    expect(all.some((i) => i >= 6)).toBe(true)
+  })
+})

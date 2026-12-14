@@ -231,3 +231,14 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     expect(cup.league_table_and_form.home).toMatchObject({ table: 'unavailable (no league table, e.g. a cup)', last_5: 'unavailable: no results this season' })
   })
 })
+
+describe('the midnight build\'s result-source rule (2026-12-14)', () => {
+  it('applies only when football-data.org answered in full, and follows STATAREA_RESULTS', async () => {
+    const { resultSourceRule } = await import('../../scripts/fetch-predictions.mjs')
+    const sa = { tips: [{ source: 'sa', market: 'Match Result', pick: 'A to win' }], league: 'NORWAY - ELITESERIEN' }
+    for (const status of ['error', 'partial', 'not_configured', undefined]) expect(resultSourceRule({ status }, {})).toBeNull()
+    expect(resultSourceRule({ status: 'ok' }, {})(sa, 'football')).toBe(false)
+    expect(resultSourceRule({ status: 'ok' }, { STATAREA_RESULTS: '1' })(sa, 'football')).toBe(true)
+    expect(resultSourceRule({ status: 'empty' }, {})({ tips: [], stats: {} }, 'football')).toBe(true)
+  })
+})
