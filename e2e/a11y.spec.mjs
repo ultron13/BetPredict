@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test'
 import { axeViolations } from './axe.mjs'
 import { adult, openSignIn, pick } from './helpers.mjs'
+import { obscuredFocus } from './focus-obscured.mjs'
 
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 
@@ -76,5 +77,17 @@ test('closing a dialog or the assistant with Escape returns focus to the button 
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toMatch(/^(INPUT|TEXTAREA)$/)
     await page.keyboard.press('Escape')
     await expect(opener, String(name)).toBeFocused()
+  }
+})
+
+// Found live 2026-12-14: Shift+Tab back up a long page left focus behind the sticky top bar.
+test('a control reached with Tab or Shift+Tab is never hidden behind the sticky top bar (WCAG 2.4.11)', async ({ page }) => {
+  await adult(page)
+  for (const path of ['/predictions', '/builder', '/tracker']) {
+    await page.goto(path)
+    await settled(page)
+    await page.locator('#main').focus()
+    expect(await obscuredFocus(page, { key: 'Tab', presses: 50, within: '#main' }), `${path}, Tab`).toEqual([])
+    expect(await obscuredFocus(page, { key: 'Shift+Tab', presses: 50, within: '#main' }), `${path}, Shift+Tab`).toEqual([])
   }
 })

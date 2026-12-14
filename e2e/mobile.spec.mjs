@@ -4,6 +4,7 @@ import { adult, pick } from './helpers.mjs'
 import { YESTERDAY } from './server.mjs'
 import { targetSizeFailures } from './target-size.mjs'
 import { axeViolations } from './axe.mjs'
+import { obscuredFocus } from './focus-obscured.mjs'
 
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 // The app polls its health endpoint, so the network never goes idle: wait for loading states and fonts instead.
@@ -60,6 +61,17 @@ test('at 375 px a control reached with Tab while the assistant sheet is open is 
   }
   expect(outside).toBeGreaterThan(10)
   expect(hidden).toEqual([])
+})
+
+test('at 375 px Shift+Tab back up a page never leaves focus behind the sticky top bar (WCAG 2.4.11)', async ({ page }) => {
+  await adult(page)
+  for (const path of ['/predictions', '/builder']) {
+    await page.goto(path)
+    await settled(page)
+    await page.locator('#main').focus()
+    await obscuredFocus(page, { key: 'Tab', presses: 50, within: '#main' })
+    expect(await obscuredFocus(page, { key: 'Shift+Tab', presses: 50, within: '#main' }), path).toEqual([])
+  }
 })
 
 test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at least 44 px; the menu opens', async ({ page }) => {
