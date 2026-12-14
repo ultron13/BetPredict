@@ -9,6 +9,8 @@ const STATUS = {
   ok: { Icon: CircleCheck, label: 'Retrieved' },
   partial: { Icon: CircleAlert, label: 'Partial' },
   empty: { Icon: CircleMinus, label: 'No items' },
+  // The run found nothing new, but the picks earlier runs delivered are still on the slate.
+  kept: { Icon: CircleCheck, label: 'Nothing new; earlier items kept' },
   error: { Icon: CircleX, label: 'Failed' },
   degraded: { Icon: CircleAlert, label: 'No items: page may have changed' },
   disabled: { Icon: CirclePause, label: 'Disabled' },
@@ -20,7 +22,7 @@ const STATUS = {
 }
 
 // Statuses where the provider was actually contacted on the run.
-export const ATTEMPTED = new Set(['ok', 'partial', 'empty', 'error', 'degraded'])
+export const ATTEMPTED = new Set(['ok', 'partial', 'empty', 'kept', 'error', 'degraded'])
 
 export function ProviderStatus({ status }) {
   const s = STATUS[status] || STATUS.unreported
@@ -45,6 +47,9 @@ export function providerRows(slate, matches) {
     if (items === 0 && retired > 0) {
       return { ...p, status: 'inactive', at: null, error: null, note: `${retired} placeholder ${retired === 1 ? 'pick' : 'picks'} retired: not predictions`, items }
     }
-    return { ...p, status: rep?.status ?? 'unreported', at: rep?.at ?? null, error: rep?.error ?? null, note: rep?.note ?? null, items }
+    // "No items" beside the items earlier runs left reads as a contradiction (live 2026-12-14:
+    // SoccerVital, all of the day's matches kicked off, 73 picks on the slate).
+    const status = rep?.status === 'empty' && items > 0 ? 'kept' : rep?.status ?? 'unreported'
+    return { ...p, status, at: rep?.at ?? null, error: rep?.error ?? null, note: rep?.note ?? null, items }
   })
 }

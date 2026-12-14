@@ -1,10 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (missing-date message names the days ahead) · commit see `git log -1` · tests 2003/2003 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (source status says when earlier items are kept) · commit see `git log -1` · tests 2004/2004 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## 2026-12-14 — a source's run with nothing new no longer says "No items" beside its kept picks
+
+- Live at 23:06: Overview and Data sources showed SoccerVital as "No items · All 21 of the day's listed matches have kicked off" next to 73 items on the slate. The status was the last run's (it skips started games); the 73 are picks earlier runs delivered.
+- `src/components/ProviderStatus.jsx`: when the run is `empty` but the slate holds the provider's items, the row's status is `kept`, shown as "Nothing new; earlier items kept" (green, like Retrieved). With nothing on the slate it stays "No items".
+- Test: `tests/ui/dashboard.test.jsx` (fails on the old code).
 ## 2026-12-14 — "no predictions for this date" names the days ahead too
 
 - Opening a date BetPredict no longer keeps (live: `/accumulators?date=2020-01-01`) said "It has Thu 10 Dec to Mon 14 Dec", while Tue 15 and Wed 16 Dec were open in the date bar. The range came from `/api/dates`, which lists only today and past days; the next days' slates are saved separately.
