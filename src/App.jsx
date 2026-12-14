@@ -7,7 +7,8 @@ import { useRouter } from './hooks/useRouter.js'
 import { useAppData, daysAhead } from './hooks/useAppData.js'
 import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
-import { fmtDateLong, fmtAgo, slateToday } from './lib/format.js'
+import { fmtDateLong, fmtAgo } from './lib/format.js'
+import { useSlateToday } from './hooks/useSlateToday.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
 import MissingSlate, { isMissingSlate } from './components/MissingSlate.jsx'
 import { SlateContext } from './components/predictions.jsx'
@@ -105,6 +106,16 @@ export default function App() {
   const { path, params, navigate, setParams } = router
   const date = params.get('date') || undefined
   const data = useAppData(date)
+  // The slate day as state: at midnight an open tab reloads, so the new day's slate (or the
+  // stale-slate notice, until it is published) replaces yesterday's shown as "Today".
+  const today = useSlateToday()
+  const dayLoaded = useRef(today)
+  const { refresh } = data
+  useEffect(() => {
+    if (today === dayLoaded.current) return
+    dayLoaded.current = today
+    refresh()
+  }, [today, refresh])
   const [menuOpen, setMenuOpen] = useState(false)
   // Optional sections appear only when the server says they are backed by real data.
   const [features, setFeatures] = useState({ assistant: null })
@@ -139,7 +150,7 @@ export default function App() {
   const { theme, toggle: toggleTheme } = useTheme()
 
   const slate = data.slate.data
-  const matches = useMemo(() => enrichSlate(slate, { todayISO: slateToday(), now: new Date() }), [slate])
+  const matches = useMemo(() => enrichSlate(slate, { todayISO: today, now: new Date() }), [slate, today])
   const sourcesMap = useMemo(() => slate?.sources || {}, [slate])
   const trackRecord = useMemo(() => {
     const p = data.stats?.predictions?.bySource
@@ -162,7 +173,7 @@ export default function App() {
   const filters = filtersFromParams(params)
   const setFilters = useCallback((patch) => setParams(patch, FILTER_DEFAULTS), [setParams])
   // Today's date (the newest retained one) is the default view and leaves the URL clean.
-  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date || d === slateToday() ? null : d }), [setParams, data.dates])
+  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date || d === today ? null : d }), [setParams, data.dates, today])
   const go = useCallback((p, extra = {}) => {
     const keep = Object.fromEntries(CARRY.map((k) => [k, params.get(k)]))
     navigate(p, { ...keep, ...extra })
@@ -220,7 +231,7 @@ export default function App() {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(data.slate.error)) {
-    body = <MissingSlate date={date} error={data.slate.error} dates={data.dates} onToday={() => setDate(slateToday())} />
+    body = <MissingSlate date={date} error={data.slate.error} dates={data.dates} onToday={() => setDate(today)} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
   } else if (!slate) {
@@ -228,7 +239,7 @@ export default function App() {
   } else {
     body = (
       <Page
-        matches={visibleMatches(matches, { slateDate: slate.slateDate, today: slateToday(), path })}
+        matches={visibleMatches(matches, { slateDate: slate.slateDate, today, path })}
         allMatches={matches}
         slate={slate}
         stats={data.stats}
@@ -249,7 +260,7 @@ export default function App() {
         upcoming={data.upcoming}
         aheadSlates={data.aheadSlates}
         days={daysAhead()}
-        today={slateToday()}
+        today={today}
         onRefresh={data.refresh}
         onAsk={features.assistant ? () => setAssistantOpen(true) : null}
       />
@@ -309,7 +320,7 @@ export default function App() {
           </header>
           {slate && <SettledBanner slate={slate} go={go} />}
           <main id="main" className="content" tabIndex={-1}>
-            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={slateToday()} onRefresh={data.refresh} />}
+            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={today} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>

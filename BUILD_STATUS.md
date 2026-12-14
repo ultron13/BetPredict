@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (a tracked bet shows its legs) · commit see `git log -1` · tests 1957/1957 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (an open tab moves on at midnight) · commit see `git log -1` · tests 1959/1959 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## An open tab moves on at midnight (2026-12-14)
+- **Found (production, browser with a set clock):** a tab opened at 23:55 Johannesburg time and left open past midnight showed nothing new: the old day stayed "Today" with no stale-slate notice, because the app read today's date only while rendering and never reloaded on its own. The notice's text also said "The data updates automatically", which the page does not.
+- **Fix:** `useSlateToday` (`src/hooks/useSlateToday.js`) keeps the slate day as state, updated just after the next midnight in the slate zone and when the tab is shown again; `App` reloads its data when the day changes and uses that day everywhere it used `slateToday()`. Until the new slate is published (00:06), the existing notice says so; its text now says the slate is published shortly after midnight and to check again in a few minutes.
+- **Also checked, no change:** axe (WCAG 2.1 AA) finds nothing on the mixed view while legs load, after tracking, or on the Bet tracker with leg rows open (desktop and 375 px); at 4x CPU slowdown on a phone the Predictions page's longest task is 0.44 s.
+- **Tests:** `tests/ui/app.test.jsx` (23:59, two minutes pass: reload and notice), `tests/ui/slate-today.test.js` (time to midnight); the app test fails on the old code.
+- **Verify:** 1959 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## A tracked bet shows its legs (2026-12-14)
 - **Found (production, browser):** a tracked bet's row on the Bet tracker said only "0/6 won"; nothing on the page named its selections or which leg lost (the accumulator history below can be opened leg by leg). With mixed tickets now tracked whole, a bet's legs span three days.

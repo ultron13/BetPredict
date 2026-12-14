@@ -19,8 +19,8 @@ export default function StaleSlateNotice({ slateDate, today, onRefresh }) {
       <p>
         <strong>Today&apos;s slate is not published yet.</strong>{' '}
         You are looking at {fmtDateLong(slateDate)} ({behind === 1 ? 'yesterday' : `${behind} days ago`}).
-        Its matches have kicked off; results appear as they are settled. The data updates
-        automatically, so check back shortly.
+        Its matches have kicked off; results appear as they are settled. A new day&apos;s slate is
+        published shortly after midnight (Johannesburg time): check again in a few minutes.
       </p>
       {onRefresh && <button type="button" className="btn" onClick={onRefresh}>Check again</button>}
     </div>

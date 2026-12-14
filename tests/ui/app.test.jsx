@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../../src/App.jsx'
 import { computeStats, summariseSlate } from '../../scripts/lib/stats.mjs'
@@ -481,6 +481,27 @@ describe('FRESH-06 freshness and settled results', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     await screen.findByText('Hit rate, 31 days')
     expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
+  })
+
+  it('an open tab moves on at midnight: it reloads and says the new slate is not out yet', async () => {
+    // 23:59 in Johannesburg on 4 Dec, the newest slate's day: no notice yet.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-04T21:59:00Z'))
+    try {
+      mockServer()
+      renderAt('/')
+      await screen.findByText('Hit rate, 31 days')
+      expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
+      const fn = globalThis.fetch
+      const before = fn.mock.calls.length
+      // Live 2026-12-14: past midnight nothing changed until something re-rendered the page.
+      await act(async () => { vi.advanceTimersByTime(2 * 60 * 1000) })
+      expect(await screen.findByText(/Today's slate is not published yet/)).toBeInTheDocument()
+      expect(screen.getByText(/You are looking at .*4 December 2026 \(yesterday\)/)).toBeInTheDocument()
+      await waitFor(() => expect(fn.mock.calls.length).toBeGreaterThan(before))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows settled matches as won and lost with their scores on Results', async () => {
