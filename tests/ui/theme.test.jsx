@@ -129,6 +129,7 @@ describe('narrow-screen layout rules', () => {
     ['a day chip keeps "116 matches" on one line (live 2026-12-14 at 375 px it wrapped)', /\.daychip-rec \{ font-size: 11px; color: var\(--ink-3\); white-space: nowrap; \}/],
     ['Tracker filter counts use a muted colour, not opacity (live 2026-12-14 axe: 3.99:1 on white, 3.49:1 on green)', /\.seg-count \{ margin-left: 6px; font-size: 11px; color: var\(--ink-3\); \}\n\.is-on > \.seg-count \{ color: inherit; \}/],
     ['a page-level loading skeleton fills the screen, so the footer is not shoved off it (CLS, live 2026-12-14)', /\.content > \.skeleton \{ min-height: 100vh; align-content: start; \}/],
+    ['a day\'s count placeholder keeps its room but is not shown', /\.sporttab-count\.is-placeholder \{ visibility: hidden; \}/],
     ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
   ])('%s', (_name, re) => {
     expect(css).toMatch(re)

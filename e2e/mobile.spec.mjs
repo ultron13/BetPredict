@@ -184,3 +184,22 @@ test('at 375 px the page does not jump when its data arrives (CLS under 0.1)', a
     expect(await page.evaluate(() => window.__cls), path).toBeLessThan(0.1)
   }
 })
+
+// Live 2026-12-14, after the slate was preloaded: CLS 0.155 on /predictions. The next days'
+// counts arrived after the page and wrapped "Tomorrow Tue 15 Dec 37" to two lines.
+test('at 375 px the day switch does not grow when the next days\' counts arrive (CLS under 0.1)', async ({ page }) => {
+  await adult(page)
+  await page.addInitScript(() => {
+    window.__cls = 0
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  await page.route(/tickets=count/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+  await page.goto('/predictions')
+  await expect(page.locator('.match').first()).toBeVisible()
+  const sw = page.getByRole('group', { name: 'Day' })
+  const before = await sw.boundingBox()
+  await expect(sw.locator('.sporttab-count:not(.is-placeholder)').first()).toBeVisible()
+  await page.waitForTimeout(300)
+  expect((await sw.boundingBox()).height).toBe(before.height)
+  expect(await page.evaluate(() => window.__cls)).toBeLessThan(0.1)
+})

@@ -77,7 +77,10 @@ export function DaySwitch({ today, value, days = [], upcoming = [], onChange, ex
             title={u ? `${u.matches} matches, ${u.tickets} provisional tickets` : `No previews for ${i === 0 ? "tomorrow's" : `${fmtDateShort(d)}'s`} games yet`}
             onClick={() => onChange(d)}
           >
-            {label} {i === 0 && <span className="muted">{fmtDateShort(d)}</span>} {u && <span className="sporttab-count num">{u.matches}</span>}
+            {label} {i === 0 && <span className="muted">{fmtDateShort(d)}</span>}{' '}
+            {/* The count's room is kept while it loads (a hidden "000"), so the button does not
+                grow to two lines when it arrives and shove the page down (CLS, live 2026-12-14). */}
+            {u ? <span className="sporttab-count num">{u.matches}</span> : <span className="sporttab-count num is-placeholder" aria-hidden="true">000</span>}
           </button>
         )
       })}

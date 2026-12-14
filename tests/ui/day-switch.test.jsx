@@ -27,6 +27,21 @@ describe('IMP-20 Today / Tomorrow', () => {
     expect(screen.getByRole('button', { name: /^Tomorrow/ })).toBeDisabled()
   })
 
+  it('keeps the room for a day\'s count while it loads, hidden from screen readers (CLS, live 2026-12-14)', () => {
+    const days = ['2026-12-09', '2026-12-10']
+    const { rerender } = render(<DaySwitch today="2026-12-08" value="2026-12-08" days={days} upcoming={[]} onChange={() => {}} />)
+    const tomorrow = screen.getByRole('button', { name: /^Tomorrow/ })
+    const slot = tomorrow.querySelector('.sporttab-count')
+    expect(slot).toHaveClass('is-placeholder')
+    expect(slot).toHaveAttribute('aria-hidden', 'true')
+    expect(tomorrow).toHaveAccessibleName('Tomorrow Wed 9 Dec')
+    rerender(<DaySwitch today="2026-12-08" value="2026-12-08" days={days} upcoming={[{ date: '2026-12-09', matches: 116, tickets: 9 }]} onChange={() => {}} />)
+    const count = tomorrow.querySelector('.sporttab-count')
+    expect(count).not.toHaveClass('is-placeholder')
+    expect(count).toHaveTextContent('116')
+    expect(tomorrow).toHaveAccessibleName('Tomorrow Wed 9 Dec 116')
+  })
+
   it('IMP-20-5 provisional tickets say they are provisional and when the final ones come', () => {
     const s = { slateDate: '2026-12-09', accumulators: [{ status: 'built' }, { status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-08T13:00:00Z', provisional: true } }
     render(<TicketsPosted slate={s} />)
