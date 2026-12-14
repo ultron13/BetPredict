@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (preload today's slate) · commit see `git log -1` · tests 1909/1909 (12 skipped), e2e 58/58 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (day switch keeps its size) · commit see `git log -1` · tests 1911/1911 (12 skipped), e2e 59/59 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The day switch keeps its size while the next days' counts load (2026-12-14)
+- **Found (production, after the slate preload, 375 px throttled):** CLS 0.155 on /predictions and 0.099 on /. With the slate in earlier, the page drew before the next days' counts (`/api/slate?date=…&tickets=count`); when they came, "Tomorrow Tue 15 Dec 37" wrapped to two lines, the day switch grew from 94 to 104 px and everything below moved down.
+- **Fix:** `DaySwitch` always renders the count; while it loads it is a hidden placeholder ("000", `visibility: hidden`, `aria-hidden`), so the button wraps the same way before and after.
+- **Tests:** `tests/ui/day-switch.test.jsx` (placeholder present and hidden, the name has no "000", then the real count); `e2e/mobile.spec.mjs` holds the counts 1.5 s and requires the switch's height unchanged and CLS < 0.1 (94 → 103.7 px without the fix).
+- **Verify:** 1911 passed (12 skipped), coverage 97.70 % statements; e2e 59/59.
 
 ## Today's data starts loading with the page (2026-12-14)
 - **Found (production, 375 px, 4× CPU, slow 4G):** `/api/slate`, which every page waits for, started at 1,475 ms, only after the 116 KB app script had downloaded and run; it ended at 2,444 ms.
