@@ -3,18 +3,23 @@ import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
 import { AccuracyBars } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
 import { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
-import { slateKpis } from '../lib/matches.js'
+import { slateKpis, countedMatches } from '../lib/matches.js'
 import { toRows, recentlySettled, ciText, nText } from '../lib/analytics.js'
 import { fmtInt, fmtPct, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
 
-export default function Overview({ matches, allMatches = matches, slate, stats, sourcesMap, go, onAsk, origins }) {
-  const k = slateKpis(matches)
+export default function Overview({ matches, allMatches = matches, slate, stats, dates = [], sourcesMap, go, onAsk, origins }) {
+  // Games the record counts on another day are left out of the figures, as on Results (live
+  // 2026-12-14: "Matches 121 · 70 more have no tip" beside a day of 116 and 66).
+  const row = dates.find((d) => d.date === slate.slateDate)
+  const k = slateKpis(countedMatches(matches, row))
   // Today's finished games are not listed (owner, 2026-12-08), but they are counted: the
   // Settled tile read "0 · 0 won · 0 lost" on every today's Overview (2026-12-12).
-  const done = slateKpis(allMatches)
+  const all = countedMatches(allMatches, row)
+  const done = slateKpis(all)
+  const elsewhere = allMatches.length - all.length
   const hiddenSettled = done.settled - k.settled
   const o = stats?.overall
   const { statsLoading } = useSlateContext()
@@ -34,7 +39,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
   return (
     <div className="page page--overview">
       <dl className="figures">
-        <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sports on this slate`} />
+        <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sport${slate.sports.length === 1 ? "" : "s"} on this slate${elsewhere ? ` · ${fmtInt(elsewhere)} more counted on another day` : ''}`} />
         <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
         <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaitingTipped)} tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result`} />
         <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
