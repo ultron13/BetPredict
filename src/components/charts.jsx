@@ -1,7 +1,7 @@
 // Hand-built SVG/HTML charts: thin marks, recessive axes, hover readouts and a
 // table view for every chart. Text never wears a series colour.
 import { useState } from 'react'
-import { fmtDayMonth } from '../lib/format.js'
+import { fmtDayMonth, fmtInt } from '../lib/format.js'
 import { SMALL_SAMPLE, ciPct } from '../lib/analytics.js'
 
 /**
@@ -24,7 +24,7 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
         {shown.map((r) => {
           const ci = ciPct(r)
           return (
-          <tr key={r.key} title={`${r.label}: ${r.won} won, ${r.lost} lost, ${r.void} void${ci ? `; 95% interval ${ci[0]}–${ci[1]}%` : ''}`}>
+          <tr key={r.key} title={`${r.label}: ${fmtInt(r.won)} won, ${fmtInt(r.lost)} lost, ${fmtInt(r.void)} void${ci ? `; 95% interval ${ci[0]}–${ci[1]}%` : ''}`}>
             <th scope="row" className="accbars-label">{r.label}</th>
             <td className="accbars-bar">
               <div className="accbars-barwrap">
@@ -37,8 +37,8 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
             </td>
             <td className="accbars-n num">
               {/* Spaces between the parts are where a narrow panel wraps the line. */}
-              <span className="accbars-size">n = {r.settled}</span> <span>· {r.won}–{r.lost}</span>
-              {r.void > 0 && <>{' '}<span className="muted">· {r.void} void</span></>}
+              <span className="accbars-size">n = {fmtInt(r.settled)}</span> <span>· {fmtInt(r.won)}–{fmtInt(r.lost)}</span>
+              {r.void > 0 && <>{' '}<span className="muted">· {fmtInt(r.void)} void</span></>}
               {ci && <>{' '}<span className="accbars-ci-text">· {ci[0]}–{ci[1]}%</span></>}
               {r.settled < SMALL_SAMPLE && <>{' '}<span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span></>}
             </td>
@@ -96,7 +96,7 @@ export function DailyRecordChart({ daily }) {
         onLeave={() => setHover(null)}
         overlay={hd && (
           <div className="chart-tip" role="status">
-            <strong>{fmtDayMonth(hd.date)}</strong> {hd.won} won · {hd.lost} lost{hd.void ? ` · ${hd.void} void` : ''}
+            <strong>{fmtDayMonth(hd.date)}</strong> {fmtInt(hd.won)} won · {fmtInt(hd.lost)} lost{hd.void ? ` · ${fmtInt(hd.void)} void` : ''}
             {hd.won + hd.lost > 0 && <> · {Math.round((hd.won / (hd.won + hd.lost)) * 100)}%</>}
           </div>
         )}
@@ -106,7 +106,7 @@ export function DailyRecordChart({ daily }) {
           const wonTop = pctY(d.won, max)
           const lostTop = pctY(d.won + d.lost, max)
           return (
-            <g key={d.date} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} role="img" aria-label={`${fmtDayMonth(d.date)}: ${d.won} won, ${d.lost} lost`}>
+            <g key={d.date} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0} role="img" aria-label={`${fmtDayMonth(d.date)}: ${fmtInt(d.won)} won, ${fmtInt(d.lost)} lost`}>
               <rect x={i * slot} y="0" width={slot} height="100" fill="transparent" />
               {d.won > 0 && <rect x={x} y={wonTop} width={bw} height={100 - wonTop} className="bar--won" />}
               {d.lost > 0 && <rect x={x} y={lostTop} width={bw} height={Math.max(wonTop - lostTop - 1, 0.5)} className="bar--lost" />}
@@ -120,7 +120,7 @@ export function DailyRecordChart({ daily }) {
           <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th><th scope="col" className="ta-r">Void</th><th scope="col" className="ta-r">Pending</th></tr></thead>
           <tbody>
             {days.map((d) => (
-              <tr key={d.date}><td>{fmtDayMonth(d.date)}</td><td className="ta-r num">{d.won}</td><td className="ta-r num">{d.lost}</td><td className="ta-r num">{d.void ?? 0}</td><td className="ta-r num">{d.pending ?? 0}</td></tr>
+              <tr key={d.date}><td>{fmtDayMonth(d.date)}</td><td className="ta-r num">{fmtInt(d.won)}</td><td className="ta-r num">{fmtInt(d.lost)}</td><td className="ta-r num">{fmtInt(d.void ?? 0)}</td><td className="ta-r num">{fmtInt(d.pending ?? 0)}</td></tr>
             ))}
           </tbody>
         </table>
@@ -174,7 +174,7 @@ export function RollingLine({ points, window }) {
           <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">{window}-day hit rate</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">Settled</th></tr></thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ciPct(p) ? `${ciPct(p)[0]}–${ciPct(p)[1]}%` : '—'}</td><td className="ta-r num">n = {p.settled}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
+              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ciPct(p) ? `${ciPct(p)[0]}–${ciPct(p)[1]}%` : '—'}</td><td className="ta-r num">n = {fmtInt(p.settled)}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
             ))}
           </tbody>
         </table>
@@ -281,7 +281,7 @@ export function ReliabilityChart({ report, name }) {
           <thead><tr><th scope="col" className="ta-r">Mean forecast</th><th scope="col" className="ta-r">Happened</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">n</th></tr></thead>
           <tbody>
             {report.bins.map((b, i) => (
-              <tr key={i}><td className="ta-r num">{pc(b.meanP)}</td><td className="ta-r num">{pc(b.rate)}</td><td className="ta-r num">{pc(b.lo)}–{pc(b.hi)}</td><td className="ta-r num">n = {b.n}{b.n < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
+              <tr key={i}><td className="ta-r num">{pc(b.meanP)}</td><td className="ta-r num">{pc(b.rate)}</td><td className="ta-r num">{pc(b.lo)}–{pc(b.hi)}</td><td className="ta-r num">n = {fmtInt(b.n)}{b.n < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
             ))}
           </tbody>
         </table>
