@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (every CI job has a time limit; a hung browser download is retried) · commit see `git log -1` · tests 1993/1993 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (match search takes both teams in any order, accents and full names) · commit see `git log -1` · tests 1996/1996 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — match search finds "Hull v Leeds", "besiktas" and "manchester city"
+
+The Predictions search and the builder's picker matched the typed text as one exact piece of "Home Away", so "arsenal v chelsea", "chelsea arsenal", "besiktas" for "Beşiktaş" or "manchester city" for "Man City" found nothing. The new `matchesQuery` (src/lib/matches.js), used by both, needs every typed word in the teams' names, accents and case ignored, or in their full names (`teamKey`, which knows "Man City", "Spurs" and the other short forms); "v", "vs", "-", "x", "@" and "at" between teams are ignored. Tests: tests/ui/lib.test.js (fail on the old code). Also checked: every job in all three workflows has a time limit. CI then failed on an older e2e test that set a game to 19:45 UTC on the test day and ran after it: the picker (rightly) hid the started game. Its clock is now fixed at midday on the test day (e2e/features.spec.mjs; failed at 19:47 UTC before the fix).
 
 ## 2026-12-14 — a hung CI step no longer holds a PR for six hours
 

@@ -4,6 +4,24 @@ import { pickHeadline, buildConsensus, pickOutcome, sourceKind, marketGroup } fr
 import { sportMeta, SPORT_ORDER } from './catalog.js'
 import { fmtDayMonth, fmtKickoff, localDateOf } from './format.js'
 import { isNoResultSource } from '../../shared/coverage.mjs'
+import { teamKey } from '../../shared/identity.mjs'
+
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const SEARCH_JOINERS = new Set(['v', 'vs', 'vs.', '-', 'x', '@', 'at'])
+
+/**
+ * Whether a match fits a typed search. It matched the text as one exact piece of "Home Away",
+ * so "arsenal v chelsea", "chelsea arsenal", "Besiktas" for "Beşiktaş" and "manchester city"
+ * for "Man City" found nothing. Now every word must appear in the teams' names (accents and
+ * case ignored) or in their full names ("Man City" is also "manchester city"); "v", "vs"
+ * and "-" between the teams are ignored.
+ */
+export function matchesQuery(m, q) {
+  const words = fold(q).split(/\s+/).filter((w) => w && !SEARCH_JOINERS.has(w))
+  if (!words.length) return true
+  const hay = `${fold(m.home)} ${fold(m.away)} ${teamKey(m.home)} ${teamKey(m.away)}`
+  return words.every((w) => hay.includes(w))
+}
 
 /**
  * Match status:
@@ -199,10 +217,10 @@ export function activeFilterCount(f) {
 }
 
 export function filterMatches(matches, f) {
-  const q = f.q.trim().toLowerCase()
+  const q = f.q.trim()
   return matches.filter((m) => {
     if (f.sport !== 'all' && m.sportKey !== f.sport) return false
-    if (q && !`${m.home} ${m.away}`.toLowerCase().includes(q)) return false
+    if (q && !matchesQuery(m, q)) return false
     if (f.status === 'settled' ? !SETTLED.has(m.status) : f.status !== 'all' && m.status !== f.status) return false
     if (f.source !== 'all' && !m.sources.includes(f.source)) return false
     if (f.type === 'expert' && !m.hasExpert) return false
