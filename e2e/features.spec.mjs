@@ -212,3 +212,18 @@ test('in Tokyo the Builder lists a 19:45 UTC kick-off at 04:45 the next day, not
   await expect(page.locator('.pick-teams').filter({ hasText: teams }).first()).toHaveText(new RegExp(`${teams} ${next} 04:45$`))
   await ctx.close()
 })
+
+test('a link to a date the app does not hold says so, not that the service is down', async ({ page }) => {
+  // Live 2026-12-14: /predictions?date=2026-11-01 read "Neither the live API nor the static
+  // snapshot responded (4 attempts)".
+  await adult(page)
+  await page.goto('/predictions?date=2025-01-01')
+  await expect(page.getByRole('heading', { name: 'No predictions for Wednesday, 1 January 2025' })).toBeVisible()
+  await expect(page.getByText(/keeps each day's predictions for 31 days/)).toBeVisible()
+  await expect(page.getByText(/static snapshot responded/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Go to today' }).click()
+  await expect(page).toHaveURL(/\/predictions$/)
+  await expect(page.getByRole('heading', { name: /No predictions for/ })).toHaveCount(0)
+  await page.goto('/predictions?date=2026-13-45')
+  await expect(page.getByRole('heading', { name: 'That address has no valid date' })).toBeVisible()
+})

@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (a saved bet's leg on a merged match is graded with its own names) · commit see `git log -1` · tests 1952/1952 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
+_Last iteration: 2026-12-14 (a date the app does not hold says so, not that the service is down) · commit see `git log -1` · tests 1954/1954 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A date the app does not hold says so, not that the service is down (2026-12-14)
+- **Found (production, browser):** `/predictions?date=2026-11-01` (an old link: the app keeps 31 days), `?date=2025-01-01` and `?date=2026-13-45` all read "Data could not be loaded. Neither the live API nor the static snapshot responded (4 attempts). Check that the API server is running…". The API had answered at once (404 `not_found`, 400 `invalid_date`); the client then tried three static snapshots and reported an outage.
+- **Also checked, no change:** the public API answers odd inputs with 400 / 404 and never 500; `/api/health` objectives all ok; the Performance page's per-source records add up to the overall 273–237 and its Pending 115 to the days'; no split copies left on today's or the next two slates after the 10:06 fetch; the merged Al Ahly row's tips all name its teams.
+- **Fix:** `fetchJson` keeps the API's error code (`HttpError.code`); `loadWithFallback` stops at the API's JSON 404 / 400 (a non-JSON 404, a static host, still falls back) (`src/lib/api.js`). `MissingSlate` (`src/components/MissingSlate.jsx`, in `App.jsx`): "No predictions for Sunday, 1 November 2026 — BetPredict keeps each day's predictions for 31 days. It has Thu 10 Dec to Mon 14 Dec." (a future date: previews appear up to two days ahead; a bad date: "That address has no valid date"), with "Go to today".
+- **Tests:** `tests/ui/lib.test.js` (one request, no snapshot, for 404 / 400; a static host's 404 still falls back; the messages), `e2e/features.spec.mjs` (an old date and a bad date; "Go to today"); fails on the old code.
+- **Verify:** 1954 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## A saved bet's leg on a merged match is graded with its own names (2026-12-14)
 - **Found (following #188 into the Tracker's grading):** saved bets find a merged match by its earlier id (`matchById`, `formerIds`) but graded the leg with the merged row's team names: a pick worded for the old row ("Asyut Petrol to win" against "Asyut Petroleum") was graded void, and a merged row listing the teams the other way round would be read in its own order by Double Chance, Draw No Bet, handicap and correct-score legs. Today's merged "Al Ahly Cairo v Asyut Petroleum" (old id "alahly-vs-asyutpetrol") is such a row.

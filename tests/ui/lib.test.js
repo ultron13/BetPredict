@@ -241,6 +241,38 @@ describe('api', () => {
     await expect(loadWithFallback('/api/x', ['/s'])).rejects.toThrow('No data source responded')
   })
 
+  it('loadWithFallback stops at the API\'s own "no such slate" or "not a date" (live 2026-12-14)', async () => {
+    const fn = vi.fn(async (u) => (u.startsWith('/api/') ? res({ error: u.includes('bad') ? 'invalid_date' : 'not_found' }, { status: u.includes('bad') ? 400 : 404 }) : res({ s: 1 })))
+    vi.stubGlobal('fetch', fn)
+    const nf = await loadWithFallback('/api/slate?date=2026-11-01', ['/s', '/t']).catch((e) => e)
+    expect(nf).toMatchObject({ status: 404, code: 'not_found' })
+    expect(fn).toHaveBeenCalledTimes(1) // no snapshot tried
+    expect(await loadWithFallback('/api/bad', ['/s']).catch((e) => e)).toMatchObject({ status: 400, code: 'invalid_date' })
+    // A 404 that is not the API's JSON (a static host) still falls back to the snapshot.
+    vi.stubGlobal('fetch', vi.fn(async (u) => (u.startsWith('/api/') ? res('', { status: 404, type: 'text/html' }) : res({ s: 1 }))))
+    expect((await loadWithFallback('/api/slate', ['/s'])).origin).toBe('static')
+    // A JSON error body that cannot be read keeps no code.
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, headers: { get: () => 'application/json' }, json: async () => { throw new Error('bad json') } })))
+    expect(await fetchJson('/api/x').catch((e) => e)).toMatchObject({ status: 404, code: null })
+  })
+
+  it('says what is missing instead of an outage', async () => {
+    const { missingSlateText, isMissingSlate } = await import('../../src/components/MissingSlate.jsx')
+    const dates = [{ date: '2026-12-14' }, { date: '2026-12-10' }]
+    expect(missingSlateText('2026-11-01', { status: 404, code: 'not_found' }, dates, '2026-12-14')).toEqual({
+      title: 'No predictions for Sunday, 1 November 2026',
+      body: "BetPredict keeps each day's predictions for 31 days. It has Thu 10 Dec to Mon 14 Dec.",
+    })
+    expect(missingSlateText('2026-11-01', { status: 404 }, [], '2026-12-14').body).toBe("BetPredict keeps each day's predictions for 31 days.")
+    expect(missingSlateText('2026-12-20', { status: 404 }, dates, '2026-12-14').body).toMatch(/up to two days ahead/)
+    expect(missingSlateText('2026-13-45', { status: 400 }, dates, '2026-12-14')).toEqual({
+      title: 'That address has no valid date', body: '“2026-13-45” is not a date. Dates are written as year-month-day, for example 2026-12-14.',
+    })
+    expect(isMissingSlate({ status: 404, code: 'not_found' })).toBe(true)
+    expect(isMissingSlate({ status: 404 })).toBe(false)
+    expect(isMissingSlate(new Error('No data source responded'))).toBe(false)
+  })
+
   it('loadWithFallback propagates aborts', async () => {
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' })
     vi.stubGlobal('fetch', vi.fn(async () => { throw abort }))
