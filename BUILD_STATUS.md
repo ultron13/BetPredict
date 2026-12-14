@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (an open tab moves on at midnight) · commit see `git log -1` · tests 1959/1959 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (the stale-slate notice looks again by itself) · commit see `git log -1` · tests 1960/1960 (12 skipped), e2e 65/65 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The stale-slate notice looks again by itself (2026-12-14)
+- **Found (production, after PR #198):** at midnight an open tab reloads once, but the new slate is published at about 00:06, so the "not published yet" notice then stayed until "Check again" was clicked.
+- **Fix:** `StaleSlateNotice` (`src/components/StaleSlateNotice.jsx`) reloads every 3 minutes while it shows and the tab is in view, and stops once the slate is today's; its text says the page looks for the new slate every few minutes.
+- **Tests:** `tests/ui/stale-notice.test.jsx` (reloads at each interval, stops when current); fails on the old code.
+- **Verify:** 1960 passed (12 skipped), coverage 97.72 % statements; e2e 65/65.
 
 ## An open tab moves on at midnight (2026-12-14)
 - **Found (production, browser with a set clock):** a tab opened at 23:55 Johannesburg time and left open past midnight showed nothing new: the old day stayed "Today" with no stale-slate notice, because the app read today's date only while rendering and never reloaded on its own. The notice's text also said "The data updates automatically", which the page does not.
