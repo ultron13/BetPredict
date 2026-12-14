@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (manual ticket rebuilds skip games already started) · commit see `git log -1` · tests 1979/1979 (12 skipped), e2e 65/65 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (stake and price boxes take a decimal comma) · commit see `git log -1` · tests 1981/1981 (12 skipped), e2e 65/65 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — a stake typed as "10,50" is no longer 1050
+
+Found live: in the accumulator builder, typing a stake of "10,50" saved 1050 and a price of "1,85" saved 185, because the browser drops a comma from a `type="number"` box (a comma is the decimal mark in South Africa). The builder's stake and price boxes are now text boxes with a decimal keyboard, read by the new `parseDecimal` (shared/slip.mjs): a point or a comma is the decimal mark, and "1,000" is refused rather than guessed (it was read as 1 by the tracker's stake and cash-out forms, which now use the same parser). A half-typed "10," stays in the box. Tests: tests/shared/slip.test.mjs, tests/ui/builder.test.jsx, tests/ui/tracker.test.jsx (the UI tests fail on the old code).
 
 ## 2026-12-14 — manual ticket rebuilds skip games already started
 

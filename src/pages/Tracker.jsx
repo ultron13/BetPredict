@@ -6,7 +6,7 @@ import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upl
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
-import { CURRENCIES, MAX_STAKE, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
+import { CURRENCIES, MAX_STAKE, parseDecimal, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -342,8 +342,8 @@ function StakeForm({ bet, fallbackCurrency, onDone }) {
   const id = `stake-${bet.id}`
   const submit = (e) => {
     e.preventDefault()
-    const n = Number(value.replace(',', '.'))
-    if (!value.trim() || !setSavedStake(bet.id, n, cur)) { setError(`Enter a stake above 0 and up to ${MAX_STAKE.toLocaleString('en-GB')}.`); return }
+    const n = parseDecimal(value)
+    if (n == null || !setSavedStake(bet.id, n, cur)) { setError(`Enter a stake above 0 and up to ${MAX_STAKE.toLocaleString('en-GB')}, without thousands separators (for example 1500 or 12,50).`); return }
     onDone()
   }
   return (
@@ -375,8 +375,8 @@ function CashOutForm({ bet, onDone }) {
   const id = `cashout-${bet.id}`
   const submit = (e) => {
     e.preventDefault()
-    const n = Number(value.replace(',', '.'))
-    if (value.trim() === '' || !Number.isFinite(n) || n < 0) { setError('Enter the amount you received, 0 or more.'); return }
+    const n = parseDecimal(value)
+    if (n == null) { setError('Enter the amount you received, 0 or more, without thousands separators (for example 1500 or 12,50).'); return }
     setCashOut(bet.id, n)
     onDone()
   }

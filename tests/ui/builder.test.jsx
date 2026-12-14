@@ -275,6 +275,25 @@ describe('Builder page', () => {
     expect(box.value).toBe(`${D}|football|m1|Match Result|Burnley FC to win`)
   })
 
+  it('takes a stake and a price typed with a decimal comma, and never turns "10,50" into 1050', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    const stake = await waitFor(() => within(slip).getByLabelText('Stake'))
+    const price = within(slip).getAllByLabelText('Your price')[0]
+    await userEvent.type(stake, '10,50')
+    await userEvent.type(price, '1,85')
+    await waitFor(() => expect(api.slip.stake).toBe(10.5))
+    expect(api.slip.legs[0].userOdds).toBe(1.85)
+    expect(stake).toHaveValue('10,50')
+    // A thousands comma is not guessed at: no stake, and the box says so.
+    await userEvent.clear(stake)
+    await userEvent.type(stake, '1,000')
+    await waitFor(() => expect(api.slip.stake).toBeNull())
+    expect(stake).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('changes a leg’s market, takes the user’s price and stake, and calculates returns', async () => {
     const s = testSlate()
     renderWith(s, <Builder slate={s} />)

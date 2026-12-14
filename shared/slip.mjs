@@ -28,6 +28,18 @@ export const MAX_LEGS = 30
 export const MAX_STAKE = 1_000_000
 export const MIN_ODDS = 1.01
 export const MAX_ODDS = 1000
+/**
+ * A typed decimal: "1.85" or "1,85" (a comma is the decimal mark in South Africa and much of
+ * Europe). Anything else is not a number: null. That includes "1,000": a comma before exactly
+ * three digits may be a thousands separator, and reading it as 1 (or as 1000) could be 1000×
+ * off, so the user is asked to type it plainly.
+ */
+export function parseDecimal(text) {
+  const t = String(text ?? '').trim()
+  if (!/^\d+([.,]\d+)?$/.test(t) || /^\d+,\d{3}$/.test(t)) return null
+  return Number(t.replace(',', '.'))
+}
+
 export const CURRENCIES = ['', 'R', '£', '$', '€', '₦', 'KSh']
 export const DOUBLE_CHANCE = 'Double Chance'
 export const DRAW_NO_BET = 'Draw No Bet'

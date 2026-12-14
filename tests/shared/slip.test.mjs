@@ -3,6 +3,7 @@ import {
   selectionOptions, findSelection, findSelections, slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, autoBuild,
   slipText, sanitizeSlip, selectionKey, slipGroup, isValidOdds, isValidStake, rankSelections, isResultLeg,
   DOUBLE_CHANCE, MAX_LEGS, RISK_TIERS, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, MARKET_FILTERS,
+  parseDecimal,
 } from '../../shared/slip.mjs'
 import { scoreMatrix, marketOutcome } from '../../shared/models/score-matrix.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
@@ -525,5 +526,15 @@ describe('unsourcedLegs (2026-12-14)', () => {
     const out = unsourcedLegs({ legs: ['a', 'b', 'c', 'd', 'old-e', 'zz'].map(leg) }, new Map([['2026-12-14', s]]))
     expect(out.map((l) => l.matchId)).toEqual(['a', 'old-e'])
     expect(unsourcedLegs({ legs: [leg('a')] }, new Map())).toEqual([])
+  })
+})
+
+describe('parseDecimal', () => {
+  it('reads a decimal point or a decimal comma, and refuses anything it would have to guess', () => {
+    expect(parseDecimal('1.85')).toBe(1.85)
+    expect(parseDecimal(' 10,50 ')).toBe(10.5)
+    expect(parseDecimal('250')).toBe(250)
+    expect(parseDecimal('0')).toBe(0)
+    for (const bad of ['', ' ', '1,000', '12,500', '1.000,50', '1,000.50', '1.2.3', '-5', '1e3', 'abc', '1,', ',5', null, undefined]) expect(parseDecimal(bad)).toBeNull()
   })
 })
