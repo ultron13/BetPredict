@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 import { adult, pick } from './helpers.mjs'
 import { YESTERDAY } from './server.mjs'
 import { targetSizeFailures } from './target-size.mjs'
+import { axeViolations } from './axe.mjs'
 
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 // The app polls its health endpoint, so the network never goes idle: wait for loading states and fonts instead.
@@ -154,4 +155,14 @@ test('S-11 the target-size check catches crowded small targets and spares spaced
     <div style="margin-top:60px"><button style="width:30px;height:30px">big</button></div>`)
   const failures = await targetSizeFailures(page)
   expect(failures.map((f) => f.replace(/^\S+ /, ''))).toEqual(['button "a" 20×20', 'button "b" 20×20', 'a "narrow" 20×40'])
+})
+
+test('at 375 px with the menu drawer open there are no accessibility violations (axe)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  await settled(page)
+  expect(await axeViolations(page), 'predictions').toEqual([])
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(page.getByRole('complementary', { name: 'Main navigation' })).toBeVisible()
+  expect(await axeViolations(page), 'menu open').toEqual([])
 })

@@ -1,0 +1,59 @@
+// Automated accessibility checks (axe-core, WCAG 2.0/2.1/2.2 A and AA plus best practice)
+// on every page and in the states a user opens: match details, the command palette, the
+// sign-in dialog, the phone menu, the builder with picks. Added after live scans on
+// 2026-12-14 found six violations that no other test caught (PRs #164, #165).
+import { test, expect } from '@playwright/test'
+import { axeViolations } from './axe.mjs'
+import { adult, openSignIn, pick } from './helpers.mjs'
+
+const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
+
+const settled = async (page) => {
+  await expect(page.locator('[aria-busy="true"], .skeleton')).toHaveCount(0)
+  await page.evaluate(() => document.fonts.ready)
+}
+
+for (const scheme of ['dark', 'light']) {
+  test.describe(`axe, ${scheme} theme`, () => {
+    test.use({ colorScheme: scheme })
+    for (const path of PAGES) {
+      test(`${path} has no accessibility violations`, async ({ page }) => {
+        await adult(page)
+        await page.goto(path)
+        await settled(page)
+        expect(await axeViolations(page)).toEqual([])
+      })
+    }
+  })
+}
+
+test('the first-visit 18+ gate has no accessibility violations', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await axeViolations(page)).toEqual([])
+})
+
+test('opened states have no accessibility violations: match details, palette, sign-in, builder picks', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  await settled(page)
+  // Several matches open at once (landmark names must stay distinct).
+  const show = page.getByRole('button', { name: /^Show (all \d+ predictions|match details)$/ })
+  for (let i = 0; i < 2; i++) await show.first().click()
+  await expect(page.getByRole('region', { name: /^Match statistics: / })).toHaveCount(2)
+  expect(await axeViolations(page), 'two matches open').toEqual([])
+
+  await page.keyboard.press('Control+k')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await axeViolations(page), 'command palette').toEqual([])
+  await page.keyboard.press('Escape')
+
+  const dlg = await openSignIn(page)
+  await expect(dlg).toBeVisible()
+  expect(await axeViolations(page), 'sign-in dialog').toEqual([])
+  await page.keyboard.press('Escape')
+
+  await page.goto('/builder')
+  await pick(page, 'Arsenal', 'Chelsea', 'Match Result', 'Arsenal to win')
+  expect(await axeViolations(page), 'builder with a pick').toEqual([])
+})
