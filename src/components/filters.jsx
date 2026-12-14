@@ -36,11 +36,13 @@ export function DateNavigator({ dates, value, onChange, today = localISODate() }
               aria-current={on ? 'date' : undefined}
               onClick={() => onChange(d.date)}
               // One name that starts with the visible text (WCAG 2.5.3). Built from separate
-              // spans it read "Sat 12 Dec , 101 won 115 lost" (2026-12-13).
+              // spans it read "Sat 12 Dec , 101 won 115 lost" (2026-12-13). A day with nothing
+              // settled shows its match count with the word: a bare "107" beside "103–69" read
+              // as a score (2026-12-14).
               aria-label={`${d.date === today ? `Today, ${fmtDateShort(d.date)}` : fmtDateShort(d.date)}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}
             >
               <span className="daychip-day">{d.date === today ? 'Today' : fmtDateShort(d.date)}</span>
-              <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : `${d.total ?? ''}`}</span>
+              <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : d.total != null ? `${d.total} matches` : ''}</span>
             </button>
           )
         })}

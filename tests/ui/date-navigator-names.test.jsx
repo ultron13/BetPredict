@@ -36,3 +36,12 @@ describe('DateNavigator names each day by its date (live 2026-12-14: "Latest 105
     expect(screen.getByRole('button', { name: 'Sun 13 Dec, 14 won 15 lost' })).toBeInTheDocument()
   })
 })
+
+describe('DateNavigator shows what an unsettled day\'s number is (live 2026-12-14: "Today 107" beside "103–69")', () => {
+  it('says "matches" after the count, and a won–lost record once something settled', () => {
+    const dates = [{ date: '2026-12-14', settled: 0, won: 0, lost: 0, total: 107 }, { date: '2026-12-13', settled: 172, won: 103, lost: 69, total: 800 }, { date: '2026-12-12', settled: 0, won: 0, lost: 0 }]
+    const { container } = render(<DateNavigator dates={dates} value="2026-12-14" onChange={vi.fn()} today="2026-12-14" />)
+    const recs = [...container.querySelectorAll('.daychip-rec')].map((e) => e.textContent)
+    expect(recs).toEqual(['107 matches', '103–69', ''])
+  })
+})
