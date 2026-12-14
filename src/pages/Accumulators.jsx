@@ -25,19 +25,24 @@ export const chanceText = (p) => {
 export const hasChance = (acca) => !acca.legacy && acca.combinedProb > 0
 
 /** Plain-text list of the selections, for pasting into a betting slip or a note. */
-export function selectionsText(acca) {
+/**
+ * The ticket as plain text to paste into a bookmaker's search. It names the ticket's day, and
+ * on a mixed ticket (legs over three days, I-21) each leg's day: pasted, the text had no date.
+ */
+export function selectionsText(acca, slateDate = null) {
+  const mixed = acca.legs.some((l) => l.date)
   return [
-    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${hasChance(acca) ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
-    ...acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
+    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
+    ...acca.legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
   ].join('\n')
 }
 
-function CopySelections({ acca }) {
+function CopySelections({ acca, slateDate }) {
   const [msg, setMsg] = useState('')
   const copy = async () => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
-      await navigator.clipboard.writeText(selectionsText(acca))
+      await navigator.clipboard.writeText(selectionsText(acca, slateDate))
       setMsg('Selections copied')
     } catch {
       setMsg('Copy is not available here')
@@ -168,7 +173,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
       </section>
 
       <div className="acca-actions">
-        <CopySelections acca={acca} />
+        <CopySelections acca={acca} slateDate={slate.slateDate} />
         {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
           <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => slip.track(slipLegs, name, { source: 'betpredict' })}>

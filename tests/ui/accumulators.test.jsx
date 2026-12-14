@@ -117,7 +117,7 @@ describe('Accumulators page', () => {
     renderPage(s)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await userEvent.click(screen.getByRole('button', { name: 'Copy selections' }))
-    expect(writeText).toHaveBeenCalledWith(selectionsText(six(s)))
+    expect(writeText).toHaveBeenCalledWith(selectionsText(six(s), '2026-12-04'))
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
     expect(selectionsText(six(s)).split('\n')[0]).toContain(oneIn(six(s).combinedProb))
   })
@@ -168,7 +168,8 @@ describe('Accumulators page', () => {
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await userEvent.click(within(card).getByRole('button', { name: 'Copy selections' }))
-    expect(writeText).toHaveBeenCalledWith(selectionsText(second))
+    expect(writeText).toHaveBeenCalledWith(selectionsText(second, '2026-12-04'))
+    expect(selectionsText(second, '2026-12-04').split('\n')[0]).toContain('ticket 2 · Fri 4 Dec')
     expect(selectionsText(second).split('\n')[0]).toContain('ticket 2')
 
     await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))
@@ -269,6 +270,10 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(within(card).queryByText(/not found yet/)).toBeNull()
     await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
     // Live 2026-12-14: the legs on the next day were dropped, so a shorter bet was tracked under the ticket's name.
+    // Copied, a mixed ticket names each leg's day (the text had no date at all).
+    const text = selectionsText(acca, '2026-12-04').split('\n')
+    expect(text[0]).toContain('· Fri 4 Dec')
+    acca.legs.forEach((l, i) => expect(text[i + 1]).toBe(`${i + 1}. ${l.date === '2026-12-05' ? 'Sat 5 Dec' : 'Fri 4 Dec'}: ${l.home} v ${l.away}: ${l.market} — ${l.pick}`))
     await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))
     expect(slip.loadLegs.mock.calls[0][0].map((l) => l.matchId)).toEqual(acca.legs.map((l) => l.matchId))
     const legs = track.mock.calls[0][0]
