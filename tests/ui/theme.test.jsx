@@ -109,6 +109,7 @@ describe('narrow-screen layout rules', () => {
     ['source names on the Overview wrap rather than being cut (live 2026-12-14 at 390 px: "BetPredict M…", "The Odds …")', /\.sync-name \{ font-weight: 500; min-width: 0; overflow-wrap: anywhere; \}/],
     ['external links are at least 24 px high (B-35, WCAG 2.5.8: 20 px on /sources)', /\.ext-link \{ position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 24px;/],
     ['main controls are 44 px on touch phones (B-35)', /@media \(pointer: coarse\) and \(max-width: 480px\) \{\n {2}\.btn, \.sporttab, \.pick-opt, \.palette-trigger, \.daychip, select, input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\) \{ min-height: 44px; \}\n {2}\.icon-btn \{ min-width: 44px; min-height: 44px; \}/],
+    ['a day chip keeps "116 matches" on one line (live 2026-12-14 at 375 px it wrapped)', /\.daychip-rec \{ font-size: 11px; color: var\(--ink-3\); white-space: nowrap; \}/],
     ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
   ])('%s', (_name, re) => {
     expect(css).toMatch(re)

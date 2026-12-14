@@ -1,9 +1,12 @@
 # Build status
-_Last iteration: 2026-12-14 (B-35: 44 px touch targets on phones) · commit see `git log -1` · tests 1895/1895 (12 skipped) · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (day chip label stays on one line) · commit see `git log -1` · tests 1896/1896 (12 skipped) · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Day chip label stays on one line (2026-12-14)
+- **Seen live after PR #158 (375 px, touch):** the Today chip wrapped "116 matches" onto two lines, so it was taller than the other chips. `.daychip-rec` gets `white-space: nowrap`; pinned in tests/ui/theme.test.jsx. Also confirmed live with touch emulation: 0 of 185 main controls on /, /predictions, /builder and /results are under 44 px, and none overflows.
 
 ## B-35: 44 px touch targets on phones (2026-12-14)
 - **Measured live at 375 px (mouse pointer):** icon buttons 32 px (64 on /predictions), builder options 34 px (43), selects and fields 33–36 px, ghost buttons 29–30 px, sport tabs 40 px. Only the top bar was 44 px on touch screens.
