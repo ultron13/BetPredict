@@ -80,8 +80,11 @@ describe('contrast', () => {
       const fails = []
       for (const k of ['won', 'lost', 'pending', 'void']) {
         if (!own[`${k}-bg`]) continue // a translucent background in this theme
-        const r = ratio(t[k], own[`${k}-bg`])
-        if (r < 4.5) fails.push(`${k} on ${k}-bg: ${r.toFixed(2)}`)
+        // The status colour, and muted text on that tint (a selected builder option sits on --won-bg).
+        for (const fg of [k, 'ink-2', 'ink-3']) {
+          const r = ratio(t[fg], own[`${k}-bg`])
+          if (r < 4.5) fails.push(`${fg} on ${k}-bg: ${r.toFixed(2)}`)
+        }
       }
       expect(fails).toEqual([])
     })

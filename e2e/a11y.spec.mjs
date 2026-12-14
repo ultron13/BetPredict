@@ -37,8 +37,9 @@ test('the first-visit 18+ gate has no accessibility violations', async ({ page }
   expect(await axeViolations(page)).toEqual([])
 })
 
-test('opened states have no accessibility violations: match details, palette, sign-in, builder picks', async ({ page }) => {
+for (const theme of ['dark', 'light']) test(`opened states have no accessibility violations, ${theme} theme: match details, palette, sign-in, builder picks`, async ({ page }) => {
   await adult(page)
+  await page.addInitScript((t) => { window.localStorage.setItem('betpredict.theme', t) }, theme)
   await page.goto('/predictions')
   await settled(page)
   // Several matches open at once (landmark names must stay distinct).
