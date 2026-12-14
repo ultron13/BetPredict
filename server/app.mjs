@@ -28,7 +28,7 @@ import { promisify } from 'node:util'
 import { gzip as gzipCb } from 'node:zlib'
 import express from 'express'
 import helmet from 'helmet'
-import { permissionsPolicy } from './security-headers.mjs'
+import { permissionsPolicy, HELMET_OPTIONS } from './security-headers.mjs'
 import compression from 'compression'
 import cors from 'cors'
 import { rateLimit } from 'express-rate-limit'
@@ -224,7 +224,7 @@ export function createApp({
     })
     next()
   })
-  app.use(helmet())
+  app.use(helmet(HELMET_OPTIONS))
   app.use(permissionsPolicy) // S-12
   // Event streams must reach the client as they are written, so they are never compressed.
   app.use(compression({ filter: (req, res) => !String(res.getHeader('Content-Type') ?? '').startsWith('text/event-stream') && compression.filter(req, res) }))
