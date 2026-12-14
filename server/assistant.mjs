@@ -184,9 +184,17 @@ export function buildContext({ slate, stats, focusId, question }) {
   add(all.find((m) => m.id === focusId))
   mentionedMatches(all, question).forEach(add)
   if (picked.length === 0) {
+    // The best-covered matches first (most expert sources), then by kick-off; listed by
+    // kick-off. Taken by kick-off alone, the 40 earliest were shown (live 2026-12-14: asked
+    // for the strongest expert agreement, it named two 3-of-3 matches; Juventus and Benfica,
+    // 4 of 4 in the evening, were not in the list).
+    const experts = (m) => new Set((m.tips || []).filter((t) => !t.retired && sourceKind(t.source) === 'expert').map((t) => t.source)).size
+    const byKickoff = (a, b) => (a.kickoff || '').localeCompare(b.kickoff || '')
     all.filter((m) => m.tips?.some((t) => sourceKind(t.source) !== 'model'))
-      .sort((a, b) => (a.kickoff || '').localeCompare(b.kickoff || ''))
-      .slice(0, MAX_LISTED).forEach(add)
+      .sort((a, b) => experts(b) - experts(a) || byKickoff(a, b))
+      .slice(0, MAX_LISTED)
+      .sort(byKickoff)
+      .forEach(add)
   }
   const head = [
     `Slate date: ${slate.slateDate} (generated ${slate.generatedAt}).`,
