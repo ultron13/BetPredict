@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (Sports and Insights wording for other days) · commit see `git log -1` · tests 2013/2013 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Results wording when nothing is tipped) · commit see `git log -1` · tests 2014/2014 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Results for a day with nothing tipped says so
+
+- Live, Thu 17 Dec (four games, none tipped): the Pending note read "No final score yet; 4 more have no tip to grade" beside a 0, and the empty state "0 tipped matches are still pending; 4 have no tip to grade". One untipped match also read "1 more have".
+- `src/pages/Results.jsx`: `pendingNote` says "Nothing tipped; 4 matches have no tip to grade" (and "1 more has"); the empty state "No match on this day has a tip to grade (4 have none)".
+- Tests: `tests/ui/local-kickoff.test.jsx` and `tests/ui/app.test.jsx` (both fail on the old page).
 
 ## 2026-12-15 — Sports and Insights describe the day they show
 

@@ -271,6 +271,14 @@ describe('App — live API', () => {
     expect(screen.getByText('No final score yet; 2 more have no tip to grade')).toBeInTheDocument()
   })
 
+  it('Results for a day with nothing tipped says so, not "0 tipped matches are still pending" (live Thu 17 Dec)', async () => {
+    const day = slate('2026-12-04', [{ key: 'football', matches: [match({ id: 'x', tips: [] }), match({ id: 'y', tips: [] })] }])
+    vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(day) : String(u).startsWith('/api/dates') ? json([summariseSlate(day)]) : html())))
+    renderAt('/results')
+    expect(await screen.findByText(/No match on this day has a tip to grade \(2 have none\)\./)).toBeInTheDocument()
+    expect(screen.getByText('Nothing tipped; 2 matches have no tip to grade')).toBeInTheDocument()
+  })
+
   it('Performance switches between match and prediction level', async () => {
     mockServer()
     renderAt('/analytics')
