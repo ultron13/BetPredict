@@ -157,3 +157,13 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   expect(await page.locator('link[rel="preload"][href="/api/slate"]').count()).toBe(0)
   expect(warnings).toEqual([])
 })
+
+// Live 2026-12-14: unknown paths were the app with status 200 (a soft 404).
+test('an unknown address is a real 404 that still shows the app\'s Not found page', async ({ page }) => {
+  await adult(page)
+  const res = await page.goto('/no-such-page')
+  expect(res.status()).toBe(404)
+  await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible()
+  await expect(page).toHaveTitle(/Not found/)
+  expect((await page.goto('/results')).status()).toBe(200)
+})
