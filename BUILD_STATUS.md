@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (the Overview's figures count the day as the record does) · commit see `git log -1` · tests 1945/1945 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
+_Last iteration: 2026-12-14 (a ticket leg follows its match into the row it was merged into) · commit see `git log -1` · tests 1949/1949 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A ticket leg follows its match into the row it was merged into (2026-12-14)
+- **Found (production, the 10:06 UTC fetch, the first on #184):** the fetch merged "Al Ahly v Asyut Petrol" into "Al Ahly Cairo v Asyut Petroleum" (4 tips, old id in `formerIds`), as intended. Four of today's mixed tickets have a leg on the old id: `legMatch` looked by id and then by exact team names, never at `formerIds`, and "Petrol" is not "Petroleum", so the leg would never be graded. Mixed settlement also jumped to searching every slate as soon as the id was missing from its own day, where the same game listed on two days is ambiguous.
+- **Fix:** `legMatch` (`shared/accumulators.mjs`) finds the row that lists the leg's id in `formerIds`, then by teams with the one-game-a-day rule for football; `gradeLeg` grades a leg whose pick no tip carries from the score with the leg's own team names (turning the score round only for a merged row listed the other way; otherwise a reversed row stays another game); `stampMixedResults` (`shared/mixed.mjs`) tries the leg's own day first. Checked against the live slate: the four legs resolve to the merged row (the old code finds none).
+- **Tests:** `tests/shared/leg-merged-match.test.mjs` (found by earlier id and by akin teams, not another game or sport; graded won / lost from the merged row's score and pending before it; stamped from its own day although the game is on another day too; reversed merged row vs reversed unrelated row).
+- **Verify:** 1949 passed (12 skipped), coverage 97.75 % statements; e2e 64/64.
 
 ## The Overview's figures count the day as the record does (2026-12-14)
 - **Found (production Overview):** "Matches 121" and "Pending 50 · 70 more have no tip" while the day switch and `/api/dates` said 116 matches and 66 with no tip: like Results before #183, the Overview counted the copies of games the record counts on another day; its Settled tile would count them too. The note also read "1 sports" for a one-sport slate.

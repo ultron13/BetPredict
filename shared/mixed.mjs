@@ -8,7 +8,7 @@
 // have appeared since the last one (previews for a later day, games added to today), up to
 // MAX_BATCHES a day. Batches live on today's slate (`mixed.batches`); each leg names its day
 // (`date`), and settlement stamps the grade on legs from other days' slates (`leg.result`).
-import { buildAccumulators, legCandidates, gradeLeg, ACCA_SIZES } from './accumulators.mjs'
+import { buildAccumulators, legCandidates, gradeLeg, legMatch, ACCA_SIZES } from './accumulators.mjs'
 
 export const MIXED_DAYS = 3
 export const MIXED_TICKETS_PER_SIZE = 3
@@ -99,7 +99,8 @@ export function stampMixedResults(slate, slatesByDate) {
       for (const leg of t.legs || []) {
         if (!leg.date || SETTLED.has(leg.result)) continue
         let map = byId(leg.date)
-        if (!map?.has(`${leg.sport}|${leg.matchId}`)) map = findAnywhere()
+        // Its own day first, by id, earlier id or teams (a merged row, 2026-12-14); then anywhere.
+        if (!map || !legMatch(leg, map)) map = findAnywhere()
         const g = gradeLeg({ ...leg, result: undefined }, map, { byTeams: true })
         if (SETTLED.has(g)) { leg.result = g; changed++ }
       }
