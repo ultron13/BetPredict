@@ -15,6 +15,10 @@
     {
       "source": "/(predictions|sports|insights|accumulators|builder|tracker|results|analytics|sources|health|admin|responsible-gambling)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "/api?__path=missing-asset"
     }
   ],
   "headers": [

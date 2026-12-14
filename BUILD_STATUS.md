@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (real 404 for unknown addresses) · commit see `git log -1` · tests 1914/1914 (12 skipped), e2e 61/61 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (B-44 missing assets not cached) · commit see `git log -1` · tests 1916/1916 (12 skipped), e2e 61/61 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## B-44: a missing asset's 404 is no longer cached for a year (2026-12-14)
+- **Found (production):** `/assets/nope.js` answered 404 with `Cache-Control: public, max-age=31536000, immutable`, because `vercel.json` sets that header on `/assets/(.*)` by path. Vercel header rules match request properties only, not status or file existence.
+- **Fix:** a last rewrite `/assets/:path*` → `/api?__path=missing-asset`. Rewrites apply only when no file exists, so real assets are untouched; the function answers 404 `text/plain` with `Cache-Control: no-store`, which takes priority over vercel.json (vercel.com/docs/caching/cache-control-headers). The container route's `/assets` 404 is `no-store` too.
+- **Tests:** `tests/server/vercel-config.test.mjs` (the rewrite, last, and its path restored to `/api/missing-asset`), `tests/server/app.test.mjs` (GET and HEAD 404 no-store; Express `/assets` 404 no-store); both failed before the fix.
+- **Verify:** 1916 passed (12 skipped), coverage 97.71 % statements; e2e 61/61.
 
 ## Unknown addresses are a real 404 (2026-12-14)
 - **Found (production):** `/nope`, `/predictions/extra` and every other unknown path without a dot answered 200 with the app (a soft 404): the app said "Not found", but crawlers (robots.txt allows pages) and uptime monitors saw a working page.

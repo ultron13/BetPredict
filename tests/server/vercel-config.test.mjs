@@ -59,6 +59,19 @@ describe('V-1 vercel.json', () => {
     expect(vite).toMatch(/copyFileSync\(join\(outDir, 'index\.html'\), join\(outDir, '404\.html'\)\)/)
   })
 
+  // B-44 (2026-12-14): the /assets header rule made a missing bundle's 404 "immutable" for a
+  // year. Rewrites apply only when no file exists, and a function's Cache-Control wins over
+  // vercel.json (vercel.com/docs/caching/cache-control-headers), so missing assets go to the function.
+  it('sends a missing /assets file to the function, which answers 404 with no-store', async () => {
+    const rule = config.rewrites.find((r) => r.source === '/assets/:path*')
+    expect(rule).toEqual({ source: '/assets/:path*', destination: '/api?__path=missing-asset' })
+    expect(config.rewrites.indexOf(rule)).toBe(config.rewrites.length - 1)
+    const { restoreApiPath } = await import('../../server/vercel.mjs')
+    const req = { url: '/api?__path=missing-asset' }
+    restoreApiPath(req)
+    expect(req.url).toBe('/api/missing-asset')
+  })
+
   it('gives the front end exactly the security headers Helmet gives it in the container route', async () => {
     const app = express().use(helmet(HELMET_OPTIONS)).use(permissionsPolicy).get('/', (_req, res) => res.send('ok'))
     const res = await request(app).get('/')
