@@ -183,9 +183,20 @@ describe('assistant tool loop', () => {
     const out = await createAssistant({ apiKey: 'k', fetchImpl }).reply({ messages: [{ role: 'user', content: 'q' }], slate: testSlate(), slip: { legs: [] } })
     expect(fetchImpl).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS + 1)
     expect(JSON.parse(fetchImpl.mock.calls.at(-1)[1].body).tool_choice).toBe('none')
-    // No text came back, but the slip changed: a plain confirmation is returned.
-    expect(out.reply).toBe('I have updated your accumulator.')
+    // No text came back, but the slip changed (emptied): a plain confirmation is returned.
+    expect(out.reply).toBe('I have emptied your accumulator.')
     expect(out.actions).toHaveLength(MAX_TOOL_ROUNDS)
+  })
+  it('keeps the tools\' changes when the last reply is empty, and says what the accumulator holds (live 2026-12-14)', async () => {
+    const log = vi.fn()
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(reply({ tool_calls: [call('c1', 'add_selection', { selection_id: key('m1', 'Total Goals', 'Over 2.5') })] }))
+      .mockResolvedValueOnce(reply({ content: '' }))
+    const out = await createAssistant({ apiKey: 'k', fetchImpl, log }).reply({ messages: [{ role: 'user', content: 'q' }], slate: testSlate(), slip: { legs: [] } })
+    expect(out.reply).toBe('I have updated your accumulator. It now holds 1 selection:\n1. TeamB v RivalB: Total Goals, Over 2.5')
+    expect(out.slip.legs).toHaveLength(1)
+    expect(out.actions).toEqual([{ tool: 'add_selection', ok: true }])
+    expect(log).toHaveBeenCalledWith('warn', 'assistant_empty_after_changes', expect.objectContaining({ tools: 1 }))
   })
   it('fails cleanly when the model returns neither text nor a change', async () => {
     const fetchImpl = vi.fn(async (_u, init) => reply(JSON.parse(init.body).tool_choice === 'none' ? { content: '', tool_calls: [call('c', 'find_selections', {})] } : { tool_calls: [call('c', 'find_selections', {})] }))
