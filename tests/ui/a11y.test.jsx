@@ -101,6 +101,23 @@ describe('UI-A11Y-01 accessible names on every page', () => {
     expect(unnamed()).toEqual([])
   })
 
+  it('opening the assistant asks again whether the free allowance is used up (2026-12-14)', async () => {
+    const fn = mockServer()
+    let calls = 0
+    const base = fn.getMockImplementation()
+    fn.mockImplementation(async (url, init) => (new URL(url, 'http://localhost').pathname === '/api/assistant'
+      ? new Response(JSON.stringify({ configured: true, model: 'test/model', ...(calls++ ? { quotaUntil: new Date(Date.now() + 3600_000).toISOString() } : {}) }), { headers: { 'content-type': 'application/json' } })
+      : base(url, init)))
+    renderAt('/')
+    await waitFor(() => expect(document.querySelectorAll(INTERACTIVE).length).toBeGreaterThan(3))
+    // Loaded with the allowance still there; it runs out before the panel is opened.
+    await userEvent.click(await visible().findByRole('button', { name: 'Ask the assistant' }))
+    const box = await visible().findByRole('textbox', { name: 'Ask the assistant' })
+    await waitFor(() => expect(box).toBeDisabled())
+    expect(box).toHaveAttribute('placeholder', 'Available again after midnight UTC')
+    expect(calls).toBe(2)
+  })
+
   it('closing the assistant with Escape returns focus to the button that opened it (live 2026-12-14: it went to <body>)', async () => {
     mockServer()
     renderAt('/')

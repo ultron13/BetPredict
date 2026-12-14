@@ -132,10 +132,21 @@ export default function App() {
   const quotaUntil = features.assistant?.quotaUntil
   useEffect(() => {
     if (!quotaUntil) return undefined
-    const t = setTimeout(() => setFeatures((f) => ({ assistant: f.assistant ? { ...f.assistant, quotaUntil: undefined } : null })), Math.max(0, Date.parse(quotaUntil) - Date.now()))
+    const t = setTimeout(() => setFeatures((f) => ({ assistant: f.assistant ? { ...f.assistant, quotaUntil: undefined } : null })), Math.min(2 ** 31 - 1, Math.max(0, Date.parse(quotaUntil) - Date.now())))
     return () => clearTimeout(t)
   }, [quotaUntil])
   const [assistantOpen, setAssistantOpen] = useState(false)
+  // Each opening asks again whether the free allowance is used up: a tab loaded earlier in the
+  // day would otherwise invite a question the server will refuse.
+  useEffect(() => {
+    if (!assistantOpen) return undefined
+    const ctrl = new AbortController()
+    assistantStatus({ signal: ctrl.signal }).then((ai) => {
+      if (ctrl.signal.aborted || !ai.configured) return
+      setFeatures((f) => (f.assistant ? { assistant: { ...f.assistant, quotaUntil: ai.quotaUntil } } : f))
+    })
+    return () => ctrl.abort()
+  }, [assistantOpen])
   const [paletteOpen, setPaletteOpen] = useState(false)
   usePaletteShortcut(setPaletteOpen)
   // Mounted from the first open on and kept, so a conversation survives closing the panel.
