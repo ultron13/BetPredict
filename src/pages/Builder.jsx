@@ -16,7 +16,7 @@ import {
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
-import { legStart, legDate, kickoffLabel } from '../lib/matches.js'
+import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js'
 
 /** What a leg's market means for the bet (B13). */
 const legNote = (market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
@@ -230,7 +230,7 @@ function Picker({ slate, slipApi }) {
   const [minProb, setMinProb] = useState('0')
   const [q, setQ] = useState('')
   const [limit, setLimit] = useState(PAGE)
-  const query = useDeferredValue(q.trim().toLowerCase())
+  const query = useDeferredValue(q.trim())
   // A match that has kicked off can no longer be picked before the game: the list is checked
   // against the clock each minute (live 2026-12-14: games under way for hours were offered).
   const [now, setNow] = useState(() => Date.now())
@@ -246,7 +246,7 @@ function Picker({ slate, slipApi }) {
     return slate.sports
       .filter((s) => sport === 'all' || s.key === sport)
       .flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now)).map((m) => ({ m, sport: s.key })))
-      .filter(({ m }) => !query || `${m.home} ${m.away}`.toLowerCase().includes(query))
+      .filter(({ m }) => !query || matchesQuery(m, query))
       .map(({ m, sport: sk }) => ({
         m, sport: sk,
         options: dedupeByOutcome(selectionOptions(m, sk, slate.slateDate)).filter((o) => (!group || o.group === group) && (!min || o.prob >= min)),

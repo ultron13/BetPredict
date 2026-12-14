@@ -3,7 +3,7 @@ import {
   fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtOdds, fmtInt, localISODate, slateToday,
 } from '../../src/lib/format.js'
 import {
-  matchStatus, kickoffDay, enrichSlate, filterMatches, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
+  matchStatus, kickoffDay, enrichSlate, filterMatches, matchesQuery, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
 } from '../../src/lib/matches.js'
 import { rollingAccuracy, toRows, recentlySettled, ciPct, ciText } from '../../src/lib/analytics.js'
 import { fetchJson, loadWithFallback, loadHealth, slateUrls, HttpError } from '../../src/lib/api.js'
@@ -141,6 +141,21 @@ describe('enrichSlate', () => {
   })
 })
 
+describe('match search', () => {
+  const m = { home: 'Man City', away: 'Beşiktaş' }
+  it('finds a match from both teams in any order, with "v", "vs" or "-" between them', () => {
+    for (const q of ['man city', 'City Besiktas', 'Man City v Besiktas', 'besiktas vs man city', 'beşiktaş - man city']) expect(matchesQuery(m, q), q).toBe(true)
+  })
+  it('ignores accents and knows a team by its full name', () => {
+    expect(matchesQuery(m, 'besiktas')).toBe(true)
+    expect(matchesQuery(m, 'manchester city')).toBe(true)
+  })
+  it('needs every word, so another team or club does not match', () => {
+    for (const q of ['arsenal', 'manchester united', 'city arsenal']) expect(matchesQuery(m, q), q).toBe(false)
+    expect(matchesQuery(m, '  ')).toBe(true)
+  })
+})
+
 describe('filters', () => {
   const ms = enriched()
   const f = (over) => filterMatches(ms, { ...FILTER_DEFAULTS, ...over }).map((m) => m.id).sort()
@@ -148,6 +163,7 @@ describe('filters', () => {
   it('filters by sport, team search and status', () => {
     expect(f({ sport: 'basketball' })).toEqual(['d'])
     expect(f({ q: '  hull ' })).toEqual(['b'])
+    expect(f({ q: 'Hull v Leeds' })).toEqual(['b']) // either order, "v" between
     expect(f({ status: 'settled' })).toEqual(['c', 'e'])
     expect(f({ status: 'won' })).toEqual(['c'])
     expect(f({ status: 'upcoming' })).toEqual(['a'])
