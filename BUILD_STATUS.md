@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (a filter in the address takes only a real choice) · commit see `git log -1` · tests 1955/1955 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (tracking a mixed ticket keeps all its legs) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Tracking a mixed ticket keeps all its legs (2026-12-14)
+- **Found (code read, after a production check of the 13 Dec mixed tickets):** "Track as placed" on a mixed ticket built its legs from today's slate only, so every leg on the next days was dropped: a 3-leg ticket was saved to the Bet tracker as a 1- or 2-leg bet under the name "BetPredict 3-selection". The card's "already tracked" check used all the legs, so it never showed "Tracked" and the ticket could be tracked again. "Open in builder" already passed the other days' slates.
+- **Fix:** `AccumulatorCard` (`src/pages/Accumulators.jsx`) passes the other days' slates to `accaToSlipLegs` when tracking too.
+- **Tests:** `tests/ui/accumulators.test.jsx` (a mixed ticket with legs today and tomorrow is tracked whole, then shows "Tracked"); fails on the old code.
+- **Verify:** 1956 passed (12 skipped), coverage 97.72 % statements; e2e 65/65.
+- **Open, not changed:** 5 mixed tickets of 13 Dec batch 1 hold a "Vancouver Whitecaps v St. Louis City" leg (bettingexpert, 03:00) that is now on no slate (likely a stale preview the source dropped); mixed tickets are never rebuilt, so that leg stays pending. Voiding it is a grading decision for the owner.
 
 ## A filter in the address takes only a real choice (2026-12-14)
 - **Found (production, browser):** `/predictions?sport=nonsense` and `?status=xyz` showed "No matches fit these filters" (every match hidden), while `?type=xyz` or `?agreement=yes` were silently ignored; the dropdowns showed a blank either way. The address was read as given.
