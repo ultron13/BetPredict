@@ -69,9 +69,11 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
 
         <div className="match-signals">
           <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
-          <span className="src-list" aria-label={`${m.sources.length} sources`}>
-            {m.sources.map((s) => <SourceBadge key={s} id={s} />)}
-          </span>
+          {m.sources.length > 0 && (
+            <span className="src-list" role="group" aria-label={m.sources.length === 1 ? '1 source' : `${m.sources.length} sources`}>
+              {m.sources.map((s) => <SourceBadge key={s} id={s} />)}
+            </span>
+          )}
         </div>
 
         <div className="match-actions">

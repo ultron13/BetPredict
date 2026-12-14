@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-14 (CSP: styles and fonts only from the app) · commit see `git log -1` · tests 1899/1899 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (axe scan: source lists and Tracker count) · commit see `git log -1` · tests 1903/1903 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Accessibility scan of every live page (2026-12-14)
+- **Found:** axe-core 4.14 (WCAG 2.0/2.1/2.2 A+AA and best practice) over all 11 public pages, dark and light, on production. Two serious violations, nothing else:
+  1. `aria-prohibited-attr` on 45 rows of /predictions: the match row's source list was a `<span aria-label="N sources">` with no role, so screen readers ignored the label; matches still waiting for predictions said "0 sources".
+  2. `color-contrast` on /tracker: the count on the selected filter was faded to 0.75 opacity, 3.49:1 on the green button (needs 4.5:1).
+- **Fix:** the source list is `role="group"` labelled "1 source" / "N sources" and is left out when there are none; `.is-on > .seg-count { opacity: 1; }`.
+- **Tests:** `tests/ui/match-stats.test.jsx` (group name, singular, absent when empty) and a pinned CSS rule in `tests/ui/theme.test.jsx`; all four failed before the fix.
+- **Verify:** 1903 passed (12 skipped), coverage 97.70 % statements; e2e 27/27.
 
 ## CSP: styles and fonts only from the app (2026-12-14)
 - **Defect:** the live Content-Security-Policy still carried helmet's defaults `font-src 'self' https: data:` and `style-src 'self' https: 'unsafe-inline'`, so any HTTPS origin could serve fonts or stylesheets to the page. The app bundles all of its fonts and CSS, so that allowance was unused attack surface (e.g. CSS-based data exfiltration through an injected `<link>`).
