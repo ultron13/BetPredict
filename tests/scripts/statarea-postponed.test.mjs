@@ -362,3 +362,24 @@ describe('settlement reads the results pages that cover the slate\'s day (New Yo
     expect(out.postponed.map((r) => r.home)).toEqual(['Off FC'])
   })
 })
+
+describe('a competition stated on an earlier run is kept (live 2026-12-14: Hibernian v Rangers)', async () => {
+  const { carryForward } = await import('../../scripts/lib/slate.mjs')
+  const { mayHaveResultSource } = await import('../../shared/coverage.mjs')
+  it('when this run lists the match without one, so a knockout is not taken for a Statarea-settled league game', () => {
+    const cup = 'SCOTLAND - LEAGUE CUP KNOCKOUT STAGE'
+    const prev = slate('2026-12-13', [{ key: 'football', matches: [
+      match({ id: 'hibernian-vs-rangers', home: 'Hibernian', away: 'Rangers', league: cup, tips: [tip('sa', 'Match Result', 'Rangers to win')] }),
+      match({ id: 'ars', home: 'Arsenal', away: 'Chelsea', league: 'Premier League' }),
+    ] }])
+    const next = slate('2026-12-13', [{ key: 'football', matches: [
+      match({ id: 'hibernian-vs-rangers', home: 'Hibernian', away: 'Rangers', league: null, tips: [tip('sk', 'Match Result', 'Rangers to win')] }),
+      match({ id: 'ars', home: 'Arsenal', away: 'Chelsea', league: 'EPL' }),
+    ] }])
+    carryForward(prev, next)
+    const [hib, ars] = next.sports[0].matches
+    expect(hib.league).toBe(cup)
+    expect(ars.league).toBe('EPL') // a competition stated on this run wins
+    expect(mayHaveResultSource(hib, 'football', { statarea: true })).toBe(false)
+  })
+})

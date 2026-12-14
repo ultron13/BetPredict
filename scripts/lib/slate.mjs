@@ -415,6 +415,11 @@ export function carryForward(prev, next) {
         nm.kickoff = pm.kickoff && pm.kickoff !== 'TBD' ? pm.kickoff : pm.kickoffUtc.slice(11, 16)
         delete nm.matchDate
       }
+      // The competition a source stated on an earlier run outlives a run that lists the match
+      // without one (live 2026-12-14: Hibernian v Rangers lost Statarea's "SCOTLAND - LEAGUE CUP
+      // KNOCKOUT STAGE" once the played match left Statarea's tips, so it read as a league game
+      // Statarea's scores settle; a knockout's score may include extra time).
+      if (!nm.league && pm.league) nm.league = pm.league
       const f = mergeForecasts(pm.forecasts, nm.forecasts)
       if (f && Object.keys(f).length) nm.forecasts = f
       // Settlement's record of which source lists the match (I-03); the next settle updates it.
