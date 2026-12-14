@@ -372,12 +372,21 @@ export { normalizeAccumulators } from './predictions.mjs'
  */
 export function legMatch(leg, matchesById) {
   const direct = matchesById?.get(`${leg.sport}|${leg.matchId}`)
-  if (direct || !matchesById || !leg.home || !leg.away) return direct
+  if (direct || !matchesById) return direct
   const prefix = `${leg.sport}|`
-  const hits = []
-  for (const [k, m] of matchesById) if (k.startsWith(prefix) && sameFixture(leg, m) === 'same') hits.push(m)
+  const inSport = [...matchesById].filter(([k]) => k.startsWith(prefix)).map(([, m]) => m)
+  // A later fetch merged the leg's match into another row and kept its id (`formerIds`; live
+  // 2026-12-14: "Al Ahly v Asyut Petrol" became "Al Ahly Cairo v Asyut Petroleum", a leg of four
+  // mixed tickets). By id first, then by teams.
+  const merged = inSport.filter((m) => m.formerIds?.includes(leg.matchId))
+  if (merged.length === 1) return merged[0]
+  if (!leg.home || !leg.away) return undefined
+  const hits = inSport.filter((m) => legFixture(leg, m))
   return hits.length === 1 ? hits[0] : undefined
 }
+
+/** Whether `m` is the leg's own game, in the leg's order: by teams, or one football game a day per team. */
+const legFixture = (leg, m) => sameFixture(leg, m) === 'same' || (leg.sport === 'football' && sameFixtureOnDay(leg, m) === 'same')
 
 /**
  * Grade one leg: 'won' | 'lost' | 'void' | 'pending' | 'postponed' (unsettled, its match
@@ -400,7 +409,16 @@ export function gradeLeg(leg, matchesById, { byTeams = !leg.date } = {}) {
     // the leg from the score, by team, as a saved slip's leg is.
     // Only for the leg's own fixture: an id reused by the reversed fixture is another game.
     const sc = /^(\d+)-(\d+)$/.exec(String(m.result.score ?? ''))
-    return sc && sameFixture(leg, m) === 'same' ? settleTip({ market: leg.market, pick: leg.pick }, +sc[1], +sc[2], m.home, m.away) : 'pending'
+    // Graded with the leg's own team names, which its pick uses, and the score turned round when
+    // the row lists them the other way (a merged row, 2026-12-14).
+    if (!sc) return 'pending'
+    // The other way round only for a row the leg's match was merged into: an id reused by the
+    // reversed fixture is another game.
+    const how = legFixture(leg, m) ? 'same'
+      : m.formerIds?.includes(leg.matchId) ? (sameFixture(leg, m) ?? (leg.sport === 'football' ? sameFixtureOnDay(leg, m) : null)) : null
+    if (!how) return 'pending'
+    const [hg, ag] = how === 'same' ? [+sc[1], +sc[2]] : [+sc[2], +sc[1]]
+    return settleTip({ market: leg.market, pick: leg.pick }, hg, ag, leg.home ?? m.home, leg.away ?? m.away)
   }
   const g = m.result.tipResults?.[i]
   return ['won', 'lost', 'void'].includes(g) ? g : 'pending'
