@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (light theme muted text on tints) · commit see `git log -1` · tests 1908/1908 (12 skipped), e2e 56/56 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (layout shift on load) · commit see `git log -1` · tests 1909/1909 (12 skipped), e2e 57/57 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Pages no longer jump when their data arrives (CLS) (2026-12-14)
+- **Found (production, 375 px, 4× CPU and slow 4G):** cumulative layout shift 0.17–0.20 on /, /predictions, /accumulators, /results and /analytics (good is ≤ 0.1). About 0.16 was one shift: the page-level loading skeleton (8 rows) was shorter than the screen, so the footer showed below it and was pushed off the screen when the page rendered.
+- **Fix:** `.content > .skeleton { min-height: 100vh; align-content: start; }`: a page-level skeleton fills the screen and the footer starts below the fold. Skeletons inside panels are unchanged.
+- **Tests:** `e2e/mobile.spec.mjs` holds `/api/slate` back 1.5 s and requires CLS < 0.1 on /results and /predictions (0.13 without the fix); the rule is pinned in `tests/ui/theme.test.jsx`.
+- **Verify:** 1909 passed (12 skipped), coverage 97.70 % statements; e2e 57/57.
 
 ## Light theme: muted text on tinted backgrounds (2026-12-14)
 - **Found (production, light theme, opened states):** on a selected builder option the odds text (`.muted`, `--ink-3` #66717f) was 4.34:1 on `--won-bg`. The same grey measures 4.30–4.35:1 on every light tint (won, lost, void).
