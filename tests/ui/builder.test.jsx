@@ -8,7 +8,7 @@ import AssistantPanel, { SlipCard } from '../../src/components/AssistantPanel.js
 import { SlateContext, PredictionBreakdown, ResultBadge } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SLIP_KEY, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
-import { findSelection, slipSummary, DOUBLE_CHANCE } from '../../shared/slip.mjs'
+import { findSelection, slipSummary, DOUBLE_CHANCE, accaCategories } from '../../shared/slip.mjs'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
@@ -193,6 +193,20 @@ describe('slip state', () => {
     api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
     await waitFor(() => expect(api.slip.legs).toHaveLength(1))
     setItem.mockRestore()
+  })
+})
+
+describe('a tracked ticket\'s origin in this browser', () => {
+  it('is read back from storage; anything but "betpredict" is the user\'s own', async () => {
+    const s = testSlate()
+    const legs = [sel(s, 'm0', 'Match Result', 'Arsenal to win')]
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      { id: 'a', name: 'BetPredict 2-selection', legs, source: 'betpredict', placedAt: '2026-12-04T10:00:00Z' },
+      { id: 'b', name: 'Mine', legs, source: 'admin', placedAt: '2026-12-04T10:00:00Z' },
+    ]))
+    renderWith(s, null)
+    await waitFor(() => expect(api.saved).toHaveLength(2))
+    expect(api.saved.map((x) => x.source)).toEqual(['betpredict', undefined])
   })
 })
 
@@ -406,6 +420,10 @@ describe('add to accumulator from a match', () => {
     await waitFor(() => expect(api.saved).toHaveLength(1))
     expect(api.saved[0]).toMatchObject({ name: 'BetPredict 6-selection · ticket 1 · Fri 4 Dec', stake: null, placedAt: expect.any(String) })
     expect(api.saved[0].legs).toHaveLength(6)
+    // Filed "From BetPredict", not "Your own" (live 2026-12-14), and kept so when stored.
+    expect(api.saved[0].source).toBe('betpredict')
+    expect(accaCategories(api.saved[0])).toContain('betpredict')
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))[0].source).toBe('betpredict'))
     expect(api.slip.legs).toEqual([]) // the slip being edited is untouched
     expect(screen.queryByRole('button', { name: 'Track as placed' })).toBeNull()
     expect(screen.getByText('Tracked')).toBeInTheDocument()
@@ -413,6 +431,11 @@ describe('add to accumulator from a match', () => {
     expect(go).toHaveBeenCalledWith('/tracker')
     // Nothing to track: no legs, no entry.
     expect(api.track([], 'x')).toBeNull()
+    // A slip tracked by other means stays the user's own; a stored origin is read back.
+    act(() => { api.track(s.accumulators[0].legs.map((l) => sel(s, l.matchId, l.market, l.pick)).filter(Boolean), 'Mine') })
+    await waitFor(() => expect(api.saved).toHaveLength(2))
+    expect(api.saved[0].source).toBeUndefined()
+    expect(accaCategories(api.saved[0])).toContain('custom')
   })
 })
 

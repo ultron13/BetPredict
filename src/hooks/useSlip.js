@@ -58,6 +58,8 @@ function savedFromStorage(raw) {
       placedAt: typeof s.placedAt === 'string' ? s.placedAt : null,
       results: cleanResults(s.results, sanitizeSlip(s).legs),
       cashOut: isValidCashOut(s.cashOut) ? s.cashOut : null,
+      // Tracked straight from a BetPredict ticket: the Tracker files it "From BetPredict".
+      ...(s.source === 'betpredict' ? { source: 'betpredict' } : {}),
     }]
   })
 }
@@ -318,12 +320,14 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
    * Save an accumulator straight to the saved list as a placed bet, without touching
    * the slip being edited. Returns its id (null when it has no legs).
    */
-  const track = useCallback((legs, name, { stake = null, currency = '' } = {}) => {
+  // `source: 'betpredict'` for a ticket tracked as published (live 2026-12-14: no tracked
+  // bet was ever "From BetPredict", as nothing set it, so tickets were filed "Your own").
+  const track = useCallback((legs, name, { stake = null, currency = '', source = null } = {}) => {
     const clean = sanitizeSlip({ legs, stake, currency })
     if (!clean.legs.length) return null
     const id = newId()
     const now = new Date().toISOString()
-    const entry = { ...clean, id, name: cleanName(name) || `${clean.legs.length}-selection accumulator`, savedAt: now, placedAt: now, results: {}, cashOut: null }
+    const entry = { ...clean, id, name: cleanName(name) || `${clean.legs.length}-selection accumulator`, savedAt: now, placedAt: now, results: {}, cashOut: null, ...(source === 'betpredict' ? { source } : {}) }
     setSaved((list) => [entry, ...list].slice(0, cap.current))
     return id
   }, [])
