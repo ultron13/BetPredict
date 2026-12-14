@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (a ticket leg follows its match into the row it was merged into) · commit see `git log -1` · tests 1949/1949 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
+_Last iteration: 2026-12-14 (a saved bet's leg on a merged match is graded with its own names) · commit see `git log -1` · tests 1952/1952 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A saved bet's leg on a merged match is graded with its own names (2026-12-14)
+- **Found (following #188 into the Tracker's grading):** saved bets find a merged match by its earlier id (`matchById`, `formerIds`) but graded the leg with the merged row's team names: a pick worded for the old row ("Asyut Petrol to win" against "Asyut Petroleum") was graded void, and a merged row listing the teams the other way round would be read in its own order by Double Chance, Draw No Bet, handicap and correct-score legs. Today's merged "Al Ahly Cairo v Asyut Petroleum" (old id "alahly-vs-asyutpetrol") is such a row.
+- **Fix:** `asLegSaw()` (`shared/slip.mjs`), used by `gradeSlip` (browser Tracker and the accounts API): a match found under another id is graded with the leg's own team names and the score turned to the leg's order (`sameFixture`, or the one-game-a-day rule for football); a match found by its own id, or not the leg's game, is unchanged.
+- **Tests:** `tests/shared/leg-merged-match.test.mjs` (old-row pick lost / won; Double Chance and correct score on a row listed the other way; unchanged cases). All three fail on the old code.
+- **Verify:** 1952 passed (12 skipped), coverage 97.75 % statements; e2e 64/64.
 
 ## A ticket leg follows its match into the row it was merged into (2026-12-14)
 - **Found (production, the 10:06 UTC fetch, the first on #184):** the fetch merged "Al Ahly v Asyut Petrol" into "Al Ahly Cairo v Asyut Petroleum" (4 tips, old id in `formerIds`), as intended. Four of today's mixed tickets have a leg on the old id: `legMatch` looked by id and then by exact team names, never at `formerIds`, and "Petrol" is not "Petroleum", so the leg would never be graded. Mixed settlement also jumped to searching every slate as soon as the id was missing from its own day, where the same game listed on two days is ambiguous.
