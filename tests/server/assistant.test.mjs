@@ -292,6 +292,32 @@ describe('assistant API routes', () => {
   const memDb = () => createDb(memoryKv(), { log: { warn: () => {} } })
   const appWith = (assistant, opts = {}) => createApp({ store: store(opts.slates), assistant, db: memDb(), log: () => {}, ...opts })
 
+  // 2026-12-14: the free allowance ran out; the panel said so only after a question was
+  // typed, and each later question still went to the model.
+  it('once the free allowance is used up, says so in the status until midnight UTC and stops asking the model', async () => {
+    const a = fake({ reply: vi.fn(async () => { throw new AssistantError('assistant_quota', 429) }) })
+    const app = appWith(a)
+    const H = { 'X-Requested-With': 'BetPredict' }
+    expect((await request(app).get('/api/assistant')).body).toEqual({ configured: true, model: 'm' })
+    const first = await request(app).post('/api/assistant').set(H).send({ messages: [user('hi')] })
+    expect(first.status).toBe(429)
+    expect(first.body.error).toBe('assistant_quota')
+    const status = (await request(app).get('/api/assistant')).body
+    const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0)
+    expect(status).toEqual({ configured: true, model: 'm', quotaUntil: midnight.toISOString() })
+    const again = await request(app).post('/api/assistant').set(H).send({ messages: [user('and now?')] })
+    expect(again.status).toBe(429)
+    expect(again.body.error).toBe('assistant_quota')
+    expect(a.reply).toHaveBeenCalledTimes(1) // the second question never reached the model
+  })
+  it('records the used-up allowance from a streamed question too', async () => {
+    const a = fake({ reply: vi.fn(async () => { throw new AssistantError('assistant_quota', 429) }) })
+    const app = appWith(a)
+    const res = await request(app).post('/api/assistant?stream=1').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
+    expect(res.text).toContain('event: error')
+    expect((await request(app).get('/api/assistant')).body.quotaUntil).toMatch(/T00:00:00.000Z$/)
+  })
+
   it('never calls the model for cross-origin "simple" requests that skip the CORS preflight', async () => {
     // Browsers send text/plain, form and multipart POSTs from any site without a preflight;
     // only JSON is parsed, so such a request must stop at validation and spend nothing.

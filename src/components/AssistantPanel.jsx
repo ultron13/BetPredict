@@ -111,7 +111,7 @@ export function FixtureCards({ matches, onOpenMatch }) {
   )
 }
 
-export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder, matches = [], onOpenMatch }) {
+export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder, matches = [], onOpenMatch, quotaUntil = null }) {
   const slipApi = useSlipContext()
   const slipRef = useRef(slipApi?.slip)
   useEffect(() => { slipRef.current = slipApi?.slip }, [slipApi?.slip])
@@ -255,6 +255,12 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
             <Reply text={answerDraft} />
           </div>
         )}
+        {quotaUntil && !error && (
+          // Said before a question is typed (2026-12-14: only an answer to one said so).
+          <div className="msg msg--error" role="status">
+            <p>{errorText('assistant_quota')}</p>
+          </div>
+        )}
         {error && (
           <div className="msg msg--error" role="alert">
             <p>{errorText(error)}</p>
@@ -273,11 +279,12 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
           rows={2}
           maxLength={2000}
           value={draft}
-          placeholder="Ask about this slate…"
+          placeholder={quotaUntil ? 'Available again after midnight UTC' : 'Ask about this slate…'}
+          disabled={Boolean(quotaUntil)}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }}
         />
-        <button type="submit" className="icon-btn assistant-send" aria-label="Send question" data-tip="Send" disabled={pending || !draft.trim()}>
+        <button type="submit" className="icon-btn assistant-send" aria-label="Send question" data-tip="Send" disabled={pending || !draft.trim() || Boolean(quotaUntil)}>
           <Send {...ICON} />
         </button>
       </form>
