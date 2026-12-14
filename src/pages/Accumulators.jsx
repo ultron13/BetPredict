@@ -11,7 +11,7 @@ import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../component
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff } from '../lib/format.js'
-import { legStart } from '../lib/matches.js'
+import { legStart, legDate } from '../lib/matches.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -195,7 +195,12 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
                 <tr key={`${l.sport}|${l.matchId}`}>
                   <td className="ta-r num muted">{i + 1}</td>
                   <td><span className="acca-sport"><Icon {...ICON} size={14} /><span className="sr-only">{name}</span></span> {l.home} v {l.away}</td>
-                  <td className="num">{l.date && l.date !== slate.slateDate ? `${fmtDateShort(l.date)} ` : ''}{fmtKickoff({ ...l, kickoffUtc: legStart(l, slates) }) || 'TBC'}</td>
+                  <td className="num">{(() => {
+                    // The day in the viewer's zone: a late leg is tomorrow in Tokyo though the slate's today.
+                    const start = legStart(l, slates)
+                    const day = legDate(l, start)
+                    return `${day && day !== slate.slateDate ? `${fmtDateShort(day)} ` : ''}${fmtKickoff({ ...l, kickoffUtc: start }) || 'TBC'}`
+                  })()}</td>
                   <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
                   <td>
                     {(() => {

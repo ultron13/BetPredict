@@ -197,6 +197,19 @@ describe('slip state', () => {
 })
 
 describe('Builder page', () => {
+  it('shows kick-offs in the viewer\'s clock and day, not the sources\' UTC label (live 2026-12-14)', async () => {
+    // The tests run in UTC; a stale "10:00" label with a later instant shows which one is read.
+    const s = testSlate()
+    Object.assign(s.sports[0].matches[0], { kickoff: '10:00', kickoffUtc: '2026-12-05T01:30:00.000Z' })
+    s.accumulators = buildAccumulators(s, { sizes: [6] })
+    renderWith(s, <Builder slate={s} />)
+    const teams = [...document.querySelectorAll('.pick-teams')].find((el) => /Arsenal v Arsenal Rovers/.test(el.textContent))
+    expect(teams).toHaveTextContent(/Arsenal v Arsenal Rovers 5 Dec 01:30$/)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    await waitFor(() => expect(within(slip).getByText(/^Sat 5 Dec · 01:30 ·/)).toBeInTheDocument())
+  })
+
   it('starts empty and adds selections from the picker', async () => {
     const s = testSlate()
     renderWith(s, <Builder slate={s} onAsk={vi.fn()} />)
@@ -362,6 +375,16 @@ describe('add to accumulator from a match', () => {
     const all = enrichSlate(normalizeSlate(s), { todayISO: D, now: new Date(2026, 11, 4, 9) })
     renderWith(s, <PredictionBreakdown match={all.find((x) => x.id === 'done')} />)
     expect(screen.queryByRole('button', { name: /accumulator/ })).toBeNull()
+  })
+  it('dates a ticket leg on the viewer\'s day when it starts after the slate\'s midnight', () => {
+    const s = testSlate()
+    Object.assign(s.sports[0].matches[0], { kickoffUtc: '2026-12-05T01:30:00.000Z' })
+    const acca = buildAccumulators(s, { sizes: [6] })[0]
+    const leg = acca.legs.findIndex((l) => l.matchId === 'm0')
+    expect(leg).toBeGreaterThanOrEqual(0)
+    renderWith(s, <AccumulatorCard acca={acca} slate={s} go={vi.fn()} />)
+    const row = screen.getAllByRole('row').find((r) => /Arsenal v Arsenal Rovers/.test(r.textContent))
+    expect(within(row).getAllByRole('cell')[2]).toHaveTextContent(/^Sat 5 Dec 01:30$/)
   })
   it('opens a BetPredict accumulator in the builder', async () => {
     const s = testSlate()

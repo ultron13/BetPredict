@@ -187,3 +187,28 @@ test.describe('a viewer far behind Johannesburg', () => {
     })
   }
 })
+
+test('in Tokyo the Builder lists a 19:45 UTC kick-off at 04:45 the next day, not at the UTC clock', async ({ browser }) => {
+  // Live 2026-12-14: the picker showed Juventus v Monza at "19:45" (UTC) in every zone.
+  const ctx = await browser.newContext({ timezoneId: 'Asia/Tokyo' })
+  const page = await ctx.newPage()
+  let teams = null
+  await page.route(/\/api\/slate(\?|$)/, async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const m = body.sports?.find((s) => s.key === 'football')?.matches?.find((x) => !x.result)
+    if (m && (!body.slateDate || body.slateDate === TODAY)) {
+      Object.assign(m, { kickoff: '19:45', kickoffUtc: `${TODAY}T19:45:00.000Z` })
+      teams = `${m.home} v ${m.away}`
+    }
+    await route.fulfill({ response: res, json: body })
+  })
+  await adult(page)
+  await page.goto('/builder')
+  await expect.poll(() => teams).not.toBeNull()
+  const [y, mo, d] = TODAY.split('-').map(Number)
+  const next = new Date(Date.UTC(y, mo - 1, d + 1, 12)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+  await page.getByRole('searchbox').first().fill(teams.split(' v ')[0])
+  await expect(page.locator('.pick-teams').filter({ hasText: teams }).first()).toHaveText(new RegExp(`${teams} ${next} 04:45$`))
+  await ctx.close()
+})
