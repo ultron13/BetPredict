@@ -62,6 +62,27 @@ describe('Bet tracker', () => {
     expect(go).toHaveBeenCalledWith('/builder')
   })
 
+  it('shows which leg of a tracked bet won, lost or is pending, with its day', async () => {
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([
+      saved('b', 'Three legs', [leg('w', 'Arsenal', 'Chelsea', 2), leg('l', 'Leeds', 'Hull', 2), leg('p', 'Derby', 'Stoke', 2)]),
+    ]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const table = screen.getByRole('table', { name: 'Tracked bets' })
+    expect(screen.queryByRole('list', { name: 'Legs of Three legs' })).toBeNull()
+    const show = within(table).getByRole('button', { name: 'Show legs of Three legs' })
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(show)
+    const items = within(screen.getByRole('list', { name: 'Legs of Three legs' })).getAllByRole('listitem').map((li) => li.textContent)
+    expect(items).toEqual([
+      'Fri 4 Dec · Arsenal v Chelsea: Match Result Arsenal to winWon',
+      'Fri 4 Dec · Leeds v Hull: Match Result Leeds to winLost',
+      'Fri 4 Dec · Derby v Stoke: Match Result Derby to winPending',
+    ])
+    await userEvent.click(within(table).getByRole('button', { name: 'Hide legs of Three legs' }))
+    expect(screen.queryByRole('list', { name: 'Legs of Three legs' })).toBeNull()
+  })
+
   it('grades placed bets and totals profit, loss, hit rate and ROI', async () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([
       saved('a', 'Winner', [leg('w', 'Arsenal', 'Chelsea', 2.5)]),

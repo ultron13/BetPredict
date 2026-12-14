@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (the bets CSV names each leg's day and result) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (a tracked bet shows its legs) · commit see `git log -1` · tests 1957/1957 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A tracked bet shows its legs (2026-12-14)
+- **Found (production, browser):** a tracked bet's row on the Bet tracker said only "0/6 won"; nothing on the page named its selections or which leg lost (the accumulator history below can be opened leg by leg). With mixed tickets now tracked whole, a bet's legs span three days.
+- **Fix:** each tracked bet has a "Show legs of …" button (`src/pages/Tracker.jsx`) that opens a row listing every leg with its day, market, pick and grade (Won, Lost, Pending, Void, Half won…).
+- **Tests:** `tests/ui/tracker.test.jsx` (open, read the three legs' grades and days, close); fails on the old code.
+- **Verify:** 1957 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## The bets CSV names each leg's day and result (2026-12-14)
 - **Found (code read, Bet tracker):** the "My bets" CSV listed selections as "Home v Away: market pick" with no day and no per-leg grade (only a "Legs won" count), while the accumulator-history CSV beside it gives each leg's result. A tracked mixed ticket's legs span three days, and the export could not say which leg lost.

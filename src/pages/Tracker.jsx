@@ -245,7 +245,13 @@ function MyBets({ slate, go }) {
                   <td><ResultBadge status={b.status} /></td>
                   <td className="ta-r num">{b.returns != null ? money(b.returns, b.currency) : '—'}</td>
                   <td className={`ta-r num ${b.profit > 0 ? 'pos' : b.profit < 0 ? 'neg' : ''}`}>{signed(b.profit, b.currency)}</td>
-                  <td className="ta-r">
+                  <td className="ta-r nowrap">
+                    <IconButton
+                      icon={editing === `legs:${b.id}` ? ChevronUp : ChevronDown}
+                      label={`${editing === `legs:${b.id}` ? 'Hide' : 'Show'} legs of ${b.name}`}
+                      aria-expanded={editing === `legs:${b.id}`}
+                      onClick={() => setEditing(editing === `legs:${b.id}` ? null : `legs:${b.id}`)}
+                    />
                     {b.stake != null && (
                       <IconButton
                         icon={Banknote}
@@ -259,6 +265,21 @@ function MyBets({ slate, go }) {
                 {editing === `cash:${b.id}` && (
                   <tr className="cashout-row">
                     <td colSpan={9}><CashOutForm bet={b} onDone={() => setEditing(null)} /></td>
+                  </tr>
+                )}
+                {editing === `legs:${b.id}` && (
+                  // Which leg won or lost, and its day: a mixed ticket's legs span three days.
+                  <tr className="history-legs">
+                    <td colSpan={9}>
+                      <ol aria-label={`Legs of ${b.name}`}>
+                        {b.legs.map((l, i) => (
+                          <li key={`${l.key ?? i}`}>
+                            <span>{l.date ? <span className="muted num">{fmtDateShort(l.date)} · </span> : null}{l.home} v {l.away}: <span className="muted">{l.market}</span> {l.pick}</span>
+                            <ResultBadge status={b.grades[i]} />
+                          </li>
+                        ))}
+                      </ol>
+                    </td>
                   </tr>
                 )}
                 {editing === `stake:${b.id}` && (
