@@ -264,7 +264,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** sweep expired entries on insert (or cap the map), and do not cache a `null` slate under a date outside the retained window.
 - **Verify:** a test that requesting N distinct unknown dates leaves the map bounded.
 
-### B-44 A missing /assets file's 404 carries the one-year immutable cache header · open
+### B-44 A missing /assets file's 404 carries the one-year immutable cache header · done (2026-12-14): missing assets rewritten to the function, 404 no-store
 Found 2026-12-14 after PR #174: `vercel.json` sets `Cache-Control: public, max-age=31536000, immutable` on `/assets/(.*)` by request path, so a 404 there (an old bundle name) is marked cacheable for a year; its body is now the 404 shell. Pre-existing (the header rule applied to the platform 404 too). Low impact: hashed names never return. A fix needs the header only on files that exist (Vercel header rules match paths, not status), e.g. a function answering missing assets with `no-store`; check the Vercel docs for precedence first.
 ### B-13 Mixed tickets have no AI summaries · open
 ### B-14 8 Dec history lists 9 Dec games undated (from before I-22); counted once by the dedupe · open

@@ -466,6 +466,11 @@ export function createApp({
 
   app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
 
+  // B-44: on Vercel a missing /assets file (an old bundle name after a deploy) is rewritten
+  // here (rewrites apply only when no file exists). The /assets header rule would mark the 404
+  // immutable for a year; a function's Cache-Control takes priority (vercel.com/docs/caching/cache-control-headers).
+  app.all('/api/missing-asset', (_req, res) => res.status(404).set('Cache-Control', 'no-store').type('text/plain').send('Not found'))
+
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }))
 
   if (distDir && existsSync(distDir)) {
@@ -473,7 +478,7 @@ export function createApp({
     // other files for an hour; index.html is revalidated so a deploy shows at once.
     app.use('/assets', express.static(join(distDir, 'assets'), { maxAge: '1y', immutable: true, index: false }))
     // A missing asset (an old bundle name after a deploy) is a 404, never index.html.
-    app.use('/assets', (_req, res) => res.status(404).type('text/plain').send('Not found'))
+    app.use('/assets', (_req, res) => res.status(404).set('Cache-Control', 'no-store').type('text/plain').send('Not found'))
     // Snapshots change through the day: revalidated on every load (ETag), never cached blind.
     if (dataDir && existsSync(dataDir)) app.use('/data', express.static(dataDir, { maxAge: 0, index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))
     app.use('/data', express.static(join(distDir, 'data'), { maxAge: 0, index: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }))

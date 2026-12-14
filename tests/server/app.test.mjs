@@ -248,6 +248,21 @@ describe('API', () => {
     expect((await request(createApp({ store: fakeStore(data), distDir: join(dist, 'missing') })).get('/x')).status).toBe(404)
   })
 
+  it('B-44 a missing asset is a 404 that is never cached (Vercel rewrites it to /api/missing-asset)', async () => {
+    const app = createApp({ store: fakeStore(data) })
+    for (const method of ['get', 'head']) {
+      const res = await request(app)[method]('/api/missing-asset')
+      expect(res.status).toBe(404)
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(res.headers['content-type']).toMatch(/text\/plain/)
+    }
+    const dist = await mkdtemp(join(tmpdir(), 'dist-'))
+    await writeFile(join(dist, 'index.html'), '<!doctype html><div id="root"></div>')
+    const res = await request(createApp({ store: fakeStore(data), distDir: dist })).get('/assets/index-OLD.js')
+    expect(res.status).toBe(404)
+    expect(res.headers['cache-control']).toBe('no-store')
+  })
+
   it('serves the fallback snapshots the scripts write, not the copies frozen into the build (B-27)', async () => {
     const dist = await mkdtemp(join(tmpdir(), 'dist-'))
     const live = await mkdtemp(join(tmpdir(), 'data-'))
