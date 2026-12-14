@@ -286,6 +286,14 @@ describe('charts', () => {
     expect(screen.getByRole('row', { name: /Beta/ })).toHaveTextContent('60–86%')
     expect(screen.getByRole('row', { name: /Beta/ }).title).toMatch(/95% interval 60–86%/)
   })
+  it('AccuracyBars writes counts of a thousand and over with separators, like the rest of the page', () => {
+    // Live 2026-12-14, Performance, individual predictions: "n = 1,650 graded" over a row "n = 1650 · 717–933".
+    render(<AccuracyBars caption="c" rows={[{ key: 'f', label: 'Football', won: 1717, lost: 1933, void: 1058, settled: 3650, accuracy: 47 }]} />)
+    const row = screen.getByRole('row', { name: /Football/ })
+    expect(row).toHaveTextContent('n = 3,650 · 1,717–1,933 · 1,058 void')
+    expect(row.title).toMatch(/^Football: 1,717 won, 1,933 lost, 1,058 void/)
+  })
+
   it('AccuracyBars prefers the server interval and draws it as a whisker on the bar', () => {
     const { container } = render(<AccuracyBars caption="c" rows={[
       { key: 'a', label: 'Alpha', won: 3, lost: 1, void: 0, settled: 4, accuracy: 75, ci: [0.1, 0.9] },

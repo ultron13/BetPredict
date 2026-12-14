@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (source status says when earlier items are kept) · commit see `git log -1` · tests 2004/2004 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (hit-rate counts with separators) · commit see `git log -1` · tests 2005/2005 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — hit-rate rows write large counts with separators
+
+- Live, Performance → Individual predictions: the summary said "n = 1,650 graded" and the Football row under it "n = 1650 · 717–933". The bar rows, the daily record and rolling tables, the reliability table and the accumulator size table printed raw numbers.
+- `src/components/charts.jsx` and `src/pages/Accumulators.jsx` use `fmtInt` for those counts (and the bar rows' tooltips and the daily bars' labels).
+- Test: `tests/ui/components.test.jsx` (fails on the old code).
 
 ## 2026-12-14 — a source's run with nothing new no longer says "No items" beside its kept picks
 
