@@ -196,3 +196,51 @@ describe('ADMIN_REQUIRE_MFA: turning two-step sign-in on clears the admin flag a
     expect(result.current.user.adminMfaRequired).toBeUndefined()
   })
 })
+
+// B-41: renewing recovery codes from account settings.
+describe('B-41 new recovery codes', () => {
+  const open = async (user) => {
+    render(<Harness />)
+    await user.click(await screen.findByRole('button', { name: 'Account: ann@example.com' }))
+    await user.click(screen.getByRole('button', { name: 'Account settings' }))
+    const dialog = screen.getByRole('dialog', { name: 'Account settings' })
+    return within(within(dialog).getByRole('region', { name: 'Two-step sign-in' }))
+  }
+  it('shows how many are left, and makes new ones with the password and a code', async () => {
+    const user = userEvent.setup()
+    const NEW = CODES.map((c) => c.replace(/a/g, 'z'))
+    const fn = stub({
+      'GET /api/auth/session': () => json({ user: { ...USER, mfaEnabled: true, mfaRecoveryLeft: 2 } }),
+      'POST /api/auth/mfa/recovery': (b) => (b.code === '111111' ? json({ recoveryCodes: NEW, user: { ...USER, mfaEnabled: true, mfaRecoveryLeft: 8 } }) : json({ error: 'invalid_code', field: 'code', message: 'That code is not valid.' }, 400)),
+    })
+    const s = await open(user)
+    expect(s.getByText(/Recovery codes left: 2 of 8\./)).toBeInTheDocument()
+    await user.click(s.getByRole('button', { name: 'Get new recovery codes' }))
+    expect(s.getByLabelText('Password')).toHaveFocus()
+    await user.type(s.getByLabelText('Password'), PW)
+    await user.type(s.getByLabelText('Code or recovery code'), '222222')
+    await user.click(s.getByRole('button', { name: 'Make new recovery codes' }))
+    expect(await s.findByRole('alert')).toHaveTextContent('That code is not valid.')
+    await user.clear(s.getByLabelText('Code or recovery code'))
+    await user.type(s.getByLabelText('Code or recovery code'), '111111')
+    await user.click(s.getByRole('button', { name: 'Make new recovery codes' }))
+    const list = await s.findByRole('list', { name: 'Recovery codes' })
+    expect(list).toHaveFocus()
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(NEW)
+    expect(s.getByRole('status')).toHaveTextContent('Your old codes no longer work.')
+    expect(JSON.parse(fn.mock.calls.at(-1)[1].body)).toEqual({ password: PW, code: '111111' })
+    await user.click(s.getByRole('button', { name: 'I have saved these codes' }))
+    expect(s.getByText(/Recovery codes left: 8 of 8\./)).toBeInTheDocument()
+  })
+
+  it('can be cancelled, and says so when none are left', async () => {
+    const user = userEvent.setup()
+    stub({ 'GET /api/auth/session': () => json({ user: { ...USER, mfaEnabled: true, mfaRecoveryLeft: 0 } }) })
+    const s = await open(user)
+    expect(s.getByText(/You have no recovery codes left\./)).toBeInTheDocument()
+    await user.click(s.getByRole('button', { name: 'Get new recovery codes' }))
+    await user.click(s.getByRole('button', { name: 'Cancel' }))
+    expect(s.getByLabelText('Password to turn off')).toBeInTheDocument()
+    expect(s.getByRole('heading', { name: 'Two-step sign-in' })).toHaveFocus()
+  })
+})

@@ -195,3 +195,59 @@ describe('admin two-step requirement (ADMIN_REQUIRE_MFA, owner 2026-12-12; off f
     expect((await me(t)).adminMfaRequired).toBeUndefined()
   })
 })
+
+// B-41: a user down to their last recovery codes could only get new ones by turning two-step
+// sign-in off and on again, and was never told how many were left.
+describe('B-41 renewing recovery codes', () => {
+  const me = async (t) => (await request(t.app).get('/api/auth/me').set('Cookie', t.cookie)).body.user
+  it('the account says how many codes are left, and a used one counts down', async () => {
+    const t = await setup()
+    expect((await me(t)).mfaRecoveryLeft).toBeUndefined() // off: no count
+    const { recovery } = await enrol(t)
+    expect((await me(t)).mfaRecoveryLeft).toBe(8)
+    await t.login({ code: recovery[0] })
+    expect((await me(t)).mfaRecoveryLeft).toBe(7)
+  })
+
+  it('needs the password and a current code; replaces every old code with 8 new ones', async () => {
+    const t = await setup()
+    const { secret, recovery } = await enrol(t)
+    expect((await t.post('/api/auth/mfa/recovery', { password: 'wrong', code: recovery[0] })).status).toBe(401)
+    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: '000000' })).body.error).toBe('invalid_code')
+    const r = await t.post('/api/auth/mfa/recovery', { password: PW, code: codeFor(secret, Date.now() + 30_000) })
+    expect(r.status).toBe(200)
+    expect(r.headers['cache-control']).toBe('no-store')
+    expect(r.body.recoveryCodes).toHaveLength(8)
+    expect(r.body.user.mfaRecoveryLeft).toBe(8)
+    expect(r.body.user.mfaEnabled).toBe(true)
+    for (const old of recovery) expect((await t.login({ code: old })).body.error).toBe('invalid_code')
+    expect((await t.login({ code: r.body.recoveryCodes[3] })).status).toBe(200)
+    expect((await t.login({ code: r.body.recoveryCodes[3] })).body.error).toBe('invalid_code')
+    // Stored as hashes only.
+    const raw = JSON.stringify(await t.db.getUser(t.id))
+    for (const c of r.body.recoveryCodes) expect(raw).not.toContain(c)
+  })
+
+  it('a recovery code can confirm it, and that code is spent too', async () => {
+    const t = await setup()
+    const { recovery } = await enrol(t)
+    const r = await t.post('/api/auth/mfa/recovery', { password: PW, code: recovery[5] })
+    expect(r.status).toBe(200)
+    expect(r.body.recoveryCodes).not.toContain(recovery[5])
+    expect((await t.login({ code: recovery[5] })).body.error).toBe('invalid_code')
+  })
+
+  it('keeps the used time step, so the confirming code cannot sign in again', async () => {
+    const t = await setup()
+    const { secret } = await enrol(t)
+    const c = codeFor(secret, Date.now() + 30_000)
+    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: c })).status).toBe(200)
+    expect((await t.login({ code: c })).body.error).toBe('invalid_code')
+  })
+
+  it('is refused when two-step sign-in is off, and without a session', async () => {
+    const t = await setup()
+    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: '123456' })).body.error).toBe('mfa_not_enabled')
+    expect((await request(t.app).post('/api/auth/mfa/recovery').set(H).send({ password: PW, code: '123456' })).status).toBe(401)
+  })
+})

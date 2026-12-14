@@ -119,7 +119,9 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     next()
   }
   /** The public view of an account, flagged when the admin pages are closed to it until it turns two-step sign-in on. */
-  const userView = (u) => (u ? { ...publicUser(u), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}) } : null)
+  // The account's own view also says how many recovery codes are left (B-41); the admin user
+  // list (publicUser) does not.
+  const userView = (u) => (u ? { ...publicUser(u), ...(u.mfa?.enabledAt ? { mfaRecoveryLeft: u.mfa.recovery?.length ?? 0 } : {}), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}) } : null)
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
@@ -127,7 +129,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   // the reason, the action, the client address (as TRUST_PROXY resolves it) and the request id,
   // never the email, password or code. A wrong password and an unknown email share the reason
   // `credentials` and carry no user id, so the log does not tell which emails are registered.
-  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'DELETE /me': 'account_delete', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable' }
+  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'DELETE /me': 'account_delete', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable', 'POST /mfa/recovery': 'mfa_recovery_renew' }
   const authFailed = (req, reason, userId = null) => {
     onAuthFailure(reason)
     log('warn', 'auth_failed', { reason, action: ACTIONS[`${req.method} ${req.path}`] ?? req.path, ip: req.ip, requestId: req.id, ...(userId ? { userId } : {}) })
@@ -225,7 +227,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   })
   /**
    * Checks a TOTP or recovery code for `user` and records its use (the time step, or the spent
-   * recovery code), so each works once. False when it is not valid.
+   * recovery code), so each works once. Returns the updated record, or false when it is not valid.
    */
   const useSecondFactor = async (db, user, code) => {
     const m = user.mfa
@@ -234,15 +236,17 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
       const h = hashRecoveryCode(code)
       const i = m.recovery.findIndex((x) => timingSafeEqual(Buffer.from(x), Buffer.from(h)))
       if (i < 0) return false
-      await db.updateUser(user.id, { mfa: { ...m, recovery: m.recovery.filter((_, j) => j !== i) } })
-      log('warn', 'mfa_recovery_code_used', { userId: user.id, left: m.recovery.length - 1 })
-      return true
+      const next = { ...m, recovery: m.recovery.filter((_, j) => j !== i) }
+      await db.updateUser(user.id, { mfa: next })
+      log('warn', 'mfa_recovery_code_used', { userId: user.id, left: next.recovery.length })
+      return next
     }
     if (!mfaKey) return false // codes cannot be checked without the key; recovery codes still work
     const check = checkCode(decryptSecret(m.secret, mfaKey), code.trim(), { lastStep: m.lastStep })
     if (!check.ok) return false
-    await db.updateUser(user.id, { mfa: { ...m, lastStep: check.step } })
-    return true
+    const next = { ...m, lastStep: check.step }
+    await db.updateUser(user.id, { mfa: next })
+    return next
   }
 
   const confirmPassword = async (req, res, field) => {
@@ -322,6 +326,20 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     await db.updateUser(req.user.id, { mfa: null, mfaPending: null })
     log('info', 'mfa_disabled', { userId: req.user.id })
     res.json({ user: userView({ ...req.user, mfa: null }) })
+  }))
+  // B-41: new recovery codes (password and a current code), replacing every old one. Without
+  // this, a user down to their last codes had to turn two-step sign-in off and on again.
+  router.post('/mfa/recovery', requireUser, accountLimit, route(async (req, res) => {
+    if (!(await confirmPassword(req, res, 'password'))) return
+    if (!req.user.mfa?.enabledAt) return res.status(409).json({ error: 'mfa_not_enabled', message: 'Two-step sign-in is not on.' })
+    const db = await getDb()
+    const m = await useSecondFactor(db, req.user, req.body?.code)
+    if (!m) return badCode(req, res)
+    const codes = newRecoveryCodes()
+    const mfa = { ...m, recovery: codes.map(hashRecoveryCode) }
+    await db.updateUser(req.user.id, { mfa })
+    log('info', 'mfa_recovery_renewed', { userId: req.user.id })
+    res.set('Cache-Control', 'no-store').json({ recoveryCodes: codes, user: userView({ ...req.user, mfa }) })
   }))
   // The app's session check (I-10): signed out is an answer, not an error, so a visitor's
   // browser console shows no failed request. /me keeps answering 401 for API clients.

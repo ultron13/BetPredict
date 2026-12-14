@@ -240,7 +240,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 
 ## P3
 
-### B-41 Recovery codes cannot be renewed · open
+### B-41 Recovery codes cannot be renewed · done (2026-12-14): `POST /api/auth/mfa/recovery`, count left in settings
 - **Priority:** P3   **Area:** security / UX (found in iteration 27)
 - **Where:** `server/auth.mjs` (no route), account settings.
 - **Evidence:** a user who has spent most of their 8 recovery codes can only get new ones by turning two-step sign-in off and on again; the server logs `mfa_recovery_code_used` with `left`, but the user is not told how many remain.

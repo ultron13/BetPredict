@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (B-38: the server's in-process cache is bounded) · commit see `git log -1` · tests 1878/1878 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (B-41: new recovery codes from settings) · commit see `git log -1` · tests 1886/1886 (12 skipped) · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## B-41: new recovery codes from settings (2026-12-14)
+- **Problem (backlog B-41):** a user who had spent most of their 8 two-step recovery codes could only get new ones by turning two-step sign-in off and on again, and nothing said how many were left.
+- **Server:** `POST /api/auth/mfa/recovery` (server/auth.mjs): password and a current code (TOTP or a recovery code, which is spent) → 8 new codes, `no-store`, hashes replace every old one, the used time step is kept (no replay). The account's own view (`/me`, `/session`) gains `mfaRecoveryLeft`; the admin user list does not. Audit action `mfa_recovery_renew`; log `mfa_recovery_renewed`.
+- **Settings:** "Recovery codes left: N of 8" (red at 2 or fewer, "no recovery codes left" at 0) with "Get new recovery codes": password and code, then the new codes shown once, focus on the list; Cancel returns focus to the heading.
+- **Tests:** tests/server/mfa.test.mjs (count down, wrong password/code, old codes dead, new work once, hashes only, recovery code confirms and is spent, replay, off/no session); tests/ui/two-step.test.jsx (count, error, codes shown and focused, cancel, none left). README API table row.
+- Verify: 1886 passed (12 skipped), coverage 97.69 % statements.
 
 ## B-38: the server's in-process cache is bounded (2026-12-14)
 - **Problem (backlog B-38):** `cached()` in server/app.mjs stored an entry for every valid date asked for (also dates with no slate) and never removed expired ones. On Vercel it matters more than the note said: only the instance that runs a refresh calls `clearCache()`, so other instances never emptied the map.

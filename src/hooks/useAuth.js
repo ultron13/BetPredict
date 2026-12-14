@@ -1,6 +1,6 @@
 // Account state for the app: who is signed in, and the actions that change it.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { changePassword as changePasswordApi, deleteAccount as deleteAccountApi, fetchMe, login, logout, mfaDisable as mfaDisableApi, mfaEnable as mfaEnableApi, mfaSetup, register } from '../lib/auth.js'
+import { changePassword as changePasswordApi, deleteAccount as deleteAccountApi, fetchMe, login, logout, mfaDisable as mfaDisableApi, mfaEnable as mfaEnableApi, mfaRenewRecovery as mfaRenewRecoveryApi, mfaSetup, register } from '../lib/auth.js'
 
 export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -43,7 +43,7 @@ export function useAuthState() {
     setState((s) => {
       if (!s.user) return s
       const { adminMfaRequired: _cleared, ...user } = s.user
-      return { ...s, user: { ...user, mfaEnabled: true } }
+      return { ...s, user: { ...user, mfaEnabled: true, mfaRecoveryLeft: codes.length } }
     })
     return codes
   }, [])
@@ -52,5 +52,10 @@ export function useAuthState() {
     setState((s) => ({ ...s, user }))
     return user
   }, [])
-  return { ...state, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable }
+  const mfaRenewRecovery = useCallback(async (password, code) => {
+    const { recoveryCodes, user } = await mfaRenewRecoveryApi(password, code)
+    setState((s) => ({ ...s, user }))
+    return recoveryCodes
+  }, [])
+  return { ...state, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable, mfaRenewRecovery }
 }
