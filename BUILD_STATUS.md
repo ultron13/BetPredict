@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (tickets use only games a result source covers) · commit see `git log -1` · tests 1890/1890 (12 skipped) · coverage 97.69 % statements_
+_Last iteration: 2026-12-14 (dependencies updated within their ranges) · commit see `git log -1` · tests 1890/1890 (12 skipped), e2e 27/27 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Dependencies updated within their ranges (2026-12-14)
+- `npm update` (lockfile only; package.json ranges unchanged): express 5.2.1 → 5.3.0, helmet 8.2.0 → 8.3.1, express-rate-limit 8.5.2 → 8.7.6, lucide-react 1.87 → 1.91, @playwright/test 1.62 → 1.66, and smaller patches. `npm audit --omit=dev`: 0 vulnerabilities before and after. Majors (React 19, Vite 8, ESLint 10, redis 6, TypeScript 7) not touched.
+- Verify 1890 passed; e2e 27/27 (Playwright 1.66 needs its newer Chromium; CI installs it with `npx playwright install --with-deps chromium`). Main JS 345,776 B (+1,896 B), within its 358,000 B budget.
 
 ## Tickets use only games a result source covers (2026-12-14)
 - **Found live:** about one published ticket a day stayed pending for ever. Its open leg was on a Sportskeeda-only game no result source lists (11–12 Dec Al Nassr v Al Shabab, 13 Dec Anderlecht v Charleroi and Club Brugge v Westerlo). Across 10–13 Dec, 41–90 legs a day were on such games (most tickets lost on another leg anyway).
