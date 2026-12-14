@@ -18,14 +18,16 @@ import { hashPassword } from '../server/auth.mjs'
 import { createDb, memoryKv } from '../scripts/lib/db.mjs'
 import { slate, match, tip } from '../tests/fixtures.mjs'
 import { buildAccumulators } from '../shared/accumulators.mjs'
+import { addDays, localDate, slateZone } from '../shared/dates.mjs'
 import { loadFootballModel, footballModelForecast } from '../scripts/lib/models/football-model.mjs'
 
 export const PORT = Number(process.env.E2E_PORT || 4317)
 export const ADMIN = { email: 'admin@e2e.test', password: 'e2e-admin-password' }
 /** The browser's local date `offset` days from now, as the app's daysAhead() computes it. */
-const localDay = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-// Local dates, not UTC ones: from 22:00 UTC in Johannesburg the UTC date was still
-// yesterday, so the app found no slate for "today" and E2E-10 failed every night (I-24).
+// Dates in the slates' zone, as the app's "today" (slateToday, 2026-12-14): not UTC ones (from
+// 22:00 UTC the UTC date was still yesterday and E2E-10 failed every night, I-24), and not the
+// machine's local ones, which differ from the app's wherever the runner is not on SAST.
+const localDay = (offset) => addDays(localDate(new Date(), slateZone()), offset)
 export const TODAY = localDay(0)
 export const YESTERDAY = localDay(-1)
 

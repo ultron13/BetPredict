@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X, RotateCcw } from 'lucide-react'
 import { ICON, IconButton } from './ui.jsx'
-import { fmtDateShort, localISODate } from '../lib/format.js'
+import { fmtDateShort, slateToday } from '../lib/format.js'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import {
   STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, activeFilterCount,
@@ -13,7 +13,7 @@ import {
  */
 // Each day is named by its date, today's as "Today" (live 2026-12-14: the newest day was called
 // "Latest", beside the "Today Mon 14 Dec" switch, and read "Latest 105" with no date).
-export function DateNavigator({ dates, value, onChange, today = localISODate() }) {
+export function DateNavigator({ dates, value, onChange, today = slateToday() }) {
   const idx = dates.findIndex((d) => d.date === value)
   const stripRef = useRef(null)
   useEffect(() => {

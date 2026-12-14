@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
-  fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtOdds, fmtInt, localISODate,
+  fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtOdds, fmtInt, localISODate, slateToday,
 } from '../../src/lib/format.js'
 import {
   matchStatus, kickoffDay, enrichSlate, filterMatches, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,
@@ -22,6 +22,10 @@ describe('format', () => {
     for (const f of [fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime]) expect(f(null)).toBe('—')
     expect(localISODate(new Date(2026, 0, 5))).toBe('2026-01-05')
     expect(localISODate()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    // Today is the slates' day (Africa/Johannesburg, UTC+2), whatever the viewer's zone.
+    expect(slateToday(new Date('2026-12-14T07:30:00Z'))).toBe('2026-12-14')
+    expect(slateToday(new Date('2026-12-13T21:59:00Z'))).toBe('2026-12-13')
+    expect(slateToday(new Date('2026-12-13T22:00:00Z'))).toBe('2026-12-14')
   })
   it('formats relative times', () => {
     const now = Date.parse('2026-12-04T12:00:00Z')
