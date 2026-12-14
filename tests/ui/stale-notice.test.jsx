@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import StaleSlateNotice, { daysBehind } from '../../src/components/StaleSlateNotice.jsx'
+import StaleSlateNotice, { daysBehind, RECHECK_MS } from '../../src/components/StaleSlateNotice.jsx'
 
 describe('FRESH-06 StaleSlateNotice', () => {
   it('counts whole days behind', () => {
@@ -20,5 +20,24 @@ describe('FRESH-06 StaleSlateNotice', () => {
     rerender(<StaleSlateNotice slateDate="2026-12-05" today="2026-12-07" onRefresh={() => {}} />)
     expect(screen.getByRole('status')).toHaveTextContent('(2 days ago)')
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
+  })
+  it('looks for the new slate every few minutes while shown, and stops once it is today\'s', () => {
+    vi.useFakeTimers()
+    try {
+      const onRefresh = vi.fn()
+      const { rerender } = render(<StaleSlateNotice slateDate="2026-12-06" today="2026-12-07" onRefresh={onRefresh} />)
+      expect(screen.getByRole('status')).toHaveTextContent('this page looks for it every few minutes')
+      vi.advanceTimersByTime(RECHECK_MS - 1)
+      expect(onRefresh).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(onRefresh).toHaveBeenCalledTimes(1)
+      vi.advanceTimersByTime(RECHECK_MS)
+      expect(onRefresh).toHaveBeenCalledTimes(2)
+      rerender(<StaleSlateNotice slateDate="2026-12-07" today="2026-12-07" onRefresh={onRefresh} />)
+      vi.advanceTimersByTime(5 * RECHECK_MS)
+      expect(onRefresh).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

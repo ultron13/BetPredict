@@ -1,6 +1,7 @@
 // FRESH-06: when the newest slate is not today's, say so instead of silently showing old
 // matches as if they were today's. Shown only on the latest slate (a date picked from the
 // history is old on purpose).
+import { useEffect } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { fmtDateLong } from '../lib/format.js'
 
@@ -10,8 +11,17 @@ export function daysBehind(slateDate, today) {
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${slateDate}T00:00:00Z`)) / 86_400_000)
 }
 
+/** While the notice shows, the page looks for the new slate this often (if the tab is in view). */
+export const RECHECK_MS = 3 * 60 * 1000
+
 export default function StaleSlateNotice({ slateDate, today, onRefresh }) {
   const behind = daysBehind(slateDate, today)
+  // The slate is published about 6 minutes after midnight: look again without a click.
+  useEffect(() => {
+    if (behind <= 0 || !onRefresh) return undefined
+    const timer = setInterval(() => { if (document.visibilityState !== 'hidden') onRefresh() }, RECHECK_MS)
+    return () => clearInterval(timer)
+  }, [behind, onRefresh])
   if (behind <= 0) return null
   return (
     <div className="stale-notice" role="status">
@@ -20,7 +30,7 @@ export default function StaleSlateNotice({ slateDate, today, onRefresh }) {
         <strong>Today&apos;s slate is not published yet.</strong>{' '}
         You are looking at {fmtDateLong(slateDate)} ({behind === 1 ? 'yesterday' : `${behind} days ago`}).
         Its matches have kicked off; results appear as they are settled. A new day&apos;s slate is
-        published shortly after midnight (Johannesburg time): check again in a few minutes.
+        published shortly after midnight (Johannesburg time); this page looks for it every few minutes.
       </p>
       {onRefresh && <button type="button" className="btn" onClick={onRefresh}>Check again</button>}
     </div>
