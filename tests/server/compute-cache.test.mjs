@@ -16,7 +16,7 @@ vi.mock('../../scripts/lib/stats.mjs', async (importOriginal) => {
   }
 })
 const stats = await import('../../scripts/lib/stats.mjs')
-const { createApp } = await import('../../server/app.mjs')
+const { createApp, CACHE_SWEEP_AT, CACHE_MAX } = await import('../../server/app.mjs')
 
 const D = '2026-12-02'
 const day = slate(D, [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({ id: 'a' })] }])
@@ -88,5 +88,26 @@ describe('B-32 computed answers are cached with the slates', () => {
     await request(app).get('/api/stats')
     await request(app).get('/api/stats')
     expect(stats.computeStats).toHaveBeenCalledTimes(2)
+  })
+})
+
+// B-38: a slate entry was kept for every date ever asked for, including dates with no slate.
+describe('B-38 the in-process cache is bounded', () => {
+  const dates = (n, from = 0) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2020, 0, 1) + (from + i) * 86_400_000).toISOString().slice(0, 10))
+
+  it('drops expired entries once it passes the sweep size', async () => {
+    const app = createApp({ store: store(), log: () => {}, cacheTtlMs: 1, rateLimitPerMin: 100_000 })
+    for (const d of dates(CACHE_SWEEP_AT + 50)) await request(app).get(`/api/slate?date=${d}`)
+    expect(app.locals.cacheSize()).toBeGreaterThan(0)
+    expect(app.locals.cacheSize()).toBeLessThanOrEqual(CACHE_SWEEP_AT + 1)
+  })
+
+  it('never holds more than the cap while entries are fresh, and still serves', async () => {
+    const app = createApp({ store: store(), log: () => {}, cacheTtlMs: 60_000, rateLimitPerMin: 100_000 })
+    for (const d of dates(CACHE_MAX + 40)) await request(app).get(`/api/slate?date=${d}`)
+    expect(app.locals.cacheSize()).toBeGreaterThanOrEqual(CACHE_MAX - 1)
+    expect(app.locals.cacheSize()).toBeLessThanOrEqual(CACHE_MAX)
+    const r = await request(app).get(`/api/slate?date=${D}`)
+    expect(r.status).toBe(200)
   })
 })

@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (ticket legs grade when a merge renamed their pick) · commit see `git log -1` · tests 1876/1876 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (B-38: the server's in-process cache is bounded) · commit see `git log -1` · tests 1878/1878 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## B-38: the server's in-process cache is bounded (2026-12-14)
+- **Problem (backlog B-38):** `cached()` in server/app.mjs stored an entry for every valid date asked for (also dates with no slate) and never removed expired ones. On Vercel it matters more than the note said: only the instance that runs a refresh calls `clearCache()`, so other instances never emptied the map.
+- **Fix:** past 100 entries (`CACHE_SWEEP_AT`) an insert drops expired entries; the map never holds more than 500 (`CACHE_MAX`), oldest dropped first. `app.locals.cacheSize()` for tests.
+- **Tests:** tests/server/compute-cache.test.mjs (150 dates with a 1 ms TTL leave at most 101 entries; 540 fresh dates stay at the cap and the API still answers). Both fail without the fix.
+- Verify: 1878 passed (12 skipped), coverage 97.68 % statements.
 
 ## Ticket legs grade when a merge renamed their pick (2026-12-14)
 - **Found live:** after today's rows merged, the tips' picks took the kept row's team name ("Neftchi Baku to win" became "FK Neftchi to win", "Antigua GFC to win" became "Antigua Guatemala to win"). Published ticket legs keep the old text, and `gradeLeg` looked a leg's grade up by exact market and pick, so those legs would have stayed pending after full time.

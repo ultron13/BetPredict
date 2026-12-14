@@ -255,7 +255,7 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 - **Fix:** a build-size check (e.g. fail when `dist/assets/index-*.js` exceeds 350 kB) in verify; an API latency smoke test against the e2e server with a generous p95 bound.
 - **Verify:** the check fails on an artificially inflated bundle, then passes.
 
-### B-38 The in-process cache keeps an entry for every date ever asked for · open
+### B-38 The in-process cache keeps an entry for every date ever asked for · done (2026-12-14): expired entries swept past 100, hard cap 500 (oldest first)
 - **Priority:** P3   **Area:** performance / reliability
 - **Where:** `server/app.mjs` `cached()`: `slate:{date}` (and `slate-body:{date}`) entries are stored for any valid date, including dates with no slate (a cached `null`), and expired entries are only replaced, never evicted.
 - **Evidence:** code reading in iteration 17. Keys are bounded by `DATE_RE` plus calendar validation, not by the retained dates; the map is emptied by `clearCache()` after each refresh (hourly with the default auto-update), so growth is at most one small entry per distinct date requested per hour.
