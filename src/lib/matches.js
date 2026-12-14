@@ -36,6 +36,21 @@ export function kickoffDay(m, slateDate, timeZone) {
   return d && d !== slateDate ? fmtDayMonth(d) : null
 }
 
+/**
+ * A start as the viewer reads it: "21:45", or "15 Dec 04:45" when it falls on another date than
+ * the slate in their zone. The Builder's picker showed the sources' UTC clock (live 2026-12-14:
+ * Juventus v Monza "19:45" in Johannesburg, where it starts at 21:45). Null with no time.
+ */
+export function kickoffLabel(m, slateDate, timeZone) {
+  const time = fmtKickoff(m, timeZone)
+  if (!time) return null
+  const day = kickoffDay(m, slateDate, timeZone)
+  return day ? `${day} ${time}` : time
+}
+
+/** The viewer's date ("YYYY-MM-DD") of a ticket or slip leg: from its start, else the date it was built for. */
+export const legDate = (leg, start, timeZone) => localDateOf(start, timeZone) ?? leg.date ?? null
+
 export const SETTLED = new Set(['won', 'lost', 'void'])
 
 /**

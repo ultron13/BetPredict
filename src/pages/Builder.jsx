@@ -16,7 +16,7 @@ import {
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
-import { legStart } from '../lib/matches.js'
+import { legStart, legDate, kickoffLabel } from '../lib/matches.js'
 
 /** What a leg's market means for the bet (B13). */
 const legNote = (market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
@@ -72,13 +72,14 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
     return m && !m.result ? dedupeByOutcome(selectionOptions(m, leg.sport, leg.date), leg.key) : []
   }, [slate, leg])
   const own = isValidOdds(leg.userOdds)
+  const start = legStart(leg, [slate])
   return (
     <li className="leg">
       <div className="leg-main">
         <span className="leg-n num" aria-hidden="true">{index + 1}</span>
         <div className="leg-match">
           <p className="leg-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> {leg.home} v {leg.away}</p>
-          <p className="leg-meta">{fmtDateShort(leg.date)} · {fmtKickoff({ ...leg, kickoffUtc: legStart(leg, [slate]) }) || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
+          <p className="leg-meta">{fmtDateShort(legDate(leg, start))} · {fmtKickoff({ ...leg, kickoffUtc: start }) || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
           {legNote(leg.market) && <p className={`leg-note ${isHighUncertainty(leg.market) ? 'tag-uncertain' : ''}`}>{legNote(leg.market)}</p>}
         </div>
         <ResultBadge status={grade} />
@@ -255,7 +256,7 @@ function Picker({ slate, slipApi }) {
               const { Icon, name } = sportMeta(sk)
               return (
                 <li key={`${sk}|${m.id}`} className="pick-match">
-                  <p className="pick-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> <strong>{m.home} v {m.away}</strong> <span className="muted">{m.time ?? m.kickoff ?? 'TBC'}</span></p>
+                  <p className="pick-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> <strong>{m.home} v {m.away}</strong> <span className="muted">{kickoffLabel(m, slate.slateDate) ?? 'TBC'}</span></p>
                   <ul className="pick-options">
                     {options.map((o) => {
                       const on = slipApi.has(o.key)

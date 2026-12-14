@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (today is the slates' day in every time zone) · commit see `git log -1` · tests 1921/1921 (12 skipped), e2e 63/63 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (kick-offs in the viewer's clock on the Builder and tickets) · commit see `git log -1` · tests 1926/1926 (12 skipped), e2e 64/64 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Kick-offs in the viewer's clock on the Builder and tickets (2026-12-14)
+- **Found (production, browsers in Johannesburg and Tokyo):** the Builder's "Add selections" list showed Juventus v Monza at "19:45" in every zone, the sources' UTC clock (`m.kickoff` of the raw slate), though it starts at 21:45 in Johannesburg and 04:45 on 15 Dec in Tokyo. Ticket legs (Accumulators, Builder slip) took their day from the date the slate was built for, so in Tokyo a leg read "04:45" (Accumulators) or "Mon 14 Dec · 04:45" (Builder) for a Tuesday start.
+- **Fix:** `kickoffLabel()` and `legDate()` (`src/lib/matches.js`): the start in the viewer's zone, with its day where that differs from the slate's; used by the Builder picker, the Builder slip legs and the Accumulators leg table. The assistant's fixture cards also show the day (`kickoffDay`).
+- **Tests:** `tests/ui/local-kickoff.test.jsx` (Johannesburg / Tokyo / Honolulu labels, leg dates, fixture cards), `tests/ui/builder.test.jsx` (picker and slip leg, ticket leg after the slate's midnight), `e2e/features.spec.mjs` (Tokyo: the picker reads "15 Dec 04:45"; with the old code "Arsenal v Chelsea 19:45").
+- **Verify:** 1926 passed (12 skipped), coverage 97.71 % statements; e2e 64/64.
 
 ## "Today" is the slates' day in every time zone (2026-12-14)
 - **Found (production, browser in Pacific/Honolulu at 21:30 on 13 Dec = 09:30 on the 14th in Johannesburg):** the day switch said "Today Sun 13 Dec" over 14 Dec's slate, offered the 14th again as "Tomorrow" and never the 16th. The app took "today" from the viewer's local date (`localISODate()`), the slates from Africa/Johannesburg. Every viewer west of Johannesburg saw this each evening, the Americas included.

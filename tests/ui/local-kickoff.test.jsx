@@ -162,3 +162,27 @@ describe('a ticket\'s pending AI summary says why (live 2026-12-13: "Check back 
     expect(aiPendingText(undefined)).toBe('The AI summary is still being written. Check back shortly.')
   })
 })
+
+describe('a start as the viewer reads it, with its day when that differs from the slate\'s', async () => {
+  const { kickoffLabel, legDate } = await import('../../src/lib/matches.js')
+  const { render, screen } = await import('@testing-library/react')
+  const { FixtureCards } = await import('../../src/components/AssistantPanel.jsx')
+  const juv = { kickoff: '19:45', kickoffUtc: '2026-12-14T19:45:00.000Z' }
+  it('converts the instant and names the next day where it is one', () => {
+    expect(kickoffLabel(juv, '2026-12-14', 'Africa/Johannesburg')).toBe('21:45')
+    expect(kickoffLabel(juv, '2026-12-14', 'Asia/Tokyo')).toBe('15 Dec 04:45')
+    expect(kickoffLabel(juv, '2026-12-14', 'Pacific/Honolulu')).toBe('09:45')
+    expect(kickoffLabel({ kickoff: '18:00' }, '2026-12-14', 'Asia/Tokyo')).toBe('18:00') // zone unknown
+    expect(kickoffLabel({ kickoff: 'TBD' }, '2026-12-14')).toBeNull()
+  })
+  it('dates a leg from its start, else from the day it was built for', () => {
+    expect(legDate({ date: '2026-12-14' }, juv.kickoffUtc, 'Asia/Tokyo')).toBe('2026-12-15')
+    expect(legDate({ date: '2026-12-14' }, juv.kickoffUtc, 'Africa/Johannesburg')).toBe('2026-12-14')
+    expect(legDate({ date: '2026-12-14' }, null)).toBe('2026-12-14')
+    expect(legDate({}, null)).toBeNull()
+  })
+  it('gives the assistant\'s fixture cards the day too', () => {
+    render(<FixtureCards matches={[{ id: 'j', sportKey: 'football', home: 'Juventus', away: 'Monza', league: 'Serie A', time: '04:45', kickoffDay: '15 Dec' }]} />)
+    expect(screen.getByText(/Serie A · 15 Dec 04:45 · No prediction/)).toBeInTheDocument()
+  })
+})
