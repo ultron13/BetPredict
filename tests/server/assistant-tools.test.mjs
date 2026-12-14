@@ -285,6 +285,13 @@ describe('finding a match by name (2026-12-14)', () => {
     expect(await find('Hull v Tottenham Hotspur')).toBe('Hull City v Spurs')
     expect(await find('Atletico')).toBe('Atlético Madrid v Getafe')
   })
+  it('the team filters of get_match_options and find_selections know teams the same way', async () => {
+    expect((await runTool('get_match_options', { team: 'Tottenham' }, st())).matches.map((x) => x.match)).toEqual(['Hull City v Spurs'])
+    const sel = await runTool('find_selections', { team: 'Hull v Tottenham' }, st())
+    expect(sel.total).toBeGreaterThan(0)
+    expect(new Set(sel.selections.map((x) => x.match))).toEqual(new Set(['Hull City v Spurs']))
+    expect((await runTool('find_selections', { team: 'Atletico' }, st())).selections.every((x) => x.match === 'Atlético Madrid v Getafe')).toBe(true)
+  })
   it('still finds nothing for a pair that is not a fixture', async () => {
     expect((await runTool('get_match_predictions', { match: 'Espanyol v Getafe' }, st())).error).toMatch(/^No match on the 2026-12-14 slate involves/)
   })

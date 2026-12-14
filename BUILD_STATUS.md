@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (the assistant finds a match by "Home v Away" and full names) · commit see `git log -1` · tests 1999/1999 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (the assistant's team filters know teams like its match lookup) · commit see `git log -1` · tests 2001/2001 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — the assistant's team filters know teams the way its match lookup does
+
+After PR #223 taught `resolveMatch` "Home v Away" and full names, the `team` filters still matched one team's listed name only: get_match_options, and find_selections and build_accumulator (both through `findSelections`), found nothing for "Tottenham" on a slate listing "Spurs". The matcher moved to shared/slip.mjs (`matchFitsName`, `teamFits`) and every one of these uses it. Tests: tests/server/assistant-tools.test.mjs (fails on the old code), tests/shared/slip.test.mjs.
 
 ## 2026-12-14 — the assistant's tools find a match by "Home v Away" and by full names
 

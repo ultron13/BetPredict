@@ -3,7 +3,7 @@ import {
   selectionOptions, findSelection, findSelections, slipSummary, legOdds, gradeSlipLeg, gradeSlip, slipStatus, autoBuild,
   slipText, sanitizeSlip, selectionKey, slipGroup, isValidOdds, isValidStake, rankSelections, isResultLeg,
   DOUBLE_CHANCE, MAX_LEGS, RISK_TIERS, DRAW_NO_BET, csPick, parseHandicap, legFactor, settleSlip, legSpec, MARKET_FILTERS,
-  parseDecimal,
+  parseDecimal, matchFitsName, teamFits,
 } from '../../shared/slip.mjs'
 import { scoreMatrix, marketOutcome } from '../../shared/models/score-matrix.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
@@ -536,5 +536,15 @@ describe('parseDecimal', () => {
     expect(parseDecimal('250')).toBe(250)
     expect(parseDecimal('0')).toBe(0)
     for (const bad of ['', ' ', '1,000', '12,500', '1.000,50', '1,000.50', '1.2.3', '-5', '1e3', 'abc', '1,', ',5', null, undefined]) expect(parseDecimal(bad)).toBeNull()
+  })
+})
+
+describe('matchFitsName / teamFits', () => {
+  const m = { home: 'Hull City', away: 'Spurs' }
+  it('takes either order and a short or full team name; a pair that is not the fixture does not fit', () => {
+    for (const q of ['Hull v Spurs', 'tottenham vs hull', 'Tottenham Hotspur', 'hull', 'Hull City - Spurs']) expect(matchFitsName(m, q), q).toBe(true)
+    for (const q of ['Arsenal', 'Hull v Arsenal', '']) expect(matchFitsName(m, q), q).toBe(false)
+    expect(teamFits('Atlético Madrid', 'atletico')).toBe(true)
+    expect(teamFits('Man City', 'manchester united')).toBe(false)
   })
 })
