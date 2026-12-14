@@ -2,9 +2,11 @@
 // where it came from so the UI can say whether it is showing live or snapshot data.
 
 export class HttpError extends Error {
-  constructor(status, url) {
+  /** `code`: the API's own error code ("not_found", "invalid_date") when it answered in JSON. */
+  constructor(status, url, code = null) {
     super(`HTTP ${status} for ${url}`)
     this.status = status
+    this.code = code
   }
 }
 
@@ -14,7 +16,13 @@ export class HttpError extends Error {
  */
 export async function fetchJson(url, { signal } = {}) {
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' })
-  if (!res.ok) throw new HttpError(res.status, url)
+  if (!res.ok) {
+    let code = null
+    if ((res.headers.get('content-type') || '').includes('json')) {
+      try { code = (await res.json())?.error ?? null } catch { /* not the API's JSON */ }
+    }
+    throw new HttpError(res.status, url, typeof code === 'string' ? code : null)
+  }
   const type = res.headers.get('content-type') || ''
   // Static hosts answer unknown /api paths with index.html — that is not data.
   if (!type.includes('json')) throw new Error(`Not JSON: ${url}`)
@@ -39,6 +47,10 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
     errors.push(`${apiUrl}: unexpected payload`)
   } catch (e) {
     if (e.name === 'AbortError') throw e
+    // The API answered that it has no such slate, or that the date is not one: the snapshots
+    // cannot know better, and saying none "responded" was not true (live 2026-12-14: a link
+    // to 1 Nov read "Neither the live API nor the static snapshot responded (4 attempts)").
+    if (e instanceof HttpError && e.code && (e.status === 404 || e.status === 400)) throw e
     errors.push(e.message)
   }
   for (const url of staticUrls) {

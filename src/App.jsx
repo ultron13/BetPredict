@@ -9,6 +9,7 @@ import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
 import { fmtDateLong, fmtAgo, slateToday } from './lib/format.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
+import MissingSlate, { isMissingSlate } from './components/MissingSlate.jsx'
 import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
@@ -218,6 +219,8 @@ export default function App() {
   } else if (route.standalone || route.noSlate) {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
+  } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(data.slate.error)) {
+    body = <MissingSlate date={date} error={data.slate.error} dates={data.dates} onToday={() => setDate(slateToday())} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
   } else if (!slate) {
