@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (provisional tickets say when their AI summary comes) · commit see `git log -1` · tests 1982/1982 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (mixed tickets say they are not summarised) · commit see `git log -1` · tests 1982/1982 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — mixed tickets no longer read as a failed AI summary
+
+Found live: every mixed ticket (legs over three days, I-21) said "No AI summary was generated for this accumulator.", though no mixed ticket is ever summarised (only each day's own tickets are; whether to change that is open owner decision 2). A ticket with dated legs now says "Mixed tickets are not summarised by the AI; each day's own tickets are." Test: IMP-21-5 in tests/ui/accumulators.test.jsx (fails on the old code).
 
 ## 2026-12-14 — provisional tickets no longer read as a failed AI summary
 
