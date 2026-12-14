@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (builder warns about legs no result source lists) · commit see `git log -1` · tests 1892/1892 (12 skipped) · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (B-39: API latency budget in the production smoke test) · commit see `git log -1` · tests 1894/1894 (12 skipped) · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## B-39: API latency budget in the production smoke test (2026-12-14)
+- **Problem (backlog B-39, second half):** API response times were measured in sweeps, but nothing failed if they regressed.
+- **Fix:** config/budgets.json `api.p95Ms` (2,000 ms for /api/health, /api/dates, /api/slate?tickets=count, /api/stats; 10 samples). `percentile` and `latencyProblems` in scripts/check-budgets.mjs; `npm run smoke:prod` times 10 sequential GETs per route and fails over budget or with no successful response.
+- **Measured on production today:** p50 104–320 ms, p95 372–812 ms (first request pays a cold start). The new smoke test passed against production in 7.2 s.
+- **Tests:** tests/scripts/check-budgets.test.mjs.
 
 ## Builder warns about legs no result source lists (2026-12-14)
 - **Why:** the midnight tickets now skip such games (PR #154), but a user could still put one in their own accumulator, which would then never settle. Settlement marks each unsettled tipped match hourly with its result source (`resultSource.provider`; 3 of today's 46 tipped games had none).

@@ -33,6 +33,27 @@ export async function bundleProblems(distDir, budgets) {
   return problems
 }
 
+/** The p-th percentile (0-100) of `ms` by the nearest-rank method; null for no samples. */
+export function percentile(ms, p) {
+  const v = [...ms].filter(Number.isFinite).sort((a, b) => a - b)
+  if (!v.length) return null
+  return v[Math.min(v.length - 1, Math.max(0, Math.ceil((p / 100) * v.length) - 1))]
+}
+
+/**
+ * B-39: what is over the API latency budget. `samples` maps a route to its response times in
+ * ms (one sequential GET each); a route with no budget is ignored, one with no samples fails.
+ */
+export function latencyProblems(samples, budgets) {
+  const problems = []
+  for (const [route, budget] of Object.entries(budgets.api?.p95Ms ?? {})) {
+    const p95 = percentile(samples[route] ?? [], 95)
+    if (p95 == null) problems.push(`${route}: no successful response to time`)
+    else if (p95 > budget) problems.push(`${route} p95 is ${Math.round(p95)} ms, over its ${budget} ms budget`)
+  }
+  return problems
+}
+
 /** How many matches a slate body lists, across its sports (0 when it lists none). */
 export const slateMatchCount = (body) => (Array.isArray(body?.sports) ? body.sports.reduce((n, s) => n + (Array.isArray(s?.matches) ? s.matches.length : 0), 0) : 0)
 

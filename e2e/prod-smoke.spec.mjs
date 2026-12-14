@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib'
 import http from 'node:http'
 import https from 'node:https'
 import { PUBLIC_PAGES, SMOKE_WIDTHS, pageProblems, healthProblems, confirmAge } from './smoke.mjs'
-import { loadBudgets, slateProblems, slateMatchCount } from '../scripts/check-budgets.mjs'
+import { loadBudgets, slateProblems, slateMatchCount, latencyProblems } from '../scripts/check-budgets.mjs'
 
 test('/api/health is ok and no service-level objective is missed', async ({ request, baseURL }) => {
   const res = await request.get(new URL('/api/health', baseURL).href)
@@ -32,6 +32,21 @@ test('/api/slate is within its size budget (S-13, config/budgets.json)', async (
   const raw = gzipped ? gunzipSync(body) : body
   const matches = slateMatchCount(JSON.parse(raw.toString('utf8')))
   expect(slateProblems({ rawBytes: raw.length, gzipBytes: gzipped ? body.length : raw.length, matches }, await loadBudgets())).toEqual([])
+})
+
+test('the public API answers within its latency budget (B-39, config/budgets.json)', async ({ request, baseURL }) => {
+  const budgets = await loadBudgets()
+  const samples = {}
+  // Sequential, a few GETs per route: a light read of production.
+  for (const route of Object.keys(budgets.api.p95Ms)) {
+    samples[route] = []
+    for (let i = 0; i < budgets.api.samples; i++) {
+      const t = performance.now()
+      const res = await request.get(new URL(route, baseURL).href)
+      if (res.ok()) samples[route].push(performance.now() - t)
+    }
+  }
+  expect(latencyProblems(samples, budgets)).toEqual([])
 })
 
 for (const width of SMOKE_WIDTHS) {
