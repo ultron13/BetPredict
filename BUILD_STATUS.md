@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (Overview source names wrap on phones) · commit see `git log -1` · tests 1873/1873 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (day chips say what an unsettled day's number is) · commit see `git log -1` · tests 1874/1874 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Day chips say what an unsettled day's number is (2026-12-14)
+- **Found live (Results, 390 px):** the chips read "Today 107" beside "Sun 13 Dec 103–69". The 107 is the day's match count (the button's accessible name says "107 matches"), but on screen it looked like a score.
+- **Fix:** `DateNavigator` (src/components/filters.jsx) shows "107 matches" for a day with nothing settled; settled days keep "won–lost".
+- **Test:** tests/ui/date-navigator-names.test.jsx.
+- Verify: 1874 passed (12 skipped), coverage 97.68 % statements.
 
 ## Overview source names wrap on phones (2026-12-14)
 - **Found live (390 px):** the Overview's "Recently updated sources" list cut provider names to "BetPredict M…", "The Odds …" and "FootballWhispers…", so three of nine rows could not be read.
