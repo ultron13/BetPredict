@@ -169,6 +169,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
           : acca.ai?.summary ? <p>{acca.ai.summary}</p>
             : acca.aiSkipped ? <p className="muted">No AI summary for this ticket (summaries are written for ticket 1 of each size).</p>
               : acca.aiPending ? <p className="muted">{aiPendingText(slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })}</p>
+              : slate.accumulatorsMeta?.provisional ? <p className="muted">Not written yet: AI summaries come with the final tickets, posted at midnight (Johannesburg time).</p>
               : <p className="muted">No AI summary was generated for this accumulator.</p>}
       </section>
 
