@@ -224,7 +224,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   )
 }
 
-function Picker({ slate, slipApi }) {
+function Picker({ slate, slipApi, upcoming = [], setDate }) {
   const [sport, setSport] = useState('all')
   const [market, setMarket] = useState('any')
   const [minProb, setMinProb] = useState('0')
@@ -239,6 +239,10 @@ function Picker({ slate, slipApi }) {
     return () => clearInterval(t)
   }, [])
   const started = useMemo(() => slate.sports.reduce((n, s) => n + s.matches.filter((m) => !m.result && hasStarted(m, now)).length, 0), [slate, now])
+  // No filter can bring back a slate whose every match has kicked off or finished (live
+  // 2026-12-14, late evening: "try another sport, market or a lower minimum chance").
+  const anyOpen = useMemo(() => slate.sports.some((s) => s.matches.some((m) => !m.result && !hasStarted(m, now))), [slate, now])
+  const next = upcoming.find((u) => u?.date > slate.slateDate && u.matches > 0)
 
   const rows = useMemo(() => {
     const group = MARKET_FILTERS[market]
@@ -264,7 +268,14 @@ function Picker({ slate, slipApi }) {
         <Select label="Minimum estimated chance" value={minProb} options={CHANCE_OPTIONS} onChange={(v) => { setMinProb(v); setLimit(PAGE) }} />
       </div>
       {started > 0 && <p className="muted picker-note">{started} {started === 1 ? 'match has' : 'matches have'} kicked off and {started === 1 ? 'is' : 'are'} not listed.</p>}
-      {rows.length === 0 ? (
+      {!anyOpen ? (
+        <EmptyState
+          title="No open matches on this slate"
+          action={next && setDate ? <button type="button" className="btn" onClick={() => setDate(next.date)}>Open {fmtDateShort(next.date)}</button> : null}
+        >
+          Every match on the {fmtDateShort(slate.slateDate)} slate has kicked off or finished.{next && setDate ? ` ${fmtDateShort(next.date)} has ${next.matches} ${next.matches === 1 ? 'match' : 'matches'}.` : ''}
+        </EmptyState>
+      ) : rows.length === 0 ? (
         <EmptyState title="No selections match">Try another sport, market or a lower minimum chance.</EmptyState>
       ) : (
         <>
@@ -380,7 +391,7 @@ function SavedList({ slipApi, slates }) {
   )
 }
 
-export default function Builder({ slate, onAsk, go }) {
+export default function Builder({ slate, onAsk, go, upcoming, setDate }) {
   const slipApi = useSlipContext()
   const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)
   const slates = useSlates(dates, slate)
@@ -395,7 +406,7 @@ export default function Builder({ slate, onAsk, go }) {
       </div>
       <div className="builder-grid">
         <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
-        <Picker slate={slate} slipApi={slipApi} />
+        <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} setDate={setDate} />
       </div>
       <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">
         <SyncNotice slipApi={slipApi} />

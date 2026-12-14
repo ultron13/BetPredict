@@ -1,10 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (hit-rate counts with separators) · commit see `git log -1` · tests 2005/2005 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (builder: whole slate kicked off → next day) · commit see `git log -1` · tests 2006/2006 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## 2026-12-15 — the builder says when the whole slate has kicked off, and offers the next day
+
+- Live at 23:50 (Johannesburg): the builder's list read "132 matches have kicked off and are not listed. No selections match: try another sport, market or a lower minimum chance", though no filter could bring a match back.
+- `src/pages/Builder.jsx`: when no match on the slate is still open, the list says "No open matches on this slate · Every match on the Mon 14 Dec slate has kicked off or finished", and, when the next day has a slate, names its match count with an "Open Tue 15 Dec" button (the page's `setDate` and `upcoming`).
+- Test: `tests/ui/builder.test.jsx` (fails on the old code).
 ## 2026-12-14 — hit-rate rows write large counts with separators
 
 - Live, Performance → Individual predictions: the summary said "n = 1,650 graded" and the Football row under it "n = 1650 · 717–933". The bar rows, the daily record and rolling tables, the reliability table and the accumulator size table printed raw numbers.

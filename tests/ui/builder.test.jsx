@@ -225,6 +225,23 @@ describe('Builder page', () => {
     expect(screen.getAllByText('1 match has kicked off and is not listed.').length).toBeGreaterThan(0)
   })
 
+  it('says when every match on the slate has kicked off, and offers the next day instead of other filters (live 2026-12-14)', async () => {
+    // Live at 23:50: "132 matches have kicked off and are not listed. No selections match: try another
+    // sport, market or a lower minimum chance", which no filter could change.
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T22:00:00Z'))
+    onTestFinished(() => vi.useRealTimers())
+    const s = testSlate()
+    for (const sp of s.sports) for (const m of sp.matches) m.kickoffUtc = '2026-12-04T14:00:00.000Z'
+    const setDate = vi.fn()
+    renderWith(s, <Builder slate={s} upcoming={[{ date: '2026-12-05', matches: 12, tickets: 6 }]} setDate={setDate} />)
+    expect(screen.getByText('No open matches on this slate')).toBeInTheDocument()
+    expect(screen.queryByText('No selections match')).toBeNull()
+    expect(screen.getByText(/Every match on the Fri 4 Dec slate has kicked off or finished\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Sat 5 Dec' }))
+    expect(setDate).toHaveBeenCalledWith('2026-12-05')
+  })
+
   it('shows kick-offs in the viewer\'s clock and day, not the sources\' UTC label (live 2026-12-14)', async () => {
     // The tests run in UTC; a stale "10:00" label with a later instant shows which one is read.
     // The clock is before that kick-off: a match that has started is not offered.
