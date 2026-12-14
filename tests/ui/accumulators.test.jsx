@@ -250,15 +250,22 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     const slip = { saved: [], loadLegs: vi.fn(), track }
     const { rerender } = render(<></>)
     const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
-    const view = (sl) => (
+    const view = (sl, ahead = new Map([['2026-12-05', tomorrow]])) => (
       <SlipContext.Provider value={sl}>
         <SlateContext.Provider value={ctx}>
-          <Accumulators slate={s} params={new URLSearchParams({ view: 'mixed', size: String(acca.size), ticket: String(acca.ticket) })} setParams={vi.fn()} today="2026-12-04" days={['2026-12-05']} upcoming={[]} setDate={vi.fn()} aheadSlates={new Map([['2026-12-05', tomorrow]])} />
+          <Accumulators slate={s} params={new URLSearchParams({ view: 'mixed', size: String(acca.size), ticket: String(acca.ticket) })} setParams={vi.fn()} today="2026-12-04" days={['2026-12-05']} upcoming={[]} setDate={vi.fn()} aheadSlates={ahead} />
         </SlateContext.Provider>
       </SlipContext.Provider>
     )
+    // Before the next day has loaded (live 2026-12-14: an early click tracked 4 of 6 legs): no shorter bet.
+    rerender(view(slip, new Map()))
+    const later = acca.legs.filter((l) => l.date === '2026-12-05').length
+    const early = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
+    expect(within(early).getByRole('button', { name: /Track as placed/ })).toBeDisabled()
+    expect(within(early).getByText(`${later} of ${acca.size} selections are not found yet on their day's predictions, so the ticket cannot be tracked whole.`)).toBeInTheDocument()
     rerender(view(slip))
     const card = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
+    expect(within(card).queryByText(/not found yet/)).toBeNull()
     await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
     // Live 2026-12-14: the legs on the next day were dropped, so a shorter bet was tracked under the ticket's name.
     const legs = track.mock.calls[0][0]

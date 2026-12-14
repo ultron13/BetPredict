@@ -118,8 +118,12 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
     go?.('/builder')
   }
   // Already tracked: a placed bet with exactly these selections.
-  const keys = useMemo(() => accaToSlipLegs(acca, slate, others).map((l) => l.key).sort().join('|'), [acca, slate, others])
+  const slipLegs = useMemo(() => accaToSlipLegs(acca, slate, others), [acca, slate, others])
+  const keys = slipLegs.map((l) => l.key).sort().join('|')
   const tracked = slip?.saved.some((s) => s.placedAt && s.legs.map((l) => l.key).sort().join('|') === keys)
+  // A mixed ticket's later days load after the page (live 2026-12-14: a click in the first
+  // seconds tracked 4 of 6 legs); a leg not found yet is never tracked as a shorter bet.
+  const missing = acca.legs.length - slipLegs.length
   return (
     <article className="acca" aria-label={`${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}`}>
       <header className="acca-head">
@@ -167,9 +171,14 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
         <CopySelections acca={acca} />
         {slip && <button type="button" className="btn" onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
-          <button type="button" className="btn" onClick={() => slip.track(accaToSlipLegs(acca, slate, others), name, { source: 'betpredict' })}>
+          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => slip.track(slipLegs, name, { source: 'betpredict' })}>
             <Ticket {...ICON} /> Track as placed
           </button>
+        )}
+        {slip && !tracked && missing > 0 && (
+          <span className="muted" id={`track-wait-${acca.size}-${acca.ticket ?? 1}`}>
+            {missing} of {acca.size} selections are not found yet on their day&apos;s predictions, so the ticket cannot be tracked whole.
+          </span>
         )}
         {slip && tracked && (
           <span className="acca-tracked">
