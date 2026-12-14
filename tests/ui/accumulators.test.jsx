@@ -235,4 +235,35 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(setDate).toHaveBeenLastCalledWith('2026-12-04')
     expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: null, batch: null })
   })
+
+  it('tracks every leg of a mixed ticket, including those on later days, and then shows it as tracked', async () => {
+    const { addMixedBatch } = await import('../../shared/mixed.mjs')
+    const s = testSlate()
+    const tomorrow = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: Array.from({ length: 6 }, (_, i) => match({
+      id: `n${i}`, home: `Next${i}`, away: `Other${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+      tips: [tip('model', 'Match Result', `Next${i} to win`, { prob: 0.6 })],
+    })) }])
+    s.mixed = { batches: addMixedBatch([], [s, tomorrow], { now: new Date('2026-12-04T05:00:00Z') }).batches }
+    const acca = s.mixed.batches[0].tickets.find((t) => t.status === 'built' && t.legs.some((l) => l.date === '2026-12-05') && t.legs.some((l) => l.date === '2026-12-04'))
+    expect(acca).toBeTruthy()
+    const track = vi.fn()
+    const slip = { saved: [], loadLegs: vi.fn(), track }
+    const { rerender } = render(<></>)
+    const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
+    const view = (sl) => (
+      <SlipContext.Provider value={sl}>
+        <SlateContext.Provider value={ctx}>
+          <Accumulators slate={s} params={new URLSearchParams({ view: 'mixed', size: String(acca.size), ticket: String(acca.ticket) })} setParams={vi.fn()} today="2026-12-04" days={['2026-12-05']} upcoming={[]} setDate={vi.fn()} aheadSlates={new Map([['2026-12-05', tomorrow]])} />
+        </SlateContext.Provider>
+      </SlipContext.Provider>
+    )
+    rerender(view(slip))
+    const card = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
+    await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
+    // Live 2026-12-14: the legs on the next day were dropped, so a shorter bet was tracked under the ticket's name.
+    const legs = track.mock.calls[0][0]
+    expect(legs.map((l) => l.matchId)).toEqual(acca.legs.map((l) => l.matchId))
+    rerender(view({ ...slip, saved: [{ placedAt: '2026-12-04T10:00:00Z', legs }] }))
+    expect(within(screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })).getByText('Tracked')).toBeInTheDocument()
+  })
 })
