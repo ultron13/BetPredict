@@ -192,6 +192,9 @@ test('in Tokyo the Builder lists a 19:45 UTC kick-off at 04:45 the next day, not
   // Live 2026-12-14: the picker showed Juventus v Monza at "19:45" (UTC) in every zone.
   const ctx = await browser.newContext({ timezoneId: 'Asia/Tokyo' })
   const page = await ctx.newPage()
+  // Midday on the test day: run after 19:45 UTC the game had kicked off, and the picker
+  // rightly no longer lists started games (failed in CI at 19:46 UTC, PR #221).
+  await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00.000Z`))
   let teams = null
   await page.route(/\/api\/slate(\?|$)/, async (route) => {
     const res = await route.fetch()
