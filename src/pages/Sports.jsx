@@ -2,11 +2,13 @@ import { ArrowUpRight } from 'lucide-react'
 import { Panel, AccuracyText, ICON, TableScroll } from '../components/ui.jsx'
 import { SPORT_ORDER, sportMeta } from '../lib/catalog.js'
 import { slateKpis } from '../lib/matches.js'
-import { fmtInt } from '../lib/format.js'
+import { fmtInt, fmtDateShort, slateToday } from '../lib/format.js'
 
 // `matches` is what the other pages list (today's finished games left out, I-19); the
-// "Settled today" column counts those finished games from the whole slate, as the Overview does.
-export default function Sports({ matches, allMatches = matches, stats, go }) {
+// "Settled" column counts those finished games from the whole slate, as the Overview does.
+// The slate shown may be another day's (live 2026-12-15, Thu 17 Dec: "Today's slate per sport").
+export default function Sports({ matches, allMatches = matches, stats, go, slate, today = slateToday() }) {
+  const day = !slate?.slateDate || slate.slateDate === today ? "Today's slate" : `The ${fmtDateShort(slate.slateDate)} slate`
   const bySport = {}
   const allBySport = {}
   for (const m of matches) (bySport[m.sportKey] ??= []).push(m)
@@ -15,7 +17,7 @@ export default function Sports({ matches, allMatches = matches, stats, go }) {
 
   return (
     <div className="page page--sports">
-      <Panel title="Coverage by sport" meta="Today's slate per sport, with each sport's settled record over the retained window.">
+      <Panel title="Coverage by sport" meta={`${day} per sport, with each sport's settled record over the retained window.`}>
         <TableScroll className="table-scroll">
           <table className="data-table">
             <thead>
@@ -25,7 +27,7 @@ export default function Sports({ matches, allMatches = matches, stats, go }) {
                 <th scope="col" className="ta-r">Predictions</th>
                 <th scope="col" className="ta-r">With expert verdict</th>
                 <th scope="col" className="ta-r">Market-priced</th>
-                <th scope="col" className="ta-r">Settled today</th>
+                <th scope="col" className="ta-r">Settled on this slate</th>
                 <th scope="col">Hit rate (window)</th>
                 <th scope="col"><span className="sr-only">Open</span></th>
               </tr>

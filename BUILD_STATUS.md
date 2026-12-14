@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (no-ticket wording in the right tense) · commit see `git log -1` · tests 2011/2011 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Sports and Insights wording for other days) · commit see `git log -1` · tests 2013/2013 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Sports and Insights describe the day they show
+
+- Live, Thu 17 Dec (four games, no predictions): Sports said "Today's slate per sport" with a "Settled today" column, and Insights (and the Overview's "Where experts weigh in") "Only the model has picks for this slate", though no model pick exists.
+- `src/pages/Sports.jsx` names the slate's day when it is not today ("The Thu 17 Dec slate per sport"), with a "Settled on this slate" column. `Insights.jsx` and `Overview.jsx` say "No expert source has given a match-result verdict on this slate yet" unless the model does have picks.
+- Test: `tests/ui/other-day-wording.test.jsx` (fails on the old pages).
 
 ## 2026-12-15 — a day without tickets is described in the right tense
 
