@@ -110,6 +110,7 @@ describe('narrow-screen layout rules', () => {
     ['external links are at least 24 px high (B-35, WCAG 2.5.8: 20 px on /sources)', /\.ext-link \{ position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 24px;/],
     ['main controls are 44 px on touch phones (B-35)', /@media \(pointer: coarse\) and \(max-width: 480px\) \{\n {2}\.btn, \.sporttab, \.pick-opt, \.palette-trigger, \.daychip, select, input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\) \{ min-height: 44px; \}\n {2}\.icon-btn \{ min-width: 44px; min-height: 44px; \}/],
     ['a day chip keeps "116 matches" on one line (live 2026-12-14 at 375 px it wrapped)', /\.daychip-rec \{ font-size: 11px; color: var\(--ink-3\); white-space: nowrap; \}/],
+    ['the count on the selected Tracker filter is not faded (live 2026-12-14 axe: 3.49:1 on green)', /\.is-on > \.seg-count \{ opacity: 1; \}/],
     ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
   ])('%s', (_name, re) => {
     expect(css).toMatch(re)

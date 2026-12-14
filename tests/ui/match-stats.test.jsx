@@ -102,3 +102,25 @@ describe('retired placeholder picks are never shown or counted as predictions', 
     expect(screen.getByText(/One pick from the retired placeholder model is hidden: it was not a real prediction\./)).toBeInTheDocument()
   })
 })
+
+// Live axe scan 2026-12-14: 45 rows had aria-label on a role-less <span> (ignored by
+// screen readers), including "0 sources" on matches still waiting for predictions.
+describe('the source list on a match row', () => {
+  const row = (sources) => {
+    const [m] = enrichSlate(slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 's', tips: sources.map((source) => tip(source, 'Result', 'home')) })] }]))
+    return render(<SlateContext.Provider value={{ sources: {}, trackRecord: {}, slateDate: '2026-12-05' }}><MatchRow match={m} /></SlateContext.Provider>)
+  }
+  it('is a labelled group, so its count is announced', () => {
+    row(['forebet', 'statarea'])
+    expect(screen.getByRole('group', { name: '2 sources' })).toBeInTheDocument()
+  })
+  it('says "1 source" for one', () => {
+    row(['forebet'])
+    expect(screen.getByRole('group', { name: '1 source' })).toBeInTheDocument()
+  })
+  it('is left out when there are no sources yet', () => {
+    const { container } = row([])
+    expect(container.querySelector('.src-list')).toBeNull()
+    expect(container.querySelector('[aria-label="0 sources"]')).toBeNull()
+  })
+})
