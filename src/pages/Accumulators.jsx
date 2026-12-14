@@ -167,7 +167,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
         <CopySelections acca={acca} />
         {slip && <button type="button" className="btn" onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
-          <button type="button" className="btn" onClick={() => slip.track(accaToSlipLegs(acca, slate), name)}>
+          <button type="button" className="btn" onClick={() => slip.track(accaToSlipLegs(acca, slate), name, { source: 'betpredict' })}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}

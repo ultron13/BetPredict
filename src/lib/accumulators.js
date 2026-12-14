@@ -19,5 +19,5 @@ export const remoteAccumulators = {
   /** `ifRev`: the revision this edit is based on; a stale one is refused with 409 'conflict' (B-04). */
   update: async (id, s, ifRev) => fromServer(await call('PUT', `/api/accumulators/${encodeURIComponent(id)}`, { ...syncFields(s), ...(Number.isInteger(ifRev) ? { ifRev } : {}) })),
   remove: (id) => call('DELETE', `/api/accumulators/${encodeURIComponent(id)}`),
-  importItems: (items) => call('POST', '/api/accumulators/import', { items: items.map((s) => ({ ...syncFields(s), id: s.id, results: s.results ?? {} })) }),
+  importItems: (items) => call('POST', '/api/accumulators/import', { items: items.map((s) => ({ ...syncFields(s), id: s.id, results: s.results ?? {}, ...(s.source ? { source: s.source } : {}) })) }),
 }

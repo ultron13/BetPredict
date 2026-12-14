@@ -268,6 +268,9 @@ describe('accumulators client', () => {
     expect(await remoteAccumulators.remove('a')).toBeNull()
     expect(await remoteAccumulators.importItems([{ id: 'loc', legs: [leg(1)], results: {} }])).toEqual({ imported: 1, skipped: 0 })
     expect(JSON.parse(fn.mock.calls[4][1].body).items[0].id).toBe('loc')
+    // A ticket tracked in this browser keeps its origin when moved into the account (2026-12-14).
+    await remoteAccumulators.importItems([{ id: 'bp', legs: [leg(1)], results: {}, source: 'betpredict' }])
+    expect(JSON.parse(fn.mock.calls[5][1].body).items[0].source).toBe('betpredict')
 
     vi.stubGlobal('fetch', vi.fn(async () => res({ error: 'limit', message: 'Too many.' }, 409)))
     await expect(remoteAccumulators.create({ legs: [] })).rejects.toMatchObject({ status: 409, message: 'Too many.' })

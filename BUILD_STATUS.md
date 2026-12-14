@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (a ticket never holds one game twice under two spellings, on one day) · commit see `git log -1` · tests 1943/1943 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
+_Last iteration: 2026-12-14 (a tracked BetPredict ticket is filed "From BetPredict") · commit see `git log -1` · tests 1944/1944 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A tracked BetPredict ticket is filed "From BetPredict" (2026-12-14)
+- **Found (production, browser: Accumulators 13 Dec → "Track as placed" → Bet tracker):** the tracked "BetPredict 6-selection · ticket 1" was counted under "Your own" in "Saved accumulator outcomes by category". The category reads the saved bet's `source`, which nothing in the app set: `track()` did not take one, browser storage dropped it, and the account import did not send it (the API already accepted `source: 'betpredict'` on create and keeps it unchangeable after). So "From BetPredict" could never appear.
+- **Also checked, no change:** the tracker grades that ticket from the stored scores (5 of 6 legs won → lost), with no console error; the next hourly fetch is the first on #184's merge (re-checked next iteration).
+- **Fix:** Accumulators' "Track as placed" calls `track(…, { source: 'betpredict' })` (`src/pages/Accumulators.jsx`, `src/hooks/useSlip.js`); browser storage keeps `source` only when it is `betpredict`; `remoteAccumulators.importItems` sends it (`src/lib/accumulators.js`). A slip opened in the builder and saved stays the user's own.
+- **Tests:** `tests/ui/builder.test.jsx` (tracked ticket carries and stores the origin and is categorised "betpredict"; another tracked slip stays custom; storage read-back ignores other values), `tests/ui/sync.test.jsx` (import sends it). All three fail on the old code.
+- **Verify:** 1944 passed (12 skipped), coverage 97.75 % statements; e2e 64/64.
 
 ## A ticket never holds one game twice under two spellings (2026-12-14)
 - **Found (production, every retained ticket checked with `sameFixtureOnDay`):** today's mixed batch has four tickets with both "Al Ahly Cairo v Asyut Petroleum" and "Al Ahly v Asyut Petrol" as legs; 10–13 Dec have 65 more such pairs ("Leicester v Sheffield Wed" / "Sheffield Wednesday" in eight tickets, "Red Bull Salzburg v Sparta Praha" / "Salzburg v Sparta Prague", "Gil Vicente v Sporting CP" / "Sporting Lisbon" before that alias existed). `sameGameOnTicket` compared names only. Tomorrow's and Wednesday's provisional tickets have none.
