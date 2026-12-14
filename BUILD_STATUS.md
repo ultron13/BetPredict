@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (opening the assistant re-checks the allowance) · commit see `git log -1` · tests 1978/1978 (12 skipped), e2e 65/65 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (manual ticket rebuilds skip games already started) · commit see `git log -1` · tests 1979/1979 (12 skipped), e2e 65/65 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — manual ticket rebuilds skip games already started
+
+`npm run rebuild-accas` (used after an exclusion is added) rebuilt today's tickets without the kick-off cutoff the hourly fetch applies (I-19), so a mid-day rebuild could put a game already being played, or finished, into a ticket. `rebuild()` now passes `now` to `buildAccumulators` when the slate is today's or later (Johannesburg); a past slate is still rebuilt as it stood. Test: tests/scripts/rebuild-accas.test.mjs (fails on the old code).
 
 ## Opening the assistant re-checks the allowance (2026-12-14)
 - **Found (code read, after PR #207):** the app read the assistant's status once, when the page loaded; a tab opened before the allowance ran out still invited a question the server then refused.

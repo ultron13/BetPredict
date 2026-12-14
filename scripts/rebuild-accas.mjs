@@ -22,6 +22,7 @@ import { normalizeSlate } from '../shared/predictions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
+import { localDate, slateZone } from '../shared/dates.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -37,15 +38,18 @@ export function rebuild(slate, { now = new Date(), sizes = null, excluded = [] }
   // kept tickets held one is rebuilt too, so no ticket keeps an excluded leg.
   const { removed, sizesHit } = dropExcludedMatches(slate, excluded)
   const note = removed.length ? { excludedMatches: removed } : {}
+  // Today's or a later slate: a game that has kicked off is never a new leg (I-19, as in the
+  // fetch). A past slate is rebuilt as it stood, or every game would be left out.
+  const cutoff = slate.slateDate && slate.slateDate >= localDate(now, slateZone()) ? { now } : {}
   if (sizes?.length) {
     const only = ACCA_SIZES.filter((n) => sizes.includes(n) || sizesHit.includes(n))
-    const fresh = buildAccumulators(normalizeSlate(slate), { sizes: only })
+    const fresh = buildAccumulators(normalizeSlate(slate), { sizes: only, ...cutoff })
     const kept = (slate.accumulators || []).filter((a) => !only.includes(a.size))
     slate.accumulators = [...kept, ...fresh].sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
     slate.accumulatorsMeta = { ...(slate.accumulatorsMeta || {}), rebuiltSizes: only, rebuiltAt: now.toISOString(), ...note }
     return slate
   }
-  slate.accumulators = buildAccumulators(normalizeSlate(slate))
+  slate.accumulators = buildAccumulators(normalizeSlate(slate), cutoff)
   slate.accumulatorsMeta = { builtAt: now.toISOString(), rebuilt: true, ai: { status: 'skipped', count: 0, note: 'rebuilt without AI summaries' }, ...note }
   return slate
 }
