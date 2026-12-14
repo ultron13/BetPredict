@@ -31,7 +31,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # Retries a transient apt-mirror failure (scripts/ci/install-chromium.sh).
+      - run: bash scripts/ci/install-chromium.sh
       - run: npm run smoke:prod
       - if: failure()
         uses: actions/upload-artifact@v4

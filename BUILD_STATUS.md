@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (competition kept across fetch runs) · commit see `git log -1` · tests 1917/1917 (12 skipped), e2e 61/61 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (CI retries the browser install) · commit see `git log -1` · tests 1921/1921 (12 skipped), e2e 61/61 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## CI retries a failed browser install (2026-12-14)
+- **Found:** PR #177's e2e job failed before any test ran: `npx playwright install --with-deps chromium` stopped when the runner's apt mirror (packages.microsoft.com) answered 403. A re-run of the same job passed, so it blocked a merge for no code reason.
+- **Fix:** `scripts/ci/install-chromium.sh` makes up to 3 attempts, 30 s apart, with a warning per retry; a persistent failure still fails the job. `ci.yml` (e2e) and `smoke-prod.yml` run it.
+- **Tests:** `tests/scripts/install-chromium.test.mjs` runs the script with a fake `npx`: success first time, success after 2 failures, failure after 3 attempts, and both workflows use the script.
+- **Verify:** 1921 passed (12 skipped), coverage 97.71 % statements; CI's e2e job runs the script on this PR.
 
 ## A match keeps the competition a source stated on an earlier run (2026-12-14)
 - **Found (production):** of 13 Dec's 36 pending tips, 24 list Statarea as their result source. 23 are Serie D games, and Statarea's page shows no score for them yet, so pending is correct. Hibernian v Rangers had a score on the page (1:3) but was skipped: its competition is "SCOTLAND - LEAGUE CUP KNOCKOUT STAGE", which `EXTRA_TIME_POSSIBLE` excludes on purpose. Our slate had `league: null`, so the match was marked as Statarea-settled and would have been eligible as a ticket leg (#154) that never settles.
