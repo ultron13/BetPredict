@@ -1,9 +1,14 @@
 # Build status
-_Last iteration: 2026-12-14 (each page has its own title) · commit see `git log -1` · tests 1898/1898 (12 skipped) · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (focus moves to the new page's heading) · commit see `git log -1` · tests 1898/1898 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Focus moves to the new page's heading (2026-12-14)
+- **Found live:** after choosing a page in the sidebar, focus stayed on the sidebar link and nothing announced the new page: a screen-reader user heard nothing, a keyboard user tabbed through the sidebar again.
+- **Fix:** src/App.jsx focuses the page's `<h1>` (tabIndex -1) one frame after the path changes (after a closing menu returns its focus). Not on the first load, not when only the date or a filter changes, and not while a dialog (command palette, sign-in) holds focus. The ring shows for keyboard users only (`:focus-visible`).
+- **Tests:** tests/ui/app.test.jsx (every sidebar page focuses its heading; none on the first load; the command palette keeps its focus). e2e 27/27.
 
 ## Each page has its own title (2026-12-14)
 - **Found live:** every page's document title was "BetPredict — Sports Prediction Intelligence" (/results, /builder, /health …), so browser tabs, history and screen readers could not tell pages apart (WCAG 2.4.2 Page Titled).

@@ -174,6 +174,21 @@ export default function App() {
   // them apart. The age gate keeps the site's own title.
   const gated = Boolean(age && !age.confirmed && !route?.standalone)
   useEffect(() => { document.title = pageTitle(gated ? null : route?.label ?? 'Not found') }, [route, gated])
+  // After moving to another page, focus its heading (2026-12-14: focus stayed on the sidebar
+  // link and nothing announced the new page). Not on the first load, nor when only the date or
+  // a filter changes. A frame later, so a closing menu's focus return cannot take it back.
+  const headingRef = useRef(null)
+  const shownPath = useRef(path)
+  useEffect(() => {
+    if (shownPath.current === path) return undefined
+    shownPath.current = path
+    const id = requestAnimationFrame(() => {
+      // A dialog opened meanwhile (the command palette, sign-in) keeps its focus.
+      if (document.activeElement?.closest('[role="dialog"], [aria-modal="true"]')) return
+      headingRef.current?.focus()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [path])
   // A lazy page starts downloading now, alongside the slate, not once the slate is in.
   useEffect(() => { Page?.preload?.().catch(() => {}) }, [Page])
 
@@ -251,7 +266,7 @@ export default function App() {
           <header className="topbar">
             <IconButton icon={Menu} label="Open menu" className="menu-btn" onClick={() => setMenuOpen(true)} />
             <div className="topbar-title">
-              <h1>{route?.label ?? 'Not found'}</h1>
+              <h1 ref={headingRef} tabIndex={-1}>{route?.label ?? 'Not found'}</h1>
               {(slate || route?.description) && (
                 <p className="topbar-sub">
                   {slate && fmtDateLong(slate.slateDate)}
