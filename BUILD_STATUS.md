@@ -1,10 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (match details stop offering started games for the slip) · commit see `git log -1` · tests 2002/2002 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (CI browser install waits for apt) · commit see `git log -1` · tests 2003/2003 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## 2026-12-14 (late): CI browser install waits for a cut-off attempt's apt-get
+
+- On PR #225 the first `npx playwright install --with-deps` attempt hit the 300 s cap from #220. `timeout` stopped npx, but its sudo apt-get kept running and held `/var/lib/dpkg/lock-frontend`, so attempts 2 and 3 failed at once with "Could not get lock".
+- `scripts/ci/install-chromium.sh`: each attempt gets 480 s (`--kill-after=10`), and before a retry the script waits up to 300 s until no apt-get or dpkg is running. The e2e job limit goes from 25 to 35 minutes so three attempts fit.
+- Test: `tests/scripts/install-chromium.test.mjs` "waits for a cut-off attempt's package install to finish before retrying" (fails on the old script).
 ## 2026-12-14 — match details no longer offer a game in play for the accumulator
 
 The builder's picker and the assistant refuse a game that has kicked off (PR #205), but a match's details on the Predictions page still showed "Add to accumulator" on each prediction until the game was settled, so a game under way, or finished hours ago and not yet graded, could be put on a slip. The details now offer the slip only for games that have not kicked off when they are opened. Test: tests/ui/builder.test.jsx (fails on the old code).
