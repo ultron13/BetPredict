@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-14 (axe scan: source lists and Tracker count) · commit see `git log -1` · tests 1903/1903 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (axe scan of opened states: landmarks) · commit see `git log -1` · tests 1904/1904 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Accessibility scan of opened states: landmarks (2026-12-14)
+- **Found:** axe-core over production with things opened (match details, command palette, sign-in dialog, phone menu, accumulator and result details, builder with picks), at 1280 px and 375 px touch:
+  1. `landmark-unique`: every open match's statistics region was named "Match statistics", so a screen reader's landmark list showed identical entries.
+  2. `landmark-no-duplicate-banner` / `landmark-banner-is-top-level`: the sign-in and account dialogs used `<header>`, which inside a `role="dialog"` div counts as a second page banner.
+- **Fix:** the region is "Match statistics: Home v Away"; the dialog heads are `<div className="auth-head">` (same styling, class-based).
+- **Tests:** `tests/ui/match-stats.test.jsx` (two open matches have distinct region names; existing queries use the new name), `tests/ui/account.test.jsx` (no banner inside the sign-in dialog); all failed before the fix.
+- **Verify:** 1904 passed (12 skipped), coverage 97.70 % statements; e2e 27/27.
 
 ## Accessibility scan of every live page (2026-12-14)
 - **Found:** axe-core 4.14 (WCAG 2.0/2.1/2.2 A+AA and best practice) over all 11 public pages, dark and light, on production. Two serious violations, nothing else:

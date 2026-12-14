@@ -21,7 +21,7 @@ describe('STAT-02 match statistics in the UI', () => {
     const [m] = enrichSlate(slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a' })] }]))
     expect(m.statsStatus).toBe('not_configured')
     render(<MatchStats match={m} />)
-    const block = screen.getByRole('region', { name: 'Match statistics' })
+    const block = screen.getByRole('region', { name: 'Match statistics: Arsenal v Chelsea' })
     expect(within(block).getAllByText('Not available')).toHaveLength(5)
     expect(within(block).getByText('No statistics provider is configured for this site.')).toBeInTheDocument()
     // No numbers: every value is the words "Not available", and the note has no digits.
@@ -40,7 +40,7 @@ describe('STAT-02 match statistics in the UI', () => {
 
   it('shows the table, form and head-to-head, with source and scope; a missing side says so', () => {
     render(<MatchStats match={{ home: 'Arsenal', away: 'Chelsea', stats: STATS, statsStatus: 'ok' }} />)
-    const block = screen.getByRole('region', { name: 'Match statistics' })
+    const block = screen.getByRole('region', { name: 'Match statistics: Arsenal v Chelsea' })
     const rows = within(block).getAllByRole('row')
     expect(within(rows[1]).getByRole('rowheader')).toHaveTextContent('Arsenal FC')
     expect(rows[1]).toHaveTextContent('1 of 20')
@@ -122,5 +122,15 @@ describe('the source list on a match row', () => {
     const { container } = row([])
     expect(container.querySelector('.src-list')).toBeNull()
     expect(container.querySelector('[aria-label="0 sources"]')).toBeNull()
+  })
+})
+
+// Live axe scan 2026-12-14 (landmark-unique): with several matches open, every
+// statistics region was called "Match statistics".
+describe('statistics regions in open matches', () => {
+  it('are named after their match, so each landmark is distinct', () => {
+    const [a, b] = enrichSlate(slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a' }), match({ id: 'b', home: 'Leeds', away: 'Everton' })] }]))
+    render(<><MatchStats match={a} /><MatchStats match={b} /></>)
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Match statistics: Arsenal v Chelsea', 'Match statistics: Leeds v Everton'])
   })
 })

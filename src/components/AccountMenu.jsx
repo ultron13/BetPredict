@@ -58,10 +58,10 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   return (
     <div className="palette-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref}>
-        <header className="auth-head">
+        <div className="auth-head">
           <h2 id={`${id}-title`}>{signup ? 'Create an account' : 'Sign in'}</h2>
           <IconButton icon={X} label="Close" onClick={onClose} />
-        </header>
+        </div>
         <p className="auth-lede">
           {signup
             ? 'An account keeps your saved accumulators and assistant conversations on the server. Browsing and the builder work without one.'
@@ -170,10 +170,10 @@ export function AccountSettingsDialog({ onClose }) {
   return (
     <div className="palette-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref}>
-        <header className="auth-head">
+        <div className="auth-head">
           <h2 id={`${id}-title`}>Account settings</h2>
           <IconButton icon={X} label="Close" onClick={onClose} />
-        </header>
+        </div>
         <p className="auth-lede">Signed in as {auth.user?.email}.</p>
 
         <form onSubmit={changePassword} noValidate aria-labelledby={`${id}-pw`}>

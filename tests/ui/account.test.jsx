@@ -70,6 +70,8 @@ describe('AccountMenu', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
     const dialog = screen.getByRole('dialog', { name: 'Sign in' })
     expect(within(dialog).getByLabelText('Email')).toHaveFocus() // focus moves into the dialog
+    // A <header> in a dialog is a second page banner (live axe 2026-12-14); the page keeps one.
+    expect(within(dialog).queryByRole('banner')).toBeNull()
     await user.type(within(dialog).getByLabelText('Email'), 'ann@example.com')
     await user.type(within(dialog).getByLabelText('Password'), 'wrong password!')
     await user.click(within(dialog).getByRole('button', { name: 'Sign in' }))

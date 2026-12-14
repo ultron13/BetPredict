@@ -44,10 +44,12 @@ function Side({ label, side }) {
 
 export function MatchStats({ match: m }) {
   const s = m.stats
+  // Several matches can be open at once: each region needs its own name (axe landmark-unique).
+  const label = `Match statistics: ${m.home} v ${m.away}`
   const title = <SectionHeading className="detail-title">Match statistics</SectionHeading>
   if (!s) {
     return (
-      <section className="match-stats" aria-label="Match statistics">
+      <section className="match-stats" aria-label={label}>
         {title}
         <dl className="stats-na">
           {['League position', 'Points', 'Goals for–against', 'Form (last 5)', 'Head-to-head'].map((k) => <div key={k}><dt>{k}</dt><dd>Not available</dd></div>)}
@@ -58,7 +60,7 @@ export function MatchStats({ match: m }) {
   }
   const h = s.h2h
   return (
-    <section className="match-stats" aria-label="Match statistics">
+    <section className="match-stats" aria-label={label}>
       {title}
       <TableScroll className="table-scroll">
         <table className="data-table">
