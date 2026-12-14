@@ -107,6 +107,9 @@ export function parseTrustProxy(value) {
   return v.split(',').map((s) => s.trim()).filter(Boolean)
 }
 
+export const CACHE_SWEEP_AT = 100
+export const CACHE_MAX = 500
+
 export function createApp({
   store = defaultStore,
   trustProxy = /** @type {boolean | number | string[]} */ (false),
@@ -151,13 +154,22 @@ export function createApp({
   // Tiny in-process cache so bursts of traffic don't re-read Redis. The promise is cached, so
   // requests arriving while an entry is being built share that one build (B-32); a failed
   // build is dropped, so the next request tries again.
+  // Bounded (B-38): any valid date makes a key, and on Vercel an instance that never runs a
+  // refresh never clears its map. Past CACHE_SWEEP_AT entries an insert drops the expired ones;
+  // the map never holds more than CACHE_MAX (oldest dropped first).
   const cache = new Map()
   function cached(key, fn) {
+    const now = Date.now()
     const hit = cache.get(key)
-    if (hit && Date.now() - hit.t < cacheTtlMs) return hit.v
-    const entry = { v: null, t: Date.now() }
+    if (hit && now - hit.t < cacheTtlMs) return hit.v
+    if (cache.size >= CACHE_SWEEP_AT) {
+      for (const [k, e] of cache) if (now - e.t >= cacheTtlMs) cache.delete(k)
+      while (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value)
+    }
+    const entry = { v: null, t: now }
     entry.v = Promise.resolve().then(fn)
     entry.v.catch(() => { if (cache.get(key) === entry) cache.delete(key) })
+    cache.delete(key) // re-inserted last, so the oldest entry is the first one dropped
     cache.set(key, entry)
     return entry.v
   }
@@ -487,5 +499,6 @@ export function createApp({
   })
 
   app.locals.clearCache = () => cache.clear()
+  app.locals.cacheSize = () => cache.size
   return app
 }
