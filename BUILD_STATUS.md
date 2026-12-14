@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (a mixed ticket opens in the builder only whole) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (copied selections name the day) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Copied selections name the day (2026-12-14)
+- **Found (code read, Accumulators):** "Copy selections" gave the ticket's size, number and legs with no date at all; on a mixed ticket (legs over three days) the pasted text did not say which day each game is played, which is what a bookmaker search needs.
+- **Fix:** `selectionsText(acca, slateDate)` (`src/pages/Accumulators.jsx`) puts the ticket's day in the first line, and on a mixed ticket starts each leg with its day ("Sat 5 Dec: Next0 v Other0: Match Result — Next0 to win"). Daily tickets' legs are unchanged.
+- **Tests:** `tests/ui/accumulators.test.jsx` (daily header names the day; mixed legs name theirs); fails on the old code.
+- **Verify:** 1956 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## A mixed ticket opens in the builder only whole (2026-12-14)
 - **Found (production, browser, after PR #193):** "Open in builder" on a mixed ticket had the same gap as tracking: clicked before the next days' predictions arrived, it loaded only today's legs (4 of 6) under the label "BetPredict 6-selection · ticket 1".
