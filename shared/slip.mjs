@@ -550,9 +550,37 @@ const pct = (p) => `${Math.round(p * 1000) / 10}%`
 const logGap = (x, lo, hi) => (lo != null && x < lo ? Math.log(lo / x) : 0) + (hi != null && x > hi ? Math.log(x / hi) : 0)
 
 /**
+ * Expert picks for an automatic build when no leg has an estimated chance: one per match,
+ * most expert sources backing the outcome first (a team's spellings merged), ties by kick-off.
+ */
+function expertBuild(slate, filters, n, cap) {
+  const byMatch = new Map()
+  for (const o of findSelections(slate, filters)) {
+    if (o.highUncertainty || !['agree', 'expert'].includes(o.tier)) continue
+    byMatch.set(matchKey(o), [...(byMatch.get(matchKey(o)) || []), o])
+  }
+  const experts = (o) => o.backers.filter((b) => sourceKind(b) === 'expert').length
+  const best = [...byMatch.values()]
+    .flatMap((opts) => dedupeByOutcome(opts))
+    .sort((a, b) => experts(b) - experts(a) || TIER[b.tier] - TIER[a.tier] || (a.kickoff || '').localeCompare(b.kickoff || '') || a.key.localeCompare(b.key))
+  const legs = []
+  const used = new Set()
+  const groups = {}
+  for (const o of best) {
+    if (legs.length === n) break
+    if (used.has(matchKey(o)) || (groups[o.group] || 0) >= cap) continue
+    used.add(matchKey(o))
+    groups[o.group] = (groups[o.group] || 0) + 1
+    legs.push(o)
+  }
+  return { legs, available: byMatch.size }
+}
+
+/**
  * Build an accumulator by fixed rules: one leg per match, markets mixed (no group over half
  * the legs unless a market is asked for), correct score never. Legs need a probability
- * estimate. Legs are taken in the usual order (experts agreeing first, then likeliest); then, one swap at a time, legs are exchanged
+ * estimate; with none at all and no band, odds window or per-leg floor asked for, the best
+ * expert-backed picks are taken instead (`unestimated: true`). Legs are taken in the usual order (experts agreeing first, then likeliest); then, one swap at a time, legs are exchanged
  * for unused selections from other matches until the combined estimated chance is inside
  * the risk level's band (RISK_TIERS, backlog A12) and the combined odds inside any odds
  * window. When no combination gets there, an error says how close the nearest one came.
@@ -585,6 +613,13 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
     picked.push(o)
   }
   const available = new Set(pool.map(matchKey)).size
+  if (picked.length < n && !tier && minTotalOdds == null && maxTotalOdds == null && filters.minProb == null) {
+    // No estimated chances or prices to work with (live 2026-12-14: the model is off and no
+    // bookmaker prices are collected, so every build failed): the strongest expert picks,
+    // as the daily tickets use them, with the chance left unknown.
+    const fallback = expertBuild(slate, filters, n, cap)
+    if (fallback.legs.length === n) return { legs: fallback.legs, available: fallback.available, unestimated: true }
+  }
   if (picked.length < n) return { legs: [], available, error: `Only ${picked.length} matches have a selection that fits (${ask}).` }
 
   const odds = () => picked.reduce((p, l) => p * l.odds, 1)

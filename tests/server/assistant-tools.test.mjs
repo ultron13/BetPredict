@@ -166,6 +166,16 @@ describe('building from another day', () => {
     const calc = await runTool('calculate_accumulator', { selection_ids: [selections[0].id] }, s2)
     expect(calc.error).toBeUndefined()
   })
+  it('with no estimated chances, builds from expert picks and tells the model the chance is unknown', async () => {
+    const day = slate(NEXT, [{ key: 'football', name: 'Football', matches: ['p', 'q'].map((id) => match({
+      id, home: `Ex${id}`, away: `Opp${id}`, probs: null, tips: [tip('sm', 'Match Result', `Ex${id} to win`), tip('sk', 'Total Goals', 'Over 2.5')],
+    })) }])
+    const x = state(); x.retained = { ...x.retained, ahead: [day] }
+    const out = await runTool('build_accumulator', { legs: 2, date: NEXT }, x)
+    expect(out.ok).toBe(true)
+    expect(out.note).toMatch(/combined chance and odds are unknown/)
+    expect(x.slip.legs.map((l) => l.matchId).sort()).toEqual(['p', 'q'])
+  })
   it('a day with no slate is an error, not today\'s matches', async () => {
     const s3 = st()
     const out = await runTool('build_accumulator', { legs: 2, date: '2026-12-09' }, s3)
