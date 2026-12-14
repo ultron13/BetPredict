@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (day switch keeps its size) · commit see `git log -1` · tests 1911/1911 (12 skipped), e2e 59/59 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (Overview hit-rate tile while stats load) · commit see `git log -1` · tests 1912/1912 (12 skipped), e2e 60/60 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Overview hit-rate tile while the statistics load (2026-12-14)
+- **Found (production, 375 px throttled):** CLS 0.05–0.10 on the Overview, one shift: the "Hit rate, 31 days" tile's note grew from one line to three when `/api/stats` arrived, moving everything below 18 px. While loading, the note said "No settled sample yet", which was untrue, and it said the same when the statistics failed.
+- **Fix:** while the statistics load, the note is a hidden placeholder of a typical note's length plus a screen-reader "Loading the record"; when they fail, "Statistics could not be loaded"; "No settled sample yet" only when they loaded with nothing settled. `.is-placeholder` is now one shared rule (also the day switch's counts).
+- **Tests:** `tests/ui/dashboard.test.jsx` (loading, failed; failed before the fix); `e2e/mobile.spec.mjs` holds `/api/stats` 1.5 s at 375 px: says loading, never "No settled sample yet", the figures keep their height, CLS < 0.1.
+- **Verify:** 1912 passed (12 skipped), coverage 97.71 % statements; e2e 60/60.
 
 ## The day switch keeps its size while the next days' counts load (2026-12-14)
 - **Found (production, after the slate preload, 375 px throttled):** CLS 0.155 on /predictions and 0.099 on /. With the slate in earlier, the page drew before the next days' counts (`/api/slate?date=…&tickets=count`); when they came, "Tomorrow Tue 15 Dec 37" wrapped to two lines, the day switch grew from 94 to 104 px and everything below moved down.

@@ -203,3 +203,24 @@ test('at 375 px the day switch does not grow when the next days\' counts arrive 
   expect((await sw.boundingBox()).height).toBe(before.height)
   expect(await page.evaluate(() => window.__cls)).toBeLessThan(0.1)
 })
+
+// Live 2026-12-14: CLS 0.09 on the Overview at 375 px. The hit-rate tile's note grew a line
+// when the statistics arrived (and read "No settled sample yet" while they loaded).
+test('at 375 px the Overview\'s figures keep their size while the statistics load (CLS under 0.1)', async ({ page }) => {
+  await adult(page)
+  await page.addInitScript(() => {
+    window.__cls = 0
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+  await page.route(/\/api\/stats/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+  await page.goto('/')
+  const figures = page.locator('dl.figures')
+  const hit = figures.locator('.figure').filter({ hasText: 'Hit rate' })
+  await expect(hit.getByText('Loading the record')).toBeAttached()
+  await expect(hit).not.toContainText('No settled sample yet')
+  const before = await figures.boundingBox()
+  await expect(hit).toContainText('graded headline picks')
+  await page.waitForTimeout(300)
+  expect((await figures.boundingBox()).height).toBe(before.height)
+  expect(await page.evaluate(() => window.__cls)).toBeLessThan(0.1)
+})

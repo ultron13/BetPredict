@@ -12,11 +12,11 @@ import { slate, match, tip } from '../fixtures.mjs'
 
 const D = '2026-12-04'
 let api
-function Providers({ s, slip = true, children }) {
+function Providers({ s, slip = true, ctx = {}, children }) {
   const value = useSlipState()
   useLayoutEffect(() => { api = value })
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate, ...ctx }}>
       <SlipContext.Provider value={slip ? value : null}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )
@@ -338,6 +338,23 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     expect(hit).toHaveTextContent('No settled sample yet')
     expect(document.body.textContent).not.toMatch(/NaN|undefined|null %/)
     expect(screen.getByRole('navigation', { name: 'Quick actions' })).toBeInTheDocument()
+  })
+
+  it('the hit-rate tile says it is loading while the statistics load (keeping its size), and says so when they fail', async () => {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = slate(D, [])
+    const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
+    const ui = (ctx, origins) => <Providers s={s} ctx={ctx}><Overview matches={matches} slate={s} stats={null} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} origins={origins} /></Providers>
+    const { rerender } = render(ui({ statsLoading: true }, {}))
+    let hit = screen.getByText(/Hit rate, 31 days/).closest('.figure')
+    expect(hit).not.toHaveTextContent('No settled sample yet')
+    expect(within(hit).getByText('Loading the record')).toHaveClass('sr-only')
+    expect(hit.querySelector('.is-placeholder')).toHaveAttribute('aria-hidden', 'true')
+    rerender(ui({ statsLoading: false }, { stats: 'unavailable' }))
+    hit = screen.getByText(/Hit rate, 31 days/).closest('.figure')
+    expect(hit).toHaveTextContent('Statistics could not be loaded')
+    expect(hit.querySelector('.is-placeholder')).toBeNull()
   })
 
   it('renders every widget from a real slate and stats', async () => {

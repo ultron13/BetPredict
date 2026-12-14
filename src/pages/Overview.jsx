@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
 import { AccuracyBars } from '../components/charts.jsx'
-import { ResultBadge, SourceBadge, ConsensusIndicator } from '../components/predictions.jsx'
+import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
 import { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { slateKpis } from '../lib/matches.js'
 import { toRows, recentlySettled, ciText, nText } from '../lib/analytics.js'
@@ -10,13 +10,22 @@ import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
 
-export default function Overview({ matches, allMatches = matches, slate, stats, sourcesMap, go, onAsk }) {
+export default function Overview({ matches, allMatches = matches, slate, stats, sourcesMap, go, onAsk, origins }) {
   const k = slateKpis(matches)
   // Today's finished games are not listed (owner, 2026-12-08), but they are counted: the
   // Settled tile read "0 · 0 won · 0 lost" on every today's Overview (2026-12-12).
   const done = slateKpis(allMatches)
   const hiddenSettled = done.settled - k.settled
   const o = stats?.overall
+  const { statsLoading } = useSlateContext()
+  // While the statistics load, the note keeps the room of a typical one (hidden), so the tile
+  // does not grow a line when it arrives (CLS 0.09 at 375 px, live 2026-12-14); it said "No
+  // settled sample yet" then, and when the statistics could not be loaded, which was not true.
+  const hitNote = o?.settled
+    ? `${nText(o.settled)} · ${o.won} of ${o.settled} graded headline picks · ${ciText(o)}`
+    : statsLoading
+      ? <><span className="is-placeholder" aria-hidden="true">n = 517 · 279 of 517 graded headline picks · 95% CI 50–58%</span><span className="sr-only">Loading the record</span></>
+      : origins?.stats === 'unavailable' ? 'Statistics could not be loaded' : 'No settled sample yet'
   const settledRecent = recentlySettled(matches, 6)
   const expertMatches = matches.filter((m) => m.consensus.n > 0).slice(0, 8)
   // Most recently updated first; providers with no run on this slate last.
@@ -34,7 +43,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
         <Figure
           label={`Hit rate, ${stats?.windowDays ?? 31} days`}
           value={o?.settled ? fmtPct(o.accuracy) : '—'}
-          note={o?.settled ? `${nText(o.settled)} · ${o.won} of ${o.settled} graded headline picks · ${ciText(o)}` : 'No settled sample yet'}
+          note={hitNote}
           tone="lead"
         />
       </dl>
