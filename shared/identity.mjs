@@ -181,6 +181,52 @@ export function sameFixture(a, b, tolerance = 15) {
   return null
 }
 
+const squadOf = (k) => k.match(SQUAD)?.[0] ?? ''
+
+/**
+ * Two spellings that may name one team: the same team, or the same squad sharing a distinctive
+ * word's first four letters ("Sheff Weds" / "Sheffield Wednesday", "Slavia Praha" / "Slavia
+ * Prague", "Tochigi Uva" / "Tochigi City"). Too loose alone: only `sameFixtureOnDay` uses it, beside
+ * a team that matches outright on one day's football slate.
+ */
+export function akinTeam(a, b) {
+  if (sameTeam(a, b)) return true
+  const ka = teamKey(a)
+  const kb = teamKey(b)
+  if (!ka || !kb || squadOf(ka) !== squadOf(kb)) return false
+  // Different club words on each side ("Manchester United" / "Manchester City") are two clubs.
+  const wa = ka.split(' ')
+  const wb = kb.split(' ')
+  const generic = (ws, other) => ws.some((w) => GENERIC.has(w) && !other.includes(w))
+  if (generic(wa, wb) && generic(wb, wa)) return false
+  // So are different numbers or single letters on each side ("Chelsea 1" / "Chelsea 2").
+  const tag = (ws, other) => ws.some((w) => (/\d/.test(w) || w.length === 1) && !other.includes(w))
+  if (tag(wa, wb) && tag(wb, wa)) return false
+  const stems = (k) => k.split(' ').filter((w) => w.length >= 4 && !GENERIC.has(w) && !/^\d+$/.test(w)).map((w) => w.slice(0, 4))
+  const sb = new Set(stems(kb))
+  return stems(ka).some((w) => sb.has(w))
+}
+
+/**
+ * For two football entries of one slate: like sameFixture without the times, and also 'same' /
+ * 'reversed' when one side is the same team and the other is akin. Football has no double-headers
+ * (sameMatch, I-05), so a team on one day's slate plays one game, and the other side is one team
+ * spelt two ways (live 2026-12-14: about twenty games on 10–14 Dec were listed twice or three times
+ * under other spellings, "Leicester v Sheff Weds" / "Sheffield Wed" / "Sheffield Wednesday", and
+ * the copies were graded, or left pending, apart). Kick-off dates must agree where both are stated.
+ */
+export function sameFixtureOnDay(a, b) {
+  const da = kickoffDate(a)
+  const db = kickoffDate(b)
+  if (da && db && da !== db) return null
+  const rel = sameFixture({ home: a.home, away: a.away }, { home: b.home, away: b.away })
+  if (rel) return rel
+  const pair = (h1, a1, h2, a2) => (sameTeam(h1, h2) && akinTeam(a1, a2)) || (akinTeam(h1, h2) && sameTeam(a1, a2))
+  if (pair(a.home, a.away, b.home, b.away)) return 'same'
+  if (pair(a.home, a.away, b.away, b.home)) return 'reversed'
+  return null
+}
+
 // Market names as providers write them → the vocabulary the app uses.
 /** @type {Array<[RegExp, string]>} */
 const MARKETS = [
@@ -259,13 +305,23 @@ function better(a, b) {
 export function fixtureIdentities(slates) {
   const groups = new Map()
   const seen = new Set()
+  const onDay = new Map() // slate date → its football entries and their groups
   for (const s of slates) {
     for (const sp of s?.sports ?? []) {
       for (const m of sp.matches ?? []) {
         const key = occurrenceKey(s.slateDate, sp.key, m.id)
         if (seen.has(key)) continue // the same entry repeated: computeStats counts it once already
         seen.add(key)
-        const g = `${sp.key}|${teamKey(m.home)}|${teamKey(m.away)}`
+        let g = `${sp.key}|${teamKey(m.home)}|${teamKey(m.away)}`
+        // A football entry spelt another way on the same slate joins the group of the first
+        // (sameFixtureOnDay; live 2026-12-14: "Leicester v Sheffield Wed" and "Leicester v
+        // Sheffield Wednesday" were both graded won and counted twice).
+        if (sp.key === 'football') {
+          const day = onDay.get(s.slateDate) ?? onDay.set(s.slateDate, []).get(s.slateDate)
+          const twin = day.find((x) => x.g !== g && sameFixtureOnDay(x.m, m) === 'same')
+          if (twin) g = twin.g
+          day.push({ m, g })
+        }
         const list = groups.get(g) ?? groups.set(g, []).get(g)
         // A copy settled from the same fixture on another slate (`twinOf`) ranks below the
         // copy settled from a result source, and is never the one counted while that slate is

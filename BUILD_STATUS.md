@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (a day's Results figures agree with its record) · commit see `git log -1` · tests 1930/1930 (12 skipped), e2e 64/64 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (one football game a day per team: other spellings merged and counted once) · commit see `git log -1` · tests 1941/1941 (12 skipped), e2e 64/64 · coverage 97.75 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## One football game a day per team: other spellings merged and counted once (2026-12-14)
+- **Found (production, Sources page → a scan of every retained slate):** "League One" listed a game with no result source: Leicester v Sheffield Wednesday (10 Dec) was on the slate three times, "Sheff Weds" (Sports Mole, 4 tips, never graded), "Sheffield Wed" (Statarea, won) and "Sheffield Wednesday" (bettingexpert, won), so it was counted twice in the record and its Sports Mole tips stayed pending. The scan found about forty such groups on 10–14 Dec ("Slavia Praha" / "Slavia Prague" v Slovan Liberec, one copy lost and one pending; "LASK v Austria Wien" / "Lask Linz v Austria Vienna"; "Tochigi Uva" / "Tochigi City"; "Lyon v Union Sg" lost beside "Olympique Lyon v Union St Gilloise" won; …). Team names alone did not match ("wed" ≠ "wednesday"), and the copies' stated times often differed by bettingexpert's old hour.
+- **Fix:** `akinTeam()` and `sameFixtureOnDay()` (`shared/identity.mjs`): on one day's football slate, one side the same team and the other akin (a distinctive word's first four letters shared, same squad, no different club words such as United / City, no different numbers) is one game — football has no double-headers (I-05). Used by the fetch's merge (`sameMatch`, both dates stated and equal) and by `fixtureIdentities` (each slate's football entries), so stored copies are counted once; no stored slate is rewritten. Effect on the record: 10 Dec 35–24–3 → 31–24–2, 12 Dec 99–114 → 97–113; others' won–lost unchanged, more copies left out of their no-tip counts.
+- **Tests:** `tests/shared/same-fixture-on-day.test.mjs` (akin names, six live pairs either way round, other days / squads / clubs / numbers kept apart, the fetch merging a Sports Mole spelling into the bettingexpert fixture, the record counting one copy). All 11 fail on the old code.
+- **Verify:** 1941 passed (12 skipped), coverage 97.75 % statements; e2e 64/64.
 
 ## A day's Results figures agree with its record (2026-12-14)
 - **Found (production, `/api/dates` against the Results page's figures for each day):** a fixture listed on two slates is counted once in the record (the chart and `/api/dates`), but the day panel graded every copy: 11 Dec read 58–44 under a bar of 39–29, 10 Dec 48–32 against 35–24, 12 Dec 104–115 against 99–114; today's "no tip to grade" said 70 against the index's 66. The panel's note said the copies were counted on another day while its figures still included them.

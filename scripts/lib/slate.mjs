@@ -3,7 +3,7 @@
 import { normName as norm } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
-import { sameFixture, canonicalMarket, dedupeTips, tipKey, kickoffDate } from '../../shared/identity.mjs'
+import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kickoffDate } from '../../shared/identity.mjs'
 
 /**
  * Football has no double-headers: the same teams with kick-offs on the same date are one
@@ -14,9 +14,11 @@ import { sameFixture, canonicalMarket, dedupeTips, tipKey, kickoffDate } from '.
 export function sameMatch(sportKey, a, b) {
   const rel = sameFixture(a, b)
   if (rel || sportKey !== 'football') return rel
+  // Same teams on the same date, or one team the same and the other spelt another way
+  // (live 2026-12-14: "Leicester v Sheff Weds" beside "Leicester v Sheffield Wednesday").
   const da = kickoffDate(a)
   if (!da || da !== kickoffDate(b)) return null
-  return sameFixture({ home: a.home, away: a.away }, { home: b.home, away: b.away })
+  return sameFixtureOnDay(a, b)
 }
 import { isRetiredModelTip, isResultMarket, pickOutcome, namedOutcome } from '../../shared/predictions.mjs'
 
