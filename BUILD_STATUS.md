@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (the assistant's team filters know teams like its match lookup) · commit see `git log -1` · tests 2001/2001 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (match details stop offering started games for the slip) · commit see `git log -1` · tests 2002/2002 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — match details no longer offer a game in play for the accumulator
+
+The builder's picker and the assistant refuse a game that has kicked off (PR #205), but a match's details on the Predictions page still showed "Add to accumulator" on each prediction until the game was settled, so a game under way, or finished hours ago and not yet graded, could be put on a slip. The details now offer the slip only for games that have not kicked off when they are opened. Test: tests/ui/builder.test.jsx (fails on the old code).
 
 ## 2026-12-14 — the assistant's team filters know teams the way its match lookup does
 

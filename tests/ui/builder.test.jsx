@@ -421,6 +421,12 @@ describe('add to accumulator from a match', () => {
     await userEvent.click(remove[0])
     expect(api.slip.legs).toEqual([])
   })
+  it('offers nothing for a match that has kicked off but is not settled yet', () => {
+    const s = testSlate()
+    const m = enrichSlate(normalizeSlate(s), { todayISO: D, now: new Date(2026, 11, 4, 9) }).find((x) => x.id === 'm0')
+    renderWith(s, <PredictionBreakdown match={{ ...m, kickoffUtc: new Date(Date.now() - 30 * 60_000).toISOString() }} />)
+    expect(screen.queryByRole('button', { name: /accumulator/ })).toBeNull()
+  })
   it('offers nothing for settled matches or without a slip', () => {
     const s = testSlate()
     const all = enrichSlate(normalizeSlate(s), { todayISO: D, now: new Date(2026, 11, 4, 9) })
