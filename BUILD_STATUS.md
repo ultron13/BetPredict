@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (Guatemala team names: one fixture, not two) · commit see `git log -1` · tests 1872/1872 (12 skipped) · coverage 97.68 % statements_
+_Last iteration: 2026-12-14 (Overview source names wrap on phones) · commit see `git log -1` · tests 1873/1873 (12 skipped) · coverage 97.68 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Overview source names wrap on phones (2026-12-14)
+- **Found live (390 px):** the Overview's "Recently updated sources" list cut provider names to "BetPredict M…", "The Odds …" and "FootballWhispers…", so three of nine rows could not be read.
+- **Fix:** `.sync-name` wraps (`overflow-wrap: anywhere`) instead of an ellipsis (src/styles.css).
+- **Test:** tests/ui/theme.test.jsx pins the rule (jsdom has no layout).
+- Also confirmed live: the 11 AI summaries waiting on the allowance were written by the first run after midnight UTC (00:02–00:03 UTC, 11/11), and the 23:45 UTC run sent nothing (PR #145).
+- Verify: 1873 passed (12 skipped), coverage 97.68 % statements.
 
 ## Guatemala team names: one fixture, not two (2026-12-14)
 - **Found live:** today's slate listed the Guatemalan playoff twice: "Antigua Guatemala v Club Xelaju" (bettingexpert, no tip) and "Antigua GFC v Xelaju" (Statarea, tipped). `sameTeam('Antigua Guatemala', 'Antigua GFC')` was false.
