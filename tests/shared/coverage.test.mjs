@@ -148,3 +148,21 @@ describe('IMP-16 SoccerVital counts as a result source', () => {
     expect(markResultSources(s2, { fdChecked: false }, new Date('2026-12-09T08:00:00Z'))).toBe(0) // nothing checked it
   })
 })
+
+// 2026-12-14: legs on Sportskeeda-only games no source lists (Al Nassr v Al Shabab, Anderlecht
+// v Charleroi) kept about one published ticket a day pending for ever.
+describe('mayHaveResultSource', () => {
+  const sv = tip('sv', 'Match Result', 'Arsenal to win', { sourceUrl: 'https://www.soccervital.com/arsenal-vs-chelsea-soccer-prediction-abc.html' })
+  const sa = tip('sa', 'Match Result', 'Arsenal to win')
+  const sk = tip('sk', 'Match Result', 'Arsenal to win')
+  it('football: football-data statistics, a SoccerVital page, or a Statarea tip outside cups', async () => {
+    const { mayHaveResultSource } = await import('../../shared/coverage.mjs')
+    expect(mayHaveResultSource(match({ tips: [sk] }), 'football')).toBe(false)
+    expect(mayHaveResultSource(match({ tips: [sk], stats: { provider: 'football-data.org' } }), 'football')).toBe(true)
+    expect(mayHaveResultSource(match({ tips: [sk, sv] }), 'football')).toBe(true)
+    expect(mayHaveResultSource(match({ tips: [sa] }), 'football')).toBe(false) // Statarea results off
+    expect(mayHaveResultSource(match({ tips: [sa] }), 'football', { statarea: true })).toBe(true)
+    expect(mayHaveResultSource(match({ tips: [sa], league: 'ENGLAND - FA TROPHY' }), 'football', { statarea: true })).toBe(false)
+    expect(mayHaveResultSource(match({ tips: [sk] }), 'basketball')).toBe(true) // not judged
+  })
+})
