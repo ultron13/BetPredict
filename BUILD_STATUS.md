@@ -1,10 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (browser tests read one clock) · commit see `git log -1` · tests 2006/2006 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (builder offers today from a past day) · commit see `git log -1` · tests 2007/2007 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## 2026-12-15 — from a past day, the builder offers today's slate first
+
+- Checking #230 live just after midnight: the 14th's builder said "Wed 16 Dec has 64 matches · Open Wed 16 Dec" and skipped the 15th, today, whose slate is in the dated list rather than among the days ahead.
+- `src/pages/Builder.jsx`: the next slate is the earliest later one with matches among today's (from `retainedDates`) and the days ahead.
+- Test: `tests/ui/builder.test.jsx` (fails on the previous code).
 ## 2026-12-15 — the browser tests read one clock, so a run across midnight no longer fails
 
 - A local run that crossed 00:00 Johannesburg (2026-12-15) failed E2E-09, E2E-10, E2E-12 and the Tokyo builder test: the test server and the workers had taken "today" as the 14th when they started, while the browser's clock moved to the 15th. All four passed when re-run. CI runs at that hour could fail the same way.

@@ -224,7 +224,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   )
 }
 
-function Picker({ slate, slipApi, upcoming = [], setDate }) {
+function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setDate }) {
   const [sport, setSport] = useState('all')
   const [market, setMarket] = useState('any')
   const [minProb, setMinProb] = useState('0')
@@ -242,7 +242,12 @@ function Picker({ slate, slipApi, upcoming = [], setDate }) {
   // No filter can bring back a slate whose every match has kicked off or finished (live
   // 2026-12-14, late evening: "try another sport, market or a lower minimum chance").
   const anyOpen = useMemo(() => slate.sports.some((s) => s.matches.some((m) => !m.result && !hasStarted(m, now))), [slate, now])
-  const next = upcoming.find((u) => u?.date > slate.slateDate && u.matches > 0)
+  // The next later slate with matches: on a past day that is today's (in the dated list, not
+  // among `upcoming`: live 2026-12-15, the 14th offered Wed 16 Dec and skipped the 15th).
+  const todays = retainedDates.find((d) => d?.date === today)
+  const next = [...(todays ? [{ date: todays.date, matches: todays.total ?? 0 }] : []), ...upcoming]
+    .filter((u) => u?.date > slate.slateDate && u.matches > 0)
+    .sort((a, b) => (a.date < b.date ? -1 : 1))[0]
 
   const rows = useMemo(() => {
     const group = MARKET_FILTERS[market]
@@ -391,7 +396,7 @@ function SavedList({ slipApi, slates }) {
   )
 }
 
-export default function Builder({ slate, onAsk, go, upcoming, setDate }) {
+export default function Builder({ slate, onAsk, go, upcoming, retainedDates, today, setDate }) {
   const slipApi = useSlipContext()
   const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)
   const slates = useSlates(dates, slate)
@@ -406,7 +411,7 @@ export default function Builder({ slate, onAsk, go, upcoming, setDate }) {
       </div>
       <div className="builder-grid">
         <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
-        <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} setDate={setDate} />
+        <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} retainedDates={retainedDates} today={today} setDate={setDate} />
       </div>
       <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">
         <SyncNotice slipApi={slipApi} />
