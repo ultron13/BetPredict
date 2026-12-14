@@ -25,7 +25,9 @@ const fn = (name, description, properties = {}, required = []) => ({
   type: 'function',
   function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } },
 })
+const dateProp = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'YYYY-MM-DD: the day to take selections from, e.g. tomorrow. Omit for the current slate.' }
 const filterProps = {
+  date: dateProp,
   sport: { type: 'string', description: 'Sport key, e.g. football, basketball, ice-hockey. Omit for all sports.' },
   market: { type: 'string', enum: MARKETS, description: 'Market type. "any" mixes markets.' },
   team: { type: 'string', description: 'Only matches involving this team (partial name).' },
@@ -34,11 +36,11 @@ const filterProps = {
 }
 
 export const TOOL_DEFS = [
-  fn('find_selections', 'Search open selections on the current slate, best first. Use before adding a specific selection.', {
+  fn('find_selections', 'Search open selections on a day\'s slate (the current one unless date is given), best first. Use before adding a specific selection.', {
     ...filterProps, limit: { type: 'integer', minimum: 1, maximum: 25 },
   }),
   fn('get_match_options', 'List every selection (the available markets and picks, with ids) for the match(es) of one team. This is also how to get the available markets for a match.', {
-    team: { type: 'string' },
+    team: { type: 'string' }, date: dateProp,
   }, ['team']),
   fn('get_fixtures', "List fixtures on a slate, with each one's number of expert sources and their agreement. Each slate holds one day; omit date for the current slate; tomorrow and the day after are available once published. Dates before the retained window or not yet published have no slate (the result says so). `total` and `counts` cover every matching fixture whatever the limit, so use them to count; limit only caps the list.", {
     date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'YYYY-MM-DD' },
@@ -284,6 +286,12 @@ export async function runTool(name, args, state) {
     agreement: ['expert', 'agree'].includes(a.agreement) ? a.agreement : 'any',
   }
   const needSlate = () => (slate ? null : { error: 'No prediction slate is available.' })
+  // The day to take selections from (2026-12-14: asked for tomorrow's accumulator, the tools
+  // could only offer today's matches and the model gave up after 11 calls).
+  const day = a.date && a.date !== slate?.slateDate ? slateFor(state, a.date) : slate
+  const needDay = () => (a.date && !day ? { error: `There is no slate for ${a.date}: selections come from the current slate, the retained days, or tomorrow and the day after once published.` } : needSlate())
+  // A selection id starts with its day: found on that day's slate.
+  const selectionOn = (id) => findSelection((typeof id === 'string' && slateFor(state, id.split('|')[0])) || slate, id)
   const change = (legs, extra = {}) => {
     state.slip = { ...state.slip, legs, ...extra }
     state.changed = true
@@ -293,27 +301,27 @@ export async function runTool(name, args, state) {
 
   switch (name) {
     case 'find_selections': {
-      if (needSlate()) return needSlate()
+      if (needDay()) return needDay()
       const limit = Math.min(25, Math.max(1, Number.isInteger(a.limit) ? a.limit : 10))
-      const all = findSelections(slate, filters)
+      const all = findSelections(day, filters)
       return { total: all.length, selections: all.slice(0, limit).map((o) => selectionView(o, state.sources)) }
     }
     case 'get_match_options': {
-      if (needSlate()) return needSlate()
+      if (needDay()) return needDay()
       const t = normName(a.team)
       if (!t) return { error: 'Give a team name.' }
-      const found = slate.sports.flatMap((s) => s.matches.filter((m) => normName(m.home).includes(t) || normName(m.away).includes(t)).map((m) => ({ m, sport: s.key })))
-      if (!found.length) return { error: `No match on the ${slate.slateDate} slate involves "${a.team}".` }
+      const found = day.sports.flatMap((s) => s.matches.filter((m) => normName(m.home).includes(t) || normName(m.away).includes(t)).map((m) => ({ m, sport: s.key })))
+      if (!found.length) return { error: `No match on the ${day.slateDate} slate involves "${a.team}".` }
       return {
         matches: found.slice(0, 3).map(({ m, sport }) => ({
           match: `${m.home} v ${m.away}`, sport, kickoff: kickoffText(m), settled: Boolean(m.result),
-          options: m.result ? [] : dedupeByOutcome(selectionOptions(m, sport, slate.slateDate)).map((o) => selectionView(o, state.sources)),
+          options: m.result ? [] : dedupeByOutcome(selectionOptions(m, sport, day.slateDate)).map((o) => selectionView(o, state.sources)),
         })),
       }
     }
     case 'build_accumulator': {
-      if (needSlate()) return needSlate()
-      const out = autoBuild(slate, {
+      if (needDay()) return needDay()
+      const out = autoBuild(day, {
         ...filters,
         legs: a.legs,
         risk: Object.hasOwn(RISK_TIERS, a.risk) ? a.risk : undefined,
@@ -324,7 +332,7 @@ export async function runTool(name, args, state) {
       return change(out.legs.map(strip))
     }
     case 'add_selection': {
-      const o = findSelection(slate, a.selection_id)
+      const o = selectionOn(a.selection_id)
       if (!o) return { error: 'Unknown selection id. Use find_selections or get_match_options to get one.' }
       if (state.slip.legs.length >= MAX_LEGS) return { error: `An accumulator can have at most ${MAX_LEGS} legs.` }
       if (state.slip.legs.some((l) => l.key === o.key)) return { error: 'That selection is already in the accumulator.' }
@@ -345,7 +353,7 @@ export async function runTool(name, args, state) {
     case 'replace_selection': {
       const i = position(a.position)
       if (i == null) return { error: `Position must be between 1 and ${state.slip.legs.length}.` }
-      const o = findSelection(slate, a.selection_id)
+      const o = selectionOn(a.selection_id)
       if (!o) return { error: 'Unknown selection id. Use find_selections or get_match_options to get one.' }
       return change(state.slip.legs.map((l, j) => (j === i ? strip(o) : l)))
     }
@@ -435,7 +443,7 @@ export async function runTool(name, args, state) {
       let legs = state.slip.legs
       if (a.selection_ids) {
         if (needSlate()) return needSlate()
-        const found = a.selection_ids.map((id) => findSelection(slate, id))
+        const found = a.selection_ids.map((id) => selectionOn(id))
         const bad = a.selection_ids.filter((_, i) => !found[i])
         if (bad.length) return { error: `Unknown selection id(s): ${bad.join(', ')}. Use find_selections or get_match_options.` }
         legs = found.map(strip)

@@ -136,6 +136,44 @@ describe('get_fixtures over the next days and by expert coverage', () => {
   })
 })
 
+// 2026-12-14: asked for "a 3-leg accumulator from tomorrow's matches", the live assistant
+// called tools 11 times on today's slate, then gave an empty reply (502 to the user).
+describe('building from another day', () => {
+  const NEXT = '2026-12-05'
+  const tomorrow = () => slate(NEXT, [{ key: 'football', name: 'Football', matches: ['a', 'b', 'c', 'd'].map((id, i) => match({
+    id, home: `Next${id}`, away: `Other${id}`, probs: { home: 0.6 - i * 0.02, draw: 0.2, away: 0.2 + i * 0.02 },
+    tips: [tip('model', 'Match Result', `Next${id} to win`, { prob: 0.6 - i * 0.02 })],
+  })) }])
+  const st = () => { const x = state(); x.retained = { ...x.retained, ahead: [tomorrow()] }; return x }
+  it('build_accumulator, find_selections and get_match_options take a date', async () => {
+    const s1 = st()
+    const built = await runTool('build_accumulator', { legs: 3, date: NEXT }, s1)
+    expect(built.ok).toBe(true)
+    expect(s1.slip.legs).toHaveLength(3)
+    expect(s1.slip.legs.every((l) => l.date === NEXT && l.home.startsWith('Next'))).toBe(true)
+    const found = await runTool('find_selections', { date: NEXT, limit: 2 }, st())
+    expect(found.total).toBeGreaterThan(0)
+    expect(found.selections[0].id.startsWith(`${NEXT}|`)).toBe(true)
+    const opts = await runTool('get_match_options', { team: 'Nexta', date: NEXT }, st())
+    expect(opts.matches[0].match).toBe('Nexta v Othera')
+  })
+  it('a selection id from tomorrow is added and priced on tomorrow\'s slate', async () => {
+    const s2 = st()
+    const { selections } = await runTool('find_selections', { date: NEXT, limit: 1 }, s2)
+    const added = await runTool('add_selection', { selection_id: selections[0].id }, s2)
+    expect(added.ok).toBe(true)
+    expect(s2.slip.legs[0].date).toBe(NEXT)
+    const calc = await runTool('calculate_accumulator', { selection_ids: [selections[0].id] }, s2)
+    expect(calc.error).toBeUndefined()
+  })
+  it('a day with no slate is an error, not today\'s matches', async () => {
+    const s3 = st()
+    const out = await runTool('build_accumulator', { legs: 2, date: '2026-12-09' }, s3)
+    expect(out.error).toMatch(/^There is no slate for 2026-12-09/)
+    expect(s3.slip.legs).toEqual([])
+  })
+})
+
 describe('get_match_predictions (AI-TOOL-02)', () => {
   it('A10: the consensus probability and "≈ n independent" when the stats allow them', async () => {
     const stats = { dependence: null, consensusModel: { confusion: {}, favourite: { n: 40, hits: 20, rate: 0.5 } } }

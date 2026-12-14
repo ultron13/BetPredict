@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (the assistant's tools reach the next days and sort by expert coverage) · commit see `git log -1` · tests 1966/1966 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (the assistant builds from tomorrow's slate) · commit see `git log -1` · tests 1969/1969 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## The assistant builds from tomorrow's slate (2026-12-14)
+- **Found (production, after PR #202):** "Build me a 3-leg accumulator from tomorrow's matches." failed twice with `assistant_unavailable` (502): the logs show 11 and 5 tool calls, then an empty model reply. `find_selections`, `get_match_options` and `build_accumulator` had no date and worked on today's slate only; `add_selection`, `replace_selection` and `calculate_accumulator` looked ids up on today's slate.
+- **Fix:** `server/slip-tools.mjs`: those three tools take `date` (today, a retained day, or tomorrow and the day after); a day with no slate is an error, never today's matches; a selection id is found on the day it names. The system prompt says so.
+- **Tests:** `tests/server/assistant-tools.test.mjs` (build, search and options for tomorrow; a tomorrow id added and priced; an unknown day refused, slip unchanged); fail on the old code.
+- **Verify:** 1969 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## The assistant's tools reach the next days and sort by expert coverage (2026-12-14)
 - **Found (production, two questions to `POST /api/assistant`):** "Which matches tomorrow have the most expert sources?" got "the data does not include tomorrow", though the app shows tomorrow's slate; "how many football matches have more than one expert source?" was counted over the 40 matches in its context only ("16 of the 40 shown"). The tools could not help: `get_fixtures` saw only the dated index (tomorrow's slate is saved ahead, outside it) and listed no expert counts, and an id it returned for another day was rejected by `get_match_predictions` / `get_match_statistics` ("not on the slate").
