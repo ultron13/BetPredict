@@ -1,7 +1,8 @@
 // I-07 (PROMPT_IMPROVE.md): journeys for the features added since B17: the accumulator size
 // picker and ticket switcher, Results with settled matches, the stale-slate notice and the
 // admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './test.mjs'
+import { E2E_NOW } from './now.mjs'
 import { adult, signIn } from './helpers.mjs'
 import { ADMIN, SETTLED, YESTERDAY, TODAY } from './server.mjs'
 
@@ -70,7 +71,7 @@ test('E2E-10 stale slate: with the browser clock two days ahead, the notice says
   await adult(page)
   await page.goto('/')
   await expect(page.getByText("Today's slate is not published yet.")).toHaveCount(0)
-  await page.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000))
+  await page.clock.setFixedTime(new Date(E2E_NOW.getTime() + 2 * 86_400_000))
   await page.goto('/')
   const notice = page.getByRole('status').filter({ hasText: "Today's slate is not published yet." })
   await expect(notice).toBeVisible()
@@ -176,6 +177,7 @@ test.describe('a viewer far behind Johannesburg', () => {
     test(`${timezoneId}: "Today" is the slates' day, and "Tomorrow" the day after`, async ({ browser }) => {
       const ctx = await browser.newContext({ timezoneId })
       const page = await ctx.newPage()
+      await page.clock.setFixedTime(E2E_NOW) // a context of its own is not pinned by ./test.mjs
       await adult(page)
       await page.goto('/predictions')
       const sw = page.getByRole('group', { name: 'Day' })

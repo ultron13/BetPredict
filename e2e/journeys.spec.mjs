@@ -1,5 +1,5 @@
 // TEST.md §5, E2E-01..06: the main journeys on desktop, against e2e/server.mjs.
-import { test, expect } from '@playwright/test'
+import { test, expect } from './test.mjs'
 import * as OTPAuth from 'otpauth'
 import { adult, newAccount, openSignIn, register, signIn, signOut, pick } from './helpers.mjs'
 import { ADMIN, HOME_ODDS } from './server.mjs'

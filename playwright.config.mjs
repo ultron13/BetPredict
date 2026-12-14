@@ -4,6 +4,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = Number(process.env.E2E_PORT || 4317)
+// One instant for the whole run, inherited by the server and the workers (e2e/test.mjs): the
+// workers load this file again, and keep the main process's value.
+process.env.E2E_NOW ||= new Date().toISOString()
 
 export default defineConfig({
   testDir: 'e2e',
@@ -28,6 +31,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
-    env: { E2E_PORT: String(PORT) },
+    env: { E2E_PORT: String(PORT), E2E_NOW: process.env.E2E_NOW },
   },
 })

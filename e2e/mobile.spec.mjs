@@ -1,5 +1,6 @@
 // TEST.md §5, E2E-07 and UI-RESP-01: phone widths (375 px project; 320 px set here).
-import { test, expect } from '@playwright/test'
+import { test, expect } from './test.mjs'
+import { E2E_NOW } from './now.mjs'
 import { adult, pick } from './helpers.mjs'
 import { YESTERDAY } from './server.mjs'
 import { targetSizeFailures } from './target-size.mjs'
@@ -108,7 +109,7 @@ test('E2E-12 at 375 px: accumulator sizes and tickets, Results and the stale not
   await page.goto(`/results?date=${YESTERDAY}`)
   await expect(page.getByRole('row', { name: /Derby v Stoke/ })).toBeVisible()
   await noSideways(page)
-  await page.clock.setFixedTime(new Date(Date.now() + 2 * 86_400_000))
+  await page.clock.setFixedTime(new Date(E2E_NOW.getTime() + 2 * 86_400_000))
   await page.goto('/')
   await expect(page.getByText("Today's slate is not published yet.")).toBeVisible()
   await noSideways(page)

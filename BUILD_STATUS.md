@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (builder: whole slate kicked off → next day) · commit see `git log -1` · tests 2006/2006 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (browser tests read one clock) · commit see `git log -1` · tests 2006/2006 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — the browser tests read one clock, so a run across midnight no longer fails
+
+- A local run that crossed 00:00 Johannesburg (2026-12-15) failed E2E-09, E2E-10, E2E-12 and the Tokyo builder test: the test server and the workers had taken "today" as the 14th when they started, while the browser's clock moved to the 15th. All four passed when re-run. CI runs at that hour could fail the same way.
+- `playwright.config.mjs` sets `E2E_NOW` once; the server, the workers and every page read it (`e2e/now.mjs`). The specs' `test` comes from `e2e/test.mjs`, which pins each page's Date to that instant (timers still run); the tests that set "two days ahead", and the time-zone contexts, start from it too.
+- Proof: the whole suite with `E2E_NOW=2026-12-14T21:59:00Z` (23:59 Johannesburg) run after midnight passes 68/68.
 
 ## 2026-12-15 — the builder says when the whole slate has kicked off, and offers the next day
 
