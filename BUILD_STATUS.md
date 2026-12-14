@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (a mixed ticket is tracked only once all its legs are found) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (a mixed ticket opens in the builder only whole) · commit see `git log -1` · tests 1956/1956 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A mixed ticket opens in the builder only whole (2026-12-14)
+- **Found (production, browser, after PR #193):** "Open in builder" on a mixed ticket had the same gap as tracking: clicked before the next days' predictions arrived, it loaded only today's legs (4 of 6) under the label "BetPredict 6-selection · ticket 1".
+- **Fix:** `AccumulatorCard` (`src/pages/Accumulators.jsx`) loads the same found legs, and "Open in builder" is disabled like "Track as placed" while any leg is not found; the note now says the ticket "cannot be opened or tracked whole".
+- **Also checked, no change:** a tracked mixed ticket shows on the Bet tracker with all 6 legs, pending, no console errors; the slip is graded leg by leg on each leg's own day.
+- **Tests:** `tests/ui/accumulators.test.jsx` (both buttons disabled before the next day loads; the builder gets every leg after); fails on the old code.
+- **Verify:** 1956 passed (12 skipped), coverage 97.74 % statements; e2e 65/65.
 
 ## A mixed ticket is tracked only once all its legs are found (2026-12-14)
 - **Found (production, browser, after PR #192):** the next days' slates load after the Accumulators page; clicking "Track as placed" on a mixed ticket in the first seconds tracked 4 of its 6 legs (today's only), and the card then showed "Tracked" for that shorter bet.

@@ -262,12 +262,15 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     const later = acca.legs.filter((l) => l.date === '2026-12-05').length
     const early = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
     expect(within(early).getByRole('button', { name: /Track as placed/ })).toBeDisabled()
-    expect(within(early).getByText(`${later} of ${acca.size} selections are not found yet on their day's predictions, so the ticket cannot be tracked whole.`)).toBeInTheDocument()
+    expect(within(early).getByRole('button', { name: /Open in builder/ })).toBeDisabled()
+    expect(within(early).getByText(`${later} of ${acca.size} selections are not found yet on their day's predictions, so the ticket cannot be opened or tracked whole.`)).toBeInTheDocument()
     rerender(view(slip))
     const card = screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })
     expect(within(card).queryByText(/not found yet/)).toBeNull()
     await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
     // Live 2026-12-14: the legs on the next day were dropped, so a shorter bet was tracked under the ticket's name.
+    await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))
+    expect(slip.loadLegs.mock.calls[0][0].map((l) => l.matchId)).toEqual(acca.legs.map((l) => l.matchId))
     const legs = track.mock.calls[0][0]
     expect(legs.map((l) => l.matchId)).toEqual(acca.legs.map((l) => l.matchId))
     rerender(view({ ...slip, saved: [{ placedAt: '2026-12-04T10:00:00Z', legs }] }))
