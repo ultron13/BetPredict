@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (the ticket schedule names Johannesburg's midnight in the viewer's clock) · commit see `git log -1` · tests 1928/1928 (12 skipped), e2e 64/64 · coverage 97.72 % statements_
+_Last iteration: 2026-12-14 (a day's Results figures agree with its record) · commit see `git log -1` · tests 1930/1930 (12 skipped), e2e 64/64 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A day's Results figures agree with its record (2026-12-14)
+- **Found (production, `/api/dates` against the Results page's figures for each day):** a fixture listed on two slates is counted once in the record (the chart and `/api/dates`), but the day panel graded every copy: 11 Dec read 58–44 under a bar of 39–29, 10 Dec 48–32 against 35–24, 12 Dec 104–115 against 99–114; today's "no tip to grade" said 70 against the index's 66. The panel's note said the copies were counted on another day while its figures still included them.
+- **Also checked, no change:** `/api/stats` overall (279–238, 5 void) equals the sum of the daily index; ticket and leg records are consistent; all 12 pages and three dated views load in America/Los_Angeles with no console error or failed request.
+- **Fix:** `summariseSlates()` (`scripts/lib/stats.mjs`) names the copies left out of each day (`duplicateIds`, `sport|id`; README). The Results page (`countedMatches()`) leaves them out of the Won / Lost / Void / Pending / Hit rate figures, keeps them in the table marked "counted on another day", and says so in the panel note. Without `duplicateIds` (an older API) it counts every match as before.
+- **Tests:** `tests/scripts/fixture-once.test.mjs` (IMP-01-3 names the copy), `tests/ui/results-source.test.jsx` (figures, note, marked row; older index), `tests/server/app.test.mjs` (the field in `/api/dates`).
+- **Verify:** 1930 passed (12 skipped), coverage 97.73 % statements; e2e 64/64.
 
 ## The ticket schedule names whose midnight it means (2026-12-14)
 - **Found (production, browser in Asia/Tokyo):** Accumulators read "60 tickets posted 14 Dec, 07:06. New tickets are posted every day at midnight." The build runs at midnight in the slates' zone (Johannesburg), 07:00 in Tokyo and 17:00 in New York, so outside South Africa the two sentences disagreed. Other "midnight" notes (assistant and AI-summary allowance) already gave the viewer's clock.

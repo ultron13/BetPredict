@@ -19,14 +19,27 @@ export function pendingNote(k) {
  * day (I-01), so a day's panel can show more matches than its bar (live 2026-12-13: the bar
  * read 101-115, the panel 104-115): say how many are counted on another day.
  */
-export function dayMeta(duplicates) {
+export function dayMeta(duplicates, leftOut = false) {
   const base = "Match-level grading of each match's headline pick."
   if (!duplicates) return base
-  return `${base} ${duplicates} of this day's ${duplicates === 1 ? 'matches is' : 'matches are'} also listed on another day and counted there in the record above.`
+  const one = duplicates === 1
+  const listed = `${base} ${duplicates} of this day's ${one ? 'matches is' : 'matches are'} also listed on another day and counted there in the record above`
+  // With the copies named (`duplicateIds`), the figures leave them out and agree with the record
+  // (live 2026-12-14: 11 Dec's figures read 58–44 under a bar of 39–29).
+  return leftOut ? `${listed}; ${one ? 'it is' : 'they are'} left out of these figures and marked in the table.` : `${listed}.`
+}
+
+/** The day's matches that count towards its figures: those not counted on another day. */
+export function countedMatches(matches, row) {
+  const elsewhere = new Set(row?.duplicateIds ?? [])
+  return elsewhere.size ? matches.filter((m) => !elsewhere.has(`${m.sportKey}|${m.id}`)) : matches
 }
 
 export default function Results({ matches, slate, stats, dates, date, setDate }) {
-  const k = slateKpis(matches)
+  const row = dates.find((d) => d.date === slate.slateDate)
+  const counted = countedMatches(matches, row)
+  const elsewhere = counted.length !== matches.length ? new Set(row.duplicateIds) : null
+  const k = slateKpis(counted)
   const settled = matches.filter((m) => SETTLED.has(m.status))
   // Daily series oldest → newest. stats.daily is preferred; the dates index is the fallback.
   const daily = stats?.daily?.length ? stats.daily : [...dates].reverse()
@@ -42,7 +55,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
 
       <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
 
-      <Panel title={fmtDateLong(slate.slateDate)} meta={dayMeta(dates.find((d) => d.date === slate.slateDate)?.duplicates)}>
+      <Panel title={fmtDateLong(slate.slateDate)} meta={dayMeta(row?.duplicates, Boolean(elsewhere))}>
         <dl className="figures figures--inline">
           <Figure label="Won" value={k.won} tone="won" />
           <Figure label="Lost" value={k.lost} tone="lost" />
@@ -68,7 +81,10 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
               <tbody>
                 {settled.map((m) => (
                   <tr key={`${m.sportKey}:${m.id}`}>
-                    <th scope="row" className="strong">{m.home} <span className="muted">v</span> {m.away}</th>
+                    <th scope="row" className="strong">
+                      {m.home} <span className="muted">v</span> {m.away}
+                      {elsewhere?.has(`${m.sportKey}|${m.id}`) && <span className="muted results-elsewhere"> · counted on another day</span>}
+                    </th>
                     <td>{sportMeta(m.sportKey).name}</td>
                     <td><span className="muted">{m.result.tip.market}:</span> {m.result.tip.pick}</td>
                     <td><SourceBadge id={m.result.tip.source} withName /></td>
