@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (a match that has kicked off is not offered) · commit see `git log -1` · tests 1973/1973 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (an empty model reply keeps the accumulator's changes) · commit see `git log -1` · tests 1974/1974 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## An empty model reply keeps the accumulator's changes (2026-12-14)
+- **Found (production logs and a local run, before PR #204):** the assistant added two legs, then the model's last reply was empty; the user got `assistant_unavailable` (502) and the added legs were lost. `reply` meant to answer "I have updated your accumulator." in that case, but an empty reply is raised as an error first, so that line never ran.
+- **Fix:** `server/assistant.mjs`: an empty reply after the tools changed the accumulator returns the changed slip and a reply listing what it now holds ("It now holds 1 selection: 1. … "), logged as `assistant_empty_after_changes`; with no change it is still `assistant_unavailable`.
+- **Also:** the live assistant's free daily allowance ran out after this session's test questions (`assistant_quota` until midnight UTC); assistant changes are now checked by running the tools on live data locally.
+- **Tests:** `tests/server/slip-tools.test.mjs` (a leg added, then an empty reply: the slip and a listing come back); fails on the old code.
+- **Verify:** 1974 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## A match that has kicked off is not offered (2026-12-14)
 - **Found (production data, 14:39 UTC):** 55 of today's matches had kicked off with no result yet; 20 of the 131 selections the assistant's `find_selections` returned were on them (Van v Alashkert, under way since 10:30), and the Builder's "Add selections" list showed them too. Only settled matches were left out.

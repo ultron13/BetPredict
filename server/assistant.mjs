@@ -347,12 +347,18 @@ export function createAssistant({
       }
     } catch (e) {
       if (!(e instanceof OpenRouterError)) throw e
+      // An empty last reply after the tools changed the accumulator: keep the change and say
+      // what it now holds (live 2026-12-14: legs were added, then the user saw only an error).
+      if (e.code === 'empty' && state.changed) {
+        log('warn', 'assistant_empty_after_changes', { ms: Date.now() - started, tools: actions.length })
+        return { reply: changedText(state.slip), model: useModel, matchIds: ctx.matchIds, truncated: false, actions, slip: state.slip }
+      }
       const detail = /** @type {OpenRouterError & { status?: number, finish?: string }} */ (e)
       log('error', 'assistant_upstream_failed', { reason: e.code, status: detail.status ?? null, finish: detail.finish ?? null, ms: Date.now() - started, tools: actions.length })
       const [code, status] = UPSTREAM[e.code] ?? ['assistant_unavailable', 502]
       throw new AssistantError(code, status)
     }
-    const text = out.text || (state.changed ? 'I have updated your accumulator.' : '')
+    const text = out.text || (state.changed ? changedText(state.slip) : '')
     log('info', 'assistant_reply', { model: out.model, ms: Date.now() - started, tokens, matches: ctx.matchIds.length, tools: actions.map((a) => a.tool) })
     if (!text) throw new AssistantError('assistant_unavailable', 502)
     return {
@@ -362,6 +368,13 @@ export function createAssistant({
   }
 
   return { configured, model, reply }
+}
+
+/** What the accumulator holds after the tools changed it, for a reply the model left empty. */
+export function changedText(slip) {
+  const legs = slip?.legs || []
+  if (!legs.length) return 'I have emptied your accumulator.'
+  return [`I have updated your accumulator. It now holds ${legs.length} ${legs.length === 1 ? 'selection' : 'selections'}:`, ...legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away}: ${l.market}, ${l.pick}`)].join('\n')
 }
 
 export function assistantFromEnv(env = process.env, extra = {}) {
