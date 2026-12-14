@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (CI browser install waits for apt) · commit see `git log -1` · tests 2003/2003 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-14 (missing-date message names the days ahead) · commit see `git log -1` · tests 2003/2003 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — "no predictions for this date" names the days ahead too
+
+- Opening a date BetPredict no longer keeps (live: `/accumulators?date=2020-01-01`) said "It has Thu 10 Dec to Mon 14 Dec", while Tue 15 and Wed 16 Dec were open in the date bar. The range came from `/api/dates`, which lists only today and past days; the next days' slates are saved separately.
+- `src/components/MissingSlate.jsx` `missingSlateText(…, upcoming)` counts the next days too, and `App.jsx` passes `data.upcoming`.
+- Test: `tests/ui/lib.test.js` (fails on the old code).
 
 ## 2026-12-14 (late): CI browser install waits for a cut-off attempt's apt-get
 

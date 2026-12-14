@@ -287,6 +287,10 @@ describe('api', () => {
       body: "BetPredict keeps each day's predictions for 31 days. It has Thu 10 Dec to Mon 14 Dec.",
     })
     expect(missingSlateText('2026-11-01', { status: 404 }, [], '2026-12-14').body).toBe("BetPredict keeps each day's predictions for 31 days.")
+    // The next days' slates are saved outside the dated list; the range reaches them too (live 2026-12-14
+    // said "to Mon 14 Dec" while Tue 15 and Wed 16 Dec were open in the date bar).
+    const upcoming = [{ date: '2026-12-15' }, { date: '2026-12-16' }]
+    expect(missingSlateText('2026-11-01', { status: 404 }, dates, '2026-12-14', upcoming).body).toBe("BetPredict keeps each day's predictions for 31 days. It has Thu 10 Dec to Wed 16 Dec.")
     expect(missingSlateText('2026-12-20', { status: 404 }, dates, '2026-12-14').body).toMatch(/up to two days ahead/)
     expect(missingSlateText('2026-13-45', { status: 400 }, dates, '2026-12-14')).toEqual({
       title: 'That address has no valid date', body: '“2026-13-45” is not a date. Dates are written as year-month-day, for example 2026-12-14.',
