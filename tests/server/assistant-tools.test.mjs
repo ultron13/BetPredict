@@ -267,6 +267,29 @@ describe('get_match_statistics (AI-TOOL-03)', () => {
   })
 })
 
+describe('finding a match by name (2026-12-14)', () => {
+  const sl = slate('2026-12-14', [{ key: 'football', name: 'Football', matches: [
+    match({ id: 'hull-spurs', home: 'Hull City', away: 'Spurs' }),
+    match({ id: 'esp-cel', home: 'Espanyol', away: 'Celta Vigo' }),
+    match({ id: 'atm-get', home: 'Atlético Madrid', away: 'Getafe' }),
+  ] }])
+  const st = () => ({ slate: sl, slip: { legs: [] }, sources: sl.sources, now: new Date('2026-12-14T08:00:00Z') })
+  const find = async (q) => (await runTool('get_match_predictions', { match: q }, st())).match ?? 'none'
+  it('takes the fixture as shown, either order, with v, vs or -', async () => {
+    expect(await find('Espanyol v Celta Vigo')).toBe('Espanyol v Celta Vigo')
+    expect(await find('celta vigo vs espanyol')).toBe('Espanyol v Celta Vigo')
+    expect(await find('Getafe - Atletico Madrid')).toBe('Atlético Madrid v Getafe')
+  })
+  it('knows a team by its full name or short form, and ignores accents', async () => {
+    expect(await find('Tottenham')).toBe('Hull City v Spurs')
+    expect(await find('Hull v Tottenham Hotspur')).toBe('Hull City v Spurs')
+    expect(await find('Atletico')).toBe('Atlético Madrid v Getafe')
+  })
+  it('still finds nothing for a pair that is not a fixture', async () => {
+    expect((await runTool('get_match_predictions', { match: 'Espanyol v Getafe' }, st())).error).toMatch(/^No match on the 2026-12-14 slate involves/)
+  })
+})
+
 describe('anti-hallucination (AI-TOOL-07)', () => {
   it('teams, match ids and selection ids not on the slate are errors and nothing changes', async () => {
     const st = state()
