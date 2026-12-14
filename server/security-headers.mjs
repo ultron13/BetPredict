@@ -10,3 +10,15 @@ export function permissionsPolicy(_req, res, next) {
   res.setHeader('Permissions-Policy', PERMISSIONS_POLICY)
   next()
 }
+
+// Helmet's default CSP lets styles and fonts load from any https: origin. The app bundles its
+// fonts (@fontsource) and its one stylesheet, so neither needs another origin (2026-12-14).
+// 'unsafe-inline' stays for styles: React sets style attributes. vercel.json sends the same.
+export const HELMET_OPTIONS = {
+  contentSecurityPolicy: {
+    directives: {
+      'font-src': ["'self'", 'data:'],
+      'style-src': ["'self'", "'unsafe-inline'"],
+    },
+  },
+}

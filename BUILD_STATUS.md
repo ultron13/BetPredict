@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (focus moves to the new page's heading) · commit see `git log -1` · tests 1898/1898 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (CSP: styles and fonts only from the app) · commit see `git log -1` · tests 1899/1899 (12 skipped), e2e 27/27 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## CSP: styles and fonts only from the app (2026-12-14)
+- **Defect:** the live Content-Security-Policy still carried helmet's defaults `font-src 'self' https: data:` and `style-src 'self' https: 'unsafe-inline'`, so any HTTPS origin could serve fonts or stylesheets to the page. The app bundles all of its fonts and CSS, so that allowance was unused attack surface (e.g. CSS-based data exfiltration through an injected `<link>`).
+- **Fix:** `server/security-headers.mjs` exports `HELMET_OPTIONS` (`font-src 'self' data:`, `style-src 'self' 'unsafe-inline'`), used by `server/app.mjs`; `vercel.json`'s CSP header carries the same two directives.
+- **Tests:** `tests/server/sec06.test.mjs` asserts both directives and that neither allows `https:`; `tests/server/vercel-config.test.mjs` keeps the Express and Vercel policies identical.
+- **Verify:** 1899 passed (12 skipped), coverage 97.70 % statements; e2e 27/27 (fonts and styles load with no CSP violations).
 
 ## Focus moves to the new page's heading (2026-12-14)
 - **Found live:** after choosing a page in the sidebar, focus stayed on the sidebar link and nothing announced the new page: a screen-reader user heard nothing, a keyboard user tabbed through the sidebar again.

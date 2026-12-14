@@ -65,3 +65,13 @@ describe('SEC-06 markup in saved names and conversation titles (server)', () => 
     expect(res.headers['content-security-policy']).toMatch(/script-src 'self'/)
   })
 })
+
+// 2026-12-14: styles and fonts no longer load from any https: origin (the app bundles both).
+it('the CSP allows styles and fonts only from the app itself', async () => {
+  const store = { listDates: async () => [], getSlate: async () => null, getSlates: async () => [], ping: async () => true }
+  const res = await request(createApp({ store, log: () => {} })).get('/api/health')
+  const csp = res.headers['content-security-policy']
+  expect(csp).toMatch(/font-src 'self' data:(;|$)/)
+  expect(csp).toMatch(/style-src 'self' 'unsafe-inline'(;|$)/)
+  expect(csp).not.toMatch(/https:/)
+})
