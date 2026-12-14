@@ -41,6 +41,10 @@ import { SettledBanner } from './components/SettledBanner.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from './hooks/useAuth.js'
 
+export const SITE_TITLE = 'BetPredict — Sports Prediction Intelligence'
+/** The document title for a page: "Results & history · BetPredict"; the site's title without one. */
+export const pageTitle = (label) => (label ? `${label} · BetPredict` : SITE_TITLE)
+
 export const ROUTES = [
   { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement" },
   { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions, description: "Every match, source and market on the slate, with filters" },
@@ -165,6 +169,11 @@ export default function App() {
 
   const route = ROUTES.find((r) => r.path === path)
   const Page = route?.Page
+  // Each page has its own title (WCAG 2.4.2): every page was titled "BetPredict — Sports
+  // Prediction Intelligence" (2026-12-14), so tabs, history and screen readers could not tell
+  // them apart. The age gate keeps the site's own title.
+  const gated = Boolean(age && !age.confirmed && !route?.standalone)
+  useEffect(() => { document.title = pageTitle(gated ? null : route?.label ?? 'Not found') }, [route, gated])
   // A lazy page starts downloading now, alongside the slate, not once the slate is in.
   useEffect(() => { Page?.preload?.().catch(() => {}) }, [Page])
 
