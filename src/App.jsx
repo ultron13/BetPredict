@@ -251,7 +251,7 @@ export default function App() {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(data.slate.error)) {
-    body = <MissingSlate date={date} error={data.slate.error} dates={data.dates} onToday={() => setDate(today)} />
+    body = <MissingSlate date={date} error={data.slate.error} dates={data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
   } else if (!slate) {
