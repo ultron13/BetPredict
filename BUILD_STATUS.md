@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (keyboard focus no longer hidden behind the sticky top bar) · commit see `git log -1` · tests 1981/1981 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (provisional tickets say when their AI summary comes) · commit see `git log -1` · tests 1982/1982 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — provisional tickets no longer read as a failed AI summary
+
+Found live: each of tomorrow's provisional tickets said "No AI summary was generated for this accumulator.", which reads as a failure, though summaries are written on purpose only for the final tickets at midnight. A provisional slate's card now says "Not written yet: AI summaries come with the final tickets, posted at midnight (Johannesburg time)." Test: tests/ui/accumulators.test.jsx (fails on the old code). Also checked: WCAG 1.4.12 text spacing on every page at 1280 and 375 px clips no visible text.
 
 ## 2026-12-14 — Shift+Tab never leaves focus behind the sticky top bar
 

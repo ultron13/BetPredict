@@ -89,6 +89,14 @@ describe('Accumulators page', () => {
     expect(screen.getByText(/Only 8 matches had a selection/)).toBeInTheDocument()
   })
 
+  it("says a provisional ticket's AI summary comes with the final tickets at midnight, not that it failed", () => {
+    const s = testSlate()
+    s.accumulatorsMeta = { builtAt: '2026-12-14T17:06:00Z', provisional: true, ai: { status: 'skipped', count: 0 } }
+    renderPage(s, { size: 8 })
+    expect(screen.getByText(/AI summaries come with the final tickets, posted at midnight/)).toBeInTheDocument()
+    expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
+  })
+
   it('shows the AI fallback and the track record', () => {
     const s = testSlate()
     const stats = { accumulators: accumulatorStats([s]) }
