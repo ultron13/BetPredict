@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-14 (layout shift on load) · commit see `git log -1` · tests 1909/1909 (12 skipped), e2e 57/57 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (preload today's slate) · commit see `git log -1` · tests 1909/1909 (12 skipped), e2e 58/58 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## Today's data starts loading with the page (2026-12-14)
+- **Found (production, 375 px, 4× CPU, slow 4G):** `/api/slate`, which every page waits for, started at 1,475 ms, only after the 116 KB app script had downloaded and run; it ended at 2,444 ms.
+- **Fix:** `public/preload-slate.js`, loaded `async` from `index.html`, adds `<link rel="preload" href="/api/slate" as="fetch" crossorigin="anonymous">` unless the URL has `?date=`, so the app's own fetch reuses it. A static `<link>` would also preload on dated links, where the app never uses it (an extra download and a console warning); an inline script would break the CSP.
+- **Measured (local production build, same throttling):** `/api/slate` starts at 446 ms instead of after the script; one request, reused, no warning. A dated link makes no undated request.
+- **Tests:** `e2e/features.spec.mjs`: undated, one `/api/slate` request and the preload link present; dated, none; no preload warning either way.
+- **Verify:** 1909 passed (12 skipped), coverage 97.71 % statements; e2e 58/58.
 
 ## Pages no longer jump when their data arrives (CLS) (2026-12-14)
 - **Found (production, 375 px, 4× CPU and slow 4G):** cumulative layout shift 0.17–0.20 on /, /predictions, /accumulators, /results and /analytics (good is ≤ 0.1). About 0.16 was one shift: the page-level loading skeleton (8 rows) was shorter than the screen, so the footer showed below it and was pushed off the screen when the page rendered.

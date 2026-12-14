@@ -1,0 +1,13 @@
+// Preload today's slate (/api/slate) while the app's script downloads; the app's own request
+// then reuses the response. Only for an undated URL: with ?date= the app asks for that day,
+// and an unused preload wastes a download and logs a warning. Kept out of the bundle so it
+// starts at once; same-origin, so the CSP (script-src 'self') allows it.
+;(() => {
+  if (new URLSearchParams(window.location.search).has('date')) return
+  const link = document.createElement('link')
+  link.rel = 'preload'
+  link.as = 'fetch'
+  link.crossOrigin = 'anonymous'
+  link.href = '/api/slate'
+  document.head.append(link)
+})()

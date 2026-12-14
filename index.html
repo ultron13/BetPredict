@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Multi-sport prediction intelligence: expert verdicts, bookmaker markets and model picks compared, with settled results and provider accuracy." />
+    <!-- Starts the day's data with the HTML instead of after the app's script has loaded and run
+         (2026-12-14: on a throttled phone /api/slate started at 1.5 s and was what every page
+         waited for). A script, not a static <link>, so a dated link (?date=) preloads nothing. -->
+    <script async src="/preload-slate.js"></script>
     <title>BetPredict — Sports Prediction Intelligence</title>
   </head>
   <body>
