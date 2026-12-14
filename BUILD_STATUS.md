@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-14 (mixed tickets say they are not summarised) · commit see `git log -1` · tests 1982/1982 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-14 (a full browser list never deletes a running tracked bet) · commit see `git log -1` · tests 1984/1984 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-14 — a full browser list no longer deletes the oldest tracked bet
+
+Without an account, the saved list was capped at 50 and every save, track, copy or restore cut it with `.slice(0, 50)`, which silently removed the oldest entries whatever they were. Someone tracking the six daily tickets filled it in about eight days, and from then on each new bet deleted a tracked bet (stake, cash-out and graded legs included). The browser cap is now 200 (an account's cap; a 6-leg bet is about 1.5 KB), and the new `capSaved` (src/hooks/useSlip.js) removes the oldest drafts first, then the oldest settled bets, and a bet still running only when nothing else is left. Tests: tests/ui/saved-cap.test.jsx (fail on the old code). Also checked: the first load is 8 requests, all CDN hits; the API answers bad dates and periods with 400.
 
 ## 2026-12-14 — mixed tickets no longer read as a failed AI summary
 
