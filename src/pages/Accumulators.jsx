@@ -113,10 +113,6 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
-  const openInBuilder = () => {
-    slip.loadLegs(accaToSlipLegs(acca, slate, others), `BetPredict ${acca.size}-selection${ticketName}`)
-    go?.('/builder')
-  }
   // Already tracked: a placed bet with exactly these selections.
   const slipLegs = useMemo(() => accaToSlipLegs(acca, slate, others), [acca, slate, others])
   const keys = slipLegs.map((l) => l.key).sort().join('|')
@@ -124,6 +120,10 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   // A mixed ticket's later days load after the page (live 2026-12-14: a click in the first
   // seconds tracked 4 of 6 legs); a leg not found yet is never tracked as a shorter bet.
   const missing = acca.legs.length - slipLegs.length
+  const openInBuilder = () => {
+    slip.loadLegs(slipLegs, `BetPredict ${acca.size}-selection${ticketName}`)
+    go?.('/builder')
+  }
   return (
     <article className="acca" aria-label={`${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}`}>
       <header className="acca-head">
@@ -169,15 +169,15 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
 
       <div className="acca-actions">
         <CopySelections acca={acca} />
-        {slip && <button type="button" className="btn" onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
+        {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
           <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => slip.track(slipLegs, name, { source: 'betpredict' })}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
-        {slip && !tracked && missing > 0 && (
+        {slip && missing > 0 && (
           <span className="muted" id={`track-wait-${acca.size}-${acca.ticket ?? 1}`}>
-            {missing} of {acca.size} selections are not found yet on their day&apos;s predictions, so the ticket cannot be tracked whole.
+            {missing} of {acca.size} selections are not found yet on their day&apos;s predictions, so the ticket cannot be opened or tracked whole.
           </span>
         )}
         {slip && tracked && (
