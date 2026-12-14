@@ -5,7 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
-import { useSlipContext, useSlates, backupJson, parseBackup } from '../hooks/useSlip.js'
+import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
 import { CURRENCIES, MAX_STAKE, parseDecimal, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
@@ -50,7 +50,7 @@ export function historyCsv(rows) {
 
 /** Back up saved accumulators (with tracked bets) to a file, and restore them. */
 export function BackupControls() {
-  const { saved, importSaved } = useSlipContext()
+  const { saved, importSaved, sync } = useSlipContext()
   const fileRef = useRef(null)
   const [msg, setMsg] = useState(null)
   const backup = () => {
@@ -62,9 +62,18 @@ export function BackupControls() {
     e.target.value = ''
     if (!file) return
     try {
-      const { entries, skipped } = parseBackup(await file.text())
+      const { entries, skipped, beyond = 0 } = parseBackup(await file.text())
+      // Signed out, this browser keeps MAX_SAVED and the merge drops the rest (oldest drafts
+      // first, open bets last): say how many, instead of "Restored N" over a shorter list.
+      const ids = new Set(entries.map((x) => x.id))
+      const merged = entries.length + saved.filter((x) => !ids.has(x.id)).length
+      const removed = sync && sync.status !== 'local' ? 0 : Math.max(0, merged - MAX_SAVED)
       importSaved(entries)
-      setMsg({ ok: true, text: `Restored ${entries.length} saved accumulator${entries.length === 1 ? '' : 's'}${skipped ? `; ${skipped} unreadable entr${skipped === 1 ? 'y' : 'ies'} skipped` : ''}.` })
+      setMsg({ ok: true, text: `Restored ${entries.length} saved accumulator${entries.length === 1 ? '' : 's'}`
+        + (skipped ? `; ${skipped} unreadable entr${skipped === 1 ? 'y' : 'ies'} skipped` : '')
+        + (beyond ? `; the file's ${beyond === 1 ? 'entry' : `${beyond} entries`} after the first ${MAX_SAVED} ${beyond === 1 ? 'was' : 'were'} not read` : '')
+        + (removed ? `; this browser keeps ${MAX_SAVED}, so ${removed === 1 ? 'the oldest was' : `the ${removed} oldest were`} removed (unplaced ones first, open bets last)` : '')
+        + '.' })
     } catch (err) {
       setMsg({ ok: false, text: `Nothing restored: ${err.message}` })
     }

@@ -108,7 +108,8 @@ export function parseBackup(text) {
   try { data = JSON.parse(text.replace(/^\ufeff/, '')) } catch { throw new Error('The file is not valid JSON.') }
   if (data?.app !== BACKUP_APP || !Array.isArray(data.saved)) throw new Error('The file is not a BetPredict backup.')
   if (data.version !== BACKUP_VERSION) throw new Error(`Backup version ${data.version} is not supported.`)
-  return { entries: savedFromStorage(data.saved), skipped: Math.max(0, Math.min(data.saved.length, MAX_SAVED) - savedFromStorage(data.saved).length) }
+  // `beyond`: entries past the first MAX_SAVED, which are not read (the message says so).
+  return { entries: savedFromStorage(data.saved), skipped: Math.max(0, Math.min(data.saved.length, MAX_SAVED) - savedFromStorage(data.saved).length), beyond: Math.max(0, data.saved.length - MAX_SAVED) }
 }
 
 /** State and actions for the slip. Provide the result through SlipContext. */

@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (builder offers today from a past day) · commit see `git log -1` · tests 2007/2007 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-15 (restore says what the 200 limit left out) · commit see `git log -1` · tests 2008/2008 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — restoring a backup says what the 200 limit left out
+
+- Signed out, a restore said "Restored 200 saved accumulators." while it had not read a big file's entries past the first 200, and the merge with what the browser held trimmed the list back to 200 by removing the oldest (drafts first, then settled bets, open bets last). Neither showed.
+- `parseBackup` returns `beyond` (entries past the first 200); the Tracker's Restore message adds "the file's N entries after the first 200 were not read" and "this browser keeps 200, so the N oldest were removed (unplaced ones first, open bets last)". Signed in, the account's own limit applies and nothing is trimmed here.
+- Test: `tests/ui/backup.test.jsx` (fails on the old code).
 
 ## 2026-12-15 — from a past day, the builder offers today's slate first
 

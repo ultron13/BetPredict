@@ -79,7 +79,10 @@ describe('BackupControls', () => {
     expect(api.saved).toHaveLength(1)
     const many = Array.from({ length: MAX_SAVED + 5 }, (_, i) => entry(`x${i}`))
     fireEvent.change(input, { target: { files: [fileOf(backupJson(many))] } })
-    await screen.findByRole('status')
+    // The message says what did not survive: 5 entries past the first 200 unread, and with "a"
+    // already here, 1 of the 201 removed (it said "Restored 200 saved accumulators.").
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "Restored 200 saved accumulators; the file's 5 entries after the first 200 were not read; this browser keeps 200, so the oldest was removed (unplaced ones first, open bets last).")
     expect(api.saved).toHaveLength(MAX_SAVED)
   })
 
