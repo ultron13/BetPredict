@@ -171,6 +171,13 @@ describe('filters', () => {
     expect(fl).toMatchObject({ sport: 'tennis', status: 'won', q: '', odds: 'with' })
     expect(activeFilterCount(fl)).toBe(2)
   })
+  it('leaves a fixed filter at its default when the address names no such choice (live 2026-12-14)', () => {
+    const fl = filtersFromParams(new URLSearchParams('sport=nonsense&status=xyz&type=%3Cb%3E&outcome=1&agreement=yes&odds=maybe&market=Total%20Goals&source=sm&q=Arsenal'))
+    expect(fl).toEqual({ ...FILTER_DEFAULTS, market: 'Total Goals', source: 'sm', q: 'Arsenal' })
+    expect(activeFilterCount(fl)).toBe(2)
+    expect(filtersFromParams(new URLSearchParams('sport=football&status=no_source&type=model&outcome=draw&agreement=none&odds=without')))
+      .toMatchObject({ sport: 'football', status: 'no_source', type: 'model', outcome: 'draw', agreement: 'none', odds: 'without' })
+  })
   it('lists facets and detects disagreement', () => {
     expect(filterFacets(ms)).toEqual({ markets: ['Match Result', 'Moneyline', 'Total Goals'], sources: ['model', 'oddsapi', 'sk', 'sm'] })
     expect(disagrees({ status: 'unanimous', modelDisagrees: true })).toBe(true)

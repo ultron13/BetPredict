@@ -1,7 +1,7 @@
 // Turns a normalised slate into a flat list of "view matches" with everything the UI
 // needs precomputed once per slate (headline, consensus, status), plus filtering.
 import { pickHeadline, buildConsensus, pickOutcome, sourceKind, marketGroup } from '../../shared/predictions.mjs'
-import { sportMeta } from './catalog.js'
+import { sportMeta, SPORT_ORDER } from './catalog.js'
 import { fmtDayMonth, fmtKickoff, localDateOf } from './format.js'
 import { isNoResultSource } from '../../shared/coverage.mjs'
 
@@ -172,11 +172,24 @@ export const ODDS_OPTIONS = [
 
 export const disagrees = (c) => Boolean(c.status === 'split' || c.status === 'majority' || c.modelDisagrees || c.marketDisagrees)
 
+// A filter with a fixed list of choices takes only one of them from the address; anything else
+// is left at its default (live 2026-12-14: "?status=xyz" or "?sport=nonsense" hid every match,
+// "?type=xyz" was ignored, and the dropdown showed a blank).
+const CHOICES = () => ({
+  sport: ['all', ...SPORT_ORDER],
+  status: STATUS_OPTIONS.map(([v]) => v),
+  type: TYPE_OPTIONS.map(([v]) => v),
+  outcome: OUTCOME_OPTIONS.map(([v]) => v),
+  agreement: AGREEMENT_OPTIONS.map(([v]) => v),
+  odds: ODDS_OPTIONS.map(([v]) => v),
+})
+
 export function filtersFromParams(params) {
   const f = { ...FILTER_DEFAULTS }
+  const choices = CHOICES()
   for (const k of Object.keys(FILTER_DEFAULTS)) {
     const v = params.get(k)
-    if (v != null && v !== '') f[k] = v
+    if (v != null && v !== '' && (!choices[k] || choices[k].includes(v))) f[k] = v
   }
   return f
 }

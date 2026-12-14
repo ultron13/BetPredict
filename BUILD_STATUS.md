@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (a date the app does not hold says so, not that the service is down) · commit see `git log -1` · tests 1954/1954 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
+_Last iteration: 2026-12-14 (a filter in the address takes only a real choice) · commit see `git log -1` · tests 1955/1955 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A filter in the address takes only a real choice (2026-12-14)
+- **Found (production, browser):** `/predictions?sport=nonsense` and `?status=xyz` showed "No matches fit these filters" (every match hidden), while `?type=xyz` or `?agreement=yes` were silently ignored; the dropdowns showed a blank either way. The address was read as given.
+- **Fix:** `filtersFromParams` (`src/lib/matches.js`) takes a sport from the app's sport catalog and status, type, top pick, agreement and odds only from their option lists; anything else stays at its default. Market, source and search are open values (the slate decides them) and are read as before.
+- **Tests:** `tests/ui/lib.test.js` (unknown values fall back, real ones are kept); fails on the old code.
+- **Verify:** 1955 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## A date the app does not hold says so, not that the service is down (2026-12-14)
 - **Found (production, browser):** `/predictions?date=2026-11-01` (an old link: the app keeps 31 days), `?date=2025-01-01` and `?date=2026-13-45` all read "Data could not be loaded. Neither the live API nor the static snapshot responded (4 attempts). Check that the API server is running…". The API had answered at once (404 `not_found`, 400 `invalid_date`); the client then tried three static snapshots and reported an outage.
