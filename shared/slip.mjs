@@ -304,11 +304,18 @@ export function dedupeByOutcome(options, keepKey = null) {
   return out
 }
 
-/** Matches still open for selection (not settled). */
 /** A match by id, also by an id it had in an earlier fetch run (`formerIds`, I-05). */
 export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? matches?.find((x) => x.formerIds?.includes(id)) ?? null
 
-const openMatches = (slate) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result).map((m) => ({ m, sport: s.key })))
+/**
+ * True when the match's stated kick-off (UTC) is at or before `now`: it can no longer be
+ * picked before the game (live 2026-12-14, 14:39 UTC: the assistant offered Van v Alashkert,
+ * which kicked off at 10:30). A match with no stated time is not known to have started.
+ */
+export const hasStarted = (m, now) => now != null && Boolean(m?.kickoffUtc) && Date.parse(m.kickoffUtc) <= +now
+
+/** Matches open for selection: not settled and, given `now`, not kicked off. */
+const openMatches = (slate, now = null) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now)).map((m) => ({ m, sport: s.key })))
 
 /** Find one selection on a slate by its key. */
 export function findSelection(slate, key) {
@@ -324,13 +331,14 @@ export function findSelection(slate, key) {
 /**
  * Selections that match the filters, best first: expert + model agreement, then
  * expert only, then model / derived, then estimated chance.
- *   { sport, market (MARKET_FILTERS key), team, minProb, agreement ('any'|'expert'|'agree'), minOdds, maxOdds }
+ *   { sport, market (MARKET_FILTERS key), team, minProb, agreement ('any'|'expert'|'agree'), minOdds, maxOdds, now }
+ * With `now`, matches already kicked off are left out.
  */
 export function findSelections(slate, f = {}) {
   const group = MARKET_FILTERS[f.market ?? 'any']
   const team = normName(f.team)
   const out = []
-  for (const { m, sport } of openMatches(slate)) {
+  for (const { m, sport } of openMatches(slate, f.now ?? null)) {
     if (f.sport && sport !== f.sport) continue
     if (team && !normName(m.home).includes(team) && !normName(m.away).includes(team)) continue
     for (const o of selectionOptions(m, sport, slate.slateDate)) {

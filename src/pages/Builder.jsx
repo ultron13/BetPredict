@@ -1,6 +1,6 @@
 // Accumulator builder: the user's own slip. Selections come from the slate (or
 // from the assistant); odds and returns are calculated here, never invented.
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton, TableScroll } from '../components/ui.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
@@ -11,7 +11,7 @@ import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
   selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_STAKE, MARKET_FILTERS,
-  isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs,
+  isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs, hasStarted,
 } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
@@ -223,20 +223,28 @@ function Picker({ slate, slipApi }) {
   const [q, setQ] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const query = useDeferredValue(q.trim().toLowerCase())
+  // A match that has kicked off can no longer be picked before the game: the list is checked
+  // against the clock each minute (live 2026-12-14: games under way for hours were offered).
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  const started = useMemo(() => slate.sports.reduce((n, s) => n + s.matches.filter((m) => !m.result && hasStarted(m, now)).length, 0), [slate, now])
 
   const rows = useMemo(() => {
     const group = MARKET_FILTERS[market]
     const min = Number(minProb)
     return slate.sports
       .filter((s) => sport === 'all' || s.key === sport)
-      .flatMap((s) => s.matches.filter((m) => !m.result).map((m) => ({ m, sport: s.key })))
+      .flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now)).map((m) => ({ m, sport: s.key })))
       .filter(({ m }) => !query || `${m.home} ${m.away}`.toLowerCase().includes(query))
       .map(({ m, sport: sk }) => ({
         m, sport: sk,
         options: dedupeByOutcome(selectionOptions(m, sk, slate.slateDate)).filter((o) => (!group || o.group === group) && (!min || o.prob >= min)),
       }))
       .filter((r) => r.options.length)
-  }, [slate, sport, market, minProb, query])
+  }, [slate, sport, market, minProb, query, now])
 
   const sports = SPORT_ORDER.filter((k) => slate.sports.some((s) => s.key === k))
   return (
@@ -247,6 +255,7 @@ function Picker({ slate, slipApi }) {
         <Select label="Market" value={market} options={MARKET_OPTIONS} onChange={(v) => { setMarket(v); setLimit(PAGE) }} />
         <Select label="Minimum estimated chance" value={minProb} options={CHANCE_OPTIONS} onChange={(v) => { setMinProb(v); setLimit(PAGE) }} />
       </div>
+      {started > 0 && <p className="muted picker-note">{started} {started === 1 ? 'match has' : 'matches have'} kicked off and {started === 1 ? 'is' : 'are'} not listed.</p>}
       {rows.length === 0 ? (
         <EmptyState title="No selections match">Try another sport, market or a lower minimum chance.</EmptyState>
       ) : (

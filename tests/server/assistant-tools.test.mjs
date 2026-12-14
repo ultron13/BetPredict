@@ -184,6 +184,30 @@ describe('building from another day', () => {
   })
 })
 
+// Live 2026-12-14, 14:39 UTC: find_selections offered Van v Alashkert, under way since 10:30.
+describe('matches that have kicked off', () => {
+  const started = () => {
+    const x = state({ now: new Date(`${D}T15:30:00Z`) })
+    Object.assign(x.slate.sports[0].matches[0], { kickoffUtc: `${D}T15:00:00Z` }) // Arsenal v Chelsea, under way
+    Object.assign(x.slate.sports[0].matches[1], { kickoffUtc: `${D}T18:00:00Z` }) // Leeds v Hull, later
+    return x
+  }
+  it('are not offered, added or listed with picks', async () => {
+    const x = started()
+    const found = await runTool('find_selections', { limit: 25 }, x)
+    expect(found.selections.some((o) => o.match === 'Arsenal v Chelsea')).toBe(false)
+    expect(found.selections.some((o) => o.match === 'Leeds v Hull')).toBe(true)
+    const add = await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, x)
+    expect(add.error).toBe('Arsenal v Chelsea has already kicked off, so it cannot be added. Use find_selections for matches still to play.')
+    expect(x.slip.legs).toEqual([])
+    const opts = await runTool('get_match_options', { team: 'Chelsea' }, x)
+    expect(opts.matches[0]).toMatchObject({ match: 'Arsenal v Chelsea', started: true, options: [] })
+    const built = await runTool('build_accumulator', { legs: 1, market: 'result' }, x)
+    expect(x.slip.legs.map((l) => l.matchId)).not.toContain('ars-che')
+    expect(built.ok ?? built.error).toBeTruthy()
+  })
+})
+
 describe('get_match_predictions (AI-TOOL-02)', () => {
   it('A10: the consensus probability and "≈ n independent" when the stats allow them', async () => {
     const stats = { dependence: null, consensusModel: { confusion: {}, favourite: { n: 40, hits: 20, rate: 0.5 } } }

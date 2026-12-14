@@ -12,7 +12,7 @@
  */
 import {
   findSelections, findSelection, selectionOptions, dedupeByOutcome, autoBuild, slipSummary, legOdds, isValidStake,
-  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET,
+  CURRENCIES, MARKET_FILTERS, MAX_LEGS, RISK_TIERS, matchKey, sanitizeSlip, isHighUncertainty, isAsianHandicap, DRAW_NO_BET, hasStarted,
 } from '../shared/slip.mjs'
 import { normName, buildConsensus, sourceKind, probsSourceOf, consensusProbability } from '../shared/predictions.mjs'
 import { probFromLabel } from '../shared/accumulators.mjs'
@@ -284,6 +284,8 @@ export async function runTool(name, args, state) {
     team: typeof a.team === 'string' ? a.team : undefined,
     minProb: Number.isFinite(a.min_prob) ? a.min_prob : undefined,
     agreement: ['expert', 'agree'].includes(a.agreement) ? a.agreement : 'any',
+    // Never a match that has kicked off: the picks are made before the game.
+    now: state.now ?? new Date(),
   }
   const needSlate = () => (slate ? null : { error: 'No prediction slate is available.' })
   // The day to take selections from (2026-12-14: asked for tomorrow's accumulator, the tools
@@ -315,7 +317,8 @@ export async function runTool(name, args, state) {
       return {
         matches: found.slice(0, 3).map(({ m, sport }) => ({
           match: `${m.home} v ${m.away}`, sport, kickoff: kickoffText(m), settled: Boolean(m.result),
-          options: m.result ? [] : dedupeByOutcome(selectionOptions(m, sport, day.slateDate)).map((o) => selectionView(o, state.sources)),
+          ...(!m.result && hasStarted(m, filters.now) ? { started: true } : {}),
+          options: m.result || hasStarted(m, filters.now) ? [] : dedupeByOutcome(selectionOptions(m, sport, day.slateDate)).map((o) => selectionView(o, state.sources)),
         })),
       }
     }
@@ -337,6 +340,7 @@ export async function runTool(name, args, state) {
     case 'add_selection': {
       const o = selectionOn(a.selection_id)
       if (!o) return { error: 'Unknown selection id. Use find_selections or get_match_options to get one.' }
+      if (hasStarted(o, filters.now)) return { error: `${o.home} v ${o.away} has already kicked off, so it cannot be added. Use find_selections for matches still to play.` }
       if (state.slip.legs.length >= MAX_LEGS) return { error: `An accumulator can have at most ${MAX_LEGS} legs.` }
       if (state.slip.legs.some((l) => l.key === o.key)) return { error: 'That selection is already in the accumulator.' }
       const same = state.slip.legs.some((l) => matchKey(l) === matchKey(o))
@@ -358,6 +362,7 @@ export async function runTool(name, args, state) {
       if (i == null) return { error: `Position must be between 1 and ${state.slip.legs.length}.` }
       const o = selectionOn(a.selection_id)
       if (!o) return { error: 'Unknown selection id. Use find_selections or get_match_options to get one.' }
+      if (hasStarted(o, filters.now)) return { error: `${o.home} v ${o.away} has already kicked off, so it cannot be added. Use find_selections for matches still to play.` }
       return change(state.slip.legs.map((l, j) => (j === i ? strip(o) : l)))
     }
     case 'set_stake': {

@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-14 (the assistant can build an accumulator again) · commit see `git log -1` · tests 1971/1971 (12 skipped), e2e 65/65 · coverage 97.74 % statements_
+_Last iteration: 2026-12-14 (a match that has kicked off is not offered) · commit see `git log -1` · tests 1973/1973 (12 skipped), e2e 65/65 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## A match that has kicked off is not offered (2026-12-14)
+- **Found (production data, 14:39 UTC):** 55 of today's matches had kicked off with no result yet; 20 of the 131 selections the assistant's `find_selections` returned were on them (Van v Alashkert, under way since 10:30), and the Builder's "Add selections" list showed them too. Only settled matches were left out.
+- **Fix:** `hasStarted` (`shared/slip.mjs`); `findSelections` (and so `autoBuild`) leaves out matches whose stated kick-off has passed when given `now`. The assistant's tools pass the current time: `add_selection` / `replace_selection` refuse a started match and `get_match_options` marks it `started` with no picks. The Builder's list hides them, checked each minute, with a line saying how many are hidden. A match with no stated time is not treated as started.
+- **Tests:** `tests/server/assistant-tools.test.mjs`, `tests/ui/builder.test.jsx` (one started, one later: only the later one offered; the note); fail on the old code. The Builder kick-off display test now pins its clock before its fixture's kick-off.
+- **Verify:** 1973 passed (12 skipped), coverage 97.73 % statements; e2e 65/65.
 
 ## The assistant can build an accumulator again (2026-12-14)
 - **Found (production, after PR #203; reproduced locally with the same model):** "Build me a 3-leg accumulator from tomorrow's matches." still ended in a 502: `build_accumulator` failed with "Only 0 matches have a selection that fits (an estimated chance)", and the model added legs one by one until it ran out of rounds and replied empty. The same error came for today with any options: `autoBuild` takes only legs with an estimated chance and a price, and none has one while the model is off and no bookmaker prices are collected. Every automatic build has been failing.

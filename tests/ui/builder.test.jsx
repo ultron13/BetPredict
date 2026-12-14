@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -211,8 +211,26 @@ describe('a tracked ticket\'s origin in this browser', () => {
 })
 
 describe('Builder page', () => {
+  it('does not offer a match that has kicked off, and says how many are hidden (live 2026-12-14)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T15:00:00Z'))
+    onTestFinished(() => vi.useRealTimers())
+    const s = testSlate()
+    Object.assign(s.sports[0].matches[0], { kickoffUtc: '2026-12-04T14:00:00.000Z' }) // an hour ago
+    Object.assign(s.sports[0].matches[1], { kickoffUtc: '2026-12-04T19:00:00.000Z' }) // later today
+    renderWith(s, <Builder slate={s} />)
+    const listed = [...document.querySelectorAll('.pick-teams')].map((el) => el.textContent)
+    expect(listed.some((t) => t.includes(`${s.sports[0].matches[0].home} v ${s.sports[0].matches[0].away}`))).toBe(false)
+    expect(listed.some((t) => t.includes(`${s.sports[0].matches[1].home} v ${s.sports[0].matches[1].away}`))).toBe(true)
+    expect(screen.getAllByText('1 match has kicked off and is not listed.').length).toBeGreaterThan(0)
+  })
+
   it('shows kick-offs in the viewer\'s clock and day, not the sources\' UTC label (live 2026-12-14)', async () => {
     // The tests run in UTC; a stale "10:00" label with a later instant shows which one is read.
+    // The clock is before that kick-off: a match that has started is not offered.
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-04T09:00:00Z'))
+    onTestFinished(() => vi.useRealTimers())
     const s = testSlate()
     Object.assign(s.sports[0].matches[0], { kickoff: '10:00', kickoffUtc: '2026-12-05T01:30:00.000Z' })
     s.accumulators = buildAccumulators(s, { sizes: [6] })
