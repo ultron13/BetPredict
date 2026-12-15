@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-15 (fetch log names games kept on no slate) · commit see `git log -1` · tests 2038/2038 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (Statarea's abandoned matches are marked, not left pending) · commit see `git log -1` · tests 2041/2041 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Statarea's abandoned matches are marked, not left pending
+
+- Live: Chaves v FC Porto B (14 Dec) stayed "awaiting result" after every settle. Statarea's 14 Dec page marks the row `abd` (abandoned, score `-:-`); the reader only knew `post`.
+- `parseStatareaPostponed` now reads `abd` too, with `abandoned: true`; `markPostponed` keeps the flag on `m.postponed`. Nothing is graded, exactly as for postponed matches.
+- The match details and the assistant say "abandoned" rather than "postponed"; the status filter and badge stay under Postponed.
+- Tests: tests/scripts/statarea-postponed.test.mjs, tests/ui/local-kickoff.test.jsx (fail on the old code).
 
 ## 2026-12-15 — the fetch log names the games no slate keeps
 

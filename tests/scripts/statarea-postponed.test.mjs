@@ -95,6 +95,27 @@ describe('postponed matches from Statarea date pages', () => {
   })
 })
 
+describe('abandoned matches from Statarea date pages (live 2026-12-15: Chaves v FC Porto B, 14 Dec)', () => {
+  const ABD = "<div class='cancel'>abd</div><div class='goals'>-:-</div>"
+  const page = "<div class='competition'><div class='header'><div class='name'>PORTUGAL - LIGA 2</div></div>" + row('Chaves', 'FC Porto B', ABD)
+
+  it('reads the abd mark as abandoned, apart from postponed', () => {
+    expect(parseStatareaPostponed(page)).toEqual([{ home: 'Chaves', away: 'FC Porto B', competition: 'PORTUGAL - LIGA 2', abandoned: true }])
+    expect(parseStatareaPostponed(page, { withTime: true })[0]).toMatchObject({ abandoned: true, time: '15:00' })
+    expect(parseStatareaPostponed(PAGE).some((r) => r.abandoned)).toBe(false)
+  })
+
+  it('marks the match abandoned and grades nothing; the assistant says so', () => {
+    const s = slate('2026-12-14', [{ key: 'football', matches: [sa('cha', 'Chaves', 'FC Porto B')] }])
+    const found = parseStatareaPostponed(page).map((r) => ({ ...r, date: '2026-12-14' }))
+    expect(markPostponed(s, found, '2026-12-15T06:39:00.000Z')).toBe(1)
+    const m = s.sports[0].matches[0]
+    expect(m.postponed).toEqual({ source: 'Statarea', competition: 'PORTUGAL - LIGA 2', abandoned: true, checkedAt: '2026-12-15T06:39:00.000Z' })
+    expect(m.result).toBeUndefined()
+    expect(describeMatch(m, {})).toContain('Abandoned (per Statarea); its tips are not graded')
+  })
+})
+
 describe('postponed matches on the day itself (live 2026-12-13: two Regionalliga games)', () => {
   it('the hourly Statarea read returns the page\'s postponed matches, dated', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})

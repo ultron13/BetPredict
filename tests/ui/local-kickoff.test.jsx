@@ -95,6 +95,18 @@ describe('a postponed match', async () => {
   })
 })
 
+describe('an abandoned match says abandoned in its details (live 2026-12-15: Chaves v FC Porto B)', async () => {
+  const { render, screen } = await import('@testing-library/react')
+  const { MatchRow } = await import('../../src/components/MatchRow.jsx')
+  it('names the mark the source gave', () => {
+    const [m] = enrichSlate(slate('2026-12-14', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'cha', home: 'Chaves', away: 'FC Porto B', kickoffUtc: '2026-12-14T23:15:00.000Z', postponed: { source: 'Statarea', abandoned: true } }),
+    ] }]), { now: new Date('2026-12-15T09:00:00Z'), todayISO: '2026-12-15', timeZone: 'UTC' })
+    render(<MatchRow match={m} defaultOpen />)
+    expect(screen.getByText(/Statarea lists this match as abandoned\./)).toBeTruthy()
+  })
+})
+
 describe('the Results page counts postponed matches apart', async () => {
   const { pendingNote } = await import('../../src/pages/Results.jsx')
   it('names them in the Pending note', () => {
