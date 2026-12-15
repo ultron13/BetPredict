@@ -30,9 +30,11 @@ export const SPORTS = [
 
 export const round2 = (n) => Math.round(n * 100) / 100
 
+// Numeric entities in any form (SportsMole: "Women&#039;s Champions League", 2026-12-15).
+const fromCode = (n) => (Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '')
 export const decode = (s) =>
-  s.replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/&#39;/g, "'")
-    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()
+  s.replace(/&#(\d+);/g, (_, d) => fromCode(Number(d))).replace(/&#x([0-9a-f]+);/gi, (_, h) => fromCode(parseInt(h, 16)))
+    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim()
 
 const report = (count, error) => ({
   status: error ? 'error' : count ? 'ok' : 'empty',
@@ -328,6 +330,25 @@ export function sportsMoleLinks(html, cap = SPORTSMOLE_MAX_ARTICLES) {
   return out.slice(0, cap)
 }
 
+/**
+ * A preview's team names. SportsMole's URL names women's sides as the clubs ("inter-milan-vs-
+ * arsenal", "man-city-vs-austria-wien-w"); the competition ("Women's Champions League") or the
+ * club path ("/football/inter-milano-w/…") says it is a women's game. Those get "Women", as the
+ * other sources write them, so the game is one match and not a second one beside Sportskeeda's
+ * "Inter Milan Women v Arsenal Women" (2026-12-15: seven provisional tickets had it twice).
+ */
+export function sportsMoleTeams(l, league) {
+  const club = String(l.path).split('/')[2] ?? ''
+  const women = /\bwomen\b|\bwsl\b|feminin|femenin|frauen/i.test(`${league ?? ''} ${l.path}`) || /-w$/.test(club)
+  const name = (slug) => {
+    const n = titleCase(slug)
+    if (!women) return n
+    const base = n.replace(/\s+(W|Women|Ladies|Wfc)$/i, '')
+    return `${base} Women`
+  }
+  return [name(l.home), name(l.away)]
+}
+
 export async function scrapeSportsMole() {
   const map = new Map()
   try {
@@ -338,11 +359,12 @@ export async function scrapeSportsMole() {
       const m = html.match(/We say:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
       if (!m) return
       const { kickoffUtc, league } = parseSportsMoleEvent(html)
-      map.set(`${norm(l.home)}|${norm(l.away)}`, {
+      const [home, away] = sportsMoleTeams(l, league)
+      map.set(`${norm(home)}|${norm(away)}`, {
         source: 'sm', hg: +m[1], ag: +m[2], extra: [],
         ...(kickoffUtc ? { kickoffUtc, kickoff: kickoffUtc.slice(11, 16) } : {}),
         ...(league ? { league } : {}),
-        home: titleCase(l.home), away: titleCase(l.away),
+        home, away,
         link: `https://www.sportsmole.co.uk${l.path}`,
       })
     })
