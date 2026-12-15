@@ -263,3 +263,21 @@ test('at 375 px the Overview\'s figures keep their size while the statistics loa
   expect((await figures.boundingBox()).height).toBe(before.height)
   expect(await page.evaluate(() => window.__cls)).toBeLessThan(0.1)
 })
+
+// Live 2026-12-15: a flex row with long text squeezed its icon (Data sources' link icon drawn 6 of
+// 14 px wide; System health's ticks 13 of 18 px beside two-line details).
+test('at 320 and 375 px no icon is squeezed narrower than its size on any page', async ({ page }) => {
+  test.setTimeout(120_000) // every page at two widths
+  await adult(page)
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const path of PAGES) {
+      await page.goto(path)
+      await settled(page)
+      const squeezed = await page.evaluate(() => [...document.querySelectorAll('svg.lucide[width]')]
+        .filter((s) => { const w = s.getBoundingClientRect().width; return w > 0 && w < Number(s.getAttribute('width')) - 0.5 })
+        .map((s) => `${s.parentElement.className}: ${s.getBoundingClientRect().width.toFixed(1)} of ${s.getAttribute('width')} px`))
+      expect(squeezed, `${path} at ${width} px`).toEqual([])
+    }
+  }
+})
