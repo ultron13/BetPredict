@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (Sources says coverage is loading, not unreported) · commit see `git log -1` · tests 2030/2030 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Analytics and Health say loading, not failed) · commit see `git log -1` · tests 2033/2033 (12 skipped), e2e 68/68 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Analytics and Health say they are loading, not that the API failed
+
+The same race as #243 and #246, on two more pages. Live with /api/stats and /api/health slowed: /analytics said "No performance statistics available … Neither is available right now", and /health said "API server: Not reachable — the app is using static snapshots", "Statistics: Unavailable — settlement snapshots not found" and "No history index available" under "Not checked yet". While the statistics have no origin (health, statistics and the dates index arrive together), Analytics shows a loading skeleton and each Health row says "Checking…" or "Loading…"; the failure wording appears only once the check answered. Tests: tests/ui/health.test.jsx, tests/ui/analytics-like-for-like.test.jsx (fail on the old code).
 
 ## 2026-12-15 — the Sources page says its coverage is loading, not that the server did not report it
 

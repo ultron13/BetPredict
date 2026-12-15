@@ -39,3 +39,22 @@ describe('Health page', () => {
     expect(sloCheck(undefined, 'x')).toBeNull()
   })
 })
+
+describe('the Health page before its first check returns', () => {
+  // Live 2026-12-15: a slow first check showed "Not reachable — the app is using static snapshots",
+  // "Unavailable — settlement snapshots not found" and "No history index available".
+  it('says each row is checking, not failed', () => {
+    render(<Health {...base} health={null} stats={null} origins={{}} retainedDates={[]} />)
+    expect(row('API server')).toHaveClass('check--unknown')
+    expect(row('API server')).toHaveTextContent('Checking…')
+    expect(row('Redis store')).toHaveTextContent('Checking…')
+    expect(row('Statistics')).toHaveTextContent('Loading…')
+    expect(row('Retained history')).toHaveTextContent('Loading…')
+    expect(screen.queryByText(/Not reachable|not found|No history index/)).toBeNull()
+  })
+  it('says the API is unreachable once the check has answered so', () => {
+    render(<Health {...base} health={{ reachable: false, checkedAt: '2026-12-15T03:00:00.000Z' }} stats={null} origins={{ dates: 'unavailable', stats: 'unavailable' }} retainedDates={[]} />)
+    expect(row('API server')).toHaveTextContent('Not reachable')
+    expect(row('Retained history')).toHaveTextContent('No history index available')
+  })
+})

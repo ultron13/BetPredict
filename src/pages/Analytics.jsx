@@ -28,11 +28,14 @@ function usePeriodStats(days, base) {
 
 const ROLL = 7
 
-export default function Analytics({ stats: base, sourcesMap, params, setParams }) {
+export default function Analytics({ stats: base, sourcesMap, params, setParams, origins }) {
   const level = params.get('level') === 'prediction' ? 'prediction' : 'match'
   const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 31
   const period = usePeriodStats(days, base)
   const stats = period.stats
+  // No origin yet: the statistics are still loading (live 2026-12-15: a slow /api/stats read as
+  // "No performance statistics available … Neither is available right now").
+  if (!base && origins && !origins.stats) return <div className="page"><LoadingSkeleton rows={5} label="Loading statistics" /></div>
   if (!base) {
     return (
       <div className="page">
