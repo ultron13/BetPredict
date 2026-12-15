@@ -85,6 +85,17 @@ export function dropOtherDayMatches(slate, dateISO, tz = slateZone()) {
 }
 
 /**
+ * The games `dropOtherDayMatches` took off today's slate that no slate keeps: dated before today
+ * or after the last day saved ahead. Named in the fetch log (live 2026-12-15: Sportskeeda gave two
+ * basketball verdicts and no basketball match on any slate carried them, with nothing said).
+ */
+export function gamesOnNoSlate(taken, aheadDays, tz = slateZone()) {
+  return taken
+    .filter(({ match }) => !aheadDays.includes(matchDay(match, tz)))
+    .map(({ sport, match }) => `${sport.key}: ${match.home} v ${match.away} (${matchDay(match, tz)})`)
+}
+
+/**
  * Tomorrow's slate from the games `dropOtherDayMatches` took off today's (I-20): those whose
  * kick-off is on `nextISO` locally, grouped by sport, with today's provenance fields. Null when
  * none is dated tomorrow. It has no tickets: the caller builds provisional ones.

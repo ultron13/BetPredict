@@ -89,3 +89,21 @@ describe('IMP-20 the daily fetch saves tomorrow\'s slate', () => {
     expect(save.mock.calls.find(([d]) => d === '2026-12-08')[2]).toBeUndefined()
   })
 })
+
+describe('games dated another day that no slate keeps', async () => {
+  const { gamesOnNoSlate } = await import('../../scripts/lib/exclusions.mjs')
+  // Live 2026-12-15: two Sportskeeda basketball verdicts reached no slate and the log said nothing.
+  it('names those dated before today or after the last day saved ahead', () => {
+    const sport = { key: 'basketball', name: 'Basketball', icon: 'b' }
+    const taken = [
+      { sport, match: { home: 'Utah Jazz', away: 'Minnesota Timberwolves', matchDate: '2026-12-14' } },
+      { sport, match: { home: 'Miami Heat', away: 'Orlando Magic', kickoffUtc: '2026-12-16T00:30:00Z' } }, // 16 Dec 02:30 in Johannesburg
+      { sport, match: { home: 'LA Lakers', away: 'Phoenix Suns', matchDate: '2026-12-20' } },
+    ]
+    expect(gamesOnNoSlate(taken, ['2026-12-16', '2026-12-17'], 'Africa/Johannesburg')).toEqual([
+      'basketball: Utah Jazz v Minnesota Timberwolves (2026-12-14)',
+      'basketball: LA Lakers v Phoenix Suns (2026-12-20)',
+    ])
+    expect(gamesOnNoSlate([], ['2026-12-16'])).toEqual([])
+  })
+})

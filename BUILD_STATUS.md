@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (Bet tracker works with the data down) · commit see `git log -1` · tests 2037/2037 (12 skipped), e2e 68/68 · coverage 97.73 % statements_
+_Last iteration: 2026-12-15 (fetch log names games kept on no slate) · commit see `git log -1` · tests 2038/2038 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — the fetch log names the games no slate keeps
+
+Live 05:06 UTC run: "Sportskeeda basketball: 2 verdicts", yet no basketball match on the 15, 16 or 17 Dec slates carried a Sportskeeda tip, and the log only counted games "dated another day". Likely causes, not yet confirmed: an NBA article's slug date is the US date (a 01:00 Johannesburg game is the day before there), so an unmatched verdict became its own match dated yesterday and was dropped; or a team spelt apart ("OKC Thunder" does not match "Oklahoma City Thunder"). The run now logs each game dated another day that is on no slate, with its sport, teams and date (`gamesOnNoSlate`, scripts/lib/exclusions.mjs), so the next run says which. Test: tests/scripts/next-day.test.mjs.
 
 ## 2026-12-15 — the Bet tracker opens when the data is down
 
