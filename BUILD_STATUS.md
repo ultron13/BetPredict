@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (Results' daily record loads, never claims none settled) · commit see `git log -1` · tests 2059/2059 (12 skipped), e2e 68/68 · coverage 97.7 % statements_
+_Last iteration: 2026-12-15 (Overview accuracy panels say loading / unavailable) · commit see `git log -1` · tests 2060/2060 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — The Overview's accuracy panels say "Loading", or that the statistics failed
+
+- **Found (production):** sampling every page in its first 2.5 s, only the Overview still made a false empty claim: "Accuracy by source" and "Accuracy by sport" read "No settled predictions in this window yet" until `/api/stats` answered (555 graded picks exist).
+- **Fix:** both panels read "Loading the record…" while `statsLoading`, "Statistics could not be loaded." when the stats failed, and the empty text only once loaded with nothing graded.
+- **Tests:** tests/ui/dashboard.test.jsx (failed on the old code); tests/ui/app.test.jsx's no-stats-API case now expects the unavailable message. e2e 68/68 (run before the app-test expectation was updated; no app code changed since).
 
 ## 2026-12-15 — Results' daily record shows a loading state, not "No settled matches"
 

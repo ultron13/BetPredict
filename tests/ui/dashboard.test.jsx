@@ -366,6 +366,23 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     expect(hit.querySelector('.is-placeholder')).toBeNull()
   })
 
+  it('the accuracy panels say they are loading, not "No settled predictions" (live 2026-12-15)', async () => {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = slate(D, [])
+    const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
+    const ui = (ctx, origins) => <Providers s={s} ctx={ctx}><Overview matches={matches} slate={s} stats={null} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} origins={origins} /></Providers>
+    const { rerender } = render(ui({ statsLoading: true }, {}))
+    for (const name of ['Accuracy by source', 'Accuracy by sport']) {
+      expect(within(section(name)).getByText('Loading the record…')).toBeInTheDocument()
+      expect(within(section(name)).queryByText(/No settled predictions/)).toBeNull()
+    }
+    rerender(ui({ statsLoading: false }, { stats: 'unavailable' }))
+    expect(within(section('Accuracy by source')).getByText('Statistics could not be loaded.')).toBeInTheDocument()
+    rerender(ui({ statsLoading: false }, { stats: 'live' }))
+    expect(within(section('Accuracy by sport')).getByText('No settled predictions in this window yet.')).toBeInTheDocument()
+  })
+
   it('renders every widget from a real slate and stats', async () => {
     const s = accaSlate()
     s.sports[0].matches[0].tips.push(tip('sm', 'Match Result', 'Homea to win'), tip('sk', 'Match Result', 'Homea to win'))

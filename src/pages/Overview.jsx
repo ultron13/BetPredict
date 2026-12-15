@@ -31,6 +31,8 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
     : statsLoading
       ? <><span className="is-placeholder" aria-hidden="true">n = 517 · 279 of 517 graded headline picks · 95% CI 50–58%</span><span className="sr-only">Loading the record</span></>
       : origins?.stats === 'unavailable' ? 'Statistics could not be loaded' : 'No settled sample yet'
+  // The accuracy panels too said "No settled predictions" while the statistics loaded (2026-12-15).
+  const barsEmpty = statsLoading ? 'Loading the record…' : origins?.stats === 'unavailable' ? 'Statistics could not be loaded.' : undefined
   const settledRecent = recentlySettled(matches, 6)
   const expertMatches = matches.filter((m) => m.consensus.n > 0).slice(0, 8)
   // Most recently updated first; providers with no run on this slate last.
@@ -69,7 +71,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
           className="span-2"
           actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Full analysis <ArrowUpRight {...ICON} size={14} /></button>}
         >
-          <AccuracyBars rows={toRows(stats?.bySource, (key) => sourcesMap[key]?.name || key)} caption="Hit rate by source" />
+          <AccuracyBars rows={toRows(stats?.bySource, (key) => sourcesMap[key]?.name || key)} caption="Hit rate by source" empty={barsEmpty} />
         </Panel>
 
         <Panel title="Recently updated sources" meta={`Each provider's last run for ${slate.slateDate}, newest first`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
@@ -86,7 +88,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
         </Panel>
 
         <Panel title="Accuracy by sport" meta="Headline picks, retained window.">
-          <AccuracyBars rows={toRows(stats?.bySport, (key) => sportMeta(key).name)} caption="Hit rate by sport" />
+          <AccuracyBars rows={toRows(stats?.bySport, (key) => sportMeta(key).name)} caption="Hit rate by sport" empty={barsEmpty} />
         </Panel>
 
         <Panel title="Where experts weigh in" meta={`${fmtInt(matches.filter((m) => m.consensus.n > 0).length)} matches with an external match-result verdict`}
