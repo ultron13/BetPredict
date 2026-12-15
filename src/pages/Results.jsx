@@ -1,4 +1,4 @@
-import { Panel, Figure, EmptyState, TableScroll } from '../components/ui.jsx'
+import { Panel, Figure, EmptyState, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
 import { DateNavigator } from '../components/filters.jsx'
 import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
@@ -36,7 +36,7 @@ export function dayMeta(duplicates, leftOut = false) {
 
 export { countedMatches } // kept here for callers of the page module
 
-export default function Results({ matches, slate, stats, dates, date, setDate }) {
+export default function Results({ matches, slate, stats, dates, date, setDate, origins }) {
   const row = dates.find((d) => d.date === slate.slateDate)
   const counted = countedMatches(matches, row)
   const elsewhere = counted.length !== matches.length ? new Set(row.duplicateIds) : null
@@ -51,7 +51,10 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
   return (
     <div className="page page--results">
       <Panel title="Settled record per day" meta={`Headline picks across the ${stats?.windowDays ?? 31}-day window${stats?.settledDays != null && stats.settledDays < (stats.windowDays ?? 31) ? ` (graded picks on ${windowText(stats)} so far)` : ''}. Pending and void matches are not counted as wins or losses.`}>
-        <DailyRecordChart daily={daily} />
+        {/* Still loading: the chart would say "No settled matches" for the first seconds (live 2026-12-15). */}
+        {origins && !origins.stats && !daily.some((d) => d?.won + d?.lost > 0)
+          ? <LoadingSkeleton rows={4} label="Loading the daily record" />
+          : <DailyRecordChart daily={daily} />}
       </Panel>
 
       <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
