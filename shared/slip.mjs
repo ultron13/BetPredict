@@ -21,6 +21,7 @@ import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleSco
 import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
 import { sameFixture, sameFixtureOnDay, teamKey } from './identity.mjs'
 import { localDate, slateZone } from './dates.mjs'
+import { isNoResultSource } from './coverage.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
 export const TYPICAL_MARGIN = 0.05
@@ -503,10 +504,15 @@ export function legFactor(grade, odds) {
 /**
  * Grade one leg against a match from the ledger: 'won' | 'lost' | 'void' | 'pending', or
  * for quarter-line handicaps 'half-won' | 'half-lost'. Draw No Bet: a draw is void. An
- * unsettled leg whose match a source says was postponed is 'postponed' (still undecided).
+ * unsettled leg whose match a source says was postponed is 'postponed' (still undecided), and
+ * one no result source lists, 48 h past kick-off, is 'no_source' (with `slateDate`, its slate's
+ * day): it will never be graded (2026-12-15, as a BetPredict ticket's leg).
  */
-export function gradeSlipLeg(leg, match) {
-  if (!match?.result) return match?.postponed ? 'postponed' : 'pending'
+export function gradeSlipLeg(leg, match, { slateDate = null, now = new Date() } = {}) {
+  if (!match?.result) {
+    if (match?.postponed) return 'postponed'
+    return slateDate && isNoResultSource(match, slateDate, now) ? 'no_source' : 'pending'
+  }
   const mm = String(match.result.score || '').match(/^(\d+)-(\d+)$/)
   if (!mm) return match.result.status === 'void' ? 'void' : 'pending'
   const hg = +mm[1]
@@ -529,7 +535,7 @@ export function gradeSlipLeg(leg, match) {
  */
 export function slipStatus(grades) {
   if (grades.includes('lost')) return 'lost'
-  if (grades.length === 0 || grades.includes('pending') || grades.includes('postponed')) return 'pending'
+  if (grades.length === 0 || grades.some((g) => g === 'pending' || g === 'postponed' || g === 'no_source')) return 'pending'
   if (grades.includes('won') || grades.includes('half-won')) return 'won'
   return grades.includes('half-lost') ? 'lost' : 'void'
 }
@@ -588,11 +594,11 @@ export function asLegSaw(leg, m) {
 }
 
 /** Grade every leg whose slate is available. `slatesByDate`: Map date → slate. */
-export function gradeSlip(slip, slatesByDate) {
+export function gradeSlip(slip, slatesByDate, now = new Date()) {
   const grades = (slip.legs || []).map((l) => {
     const s = slatesByDate.get(l.date)
     const m = matchById(s?.sports.find((x) => x.key === l.sport)?.matches, l.matchId)
-    return gradeSlipLeg(l, asLegSaw(l, m))
+    return gradeSlipLeg(l, asLegSaw(l, m), { slateDate: s?.slateDate ?? null, now })
   })
   return { status: slipStatus(grades), grades }
 }

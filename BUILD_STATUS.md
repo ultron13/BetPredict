@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (slates and ticket history sent as Brotli) · commit see `git log -1` · tests 2049/2049 (12 skipped), e2e 68/68 · coverage 97.7 % statements_
+_Last iteration: 2026-12-15 (saved bets' legs with no result source say so) · commit see `git log -1` · tests 2053/2053 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — A saved bet's leg whose game no result source lists says so
+
+- **Found:** after #254 fixed BetPredict's tickets, a user's own saved or tracked bet (`shared/slip.mjs`, a separate grader) still read "pending" for good on such a leg, e.g. one saved before the builder's 14 Dec warning.
+- **Fix:** `gradeSlipLeg` returns `no_source` (given its slate's day) when the match `isNoResultSource`; `gradeSlip` passes the slate's day. `slipStatus` keeps the bet pending; a lost leg still loses it. `no_source` is never stored as a final result. The leg badge reads "No result source" (Builder, Tracker, Overview).
+- **Tests:** tests/shared/slip-no-source.test.mjs (failed on the old code).
 
 ## 2026-12-15 — Slates and ticket history are sent as Brotli
 
