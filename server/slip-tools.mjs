@@ -443,6 +443,7 @@ export async function runTool(name, args, state) {
           : 'unavailable: no bookmaker prices to fit a goal model',
         provider_records_on_this_sport: providers.map((s) => ({ provider: nameOf(s, state.sources), record: record(bySourceSport[s]?.[sport]) ?? 'no settled predictions in the window' })),
         record_window_days: state.stats?.windowDays ?? null,
+        record_days_with_graded_picks: state.stats?.settledDays ?? null,
         ...statsView(m, sport, slate.statsMeta?.status),
         injuries: 'unavailable: BetPredict does not collect team news or injuries',
       }

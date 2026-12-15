@@ -202,7 +202,8 @@ export function buildContext({ slate, stats, focusId, question }) {
     dayRecordLine(slate, stats),
     focusId && picked[0]?.id === focusId ? `The user is looking at match [${focusId}].` : null,
     '',
-    'Provider track record (last 31 days):',
+    // The days that hold graded picks, while history is shorter than the window (2026-12-15).
+    `Provider track record (last ${stats?.windowDays ?? 31} days${stats?.settledDays != null && stats.settledDays < (stats.windowDays ?? 31) ? `; graded picks on ${stats.settledDays} of them so far` : ''}):`,
     ...trackRecordLines(stats, slate.sources),
     '',
     `Matches${picked.length < all.length ? ` (${picked.length} of ${all.length}, a selection: use the Results line above for the day's totals, never a count of this list)` : ''}:`,
