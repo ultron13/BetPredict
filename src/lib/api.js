@@ -74,7 +74,8 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
  * @param {{ ticketCount?: boolean }} [opts]
  */
 export const slateUrls = (date, { ticketCount = false } = {}) => ({
-  api: date ? `/api/slate?date=${encodeURIComponent(date)}${ticketCount ? '&tickets=count' : ''}` : '/api/slate',
+  // legs=packed: the full slate's ticket legs with their match details sent once (normalizeSlate unpacks).
+  api: `/api/slate?${date ? `date=${encodeURIComponent(date)}&` : ''}${ticketCount ? 'tickets=count' : 'legs=packed'}`,
   // upcoming/<date>.json: the next days' slates (I-20, I-21), in no history file yet.
   statics: date ? [`/data/history/${date}.json`, '/data/predictions.json', `/data/upcoming/${date}.json`] : ['/data/predictions.json'],
 })

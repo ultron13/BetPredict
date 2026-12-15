@@ -313,8 +313,10 @@ describe('api', () => {
   })
 
   it('builds slate URLs', () => {
-    expect(slateUrls()).toEqual({ api: '/api/slate', statics: ['/data/predictions.json'] })
+    expect(slateUrls()).toEqual({ api: '/api/slate?legs=packed', statics: ['/data/predictions.json'] })
     expect(slateUrls('2026-12-01').statics[0]).toBe('/data/history/2026-12-01.json')
+    expect(slateUrls('2026-12-01').api).toBe('/api/slate?date=2026-12-01&legs=packed')
+    expect(slateUrls('2026-12-01', { ticketCount: true }).api).toBe('/api/slate?date=2026-12-01&tickets=count')
   })
 
   it('loadHealth never throws', async () => {
