@@ -54,6 +54,15 @@ describe('Bet tracker', () => {
     expect(print).toHaveBeenCalled()
   })
 
+  it('prints which filter the accumulator history shows (live 2026-12-15: 20 winners under "Every daily accumulator")', async () => {
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const note = await screen.findByText('Filter: Won (1 of 3)')
+    expect(note).toHaveClass('print-only')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Filter accumulator history' })).getByRole('button', { name: /^All/ }))
+    expect(screen.getByText('Filter: All (3 of 3)')).toHaveClass('print-only')
+  })
+
   it('explains how to track a bet when there are none', async () => {
     const go = vi.fn()
     render(<Providers s={testSlate()}><Tracker slate={testSlate()} go={go} /></Providers>)

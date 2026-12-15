@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (Overview Pending wording when nothing is tipped) · commit see `git log -1` · tests 2015/2015 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (printed tracker report names its filters) · commit see `git log -1` · tests 2016/2016 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — the printed tracker report says which filter each table shows
+
+- The Tracker's "Print report" hides the filter buttons; the accumulator history opens on "Won", so the printed report listed 20 winners under "Every daily BetPredict accumulator in the 31-day window" with nothing saying it was filtered (live: 20 of 320 tickets).
+- `src/pages/Tracker.jsx` `Filter`: a print-only line under each filter, "Filter: Won (20 of 320)", for the history and My bets.
+- Test: `tests/ui/tracker.test.jsx` (fails on the old page).
 
 ## 2026-12-15 — the Overview's Pending note matches Results when nothing is tipped
 
