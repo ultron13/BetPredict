@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (missing-day range waits for the dates list) · commit see `git log -1` · tests 2026/2026 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (ticket legs show their match's current names) · commit see `git log -1` · tests 2028/2028 (12 skipped), e2e 68/68 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — a posted ticket's legs show their match's current names, and linked legs are said
+
+Live mixed batch 2 of 15 Dec (posted 00:06 UTC, before #241 joined the two listings) showed leg 9 as "Inter Milan v Arsenal · Over 2.5", the men's names, beside leg 10 "Inter Milan Women v Arsenal Women · BTTS Yes", unmarked; six tickets hold the pair. Posted tickets are not changed. The card and its copied text now name each leg by the match it resolves to (by id or `formerIds`, new `legMatch`/`legsAsShown` in src/lib/matches.js), and a note says when one match carries more than one leg (they are linked). Tests: tests/ui/accumulators.test.jsx (fail on the old code).
 
 ## 2026-12-15 — an old link's message waits for the dates list before stating a range
 

@@ -12,7 +12,7 @@ import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
 import { shortfallText } from '../lib/ticketText.js'
-import { legStart, legDate } from '../lib/matches.js'
+import { legStart, legDate, legsAsShown } from '../lib/matches.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
@@ -30,20 +30,21 @@ export const hasChance = (acca) => !acca.legacy && acca.combinedProb > 0
  * The ticket as plain text to paste into a bookmaker's search. It names the ticket's day, and
  * on a mixed ticket (legs over three days, I-21) each leg's day: pasted, the text had no date.
  */
-export function selectionsText(acca, slateDate = null) {
+export function selectionsText(acca, slateDate = null, slates = []) {
   const mixed = acca.legs.some((l) => l.date)
+  const { legs } = legsAsShown(acca.legs, slates)
   return [
     `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
-    ...acca.legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
+    ...legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
   ].join('\n')
 }
 
-function CopySelections({ acca, slateDate }) {
+function CopySelections({ acca, slateDate, slates }) {
   const [msg, setMsg] = useState('')
   const copy = async () => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
-      await navigator.clipboard.writeText(selectionsText(acca, slateDate))
+      await navigator.clipboard.writeText(selectionsText(acca, slateDate, slates))
       setMsg('Selections copied')
     } catch {
       setMsg('Copy is not available here')
@@ -117,6 +118,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
   const slip = useSlipContext()
   const hasModel = useMemo(() => hasModelOn(slates), [slates])
+  const shown = useMemo(() => legsAsShown(acca.legs, slates), [acca.legs, slates])
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
@@ -161,6 +163,11 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
           {acca.unestimatedLegs} of {acca.size} legs are expert picks with no probability estimate, so the ticket&apos;s chance is not shown rather than guessed.
         </p>
       )}
+      {shown.repeats > 0 && (
+        <p className="acca-note-line muted" role="note">
+          {shown.repeats === 1 ? '1 match has' : `${shown.repeats} matches have`} more than one leg: two listings of one game were joined after the ticket was posted. Legs from the same match are linked, so they tend to win or lose together.
+        </p>
+      )}
       <SportMix sports={acca.sports} />
       <MarketMix markets={acca.markets} />
 
@@ -177,7 +184,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
       </section>
 
       <div className="acca-actions">
-        <CopySelections acca={acca} slateDate={slate.slateDate} />
+        <CopySelections acca={acca} slateDate={slate.slateDate} slates={slates} />
         {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
           <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => slip.track(slipLegs, name, { source: 'betpredict' })}>
@@ -207,7 +214,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
             </tr>
           </thead>
           <tbody>
-            {acca.legs.map((l, i) => {
+            {shown.legs.map((l, i) => {
               const { Icon, name } = sportMeta(l.sport)
               return (
                 <tr key={`${l.sport}|${l.matchId}`}>

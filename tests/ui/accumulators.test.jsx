@@ -318,3 +318,30 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(within(screen.getByRole('article', { name: new RegExp(`^${acca.size}-selection accumulator`) })).getByText('Tracked')).toBeInTheDocument()
   })
 })
+
+describe('a posted ticket whose two legs became one match', () => {
+  // Live 2026-12-15: a mixed ticket posted before two listings of Inter Milan Women v Arsenal Women
+  // were joined showed one leg as "Inter Milan v Arsenal" (the men's names) beside the other, unmarked.
+  it('shows each leg under its match\'s current names and says the legs are linked', () => {
+    const s = testSlate()
+    const acca = six(s)
+    const first = acca.legs[0]
+    const target = s.sports[0].matches.find((m) => m.id === first.matchId)
+    target.formerIds = ['old-listing']
+    const other = acca.legs.findIndex((l) => l.matchId !== first.matchId)
+    acca.legs[other] = { ...acca.legs[other], matchId: 'old-listing', home: 'Old Home', away: 'Old Away' }
+    renderPage(s)
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    expect(within(card).queryByText(/Old Home/)).toBeNull()
+    expect(within(card).getAllByText(new RegExp(`${target.home} v ${target.away}`))).toHaveLength(2)
+    expect(within(card).getByRole('note')).toHaveTextContent('1 match has more than one leg')
+    const text = selectionsText(acca, '2026-12-04', [s])
+    expect(text).not.toMatch(/Old Home/)
+    expect(text.split('\n')[other + 1]).toContain(`${target.home} v ${target.away}`)
+  })
+  it('says nothing when every leg is its own match', () => {
+    renderPage(testSlate())
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    expect(within(card).queryByText(/more than one leg/)).toBeNull()
+  })
+})
