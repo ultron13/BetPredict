@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (no-time matches close after their day) · commit see `git log -1` · tests 2020/2020 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (carried women's games join today's) · commit see `git log -1` · tests 2022/2022 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — a women's game stored by an earlier run joins the one named today
+
+Live 16 Dec slate after the 01:06 UTC run: SportsMole's older entries "Inter Milan v Arsenal", "Man City v Austria Wien W" and "Oh Leuven W v Chelsea" (stored before #239 named its women's games) were carried forward beside "Inter Milan Women v Arsenal Women" and the others, and 13 provisional tickets held both Inter entries. `carryForward` now also compares an earlier match under its women's name (its competition says women, or a team ends in W/Women/Ladies/Wfc), so the new entry absorbs it and keeps the old id in `formerIds`; a men's match with the same clubs is untouched. Tests: tests/scripts/pipeline.test.mjs (fail on the old code).
 
 ## 2026-12-15 — a match with no kick-off time closes once its day is over
 

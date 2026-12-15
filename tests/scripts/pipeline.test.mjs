@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  buildSlate, buildSportMatches, mergeFootballExtras, addOddsEntry, orientTips, carryForward, CURATED_DATE, SOURCES, SCHEMA_VERSION,
+  buildSlate, buildSportMatches, mergeFootballExtras, addOddsEntry, orientTips, carryForward, asWomen, CURATED_DATE, SOURCES, SCHEMA_VERSION,
   mergeTipHistory, withProvenance,
 } from '../../scripts/lib/slate.mjs'
 import { parseFixtures, parseEventSchemas } from '../../scripts/lib/providers.mjs'
@@ -156,6 +156,32 @@ describe('carryForward: a refetch never rewrites the day', () => {
     expect(out.sports.find((s) => s.key === 'tennis').matches.map((x) => x.id)).toEqual(['t1'])
     expect(out.totals).toEqual({ sports: 2, matches: 4, tips: 4 })
     expect(fb.count).toBe(3)
+  })
+  it("folds a women's match an earlier run stored under the men's names into the one named now", () => {
+    // Live 2026-12-16 slate after the 01:06 UTC run: "Inter Milan v Arsenal" (SportsMole before
+    // its women's games were named) sat beside "Inter Milan Women v Arsenal Women", and 13
+    // provisional tickets held both.
+    const at = '2026-12-16T17:45:00Z'
+    const old = (id, home, away) => ({ id, home, away, kickoffUtc: at, league: 'Women&#039;s Champions League', tips: [tip('sm', 'Match Result', `${away} to win`)] })
+    const prev = { sports: [{ key: 'football', name: 'Football', icon: 'f', matches: [
+      old('intermilan-vs-arsenal', 'Inter Milan', 'Arsenal'),
+      old('mancity-vs-austriawienw', 'Man City', 'Austria Wien W'),
+      { id: 'intermilan-vs-arsenal-men', home: 'Inter Milan', away: 'Arsenal', kickoffUtc: at, league: 'Champions League', tips: [] },
+    ] }] }
+    const next = { sports: [{ key: 'football', name: 'Football', icon: 'f', matches: [
+      { id: 'intermilanwomen-vs-arsenalwomen', home: 'Inter Milan Women', away: 'Arsenal Women', kickoffUtc: at, league: "Women's Champions League", tips: [tip('sm', 'Match Result', 'Arsenal Women to win')] },
+      { id: 'mancitywomen-vs-austriawienwomen', home: 'Man City Women', away: 'Austria Wien Women', kickoffUtc: at, league: "Women's Champions League", tips: [] },
+    ] }], totals: {} }
+    const fb = carryForward(prev, next).sports[0]
+    expect(fb.matches.map((x) => x.id)).toEqual(['intermilanwomen-vs-arsenalwomen', 'mancitywomen-vs-austriawienwomen', 'intermilan-vs-arsenal-men'])
+    expect(fb.matches[0].formerIds).toEqual(['intermilan-vs-arsenal']) // old ticket legs still resolve
+    expect(fb.matches[1].formerIds).toEqual(['mancity-vs-austriawienw'])
+  })
+  it("leaves a men's match and an already women-named one as they are", () => {
+    expect(asWomen({ home: 'Inter Milan', away: 'Arsenal', league: 'Champions League' })).toBeNull()
+    expect(asWomen({ home: 'Lyon Women', away: 'Hacken Women', league: "Women's Champions League" })).toBeNull()
+    expect(asWomen({ home: 'Oh Leuven W', away: 'Chelsea' })).toMatchObject({ home: 'Oh Leuven Women', away: 'Chelsea Women' })
+    expect(asWomen(null)).toBeNull()
   })
   it('keeps the accumulators already published for the date', () => {
     const out = carryForward(prevSlate(), nextSlate())
