@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (link previews and home-screen icon) · commit see `git log -1` · tests 2062/2062 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
+_Last iteration: 2026-12-15 (stats and dates stored in Redis for cold instances) · commit see `git log -1` · tests 2069/2069 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — /api/stats and /api/dates answer cold instances from a stored summary
+
+- **Found (production):** the daily smoke test failed on 14 Dec (20:18 UTC) and again when run by hand today: `/api/stats` p95 3.2–3.5 s and `/api/dates` 2.1 s against the 2 s budget. A cold instance read every retained slate (~6 MB) and computed both again; warm or CDN-cached answers take ~0.1 s. (14 Dec's run also failed the slate raw-size check; today's passes. Next.)
+- **Fix:** `store.saveSlate` bumps `slate:rev` on every write, and `pruneOld` when it drops a day; `getRev`, `getSummary` and `saveSummary` (1 h TTL) are new. The API stores the 31-day stats and the dates index as `{ rev, at, value }` and reuses one only at the current revision and under `SUMMARY_MAX_AGE_MS` (15 min, as the stats depend on the clock: the 48 h no-result-source mark). Otherwise it computes, as before, and stores the result. A shorter period (`?days=7`) is never stored; any store error falls back to computing.
+- **Tests:** tests/server/stored-summaries.test.mjs, tests/scripts/store.test.mjs (failed on the old code).
 
 ## 2026-12-15 — Link previews and a home-screen icon
 
