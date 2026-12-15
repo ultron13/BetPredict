@@ -52,6 +52,7 @@ import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+export const SUMMARY_MAX_AGE_MS = 15 * 60_000
 const gzip = promisify(gzipCb)
 const brotli = promisify(brotliCb)
 // Quality 6: on the 12 Dec slate (1.53 MB of JSON) 69.6 kB against gzip's 112.6 kB, in about
@@ -185,7 +186,29 @@ export function createApp({
   }
   // Answers computed from the retained slates (B-32): ~0.5 s of CPU for the stats on a month of
   // live data, so they are cached like the slates themselves (same TTL, same clearCache()).
-  const statsFor = async (days) => cached(`stats:${days}`, async () => computeStats((await loadRetained()).slates, new Date(), { days }))
+  // A cold instance had to read every retained slate (~6 MB) and compute them again: /api/stats
+  // and /api/dates took 2-3.5 s on a cache miss (the production smoke test failed its 2 s p95,
+  // 2026-12-14/15). The default stats and the dates index are also stored in Redis, reused while
+  // no slate was written since (`slate:rev`) and for at most SUMMARY_MAX_AGE_MS, as the stats
+  // depend on the clock too (the 48 h no-result-source mark).
+  const summarised = async (name, compute) => {
+    if (!store.getRev || !store.getSummary || !store.saveSummary) return compute()
+    let rev
+    try {
+      rev = await store.getRev()
+      const s = await store.getSummary(name)
+      if (s && s.rev === rev && Date.now() - s.at < SUMMARY_MAX_AGE_MS) return s.value
+    } catch {
+      return compute()
+    }
+    const value = await compute()
+    store.saveSummary(name, { rev, at: Date.now(), value }).catch(() => {})
+    return value
+  }
+  const statsFor = async (days) => cached(`stats:${days}`, () => {
+    const compute = async () => computeStats((await loadRetained()).slates, new Date(), { days })
+    return days === RETAIN_DAYS ? summarised('stats', compute) : compute()
+  })
   const loadRetained = () =>
     cached('retained', async () => {
       const dates = await store.listDates()
@@ -328,7 +351,7 @@ export function createApp({
   }
 
   app.get('/api/dates', route(async (_req, res) => {
-    const index = await cached('dates:summary', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)))
+    const index = await cached('dates:summary', () => summarised('dates', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date))))
     res.set(PUBLIC_CACHE).json(index)
   }))
 

@@ -36,7 +36,8 @@ vi.mock('redis', () => ({
         const entries = [...(state.zset.get(k) || new Map())].sort((x, y) => x[1] - y[1]).map(([v]) => v)
         return o?.REV ? entries.reverse() : entries
       },
-      async zRemRangeByScore(k, min, max) { const z = state.zset.get(k); if (z) for (const [v, s] of z) if (s >= min && s <= max) z.delete(v) },
+      async zRemRangeByScore(k, min, max) { let n = 0; const z = state.zset.get(k); if (z) for (const [v, s] of z) if (s >= min && s <= max) { z.delete(v); n++ } return n },
+      async incr(k) { const n = Number(state.kv.get(k)?.v ?? 0) + 1; state.kv.set(k, { v: String(n) }); return n },
     }
     return c
   },
@@ -139,5 +140,24 @@ describe('FRESH-03 refresh lock', () => {
     }
     expect(raced).toBe(true)
     expect(state.kv.get('lock:refresh')?.v).toBe('b')
+  })
+})
+
+describe('slate revision and stored summaries (2026-12-15)', () => {
+  it('every slate write bumps the revision; a prune that drops a day does too', async () => {
+    expect(await store.getRev()).toBe(0)
+    await store.saveSlate('2026-12-14', { slateDate: '2026-12-14' })
+    await store.saveSlate('2026-12-16', { slateDate: '2026-12-16' }, { index: false })
+    expect(await store.getRev()).toBe(2)
+    await store.pruneOld('2026-12-15') // nothing old enough
+    expect(await store.getRev()).toBe(2)
+    await store.saveSlate('2026-10-01', { slateDate: '2026-10-01' }) // indexed, then pruned by its own save
+    expect(await store.getRev()).toBe(4)
+  })
+  it('stores and reads a summary for an hour at most', async () => {
+    expect(await store.getSummary('stats')).toBeNull()
+    await store.saveSummary('stats', { rev: 3, at: 1, value: { a: 1 } })
+    expect(await store.getSummary('stats')).toEqual({ rev: 3, at: 1, value: { a: 1 } })
+    expect(state.kv.get('summary:stats').ex).toBe(3600)
   })
 })

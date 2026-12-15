@@ -10,6 +10,10 @@ const redisUrl = () => process.env.REDIS_URL || 'redis://127.0.0.1:6379'
 
 export const KEY = (date) => `slate:${date}`
 export const INDEX = 'slate:index'
+// Bumped on every slate write and prune: a summary computed from the slates (the stats, the
+// dates index) is reused only while the revision it was computed at is still current.
+export const REV = 'slate:rev'
+const SUMMARY = (name) => `summary:${name}`
 
 export const epochDay = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
 
@@ -76,6 +80,7 @@ export async function getClient() {
 export async function saveSlate(date, payload, { index = true } = {}) {
   const c = await getClient()
   await c.set(KEY(date), JSON.stringify(payload), { EX: TTL_SECONDS })
+  await c.incr(REV)
   if (!index) return
   await c.zAdd(INDEX, [{ score: epochDay(date), value: date }])
   await pruneOld()
@@ -106,7 +111,26 @@ export async function listDates(limit = RETAIN_DAYS) {
 export async function pruneOld(today = new Date().toISOString().slice(0, 10)) {
   const c = await getClient()
   const cutoff = epochDay(today) - RETAIN_DAYS
-  await c.zRemRangeByScore(INDEX, 0, cutoff)
+  if (await c.zRemRangeByScore(INDEX, 0, cutoff)) await c.incr(REV)
+}
+
+/** The slates' revision (0 before the first write). */
+export async function getRev() {
+  const c = await getClient()
+  return Number((await c.get(REV)) ?? 0)
+}
+
+/** A stored summary ({ rev, at, value }) or null. */
+export async function getSummary(name) {
+  const c = await getClient()
+  const raw = await c.get(SUMMARY(name))
+  return raw ? JSON.parse(raw) : null
+}
+
+/** Store a summary for an hour at most; readers also check its revision and age. */
+export async function saveSummary(name, summary) {
+  const c = await getClient()
+  await c.set(SUMMARY(name), JSON.stringify(summary), { EX: 3600 })
 }
 
 /**
