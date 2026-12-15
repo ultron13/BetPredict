@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (SportsMole women's games merge, entities decode) · commit see `git log -1` · tests 2017/2017 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (no-time matches close after their day) · commit see `git log -1` · tests 2020/2020 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — a match with no kick-off time closes once its day is over
+
+- Live: the builder for 13 Dec still listed Anderlecht v Charleroi ("TBC") two days later. `hasStarted` was false for any match without `kickoffUtc`, so such a game stayed open in the builder, in match details and for the assistant's tools for ever.
+- `shared/slip.mjs` `hasStarted(m, now, slateDate)`: with no kick-off time, started once the slate's day is over in the slates' zone (a selection's own `date` by default). The builder, match details, `findSelections` and the assistant's `get_match_options` pass the slate's date.
+- Tests: `tests/shared/slip.test.mjs` and `tests/ui/builder.test.jsx` (both fail on the old code).
 
 ## 2026-12-15 — SportsMole's women's games are one match with the other sources', and numeric entities decode
 

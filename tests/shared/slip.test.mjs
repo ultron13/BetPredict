@@ -548,3 +548,23 @@ describe('matchFitsName / teamFits', () => {
     expect(teamFits('Man City', 'manchester united')).toBe(false)
   })
 })
+
+// Live 2026-12-15: Anderlecht v Charleroi (13 Dec, kick-off "TBC") was still offered by the
+// builder two days later: a match with no kick-off time never counted as started.
+describe('hasStarted for a match with no kick-off time', async () => {
+  const { hasStarted } = await import('../../shared/slip.mjs')
+  const tbc = { id: 'anderlecht-vs-charleroi', kickoff: 'TBD' }
+  it('is open on its own day and closed once that day is over in Johannesburg', () => {
+    expect(hasStarted(tbc, new Date('2026-12-13T20:00:00Z'), '2026-12-13')).toBe(false) // 22:00 there
+    expect(hasStarted(tbc, new Date('2026-12-13T22:00:00Z'), '2026-12-13')).toBe(true) // midnight there
+    expect(hasStarted(tbc, new Date('2026-12-15T01:00:00Z'), '2026-12-13')).toBe(true)
+    expect(hasStarted(tbc, new Date('2026-12-15T01:00:00Z'))).toBe(false) // no day known: as before
+    expect(hasStarted({ ...tbc, date: '2026-12-13' }, new Date('2026-12-15T01:00:00Z'))).toBe(true) // a selection's own date
+    expect(hasStarted(tbc, null, '2026-12-13')).toBe(false)
+  })
+  it('still reads a stated kick-off first', () => {
+    const m = { kickoffUtc: '2026-12-13T19:00:00.000Z' }
+    expect(hasStarted(m, new Date('2026-12-13T18:59:00Z'), '2026-12-13')).toBe(false)
+    expect(hasStarted(m, new Date('2026-12-13T19:00:00Z'), '2026-12-13')).toBe(true)
+  })
+})

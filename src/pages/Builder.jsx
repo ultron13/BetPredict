@@ -238,10 +238,10 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
     const t = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(t)
   }, [])
-  const started = useMemo(() => slate.sports.reduce((n, s) => n + s.matches.filter((m) => !m.result && hasStarted(m, now)).length, 0), [slate, now])
+  const started = useMemo(() => slate.sports.reduce((n, s) => n + s.matches.filter((m) => !m.result && hasStarted(m, now, slate.slateDate)).length, 0), [slate, now])
   // No filter can bring back a slate whose every match has kicked off or finished (live
   // 2026-12-14, late evening: "try another sport, market or a lower minimum chance").
-  const anyOpen = useMemo(() => slate.sports.some((s) => s.matches.some((m) => !m.result && !hasStarted(m, now))), [slate, now])
+  const anyOpen = useMemo(() => slate.sports.some((s) => s.matches.some((m) => !m.result && !hasStarted(m, now, slate.slateDate))), [slate, now])
   // The next later slate with matches: on a past day that is today's (in the dated list, not
   // among `upcoming`: live 2026-12-15, the 14th offered Wed 16 Dec and skipped the 15th).
   const todays = retainedDates.find((d) => d?.date === today)
@@ -254,7 +254,7 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
     const min = Number(minProb)
     return slate.sports
       .filter((s) => sport === 'all' || s.key === sport)
-      .flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now)).map((m) => ({ m, sport: s.key })))
+      .flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now, slate.slateDate)).map((m) => ({ m, sport: s.key })))
       .filter(({ m }) => !query || matchesQuery(m, query))
       .map(({ m, sport: sk }) => ({
         m, sport: sk,
