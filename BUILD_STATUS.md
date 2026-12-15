@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (carried women's games join today's) · commit see `git log -1` · tests 2022/2022 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (three club spellings join their fixture) · commit see `git log -1` · tests 2026/2026 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — three more spellings of one club join their fixture
+
+A scan of the live 11–15 Dec football slates for same-time entries sharing a team found about a dozen fixtures listed twice. Today's matcher already joins most (those slates were stored before the 14 Dec fix), but not "Sandefjord v Valerenga" / "v Vaalerenga", "Viking v Ham-Kam" / "v Hamarkameratene" (13 Dec) or "Al Hazem v Al Qadsiah" / "v Al-Qadisiyah" (15 Dec). Added as aliases. Left apart on purpose: "Concordia v FCSB" / "Concordia Chiajna v Steaua Bucuresti" (FCSB and CSA Steaua are two clubs) and "Sporting FC" (more than one club). Tests: tests/shared/same-fixture-on-day.test.mjs (fail on the old code).
 
 ## 2026-12-15 — a women's game stored by an earlier run joins the one named today
 
