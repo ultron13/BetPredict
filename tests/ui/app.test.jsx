@@ -132,7 +132,8 @@ describe('App — live API', () => {
     renderAt('/')
     expect(await screen.findByText('No expert verdicts on this slate')).toBeInTheDocument()
     expect(screen.getByText('Nothing settled on this slate yet')).toBeInTheDocument()
-    expect(screen.getAllByText('No settled predictions in this window yet.')).toHaveLength(2)
+    // No statistics API here (a static host): the panels say they could not be loaded, not that nothing settled.
+    expect(await screen.findAllByText('Statistics could not be loaded.')).toHaveLength(2)
   })
 
   it('navigates every section from the sidebar, keeping the date', async () => {
