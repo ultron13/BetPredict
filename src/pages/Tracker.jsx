@@ -133,14 +133,24 @@ function SortHeader({ col, sort, onSort, right }) {
 const FILTERS = [['all', 'All'], ['won', 'Won'], ['lost', 'Lost'], ['pending', 'Pending'], ['void', 'Void']]
 
 function Filter({ label, value, onChange, counts, extra = [] }) {
+  const options = [...FILTERS, ...extra]
+  const current = options.find(([v]) => v === value)?.[1] ?? 'All'
+  const shown = counts ? (value === 'all' ? counts.all : counts[value] ?? 0) : null
   return (
-    <div className="segmented" role="group" aria-label={label}>
-      {[...FILTERS, ...extra].map(([v, l]) => (
-        <button key={v} type="button" aria-pressed={value === v} className={value === v ? 'is-on' : ''} onClick={() => onChange(v)}>
-          {l}{counts && <span className="seg-count num">{v === 'all' ? counts.all : counts[v] ?? 0}</span>}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="segmented" role="group" aria-label={label}>
+        {options.map(([v, l]) => (
+          <button key={v} type="button" aria-pressed={value === v} className={value === v ? 'is-on' : ''} onClick={() => onChange(v)}>
+            {l}{counts && <span className="seg-count num">{v === 'all' ? counts.all : counts[v] ?? 0}</span>}
+          </button>
+        ))}
+      </div>
+      {/* The buttons are not printed: the report says which filter it shows (live 2026-12-15: a
+          printed history of 20 winners under "Every daily BetPredict accumulator"). */}
+      <p className="print-only print-head">
+        Filter: {current}{counts ? ` (${shown} of ${counts.all})` : ''}
+      </p>
+    </>
   )
 }
 
