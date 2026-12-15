@@ -47,9 +47,10 @@ export function bearerMatches(header, secret) {
  *   tasks?: string[],
  *   now?: () => Date, minutes?: number, lockTtlMs?: number,
  *   log?: (level: string, msg: string, extra?: object) => void,
+ *   afterRun?: ((task: string) => unknown) | null,
  * }} options
  */
-export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {} }) {
+export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {}, afterRun = null }) {
   const r = express.Router()
   r.post('/:task', async (req, res) => {
     const task = req.params.task
@@ -89,6 +90,9 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
       log('info', 'cron_started', { task, jobId: job?.id ?? null })
       const out = await runStep(task)
       const status = out.exitCode === 0 ? 'ok' : 'error'
+      // Rebuild what the run changed (the stored stats and dates) before answering, so the first
+      // reader after a run is not the one who waits for them (2026-12-15). Never fails the run.
+      if (status === 'ok' && afterRun) await Promise.resolve().then(() => afterRun(task)).catch((e) => log('warn', 'cron_after_run_failed', { task, error: e.message }))
       const durationMs = Date.now() - startedAt
       if (job) await db.finishJob(job.id, { status, error: out.error ?? null }).catch((e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
       log(status === 'ok' ? 'info' : 'error', 'cron_finished', { task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })

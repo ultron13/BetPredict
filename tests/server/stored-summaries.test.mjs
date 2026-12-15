@@ -1,6 +1,6 @@
 // Live 2026-12-14/15: the production smoke test failed its 2 s p95 for /api/stats (3.2-3.5 s) and
 // /api/dates (2.1 s). A cold instance read every retained slate (~6 MB) and computed both again.
-// They are now stored in Redis and reused while no slate was written since and for 15 minutes.
+// They are now stored in Redis and reused while no slate was written since and for 35 minutes; every scheduled run stores fresh ones.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import request from 'supertest'
 import { createApp, SUMMARY_MAX_AGE_MS } from '../../server/app.mjs'
@@ -65,5 +65,50 @@ describe('stored summaries for /api/stats and /api/dates', () => {
   it('a store without summaries (static or older) computes as before', async () => {
     const { getRev: _a, getSummary: _b, saveSummary: _c, ...plain } = store()
     expect((await request(app(plain)).get('/api/stats')).body.totalMatches).toBe(1)
+  })
+})
+
+// The schedules run at :01, :31 and :46; a summary only stored by a reader expired 15 minutes in,
+// so readers between runs still computed them (the smoke test at 04:00 UTC failed again).
+describe('scheduled runs store fresh summaries before answering', () => {
+  const SECRET = 'cron-secret-0123456789abcdef'
+  const cronApp = (s, { exitCode = 0, log = () => {} } = {}) => {
+    const runStep = vi.fn(async () => ({ exitCode }))
+    const db = { createJob: vi.fn(async () => ({ id: 'j' })), finishJob: vi.fn(async () => {}) }
+    return { runStep, app: createApp({ store: { ...s, acquireLock: async () => true, releaseLock: async () => true }, db, log, cron: { secret: SECRET, runStep, tasks: ['fetch', 'settle', 'summaries', 'backup'] } }) }
+  }
+  const post = (a, task) => request(a).post(`/api/cron/${task}`).set('Authorization', `Bearer ${SECRET}`)
+
+  it('a successful run replaces even a current summary with one computed now', async () => {
+    for (const task of ['settle', 'summaries']) {
+      const s = store({ summaries: { stats: { rev: 7, at: Date.now() - 60_000, value: { marker: 'old' } }, dates: { rev: 7, at: Date.now() - 60_000, value: [{ marker: 'old' }] } } })
+      const { app: a } = cronApp(s)
+      expect((await post(a, task)).body).toMatchObject({ task, status: 'ok' })
+      expect(s.saved.get('stats')).toMatchObject({ rev: 7, value: { windowDays: 31, totalMatches: 1 } })
+      expect(s.saved.get('dates')).toMatchObject({ rev: 7, value: [{ date: D }] })
+      expect(Date.now() - s.saved.get('stats').at).toBeLessThan(5_000)
+    }
+  })
+
+  it('a failed run or the backup stores nothing', async () => {
+    const failed = store()
+    await post(cronApp(failed, { exitCode: 1 }).app, 'settle')
+    const backup = store()
+    await post(cronApp(backup).app, 'backup')
+    expect(failed.saveSummary).not.toHaveBeenCalled()
+    expect(backup.saveSummary).not.toHaveBeenCalled()
+  })
+
+  it('a failure while storing them is logged and the run still succeeds', async () => {
+    const logs = []
+    const s = { ...store(), listDates: vi.fn(async () => { throw new Error('redis down') }) }
+    const res = await post(cronApp(s, { log: (level, msg, extra) => logs.push({ level, msg, ...extra }) }).app, 'settle')
+    expect(res.status).toBe(200)
+    expect(res.body.status).toBe('ok')
+    expect(logs).toContainEqual(expect.objectContaining({ level: 'warn', msg: 'cron_after_run_failed', task: 'settle', error: 'redis down' }))
+  })
+
+  it('summaries last for the longest gap between scheduled runs (30 minutes)', () => {
+    expect(SUMMARY_MAX_AGE_MS).toBeGreaterThan(30 * 60_000)
   })
 })

@@ -52,7 +52,8 @@ import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-export const SUMMARY_MAX_AGE_MS = 15 * 60_000
+// Longest gap between scheduled runs (:01, :31, :46) plus slack; each run rebuilds them (2026-12-15).
+export const SUMMARY_MAX_AGE_MS = 35 * 60_000
 const gzip = promisify(gzipCb)
 const brotli = promisify(brotliCb)
 // Quality 6: on the 12 Dec slate (1.53 MB of JSON) 69.6 kB against gzip's 112.6 kB, in about
@@ -191,24 +192,33 @@ export function createApp({
   // 2026-12-14/15). The default stats and the dates index are also stored in Redis, reused while
   // no slate was written since (`slate:rev`) and for at most SUMMARY_MAX_AGE_MS, as the stats
   // depend on the clock too (the 48 h no-result-source mark).
-  const summarised = async (name, compute) => {
+  const summarised = async (name, compute, { fresh = false } = {}) => {
     if (!store.getRev || !store.getSummary || !store.saveSummary) return compute()
     let rev
     try {
       rev = await store.getRev()
-      const s = await store.getSummary(name)
+      const s = fresh ? null : await store.getSummary(name)
       if (s && s.rev === rev && Date.now() - s.at < SUMMARY_MAX_AGE_MS) return s.value
     } catch {
       return compute()
     }
     const value = await compute()
-    store.saveSummary(name, { rev, at: Date.now(), value }).catch(() => {})
+    const saved = store.saveSummary(name, { rev, at: Date.now(), value }).catch(() => {})
+    if (fresh) await saved
     return value
   }
-  const statsFor = async (days) => cached(`stats:${days}`, () => {
+  const statsFor = async (days, opts) => cached(`stats:${days}`, () => {
     const compute = async () => computeStats((await loadRetained()).slates, new Date(), { days })
-    return days === RETAIN_DAYS ? summarised('stats', compute) : compute()
+    return days === RETAIN_DAYS ? summarised('stats', compute, opts) : compute()
   })
+  const datesIndex = (opts) => cached('dates:summary', () => summarised('dates', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)), opts))
+  // After a scheduled run: drop this instance's copies and store freshly computed summaries, so
+  // readers on cold instances find them instead of waiting 2-3 s to compute them.
+  const warmSummaries = async (task) => {
+    if (task === 'backup') return
+    cache.clear()
+    await Promise.all([statsFor(RETAIN_DAYS, { fresh: true }), datesIndex({ fresh: true })])
+  }
   const loadRetained = () =>
     cached('retained', async () => {
       const dates = await store.listDates()
@@ -274,7 +284,7 @@ export function createApp({
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
   // Before the CSRF guard: a scheduler has no browser or cookies, only its bearer token (V-4).
   if (cron) {
-    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log }))
+    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))
   }
   app.use('/api', csrfGuard)
 
@@ -351,7 +361,7 @@ export function createApp({
   }
 
   app.get('/api/dates', route(async (_req, res) => {
-    const index = await cached('dates:summary', () => summarised('dates', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date))))
+    const index = await datesIndex()
     res.set(PUBLIC_CACHE).json(index)
   }))
 

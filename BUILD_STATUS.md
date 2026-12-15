@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (stats and dates stored in Redis for cold instances) · commit see `git log -1` · tests 2069/2069 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (scheduled runs store fresh stats and dates summaries) · commit see `git log -1` · tests 2073/2073 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Scheduled runs store fresh summaries
+
+- **Problem:** stored stats/dates summaries were only written by a reader and expired after 15 min, while the schedules run at :01, :31 and :46. Between runs, cold instances still computed them (2-3 s), so the 04:00 UTC smoke test kept failing its 2 s p95.
+- **Fix:** after every successful fetch/settle/summaries run, the cron route clears the instance cache and stores freshly computed summaries before answering (`afterRun`, failures logged as `cron_after_run_failed`, never failing the run; backup skipped). Lifetime raised to 35 min (the longest gap between runs); the 48 h no-result-source mark tolerates that.
+- **Tests:** 4 new in tests/server/stored-summaries.test.mjs (3 fail on the old code).
 
 ## 2026-12-15 — /api/stats and /api/dates answer cold instances from a stored summary
 
