@@ -386,6 +386,22 @@ export function ticketsNeedRebuild(slate) {
   })
 }
 
+/**
+ * A women's match an earlier run stored under the men's names ("Inter Milan v Arsenal" in
+ * "Women&#039;s Champions League", before SportsMole's women's games were named as such on
+ * 2026-12-15), named the way a run names it now ("Inter Milan Women v Arsenal Women"), so the
+ * two are found to be one match. Null when the match is not a women's game or is already so named.
+ */
+const WOMEN = /\bwomen\b|\bwsl\b|feminin|femenin|frauen/i
+export function asWomen(m) {
+  const trailing = /\s+(W|Women|Ladies|Wfc)$/i
+  const marked = [m?.home, m?.away].some((n) => trailing.test(String(n ?? '')))
+  if (!m || !(WOMEN.test(String(m.league ?? '')) || marked)) return null
+  const name = (n) => `${String(n ?? '').replace(trailing, '')} Women`
+  const home = name(m.home), away = name(m.away)
+  return home === m.home && away === m.away ? null : { ...m, home, away }
+}
+
 export function carryForward(prev, next) {
   if (!prev?.sports?.length) return next
   const nextSports = new Map(next.sports.map((s) => [s.key, s]))
@@ -402,7 +418,8 @@ export function carryForward(prev, next) {
       if (!nm) {
         // The same fixture under another id this run (I-05: a match a source added on its own
         // earlier, now listed by bettingexpert): fold it in, keeping the old id resolvable.
-        nm = ns.matches.find((m) => sameMatch(ps.key, m, pm))
+        const women = asWomen(pm)
+        nm = ns.matches.find((m) => sameMatch(ps.key, m, pm) || (women && sameMatch(ps.key, m, women)))
         if (!nm) { ns.matches.push(pm); continue }
         nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...(pm.formerIds ?? []), pm.id])].filter((id) => id !== nm.id)
       } else if (pm.formerIds?.length) {
