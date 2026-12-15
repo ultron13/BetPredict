@@ -59,12 +59,12 @@ const STATUS_META = {
   'half-lost': { Icon: CircleMinus, label: 'Half lost' },
 }
 
-export function ResultBadge({ status, score, compact = false }) {
+export function ResultBadge({ status, score, compact = false, label }) {
   const meta = STATUS_META[status] || STATUS_META.awaiting
   return (
     <span className={`result-badge result-badge--${status}`}>
       <meta.Icon {...ICON} size={14} />
-      <span className={compact ? 'sr-only' : undefined}>{meta.label}</span>
+      <span className={compact ? 'sr-only' : undefined}>{label || meta.label}</span>
       {score && <span className="num result-score">{score}</span>}
     </span>
   )

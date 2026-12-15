@@ -1,9 +1,17 @@
 # Build status
-_Last iteration: 2026-12-15 (Statarea's abandoned matches are marked, not left pending) · commit see `git log -1` · tests 2041/2041 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (abandoned badge; account dialogs load on first use) · commit see `git log -1` · tests 2044/2044 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — An abandoned match's badge says Abandoned; the account dialogs load on first use
+
+- **Found (production, after #252):** Chaves v FC Porto B's details said "abandoned", but its badge above said "Postponed".
+- **Fix:** `ResultBadge` takes an optional `label`; `MatchRow` passes "Abandoned" when `m.postponed.abandoned` and no result. The filter and stats still count it under Postponed.
+- **Budget:** that put the main JS 36 B over its 117,000 B budget. Instead of raising it, the sign-in, create-account and account-settings dialogs (two-step sign-in included) moved to `src/components/AccountDialogs.jsx`, loaded on the first opening (preloaded on hover/focus of "Sign in"). Main: 117.27 → 114.07 kB gzip; the dialogs' chunk is 3.57 kB.
+- **Failure path:** a dialog chunk that fails to load (offline, or a tab older than the last deploy) shows "This could not be opened … Reload the page" with a Close button; the next opening retries.
+- **Tests:** tests/ui/local-kickoff.test.jsx (badge), tests/ui/account-lazy.test.jsx (no static import, the failure message, the real dialog); the account, two-step and dashboard tests now wait for the dialog. All fail on the old code where they test new behaviour.
 
 ## 2026-12-15 — Statarea's abandoned matches are marked, not left pending
 
