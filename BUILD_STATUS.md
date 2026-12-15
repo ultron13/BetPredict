@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (hit rate names the days it covers) · commit see `git log -1` · tests 2055/2055 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
+_Last iteration: 2026-12-15 (the assistant states the record's real span) · commit see `git log -1` · tests 2056/2056 (12 skipped), e2e 68/68 · coverage 97.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — The assistant states the record's real span
+
+- **Found:** after #257, the assistant's context still said "Provider track record (last 31 days)" over 5 days of graded picks, so its answers could repeat the overstatement.
+- **Fix:** the line reads "Provider track record (last 31 days; graded picks on 5 of them so far)" while history is shorter than the window; `get_match_statistics` adds `record_days_with_graded_picks`.
+- **Tests:** tests/server/assistant.test.mjs, tests/server/assistant-tools.test.mjs (failed on the old code). No live question was asked (the free allowance is shared with users).
 
 ## 2026-12-15 — The hit rate names the days it actually covers
 

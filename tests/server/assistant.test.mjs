@@ -190,6 +190,11 @@ describe('buildContext', () => {
     expect(text).toContain('[SportsMole] 60% hit rate over 10 settled predictions (6 won, 4 lost, 1 void)')
     expect(text).not.toContain('Sportskeeda] 0')
     expect(text).not.toContain('looking at match')
+    expect(text).toContain('Provider track record (last 31 days):')
+  })
+  it('says how many days hold graded picks while history is shorter than the window (2026-12-15)', () => {
+    const { text } = buildContext({ slate: s, stats: { ...stats, windowDays: 31, settledDays: 5 }, question: '' })
+    expect(text).toContain('Provider track record (last 31 days; graded picks on 5 of them so far):')
   })
   it('puts the focused match first, then matches named in the question', () => {
     const { text, matchIds } = buildContext({ slate: s, stats: { bySource: { sm: { settled: 2, accuracy: 50, won: 1, lost: 1 } } }, focusId: 'quiet', question: 'compare with Celtics' })

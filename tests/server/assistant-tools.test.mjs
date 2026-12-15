@@ -253,6 +253,8 @@ describe('get_match_statistics (AI-TOOL-03)', () => {
       head_to_head: 'unavailable: no statistics provider is configured',
       injuries: 'unavailable: BetPredict does not collect team news or injuries',
     })
+    // The days that hold graded picks, beside the window (2026-12-15).
+    expect(out).toHaveProperty('record_days_with_graded_picks')
     // From yesterday's settled match: SportsMole 1 won, Sportskeeda 1 lost; no record for the others.
     expect(out.provider_records_on_this_sport).toEqual([
       { provider: 'SportsMole', record: { won: 1, lost: 0, void: 0, settled: 1, hit_rate: '100%', small_sample: true } },
