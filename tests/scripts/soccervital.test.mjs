@@ -193,6 +193,27 @@ describe('I-15 SoccerVital final scores', async () => {
     expect((await run('2026-12-12T10:00:00Z')).calls).toBe(0)
   })
 
+  it('a match with a kick-off is read for a few days after it, or after the date it was moved to', async () => {
+    // Live 2026-12-15: two Costa Rica games of 13 Dec whose pages never said FT were read on every
+    // run, oldest slate first, for as long as the slate was kept.
+    const url = 'https://www.soccervital.com/deportivo-saprissa-vs-ld-alajuelense-soccer-prediction-x.html'
+    const m = match({ id: 'a', home: 'Deportivo Saprissa', away: 'LD Alajuelense', kickoffUtc: '2026-12-13T03:00:00.000Z', tips: [svTip('Draw', url)] })
+    const s = slate('2026-12-13', [{ key: 'football', matches: [m] }])
+    const calls = async (iso) => {
+      const fetchHtml = vi.fn(async () => UPCOMING)
+      await soccerVitalFinals(s, { fetchHtml, now: new Date(iso), budget: { left: 5 } })
+      return fetchHtml.mock.calls.length
+    }
+    expect(await calls('2026-12-15T02:00:00Z')).toBe(1)
+    expect(await calls('2026-12-16T02:59:00Z')).toBe(1) // three days on
+    expect(await calls('2026-12-16T03:01:00Z')).toBe(0) // no longer
+    // Moved by SoccerVital to 20 Dec: read until three days after that date.
+    m.postponed = { source: 'SoccerVital', rescheduledTo: '2026-12-20', checkedAt: '2026-12-14T00:00:00.000Z' }
+    expect(await calls('2026-12-18T12:00:00Z')).toBe(1)
+    expect(await calls('2026-12-23T23:00:00Z')).toBe(1)
+    expect(await calls('2026-12-24T01:00:00Z')).toBe(0)
+  })
+
   it('IMP-24-2 a page read for a match with no kick-off that is not final settles nothing', async () => {
     const url = 'https://www.soccervital.com/x-vs-y-soccer-prediction-x.html'
     const s = slate('2026-12-08', [{ key: 'football', matches: [match({ id: 'a', home: 'X', away: 'Y', kickoffUtc: null, tips: [svTip('X to win', url)] })] }])

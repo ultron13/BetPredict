@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (ticket legs show their match's current names) · commit see `git log -1` · tests 2028/2028 (12 skipped), e2e 68/68 · coverage 97.73 % statements_
+_Last iteration: 2026-12-15 (SoccerVital pages read for three days after kick-off) · commit see `git log -1` · tests 2029/2029 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — a SoccerVital page is read for three days after kick-off, not for as long as the slate is kept
+
+Live: Deportivo Saprissa v LD Alajuelense and CS Cartagines v Sporting San Jose (13 Dec, Costa Rica) still had no result on 15 Dec; their SoccerVital pages never said FT, and settlement read them on every hourly run. A match with a kick-off had no end to its reads (one with none stops after `SV_NO_KICKOFF_DAYS`), and pages are read oldest slate first within 40 a run, so over a month such pages would use up the budget and new games would wait. Now a match with a kick-off is read for `SV_NO_KICKOFF_DAYS` (3) days after it, or after the date SoccerVital moved it to. Test: tests/scripts/soccervital.test.mjs (fails on the old code).
 
 ## 2026-12-15 — a posted ticket's legs show their match's current names, and linked legs are said
 

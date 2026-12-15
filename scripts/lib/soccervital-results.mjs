@@ -13,7 +13,8 @@ export const SV_SETTLE_AFTER_MS = 135 * 60_000 // 90 min + half time + stoppage,
 export const SV_PAGES_PER_RUN = 40
 // I-24: many SoccerVital tips carry no kick-off time, and their pages were never read. Such a
 // match is read once its slate's local day is over (it was due that day), for this many days;
-// after that a page that never said FT (postponed, abandoned) stops using the budget.
+// after that a page that never said FT (postponed, abandoned) stops using the budget. A match
+// with a kick-off is read for as many days after it (or after the date it was moved to).
 export const SV_NO_KICKOFF_DAYS = 3
 
 /** True from the end of the slate's local day until SV_NO_KICKOFF_DAYS days later. */
@@ -64,6 +65,13 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
       if (m.result) continue
       if (m.kickoffUtc) {
         if (now.getTime() - Date.parse(m.kickoffUtc) < SV_SETTLE_AFTER_MS) continue
+        // A page that never says FT (extra time, abandoned) was read every run for as long as the
+        // slate was kept (live 2026-12-15: two Costa Rica games of 13 Dec, oldest slate first, so
+        // such pages would in time use up the run's budget). Read for SV_NO_KICKOFF_DAYS days after
+        // kick-off, or after the later date SoccerVital moved the match to.
+        const moved = m.postponed?.source === 'SoccerVital' ? Date.parse(`${m.postponed.rescheduledTo}T23:59:59Z`) : NaN
+        const from = Math.max(Date.parse(m.kickoffUtc), Number.isFinite(moved) ? moved : -Infinity)
+        if (now.getTime() - from > SV_NO_KICKOFF_DAYS * 86_400_000) continue
       } else if (!slateDayOver(slate?.slateDate, now)) continue
       const page = (m.tips ?? []).find((t) => t.source === 'sv' && SV_PAGE.test(t.sourceUrl ?? ''))?.sourceUrl
       if (!page) continue
