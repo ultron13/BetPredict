@@ -105,7 +105,7 @@ export function describeAccumulators(slate) {
     const block = [`Legs of the ${a.size}-selection ticket ${a.ticket ?? 1}:`, ...a.legs.map((l, i) => {
       const who = l.backers.map((x) => `[${sourceName(x, slate.sources)}]`).join(' ')
       const est = Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'
-      return `  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${est}, backed by ${who}, leg ${g.legResults[i]}`
+      return `  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${est}, backed by ${who}, leg ${g.legResults[i] === 'no_source' ? 'has no result source (cannot be graded)' : g.legResults[i]}`
     })].join('\n')
     if (used + block.length + 1 > ACCA_CONTEXT_CHARS) {
       lines.push('(Legs of the other tickets are not listed; ask about a ticket to see them on the Accumulators page.)')

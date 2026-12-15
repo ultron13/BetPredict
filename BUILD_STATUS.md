@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (abandoned badge; account dialogs load on first use) · commit see `git log -1` · tests 2044/2044 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
+_Last iteration: 2026-12-15 (ticket legs with no result source say so) · commit see `git log -1` · tests 2049/2049 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — A ticket leg whose game no result source lists says so
+
+- **Found (production):** five tickets of 10–13 Dec read "pending" for good. Each held a Sportskeeda-only game that no result source lists (Anderlecht v Charleroi, Club Brugge v Westerlo, Al Nassr v Al Shabab, Millwall v Sheffield United; no kick-off, no competition). Tickets built since 14 Dec leave such games out; these were built before.
+- **Fix:** `gradeLeg` returns `no_source` for a leg on its own slate whose match `isNoResultSource` (48 h past kick-off, or past the slate day when it has none), as the match itself already shows. Nothing is graded: the ticket stays pending, `pending` counts these legs, and `noSource` says how many. The ticket header reads "N pending (1 with no result source: it cannot be graded)"; the leg's badge reads "No result source"; the assistant says the leg cannot be graded.
+- **Tests:** tests/shared/leg-no-source.test.mjs and tests/ui/accumulators.test.jsx (fail on the old code).
 
 ## 2026-12-15 — An abandoned match's badge says Abandoned; the account dialogs load on first use
 

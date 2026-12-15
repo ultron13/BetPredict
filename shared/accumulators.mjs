@@ -17,6 +17,7 @@ import { isResultMarket, pickOutcome, sourceKind, settleTip } from './prediction
 import { sameFixture, sameFixtureOnDay } from './identity.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 import { riskBand, oneInN } from './acca-math.mjs'
+import { isNoResultSource } from './coverage.mjs'
 
 export const ACCA_SIZES = [2, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30]
 // The size the Accumulators page opens on (links without ?size= keep meaning 6 legs).
@@ -390,18 +391,24 @@ const legFixture = (leg, m) => sameFixture(leg, m) === 'same' || (leg.sport === 
 
 /**
  * Grade one leg: 'won' | 'lost' | 'void' | 'pending' | 'postponed' (unsettled, its match
- * postponed). A leg on another day's slate (a mixed ticket, I-21) carries the grade
+ * postponed) | 'no_source' (unsettled: no result source lists its match, 48 h past kick-off;
+ * only with `slateDate`, the day of the slate holding the match). A leg on another day's slate (a mixed ticket, I-21) carries the grade
  * settlement gave it and is not looked for by teams on this slate, which never holds it
  * (that scan made /api/stats take 9 s, 2026-12-13); `byTeams` turns the search on for the
  * caller that grades it against its own day's slate.
  */
-export function gradeLeg(leg, matchesById, { byTeams = !leg.date } = {}) {
+export function gradeLeg(leg, matchesById, { byTeams = !leg.date, slateDate = null, now = new Date() } = {}) {
   const direct = matchesById?.get(`${leg.sport}|${leg.matchId}`)
   if (!direct && ['won', 'lost', 'void'].includes(leg.result)) return leg.result
   const m = direct ?? (byTeams ? legMatch(leg, matchesById) : undefined)
   // A source says the match was postponed: still unsettled, shown as such (2026-12-13: nine of
   // the 12 Dec tickets held one, each leg reading "Pending" with no reason).
-  if (!m?.result) return m?.postponed ? 'postponed' : 'pending'
+  if (!m?.result) {
+    if (m?.postponed) return 'postponed'
+    // No source will ever give its score (live 2026-12-15: five tickets of 10-13 Dec held a
+    // Sportskeeda-only game, such as Anderlecht v Charleroi, and read "pending" for good).
+    return slateDate && isNoResultSource(m, slateDate, now) ? 'no_source' : 'pending'
+  }
   const i = (m.tips || []).findIndex((t) => t.market === leg.market && t.pick === leg.pick)
   if (i < 0) {
     // The tip's pick was renamed when its row merged with another source's (2026-12-14:
@@ -433,13 +440,17 @@ const slateIndex = (slate) => {
   return byId
 }
 
-export function gradeAccumulator(acca, slate) {
+export function gradeAccumulator(acca, slate, now = new Date()) {
   const byId = slateIndex(slate)
   // A leg dated on this slate (or undated) is looked for by teams too; a leg for another day is not.
-  const legResults = acca.legs.map((l) => gradeLeg(l, byId, { byTeams: !l.date || l.date === slate.slateDate }))
+  const legResults = acca.legs.map((l) => {
+    const here = !l.date || l.date === slate.slateDate
+    return gradeLeg(l, byId, { byTeams: here, slateDate: here ? slate.slateDate : null, now })
+  })
   const n = (s) => legResults.filter((r) => r === s).length
-  // `pending` includes the postponed legs; `postponed` says how many of them are.
-  const counts = { won: n('won'), lost: n('lost'), void: n('void'), pending: n('pending') + n('postponed'), postponed: n('postponed') }
+  // `pending` includes the postponed legs and those with no result source; `postponed` and
+  // `noSource` say how many of them are.
+  const counts = { won: n('won'), lost: n('lost'), void: n('void'), pending: n('pending') + n('postponed') + n('no_source'), postponed: n('postponed'), noSource: n('no_source') }
   let status = 'pending'
   if (counts.lost > 0) status = 'lost'
   else if (counts.pending === 0) status = counts.won > 0 ? 'won' : 'void'

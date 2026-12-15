@@ -244,7 +244,7 @@ describe('ticket legs on a postponed match (live 2026-12-13: 12 of the 12 Dec ti
   ] }])
   it('read as postponed, and the ticket stays pending with the count', () => {
     const a = { legs: [leg('gut', 'FC Gutersloh to win'), leg('won', 'Won FC to win')] }
-    expect(gradeAccumulator(a, s())).toEqual({ status: 'pending', legResults: ['postponed', 'won'], won: 1, lost: 0, void: 0, pending: 1, postponed: 1 })
+    expect(gradeAccumulator(a, s())).toEqual({ status: 'pending', legResults: ['postponed', 'won'], won: 1, lost: 0, void: 0, pending: 1, postponed: 1, noSource: 0 })
     expect(gradeLeg(leg('none', 'x'), new Map())).toBe('pending')
   })
   it('a mixed ticket never stores "postponed" as a leg\'s final result', () => {
