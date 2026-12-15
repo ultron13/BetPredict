@@ -39,6 +39,16 @@ function renderPage(s, { size, ticket, stats, slip = null, go, extra = {}, query
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Accumulators page', () => {
+  it('a leg no result source lists says so, and the ticket says why it stays open (live 2026-12-15)', () => {
+    const s = testSlate()
+    const leg0 = six(s).legs[0]
+    const m = s.sports[0].matches.find((x) => x.id === leg0.matchId)
+    Object.assign(m, { kickoffUtc: null, resultSource: { provider: null, competition: null, checkedAt: '2026-12-04T06:00:00Z' } })
+    renderPage(s)
+    const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
+    expect(within(card).getAllByText('No result source').length).toBeGreaterThan(0)
+    expect(within(card).getByText(/6 pending \(1 with no result source: it cannot be graded\)/)).toBeInTheDocument()
+  })
   it('shows the 6-selection accumulator by default with its figures, AI summary and legs', async () => {
     const s = testSlate()
     const setParams = renderPage(s)
