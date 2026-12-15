@@ -12,7 +12,8 @@ import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
 import { shortfallText } from '../lib/ticketText.js'
-import { legStart, legDate, legsAsShown } from '../lib/matches.js'
+import { legStart, legDate } from '../lib/matches.js'
+import { legsAsShown } from '../lib/legsShown.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
