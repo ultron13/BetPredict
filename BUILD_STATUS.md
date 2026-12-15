@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (printed tracker report names its filters) · commit see `git log -1` · tests 2016/2016 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (SportsMole women's games merge, entities decode) · commit see `git log -1` · tests 2017/2017 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — SportsMole's women's games are one match with the other sources', and numeric entities decode
+
+- Tomorrow's provisional slate (16 Dec) held Inter Milan v Arsenal (SportsMole, "Women&#039;s Champions League") and Inter Milan Women v Arsenal Women (Sportskeeda) as two matches, and seven provisional tickets used both: the same game twice. SportsMole's URL names women's sides as the clubs ("man-city-vs-austria-wien-w"), and `decode` knew `&#39;` but not `&#039;`.
+- `scripts/lib/providers.mjs`: `sportsMoleTeams` names both sides "… Women" when the competition or the club path says it is a women's game (a trailing "W" becomes "Women"), so the key matches the other sources'; `decode` reads any numeric entity (decimal or hex) and decodes `&amp;` last.
+- Test: `tests/scripts/sportsmole.test.mjs` (fails on the old scraper). Stored past slates are not rewritten.
 
 ## 2026-12-15 — the printed tracker report says which filter each table shows
 

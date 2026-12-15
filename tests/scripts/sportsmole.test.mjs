@@ -37,3 +37,29 @@ describe('I-18 Sports Mole previews under a competition path', () => {
     expect(report).toMatchObject({ status: 'ok', count: 1 }) // the other two answered 404: skipped
   })
 })
+
+// Live 2026-12-16 slate: SportsMole names women's teams from the preview URL without "Women"
+// ("Inter Milan v Arsenal", "Man City v Austria Wien W"), and its header "Women&#039;s Champions
+// League" kept the entity. Sportskeeda's "Inter Milan Women v Arsenal Women" was then a second
+// match, and seven provisional tickets carried the same game twice.
+describe("SportsMole women's previews", () => {
+  const women = (path, header) => [path, `<div class="eventBlock"><div class="header"><span>${header}</span></div><div class="date">Dec 16, 2026 8.00pm</div></div><h2>We say: X 1-2 Y</h2>`]
+  it('names the teams as women\'s sides, decodes the competition, and keys them like the other sources', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const INTER = '/football/inter-milano-w/women-champions-league/preview/inter-milan-vs-arsenal-prediction-team-news-lineups_611200.html'
+    const CITY = '/football/manchester-city-women/women-champions-league/preview/man-city-vs-austria-wien-w-prediction-team-news-lineups_611201.html'
+    const LEEDS = '/football/leeds-united/preview/leeds-vs-hull-prediction-team-news-lineups_610001.html'
+    stubNetwork([
+      [/inter-milan-vs-arsenal/, women(INTER, 'Women&#039;s Champions League')[1]],
+      [/man-city-vs-austria-wien-w/, women(CITY, 'Women&#039;s Champions League')[1]],
+      [/leeds-vs-hull/, women(LEEDS, 'Championship')[1]],
+      ['https://www.sportsmole.co.uk/football/preview/', `<a href="${INTER}">a</a><a href="${CITY}">b</a><a href="${LEEDS}">c</a>`],
+    ])
+    const { map } = await scrapeSportsMole()
+    expect(map.get('intermilanwomen|arsenalwomen')).toMatchObject({ home: 'Inter Milan Women', away: 'Arsenal Women', league: "Women's Champions League" })
+    expect(map.get('mancitywomen|austriawienwomen')).toMatchObject({ home: 'Man City Women', away: 'Austria Wien Women' })
+    expect(map.get('leeds|hull')).toMatchObject({ home: 'Leeds', away: 'Hull', league: 'Championship' }) // men's games unchanged
+    expect(map.has('intermilan|arsenal')).toBe(false)
+  })
+})
+
