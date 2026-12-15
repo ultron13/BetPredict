@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (Health: an error answer is a warning) · commit see `git log -1` · tests 2036/2036 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Bet tracker works with the data down) · commit see `git log -1` · tests 2037/2037 (12 skipped), e2e 68/68 · coverage 97.73 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — the Bet tracker opens when the data is down
+
+Live with every /api request answered 503, /tracker showed only "Data could not be loaded", though the bets it lists are kept in this browser. It is now `slateOptional` like System health: it renders without the day's slate, with each bet's stored leg results; legs not yet graded stay pending until the data is back. Test: tests/ui/app.test.jsx (fails on the old code).
 
 ## 2026-12-15 — System health marks an API that answers with an error as a warning
 
