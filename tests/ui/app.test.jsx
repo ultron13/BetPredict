@@ -439,9 +439,24 @@ describe('App — degraded modes', () => {
     mockServer('down')
     renderAt('/')
     expect(await screen.findByRole('alert')).toHaveTextContent('Data could not be loaded')
+    // Written for visitors (live 2026-12-15 told them to check the API server and public/data).
+    expect(screen.getByRole('alert')).toHaveTextContent("BetPredict's data service did not respond")
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/public\/data|API server is running/)
     mockServer()
     await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
     expect(await screen.findByText('Hit rate, 31 days')).toBeInTheDocument()
+  })
+})
+
+describe('System health with the data down', () => {
+  // Live 2026-12-15: with the API down, /health showed only "Data could not be loaded", though it is
+  // the page that says what is down.
+  it('still renders its checks and says the API is not reachable', async () => {
+    mockServer('down')
+    renderAt('/health')
+    expect(await screen.findByText('Not reachable')).toBeInTheDocument() // no snapshot loaded either: not "using static snapshots"
+    expect(screen.getByRole('heading', { level: 1, name: 'System health' })).toBeInTheDocument()
+    expect(screen.queryByText('Data could not be loaded')).toBeNull()
   })
 })
 

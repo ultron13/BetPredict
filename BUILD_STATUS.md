@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (Analytics and Health say loading, not failed) · commit see `git log -1` · tests 2033/2033 (12 skipped), e2e 68/68 · coverage 97.73 % statements_
+_Last iteration: 2026-12-15 (data-down message for visitors; Health renders when data is down) · commit see `git log -1` · tests 2034/2034 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — with the data down, the message is for visitors and System health still renders
+
+Live with every /api request answered 503: each page said "Neither the live API nor the static snapshot responded (2 attempts). Check that the API server is running, or that the daily job has written public/data" (operator instructions, and the job runs hourly), and /health showed the same instead of its checks. The message now says the data service did not respond, that it is usually brief, and that System health shows what is down; /health (`slateOptional`) renders without a slate, and says "Not reachable" without claiming static snapshots unless one loaded. Tests: tests/ui/app.test.jsx (fail on the old code).
 
 ## 2026-12-15 — Analytics and Health say they are loading, not that the API failed
 

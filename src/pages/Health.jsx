@@ -62,7 +62,7 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
           <Check
             state={checking ? 'unknown' : api ? 'ok' : 'bad'}
             label="API server"
-            detail={checking ? 'Checking…' : api ? `Responding (HTTP ${health.httpStatus})` : 'Not reachable — the app is using static snapshots'}
+            detail={checking ? 'Checking…' : api ? `Responding (HTTP ${health.httpStatus})` : `Not reachable${slateOrigin === 'static' ? ' — the app is using static snapshots' : ''}`}
           />
           <Check
             state={redis === true ? 'ok' : redis === false ? 'bad' : 'unknown'}

@@ -59,7 +59,7 @@ export const ROUTES = [
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record" },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
-  { path: '/health', label: 'System health', Icon: Activity, Page: Health, description: "API, storage and ingestion status" },
+  { path: '/health', label: 'System health', Icon: Activity, Page: Health, description: "API, storage and ingestion status", slateOptional: true },
   // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.
   { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true },
   { path: RG_PATH, label: 'Responsible gambling', Icon: LifeBuoy, Page: ResponsibleGambling, description: 'Staying in control, warning signs and free support', standalone: true },
@@ -252,6 +252,10 @@ export default function App() {
     body = <Page go={go} />
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(data.slate.error)) {
     body = <MissingSlate date={date} error={data.slate.error} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
+  } else if (route.slateOptional && data.slate.status === 'error' && !slate) {
+    // System health is how one sees what is down: it renders when the slate cannot load (live
+    // 2026-12-15: with the API down, /health showed only "Data could not be loaded").
+    body = <Page slate={null} health={data.health} slateOrigin={data.slate.origin} origins={data.origins} retainedDates={data.dates} stats={data.stats} onRefresh={data.refresh} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
   } else if (!slate) {
