@@ -25,3 +25,14 @@ describe('Analytics like-for-like provider panel', () => {
     expect(screen.queryByRole('heading', { name: 'By provider, match-result picks' })).toBeNull()
   })
 })
+
+describe('Analytics while the statistics load', () => {
+  // Live 2026-12-15: a slow /api/stats read as "No performance statistics available … Neither is available right now".
+  it('shows a loading state until the statistics have an origin', () => {
+    const { rerender } = render(<Analytics stats={null} sourcesMap={{}} params={new URLSearchParams()} setParams={() => {}} origins={{}} />)
+    expect(screen.getByLabelText('Loading statistics')).toBeInTheDocument()
+    expect(screen.queryByText('No performance statistics available')).toBeNull()
+    rerender(<Analytics stats={null} sourcesMap={{}} params={new URLSearchParams()} setParams={() => {}} origins={{ stats: 'unavailable' }} />)
+    expect(screen.getByText('No performance statistics available')).toBeInTheDocument()
+  })
+})

@@ -42,6 +42,9 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
   // Freshness is measured at the last health check (pure render; Re-check updates it).
   const now = nowProp ?? (health?.checkedAt ? Date.parse(health.checkedAt) : null)
   const ageH = slate && now ? (now - new Date(slate.generatedAt).getTime()) / 3_600_000 : null
+  // Not checked yet (health, statistics and the dates index arrive together): each row says it
+  // is checking, not that the API is unreachable (live 2026-12-15, a slow first check).
+  const checking = !health && !origins?.stats
   const api = health?.reachable
   const redis = api ? health.redis : null
   const slo = api ? health.slo?.objectives : null
@@ -57,14 +60,14 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
       >
         <ul className="checks">
           <Check
-            state={api ? 'ok' : 'bad'}
+            state={checking ? 'unknown' : api ? 'ok' : 'bad'}
             label="API server"
-            detail={api ? `Responding (HTTP ${health.httpStatus})` : 'Not reachable — the app is using static snapshots'}
+            detail={checking ? 'Checking…' : api ? `Responding (HTTP ${health.httpStatus})` : 'Not reachable — the app is using static snapshots'}
           />
           <Check
             state={redis === true ? 'ok' : redis === false ? 'bad' : 'unknown'}
             label="Redis store"
-            detail={redis === true ? 'Connected (PING ok)' : redis === false ? 'API reports Redis is down' : 'Unknown — API not reachable'}
+            detail={checking ? 'Checking…' : redis === true ? 'Connected (PING ok)' : redis === false ? 'API reports Redis is down' : 'Unknown — API not reachable'}
           />
           <Check
             state={slateOrigin === 'live' ? 'ok' : slateOrigin === 'static' ? 'warn' : 'unknown'}
@@ -83,14 +86,14 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
           {settleSlo && <Check state={settleSlo.state} label="Settlement" detail={settleSlo.detail} />}
           {backupSlo && <Check state={backupSlo.state} label="Backup" detail={backupSlo.detail} />}
           <Check
-            state={origins.stats === 'unavailable' ? 'warn' : 'ok'}
+            state={checking ? 'unknown' : origins.stats === 'unavailable' ? 'warn' : 'ok'}
             label="Statistics"
-            detail={stats ? `${origins.stats === 'live' ? 'Live' : 'Snapshot'}, computed ${fmtDateTime(stats.updatedAt)}` : 'Unavailable — settlement snapshots not found'}
+            detail={checking ? 'Loading…' : stats ? `${origins.stats === 'live' ? 'Live' : 'Snapshot'}, computed ${fmtDateTime(stats.updatedAt)}` : 'Unavailable — settlement snapshots not found'}
           />
           <Check
-            state={dates.length ? 'ok' : 'warn'}
+            state={checking ? 'unknown' : dates.length ? 'ok' : 'warn'}
             label="Retained history"
-            detail={dates.length ? `${dates.length} day${dates.length === 1 ? '' : 's'} retained (limit 31)` : 'No history index available'}
+            detail={checking ? 'Loading…' : dates.length ? `${dates.length} day${dates.length === 1 ? '' : 's'} retained (limit 31)` : 'No history index available'}
           />
         </ul>
       </Panel>
