@@ -83,3 +83,18 @@ describe('the record counts such a game once', () => {
     expect(row.duplicateIds).toHaveLength(1)
   })
 })
+
+describe('spellings found on the 13 and 15 Dec slates', () => {
+  // Live: "Sandefjord v Valerenga" / "Sandefjord v Vaalerenga" and "Viking v Ham-Kam" /
+  // "Viking v Hamarkameratene" (13 Dec), "Al Hazem v Al Qadsiah" / "Al Hazem v Al-Qadisiyah" (15 Dec).
+  it.each([
+    ['Sandefjord', 'Valerenga', 'Sandefjord', 'Vaalerenga'],
+    ['Viking', 'Ham-Kam', 'Viking', 'Hamarkameratene'],
+    ['Al Hazem', 'Al Qadsiah', 'Al Hazem', 'Al-Qadisiyah'],
+  ])('%s v %s is %s v %s', (h1, a1, h2, a2) => {
+    expect(sameFixtureOnDay({ home: h1, away: a1 }, { home: h2, away: a2 })).toBe('same')
+  })
+  it('keeps clubs that only look alike apart', () => {
+    expect(sameFixtureOnDay({ home: 'Concordia Chiajna', away: 'Steaua Bucuresti' }, { home: 'Concordia', away: 'FCSB' })).toBeNull()
+  })
+})
