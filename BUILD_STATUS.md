@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (SoccerVital pages read for three days after kick-off) · commit see `git log -1` · tests 2029/2029 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Sources says coverage is loading, not unreported) · commit see `git log -1` · tests 2030/2030 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — the Sources page says its coverage is loading, not that the server did not report it
+
+Live: opened while /api/stats was slow, /sources said "Settlement coverage was not reported by this server" until the statistics arrived. It now says "Loading settlement coverage…" while the statistics have no origin yet (App's `origins`; one is set when they load or fail), and only says "not reported" once they failed. Its glossary also said data was "fetched on each daily run" from four providers; it is hourly, from six (The Odds API when configured). The main chunk had reached its 117,000 B gzip budget (the change put it 3–6 B over), so the ticket-display helper from #244 moved to src/lib/legsShown.js, which only the Accumulators page loads (about 220 B off the main chunk); the budget is unchanged. Tests: tests/ui/coverage.test.jsx (fail on the old code).
 
 ## 2026-12-15 — a SoccerVital page is read for three days after kick-off, not for as long as the slate is kept
 

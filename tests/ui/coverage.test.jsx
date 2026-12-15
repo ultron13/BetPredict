@@ -35,6 +35,11 @@ describe('I-03 settlement coverage in the UI', () => {
     expect(within(credit).getByRole('link', { name: 'www.openligadb.de' })).toHaveAttribute('href', 'https://www.openligadb.de')
   })
   it('says so when coverage was not reported or there are no gaps', () => {
+    // While the statistics load it says so, not that the server did not report them (live 2026-12-15).
+    const loading = render(<SettlementCoverage coverage={null} loading />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loading settlement coverage')
+    expect(screen.queryByText(/not reported/)).toBeNull()
+    loading.unmount()
     const { rerender } = render(<SettlementCoverage coverage={null} />)
     expect(screen.getByText(/not reported/i)).toBeInTheDocument()
     rerender(<SettlementCoverage coverage={{ totals: { ...COVERAGE.totals, noSource: 0 }, rows: [COVERAGE.rows[2]] }} />)
@@ -43,5 +48,26 @@ describe('I-03 settlement coverage in the UI', () => {
   it('labels a match with no result source', () => {
     render(<ResultBadge status="no_source" />)
     expect(screen.getByText('No result source')).toBeInTheDocument()
+  })
+})
+
+describe('the Sources page while the statistics load', () => {
+  // Live 2026-12-15: a slow /api/stats read as "Settlement coverage was not reported by this server".
+  it('says the coverage is loading until the statistics have an origin', async () => {
+    const { default: Sources } = await import('../../src/pages/Sources.jsx')
+    const { SlateContext } = await import('../../src/components/predictions.jsx')
+    const { slate, match } = await import('../fixtures.mjs')
+    const s = slate('2026-12-15', [{ key: 'football', name: 'Football', matches: [match({ id: 'a' })] }])
+    const page = (origins, stats = null) => (
+      <SlateContext.Provider value={{ sources: s.sources, trackRecord: {} }}>
+        <Sources slate={s} matches={[]} origin="live" stats={stats} origins={origins} />
+      </SlateContext.Provider>
+    )
+    const { rerender } = render(page({}))
+    expect(screen.getByText('Loading settlement coverage…')).toBeInTheDocument()
+    rerender(page({ dates: 'live', stats: 'unavailable' }))
+    expect(screen.getByText(/not reported by this server/)).toBeInTheDocument()
+    rerender(page({ dates: 'live', stats: 'live' }, { coverage: COVERAGE }))
+    expect(screen.queryByText(/Loading settlement coverage/)).toBeNull()
   })
 })

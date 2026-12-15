@@ -11,7 +11,9 @@ import { ProviderStatus, providerRows, ATTEMPTED } from '../components/ProviderS
  * Which competitions' tipped matches a result source lists (I-03), over the 31-day window,
  * each fixture once. A match no source lists can never be settled.
  */
-export function SettlementCoverage({ coverage }) {
+export function SettlementCoverage({ coverage, loading = false }) {
+  // Still loading (live 2026-12-15: a slow /api/stats read as "not reported by this server").
+  if (!coverage && loading) return <p className="muted panel-pad" role="status">Loading settlement coverage…</p>
   if (!coverage) return <p className="muted panel-pad">Settlement coverage was not reported by this server.</p>
   const { totals, rows } = coverage
   return (
@@ -74,7 +76,9 @@ export function ModelDataSources() {
   )
 }
 
-export default function Sources({ slate, matches, origin, stats }) {
+export default function Sources({ slate, matches, origin, stats, origins }) {
+  // No origin for the statistics yet: they are still loading (one is set when they load or fail).
+  const statsLoading = Boolean(origins) && !origins.stats
   const rows = providerRows(slate, matches)
   const reported = Boolean(slate?.ingest)
   return (
@@ -124,7 +128,7 @@ export default function Sources({ slate, matches, origin, stats }) {
       </Panel>
 
       <Panel title="Settlement coverage" meta="Tipped matches over the last 31 days, each fixture once, by whether a result source lists them.">
-        <SettlementCoverage coverage={stats?.coverage} />
+        <SettlementCoverage coverage={stats?.coverage} loading={statsLoading} />
       </Panel>
 
       <Panel title="Model data" meta="Historical results behind the BetPredict Model. They feed no slate directly.">
@@ -145,7 +149,7 @@ export default function Sources({ slate, matches, origin, stats }) {
         <Panel title="What each kind of data means">
           <dl className="kv">
             <dt>Live external</dt>
-            <dd>Fetched from the provider on each daily run (bettingexpert, SportsMole, Sportskeeda, The Odds API).</dd>
+            <dd>Fetched from the provider on each hourly run (bettingexpert, SportsMole, Sportskeeda, Statarea, SoccerVital and football-data.org; The Odds API when it is configured).</dd>
             <dt>Cached external</dt>
             <dd>The stored copy of that run in Redis — what the API serves between runs.</dd>
             <dt>Static snapshot</dt>
