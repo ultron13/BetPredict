@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (ticket legs with no result source say so) · commit see `git log -1` · tests 2049/2049 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
+_Last iteration: 2026-12-15 (slates and ticket history sent as Brotli) · commit see `git log -1` · tests 2049/2049 (12 skipped), e2e 68/68 · coverage 97.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Slates and ticket history are sent as Brotli
+
+- **Found (production):** `/api/slate` and `/api/accumulators/history` went out as gzip (the 12 Dec slate: 112.6 kB for 1.53 MB of JSON) while `/api/stats` went out as Brotli. `jsonBody` pre-encodes only gzip, and the compression middleware leaves an encoded body alone.
+- **Fix:** `jsonBody` also builds a Brotli form (quality 6: 69.6 kB for that slate, 38 % less, in 28 ms against gzip's 22 ms; built once per cached body). `sendBody` sends it to any client that accepts `br`, even when it lists gzip first; gzip otherwise; plain JSON to the rest. Same ETag; `Vary: Accept-Encoding`.
+- **Tests:** tests/server/body-cache.test.mjs: Brotli for `gzip, deflate, br`, gzip for `br;q=0, gzip` (failed on the old code).
 
 ## 2026-12-15 — A ticket leg whose game no result source lists says so
 

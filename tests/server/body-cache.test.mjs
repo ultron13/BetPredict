@@ -3,7 +3,7 @@
 // serialised body, its gzip form and an ETag are now cached with the object.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import request from 'supertest'
-import { gunzipSync } from 'node:zlib'
+import { gunzipSync, brotliDecompressSync } from 'node:zlib'
 import { get } from 'node:http'
 import { createApp } from '../../server/app.mjs'
 import { slate, match } from '../fixtures.mjs'
@@ -73,6 +73,14 @@ describe.each([
     expect(gz.headers['content-encoding']).toBe('gzip')
     expect(gz.headers.vary).toMatch(/Accept-Encoding/i)
     expect(gunzipSync(gz.body).toString()).toBe(plain.text)
+    // Brotli first when the client takes it: 38 % smaller than gzip on a real slate (2026-12-15).
+    const br = await raw(app, url, { 'Accept-Encoding': 'gzip, deflate, br' })
+    expect(br.headers['content-encoding']).toBe('br')
+    expect(br.headers.vary).toMatch(/Accept-Encoding/i)
+    expect(brotliDecompressSync(br.body).toString()).toBe(plain.text)
+    expect(br.headers.etag).toBe(gz.headers.etag)
+    // A client that refuses Brotli still gets gzip.
+    expect((await raw(app, url, { 'Accept-Encoding': 'br;q=0, gzip' })).headers['content-encoding']).toBe('gzip')
   })
 
   it('a refresh (clearCache) serialises the new data', async () => {

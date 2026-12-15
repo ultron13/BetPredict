@@ -26,7 +26,7 @@
 import { PAGE_PATHS } from '../shared/pages.mjs'
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
-import { gzip as gzipCb } from 'node:zlib'
+import { gzip as gzipCb, brotliCompress as brotliCb, constants as zlibConstants } from 'node:zlib'
 import express from 'express'
 import helmet from 'helmet'
 import { permissionsPolicy, HELMET_OPTIONS } from './security-headers.mjs'
@@ -53,14 +53,19 @@ import { cronRouter } from './cron.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const gzip = promisify(gzipCb)
+const brotli = promisify(brotliCb)
+// Quality 6: on the 12 Dec slate (1.53 MB of JSON) 69.6 kB against gzip's 112.6 kB, in about
+// the same time (28 ms against 22 ms); 11 is 62 kB but takes 2.9 s (2026-12-15).
+const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
 
-/** A response body built once (B-37): the JSON text, its gzip form and a strong ETag. */
+/** A response body built once (B-37): the JSON text, its Brotli and gzip forms and a strong ETag. */
 export async function jsonBody(value) {
   const text = JSON.stringify(value)
-  return { text, gz: await gzip(text), etag: `"${createHash('sha256').update(text).digest('base64url').slice(0, 27)}"` }
+  const [br, gz] = await Promise.all([brotli(text, BROTLI), gzip(text)])
+  return { text, br, gz, etag: `"${createHash('sha256').update(text).digest('base64url').slice(0, 27)}"` }
 }
 
-/** Send a jsonBody(): 304 when the client has it, gzip when accepted, otherwise the text. */
+/** Send a jsonBody(): 304 when the client has it, Brotli or gzip when accepted, otherwise the text. */
 // Public data (slates, dates, stats, history): browsers keep 30 s; the Vercel CDN keeps a
 // minute and serves the last copy for up to 5 more while it refreshes (2026-12-12: without it
 // every request reached the function, 0.4-5 s). Only 200s set it; errors are never cached.
@@ -70,6 +75,9 @@ export function sendBody(req, res, body) {
   res.set('ETag', body.etag).vary('Accept-Encoding').type('application/json; charset=utf-8')
   if (req.fresh) return res.status(304).end()
   // Already encoded, so the compression middleware leaves it alone.
+  // Brotli whenever the client takes it: browsers list it last ("gzip, deflate, br, zstd"), and
+  // the negotiator follows the client's order between equal weights.
+  if (req.acceptsEncodings('br')) return res.set('Content-Encoding', 'br').send(body.br)
   if (req.acceptsEncodings('gzip', 'identity') === 'gzip') return res.set('Content-Encoding', 'gzip').send(body.gz)
   return res.send(body.text)
 }
