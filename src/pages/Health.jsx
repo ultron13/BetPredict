@@ -46,6 +46,8 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
   // is checking, not that the API is unreachable (live 2026-12-15, a slow first check).
   const checking = !health && !origins?.stats
   const api = health?.reachable
+  // An answer with an error status (live 2026-12-15: "Responding (HTTP 503)" was marked fine).
+  const failing = api && health.httpStatus >= 500
   const redis = api ? health.redis : null
   const slo = api ? health.slo?.objectives : null
   const slateSlo = sloCheck(slo?.slate, slate ? `Slate built ${fmtDateTime(slate.generatedAt)},` : 'Slate built')
@@ -60,14 +62,14 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
       >
         <ul className="checks">
           <Check
-            state={checking ? 'unknown' : api ? 'ok' : 'bad'}
+            state={checking ? 'unknown' : api ? (failing ? 'warn' : 'ok') : 'bad'}
             label="API server"
-            detail={checking ? 'Checking…' : api ? `Responding (HTTP ${health.httpStatus})` : `Not reachable${slateOrigin === 'static' ? ' — the app is using static snapshots' : ''}`}
+            detail={checking ? 'Checking…' : api ? (failing ? `Responding with an error (HTTP ${health.httpStatus}${health.status ? `, ${health.status}` : ''})` : `Responding (HTTP ${health.httpStatus})`) : `Not reachable${slateOrigin === 'static' ? ' — the app is using static snapshots' : ''}`}
           />
           <Check
             state={redis === true ? 'ok' : redis === false ? 'bad' : 'unknown'}
             label="Redis store"
-            detail={checking ? 'Checking…' : redis === true ? 'Connected (PING ok)' : redis === false ? 'API reports Redis is down' : 'Unknown — API not reachable'}
+            detail={checking ? 'Checking…' : redis === true ? 'Connected (PING ok)' : redis === false ? 'API reports Redis is down' : api ? 'Not reported by the API' : 'Unknown — API not reachable'}
           />
           <Check
             state={slateOrigin === 'live' ? 'ok' : slateOrigin === 'static' ? 'warn' : 'unknown'}
