@@ -36,7 +36,7 @@ import { mayHaveResultSource } from '../shared/coverage.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, fillKickoffs, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
-import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate } from './lib/exclusions.mjs'
+import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate, gamesOnNoSlate } from './lib/exclusions.mjs'
 import { summariseAccumulators, ACCA_AI_TRIES } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
@@ -297,6 +297,8 @@ export async function run({
   // statistics and tickets.
   const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
   const aheadFresh = ahead.map((iso) => nextDaySlate(structuredClone(payload), otherDay.taken, iso))
+  const onNoSlate = gamesOnNoSlate(otherDay.taken, ahead)
+  if (onNoSlate.length) console.log(`[fetch] ${onNoSlate.length} game(s) dated another day are on no slate: ${onNoSlate.slice(0, 12).join('; ')}`)
   // Starts Statarea still lists for games already played (no tip is read from those rows).
   const filledStarts = fillKickoffs(payload, sa.starts ?? [])
   if (filledStarts) console.log(`[fetch] ${filledStarts} match(es) took their kick-off from Statarea's listed starts`)
