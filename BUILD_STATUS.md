@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (Results wording when nothing is tipped) · commit see `git log -1` · tests 2014/2014 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Overview Pending wording when nothing is tipped) · commit see `git log -1` · tests 2015/2015 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — the Overview's Pending note matches Results when nothing is tipped
+
+- Same slate as the Results fix: the Overview's Pending tile read "0 · Tipped, no final score yet · 4 more have no tip" for Thu 17 Dec, and "1 more have no tip" for a single untipped match (a test had that grammar pinned).
+- `src/pages/Overview.jsx`: "Nothing tipped · 4 matches have no tip" when no match is tipped, and "1 more has no tip".
+- Test: `tests/ui/dashboard.test.jsx` (fails on the old page).
 
 ## 2026-12-15 — Results for a day with nothing tipped says so
 
