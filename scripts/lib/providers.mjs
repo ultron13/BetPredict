@@ -442,10 +442,12 @@ export function parseStatareaPostponed(html, { withTime = false } = {}) {
   for (const block of String(html).split("<div class='competition").slice(1)) {
     const competition = decode(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '').trim()
     for (const row of block.split("<div class='cmatch'>").slice(1)) {
-      if (!/<div class='result'><div class='cancel'>\s*post\s*<\/div>/i.test(row)) continue
+      // "post" is postponed; "abd" abandoned (live 2026-12-15: Chaves v FC Porto B on the 14 Dec page)
+      const mark = /<div class='result'><div class='cancel'>\s*(post|abd)\s*<\/div>/i.exec(row)?.[1]?.toLowerCase()
+      if (!mark) continue
       const teams = /<div class='teams'><a [^>]*>([^<]+)<\/a> - <a [^>]*>([^<]+)<\/a>/.exec(row)
       const time = withTime ? /<div class='time'>(\d{2}:\d{2})<\/div>/.exec(row)?.[1] ?? null : undefined
-      if (teams) out.push({ home: oneWomenMark(decode(teams[1]).trim()), away: oneWomenMark(decode(teams[2]).trim()), competition, ...(withTime ? { time } : {}) })
+      if (teams) out.push({ home: oneWomenMark(decode(teams[1]).trim()), away: oneWomenMark(decode(teams[2]).trim()), competition, ...(mark === 'abd' ? { abandoned: true } : {}), ...(withTime ? { time } : {}) })
     }
   }
   return out

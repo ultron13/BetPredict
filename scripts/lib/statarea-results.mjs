@@ -44,7 +44,7 @@ export function parseStatareaFinals(html, { withTime = false } = {}) {
 
 /**
  * Mark the slate's unsettled football matches that a date page of the same day lists as
- * postponed: `m.postponed = { source, competition, checkedAt }`. Nothing is graded: the tips
+ * postponed or abandoned: `m.postponed = { source, competition, abandoned?, checkedAt }`. Nothing is graded: the tips
  * stay unsettled (a postponed match may be replayed, and how its tips settle is a bookmaker's
  * rule), but the match no longer reads as awaiting a result. Returns how many were marked.
  */
@@ -58,7 +58,7 @@ export function markPostponed(slate, postponed, checkedAt = new Date().toISOStri
       if (m.result || m.postponed) continue
       const p = day.find((x) => sameFixture({ home: m.home, away: m.away }, { home: x.home, away: x.away }) === 'same')
       if (!p) continue
-      m.postponed = { source: 'Statarea', competition: p.competition || null, checkedAt }
+      m.postponed = { source: 'Statarea', competition: p.competition || null, ...(p.abandoned ? { abandoned: true } : {}), checkedAt }
       n++
     }
   }
