@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-15 (Overview accuracy panels say loading / unavailable) · commit see `git log -1` · tests 2060/2060 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
+_Last iteration: 2026-12-15 (link previews and home-screen icon) · commit see `git log -1` · tests 2062/2062 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Link previews and a home-screen icon
+
+- **Found (production):** no Open Graph or Twitter tags, so a shared link showed no title, text or image; `/apple-touch-icon.png` answered 404, so "Add to Home Screen" had no icon; no `theme-color`.
+- **Fix:** `index.html` carries og:title/description/url/image (absolute, the production URL already used in smoke tests), `twitter:card` summary_large_image, an apple-touch-icon link and light/dark `theme-color`. `public/og-image.png` (1200×630) and `public/apple-touch-icon.png` (180×180) are rendered from the existing favicon mark; the card says "18+ · Predictions are opinions, not guarantees."
+- **Accessibility and speed, checked, no change:** axe (WCAG 2.2 AA) finds 0 violations on all 12 pages at 1280 and 375 px, in dark theme, and in the sign-in dialog and command palette. On a throttled phone (150 ms, 1.6 Mb/s, CPU ×4) LCP is 1.6 s (Overview) and 2.1 s (Predictions).
+- **Tests:** tests/server/share-meta.test.mjs.
 
 ## 2026-12-15 — The Overview's accuracy panels say "Loading", or that the statistics failed
 
