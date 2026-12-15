@@ -189,6 +189,12 @@ describe('stats periods', () => {
     expect(computeStats(slates, new Date(), { days: 7 })).toMatchObject({ windowDays: 7, daily: [{ date: '2026-11-28' }, { date: '2026-12-04' }] })
     expect(computeStats(slates).windowDays).toBe(31)
   })
+  it('says on how many days of the window a pick was graded (live 2026-12-15: 5 of 31)', () => {
+    const won = (d) => ({ slateDate: d, sports: [{ key: 'football', matches: [{ id: `a${d}`, home: `A${d}`, away: `B${d}`, tips: [{ source: 'sa', market: 'Match Result', pick: `A${d} to win` }], result: { status: 'won', score: '1-0', tipResults: ['won'] } }] }] })
+    const st = computeStats([won('2026-12-04'), won('2026-12-03'), at('2026-12-05')])
+    expect(st).toMatchObject({ windowDays: 31, settledDays: 2 })
+    expect(computeStats(slates).settledDays).toBe(0)
+  })
 })
 
 describe('TRK-01 hit rate for 7, 14 and 31 days against a hand count', () => {
