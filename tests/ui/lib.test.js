@@ -292,6 +292,10 @@ describe('api', () => {
     const upcoming = [{ date: '2026-12-15' }, { date: '2026-12-16' }]
     expect(missingSlateText('2026-11-01', { status: 404 }, dates, '2026-12-14', upcoming).body).toBe("BetPredict keeps each day's predictions for 31 days. It has Thu 10 Dec to Wed 16 Dec.")
     expect(missingSlateText('2026-12-20', { status: 404 }, dates, '2026-12-14').body).toMatch(/up to two days ahead/)
+    // The dated list not loaded yet (null): no range from the next days alone (live 2026-12-15 said
+    // "It has Wed 16 Dec to Thu 17 Dec" for 1 Jan 1999 until the list arrived).
+    expect(missingSlateText('1999-01-01', { status: 404 }, null, '2026-12-15', [{ date: '2026-12-16' }, { date: '2026-12-17' }]).body)
+      .toBe("BetPredict keeps each day's predictions for 31 days.")
     expect(missingSlateText('2026-13-45', { status: 400 }, dates, '2026-12-14')).toEqual({
       title: 'That address has no valid date', body: '“2026-13-45” is not a date. Dates are written as year-month-day, for example 2026-12-14.',
     })
