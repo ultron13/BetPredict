@@ -104,6 +104,8 @@ describe('an abandoned match says abandoned in its details (live 2026-12-15: Cha
     ] }]), { now: new Date('2026-12-15T09:00:00Z'), todayISO: '2026-12-15', timeZone: 'UTC' })
     render(<MatchRow match={m} defaultOpen />)
     expect(screen.getByText(/Statarea lists this match as abandoned\./)).toBeTruthy()
+    expect(screen.getByText('Abandoned')).toBeTruthy() // the badge agrees with the note
+    expect(screen.queryByText('Postponed')).toBeNull()
   })
 })
 

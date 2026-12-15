@@ -68,7 +68,7 @@ describe('AccountMenu', () => {
     })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
-    const dialog = screen.getByRole('dialog', { name: 'Sign in' })
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in' })
     expect(within(dialog).getByLabelText('Email')).toHaveFocus() // focus moves into the dialog
     // A <header> in a dialog is a second page banner (live axe 2026-12-14); the page keeps one.
     expect(within(dialog).queryByRole('banner')).toBeNull()
@@ -101,8 +101,8 @@ describe('AccountMenu', () => {
     })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
-    await user.click(screen.getByRole('button', { name: 'Create an account' }))
-    const dialog = screen.getByRole('dialog', { name: 'Create an account' })
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Create an account' })
     await user.type(within(dialog).getByLabelText('Email'), 'taken@example.com')
     await user.type(within(dialog).getByLabelText('Password'), 'short')
     await user.click(within(dialog).getByRole('button', { name: 'Create account' }))
@@ -129,13 +129,13 @@ describe('AccountMenu', () => {
     stub({ 'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401) })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
-    await user.click(screen.getByRole('button', { name: 'Create an account' }))
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign in' }))
     expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
-    await user.click(screen.getByRole('button', { name: 'Close' }))
+    await user.click(await screen.findByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
@@ -146,7 +146,7 @@ describe('B-21 / B-22 account settings', () => {
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Account: ann@example.com' }))
     await user.click(screen.getByRole('button', { name: 'Account settings' }))
-    return screen.getByRole('dialog', { name: 'Account settings' })
+    return screen.findByRole('dialog', { name: 'Account settings' })
   }
 
   it('B-21-3 changes the password: field errors from the server, then a confirmation', async () => {

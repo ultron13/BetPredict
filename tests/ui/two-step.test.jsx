@@ -42,7 +42,7 @@ describe('B-31-b-2 sign-in with a second step', () => {
     })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
-    const dialog = screen.getByRole('dialog', { name: 'Sign in' })
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in' })
     await user.type(within(dialog).getByLabelText('Email'), 'ann@example.com')
     await user.type(within(dialog).getByLabelText('Password'), `${PW}{Enter}`)
 
@@ -72,7 +72,7 @@ describe('B-31-b-2 sign-in with a second step', () => {
     })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
-    const dialog = screen.getByRole('dialog', { name: 'Sign in' })
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in' })
     await user.type(within(dialog).getByLabelText('Email'), 'ann@example.com')
     await user.type(within(dialog).getByLabelText('Password'), PW)
     await user.click(within(dialog).getByRole('button', { name: 'Sign in' }))
@@ -91,7 +91,7 @@ describe('B-31-b-2 sign-in with a second step', () => {
     })
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
-    const dialog = screen.getByRole('dialog', { name: 'Sign in' })
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in' })
     await user.type(within(dialog).getByLabelText('Email'), 'ann@example.com')
     await user.type(within(dialog).getByLabelText('Password'), `${PW}{Enter}`)
     await within(dialog).findByLabelText('Authentication code')
@@ -107,7 +107,7 @@ describe('B-31-b-2 account settings: two-step sign-in', () => {
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Account: ann@example.com' }))
     await user.click(screen.getByRole('button', { name: 'Account settings' }))
-    const dialog = screen.getByRole('dialog', { name: 'Account settings' })
+    const dialog = await screen.findByRole('dialog', { name: 'Account settings' })
     return within(within(dialog).getByRole('region', { name: 'Two-step sign-in' }))
   }
 
@@ -203,7 +203,7 @@ describe('B-41 new recovery codes', () => {
     render(<Harness />)
     await user.click(await screen.findByRole('button', { name: 'Account: ann@example.com' }))
     await user.click(screen.getByRole('button', { name: 'Account settings' }))
-    const dialog = screen.getByRole('dialog', { name: 'Account settings' })
+    const dialog = await screen.findByRole('dialog', { name: 'Account settings' })
     return within(within(dialog).getByRole('region', { name: 'Two-step sign-in' }))
   }
   it('shows how many are left, and makes new ones with the password and a code', async () => {

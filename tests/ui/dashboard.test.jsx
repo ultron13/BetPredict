@@ -301,7 +301,7 @@ describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when s
     await setup({ user: null })
     expect(screen.getByText(/Saved in this browser only\. Sign in to keep accumulators in your account, on any device\./)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Sign in' })).toBeInTheDocument()
   })
 
   it('signed in: no prompt', async () => {

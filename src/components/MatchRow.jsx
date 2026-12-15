@@ -36,7 +36,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       <div className="match-main">
         <div className="match-when">
           <span className="num match-time" title={m.kickoffUtc ? 'Kick-off in your time zone' : undefined}>{m.kickoffDay && <span className="match-day">{m.kickoffDay} </span>}{m.time ?? m.kickoff}</span>
-          <ResultBadge status={m.status} score={settled ? m.result.score : undefined} />
+          <ResultBadge status={m.status} score={settled ? m.result.score : undefined} label={!m.result && m.postponed?.abandoned && 'Abandoned'} />
         </div>
 
         <div className="match-teams">
