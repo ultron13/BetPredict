@@ -281,18 +281,41 @@ export function slateKpis(matches) {
 }
 
 /**
+ * The slate match a ticket leg names: by its id, else by an id the match had before (a fixture
+ * two sources listed apart, joined later). Null when no loaded slate has it.
+ */
+export function legMatch(leg, slates) {
+  for (const s of slates) {
+    if (!s || (leg.date && s.slateDate !== leg.date)) continue
+    for (const sp of s.sports || []) {
+      const m = sp.key === leg.sport && (sp.matches?.find((x) => x.id === leg.matchId) ?? sp.matches?.find((x) => x.formerIds?.includes(leg.matchId)))
+      if (m) return m
+    }
+  }
+  return null
+}
+
+/**
  * A leg's start from its match on the slate (or, for a mixed ticket, the other day's slate):
  * legs of tickets and saved slips built before 2026-12-13 carry only a UTC clock, which may
  * also predate a corrected kick-off. Also by a match's earlier id (`formerIds`). Falls back to
  * what the leg itself stored.
  */
 export function legStart(leg, slates) {
-  for (const s of slates) {
-    if (!s || (leg.date && s.slateDate !== leg.date)) continue
-    for (const sp of s.sports || []) {
-      const m = sp.key === leg.sport && (sp.matches?.find((x) => x.id === leg.matchId) ?? sp.matches?.find((x) => x.formerIds?.includes(leg.matchId)))
-      if (m?.kickoffUtc) return m.kickoffUtc
-    }
+  return legMatch(leg, slates)?.kickoffUtc ?? leg.kickoffUtc ?? null
+}
+
+/**
+ * A ticket's legs as shown: each under its match's current names (live 2026-12-15: a mixed
+ * ticket posted before two listings of Inter Milan Women v Arsenal Women were joined showed one
+ * leg as "Inter Milan v Arsenal", the men's names), and how many matches carry more than one leg.
+ */
+export function legsAsShown(legs, slates) {
+  const found = legs.map((l) => legMatch(l, slates))
+  const count = new Map()
+  for (const m of found) if (m) count.set(m, (count.get(m) ?? 0) + 1)
+  return {
+    legs: legs.map((l, i) => (found[i] ? { ...l, home: found[i].home, away: found[i].away } : l)),
+    repeats: [...count.values()].filter((n) => n > 1).length,
   }
-  return leg.kickoffUtc ?? null
 }
