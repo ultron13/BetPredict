@@ -458,6 +458,18 @@ describe('System health with the data down', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'System health' })).toBeInTheDocument()
     expect(screen.queryByText('Data could not be loaded')).toBeNull()
   })
+  it('keeps the Bet tracker, whose bets are in this browser', async () => {
+    const leg = { date: '2026-12-04', sport: 'football', matchId: 'a', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 2 }
+    window.localStorage.setItem('betpredict.saved.v1', JSON.stringify([{ id: 'b1', name: 'Saturday treble', legs: [leg], stake: 10, currency: 'R', savedAt: '2026-12-04T08:00:00Z', placedAt: '2026-12-04T09:00:00Z' }]))
+    try {
+      mockServer('down')
+      renderAt('/tracker')
+      expect(await screen.findByText(/Saturday treble/)).toBeInTheDocument()
+      expect(screen.queryByText('Data could not be loaded')).toBeNull()
+    } finally {
+      window.localStorage.removeItem('betpredict.saved.v1')
+    }
+  })
 })
 
 describe('responsible gambling (B3)', () => {

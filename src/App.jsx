@@ -55,7 +55,7 @@ export const ROUTES = [
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ" },
   { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections" },
   { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators" },
-  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores" },
+  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true },
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record" },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
@@ -253,9 +253,10 @@ export default function App() {
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(data.slate.error)) {
     body = <MissingSlate date={date} error={data.slate.error} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
   } else if (route.slateOptional && data.slate.status === 'error' && !slate) {
-    // System health is how one sees what is down: it renders when the slate cannot load (live
-    // 2026-12-15: with the API down, /health showed only "Data could not be loaded").
-    body = <Page slate={null} health={data.health} slateOrigin={data.slate.origin} origins={data.origins} retainedDates={data.dates} stats={data.stats} onRefresh={data.refresh} />
+    // System health is how one sees what is down, and the Bet tracker's bets are in this browser:
+    // both render when the slate cannot load (live 2026-12-15: with the API down, each showed only
+    // "Data could not be loaded").
+    body = <Page slate={null} go={go} health={data.health} slateOrigin={data.slate.origin} origins={data.origins} retainedDates={data.dates} stats={data.stats} onRefresh={data.refresh} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
   } else if (!slate) {
