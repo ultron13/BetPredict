@@ -317,8 +317,8 @@ export async function runTool(name, args, state) {
       return {
         matches: found.slice(0, 3).map(({ m, sport }) => ({
           match: `${m.home} v ${m.away}`, sport, kickoff: kickoffText(m), settled: Boolean(m.result),
-          ...(!m.result && hasStarted(m, filters.now) ? { started: true } : {}),
-          options: m.result || hasStarted(m, filters.now) ? [] : dedupeByOutcome(selectionOptions(m, sport, day.slateDate)).map((o) => selectionView(o, state.sources)),
+          ...(!m.result && hasStarted(m, filters.now, day.slateDate) ? { started: true } : {}),
+          options: m.result || hasStarted(m, filters.now, day.slateDate) ? [] : dedupeByOutcome(selectionOptions(m, sport, day.slateDate)).map((o) => selectionView(o, state.sources)),
         })),
       }
     }

@@ -20,6 +20,7 @@ import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
 import { sameFixture, sameFixtureOnDay, teamKey } from './identity.mjs'
+import { localDate, slateZone } from './dates.mjs'
 
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
 export const TYPICAL_MARGIN = 0.05
@@ -324,10 +325,22 @@ export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? m
  * picked before the game (live 2026-12-14, 14:39 UTC: the assistant offered Van v Alashkert,
  * which kicked off at 10:30). A match with no stated time is not known to have started.
  */
-export const hasStarted = (m, now) => now != null && Boolean(m?.kickoffUtc) && Date.parse(m.kickoffUtc) <= +now
+/**
+ * Whether a match has kicked off by `now`. With no kick-off time at all ("TBD"/"TBC"),
+ * once its slate's day is over in the slates' zone (live 2026-12-15: Anderlecht v Charleroi of
+ * 13 Dec, time unknown, was still offered by the builder two days later). `slateDate` defaults
+ * to a selection's own `date`.
+ */
+export const hasStarted = (m, now, slateDate = m?.date) => {
+  if (now == null || !m) return false
+  if (m.kickoffUtc) return Date.parse(m.kickoffUtc) <= +now
+  // A clock time without its zone ("15:00", older slates) is left as it was: open.
+  if (/^\d{1,2}:\d{2}$/.test(String(m.kickoff ?? '').trim())) return false
+  return Boolean(slateDate) && localDate(new Date(+now), slateZone()) > slateDate
+}
 
 /** Matches open for selection: not settled and, given `now`, not kicked off. */
-const openMatches = (slate, now = null) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now)).map((m) => ({ m, sport: s.key })))
+const openMatches = (slate, now = null) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now, slate.slateDate)).map((m) => ({ m, sport: s.key })))
 
 /** Find one selection on a slate by its key. */
 export function findSelection(slate, key) {

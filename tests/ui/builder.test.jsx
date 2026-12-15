@@ -225,6 +225,17 @@ describe('Builder page', () => {
     expect(screen.getAllByText('1 match has kicked off and is not listed.').length).toBeGreaterThan(0)
   })
 
+  it('does not offer a match with no kick-off time once its day is over (live 2026-12-15: Anderlecht v Charleroi of 13 Dec)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-06T01:00:00Z'))
+    onTestFinished(() => vi.useRealTimers())
+    const s = testSlate()
+    for (const sp of s.sports) for (const m of sp.matches) { delete m.kickoffUtc; m.kickoff = 'TBD' }
+    renderWith(s, <Builder slate={s} />)
+    expect(document.querySelectorAll('.pick-teams')).toHaveLength(0)
+    expect(screen.getByText('No open matches on this slate')).toBeInTheDocument()
+  })
+
   it('says when every match on the slate has kicked off, and offers the next day instead of other filters (live 2026-12-14)', async () => {
     // Live at 23:50: "132 matches have kicked off and are not listed. No selections match: try another
     // sport, market or a lower minimum chance", which no filter could change.

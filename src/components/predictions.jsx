@@ -352,7 +352,7 @@ export function PredictionBreakdown({ match }) {
   // has kicked off: the builder and the assistant refuse a started game (live 2026-12-14: the
   // details still offered "Add to accumulator" for games in play). Checked when opened.
   const [openedAt] = useState(() => Date.now())
-  const started = hasStarted(match, openedAt)
+  const started = hasStarted(match, openedAt, slateDate)
   const options = useMemo(() => {
     if (match.result || started || !slateDate || !match.sportKey) return new Map()
     return new Map(selectionOptions(match, match.sportKey, slateDate).map((o) => [`${o.market}|${o.pick}`, o]))
