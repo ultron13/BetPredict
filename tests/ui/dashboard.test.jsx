@@ -396,6 +396,16 @@ describe('the Pending tile counts tipped matches, as Results does (live 2026-12-
     expect(tile.querySelector('dd')).toHaveTextContent(/^6/)
     expect(tile).toHaveTextContent('Tipped, no final score yet · 2 more have no tip')
   })
+
+  it('says "Nothing tipped" on a slate with no tip at all (live Thu 17 Dec: "Pending 0 · Tipped, … 4 more have no tip")', async () => {
+    const { default: Overview } = await import('../../src/pages/Overview.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'n1', home: 'A', away: 'B', tips: [] }), match({ id: 'n2', home: 'C', away: 'D', tips: [] })] }])
+    const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
+    render(<Providers s={s}><Overview matches={matches} slate={s} stats={null} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
+    const tile = screen.getByText('Pending', { selector: 'dt' }).closest('.figure')
+    expect(tile).toHaveTextContent('Nothing tipped · 2 matches have no tip')
+  })
 })
 
 describe('the Overview leaves out games counted on another day, as Results does (live 2026-12-14)', () => {
@@ -411,7 +421,7 @@ describe('the Overview leaves out games counted on another day, as Results does 
     expect(tile('Matches').querySelector('dd')).toHaveTextContent(/^6$/)
     expect(tile('Matches')).toHaveTextContent('1 sport on this slate · 2 more counted on another day')
     expect(tile('Pending').querySelector('dd')).toHaveTextContent(/^5$/)
-    expect(tile('Pending')).toHaveTextContent('Tipped, no final score yet · 1 more have no tip')
+    expect(tile('Pending')).toHaveTextContent('Tipped, no final score yet · 1 more has no tip')
   })
 })
 

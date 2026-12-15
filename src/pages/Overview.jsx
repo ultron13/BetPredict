@@ -44,7 +44,10 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
         <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaitingTipped)} tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result`} />
         <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
         {/* Same meaning as Results: tipped and not yet graded. Untipped matches are named apart. */}
-        <Figure label="Pending" value={fmtInt(k.pending - k.untipped)} note={`Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more have no tip` : ''}`} />
+        {/* Nothing tipped reads as such, and one untipped match "has" (live 2026-12-15, Thu 17 Dec). */}
+        <Figure label="Pending" value={fmtInt(k.pending - k.untipped)} note={k.untipped && k.pending - k.untipped === 0
+          ? `Nothing tipped · ${fmtInt(k.untipped)} ${k.untipped === 1 ? 'match has' : 'matches have'} no tip`
+          : `Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more ${k.untipped === 1 ? 'has' : 'have'} no tip` : ''}`} />
         <Figure
           label={`Hit rate, ${stats?.windowDays ?? 31} days`}
           value={o?.settled ? fmtPct(o.accuracy) : '—'}
