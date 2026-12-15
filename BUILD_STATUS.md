@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (slate legs packed: match details sent once) · commit see `git log -1` · tests 2079/2079 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-15 (icons keep their size beside wrapping text) · commit see `git log -1` · tests 2079/2079 (12 skipped), e2e 69/69 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Icons no longer squeezed beside long text
+
+- **Problem (live, 375 px):** an icon in a flex row next to text that wraps shrank: Data sources' external-link icon drawn 6.1 of 14 px wide, System health's ticks 13 of 18 px (beside two-line details), the Builder's add-pick icons, a Sports label and a provider status icon; at 320 px the Builder's down to 5.5 of 14 px.
+- **Fix:** `.lucide { flex-shrink: 0; }` in src/styles.css (every icon is a lucide SVG).
+- **Tests:** new e2e test scans every page at 320 and 375 px for an icon narrower than its size (fails on the old CSS); the existing no-sideways-scroll and target-size tests still pass.
 
 ## 2026-12-15 — Ticket legs' match details sent once
 

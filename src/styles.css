@@ -102,6 +102,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* Icons keep their size beside long, wrapping text in a flex row (live 2026-12-15: 6 of 14 px). */
+.lucide { flex-shrink: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
