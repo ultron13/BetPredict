@@ -78,6 +78,8 @@ export const TEAM_ALIASES = {
   'inter descaldes': 'inter escaldes',
   // Guatemala (live 2026-12-14: bettingexpert and Statarea listed the same playoff twice)
   'antigua guatemala': 'antigua gfc',
+  // Live 2026-12-13/15: one Eliteserien and one Saudi Pro League fixture each listed twice.
+  vaalerenga: 'valerenga', 'ham kam': 'hamarkameratene', 'al qadisiyah': 'al qadsiah',
 }
 
 /** A team's key: accents, case, punctuation and filler words removed; known short forms expanded. */
