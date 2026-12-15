@@ -32,3 +32,19 @@ describe('Results points to the latest day with settled matches', () => {
     expect(screen.queryByRole('button', { name: /^See / })).toBeNull()
   })
 })
+
+describe('the daily record while the statistics load (live 2026-12-15)', () => {
+  it('shows a loading state, not "No settled matches", until stats and dates arrive', () => {
+    page({ dates: [], origins: {} })
+    expect(screen.queryByText(/No settled matches in the retained window/)).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading the daily record' })).toBeTruthy()
+  })
+  it('once loaded, an empty record still says so', () => {
+    page({ dates: dates.map((d) => ({ ...d, won: 0, lost: 0 })), origins: { stats: 'live' } })
+    expect(screen.getByText(/No settled matches in the retained window/)).toBeTruthy()
+  })
+  it('draws the record from the dates as soon as they hold one', () => {
+    page({ origins: {} })
+    expect(screen.queryByRole('status', { name: 'Loading the daily record' })).toBeNull()
+  })
+})

@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (the assistant states the record's real span) · commit see `git log -1` · tests 2056/2056 (12 skipped), e2e 68/68 · coverage 97.7 % statements_
+_Last iteration: 2026-12-15 (Results' daily record loads, never claims none settled) · commit see `git log -1` · tests 2059/2059 (12 skipped), e2e 68/68 · coverage 97.7 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Results' daily record shows a loading state, not "No settled matches"
+
+- **Found (production):** for the first ~2–3 s of `/results?date=2026-12-14`, "Settled record per day" read "No settled matches in the retained window yet" (555 graded picks exist): neither `/api/stats` nor `/api/dates` had answered, so the chart got an empty series.
+- **Fix:** Results takes `origins`; while the stats are not in (`origins.stats` unset) and the dates hold no record, the panel shows `LoadingSkeleton` "Loading the daily record". Once loaded, an empty record still says so.
+- **Tests:** tests/ui/results-latest-settled.test.jsx (the loading case failed on the old code).
 
 ## 2026-12-15 — The assistant states the record's real span
 
