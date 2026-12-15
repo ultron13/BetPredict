@@ -20,7 +20,7 @@ test('the site sends its security headers, Permissions-Policy included (S-12)', 
 
 test('/api/slate is within its size budget (S-13, config/budgets.json)', async ({ baseURL }) => {
   // fetch and Playwright both decompress, so read the bytes the network carries with node:http(s).
-  const url = new URL('/api/slate', baseURL)
+  const url = new URL('/api/slate?legs=packed', baseURL) // what the app downloads
   const { body, encoding } = await new Promise((resolve, reject) => {
     const get = url.protocol === 'https:' ? https.get : http.get
     get(url, { headers: { 'Accept-Encoding': 'gzip' } }, (res) => {

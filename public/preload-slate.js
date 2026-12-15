@@ -8,6 +8,6 @@
   link.rel = 'preload'
   link.as = 'fetch'
   link.crossOrigin = 'anonymous'
-  link.href = '/api/slate'
+  link.href = '/api/slate?legs=packed' // the same URL as the app's request (src/lib/api.js)
   document.head.append(link)
 })()

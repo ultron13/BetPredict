@@ -7,7 +7,7 @@
  *   GET /api/live          liveness: the process answers (no dependency checked)
  *   GET /api/metrics       Prometheus metrics; only with a metrics token (Authorization: Bearer)
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
- *   GET /api/slate?date=   slate for a date (defaults to the most recent); &tickets=count: without its tickets, with their count (S-14)
+ *   GET /api/slate?date=   slate for a date (defaults to the most recent); &tickets=count: without its tickets, with their count (S-14); &legs=packed: legs' match details sent once
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
  *   GET /api/sports?date=  lightweight sport list + counts for a date
  *   GET  /api/accumulators/history?status=  BetPredict accumulators in the retained window, graded
@@ -40,6 +40,7 @@ import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
+import { packLegs } from '../shared/legPack.mjs'
 import { addDays } from '../shared/dates.mjs'
 import { createAuth, csrfGuard } from './auth.mjs'
 import { pipelineSlo } from './slo.mjs'
@@ -373,12 +374,18 @@ export function createApp({
     // 330 kB of the 465 kB it downloaded and parsed on every visit.
     const ticketCount = req.query.tickets === 'count'
     if (req.query.tickets !== undefined && !ticketCount) return res.status(400).json({ error: 'invalid_tickets', message: 'tickets must be "count" or absent' })
+    // ?legs=packed: each ticket leg's match details sent once (shared/legPack.mjs). Opt-in, so a
+    // tab still running the previous bundle keeps getting the legs it can read.
+    const packed = req.query.legs === 'packed'
+    if (req.query.legs !== undefined && !packed) return res.status(400).json({ error: 'invalid_legs', message: 'legs must be "packed" or absent' })
     const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
     const body = ticketCount
       ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, ticketCount: (slate.accumulators || []).filter((a) => a.status === 'built').length }))
-      : await cached(`slate-body:${date}`, () => jsonBody(slate))
+      : packed
+        ? await cached(`slate-body-packed:${date}`, () => jsonBody(packLegs(slate)))
+        : await cached(`slate-body:${date}`, () => jsonBody(slate))
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 

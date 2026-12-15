@@ -6,6 +6,7 @@
 /** How each source id contributes. Never treat bookmaker prices as expert opinion. */
 import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
 import { sameTeam, teamKey, canonicalMarket } from './identity.mjs'
+import { unpackLegs } from './legPack.mjs'
 
 /** Outcome keys of a match-result probability vector. */
 export const CONSENSUS_KEYS = ['home', 'draw', 'away']
@@ -319,8 +320,9 @@ export function normalizeAccumulators(accas) {
  * retired placeholder; its accumulators built before tickets existed are flagged `legacy`
  * (their chances and fair odds came from the seeded numbers).
  */
-export function normalizeSlate(slate) {
-  if (!slate) return slate
+export function normalizeSlate(packed) {
+  if (!packed) return packed
+  const slate = unpackLegs(packed)
   const legacyModel = (slate.sports || []).some((s) => (s.matches || []).some((m) => (m.tips || []).some(isRetiredModelTip)))
   const out = { ...slate, legacyModel, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
   if (Array.isArray(slate.accumulators)) {

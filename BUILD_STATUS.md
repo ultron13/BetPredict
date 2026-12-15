@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-15 (scheduled runs store fresh stats and dates summaries) · commit see `git log -1` · tests 2073/2073 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
+_Last iteration: 2026-12-15 (slate legs packed: match details sent once) · commit see `git log -1` · tests 2079/2079 (12 skipped), e2e 68/68 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — Ticket legs' match details sent once
+
+- **Problem:** the 14 Dec slate was 1.51 MB for 134 matches (over the 1,000,000 B raw budget in the 14 Dec smoke run): 1.19 MB were six mixed batches whose legs each repeated teams, kick-off and preview link.
+- **Fix:** `/api/slate?legs=packed` (shared/legPack.mjs) sends each distinct set of leg match details once in `legMatches`; legs point at it with `m`; `normalizeSlate` restores them, so no page changed. Grouped by exact values, so never-rebuilt batches keep their own kick-off. Opt-in: the app and the preload ask for it; a request without it gets whole legs, so a tab on the previous bundle keeps working. Nothing stored changes.
+- **Effect on the 14 Dec slate:** raw 1,511,813 → 892,255 B; gzip 55,571 → 40,100 B; identical after unpacking. The production smoke test now measures the packed URL (what the app downloads).
+- **Tests:** tests/shared/leg-pack.test.mjs (6; 3 fail on the old code), slate URL test, e2e preload/day tests use the new URL.
 
 ## 2026-12-15 — Scheduled runs store fresh summaries
 

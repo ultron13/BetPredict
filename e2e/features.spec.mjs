@@ -133,7 +133,7 @@ test('S-14 the next days load without their tickets; the day switch still has th
   const ahead = slateCalls.filter((q) => q.includes('date='))
   expect(ahead.length).toBeGreaterThanOrEqual(1)
   for (const q of ahead) expect(q).toMatch(/&tickets=count$/)
-  expect(slateCalls).toContain('') // today's slate is whole: this page shows its tickets
+  expect(slateCalls).toContain('?legs=packed') // today's slate is whole: this page shows its tickets
 })
 
 // 2026-12-14: /api/slate started only once the app's script had run (1.5 s on a throttled
@@ -143,19 +143,19 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   const warnings = []
   page.on('console', (m) => { if (/preload/i.test(m.text())) warnings.push(m.text()) })
   const undated = []
-  page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/slate' && !new URL(r.url()).search) undated.push(r) })
+  page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/slate' && !new URL(r.url()).searchParams.has('date')) undated.push(r) })
   await page.goto('/predictions')
   await expect(page.locator('.match').first()).toBeVisible()
   await page.waitForTimeout(3500) // Chrome warns about an unused preload a few seconds after load
   expect(undated).toHaveLength(1) // the preload, reused by the app's fetch
-  expect(await page.evaluate(() => document.querySelector('link[rel="preload"][href="/api/slate"]')?.as)).toBe('fetch')
+  expect(await page.evaluate(() => document.querySelector('link[rel="preload"][href="/api/slate?legs=packed"]')?.as)).toBe('fetch')
 
   undated.length = 0
   await page.goto(`/results?date=${YESTERDAY}`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.waitForTimeout(3500)
   expect(undated).toHaveLength(0)
-  expect(await page.locator('link[rel="preload"][href="/api/slate"]').count()).toBe(0)
+  expect(await page.locator('link[rel="preload"][href="/api/slate?legs=packed"]').count()).toBe(0)
   expect(warnings).toEqual([])
 })
 
