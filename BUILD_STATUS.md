@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (three club spellings join their fixture) · commit see `git log -1` · tests 2026/2026 (12 skipped), e2e 68/68 · coverage 97.71 % statements_
+_Last iteration: 2026-12-15 (missing-day range waits for the dates list) · commit see `git log -1` · tests 2026/2026 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — an old link's message waits for the dates list before stating a range
+
+Live: /results?date=1999-01-01 first said "It has Wed 16 Dec to Thu 17 Dec" (the next days only) and, once /api/dates answered, "Thu 10 Dec to Thu 17 Dec". The slate's 404 arrives before the list, so the range was built from the next days alone. App now passes `dates` as null while the list loads and `missingSlateText` states no range until then. Test: tests/ui/lib.test.js (fails on the old code).
 
 ## 2026-12-15 — three more spellings of one club join their fixture
 
