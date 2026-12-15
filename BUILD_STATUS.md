@@ -1,9 +1,13 @@
 # Build status
-_Last iteration: 2026-12-15 (data-down message for visitors; Health renders when data is down) · commit see `git log -1` · tests 2034/2034 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
+_Last iteration: 2026-12-15 (Health: an error answer is a warning) · commit see `git log -1` · tests 2036/2036 (12 skipped), e2e 68/68 · coverage 97.72 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — System health marks an API that answers with an error as a warning
+
+Checked live after #248 with every /api request answered 503: the API row said "Responding (HTTP 503)" in green beside "Redis store: Unknown — API not reachable". An answer of 500 or more is now a warning, "Responding with an error (HTTP 503, degraded)" with the status the API reports, and Redis reads "Not reported by the API" when the API answered without saying. Tests: tests/ui/health.test.jsx (fail on the old code).
 
 ## 2026-12-15 — with the data down, the message is for visitors and System health still renders
 
