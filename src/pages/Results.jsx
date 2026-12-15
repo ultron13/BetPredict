@@ -4,7 +4,7 @@ import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
 import { slateKpis, SETTLED, countedMatches } from '../lib/matches.js'
 import { fmtDateLong, fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
-import { ciText, nText } from '../lib/analytics.js'
+import { ciText, nText, windowText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
 
 /** The Pending figure's note: what is not yet graded, and the postponed matches it leaves out. */
@@ -50,7 +50,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate })
 
   return (
     <div className="page page--results">
-      <Panel title="Settled record per day" meta={`Headline picks across the ${stats?.windowDays ?? 31}-day window. Pending and void matches are not counted as wins or losses.`}>
+      <Panel title="Settled record per day" meta={`Headline picks across the ${stats?.windowDays ?? 31}-day window${stats?.settledDays != null && stats.settledDays < (stats.windowDays ?? 31) ? ` (graded picks on ${windowText(stats)} so far)` : ''}. Pending and void matches are not counted as wins or losses.`}>
         <DailyRecordChart daily={daily} />
       </Panel>
 

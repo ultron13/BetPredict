@@ -4,7 +4,7 @@ import { AccuracyBars } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
 import { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { slateKpis, countedMatches } from '../lib/matches.js'
-import { toRows, recentlySettled, ciText, nText } from '../lib/analytics.js'
+import { toRows, recentlySettled, ciText, nText, windowText } from '../lib/analytics.js'
 import { fmtInt, fmtPct, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
@@ -49,7 +49,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
           ? `Nothing tipped · ${fmtInt(k.untipped)} ${k.untipped === 1 ? 'match has' : 'matches have'} no tip`
           : `Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more ${k.untipped === 1 ? 'has' : 'have'} no tip` : ''}`} />
         <Figure
-          label={`Hit rate, ${stats?.windowDays ?? 31} days`}
+          label={`Hit rate, ${windowText(stats)}`}
           value={o?.settled ? fmtPct(o.accuracy) : '—'}
           note={hitNote}
           tone="lead"

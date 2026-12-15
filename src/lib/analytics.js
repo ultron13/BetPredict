@@ -52,3 +52,11 @@ export function recentlySettled(matches, limit = 8) {
     .sort((a, b) => b.result.settledAt.localeCompare(a.result.settledAt))
     .slice(0, limit)
 }
+
+/** "31 days", or the days that hold graded picks when there are fewer ("5 days"; 2026-12-15). */
+export function windowText(stats) {
+  const w = stats?.windowDays ?? 31
+  const n = stats?.settledDays
+  const d = n != null && n < w ? n : w
+  return `${d} ${d === 1 ? 'day' : 'days'}`
+}

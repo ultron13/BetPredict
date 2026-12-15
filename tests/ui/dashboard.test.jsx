@@ -380,6 +380,17 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     expect(within(section('Recently updated sources')).getAllByRole('listitem')[0]).toHaveTextContent('SportsMole')
     expect(screen.getByText(/Hit rate, 31 days/).closest('.figure')).toHaveTextContent('60%')
   })
+  it('names the days that hold graded picks while history is shorter than the window (live 2026-12-15)', async () => {
+    const { windowText } = await import('../../src/lib/analytics.js')
+    expect(windowText({ windowDays: 31, settledDays: 5 })).toBe('5 days')
+    expect(windowText({ windowDays: 31, settledDays: 1 })).toBe('1 day')
+    expect(windowText({ windowDays: 31, settledDays: 31 })).toBe('31 days')
+    expect(windowText({ windowDays: 7 })).toBe('7 days') // an older payload without the count
+    expect(windowText(null)).toBe('31 days')
+    const stats = { windowDays: 31, settledDays: 5, overall: { settled: 10, won: 6, lost: 4, accuracy: 60 }, bySource: {}, bySport: {} }
+    await renderOverview(accaSlate(), stats)
+    expect(screen.getByText('Hit rate, 5 days')).toBeInTheDocument()
+  })
 })
 
 describe('the Pending tile counts tipped matches, as Results does (live 2026-12-13)', () => {

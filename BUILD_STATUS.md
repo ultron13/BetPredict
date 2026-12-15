@@ -1,9 +1,15 @@
 # Build status
-_Last iteration: 2026-12-15 (saved bets' legs with no result source say so) · commit see `git log -1` · tests 2053/2053 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
+_Last iteration: 2026-12-15 (hit rate names the days it covers) · commit see `git log -1` · tests 2055/2055 (12 skipped), e2e 68/68 · coverage 97.69 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-15 — The hit rate names the days it actually covers
+
+- **Found (production):** the Overview read "Hit rate, 31 days" (53.7 %, n = 555), but the history holds 10–15 Dec and graded picks exist on 5 days. The window can hold 31 days; the record does not yet.
+- **Fix:** `computeStats` reports `settledDays` (days in the window with a graded pick). `windowText()` gives "N days" from it while it is below the window, else the window. The Overview label reads "Hit rate, 5 days"; Performance and Results add "(graded picks on 5 days so far)" after the 31-day window. An older payload without the count keeps the window.
+- **Tests:** tests/scripts/settlement-stats.test.mjs, tests/ui/dashboard.test.jsx (fail on the old code); tests/ui/app.test.jsx now waits for any "Hit rate, N days".
 
 ## 2026-12-15 — A saved bet's leg whose game no result source lists says so
 

@@ -70,12 +70,12 @@ describe('App — live API', () => {
     mockServer()
     renderAt('/')
     expect(screen.getByRole('status', { name: 'Loading predictions' })).toBeInTheDocument()
-    expect(await screen.findByText('Hit rate, 31 days')).toBeInTheDocument()
+    expect(await screen.findByText(/^Hit rate, \d+ days?$/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     expect(screen.getByText('Live')).toBeInTheDocument()
     const figs = screen.getAllByRole('definition')
     expect(figs.some((d) => d.textContent === '4')).toBe(true) // matches
-    const hit = screen.getByText('Hit rate, 31 days').closest('.figure')
+    const hit = screen.getByText(/^Hit rate, \d+ days?$/).closest('.figure')
     await waitFor(() => expect(hit).toHaveTextContent('50%')) // 1 won, 1 lost in window
     expect(hit).toHaveTextContent('1 of 2 graded headline picks')
     const sync = screen.getByRole('heading', { name: 'Recently updated sources' }).closest('section')
@@ -94,7 +94,7 @@ describe('App — live API', () => {
   it('overview panel actions open their sections', async () => {
     mockServer()
     renderAt('/')
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     for (const [name, path] of [['Full analysis', '/analytics'], ['Details', '/sources'], ['Compare all', '/insights']]) {
       await userEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
       expect(window.location.pathname).toBe(path)
@@ -105,7 +105,7 @@ describe('App — live API', () => {
   it('command palette: jumps to a page, switches theme, and searches a team on the slate', async () => {
     mockServer()
     renderAt('/')
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     await userEvent.click(screen.getByRole('button', { name: /Search pages, actions and teams/ }))
     await userEvent.keyboard('tracker{Enter}')
     expect(window.location.pathname).toBe('/tracker')
@@ -138,7 +138,7 @@ describe('App — live API', () => {
   it('navigates every section from the sidebar, keeping the date', async () => {
     mockServer()
     renderAt('/?date=2026-12-03')
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus() // not on the first load
     for (const [label, path] of [['Predictions', '/predictions'], ['Sports', '/sports'], ['Expert insights', '/insights'], ['Results & history', '/results'], ['Performance', '/analytics'], ['Data sources', '/sources'], ['System health', '/health'], ['Overview', '/']]) {
       await userEvent.click(within(nav()).getByRole('link', { name: label }))
@@ -205,7 +205,7 @@ describe('App — live API', () => {
   it('refresh refetches everything', async () => {
     const fetchFn = mockServer()
     renderAt('/')
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     const n = fetchFn.mock.calls.length
     await userEvent.click(screen.getByRole('button', { name: 'Refresh data' }))
     await waitFor(() => expect(fetchFn.mock.calls.length).toBeGreaterThan(n + 3))
@@ -364,7 +364,7 @@ describe('App — live API', () => {
   it('opens and closes the mobile menu', async () => {
     mockServer()
     renderAt('/')
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     expect(nav()).toHaveClass('is-open')
     await userEvent.click(screen.getByRole('button', { name: 'Close menu' }))
@@ -377,7 +377,7 @@ describe('App — live API', () => {
   it('keeps keyboard focus in the open mobile menu and returns it on Escape', async () => {
     mockServer()
     renderAt('/')
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     const menuBtn = screen.getByRole('button', { name: 'Open menu' })
     await userEvent.click(menuBtn)
     const close = screen.getByRole('button', { name: 'Close menu' })
@@ -444,7 +444,7 @@ describe('App — degraded modes', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent(/public\/data|API server is running/)
     mockServer()
     await userEvent.click(screen.getByRole('button', { name: /Try again/ }))
-    expect(await screen.findByText('Hit rate, 31 days')).toBeInTheDocument()
+    expect(await screen.findByText(/^Hit rate, \d+ days?$/)).toBeInTheDocument()
   })
 })
 
@@ -514,7 +514,7 @@ describe('FRESH-06 freshness and settled results', () => {
     unmount()
     renderAt('/?date=2026-12-03')
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
-    await screen.findByText('Hit rate, 31 days')
+    await screen.findByText(/^Hit rate, \d+ days?$/)
     expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
   })
 
@@ -525,7 +525,7 @@ describe('FRESH-06 freshness and settled results', () => {
     try {
       mockServer()
       renderAt('/')
-      await screen.findByText('Hit rate, 31 days')
+      await screen.findByText(/^Hit rate, \d+ days?$/)
       expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
       const fn = globalThis.fetch
       const before = fn.mock.calls.length
@@ -545,12 +545,12 @@ describe('FRESH-06 freshness and settled results', () => {
     try {
       mockServer()
       renderAt('/')
-      await screen.findByText('Hit rate, 31 days')
+      await screen.findByText(/^Hit rate, \d+ days?$/)
       const fn = globalThis.fetch
       const before = fn.mock.calls.filter(([u]) => String(u).startsWith('/api/dates')).length
       await act(async () => { vi.advanceTimersByTime(15 * 60 * 1000) })
       await waitFor(() => expect(fn.mock.calls.filter(([u]) => String(u).startsWith('/api/dates')).length).toBeGreaterThan(before))
-      expect(screen.getByText('Hit rate, 31 days')).toBeInTheDocument() // the page stays shown
+      expect(screen.getByText(/^Hit rate, \d+ days?$/)).toBeInTheDocument() // the page stays shown
     } finally {
       vi.useRealTimers()
     }

@@ -358,6 +358,9 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   return {
     updatedAt: now.toISOString(),
     windowDays: Math.min(days, RETAIN_DAYS),
+    // Days in the window with a graded pick: the record's real span while history is younger
+    // than the window (2026-12-15: "Hit rate, 31 days" over 5 days of results).
+    settledDays: daily.filter((d) => d.settled > 0).length,
     totalMatches,
     pending,
     // Tipped matches a source says were postponed: not graded, not pending.
