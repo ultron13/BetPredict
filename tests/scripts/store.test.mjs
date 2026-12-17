@@ -19,7 +19,7 @@ vi.mock('redis', () => ({
       async ping() { return 'PONG' },
       async set(k, v, o) {
         if (o?.NX && state.kv.has(k)) return null
-        state.kv.set(k, { v, ex: o?.EX, px: o?.PX })
+        state.kv.set(k, { v, ex: o?.KEEPTTL ? state.kv.get(k)?.ex : o?.EX, px: o?.PX })
         return 'OK'
       },
       async del(k) { return state.kv.delete(k) ? 1 : 0 },
@@ -29,6 +29,10 @@ vi.mock('redis', () => ({
         if (state.kv.get(keys[0])?.v !== args[0]) return 0
         state.kv.delete(keys[0])
         return 1
+      },
+      async *scanIterator({ MATCH }) {
+        const re = new RegExp(`^${MATCH.replace('*', '.*')}$`)
+        for (const k of [...state.kv.keys()]) if (re.test(k)) yield k
       },
       async mGet(keys) { return keys.map((k) => state.kv.get(k)?.v ?? null) },
       async zAdd(k, items) { const z = state.zset.get(k) || new Map(); for (const i of items) z.set(i.value, i.score); state.zset.set(k, z) },
@@ -97,6 +101,32 @@ describe('store', () => {
     expect(await store.listDates()).toEqual(['2026-12-01', '2026-11-20'])
   })
 
+  it('stores slates Brotli-packed and still reads slates written as plain JSON (2026-12-17)', async () => {
+    const big = { slateDate: '2026-12-17', matches: Array.from({ length: 500 }, (_, i) => ({ id: i, home: 'Arsenal', away: 'Chelsea', tips: ['1', 'X'] })) }
+    await store.saveSlate('2026-12-17', big)
+    const raw = state.kv.get('slate:2026-12-17').v
+    expect(raw.startsWith(store.PACKED)).toBe(true)
+    expect(raw.length).toBeLessThan(JSON.stringify(big).length / 10)
+    expect(await store.getSlate('2026-12-17')).toEqual(big)
+    await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }))
+    expect(await store.getSlate('2026-12-01')).toEqual({ d: 1 })
+    expect(await store.getSlates(['2026-12-17', '2026-12-01'])).toEqual([big, { d: 1 }])
+    expect(await store.unpack(null)).toBeNull()
+    expect(await store.unpack(await store.pack([1, 'a']))).toEqual([1, 'a'])
+  })
+
+  it('repacks slates stored as plain JSON, keeping their expiry and skipping packed ones', async () => {
+    const c = await store.getClient()
+    await c.set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }), { EX: 99 })
+    await store.saveSlate('2026-12-02', { d: 2 }, { index: false })
+    await c.set('slate:rev', '5')
+    expect(await store.repackSlates()).toBe(1)
+    expect(state.kv.get('slate:2026-12-01')).toMatchObject({ ex: 99 })
+    expect(state.kv.get('slate:2026-12-01').v.startsWith(store.PACKED)).toBe(true)
+    expect(await store.getSlates(['2026-12-01', '2026-12-02'])).toEqual([{ d: 1 }, { d: 2 }])
+    expect(await store.repackSlates()).toBe(0)
+  })
+
   it('fetches several slates in one call, skipping expired ones', async () => {
     await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }))
     expect(await store.getSlates(['2026-12-01', '2026-11-01'])).toEqual([{ d: 1 }])
@@ -159,5 +189,6 @@ describe('slate revision and stored summaries (2026-12-15)', () => {
     await store.saveSummary('stats', { rev: 3, at: 1, value: { a: 1 } })
     expect(await store.getSummary('stats')).toEqual({ rev: 3, at: 1, value: { a: 1 } })
     expect(state.kv.get('summary:stats').ex).toBe(3600)
+    expect(state.kv.get('summary:stats').v.startsWith(store.PACKED)).toBe(true)
   })
 })

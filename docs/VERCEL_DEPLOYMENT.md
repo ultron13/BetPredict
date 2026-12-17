@@ -3,8 +3,9 @@
 **Status (2026-12-10):** deployed by the owner.
 - **Production:** https://betpredict-xi.vercel.app
 - **Preview:** `betpredict-kpjbzaa3a-belo-s-projects.vercel.app`
-- **Redis:** `betpredict-redis` (Upstash, iad1), connected 2026-12-10. `/api/health` gives
-  200 `redis:true`, and the first fetch built the 2026-12-10 slate.
+- **Redis:** since 2026-12-17, `betpredict-redis-preview` (Redis Cloud, free 30 MB, iad1),
+  after Upstash `betpredict-redis` (2026-12-10 to 2026-12-17) ran out of its free monthly
+  quota. Details and the stopgap's limits: `docs/VERCEL_DATABASE.md`.
 
 ## Workspace and project
 

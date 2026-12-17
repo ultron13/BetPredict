@@ -1,34 +1,69 @@
-# Database on Vercel: Upstash Redis
+# Database on Vercel: Redis
 
 Redis is the only database. It holds slates, accounts, sessions, rate limits, locks and job
 records. There is no other store and no migration.
 
-## The resource (provisioned 2026-12-10)
+## Production's database since 2026-12-17: Redis Cloud `betpredict-redis-preview`
 
-- **Provider:** Upstash for Redis, through the Vercel Marketplace. Free tier: 256 MB and
-  500K commands a month.
+- **Why it moved.** Production ran on Upstash `betpredict-redis` (free tier). By 2026-12-15/16
+  it had used up its monthly quota (500K commands, 10 GB bandwidth), about a week after it
+  was created. Upstash then refused every command, even `PING`, with `ERR This database has
+  reached current Fixed plan limits`. `/api/health` gave 503 `redis:false`, the data routes
+  503, and every schedule failed, the daily backup included. The owner chose to move to
+  another Redis rather than pay for Upstash.
+- **What was done (2026-12-17):**
+  1. the newest good backup, `redis/redis-2026-12-15T02-15-19Z.ndjson` (231 keys, checksum
+     verified), was restored into `betpredict-redis-preview` after its 7 throwaway preview
+     keys were flushed (owner's approval, same-day verified backup, per Rules below):
+     `RESTORE_URL=… node scripts/redis-dump.mjs restore <file> --to-env RESTORE_URL --allow-remote`;
+  2. `vercel storage update betpredict-redis -e development --yes` (Upstash off production);
+  3. `vercel storage update betpredict-redis-preview -e production --yes`;
+  4. `vercel redeploy <production URL> --target production`; then `/api/health` 200
+     `redis:true`, and the 18:06 UTC fetch built the 2026-12-17 slate.
+  `vercel storage` needs a newer CLI than v56 (v69 was used).
+- **Lost:** everything written between the 2026-12-15 02:15 UTC backup and the lockout
+  (accounts, saved bets and job records of those days). Slates were rebuilt by the fetch.
+- **The database now:** Redis Cloud, free plan "Redis/30 MB", region iad1, policy
+  `noeviction`, connected to **production only** (`REDIS_URL`, `rediss://`).
+  **RAM only, no persistence:** a restart of that database loses everything since the last
+  daily backup. This is a stopgap; see OA-11 in `docs/vercel/OWNER_ACTIONS.md`.
+- **Previews have no database** until OA-11 is done: a preview answers 503.
+- **Upstash `betpredict-redis`** stays connected to development only, unused. Its quota
+  resets monthly; it is not to be reconnected to production on the free tier.
+
+## Keeping usage small (2026-12-17)
+
+Measured on a cold local server against a copy of production's data (Redis `INFO stats`):
+
+| Cold request | Before | After |
+|---|---|---|
+| `/api/health` (every page load, every 15 min per open tab) | 210 commands, 915 KB | 9 commands, 27 KB |
+| `/api/slate` | 6 commands, 824 KB | 6 commands, 27 KB |
+| `/api/stats` | 9 commands, 7.7 MB | 6 commands, 46 KB |
+| `/api/dates` | 9 commands, 7.7 MB | 6 commands, 7.6 KB |
+| Whole database | 9.4 MB | 1.7 MB |
+
+- **Slates and stored summaries are Brotli-packed** (`scripts/lib/store.mjs`, `pack`/`unpack`):
+  stored as `br1:` + base64 of Brotli (quality 9) of the JSON. A 1.5 MB slate is ~35 KB.
+  Values without the tag are read as plain JSON, so older data and restored backups still
+  work. Text, not bytes, so the backup dump and `redis-cli` are unchanged.
+  `npm run repack-slates` packs slates written before (keeps their TTL; run outside :01/:31).
+- **Job lists use one `MGET`** (`listBy` in `scripts/lib/db.mjs`), not one `GET` per record.
+- **`/api/health` reads only the two last-success job records** (`jobs:lastok:cron:settle`,
+  `jobs:lastok:cron:backup`); the 200-job list only when one is missing.
+- Each `/api` request still costs one `EVAL` for the shared rate limit (B-29).
+
+## Before 2026-12-17: Upstash `betpredict-redis` (provisioned 2026-12-10)
+
+- **Provider:** Upstash for Redis, through the Vercel Marketplace. Free tier: 256 MB,
+  500K commands and 10 GB bandwidth a month.
 - **Name:** `betpredict-redis`. **Region:** `iad1`, the same region as the project's
   functions.
-- **Connected to:** production only (since 2026-12-10). It is not connected to
-  development, so local work keeps using local Redis.
-- **Previews have their own database (V-18, 2026-12-10):**
-  - `betpredict-redis-preview`, Redis Cloud through the Vercel Marketplace, free plan
-    "Redis/30 MB", region iad1, RAM only (no persistence), policy `noeviction`;
-  - connected to preview only, where it sets `REDIS_URL` (`rediss://`);
-  - created with `vercel integration add redis --name betpredict-redis-preview --meta
-    Region=iad1 --no-connect --no-env-pull --no-claim`, then `vercel storage update
-    betpredict-redis -e production --yes` and `vercel storage connect
-    betpredict-redis-preview -e preview --yes`.
-  - **Why Redis Cloud:** Upstash gives a team one free database, and that one is
-    production's.
-  - **Starts empty:** schedules run only in production. To give a preview data, call
-    `POST <preview URL>/api/cron/fetch` with the cron secret. One slate is about 4.7 MB of
-    the 30 MB.
-  - **Separation proven:** an account registered through a preview existed in the preview
-    database and not in production's; it was then deleted.
-  - **Since 2026-12-10, branch pushes make no previews** (`git.deploymentEnabled`). The
-    database serves only previews made by hand with `vercel deploy`. It is free and kept
-    for that.
+- **Previews had their own database (V-18, 2026-12-10):** `betpredict-redis-preview`, Redis
+  Cloud through the Vercel Marketplace, free plan "Redis/30 MB", region iad1, created with
+  `vercel integration add redis --name betpredict-redis-preview --meta Region=iad1
+  --no-connect --no-env-pull --no-claim`. Upstash gives a team one free database, and that
+  one was production's. Since 2026-12-17 it is production's database (above).
 - **Install, once:**
   ```
   vercel --scope belo-s-projects integration add upstash/upstash-kv --name betpredict-redis \
@@ -57,7 +92,8 @@ records. There is no other store and no migration.
 
 - Slates live 31 days (TTL) with a sorted index. Account and session data have their own
   TTLs (`docs/DATABASE.md`).
-- The rolling month is a few megabytes, far inside 256 MB.
+- Packed, a month of slates is about 1 MB; before packing (2026-12-17) a day's slate was
+  ~1.5 MB in Redis, and a month would not have fit in the 30 MB database.
 
 ## Backups (V-12)
 

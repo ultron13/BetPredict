@@ -106,6 +106,7 @@ export function memoryKv() {
       return 'ok'
     },
     async get(k) { return live(k)?.v ?? null },
+    async mGet(keys) { return keys.map((k) => live(k)?.v ?? null) },
     async set(k, v, { ttlSec = undefined } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
     async setNX(k, v, { ttlSec = undefined } = {}) {
       if (live(k)) return false
@@ -147,6 +148,7 @@ export function redisKv(c) {
       return r === 1 ? 'ok' : r === 0 ? 'missing' : 'stale'
     },
     get: (k) => c.get(k),
+    mGet: (keys) => (keys.length ? c.mGet(keys) : Promise.resolve([])),
     set: (k, v, { ttlSec = undefined } = {}) => c.set(k, v, ttlSec ? { EX: ttlSec } : {}),
     setNX: async (k, v, { ttlSec = undefined } = {}) => (await c.set(k, v, { NX: true, ...(ttlSec ? { EX: ttlSec } : {}) })) === 'OK',
     del: (k) => c.del(k),
@@ -197,7 +199,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   const now = () => new Date().toISOString()
 
   async function readJson(key) {
-    const raw = await kv.get(key)
+    return parseJson(key, await kv.get(key))
+  }
+  function parseJson(key, raw) {
     if (raw == null) return null
     try {
       return JSON.parse(raw)
@@ -217,9 +221,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   /** Records listed by an index, newest first; vanished or corrupt ones are skipped. */
   async function listBy(index, prefix, limit = 100) {
     const ids = await kv.zRangeRev(index, 0, limit - 1)
-    // All reads at once: node-redis pipelines concurrent commands, so a list costs one round
-    // trip instead of one per record (200 sequential GETs before). Order follows the index.
-    const rows = await Promise.all(ids.map((id) => readJson(`${prefix}${id}`)))
+    // One MGET for the whole list (2026-12-17): one round trip and one command, where a GET per
+    // record cost up to 200 commands (the health check lists 200 jobs). Order follows the index.
+    const keys = ids.map((id) => `${prefix}${id}`)
+    const rows = (await kv.mGet(keys)).map((raw, i) => parseJson(keys[i], raw))
     return rows.filter(Boolean)
   }
 

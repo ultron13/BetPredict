@@ -163,6 +163,23 @@ You asked for previews to have their own database (V-18).
 - **Until then:** previews keep using the production database.
 - **If you would rather pay for Upstash:** say so, and the loop uses Upstash instead.
 
+## OA-11 A persistent production database, and previews' own again · open since 2026-12-17
+
+Production was moved to the free Redis Cloud database on 2026-12-17, after Upstash's free
+quota ran out (`docs/VERCEL_DATABASE.md`). That database is a stopgap:
+- **RAM only, no persistence:** if it restarts, production loses everything since the last
+  daily backup (04:15 Africa/Johannesburg).
+- **30 MB:** enough for now (about 2 MB after packing), but with little headroom.
+- **Previews have no database:** a preview answers 503.
+
+To end it, pick one and tell Claude which:
+1. **Upstash pay-as-you-go** for `betpredict-redis` (Upstash console → the database → plan).
+   Then Claude restores the newest backup into it, moves it back to production
+   (`vercel storage update betpredict-redis -e production --yes`), and gives previews
+   `betpredict-redis-preview` again.
+2. **A paid Redis Cloud plan** with persistence on for `betpredict-redis-preview`, and a
+   second database for previews.
+
 ## OA-5 Domain and DNS · optional
 
 The `*.vercel.app` address is used until you decide otherwise. Buying a domain and

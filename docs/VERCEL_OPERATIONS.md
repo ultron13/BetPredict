@@ -99,7 +99,9 @@ Client IPs in these lines are the caller's public address, not Vercel's, because
 | Symptom | Likely cause | Check / fix |
 |---|---|---|
 | Every API call gives 503 `{"error":"config_invalid"}` | a required variable is missing or invalid (e.g. `CRON_SECRET` under 16 characters, bad `MFA_KEY`) | `vercel logs`: the error names the variable, never its value. Fix it and redeploy |
-| `/api/health` 503, `"redis":false` | Redis unreachable, or `REDIS_URL` missing | `vercel env ls`; the Upstash console; `[redis]` lines in the logs |
+| `/api/health` 503, `"redis":false` | Redis unreachable, or `REDIS_URL` missing | `vercel env ls`; the provider's console; `[redis]` lines in the logs |
+| `[redis] ERR … reached current Fixed plan limits` in the logs | the database's plan quota is used up (Upstash, 2026-12-17): every command is refused | upgrade the plan, or move to another Redis and restore the newest backup (`docs/VERCEL_DATABASE.md`) |
+| `[redis] OOM command not allowed` in the logs | the 30 MB Redis Cloud database is full (`noeviction`) | `INFO memory`; `npm run repack-slates` if old slates are unpacked; move to a bigger database (OA-11) |
 | Tickets show "The AI summary is still being written" after 04:00 | the summaries runs failed or hit the model's limit | `cron:summaries` jobs in the admin console; call `/api/cron/summaries` by hand; lower `ACCA_AI_MAX` |
 | No new slate in the morning | the 00:01 fetch failed or was skipped | `cron:fetch` job records and `vercel logs --since 12h`; run the fetch by hand |
 | Admin "Refresh now" gives 503 | expected on Vercel | use `/api/cron/fetch` |

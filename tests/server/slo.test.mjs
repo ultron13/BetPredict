@@ -102,4 +102,17 @@ describe('the backup objective (S10-1, S10-3)', () => {
     const off = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: false })
     expect((await request(off).get('/api/health')).body.slo.objectives.backup.status).toBe('off')
   })
+
+  it('/api/health skips the recent job list when both last-success records exist (2026-12-17)', async () => {
+    const slate = { slateDate: '2026-12-11', generatedAt: new Date().toISOString(), sports: [] }
+    const store = { ping: async () => true, listDates: async () => ['2026-12-11'], getSlate: async () => slate }
+    const at = new Date().toISOString()
+    let listed = 0
+    const db = { listJobs: async () => { listed++; return [] }, lastSuccessfulJob: async (type) => ({ type, status: 'ok', finishedAt: at }) }
+    const app = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: true })
+    const res = await request(app).get('/api/health')
+    expect(res.body.slo.objectives.settlement.status).toBe('ok')
+    expect(res.body.slo.objectives.backup.status).toBe('ok')
+    expect(listed).toBe(0)
+  })
 })

@@ -28,6 +28,7 @@
     "model:fit": "node scripts/model-fit.mjs",
     "model:names": "node scripts/model-names.mjs",
     "rebuild-accas": "node scripts/rebuild-accas.mjs",
+    "repack-slates": "node scripts/repack-slates.mjs",
     "update": "bash scripts/daily-update.sh",
     "test": "vitest run",
     "test:watch": "vitest",
