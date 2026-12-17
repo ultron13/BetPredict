@@ -40,8 +40,7 @@ P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.
 | B-39 | API p95 latency is measured but has no budget. The size budgets are enforced since S-13: the main JS chunk and the CSS in verify and CI, and `/api/slate` in `npm run smoke:prod` (`config/budgets.json`) |
 | B-38 | The in-process cache keeps an entry per date requested until the next refresh |
 | B-35 | Touch targets: 20 px links on `/sources`; many controls under 44 px on phones |
-| B-13 | Mixed tickets have no AI summaries |
-| B-14 | Old 8 Dec history entries list 9 Dec games without a date (counted once by the dedupe) |
+| B-14 | Old 8 Dec history entries list 9 Dec games without a date (counted once by the dedupe); the repair script `npm run date-undated` has not yet been run on production |
 | — | No SAST engine (CodeQL availability depends on the GitHub plan) |
 | — | Odds and probabilities are rounded with floats for display only (money is exact) |
 

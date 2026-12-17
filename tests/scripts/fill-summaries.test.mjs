@@ -100,3 +100,66 @@ describe('fillSummaries waits for the allowance to reset (live 2026-12-14: a ref
     expect(out.status).toBe('ok')
   })
 })
+
+// B-13 (user 2026-12-17: "ticket 1, latest batch"): once the day's own tickets have nothing
+// left to write, the step summarises ticket 1 of each size in one mixed batch a day.
+describe('B-13 fillSummaries writes one mixed batch a day', () => {
+  const T = (h) => Date.parse(`2026-12-17T${String(h).padStart(2, '0')}:00:00Z`)
+  const mixedTicket = (size, ticket) => ({ status: 'built', size, ticket, legs: [{ home: 'A', away: 'B', sport: 'football', market: 'Match Result', pick: 'A to win', prob: 0.6, probFrom: 'market', backers: ['sm'], date: '2026-12-18' }] })
+  const batch = (n, h) => ({ id: `2026-12-17-mix${n}`, batch: n, builtAt: new Date(T(h)).toISOString(), days: ['2026-12-17', '2026-12-18'], tickets: [2, 3].flatMap((size) => [1, 2, 3].map((t) => mixedTicket(size, t))) })
+  const doneSlate = (batches) => ({ ...slateWith('ok', [ticket(2, { summary: 's', model: 'm' })]), slateDate: '2026-12-17', mixed: { batches } })
+  const run = async (slate, opts = {}) => {
+    const { summariseAccumulators } = await import('../../scripts/lib/acca-ai.mjs')
+    const chatImpl = vi.fn(async () => ({ text: 'Mixed summary.', model: 'm' }))
+    const save = vi.fn()
+    const out = await fillSummaries({ dateISO: '2026-12-17', load: async () => slate, save, summarise: (a, o) => summariseAccumulators(a, { ...o, chatImpl }), aiKey: 'k', aiModel: 'm', env: {}, now: () => T(12), log: () => {}, ...opts })
+    return { out, chatImpl, save }
+  }
+
+  it('summarises ticket 1 of each size in the settled latest batch, and records it on the batch', async () => {
+    const slate = doneSlate([batch(1, 6), batch(2, 9)])
+    const { out, chatImpl, save } = await run(slate)
+    expect(chatImpl).toHaveBeenCalledTimes(2) // sizes 2 and 3, ticket 1 each
+    const [b1, b2] = slate.mixed.batches
+    expect(b2.tickets.filter((t) => t.ai?.summary).map((t) => [t.size, t.ticket])).toEqual([[2, 1], [3, 1]])
+    expect(b2.tickets.filter((t) => t.aiSkipped).length).toBe(4)
+    expect(b2.ai).toMatchObject({ status: 'ok', count: 2, retriedAt: expect.any(String) })
+    expect(b1.ai).toBeUndefined()
+    expect(b1.tickets.some((t) => t.ai || t.aiSkipped)).toBe(false)
+    expect(chatImpl.mock.calls[0][0].messages[1].content).toContain('2026-12-18: A v B')
+    expect(out).toEqual({ status: 'nothing', date: '2026-12-17', ai: 'ok', mixed: { batch: 2, status: 'ok', count: 2 } })
+    expect(save).toHaveBeenCalledWith('2026-12-17', slate)
+  })
+
+  it('leaves mixed tickets alone while the day\'s own tickets still have summaries to write', async () => {
+    const slate = { ...slateWith('pending', [ticket(2)]), slateDate: '2026-12-17', mixed: { batches: [batch(1, 6)] } }
+    const { out } = await run(slate)
+    expect(slate.mixed.batches[0].ai).toBeUndefined()
+    expect(out.mixed).toBeUndefined()
+  })
+
+  it('does nothing for a batch posted under two hours ago, and costs no request', async () => {
+    const slate = doneSlate([batch(1, 11)])
+    const { out, chatImpl, save } = await run(slate)
+    expect(chatImpl).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    expect(out.status).toBe('nothing')
+    expect(out.mixed).toBeUndefined()
+  })
+
+  it('chooses no batch without a key, so one can still be chosen once a key is set', async () => {
+    const slate = doneSlate([batch(1, 6)])
+    const { out, save } = await run(slate, { aiKey: '' })
+    expect(slate.mixed.batches[0].ai).toBeUndefined()
+    expect(save).not.toHaveBeenCalled()
+    expect(out.status).toBe('nothing')
+  })
+
+  it('waits for midnight UTC once the free allowance ran out on a mixed batch today', async () => {
+    const b = { ...batch(1, 6), ai: { status: 'pending', count: 0, note: 'free daily allowance used up', retriedAt: new Date(T(10)).toISOString() } }
+    const slate = doneSlate([b])
+    const { chatImpl, save } = await run(slate)
+    expect(chatImpl).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  })
+})

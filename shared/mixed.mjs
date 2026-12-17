@@ -18,6 +18,28 @@ export const MIN_NEW_MATCHES = 3
 export const NEW_SHARE = 0.15
 export const MAX_BATCHES = 6
 
+// B-13 (user 2026-12-17: "ticket 1, latest batch"): one mixed batch a day gets AI summaries,
+// for ticket 1 of each size (11 requests, against a free allowance of 50 a day shared with the
+// daily tickets and the assistant). The batch is the latest once it has stood this long without
+// a newer one, so a batch replaced within the hour costs nothing.
+export const MIXED_AI_SETTLE_MS = 2 * 3_600_000
+const AI_UNFINISHED = new Set(['pending', 'partial', 'error'])
+
+/**
+ * The mixed batch whose summaries to write now, or null. A batch with an `ai` report has been
+ * chosen for the day: it is kept until its work is done (then null), even if newer batches came.
+ * Otherwise the latest batch, once MIXED_AI_SETTLE_MS have passed since it was posted.
+ */
+export function mixedBatchForSummaries(batches = [], now = Date.now()) {
+  const list = batches || []
+  const chosen = list.find((b) => b.ai)
+  if (chosen) return AI_UNFINISHED.has(chosen.ai.status) ? chosen : null
+  const latest = list.at(-1)
+  if (!latest) return null
+  const posted = Date.parse(latest.builtAt ?? '')
+  return Number.isFinite(posted) && now - posted >= MIXED_AI_SETTLE_MS ? latest : null
+}
+
 const SETTLED = new Set(['won', 'lost', 'void'])
 
 /** Open games with at least one possible leg, as `date|sport|id` keys, from the given slates. */

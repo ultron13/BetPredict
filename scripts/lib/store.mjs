@@ -86,6 +86,18 @@ export async function saveSlate(date, payload, { index = true } = {}) {
   await pruneOld()
 }
 
+/**
+ * Rewrite a stored slate keeping its expiry (B-14: a repair must not extend retention).
+ * Writes only over an existing key; false when the slate has expired meanwhile.
+ */
+export async function replaceSlate(date, payload) {
+  const c = await getClient()
+  const ok = await c.set(KEY(date), JSON.stringify(payload), { KEEPTTL: true, XX: true })
+  if (ok !== 'OK') return false
+  await c.incr(REV)
+  return true
+}
+
 export async function getSlate(date) {
   const c = await getClient()
   const raw = await c.get(KEY(date))

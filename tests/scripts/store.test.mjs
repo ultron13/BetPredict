@@ -19,7 +19,9 @@ vi.mock('redis', () => ({
       async ping() { return 'PONG' },
       async set(k, v, o) {
         if (o?.NX && state.kv.has(k)) return null
-        state.kv.set(k, { v, ex: o?.EX, px: o?.PX })
+        if (o?.XX && !state.kv.has(k)) return null
+        const prev = state.kv.get(k)
+        state.kv.set(k, o?.KEEPTTL ? { v, ex: prev?.ex, px: prev?.px } : { v, ex: o?.EX, px: o?.PX })
         return 'OK'
       },
       async del(k) { return state.kv.delete(k) ? 1 : 0 },
@@ -159,5 +161,19 @@ describe('slate revision and stored summaries (2026-12-15)', () => {
     await store.saveSummary('stats', { rev: 3, at: 1, value: { a: 1 } })
     expect(await store.getSummary('stats')).toEqual({ rev: 3, at: 1, value: { a: 1 } })
     expect(state.kv.get('summary:stats').ex).toBe(3600)
+  })
+})
+
+describe('B-14 replaceSlate', () => {
+  it('rewrites a slate keeping its expiry and bumping the revision; never creates one', async () => {
+    await store.saveSlate('2026-12-08', { slateDate: '2026-12-08', n: 1 })
+    const ex = state.kv.get('slate:2026-12-08').ex
+    const rev = Number(state.kv.get('slate:rev').v)
+    expect(await store.replaceSlate('2026-12-08', { slateDate: '2026-12-08', n: 2 })).toBe(true)
+    expect(state.kv.get('slate:2026-12-08')).toMatchObject({ ex })
+    expect(await store.getSlate('2026-12-08')).toEqual({ slateDate: '2026-12-08', n: 2 })
+    expect(Number(state.kv.get('slate:rev').v)).toBe(rev + 1)
+    expect(await store.replaceSlate('2026-12-01', { slateDate: '2026-12-01' })).toBe(false)
+    expect(state.kv.has('slate:2026-12-01')).toBe(false)
   })
 })

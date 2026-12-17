@@ -266,8 +266,15 @@ vulnerabilities, and every saved-bet read and write checks the owner.
 
 ### B-44 A missing /assets file's 404 carries the one-year immutable cache header · done (2026-12-14): missing assets rewritten to the function, 404 no-store
 Found 2026-12-14 after PR #174: `vercel.json` sets `Cache-Control: public, max-age=31536000, immutable` on `/assets/(.*)` by request path, so a 404 there (an old bundle name) is marked cacheable for a year; its body is now the 404 shell. Pre-existing (the header rule applied to the platform 404 too). Low impact: hashed names never return. A fix needs the header only on files that exist (Vercel header rules match paths, not status), e.g. a function answering missing assets with `no-store`; check the Vercel docs for precedence first.
-### B-13 Mixed tickets have no AI summaries · open
-### B-14 8 Dec history lists 9 Dec games undated (from before I-22); counted once by the dedupe · open
+### B-13 Mixed tickets have no AI summaries · done (2026-12-17): one mixed batch a day, ticket 1 of each size
+- **Owner's choice (2026-12-17):** ticket 1 of the latest batch, 11 requests a day (free allowance 50, shared).
+- **Fix:** `mixedBatchForSummaries` (shared/mixed.mjs) picks the latest batch once it has stood 2 h, and keeps it until done; the scheduled `summaries` step writes it only after the day's own tickets, and stops for the day when the allowance runs out. The report is kept on the batch (`batch.ai`), and the prompt gives each leg's day. Other batches say which batch has the summaries.
+- **Tests:** tests/shared/mixed.test.mjs, tests/scripts/fill-summaries.test.mjs, tests/shared/accumulators.test.mjs, tests/ui/accumulators.test.jsx.
+### B-14 8 Dec history lists 9 Dec games undated (from before I-22); counted once by the dedupe · script ready (2026-12-17); production run waits on the owner
+- **Owner's choice (2026-12-17):** a repair script.
+- **Fix:** `npm run date-undated -- --date 2026-12-08 --from 2026-12-09 [--apply]` (scripts/date-undated.mjs) copies each undated game's kick-off from the later slate that dates it (same sport and teams, a kick-off no earlier than the repaired day) and notes `datedFrom`. A dry run unless `--apply`. `store.replaceSlate` keeps the key's expiry (KEEPTTL, XX), so retention is not extended.
+- **Still to do:** run it against production after a backup and with the owner's approval (VERCEL.md). Production Redis was unreachable on 2026-12-17. The day expires about 2027-01-08 either way.
+- **Tests:** tests/scripts/date-undated.test.mjs, tests/scripts/store.test.mjs, plus a real-Redis TTL check in store-redis.integration.test.mjs.
 ### B-17 `CORS_ORIGIN` defaults to `*` · done (`9a3acbc`): none in production unless named
 - Read-only methods, no credentials, so low risk. Document setting it in production.
 

@@ -1,9 +1,16 @@
 # Build status
-_Last iteration: 2026-12-15 (icons keep their size beside wrapping text) · commit see `git log -1` · tests 2079/2079 (12 skipped), e2e 69/69 · coverage 97.70 % statements_
+_Last iteration: 2026-12-17 (B-13 mixed-ticket AI summaries, B-14 repair script) · commit see `git log -1` · tests 2100/2100 (13 skipped), e2e 67/67 in the affected suites · coverage 97.67 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
+
+## 2026-12-17 — Mixed tickets get AI summaries (B-13); a repair script for undated games (B-14)
+
+- **Found first (production):** the scheduled smoke test failed on 15, 16 and 17 Dec. `/api/health` answers 503 with `"redis":false`, so every data route answers 503. The app's code is unchanged since the 15 Dec deploy. Suspected cause: the Upstash free plan's 500K-commands-a-month limit (not confirmed; the dashboard was not reachable from this session). Not fixed in this change.
+- **B-13 (owner: "ticket 1, latest batch"):** one mixed batch a day gets summaries for ticket 1 of each size (11 requests). The batch is the latest once it has stood 2 h, written by the `summaries` step after the day's own tickets. The prompt names each leg's day.
+- **B-14 (owner: "repair script"):** `npm run date-undated` dates a slate's undated games from a later slate. It is a dry run by default and keeps the slate's expiry. It has not been run on production yet.
+- **Tests:** 15 new (5 step, 3 selection, 1 prompt, 3 UI, 8 script/store, 1 real Redis). verify green; e2e features, journeys, a11y and mobile 67/67.
 
 ## 2026-12-15 — Icons no longer squeezed beside long text
 

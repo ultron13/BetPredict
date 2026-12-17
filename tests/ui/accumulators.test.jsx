@@ -273,8 +273,8 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('3 new since the last batch')
     expect(screen.getAllByRole('cell', { name: /^Sat 5 Dec/ }).length).toBeGreaterThan(0)
     expect(screen.queryByText(/of 6 tickets/)).toBeNull() // mixed batches hold 3 a size
-    // No AI summary is written for mixed tickets: said as such, not as a failure.
-    expect(screen.getByText(/^Mixed tickets are not summarised by the AI; each day.s own tickets are\.$/)).toBeInTheDocument()
+    // B-13: no batch summarised yet: the rule is said, not a failure.
+    expect(screen.getByText(/^AI summaries are written for one mixed batch a day: the latest, about two hours after it is posted\.$/)).toBeInTheDocument()
     expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Batch 1' }))
     expect(setParams).toHaveBeenLastCalledWith({ batch: '1', size: null, ticket: null })
@@ -353,5 +353,49 @@ describe('a posted ticket whose two legs became one match', () => {
     renderPage(testSlate())
     const card = screen.getByRole('article', { name: '6-selection accumulator, ticket 1' })
     expect(within(card).queryByText(/more than one leg/)).toBeNull()
+  })
+})
+
+describe('B-13 mixed tickets show the AI summary of the day\'s summarised batch', () => {
+  async function twoBatches() {
+    const { addMixedBatch } = await import('../../shared/mixed.mjs')
+    const s = testSlate()
+    const tomorrow = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: Array.from({ length: 6 }, (_, i) => match({
+      id: `n${i}`, home: `Next${i}`, away: `Other${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+      tips: [tip('model', 'Match Result', `Next${i} to win`, { prob: 0.6 })],
+    })) }])
+    const one = addMixedBatch([], [s, tomorrow], { now: new Date('2026-12-04T05:00:00Z') }).batches
+    tomorrow.sports[0].matches.push(...['x', 'y', 'z'].map((id) => match({ id, home: `${id}H`, away: `${id}A`, probs: { home: 0.6, draw: 0.2, away: 0.2 }, tips: [tip('model', 'Match Result', `${id}H to win`, { prob: 0.6 })] })))
+    s.mixed = { batches: addMixedBatch(one, [s, tomorrow], { now: new Date('2026-12-04T09:00:00Z') }).batches }
+    return { s, tomorrow }
+  }
+  const view = (s, tomorrow, query) => renderPage(s, { query: { view: 'mixed', ...query }, extra: { today: '2026-12-04', days: ['2026-12-05', '2026-12-06'], upcoming: [], setDate: vi.fn(), aheadSlates: new Map([['2026-12-05', tomorrow]]) } })
+
+  it('shows a written summary on the summarised batch\'s ticket 1', async () => {
+    const { s, tomorrow } = await twoBatches()
+    const b2 = s.mixed.batches[1]
+    b2.ai = { status: 'ok', count: 1, model: 'm' }
+    const first = b2.tickets.find((t) => t.status === 'built' && t.ticket === 1)
+    first.ai = { summary: 'Two days, mostly results.', model: 'test-model' }
+    view(s, tomorrow, { size: String(first.size), ticket: '1' })
+    expect(screen.getByText('Two days, mostly results.')).toBeInTheDocument()
+    expect(screen.getByText(/AI summary · test-model/)).toBeInTheDocument()
+  })
+
+  it('on another batch, says which batch has today\'s summaries', async () => {
+    const { s, tomorrow } = await twoBatches()
+    s.mixed.batches[1].ai = { status: 'ok', count: 1, model: 'm' }
+    view(s, tomorrow, { batch: '1' })
+    expect(screen.getByText(/^AI summaries are written for one mixed batch a day; today.s are on batch 2\.$/)).toBeInTheDocument()
+  })
+
+  it('a pending batch says the summary is still being written', async () => {
+    const { s, tomorrow } = await twoBatches()
+    const b2 = s.mixed.batches[1]
+    b2.ai = { status: 'pending', count: 0, pending: 1 }
+    const first = b2.tickets.find((t) => t.status === 'built' && t.ticket === 1)
+    Object.assign(first, { ai: null, aiPending: true })
+    view(s, tomorrow, { size: String(first.size), ticket: '1' })
+    expect(screen.getByText('The AI summary is still being written. Check back shortly.')).toBeInTheDocument()
   })
 })
