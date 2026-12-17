@@ -35,7 +35,7 @@ import { markPostponed, statareaEnabled } from './lib/statarea-results.mjs'
 import { mayHaveResultSource } from '../shared/coverage.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, fillKickoffs, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
-import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
+import { addMixedBatch, mixedBatchForSummaries, MIXED_DAYS } from '../shared/mixed.mjs'
 import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate, gamesOnNoSlate } from './lib/exclusions.mjs'
 import { summariseAccumulators, ACCA_AI_TRIES } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
@@ -141,14 +141,28 @@ export async function fillSummaries({
   env = process.env, budgetMs = SUMMARY_BUDGET_MS, now = Date.now, log = console.log,
 } = {}) {
   const slate = await load(dateISO)
+  const ctx = { dateISO, save, summarise, aiKey, aiModel, env, budgetMs, now, log }
+  const daily = await fillDailySummaries(slate, ctx)
+  // B-13: the day's own tickets come first; mixed ones only when those have nothing left to
+  // write and the free allowance has not run out today.
+  if (daily.status !== 'nothing' || /allowance/i.test(daily.note ?? '')) return daily
+  const mixed = await fillMixedSummaries(slate, ctx)
+  return mixed ? { ...daily, mixed } : daily
+}
+
+/** True when the free daily allowance ran out on this report earlier the same UTC day. */
+function allowanceUsedToday(report, now) {
+  return /allowance/i.test(report?.note ?? '') && String(report?.retriedAt ?? '').slice(0, 10) === new Date(now()).toISOString().slice(0, 10)
+}
+
+async function fillDailySummaries(slate, { dateISO, save, summarise, aiKey, aiModel, env, budgetMs, now, log }) {
   const before = slate?.accumulatorsMeta?.ai?.status
   if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(before)) {
     return { status: 'nothing', date: dateISO, ai: before ?? null }
   }
   // The free daily allowance ran out earlier this UTC day: no request can succeed before it
   // resets at midnight UTC, so none is sent (the step runs every 15 min overnight, hourly by day).
-  const last = slate.accumulatorsMeta?.ai
-  if (/allowance/i.test(last?.note ?? '') && String(last?.retriedAt ?? '').slice(0, 10) === new Date(now()).toISOString().slice(0, 10)) {
+  if (allowanceUsedToday(slate.accumulatorsMeta?.ai, now)) {
     return { status: 'nothing', date: dateISO, ai: before, note: 'free daily allowance used up; it resets at midnight UTC' }
   }
   // Every missing summary has failed its tries: nothing left worth a request.
@@ -165,6 +179,32 @@ export async function fillSummaries({
   await save(dateISO, slate)
   const pending = 'pending' in report ? report.pending : 0
   return { status: report.status, date: dateISO, count: report.count, ...(pending ? { pending } : {}) }
+}
+
+/**
+ * B-13: summaries for ticket 1 of each size in the day's chosen mixed batch
+ * (shared/mixed.mjs mixedBatchForSummaries), within the same time budget. The report is kept on
+ * the batch (`batch.ai`), which marks it as the day's summarised batch. Resolves to null when
+ * there is nothing to do (no request is sent and nothing is saved).
+ */
+async function fillMixedSummaries(slate, { dateISO, save, summarise, aiKey, aiModel, env, budgetMs, now, log }) {
+  const batch = mixedBatchForSummaries(slate?.mixed?.batches, now())
+  if (!batch || !aiKey) return null
+  if (allowanceUsedToday(batch.ai, now)) return null
+  if (batch.ai && !batch.tickets.some((a) => a.status === 'built' && !a.aiSkipped && !a.ai?.summary && (a.aiTries ?? 0) < ACCA_AI_TRIES)) return null
+  // Ticket 1 of each size only, whatever the cap: a size that did not build must not let a
+  // ticket 2 take its place.
+  for (const a of batch.tickets) if (a.status === 'built' && (a.ticket ?? 1) !== 1) Object.assign(a, { ai: null, aiSkipped: true })
+  const firsts = batch.tickets.filter((a) => (a.ticket ?? 1) === 1)
+  const aiMax = Number.parseInt(env.ACCA_AI_MAX ?? '', 10)
+  const report = await summarise(firsts, {
+    apiKey: aiKey, model: aiModel, sources: slate.sources, log, onlyMissing: Boolean(batch.ai),
+    deadline: now() + budgetMs, now, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}),
+  })
+  batch.ai = { ...report, retriedAt: new Date(now()).toISOString() }
+  await save(dateISO, slate)
+  const pending = 'pending' in report ? report.pending : 0
+  return { batch: batch.batch, status: report.status, count: report.count, ...(pending ? { pending } : {}) }
 }
 
 export async function run({

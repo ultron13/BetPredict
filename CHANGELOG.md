@@ -8,6 +8,11 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
 
 **Added**
+- Mixed tickets: ticket 1 of each size in one mixed batch a day gets an AI summary, written
+  two hours after the latest batch is posted and after the day's own tickets (B-13).
+- `npm run date-undated`: dates a stored slate's undated games from a later slate, keeping its
+  expiry; a dry run unless `--apply` (B-14).
+
 - The API can run as one Vercel Function: `api/index.mjs`, `server/vercel.mjs` and
   `vercel.json` (rewrites, SPA fallback, the front end's security headers) (V-1).
   `server/build.mjs` assembles the app for both the container route and Vercel; the

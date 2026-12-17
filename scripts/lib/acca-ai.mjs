@@ -9,7 +9,7 @@ State the estimated chance exactly as given. Never present anything as certain o
 
 export function accaPrompt(acca, sources = {}) {
   const name = (s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
-  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${l.backers.map(name).join(' and ')}`)
+  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.date ? `${l.date}: ` : ''}${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${l.backers.map(name).join(' and ')}`)
   return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
 }
 
@@ -21,6 +21,8 @@ export function accaPrompt(acca, sources = {}) {
  */
 export function accaAsks(acca) {
   const asks = ['the market mix']
+  // B-13: a mixed ticket's legs carry their day.
+  if (acca.legs.some((l) => l.date)) asks.push('how the legs are spread over the days')
   if (acca.legs.some((l) => l.backers.includes('model'))) asks.push('how many legs are backed by both an expert source and the BetPredict Model')
   else asks.push('No leg has a BetPredict Model pick: do not mention the model')
   const estimated = acca.legs.filter((l) => Number.isFinite(l.prob))

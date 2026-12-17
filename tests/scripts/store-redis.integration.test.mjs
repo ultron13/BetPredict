@@ -56,3 +56,28 @@ describe.skipIf(!URL)('B-30 refresh lock over real Redis', () => {
     expect(await store.releaseLock('refresh', 'a')).toBe(false)
   })
 })
+
+describe.skipIf(!URL)('B-14 replaceSlate over real Redis keeps the expiry', () => {
+  let store
+  let c
+  const key = 'slate:2000-01-01'
+  beforeAll(async () => {
+    if (!(dbIndex >= 1)) throw new Error('REDIS_TEST_URL must select a database other than 0')
+    process.env.REDIS_URL = URL
+    store = await import('../../scripts/lib/store.mjs')
+    c = await store.getClient()
+  })
+  afterAll(async () => { await c.del(key); await store.close() })
+
+  it('KEEPTTL keeps the remaining lifetime; XX refuses a missing key', async () => {
+    await c.set(key, '{}', { EX: 1000 })
+    expect(await store.replaceSlate('2000-01-01', { slateDate: '2000-01-01', n: 2 })).toBe(true)
+    const ttl = await c.ttl(key)
+    expect(ttl).toBeGreaterThan(990)
+    expect(ttl).toBeLessThanOrEqual(1000)
+    expect(JSON.parse(await c.get(key))).toEqual({ slateDate: '2000-01-01', n: 2 })
+    await c.del(key)
+    expect(await store.replaceSlate('2000-01-01', { slateDate: '2000-01-01' })).toBe(false)
+    expect(await c.exists(key)).toBe(0)
+  })
+})

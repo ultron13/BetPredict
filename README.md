@@ -272,6 +272,11 @@ Slates stored before tickets existed are read as ticket 1 of 1.
   tokens); a reply still cut off is trimmed to its last full sentence, never stored half-finished.
 - **Failures and status:** if a request fails, that ticket simply has no summary.
   `accumulatorsMeta.ai` reports `ok`, `partial`, `error` or `skipped`.
+- **Mixed tickets (B-13):** one mixed batch a day gets summaries for ticket 1 of each size
+  (11 requests). It is the latest batch once it has stood two hours (`MIXED_AI_SETTLE_MS`,
+  `shared/mixed.mjs`), written by the scheduled `summaries` step only when the day's own
+  tickets have nothing left to write. The report is kept on the batch (`batch.ai`), and the
+  prompt gives each leg's day. Other batches say which batch has the day's summaries.
 
 **Rebuilding without re-scraping:** `npm run rebuild-accas [-- YYYY-MM-DD] [--ai] [--sizes 2,4,5]` loads a stored
 slate (from Redis, or `public/data/predictions.json` when Redis is down). It rebuilds the tickets
@@ -804,6 +809,9 @@ npm run settle                 # settle finished matches + rebuild history/stats
 npm run rebuild-accas          # rebuild today's accumulator tickets from the stored slate (no scraping)
 npm run unsettle -- --date YYYY-MM-DD --home "Team" --away "Team" --reason "why" [--apply]
                                # remove a wrongly graded result (dry run without --apply); settle grades it again
+npm run date-undated -- --date YYYY-MM-DD --from YYYY-MM-DD [--apply]
+                               # date a slate's undated games from a later slate that dates them (B-14);
+                               # dry run without --apply; the slate keeps its expiry
 npm run history:load -- [--div E0,SP1] [--seasons 2022-2025] [--dry-run]
                                # football-data.co.uk results + closing odds for the model (A6); private
                                # files in data/football-data-uk/, robots.txt obeyed, once a day per file

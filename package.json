@@ -23,6 +23,7 @@
     "fetch": "node scripts/fetch-predictions.mjs",
     "settle": "node scripts/settle.mjs",
     "unsettle": "node scripts/unsettle.mjs",
+    "date-undated": "node scripts/date-undated.mjs",
     "history:load": "node scripts/load-history.mjs",
     "backtest": "node scripts/backtest.mjs",
     "model:fit": "node scripts/model-fit.mjs",

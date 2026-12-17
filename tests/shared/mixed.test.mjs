@@ -90,3 +90,37 @@ describe('IMP-23 mixed tickets have their own track record', () => {
     expect(accumulatorStats([today])).toEqual({})
   })
 })
+
+// B-13 (user 2026-12-17: "ticket 1, latest batch"): one mixed batch a day is summarised, the
+// latest once it has stood MIXED_AI_SETTLE_MS without a newer one; the chosen batch is kept.
+describe('B-13 which mixed batch gets AI summaries', () => {
+  const at = (h) => `2026-12-17T${String(h).padStart(2, '0')}:00:00.000Z`
+  const b = (n, h, ai) => ({ id: `2026-12-17-mix${n}`, batch: n, builtAt: at(h), tickets: [], ...(ai ? { ai } : {}) })
+  const now = (h) => Date.parse(at(h))
+
+  it('none without batches, and none while the latest is younger than the settle time', async () => {
+    const { mixedBatchForSummaries, MIXED_AI_SETTLE_MS } = await import('../../shared/mixed.mjs')
+    expect(MIXED_AI_SETTLE_MS).toBe(2 * 3_600_000)
+    expect(mixedBatchForSummaries([], now(12))).toBeNull()
+    expect(mixedBatchForSummaries(undefined, now(12))).toBeNull()
+    expect(mixedBatchForSummaries([b(1, 6), b(2, 11)], now(12))).toBeNull()
+  })
+  it('the latest batch once it has settled, never an older one', async () => {
+    const { mixedBatchForSummaries } = await import('../../shared/mixed.mjs')
+    const batches = [b(1, 6), b(2, 9)]
+    expect(mixedBatchForSummaries(batches, now(11))).toBe(batches[1])
+    expect(mixedBatchForSummaries(batches, now(10))).toBeNull()
+  })
+  it('keeps to the batch already chosen: finishes its work, then nothing more that day', async () => {
+    const { mixedBatchForSummaries } = await import('../../shared/mixed.mjs')
+    const pending = [b(1, 6, { status: 'pending', count: 4 }), b(2, 9)]
+    expect(mixedBatchForSummaries(pending, now(15))).toBe(pending[0])
+    for (const status of ['ok', 'skipped']) {
+      expect(mixedBatchForSummaries([b(1, 6, { status, count: 11 }), b(2, 9)], now(15))).toBeNull()
+    }
+    for (const status of ['partial', 'error']) {
+      const bs = [b(1, 6, { status, count: 3 }), b(2, 9)]
+      expect(mixedBatchForSummaries(bs, now(15))).toBe(bs[0])
+    }
+  })
+})

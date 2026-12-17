@@ -113,7 +113,18 @@ export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } 
   return `The AI summary is waiting: today's free AI allowance is used up. It resets at ${clock} (midnight UTC), and the summary is written on the next run after that.`
 }
 
-export function AccumulatorCard({ acca, slate, go, others = null }) {
+/**
+ * B-13: what a mixed ticket without a summary says. One batch a day is summarised (the latest,
+ * MIXED_AI_SETTLE_MS after it is posted, shared/mixed.mjs); null on the summarised batch itself.
+ */
+export function mixedAiNote(batch, batches = []) {
+  const chosen = batches.find((b) => b.ai)
+  if (chosen && chosen === batch) return null
+  if (chosen) return `AI summaries are written for one mixed batch a day; today's are on batch ${chosen.batch}.`
+  return 'AI summaries are written for one mixed batch a day: the latest, about two hours after it is posted.'
+}
+
+export function AccumulatorCard({ acca, slate, go, others = null, batch = null }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
   // `others`: the other days' slates by date (a mixed ticket's legs).
   const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
@@ -178,8 +189,8 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
           ? <p className="muted">Not shown: it was written from the retired placeholder model&apos;s numbers.</p>
           : acca.ai?.summary ? <p>{acca.ai.summary}</p>
             : acca.aiSkipped ? <p className="muted">No AI summary for this ticket (summaries are written for ticket 1 of each size).</p>
-              : acca.aiPending ? <p className="muted">{aiPendingText(slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })}</p>
-              : acca.legs.some((l) => l.date) ? <p className="muted">Mixed tickets are not summarised by the AI; each day&apos;s own tickets are.</p>
+              : acca.aiPending ? <p className="muted">{aiPendingText(batch ? batch.ai : slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })}</p>
+              : batch && mixedAiNote(batch, slate.mixed?.batches) ? <p className="muted">{mixedAiNote(batch, slate.mixed?.batches)}</p>
               : slate.accumulatorsMeta?.provisional ? <p className="muted">Not written yet: AI summaries come with the final tickets, posted at midnight (Johannesburg time).</p>
               : <p className="muted">No AI summary was generated for this accumulator.</p>}
       </section>
@@ -402,7 +413,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {perSize} tickets: {shortfall.reason}.</p>}
 
       {acca?.status === 'built' ? (
-        <AccumulatorCard acca={acca} slate={slate} go={go} others={mixedView ? aheadSlates : null} />
+        <AccumulatorCard acca={acca} slate={slate} go={go} others={mixedView ? aheadSlates : null} batch={mixedView ? batch : null} />
       ) : (
         <EmptyState title={`Not enough selections for ${size} legs`}>
           {shortfallText(acca?.qualifying, slate.slateDate, slateToday())}

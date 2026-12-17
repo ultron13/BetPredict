@@ -348,6 +348,18 @@ describe('AI summaries', () => {
     expect(p).toMatch(/No leg has a BetPredict Model pick: do not mention the model/)
     expect(p).not.toMatch(/backed by both an expert source and the BetPredict Model/)
   })
+  // B-13: a mixed ticket's legs are on different days; the prompt names each leg's day so the
+  // summary can say how the ticket is spread, and a daily ticket's prompt is unchanged.
+  it('B-13 names each leg\'s day on a mixed ticket and asks about the spread of days', () => {
+    const leg = (h, date) => ({ home: h, away: `${h}2`, sport: 'football', market: 'Match Result', pick: `${h} to win`, prob: 0.6, probFrom: 'market', backers: ['sm'], ...(date ? { date } : {}) })
+    const mixed = accaPrompt({ size: 2, ticket: 1, combinedProb: 0.36, legs: [leg('A', '2026-12-17'), leg('B', '2026-12-18')] })
+    expect(mixed).toContain('1. 2026-12-17: A v A2')
+    expect(mixed).toContain('2. 2026-12-18: B v B2')
+    expect(mixed).toMatch(/- how the legs are spread over the days/)
+    const daily = accaPrompt({ size: 2, ticket: 1, combinedProb: 0.36, legs: [leg('A'), leg('B')] })
+    expect(daily).toContain('1. A v A2')
+    expect(daily).not.toMatch(/spread over the days/)
+  })
 })
 
 // ---------------------------------------------------------------------------
