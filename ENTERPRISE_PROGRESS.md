@@ -151,17 +151,27 @@ final phase, not before.
   `AccMatch.postponed` was typed as a boolean but the results sources store an object
   (`{ source, competition, abandoned?, rescheduledTo?, checkedAt }`), and `FORECASTERS` /
   `CONSENSUS_KEYS` now have literal element types. No behaviour change.
+- [x] **Strict ratchet: server settings and the Redis backup** (iteration 21, 2026-12-18).
+  `server/config.mjs` (settings validation), `server/backup.mjs` (daily off-site backup) and
+  `scripts/redis-dump.mjs` (the dump and restore it uses) joined the strict check. To make
+  `config.mjs` a leaf module, `parseTrustProxy` (from `app.mjs`) and `DEFAULT_MINUTES` (from
+  `auto-update.mjs`) moved into it; both old modules re-export them, so callers are
+  unchanged. Typedefs `DumpRecord`, `DumpValue`, `DumpClient`/`DumpMulti` (method signatures,
+  so a real node-redis client fits) and `BlobStore` (the part of `@vercel/blob` the backup
+  uses). The explicit `any` in the `LOG_LEVEL` check is gone. One small behaviour change: the
+  dump script's `--from-env`, `--match` and `--out` flags now fall back to their defaults
+  when given without a value, instead of passing `undefined` on.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 20): `server/` 163 (`app` 82,
-  `auto-update` 29, `refresh` 20, `cron` 10, `config` 10, `build` 6, `backup` 6); the
-  `scripts/` files the server imports add ~850 more (`fetch-predictions` 95, `providers` 90,
-  `slate` 82, `match-stats` 64, `results` 49, `dc-walkforward` 48, `odds-api` 46,
-  `track-record` 43, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
+  noImplicitAny (measured 2026-12-18, after iteration 21): `server/` ~145 (`app` 81,
+  `auto-update` 29, `refresh` 20, `cron` and `build` the rest); the `scripts/` files the
+  server imports add ~850 more (`fetch-predictions` 95, `providers` 90, `slate` 82,
+  `match-stats` 64, `results` 49, `dc-walkforward` 48, `odds-api` 46, `track-record` 43,
+  `exclusions` 40, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
   (slates, summaries) are still typed as parsed JSON: each reader should declare what it
-  stored. Next: `server/config.mjs`, `build.mjs` and `backup.mjs` (small), then the
-  pipeline's `scripts/lib` modules that `app.mjs` needs (`track-record`, `exclusions`,
-  `http`, `results`). `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their
-  dynamic imports of pipeline scripts. JSX components are not type-checked at all yet.
+  stored. Next: the pipeline's `scripts/lib` modules that `app.mjs` needs (`http`,
+  `track-record`, `exclusions`, `results`). `build.mjs` waits for `app.mjs`;
+  `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of
+  pipeline scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

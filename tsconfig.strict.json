@@ -28,6 +28,9 @@
     "server/slip-tools.mjs",
     "scripts/lib/openrouter.mjs",
     "scripts/lib/stats.mjs",
-    "server/assistant.mjs"
+    "server/assistant.mjs",
+    "server/config.mjs",
+    "server/backup.mjs",
+    "scripts/redis-dump.mjs"
   ]
 }

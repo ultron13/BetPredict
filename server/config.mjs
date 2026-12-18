@@ -9,17 +9,37 @@
  * Returns { config, errors, warnings }: `errors` stop startup, `warnings` are logged.
  */
 import { isIP } from 'node:net'
-import { parseTrustProxy } from './app.mjs'
-import { DEFAULT_MINUTES } from './auto-update.mjs'
 import { LEVELS } from '../shared/logger.mjs'
 
-const set = (v) => v != null && String(v).trim() !== ''
+/** AUTO_UPDATE_MINUTES when unset: the automatic fetch/settle runs hourly (server/auto-update.mjs). */
+export const DEFAULT_MINUTES = 60
+
+/**
+ * Express's `trust proxy` from the TRUST_PROXY setting. Off by default: trusting
+ * X-Forwarded-For without a proxy in front lets any client pick its own IP and
+ * so dodge the rate limits. Behind N proxies use N (usually 1); 'loopback' or a
+ * comma-separated list of addresses/CIDRs are also accepted.
+ * @param {unknown} value
+ * @returns {boolean | number | string[]}
+ */
+export function parseTrustProxy(value) {
+  const v = String(value ?? '').trim().toLowerCase()
+  if (!v || v === 'false' || v === '0' || v === 'off' || v === 'no') return false
+  if (v === 'true') return 1 // a single proxy hop, never "trust every hop"
+  if (/^\d+$/.test(v)) return Math.min(Number(v), 10)
+  return v.split(',').map((s) => s.trim()).filter(Boolean)
+}
+
+const set = (/** @type {unknown} */ v) => v != null && String(v).trim() !== ''
 const PROXY_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal'])
 
-/** A trust-proxy entry Express (proxy-addr) accepts: a name, an IP, or an IP/prefix. */
+/**
+ * A trust-proxy entry Express (proxy-addr) accepts: a name, an IP, or an IP/prefix.
+ * @param {string} s
+ */
 function validProxyEntry(s) {
   if (PROXY_NAMES.has(s)) return true
-  const [ip, bits, extra] = s.split('/')
+  const [ip = '', bits, extra] = s.split('/')
   const kind = isIP(ip)
   if (!kind || extra !== undefined) return false
   if (bits === undefined) return true
@@ -27,7 +47,10 @@ function validProxyEntry(s) {
   return /^\d+$/.test(bits) && n <= (kind === 4 ? 32 : 128)
 }
 
-/** An origin as browsers send it: scheme, host and optional port, nothing else. */
+/**
+ * An origin as browsers send it: scheme, host and optional port, nothing else.
+ * @param {string} s
+ */
 function validOrigin(s) {
   try {
     const u = new URL(s)
@@ -38,29 +61,35 @@ function validOrigin(s) {
 /**
  * A host on a private network: loopback, RFC 1918 / unique-local addresses, or a single-label
  * name such as a Docker Compose service ("redis"). Dotted names may be public.
+ * @param {string} host
  */
 export function privateHost(host) {
   const h = host.replace(/^\[|\]$/g, '').toLowerCase()
   if (h === 'localhost' || h === '::1' || /^f[cd][0-9a-f]{2}:/.test(h)) return true
   if (isIP(h) === 4) {
-    const [a, b] = h.split('.').map(Number)
+    const [a = -1, b = -1] = h.split('.').map(Number)
     return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
   }
   return !isIP(h) && !h.includes('.')
 }
 
+/** @param {string} tz */
 function validZone(tz) {
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true } catch { return false }
 }
 
+/** @param {Record<string, string | undefined>} [env] */
 export function loadServerConfig(env = process.env) {
+  /** @type {string[]} */
   const errors = []
+  /** @type {string[]} */
   const warnings = []
   const production = env.NODE_ENV === 'production'
 
   /** A whole number in [min, max], or the default when unset. */
   // Each value is passed in as a property read (not looked up by name) so tests/scripts/docs.test.mjs
   // sees every setting read here and checks it is documented.
+  /** @param {string} name @param {unknown} value @param {number} def @param {number} min @param {number} [max] */
   const int = (name, value, def, min, max = Number.MAX_SAFE_INTEGER) => {
     if (!set(value)) return def
     const raw = String(value).trim()
@@ -111,6 +140,7 @@ export function loadServerConfig(env = process.env) {
 
   // CORS (B-17). The site and the API share one origin, so no cross-origin reader is needed
   // unless one is named. Development keeps "*" for tools; production defaults to none.
+  /** @type {boolean | string | string[]} */
   let corsOrigin
   if (!set(env.CORS_ORIGIN)) {
     corsOrigin = production ? false : '*'
@@ -118,15 +148,16 @@ export function loadServerConfig(env = process.env) {
     corsOrigin = '*'
     if (production) warnings.push('CORS_ORIGIN=* lets any site read the public API (GET only, no cookies); name the origins instead')
   } else {
-    corsOrigin = String(env.CORS_ORIGIN).split(',').map((s) => s.trim()).filter(Boolean)
-    const bad = corsOrigin.filter((s) => !validOrigin(s))
+    const origins = String(env.CORS_ORIGIN).split(',').map((s) => s.trim()).filter(Boolean)
+    corsOrigin = origins
+    const bad = origins.filter((s) => !validOrigin(s))
     if (bad.length) errors.push(`CORS_ORIGIN entries must be origins like https://example.com (no path or trailing slash): ${bad.join(', ')}`)
   }
 
   if (set(env.APP_URL)) {
-    try { new URL(env.APP_URL) } catch { errors.push('APP_URL must be an absolute URL') }
+    try { new URL(String(env.APP_URL)) } catch { errors.push('APP_URL must be an absolute URL') }
   }
-  if (set(env.SLATE_TZ) && !validZone(env.SLATE_TZ)) {
+  if (set(env.SLATE_TZ) && !validZone(String(env.SLATE_TZ))) {
     errors.push(`SLATE_TZ must be an IANA time zone such as Africa/Johannesburg (got "${env.SLATE_TZ}")`)
   }
 
@@ -159,7 +190,7 @@ export function loadServerConfig(env = process.env) {
   // whitespace would never match; its docs ask for at least 16 characters (docs/vercel/FACTS.md).
   // The structured logger (shared/logger.mjs) reads these itself; a typo would silently log at
   // the default level, so it is caught here like any other setting.
-  if (set(env.LOG_LEVEL) && !LEVELS.includes(/** @type {any} */ (String(env.LOG_LEVEL).trim().toLowerCase()))) {
+  if (set(env.LOG_LEVEL) && !/** @type {readonly string[]} */ (LEVELS).includes(String(env.LOG_LEVEL).trim().toLowerCase())) {
     errors.push(`LOG_LEVEL must be one of ${LEVELS.join(', ')} (got "${env.LOG_LEVEL}")`)
   }
   if (set(env.LOG_FORMAT) && !['json', 'pretty'].includes(String(env.LOG_FORMAT).trim())) {

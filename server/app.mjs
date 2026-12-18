@@ -116,19 +116,9 @@ export function storeUnavailable(err) {
 export const withTimeout = (p, ms, label = 'timeout') =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms).unref?.())])
 
-/**
- * Express's `trust proxy` from the TRUST_PROXY setting. Off by default: trusting
- * X-Forwarded-For without a proxy in front lets any client pick its own IP and
- * so dodge the rate limits. Behind N proxies use N (usually 1); 'loopback' or a
- * comma-separated list of addresses/CIDRs are also accepted.
- */
-export function parseTrustProxy(value) {
-  const v = String(value ?? '').trim().toLowerCase()
-  if (!v || v === 'false' || v === '0' || v === 'off' || v === 'no') return false
-  if (v === 'true') return 1 // a single proxy hop, never "trust every hop"
-  if (/^\d+$/.test(v)) return Math.min(Number(v), 10)
-  return v.split(',').map((s) => s.trim()).filter(Boolean)
-}
+// Lives in server/config.mjs with the other settings parsers (so the config module imports no
+// part of the app); re-exported here for existing callers.
+export { parseTrustProxy } from './config.mjs'
 
 export const CACHE_SWEEP_AT = 100
 export const CACHE_MAX = 500
