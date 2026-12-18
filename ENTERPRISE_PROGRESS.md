@@ -134,8 +134,23 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   EV is shown without an interval ("No interval").
 - [ ] EV on the match list (a +EV marker on the row) and an EV filter, once the intervals have
   been seen on live slates.
-- [ ] Backtesting dashboard filters (league, market, date range, yield) over the stored
-  history, if not fully covered by the Analytics page (audit first).
+- [x] **Backtesting dashboard (iteration 8).** Audit: the Analytics page had 7/14/31-day
+  periods and hit rates by provider, sport and market, but no league, market, provider or
+  date-range filter and no yield. `scripts/lib/track-record.mjs` flattens the retained slates
+  into a ledger of graded predictions (counted like the prediction-level stats: each fixture
+  once, each source / market / pick once per match, retired picks never) and reports hit rate
+  (Wilson 95 %) and flat-stake yield (one unit per pick with a bookmaker or quoted price; a
+  95 % Student-t interval over the per-pick returns) overall, by provider, market, league and
+  sport, with a running profit per day. `GET /api/backtest` serves it with validated filters
+  (RFC 7807 400s), the ledger and each filter combination cached in the bounded in-process
+  cache. The Analytics page gains a Backtest panel: sport, league, market, provider and
+  from/to filters kept in the URL (`bt_*`), headline figures, a running-profit line with an
+  accessible data table, and breakdown tables. Tests: ledger and report, query validation,
+  the route, and the dashboard.
+- [ ] Backtest history is the retained window (31 days). A longer verifiable record needs an
+  append-only archive of graded predictions (one row per pick, written at settlement).
+- [ ] Closing-line value (price taken vs closing price) in the backtest, once closing prices
+  are stored per pick.
 - [ ] Bot protection on public prediction endpoints beyond rate limits (e.g. user-agent /
   burst heuristics), only if needed after the audit.
 

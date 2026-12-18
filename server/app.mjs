@@ -42,6 +42,7 @@ import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery } from '../scripts/lib/track-record.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
@@ -415,6 +416,21 @@ export function createApp({
     const days = req.query.days === undefined ? RETAIN_DAYS : Number(req.query.days)
     if (!STATS_PERIODS.includes(days)) return res.status(400).json({ error: 'invalid_days', message: `days must be one of ${STATS_PERIODS.join(', ')}` })
     res.set(PUBLIC_CACHE).json(await statsFor(days))
+  }))
+
+  // The backtesting dashboard (Phase 3): every graded prediction over the retained history,
+  // filtered by sport, league, market, source and slate dates, with hit rate and flat-stake
+  // yield (scripts/lib/track-record.mjs). The ledger is built once per cache period; each
+  // filter combination is a cheap pass over it, cached in the same bounded map.
+  app.get('/api/backtest', route(async (req, res) => {
+    const q = parseBacktestQuery(req.query)
+    if (q.error) return res.status(400).json({ error: q.error, message: q.message })
+    const key = `backtest:${JSON.stringify(Object.entries(q.filters).sort())}`
+    const body = await cached(key, async () => {
+      const rows = await cached('backtest:ledger', async () => trackRecordLedger((await loadRetained()).slates))
+      return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, ...backtestReport(rows, q.filters) })
+    })
+    sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])

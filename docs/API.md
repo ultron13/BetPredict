@@ -94,7 +94,7 @@ nothing written, the latest version in `current`) if someone else changed it fir
 
 ## Caching
 
-Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/sports`,
+Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/backtest`, `/api/sports`,
 `/api/accumulators/history`) send `Cache-Control: public, max-age=30` and, for the Vercel CDN,
 `CDN-Cache-Control: max-age=60, stale-while-revalidate=300` (only on 200 responses), and the server keeps a
 15 s in-process cache. `/api/slate` and `/api/accumulators/history` also send a strong `ETag`

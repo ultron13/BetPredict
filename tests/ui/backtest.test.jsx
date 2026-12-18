@@ -1,0 +1,69 @@
+// Phase 3: the backtesting dashboard on the Analytics page (src/components/backtest.jsx).
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, within, fireEvent } from '@testing-library/react'
+import { BacktestDashboard, backtestFilters, backtestUrl, yieldText } from '../../src/components/backtest.jsx'
+import { trackRecordLedger, backtestReport } from '../../scripts/lib/track-record.mjs'
+import { slate, match, tip } from '../fixtures.mjs'
+
+const settled = (id, day, league, odds, grade) => slate(day, [{ key: 'football', name: 'Football', matches: [
+  match({ id, home: `H${id}`, away: `A${id}`, league, tips: [tip('oddsapi', 'Match Result', `H${id} to win`, { odds, oddsKind: 'bookmaker' })], result: { status: grade, score: '1-0', tip: { source: 'oddsapi', market: 'Match Result' }, tipResults: [grade] } }),
+] }])
+const rows = trackRecordLedger([settled('a', '2026-12-01', 'Ligue 1', 2.5, 'won'), settled('b', '2026-12-02', 'Serie A', 2, 'lost'), settled('c', '2026-12-03', 'Ligue 1', 1.8, 'won')])
+const json = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('backtest helpers', () => {
+  it('reads valid filters from the URL and builds the API URL', () => {
+    const p = new URLSearchParams('bt_league=Ligue%201&bt_from=2026-12-01&bt_to=bad&days=7')
+    expect(backtestFilters(p)).toEqual({ league: 'Ligue 1', from: '2026-12-01' })
+    expect(backtestUrl({ league: 'Ligue 1', from: '2026-12-01' })).toBe('/api/backtest?league=Ligue+1&from=2026-12-01')
+    expect(backtestUrl({})).toBe('/api/backtest')
+    expect(yieldText(0.0321)).toBe('+3.2%')
+    expect(yieldText(-0.04)).toBe('−4.0%')
+    expect(yieldText(null)).toBe('—')
+  })
+})
+
+describe('BacktestDashboard', () => {
+  it('shows hit rate, yield with its interval, profit and breakdowns; filters write to the URL', async () => {
+    const fetchMock = vi.fn((url) => {
+      const q = Object.fromEntries(new URL(url, 'http://x').searchParams)
+      return json(backtestReport(rows, q))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const setParams = vi.fn()
+    render(<BacktestDashboard params={new URLSearchParams()} setParams={setParams} sourcesMap={{ oddsapi: { name: 'The Odds API' } }} />)
+    expect(await screen.findByText('Yield', { selector: 'dt' })).toBeInTheDocument()
+    // 2.5 won, 2 lost, 1.8 won: profit +1.3 over 3 bets
+    const figure = (label) => screen.getByText(label, { selector: 'dt' }).parentElement
+    expect(figure('Yield')).toHaveTextContent('+43.3%')
+    expect(figure('Yield')).toHaveTextContent('3 priced bets · 95% CI')
+    expect(figure('Profit')).toHaveTextContent('+1.30 u')
+    expect(figure('Hit rate')).toHaveTextContent('66.7%')
+    expect(screen.getByRole('img', { name: /Running profit .* \+1\.30 u after 3 days/ })).toBeInTheDocument()
+    const byLeague = screen.getByRole('table', { name: 'By league' })
+    expect(within(byLeague).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)).toEqual(['Ligue 1', 'Serie A'])
+    expect(within(screen.getByRole('table', { name: 'By provider' })).getByText('The Odds API')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/backtest', expect.anything())
+    fireEvent.change(screen.getByLabelText('League'), { target: { value: 'Ligue 1' } })
+    expect(setParams).toHaveBeenCalledWith({ bt_league: 'Ligue 1' })
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-02' } })
+    expect(setParams).toHaveBeenCalledWith({ bt_from: '2026-12-02' })
+  })
+
+  it('applies URL filters, offers to clear them and says when nothing matches', async () => {
+    vi.stubGlobal('fetch', vi.fn((url) => json(backtestReport(rows, Object.fromEntries(new URL(url, 'http://x').searchParams)))))
+    const setParams = vi.fn()
+    render(<BacktestDashboard params={new URLSearchParams('bt_sport=tennis')} setParams={setParams} />)
+    expect(await screen.findByText('No graded predictions match these filters')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(setParams).toHaveBeenCalledWith(expect.objectContaining({ bt_sport: null, bt_league: null, bt_from: null }))
+  })
+
+  it('explains that the backtest needs the live API', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))))
+    render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
+    expect(await screen.findByText('The backtest needs the live API')).toBeInTheDocument()
+  })
+})

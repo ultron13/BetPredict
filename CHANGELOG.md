@@ -6,6 +6,11 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- Backtesting dashboard: `GET /api/backtest` and a Backtest panel on the Analytics page,
+  filtering every graded prediction in the stored history by sport, league, market, provider
+  and date range, with hit rate, flat-stake yield and profit (each with a 95 % interval where
+  it applies), breakdown tables and a running-profit line. Filters are kept in the URL.
+
 - Expected value with confidence intervals (`shared/value.mjs`): The Odds API ingestion
   publishes a 95 % interval across bookmakers for each outcome and the best price per outcome;
   the match details show EV for every bookmaker or quoted result pick with a +EV / −EV /

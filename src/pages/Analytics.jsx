@@ -3,6 +3,7 @@ import { Info } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
 import { AccuracyBars, RollingLine, ReliabilityChart } from '../components/charts.jsx'
 import { ProbabilityScores } from '../components/scores.jsx'
+import { BacktestDashboard } from '../components/backtest.jsx'
 import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE, windowText } from '../lib/analytics.js'
 import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
@@ -137,6 +138,8 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
           )}
         </>
       )}
+
+      <BacktestDashboard params={params} setParams={setParams} sourcesMap={sourcesMap} />
 
       <p className="disclaimer-inline">
         <Info {...ICON} size={14} /> Hit rate = won ÷ (won + lost). The range after each rate (and the thin line over each bar) is its 95% Wilson
