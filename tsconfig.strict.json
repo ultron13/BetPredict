@@ -1,34 +1,16 @@
 {
   // Strict type check (strict + noImplicitAny) for the files listed here: the ratchet toward a
   // fully strict codebase (ENTERPRISE_PROGRESS.md, Phase 1). A file joins once it and every
-  // file it imports pass; never remove one. Run by `npm run typecheck`.
+  // file it imports pass; never remove one. All of shared/ is strict (iteration 14): a new
+  // shared module is strict from its first commit. Run by `npm run typecheck`.
   "extends": "./tsconfig.json",
   "compilerOptions": { "strict": true, "noImplicitAny": true },
   "include": [
-    "shared/money.mjs",
-    "shared/odds.mjs",
-    "shared/acca-math.mjs",
-    "shared/dates.mjs",
-    "shared/sources.mjs",
-    "shared/logger.mjs",
-    "shared/models/dc-file.mjs",
-    "shared/models/evalue.mjs",
-    "shared/models/implied-goals.mjs",
-    "shared/models/margin.mjs",
-    "shared/models/score-matrix.mjs",
+    "shared/*.mjs",
+    "shared/models/*.mjs",
     "shared/ratings/*.mjs",
     "scripts/lib/feed-validation.mjs",
     "server/idempotency.mjs",
-    "server/bot-guard.mjs",
-    "shared/self-exclusion.mjs",
-    "shared/value.mjs",
-    "shared/identity.mjs",
-    "shared/models/fduk-names.mjs",
-    "shared/metrics.mjs",
-    "shared/calibration.mjs",
-    "shared/forecasts.mjs",
-    "shared/aggregate.mjs",
-    "shared/legPack.mjs",
-    "shared/predictions.mjs"
+    "server/bot-guard.mjs"
   ]
 }

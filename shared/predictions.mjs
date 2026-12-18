@@ -11,9 +11,9 @@ import { unpackLegs } from './legPack.mjs'
 /**
  * The fields this module reads. Callers pass their own wider tip, match and slate objects.
  * @typedef {'home' | 'draw' | 'away'} Outcome
- * @typedef {{ source?: string, market?: string, pick?: unknown, side?: string, retired?: boolean, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null }} Tip
+ * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null }} Tip
  * @typedef {{ home?: number, draw?: number, away?: number }} ResultProbs
- * @typedef {{ home?: string, away?: string, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
+ * @typedef {{ home?: string | null, away?: string | null, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
  * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote
  */
 
@@ -41,8 +41,8 @@ export const SOURCE_KINDS = {
 export const sourceKind = (id) => (id === undefined ? undefined : SOURCE_KINDS[id]) ?? 'expert'
 
 const RESULT_MARKET = /result|moneyline|winner/i
-/** @param {string} [market] */
-export const isResultMarket = (market = '') => RESULT_MARKET.test(market)
+/** @param {string | null} [market] */
+export const isResultMarket = (market = '') => RESULT_MARKET.test(market ?? '')
 
 /** @param {unknown} s */
 export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
@@ -50,7 +50,7 @@ export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, 
 /**
  * Which outcome a result-market tip backs: 'home' | 'draw' | 'away' | null.
  * When both names appear (e.g. "Al Ahli" inside "Al Ahli Jeddah") the longer wins.
- * @param {Tip} tip @param {string | undefined} home @param {string | undefined} away
+ * @param {Tip} tip @param {string | null | undefined} home @param {string | null | undefined} away
  * @returns {Outcome | null}
  */
 export function pickOutcome(tip, home, away) {
@@ -61,7 +61,7 @@ export function pickOutcome(tip, home, away) {
 /**
  * The outcome a result pick names by the full team name (or "draw"); null for a tip that is
  * not a result pick, undefined when the pick names neither team in full.
- * @param {Tip | null | undefined} tip @param {string | undefined} home @param {string | undefined} away
+ * @param {Tip | null | undefined} tip @param {string | null | undefined} home @param {string | null | undefined} away
  * @returns {Outcome | null | undefined}
  */
 export function namedOutcome(tip, home, away) {
@@ -85,7 +85,7 @@ export function namedOutcome(tip, home, away) {
  * from the pick ("X to win", "X win", "X"), matched by team key first, then by `sameTeam` when
  * only one side fits. A pick that could be either side (PSG v Paris FC by the loose rule)
  * names neither.
- * @param {unknown} pick @param {string | undefined} home @param {string | undefined} away
+ * @param {unknown} pick @param {string | null | undefined} home @param {string | null | undefined} away
  * @returns {'home' | 'away' | null}
  */
 function pickedSide(pick, home, away) {
@@ -141,7 +141,7 @@ export function pickHeadline(tips = []) {
  * "<team> to keep a clean sheet" become Team To Score / Clean Sheet with the side named, when
  * `home`/`away` are given and the pick names exactly one of them. Any other tip is unchanged.
  * @template {Tip | null | undefined} T
- * @param {T} tip @param {string | undefined} [home] @param {string | undefined} [away]
+ * @param {T} tip @param {string | null | undefined} [home] @param {string | null | undefined} [away]
  * @returns {T}
  */
 export function questionTip(tip, home, away) {
@@ -173,7 +173,7 @@ const MARKET_GROUPS = new Set(['Match Result', 'Both Teams To Score', 'Total Goa
  * "Over 2.5 goals", "Both sides to score" and one per "<team> to score" among them): the app's
  * market for the tip as `questionTip` reads it, "Team To Score" / "Clean Sheet" for a team that
  * is not one of the two sides, "Corners" / "Cards", else "Other".
- * @param {Tip | null | undefined} tip @param {string | undefined} home @param {string | undefined} away
+ * @param {Tip | null | undefined} tip @param {string | null | undefined} home @param {string | null | undefined} away
  */
 export function marketGroup(tip, home, away) {
   const c = canonicalMarket(questionTip(tip, home, away)?.market)
@@ -193,7 +193,7 @@ const FIRST_GOAL = /^(first to score|first goal|team to score first|first team t
  * 'void' = a market a scoreline cannot settle (handicaps, scorers, unnamed lines).
  * @param {Tip | null | undefined} input
  * @param {number | null | undefined} hg @param {number | null | undefined} ag
- * @param {string | undefined} home @param {string | undefined} away
+ * @param {string | null | undefined} home @param {string | null | undefined} away
  * @returns {'won' | 'lost' | 'void'}
  */
 export function settleTip(input, hg, ag, home, away) {
@@ -294,7 +294,7 @@ export function normalizeTip(tip) {
  * fixture listed the teams the other way round. If the same source's Match Result
  * contradicts its Correct Score orientation, flip the scoreline.
  * @template {Tip} T
- * @param {T[]} tips @param {string | undefined} home @param {string | undefined} away
+ * @param {T[]} tips @param {string | null | undefined} home @param {string | null | undefined} away
  * @returns {T[]}
  */
 function repairScoreOrientation(tips, home, away) {

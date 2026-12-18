@@ -79,11 +79,22 @@ final phase, not before.
   `unpackLegs` are generic over the caller's object, so callers keep their own field types.
   No behaviour change; `unpackLegs` and the mixed-batch walk now skip a non-object entry
   instead of throwing on it.
-- [ ] Continue the strict ratchet. Remaining errors under strict + noImplicitAny (measured
-  2026-12-18, after iteration 13): `shared/` 372 (slip 201, accumulators 116, coverage 23,
-  compare 19, mixed 13), `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243. Next: `slip`
-  (then `compare`), `accumulators` (then `mixed`), `coverage`; then the server modules; JSX
-  components are not type-checked at all yet.
+- [x] **Strict ratchet: all of `shared/`** (iteration 14, 2026-12-18). The last five shared
+  modules joined: `coverage` (result-source marks), `accumulators` (daily tickets and leg
+  grading), `slip` (the builder, auto-build, slip grading and the bet tracker), `compare`
+  (comparing accumulators) and `mixed` (multi-day batches): 372 errors fixed, and the last
+  three explicit `any` in `shared/` (`autoBuild`, `sanitizeSlip`) are gone. `tsconfig.strict.json`
+  now includes `shared/*.mjs`, `shared/models/*.mjs` and `shared/ratings/*.mjs`, so a new
+  shared module is strict from its first commit, and the ratchet test checks every module in
+  `shared/` is covered. Typedefs for slip legs (`SlipLeg`, loose: it is what storage and the
+  assistant send), selections, tickets, tracked bets and batches. Team-name and market
+  parameters in `predictions` and `accumulators` now accept `null`, which they already
+  handled. Behaviour unchanged, apart from two edge cases that threw before and now don't: a
+  settled slip with fewer legs than grades, and `sanitizeSlip` given a non-object.
+- [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
+  noImplicitAny (measured 2026-12-18): `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243.
+  Next: the server modules (smallest first, then `app.mjs`); JSX components are not
+  type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

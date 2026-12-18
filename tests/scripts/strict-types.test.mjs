@@ -27,6 +27,8 @@ const FLOOR = [
   'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'shared/self-exclusion.mjs',
   'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
   'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
+  'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/compare.mjs',
+  'shared/mixed.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {
@@ -38,6 +40,11 @@ describe('tsconfig.strict.json', () => {
   it('keeps every file of the floor and names only files that exist', () => {
     expect(files).toEqual(expect.arrayContaining(FLOOR))
     for (const f of files) expect(existsSync(join(ROOT, f)), f).toBe(true)
+  })
+
+  it('covers every module in shared/ (all of it is strict since iteration 14)', () => {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.mjs') ? [`${dir}/${e.name}`] : []))
+    expect(files).toEqual(expect.arrayContaining(walk('shared')))
   })
 
   it('has no explicit any in a strict file', () => {
