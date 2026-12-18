@@ -25,6 +25,10 @@
     "shared/identity.mjs",
     "shared/models/fduk-names.mjs",
     "shared/metrics.mjs",
-    "shared/calibration.mjs"
+    "shared/calibration.mjs",
+    "shared/forecasts.mjs",
+    "shared/aggregate.mjs",
+    "shared/legPack.mjs",
+    "shared/predictions.mjs"
   ]
 }

@@ -68,11 +68,22 @@ final phase, not before.
   `kappa` explicitly (it already threw), and walk-forward calibration falls back to Platt if an
   isotonic fit is ever unavailable (it never is once 'isotonic' is chosen). `dedupeSlates` is
   generic over the caller's slate type, so loosely typed callers keep their field types.
+- [x] **Strict ratchet: headline picks, grading and consensus** (iteration 13, 2026-12-18).
+  `shared/predictions.mjs` (headline tip, pick → outcome, `settleTip`, slate normalisation,
+  expert consensus and its probability) and the modules it imports, `shared/aggregate.mjs`
+  (opinion pools, naive Bayes, κ, source dependence) and `shared/legPack.mjs` (packed ticket
+  legs), plus `shared/forecasts.mjs` (frozen forecasts), joined the strict check: 126 errors
+  fixed, and the one explicit `any` in the shared code (`confusionPosterior`'s counts) is gone.
+  Typedefs `Tip`, `PredMatch`, `Vote`, `Outcome`, `ProbVector`, `Confusion`, `Forecasts`.
+  `normalizeTip`, `normalizeMatch`, `normalizeSlate`, `questionTip`, `packLegs` and
+  `unpackLegs` are generic over the caller's object, so callers keep their own field types.
+  No behaviour change; `unpackLegs` and the mixed-batch walk now skip a non-object entry
+  instead of throwing on it.
 - [ ] Continue the strict ratchet. Remaining errors under strict + noImplicitAny (measured
-  2026-12-18, after iteration 12): `shared/` 498 (slip 201, accumulators 116, predictions 55,
-  aggregate 44, coverage 23, compare 19, ...), `server/` 623, `src/` lib+hooks 405,
-  `scripts/` 1,243. Next: `predictions` → `forecasts`, `compare`, `mixed`; then `slip` and
-  `accumulators`; then the server modules; JSX components are not type-checked at all yet.
+  2026-12-18, after iteration 13): `shared/` 372 (slip 201, accumulators 116, coverage 23,
+  compare 19, mixed 13), `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243. Next: `slip`
+  (then `compare`), `accumulators` (then `mixed`), `coverage`; then the server modules; JSX
+  components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

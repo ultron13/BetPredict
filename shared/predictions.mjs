@@ -8,6 +8,15 @@ import { nEff as effectiveSources, independentSources, naiveBayes, confusionPost
 import { sameTeam, teamKey, canonicalMarket } from './identity.mjs'
 import { unpackLegs } from './legPack.mjs'
 
+/**
+ * The fields this module reads. Callers pass their own wider tip, match and slate objects.
+ * @typedef {'home' | 'draw' | 'away'} Outcome
+ * @typedef {{ source?: string, market?: string, pick?: unknown, side?: string, retired?: boolean, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null }} Tip
+ * @typedef {{ home?: number, draw?: number, away?: number }} ResultProbs
+ * @typedef {{ home?: string, away?: string, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
+ * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote
+ */
+
 /** Outcome keys of a match-result probability vector. */
 export const CONSENSUS_KEYS = ['home', 'draw', 'away']
 /** Settled market-priced matches needed before the favourite's hit rate is used as the prior accuracy. */
@@ -15,6 +24,7 @@ export const MIN_FAVOURITE_MATCHES = 30
 /** Pseudo-matches per outcome row when shrinking a source's record toward that prior. */
 export const TRACK_RECORD_STRENGTH = 20
 
+/** @type {Record<string, string>} */
 export const SOURCE_KINDS = {
   model: 'model',          // BetPredict Model (unavailable until a fitted model exists)
   oddsapi: 'market',       // bookmaker consensus prices (The Odds API)
@@ -27,16 +37,21 @@ export const SOURCE_KINDS = {
   ds: 'expert',
   jb: 'expert',
 }
-export const sourceKind = (id) => SOURCE_KINDS[id] ?? 'expert'
+/** @param {string | undefined} id */
+export const sourceKind = (id) => (id === undefined ? undefined : SOURCE_KINDS[id]) ?? 'expert'
 
 const RESULT_MARKET = /result|moneyline|winner/i
+/** @param {string} [market] */
 export const isResultMarket = (market = '') => RESULT_MARKET.test(market)
 
+/** @param {unknown} s */
 export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 
 /**
  * Which outcome a result-market tip backs: 'home' | 'draw' | 'away' | null.
  * When both names appear (e.g. "Al Ahli" inside "Al Ahli Jeddah") the longer wins.
+ * @param {Tip} tip @param {string | undefined} home @param {string | undefined} away
+ * @returns {Outcome | null}
  */
 export function pickOutcome(tip, home, away) {
   const named = namedOutcome(tip, home, away)
@@ -46,6 +61,8 @@ export function pickOutcome(tip, home, away) {
 /**
  * The outcome a result pick names by the full team name (or "draw"); null for a tip that is
  * not a result pick, undefined when the pick names neither team in full.
+ * @param {Tip | null | undefined} tip @param {string | undefined} home @param {string | undefined} away
+ * @returns {Outcome | null | undefined}
  */
 export function namedOutcome(tip, home, away) {
   if (!tip || !isResultMarket(tip.market)) return null
@@ -68,6 +85,8 @@ export function namedOutcome(tip, home, away) {
  * from the pick ("X to win", "X win", "X"), matched by team key first, then by `sameTeam` when
  * only one side fits. A pick that could be either side (PSG v Paris FC by the loose rule)
  * names neither.
+ * @param {unknown} pick @param {string | undefined} home @param {string | undefined} away
+ * @returns {'home' | 'away' | null}
  */
 function pickedSide(pick, home, away) {
   const name = String(pick ?? '').replace(/\s+(?:to win|win|to beat\b.*|victory|ml|moneyline)\s*$/i, '').trim()
@@ -89,6 +108,9 @@ function pickedSide(pick, home, away) {
  * Order: real sources before the model; result markets before side markets;
  * then the order the source published them in. Confidence only breaks ties
  * between model tips (the only tips whose confidence is calculated).
+ * @template {Tip} T
+ * @param {T[]} [tips]
+ * @returns {T | undefined}
  */
 export function pickHeadline(tips = []) {
   tips = tips.filter((t) => !t.retired)
@@ -118,9 +140,14 @@ export function pickHeadline(tips = []) {
  * (No: Over N) ("Game feature fewer than 2.5 goals", without "to", live 2026-12-14), both teams/sides to score → Both Teams To Score Yes/No. "<team> to score" and
  * "<team> to keep a clean sheet" become Team To Score / Clean Sheet with the side named, when
  * `home`/`away` are given and the pick names exactly one of them. Any other tip is unchanged.
+ * @template {Tip | null | undefined} T
+ * @param {T} tip @param {string | undefined} [home] @param {string | undefined} [away]
+ * @returns {T}
  */
 export function questionTip(tip, home, away) {
   if (!tip) return tip
+  /** @param {Tip} t */
+  const as = (t) => /** @type {T} */ (/** @type {unknown} */ (t))
   const m = String(tip.market ?? '').replace(/\s+/g, ' ').trim()
   const p = String(tip.pick ?? '').trim().toLowerCase().replace(/[.!]$/, '')
   const yes = p === 'yes' ? true : p === 'no' ? false : null
@@ -128,14 +155,14 @@ export function questionTip(tip, home, away) {
   const goals = /^(?:(?:the )?(?:game|match) (?:to )?(?:feature|have|see) )?(over|more than|under|fewer than|less than) (\d+(?:\.\d+)?) (?:total )?goals$/i.exec(m)
   if (goals) {
     const over = /^(over|more than)$/i.test(goals[1]) === yes
-    return { ...tip, market: 'Total Goals', pick: `${over ? 'Over' : 'Under'} ${goals[2]}` }
+    return as({ ...tip, market: 'Total Goals', pick: `${over ? 'Over' : 'Under'} ${goals[2]}` })
   }
-  if (/^both (?:teams|sides) to score$/i.test(m)) return { ...tip, market: 'Both Teams To Score', pick: yes ? 'Yes' : 'No' }
+  if (/^both (?:teams|sides) to score$/i.test(m)) return as({ ...tip, market: 'Both Teams To Score', pick: yes ? 'Yes' : 'No' })
   // "<team> to score" / "<team> to keep a clean sheet" (2026-12-13: "Brest to keep a clean
   // sheet: Yes" was graded void), when the team is one of the two sides.
   const team = /^(.+?) to (score|keep a clean sheet)$/i.exec(m)
   const side = team ? pickedSide(team[1], home, away) : null
-  if (side) return { ...tip, market: /^score$/i.test(team[2]) ? 'Team To Score' : 'Clean Sheet', side, pick: yes ? 'Yes' : 'No' }
+  if (team && side) return as({ ...tip, market: /^score$/i.test(team[2]) ? 'Team To Score' : 'Clean Sheet', side, pick: yes ? 'Yes' : 'No' })
   return tip
 }
 
@@ -146,6 +173,7 @@ const MARKET_GROUPS = new Set(['Match Result', 'Both Teams To Score', 'Total Goa
  * "Over 2.5 goals", "Both sides to score" and one per "<team> to score" among them): the app's
  * market for the tip as `questionTip` reads it, "Team To Score" / "Clean Sheet" for a team that
  * is not one of the two sides, "Corners" / "Cards", else "Other".
+ * @param {Tip | null | undefined} tip @param {string | undefined} home @param {string | undefined} away
  */
 export function marketGroup(tip, home, away) {
   const c = canonicalMarket(questionTip(tip, home, away)?.market)
@@ -163,10 +191,14 @@ const FIRST_GOAL = /^(first to score|first goal|team to score first|first team t
 /**
  * Grade one tip against a final score: 'won' | 'lost' | 'void'.
  * 'void' = a market a scoreline cannot settle (handicaps, scorers, unnamed lines).
+ * @param {Tip | null | undefined} input
+ * @param {number | null | undefined} hg @param {number | null | undefined} ag
+ * @param {string | undefined} home @param {string | undefined} away
+ * @returns {'won' | 'lost' | 'void'}
  */
-export function settleTip(tip, hg, ag, home, away) {
-  if (hg == null || ag == null || !tip) return 'void'
-  tip = questionTip(tip, home, away)
+export function settleTip(input, hg, ag, home, away) {
+  if (hg == null || ag == null || !input) return 'void'
+  const tip = questionTip(input, home, away)
   if ((tip.market === 'Team To Score' || tip.market === 'Clean Sheet') && (tip.side === 'home' || tip.side === 'away')) {
     const yes = String(tip.pick).toLowerCase() === 'yes'
     const happened = tip.market === 'Team To Score' ? (tip.side === 'home' ? hg : ag) > 0 : (tip.side === 'home' ? ag : hg) === 0
@@ -236,18 +268,24 @@ export function settleTip(tip, hg, ag, home, away) {
 // were never published by the source, so we drop them instead of showing them.
 
 /** Odds provenance for a legacy tip that has no `oddsKind`. */
+/** @param {Tip} tip */
 function legacyOddsKind(tip) {
   if (tip.source === 'model') return 'model-fair'
   if (tip.source === 'oddsapi') return 'bookmaker'
-  if (tip.source === 'sk' && /moneyline/i.test(tip.market)) return 'quoted'
-  if (['fw', 'ds', 'jb'].includes(tip.source)) return 'quoted'
+  if (tip.source === 'sk' && /moneyline/i.test(tip.market ?? '')) return 'quoted'
+  if (['fw', 'ds', 'jb'].includes(tip.source ?? '')) return 'quoted'
   return null
 }
 
+/**
+ * A tip with its provenance made explicit: placeholder odds and confidence dropped.
+ * @template {Tip} T
+ * @param {T} tip
+ */
 export function normalizeTip(tip) {
   const oddsKind = 'oddsKind' in tip ? tip.oddsKind : legacyOddsKind(tip)
-  const odds = oddsKind && Number.isFinite(tip.odds) ? tip.odds : null
-  const confidence = tip.source === 'model' && Number.isFinite(tip.confidence) ? tip.confidence : null
+  const odds = oddsKind && typeof tip.odds === 'number' && Number.isFinite(tip.odds) ? tip.odds : null
+  const confidence = tip.source === 'model' && typeof tip.confidence === 'number' && Number.isFinite(tip.confidence) ? tip.confidence : null
   return { ...tip, kind: sourceKind(tip.source), odds, oddsKind: odds == null ? null : oddsKind, confidence }
 }
 
@@ -255,16 +293,21 @@ export function normalizeTip(tip) {
  * Legacy repair: a scraped scoreline used the source's home/away order even when the
  * fixture listed the teams the other way round. If the same source's Match Result
  * contradicts its Correct Score orientation, flip the scoreline.
+ * @template {Tip} T
+ * @param {T[]} tips @param {string | undefined} home @param {string | undefined} away
+ * @returns {T[]}
  */
 function repairScoreOrientation(tips, home, away) {
+  /** @type {Record<string, Outcome | null>} */
   const resultBySource = {}
   for (const t of tips) {
-    if (isResultMarket(t.market) && !(t.source in resultBySource)) resultBySource[t.source] = pickOutcome(t, home, away)
+    const src = String(t.source)
+    if (isResultMarket(t.market) && !(src in resultBySource)) resultBySource[src] = pickOutcome(t, home, away)
   }
   return tips.map((t) => {
-    if (!/correct score/i.test(t.market)) return t
+    if (!/correct score/i.test(t.market ?? '')) return t
     const mm = String(t.pick).match(/^(\d+)-(\d+)$/)
-    const o = resultBySource[t.source]
+    const o = resultBySource[String(t.source)]
     if (!mm || !o || o === 'draw') return t
     const [a, b] = [+mm[1], +mm[2]]
     const scoreSays = a > b ? 'home' : b > a ? 'away' : 'draw'
@@ -272,13 +315,17 @@ function repairScoreOrientation(tips, home, away) {
   })
 }
 
-/** Where `match.probs` came from: bookmaker market prices or the model. */
+/**
+ * Where `match.probs` came from: bookmaker market prices or the model.
+ * @param {PredMatch} match
+ * @returns {string | null}
+ */
 export function probsSourceOf(match) {
   if (match.probsSource) return match.probsSource
   if (!match.probs) return null
   if (match.tips?.some((t) => t.source === 'oddsapi')) return 'market'
   const independent = match.link && !String(match.link).includes('bettingexpert')
-  if (independent && match.tips?.some((t) => t.source === 'sk' && /moneyline/i.test(t.market))) return 'market'
+  if (independent && match.tips?.some((t) => t.source === 'sk' && /moneyline/i.test(t.market ?? ''))) return 'market'
   return 'model'
 }
 
@@ -292,14 +339,21 @@ export function probsSourceOf(match) {
 // its numbers, and never used as a headline, consensus vote, selection or new grade.
 // Seeded match probabilities are hidden the same way.
 
+/** @param {Tip} t */
 export const isRetiredModelTip = (t) => t.source === 'model' && !t.modelVersion
 
+/** @template {Tip} T @param {T} t @returns {T} */
 function retireTip(t) {
   return isRetiredModelTip(t) ? { ...t, retired: true, prob: null, odds: null, oddsKind: null, confidence: null } : t
 }
 
+/**
+ * A stored match normalised on read: tip provenance, retired placeholder tips, probability source.
+ * @template {PredMatch} M
+ * @param {M} match
+ */
 export function normalizeMatch(match) {
-  const tips = repairScoreOrientation((match.tips || []).map(normalizeTip).map(retireTip), match.home, match.away)
+  const tips = repairScoreOrientation((match.tips || []).map((t) => retireTip(normalizeTip(t))), match.home, match.away)
   const league = match.league && match.league !== 'Live fixture' ? match.league : null
   const src = probsSourceOf(match)
   if (src === 'model' && !match.modelVersion) return { ...match, league, tips, probs: null, probsSource: 'unavailable' }
@@ -309,6 +363,9 @@ export function normalizeMatch(match) {
 /**
  * Old slates hold one BetPredict accumulator per size without a ticket number: read each
  * as ticket 1 of 1. Entries that already carry a ticket are returned unchanged.
+ * @template {{ ticket?: unknown, status?: unknown }} A
+ * @param {A[] | null | undefined} accas
+ * @returns {Array<A & { ticket?: unknown, ticketsBuilt?: number }> | null | undefined}
  */
 export function normalizeAccumulators(accas) {
   if (!Array.isArray(accas)) return accas
@@ -318,23 +375,28 @@ export function normalizeAccumulators(accas) {
 /**
  * Normalise a slate on read. `legacyModel` is true when the slate holds tips of the
  * retired placeholder; its accumulators built before tickets existed are flagged `legacy`
- * (their chances and fair odds came from the seeded numbers).
+ * (their chances and fair odds came from the seeded numbers). Generic over the caller's slate type.
+ * @template S
+ * @param {S} packed
+ * @returns {S}
  */
 export function normalizeSlate(packed) {
   if (!packed) return packed
-  const slate = unpackLegs(packed)
+  const slate = /** @type {{ sports?: Array<{ matches: PredMatch[] }>, accumulators?: Array<{ ticket?: unknown, status?: unknown }> }} */ (unpackLegs(packed))
   const legacyModel = (slate.sports || []).some((s) => (s.matches || []).some((m) => (m.tips || []).some(isRetiredModelTip)))
+  /** @type {Record<string, unknown>} */
   const out = { ...slate, legacyModel, sports: (slate.sports || []).map((s) => ({ ...s, matches: s.matches.map(normalizeMatch) })) }
-  if (Array.isArray(slate.accumulators)) {
+  const stored = slate.accumulators
+  if (Array.isArray(stored)) {
     // Only accumulators from before tickets existed (no `ticket` on the stored entry) can have
     // been built from the placeholder's numbers; tickets are always built from the
     // normalised slate, so a rebuilt slate that still holds old tips does not taint them.
-    out.accumulators = normalizeAccumulators(slate.accumulators).map((a, i) => {
-      const stored = slate.accumulators[i]
-      return legacyModel && stored.status === 'built' && stored.ticket == null ? { ...a, legacy: true } : a
+    out.accumulators = (normalizeAccumulators(stored) ?? []).map((a, i) => {
+      const was = stored[i]
+      return legacyModel && was.status === 'built' && was.ticket == null ? { ...a, legacy: true } : a
     })
   }
-  return out
+  return /** @type {S} */ (/** @type {unknown} */ (out))
 }
 
 // ---------------------------------------------------------------------------
@@ -351,23 +413,29 @@ export function normalizeSlate(packed) {
  * The expert verdict on a match's result. Counts are the raw votes; `rho` (the measured
  * dependence of the expert sources, stats.dependence.rho) adds `nEff` and
  * `independentSources` ("≈ 1.5 independent"); without it both are null, never guessed.
+ * @param {PredMatch} match
+ * @param {{ rho?: number | null }} [opts]
  */
 export function buildConsensus(match, { rho = null } = {}) {
+  /** @type {Map<string, Vote>} */
   const votes = new Map()
   const conflicted = new Set()
   for (const t of match.tips || []) {
     if (t.retired) continue
     const o = pickOutcome(t, match.home, match.away)
     if (!o) continue
-    if (!votes.has(t.source)) votes.set(t.source, { source: t.source, outcome: o, tip: t })
-    else if (votes.get(t.source).outcome !== o) conflicted.add(t.source)
+    const src = String(t.source)
+    const had = votes.get(src)
+    if (!had) votes.set(src, { source: src, outcome: o, tip: t })
+    else if (had.outcome !== o) conflicted.add(src)
   }
   const experts = [...votes.values()].filter((v) => sourceKind(v.source) === 'expert')
+  /** @type {Record<Outcome, number>} */
   const counts = { home: 0, draw: 0, away: 0 }
   for (const v of experts) counts[v.outcome]++
   const n = experts.length
   const max = Math.max(counts.home, counts.draw, counts.away)
-  const leaders = Object.keys(counts).filter((k) => counts[k] === max && max > 0)
+  const leaders = /** @type {Outcome[]} */ (Object.keys(counts)).filter((k) => counts[k] === max && max > 0)
   const outcome = leaders.length === 1 ? leaders[0] : null
 
   let status = 'none'
@@ -375,16 +443,20 @@ export function buildConsensus(match, { rho = null } = {}) {
   else if (n > 1) status = !outcome ? 'split' : max === n ? 'unanimous' : 'majority'
 
   const marketVote = votes.get('oddsapi')?.outcome ?? null
+  /** @type {Outcome | null} */
   let market = marketVote
   if (!market && probsSourceOf(match) === 'market' && match.probs) {
     const p = match.probs
-    market = p.home >= p.away && p.home >= (p.draw || 0) ? 'home' : p.away >= (p.draw || 0) ? 'away' : 'draw'
+    const [h, d, a] = [p.home ?? NaN, p.draw || 0, p.away ?? NaN]
+    market = h >= a && h >= d ? 'home' : a >= d ? 'away' : 'draw'
   }
   // The model's side: a model tip, else the published football model's forecast (M-12/M-13),
   // which gives probabilities but no tips. Only a match carrying `modelInfo` has a real one.
+  /** @type {Outcome | null} */
   let model = votes.get('model')?.outcome ?? null
   const mf = match.modelInfo && match.forecasts?.model?.probs
   if (!model && Array.isArray(mf) && mf.length >= 2) {
+    /** @type {Outcome[]} */
     const keys = mf.length === 3 ? ['home', 'draw', 'away'] : ['home', 'away']
     model = keys[mf.indexOf(Math.max(...mf))]
   }
@@ -418,14 +490,20 @@ export const OUTCOME_LABEL = { home: 'Home', draw: 'Draw', away: 'Away' }
  * fully dependent (n_eff = 1): the cautious choice, stated in the result. Null (never a guess)
  * without a market price, an expert pick, or ≥ MIN_FAVOURITE_MATCHES settled priced matches.
  * `model` is stats.consensusModel; `rho` is stats.dependence.rho.
+ * @param {PredMatch} match
+ * @param {{ n: number, experts: Vote[] } | null | undefined} consensus
+ * @param {{ favourite?: { n: number, rate: number } | null, confusion?: Record<string, Record<string, Record<string, number>> | undefined> } | null | undefined} model
+ * @param {number | null} [rho]
  */
 export function consensusProbability(match, consensus, model, rho = null) {
   const fav = model?.favourite
-  if (!consensus?.n || probsSourceOf(match) !== 'market' || !match.probs) return null
+  const probs = match.probs
+  if (!model || !consensus?.n || probsSourceOf(match) !== 'market' || !probs) return null
   if (!fav || fav.n < MIN_FAVOURITE_MATCHES || !(fav.rate > 0 && fav.rate < 1)) return null
-  const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(match.probs[k]))
+  const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(probs[/** @type {Outcome} */ (k)]))
   if (keys.length < 2 || consensus.experts.some((e) => !keys.includes(e.outcome))) return null
-  const prior = Object.fromEntries(keys.map((k) => [k, match.probs[k]]))
+  /** @type {Record<string, number>} */
+  const prior = Object.fromEntries(keys.map((k) => [k, /** @type {number} */ (probs[/** @type {Outcome} */ (k)])]))
   const picks = consensus.experts.map((e) => ({ outcome: e.outcome, confusion: confusionPosterior(model.confusion?.[e.source], { priorAccuracy: fav.rate, strength: TRACK_RECORD_STRENGTH, keys }) }))
   const n = picks.length
   const eff = rho == null ? 1 : effectiveSources(n, rho)
