@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Star } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
 import { AccuracyBars } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
@@ -9,6 +9,38 @@ import { fmtInt, fmtPct, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
+import { usePrefs, involvesFollowed } from '../hooks/usePrefs.js'
+
+/** The matches of the teams the viewer follows, first on the Overview (2026-12-18). */
+export function YourTeamsPanel({ matches, go }) {
+  const { followed, isFollowed } = usePrefs()
+  if (!followed.length) return null
+  const mine = matches.filter((m) => involvesFollowed(m, isFollowed))
+  const shown = mine.slice(0, 6)
+  return (
+    <Panel
+      title={<><Star {...ICON} /> Your teams</>}
+      meta={`${followed.length} followed team${followed.length === 1 ? '' : 's'} · ${mine.length} match${mine.length === 1 ? '' : 'es'} on this slate`}
+      actions={mine.length ? <button type="button" className="btn btn--ghost" onClick={() => go('/predictions', { teams: 'followed' })}>Show all <ArrowUpRight {...ICON} size={14} /></button> : null}
+    >
+      {shown.length ? (
+        <ul className="compact-list">
+          {shown.map((m) => (
+            <li key={`${m.sportKey}:${m.id}`}>
+              <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
+              <span className="compact-meta">
+                {m.headline ? <span>{m.headline.pick}</span> : <span className="muted">No prediction yet</span>}
+                <span className="muted num">{m.time ?? m.kickoff}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState title="None of your teams play on this day">Following: {followed.slice(0, 6).join(', ')}{followed.length > 6 ? ` and ${followed.length - 6} more` : ''}.</EmptyState>
+      )}
+    </Panel>
+  )
+}
 
 export default function Overview({ matches, allMatches = matches, slate, stats, dates = [], sourcesMap, go, onAsk, origins }) {
   // Games the record counts on another day are left out of the figures, as on Results (live
@@ -61,6 +93,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
       <QuickActions go={go} onAsk={onAsk} />
 
       <div className="overview-grid">
+        <YourTeamsPanel matches={matches} go={go} />
         <YourBetsPanel slate={slate} go={go} />
         <FeaturedAccaPanel slate={slate} go={go} />
         <ConsensusPanel matches={matches} go={go} />

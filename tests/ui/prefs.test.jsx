@@ -160,3 +160,31 @@ describe('My teams filter', () => {
     expect(screen.getByText('None of your teams play on this day')).toBeInTheDocument()
   })
 })
+
+describe('Overview: Your teams', async () => {
+  const { YourTeamsPanel } = await import('../../src/pages/Overview.jsx')
+  function Wrap({ go }) {
+    const prefs = usePrefsState()
+    return <PrefsContext.Provider value={prefs}><YourTeamsPanel matches={matches} go={go} /></PrefsContext.Provider>
+  }
+  it('shows nothing until a team is followed', () => {
+    const { container } = render(<Wrap go={() => {}} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+  it("lists the followed teams' matches and opens them on Predictions", async () => {
+    window.localStorage.setItem(FOLLOW_KEY, JSON.stringify(['leeds']))
+    const go = vi.fn()
+    render(<Wrap go={go} />)
+    expect(screen.getByText('1 followed team · 1 match on this slate')).toBeInTheDocument()
+    expect(screen.getByText('Leeds to win')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Show all/ }))
+    expect(go).toHaveBeenCalledWith('/predictions', { teams: 'followed' })
+  })
+  it('says when none of them play', () => {
+    window.localStorage.setItem(FOLLOW_KEY, JSON.stringify(['Spurs', 'A', 'B', 'C', 'D', 'E', 'F']))
+    render(<Wrap go={() => {}} />)
+    expect(screen.getByText('None of your teams play on this day')).toBeInTheDocument()
+    expect(screen.getByText(/Following: Spurs, A, B, C, D, E and 1 more\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull()
+  })
+})
