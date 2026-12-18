@@ -341,6 +341,19 @@ describe('results collection', () => {
 })
 
 describe('fetch-predictions run (mocked providers)', () => {
+  it('quarantines a malformed fixture before it reaches the slate, and says so in the report', async () => {
+    quiet()
+    const { fetchAllFixtures } = await import('../../scripts/fetch-predictions.mjs')
+    stubNetwork([
+      ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea'], ['arsenal-vs-arsenal', '17:00', 'Arsenal', 'Arsenal']])],
+      ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
+    ])
+    const { fixturesBySport, report } = await fetchAllFixtures({ now: new Date('2026-12-04T12:00:00Z') })
+    expect(fixturesBySport.football.map((f) => `${f.home} v ${f.away}`)).toEqual(['Arsenal v Chelsea'])
+    expect(report).toMatchObject({ status: 'ok', count: 1, rejected: 1 })
+    expect(report.rejectReasons[0]).toMatch(/home and away are the same team/)
+  })
+
   it('builds, writes and saves a slate with an honest integration report', async () => {
     quiet()
     const { run, fetchAllFixtures, addOddsApi } = await import('../../scripts/fetch-predictions.mjs')
@@ -457,19 +470,19 @@ describe('fetch-predictions run (mocked providers)', () => {
         { key: 'basketball_nba', group: 'Basketball', active: true }, { key: 'cricket_ipl', group: 'Cricket', active: true },
         { key: 'soccer_epl', group: 'Soccer', active: true }, { key: 'soccer_korea_kleague1', group: 'Soccer', active: true }, // not configured: never requested
       ]],
-      [/\/sports\/soccer_epl\/odds\?(?=.*markets=h2h%2Ctotals)(?=.*regions=uk&)/, [{ home_team: 'Arsenal', away_team: 'Chelsea', bookmakers: [{ markets: [
+      [/\/sports\/soccer_epl\/odds\?(?=.*markets=h2h%2Ctotals)(?=.*regions=uk&)/, [{ home_team: 'Arsenal', away_team: 'Chelsea', commence_time: '2026-12-05T15:00:00Z', bookmakers: [{ markets: [
         { key: 'h2h', outcomes: [{ name: 'Arsenal', price: 1.8 }, { name: 'Chelsea', price: 4.5 }, { name: 'Draw', price: 3.7 }] },
         { key: 'totals', outcomes: [{ name: 'Over', point: 2.5, price: 1.9 }, { name: 'Under', point: 2.5, price: 1.95 }] },
       ] }] }]],
-      ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D' }]],
+      ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', commence_time: '2026-12-05T19:00:00Z', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D', commence_time: '2026-12-05T20:00:00Z' }]],
     ])
     const extras = { football: new Map(), basketball: new Map(), cricket: new Map() }
     const fetchFn = globalThis.fetch
-    expect(await addOddsApi(extras)).toMatchObject({ status: 'ok', count: 2 })
+    expect(await addOddsApi(extras, { now: new Date('2026-12-05T12:00:00Z') })).toMatchObject({ status: 'ok', count: 2 })
     expect(extras.football.get('arsenal|chelsea')).toMatchObject({ totals: { line: 2.5 }, goals: { model: 'dc' } })
     expect(fetchFn.mock.calls.some(([u]) => String(u).includes('kleague'))).toBe(false)
     stubNetwork([['https://api.the-odds-api.com/v4/sports?', { status: 500, body: 'x' }]])
-    expect(await addOddsApi(extras)).toMatchObject({ status: 'error' })
+    expect(await addOddsApi(extras, { now: new Date('2026-12-05T12:00:00Z') })).toMatchObject({ status: 'error' })
   }, 60000)
 })
 

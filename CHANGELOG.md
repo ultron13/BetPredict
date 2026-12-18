@@ -16,6 +16,11 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   `npm run typecheck`, for a growing list of files. The money, odds, EV, score-matrix,
   ratings, dates and logger modules pass it with no explicit `any`.
 
+- Feed validation (`scripts/lib/feed-validation.mjs`): every scraped source, bettingexpert
+  fixtures and The Odds API events are checked before they reach a slate. Malformed entries are
+  quarantined, bad tips and impossible prices removed, and the source's report and the Data
+  sources page say how many.
+
 **Changed**
 - Every `/api` error is an RFC 7807 problem document (`application/problem+json`): `type`,
   `title`, `status`, `detail`, `instance` and `requestId`, with the old `error` code and

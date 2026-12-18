@@ -68,8 +68,23 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   document them and add any missing index sets.
 - [ ] Generic `Idempotency-Key` header support for state-changing POSTs (replayed response
   within a TTL), backed by the shared Redis store.
-- [ ] Schema validation of external source payloads at ingestion (reject or quarantine
-  malformed feeds before they reach a slate), with tests per source.
+- [x] **Ingestion validation for every external feed** (iteration 4, 2026-12-18).
+  `scripts/lib/feed-validation.mjs` (in the strict type-check) sits between each source's
+  parser and the slate merge in `scripts/fetch-predictions.mjs`. Entries with an unusable
+  identity are quarantined: team names that are empty, over 80 characters, or contain markup
+  or control characters, the same team twice, a kick-off that isn't an ISO instant or is more
+  than 400 days from the slate's day, a bad `HH:MM`/`TBD` clock or match date, an impossible
+  score, a non-https link or one off the source's own host. Malformed tips (odds outside
+  (1, 1000], confidence outside 0–100) and non-probability vectors are pruned from entries that
+  are kept, without mutating the parser's objects. The Odds API's raw events are checked
+  before `eventToEntry`: impossible bookmaker prices are removed so they can't skew the
+  consensus average, and events with unusable teams or start are rejected. Each source's
+  report gains `rejected`, `pruned` and `rejectReasons` (first 5), its `count` becomes what
+  was accepted, and a source whose every entry failed is an `error`. Every rejection logs a
+  structured `feed_entry_rejected` / `feed_entry_pruned` line. The Data sources page adds a
+  "N malformed entries left out by validation" note. Kick-off windows are anchored to the
+  slate's date, not the wall clock, so back-fills and tests don't expire. Tests:
+  `tests/scripts/feed-validation.test.mjs`, a pipeline quarantine case, a provider-row note.
 
 ## Phase 3: Prediction engine and domain features
 
@@ -107,6 +122,9 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 - CLI entry scripts (`scripts/*.mjs`) still print free text with `console.*` (allowed by the
   lint rule on purpose); when they run in-process on Vercel their library calls are already
   structured, but their own summary lines are not.
+- Results ingestion (`scripts/lib/results.mjs`, the TheSportsDB / OpenLigaDB / Odds API
+  scores used for settlement) is not yet behind `feed-validation.mjs`; a corrupt score feed
+  could still mis-settle a tip. Next Phase 2 candidate after the idempotency work.
 - The browser logger only writes to the console; a client error-reporting endpoint
   (`POST /api/client-errors`, rate limited) would get UI crashes into the server log.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,
