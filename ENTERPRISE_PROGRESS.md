@@ -73,7 +73,7 @@ final phase, not before.
   expert consensus and its probability) and the modules it imports, `shared/aggregate.mjs`
   (opinion pools, naive Bayes, κ, source dependence) and `shared/legPack.mjs` (packed ticket
   legs), plus `shared/forecasts.mjs` (frozen forecasts), joined the strict check: 126 errors
-  fixed, and the one explicit `any` in the shared code (`confusionPosterior`'s counts) is gone.
+  fixed, and `confusionPosterior`'s explicit `any` is gone (`slip.mjs` still has three).
   Typedefs `Tip`, `PredMatch`, `Vote`, `Outcome`, `ProbVector`, `Confusion`, `Forecasts`.
   `normalizeTip`, `normalizeMatch`, `normalizeSlate`, `questionTip`, `packLegs` and
   `unpackLegs` are generic over the caller's object, so callers keep their own field types.
