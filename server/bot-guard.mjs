@@ -66,7 +66,7 @@ const MESSAGES = {
  *   mode?: BotGuardMode,
  *   burstLimit?: number,
  *   store?: import('express-rate-limit').Store,
- *   log?: (level: string, msg: string, fields?: Record<string, unknown>) => void,
+ *   log?: import('../shared/logger.mjs').LogFn,
  *   onRefuse?: (reason: BotReason) => void,
  * }} [options]
  * @returns {Middleware[]}

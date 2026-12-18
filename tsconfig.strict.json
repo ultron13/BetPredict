@@ -55,6 +55,8 @@
     "scripts/fetch-predictions.mjs",
     "server/refresh.mjs",
     "server/cron.mjs",
-    "server/auto-update.mjs"
+    "server/auto-update.mjs",
+    "server/app.mjs",
+    "server/build.mjs"
   ]
 }

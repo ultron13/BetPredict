@@ -243,12 +243,22 @@ final phase, not before.
   store in its type, as every caller already passed them. The fetch script's `out` and the
   settle script's `dataDir` accept `null` in their types, which Vercel already passes. No
   behaviour change.
-- [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 29): `server/app.mjs` 81 and
-  `server/build.mjs` 9. `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
-  (slates, summaries) are still typed as parsed JSON: each reader should declare what it
-  stored. Next: `app.mjs` (it is large, so possibly over two iterations), then `build.mjs`.
-  JSX components are not type-checked at all yet.
+- [x] **Strict ratchet: the main app and its wiring** (iteration 30, 2026-12-18).
+  `server/app.mjs` and `server/build.mjs` join `tsconfig.strict.json` and the ratchet floor,
+  so every file in `server/` and `api/` now passes strict + noImplicitAny. `createApp` has a
+  declared options type (`AppOptions`); its store is a subset of the Redis store module, so
+  slates still come back as parsed JSON (see below). The in-process cache, the stored-summary
+  helper and `withTimeout` are generic, and route handlers get Express's request and response
+  types through a typed `route()` wrapper. The last explicit `any` (the rate-limit store) is
+  now `express-rate-limit`'s `Store`; `@types/cors` and `@types/compression` were added as dev
+  dependencies. Every module that takes a logger now uses the shared `LogFn` type. Two shared
+  types were widened to match the data: a job record's `finishedAt` may be `null`, and the
+  favourite's hit rate in the stats may be `null` before any match settles (the consensus
+  estimate already returned nothing then; its guard now says so). No behaviour change.
+- [ ] Continue the strict ratchet into the frontend: `src/` lib+hooks ~405 strict errors.
+  Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed
+  JSON: each reader should declare what it stored. JSX components are not type-checked at
+  all yet.
 
 ## Phase 2: Database, caching and data integrity
 

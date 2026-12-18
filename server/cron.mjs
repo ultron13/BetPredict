@@ -55,7 +55,7 @@ export function bearerMatches(header, secret) {
  *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
  *   tasks?: string[],
  *   now?: () => Date, minutes?: number, lockTtlMs?: number,
- *   log?: (level: string, msg: string, extra?: object) => void,
+ *   log?: import('../shared/logger.mjs').LogFn,
  *   afterRun?: ((task: string) => unknown) | null,
  * }} options
  */

@@ -492,25 +492,27 @@ export const OUTCOME_LABEL = { home: 'Home', draw: 'Draw', away: 'Away' }
  * `model` is stats.consensusModel; `rho` is stats.dependence.rho.
  * @param {PredMatch} match
  * @param {{ n: number, experts: Vote[] } | null | undefined} consensus
- * @param {{ favourite?: { n: number, rate: number } | null, confusion?: Record<string, Record<string, Record<string, number>> | undefined> } | null | undefined} model
+ * @param {{ favourite?: { n: number, rate: number | null } | null, confusion?: Record<string, Record<string, Record<string, number>> | undefined> } | null | undefined} model
  * @param {number | null} [rho]
  */
 export function consensusProbability(match, consensus, model, rho = null) {
   const fav = model?.favourite
   const probs = match.probs
   if (!model || !consensus?.n || probsSourceOf(match) !== 'market' || !probs) return null
-  if (!fav || fav.n < MIN_FAVOURITE_MATCHES || !(fav.rate > 0 && fav.rate < 1)) return null
+  // No settled favourite yet (rate null) is no measured accuracy: no estimate, as for 0 or 1.
+  const rate = fav?.rate
+  if (!fav || fav.n < MIN_FAVOURITE_MATCHES || rate == null || !(rate > 0 && rate < 1)) return null
   const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(probs[/** @type {Outcome} */ (k)]))
   if (keys.length < 2 || consensus.experts.some((e) => !keys.includes(e.outcome))) return null
   /** @type {Record<string, number>} */
   const prior = Object.fromEntries(keys.map((k) => [k, /** @type {number} */ (probs[/** @type {Outcome} */ (k)])]))
-  const picks = consensus.experts.map((e) => ({ outcome: e.outcome, confusion: confusionPosterior(model.confusion?.[e.source], { priorAccuracy: fav.rate, strength: TRACK_RECORD_STRENGTH, keys }) }))
+  const picks = consensus.experts.map((e) => ({ outcome: e.outcome, confusion: confusionPosterior(model.confusion?.[e.source], { priorAccuracy: rate, strength: TRACK_RECORD_STRENGTH, keys }) }))
   const n = picks.length
   const eff = rho == null ? 1 : effectiveSources(n, rho)
   return {
     prob: naiveBayes(prior, picks, { temper: eff / n }),
     prior, n, nEff: eff, assumedDependent: rho == null,
-    favouriteRate: fav.rate, favouriteN: fav.n,
+    favouriteRate: rate, favouriteN: fav.n,
     settledPicks: Object.fromEntries(consensus.experts.map((e) => [e.source, Object.values(model.confusion?.[e.source] ?? {}).reduce((s, row) => s + Object.values(row).reduce((a, b) => a + b, 0), 0)])),
   }
 }

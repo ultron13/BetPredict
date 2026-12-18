@@ -64,7 +64,7 @@ const failed = (/** @type {TickResult | undefined} */ r) => r?.reason === 'error
 
 /**
  * @param {{ refresher: import('./refresh.mjs').Refresher, store: SlateStore, minutes?: number, now?: () => Date,
- *   log?: (level: string, msg: string, fields?: object) => void, timers?: Timers, firstDelayMs?: number }} options
+ *   log?: import('../shared/logger.mjs').LogFn, timers?: Timers, firstDelayMs?: number }} options
  */
 export function createAutoUpdater({
   refresher, store, minutes = autoUpdateMinutes(), now = () => new Date(), log = () => {},

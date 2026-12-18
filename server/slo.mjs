@@ -34,7 +34,7 @@ const minutesSince = (iso, now) => {
   return Number.isFinite(t) ? Math.max(0, Math.round((now - t) / 60_000)) : null
 }
 
-/** @typedef {{ type?: string, status?: string, finishedAt?: string } | null | undefined} JobRecord */
+/** @typedef {{ type?: string, status?: string, finishedAt?: string | null } | null | undefined} JobRecord */
 
 /**
  * The newest successful job of `type` among the records, in any order.

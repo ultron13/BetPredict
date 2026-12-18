@@ -38,8 +38,8 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
   // The scheduled endpoints' runner (V-4). The container route spawns the steps, as the admin
   // refresh does. On Vercel they run in this process (V-3); that refresher is not given to the
   // admin console, whose "Refresh now" would outlive the response there.
-  const cronRefresher = server ? refresher : makeRefresher({ log, steps: IN_PROCESS_STEPS, onDone: () => clearCache() })
-  const autoUpdater = server ? createAutoUpdater({ refresher, store, minutes: config.autoUpdateMinutes, log }) : null
+  const cronRefresher = refresher ?? makeRefresher({ log, steps: IN_PROCESS_STEPS, onDone: () => clearCache() })
+  const autoUpdater = refresher ? createAutoUpdater({ refresher, store, minutes: config.autoUpdateMinutes, log }) : null
   const app = createApp({
     log,
     assistant: assistantFromEnv(env, { log }),

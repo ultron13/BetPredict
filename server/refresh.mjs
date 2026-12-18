@@ -57,7 +57,7 @@ export const IN_PROCESS_STEPS = {
 
 /**
  * @param {{ spawn?: SpawnFn, command?: string, args?: string[] | null, steps?: Record<string, Step>,
- *   log?: (level: string, msg: string, fields?: object) => void, now?: () => Date, onDone?: (last: LastRun) => void }} [options]
+ *   log?: import('../shared/logger.mjs').LogFn, now?: () => Date, onDone?: (last: LastRun) => void }} [options]
  */
 export function createRefresher({
   spawn = nodeSpawn, command = process.execPath, args = null,

@@ -23,7 +23,7 @@ export const BACKUP_KEEP = 30
  * @param {{
  *   getClient: () => Promise<import('../scripts/redis-dump.mjs').DumpClient>, blob?: BlobStore | null,
  *   env?: Record<string, string | undefined>, now?: () => Date, keep?: number,
- *   log?: (level: string, msg: string, fields?: Record<string, unknown>) => void
+ *   log?: import('../shared/logger.mjs').LogFn
  * }} opts
  */
 export async function runBackup({ getClient, blob = null, env = process.env, now = () => new Date(), keep = BACKUP_KEEP, log = () => {} }) {
