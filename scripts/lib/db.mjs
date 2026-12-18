@@ -755,6 +755,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
 /* c8 ignore start: needs a live Redis (checked by the smoke run in BUILD_STATUS) */
 /** @type {ReturnType<typeof createDb> | undefined} */
 let shared
+/** @typedef {ReturnType<typeof createDb>} Db the application database's helpers */
 /** The application database over the shared Redis connection (scripts/lib/store.mjs). */
 export async function getDb() {
   if (!shared) {

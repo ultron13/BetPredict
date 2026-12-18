@@ -21,6 +21,7 @@
     "server/rate-store.mjs",
     "server/slo.mjs",
     "server/metrics.mjs",
-    "server/conversations.mjs"
+    "server/conversations.mjs",
+    "server/auth.mjs"
   ]
 }

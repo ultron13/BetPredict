@@ -112,16 +112,25 @@ final phase, not before.
   branches. `server/idempotency.mjs`'s Redis interface now matches node-redis's real `SET`
   options. No behaviour change, apart from the in-memory test double: it now rejects a batch
   op named after an inherited property (such as `toString`), which it used to try to run.
+- [x] **Strict ratchet: sign-in and sessions** (iteration 17, 2026-12-18). `server/auth.mjs`
+  (password hashing, session cookies, CSRF guard, sign-in throttling, the second factor,
+  self-exclusion and the account routes) joined the strict check: 76 errors fixed. The
+  signed-in account on `req.user` is now the database's own `DbUser` type everywhere on the
+  server (`server/express-request.d.ts`), and `req.sessionToken` is declared. Routes that run
+  after `requireUser` read the account through one helper, and `createAuth`'s options are
+  typed, including the shared rate-limit store. One edge case no longer crashes: if an account
+  is deleted while its break is being set, the log line is written without the end date
+  instead of throwing.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 16): `server/` ~515, led by
-  `slip-tools` 96, `app` 85, `assistant` 81, `auth` 76, `admin` 63 and `accumulators` 33;
-  the `scripts/` files the server imports add ~970 more (`fetch-predictions` 95, `providers`
-  90, `slate` 82, `stats` 80, `match-stats` 64, …). `src/` lib+hooks ~405. Stored values
-  that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each reader
-  should declare what it stored. Next: `server/auth.mjs` (its imports are now strict), then
-  `server/accumulators.mjs` and `server/admin.mjs`. `refresh.mjs`, `auto-update.mjs` and
-  `cron.mjs` stay blocked by their dynamic imports of pipeline scripts. JSX components are
-  not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 17): `server/` 439 (`slip-tools` 96,
+  `app` 85, `assistant` 81, `admin` 63, `accumulators` 33, `auto-update` 29, `refresh` 20,
+  `cron` 10, `config` 10, `build` 6, `backup` 6); the `scripts/` files the server imports add
+  ~970 more (`fetch-predictions` 95, `providers` 90, `slate` 82, `stats` 80, `match-stats`
+  64, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back (slates,
+  summaries) are still typed as parsed JSON: each reader should declare what it stored.
+  Next: `server/accumulators.mjs` and `server/admin.mjs`, whose own imports are closest to
+  strict. `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic
+  imports of pipeline scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

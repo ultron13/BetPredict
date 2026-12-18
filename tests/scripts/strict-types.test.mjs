@@ -31,7 +31,7 @@ const FLOOR = [
   'shared/mixed.mjs',
   'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
   'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
-  'scripts/lib/store.mjs', 'scripts/lib/db.mjs',
+  'scripts/lib/store.mjs', 'scripts/lib/db.mjs', 'server/auth.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {
