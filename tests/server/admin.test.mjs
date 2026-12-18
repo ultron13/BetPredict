@@ -259,6 +259,27 @@ describe('ADM-06 users', () => {
   })
 })
 
+describe('ADM-06b self-exclusion in the user list (Phase 4)', () => {
+  it('shows the end of a running break, not an ended one, and the break cannot be lifted', async () => {
+    const { db, as, admin, user } = await setup()
+    const until = new Date(Date.now() + 7 * 86_400_000).toISOString()
+    await db.updateUser(user.id, { excludedUntil: until })
+    const row = (list) => list.find((u) => u.id === user.id)
+    expect(row((await as(admin).get('/api/admin/users')).body).excludedUntil).toBe(until)
+    expect(row((await as(admin).get('/api/admin/users')).body).excludedAt).toBeUndefined()
+    expect((await as(admin).get('/api/admin/users')).body.find((u) => u.id === admin.id).excludedUntil).toBeNull()
+
+    // Not an admin action: a patch naming only the break changes nothing.
+    const lift = await as(admin).patch(`/api/admin/users/${user.id}`, { excludedUntil: null })
+    expect(lift.status).toBe(400)
+    expect((await as(admin).patch(`/api/admin/users/${user.id}`, { role: 'user', excludedUntil: null })).body.excludedUntil).toBe(until)
+    expect((await db.getUser(user.id)).excludedUntil).toBe(until)
+
+    await db.updateUser(user.id, { excludedUntil: new Date(Date.now() - 1000).toISOString() })
+    expect(row((await as(admin).get('/api/admin/users')).body).excludedUntil).toBeNull()
+  })
+})
+
 describe('ADM-07 assistant settings and usage', () => {
   const reply = (content) => ({ ok: true, status: 200, json: async () => ({ model: 'm', usage: { total_tokens: 1 }, choices: [{ message: { content }, finish_reason: 'stop' }] }) })
   const loop = () => ({ ok: true, status: 200, json: async () => ({ model: 'm', usage: {}, choices: [{ message: { content: null, tool_calls: [{ id: 'c', type: 'function', function: { name: 'get_accumulator', arguments: '{}' } }] }, finish_reason: 'tool_calls' }] }) })

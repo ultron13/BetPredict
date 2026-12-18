@@ -22,6 +22,7 @@ const QUALITY = { slo: SLO, slateDate: '2026-12-05', generatedAt: '2026-12-05T06
 const USERS = [
   { id: 'me', email: 'admin@example.com', role: 'admin', disabled: false, mfaEnabled: true, createdAt: '2026-12-01T10:00:00.000Z' },
   { id: 'u2', email: 'ann@example.com', role: 'user', disabled: false, createdAt: '2026-12-02T10:00:00.000Z' },
+  { id: 'u3', email: 'bo@example.com', role: 'user', disabled: false, excludedUntil: '2027-01-17T09:00:00.000Z', createdAt: '2026-12-03T10:00:00.000Z' },
 ]
 const SETTINGS = { 'assistant.enabled': true, 'assistant.model': '', 'assistant.ratePerMin': null, 'assistant.maxToolRounds': null }
 const USAGE = [{ tool: 'build_accumulator', calls: 7, errors: 1 }]
@@ -97,6 +98,11 @@ describe('ADM-08 admin console', () => {
     const rows = within(panel('Users')).getAllByRole('row')
     expect(within(rows.find((r) => r.textContent.includes('admin@example.com'))).getByText('On')).toBeInTheDocument()
     expect(within(rows.find((r) => r.textContent.includes('ann@example.com'))).getByText('Off')).toBeInTheDocument()
+    // Phase 4: an account on a self-exclusion break shows its end; nothing offers to lift it.
+    const bo = rows.find((r) => r.textContent.includes('bo@example.com'))
+    expect(within(bo).getByText(/^On a break until /)).toBeInTheDocument()
+    expect(within(bo).queryByRole('button', { name: /lift|end break/i })).toBeNull()
+    expect(within(panel('Users')).getByText(/One account is on a self-exclusion break, which cannot be lifted early/)).toBeInTheDocument()
     expect(await within(panel('Assistant tool usage')).findByText('build_accumulator')).toBeInTheDocument()
     expect(await within(panel('Refresh')).findByText('No manual refresh since the server started.')).toBeInTheDocument()
     expect(await within(panel('Assistant settings')).findByRole('checkbox', { name: 'Assistant on' })).toBeChecked()
@@ -202,13 +208,14 @@ describe('ADM-08 admin console', () => {
     const p = panel('Users')
     await within(p).findByText('ann@example.com')
     expect(within(p).getByRole('combobox', { name: 'Role of admin@example.com' })).toBeDisabled()
-    expect(within(p).getAllByRole('button')).toHaveLength(1) // only Ann's Disable
+    expect(within(p).getAllByRole('button')).toHaveLength(2) // Ann's and Bo's Disable, none on the admin's own row
+    const annRow = () => within(p).getAllByRole('row').find((r) => r.textContent.includes('ann@example.com'))
     await userEvent.selectOptions(within(p).getByRole('combobox', { name: 'Role of ann@example.com' }), 'admin')
     expect(await within(p).findByText('ann@example.com is now an administrator.')).toBeInTheDocument()
     expect(JSON.parse(calls(fn, 'PATCH', '/api/admin/users/u2')[0][1].body)).toEqual({ role: 'admin' })
-    await userEvent.click(within(p).getByRole('button', { name: 'Disable' }))
+    await userEvent.click(within(annRow()).getByRole('button', { name: 'Disable' }))
     expect(await within(p).findByRole('button', { name: 'Enable' })).toBeInTheDocument()
-    expect(within(p).getByText('Disabled')).toBeInTheDocument()
+    expect(within(annRow()).getByText('Disabled')).toBeInTheDocument()
     expect(JSON.parse(calls(fn, 'PATCH', '/api/admin/users/u2')[1][1].body)).toEqual({ disabled: true })
   })
 

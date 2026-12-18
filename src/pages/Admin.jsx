@@ -280,8 +280,9 @@ function UsersPanel() {
   const { user: me } = useAuth() ?? {}
   const load = useLoad(admin.users)
   const act = useAction(load.reload)
+  const onBreak = (load.data ?? []).filter((u) => u.excludedUntil).length
   return (
-    <Panel title="Users" id="admin-users" meta="Disabling an account signs it out everywhere and blocks sign-in. You cannot change your own account.">
+    <Panel title="Users" id="admin-users" meta={`Disabling an account signs it out everywhere and blocks sign-in. You cannot change your own account.${onBreak ? ` ${onBreak === 1 ? 'One account is' : `${onBreak} accounts are`} on a self-exclusion break, which cannot be lifted early.` : ''}`}>
       <Notice notice={act.notice} />
       <PanelBody load={load} empty={{ when: load.data?.length === 0, title: 'No users yet' }}>
         <TableScroll className="table-scroll">
@@ -300,7 +301,7 @@ function UsersPanel() {
                         <option value="admin">Administrator</option>
                       </select>
                     </td>
-                    <td>{u.disabled ? 'Disabled' : 'Active'}</td>
+                    <td>{u.disabled ? 'Disabled' : u.excludedUntil ? `On a break until ${fmtDateTime(u.excludedUntil)}` : 'Active'}</td>
                     <td>{u.mfaEnabled ? 'On' : 'Off'}</td>
                     <td>{fmtDateTime(u.createdAt)}</td>
                     <td>

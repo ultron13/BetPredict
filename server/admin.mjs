@@ -19,6 +19,7 @@ import { settlementCoverage } from '../shared/coverage.mjs'
 import { rateLimit } from 'express-rate-limit'
 import { SOURCES, SOURCE_IDS } from '../shared/sources.mjs'
 import { DbError, SETTINGS } from '../scripts/lib/db.mjs'
+import { activeExclusion } from '../shared/self-exclusion.mjs'
 
 /**
  * @typedef {import('../scripts/lib/db.mjs').Db} Db
@@ -34,7 +35,10 @@ import { DbError, SETTINGS } from '../scripts/lib/db.mjs'
 /** @type {string[]} */
 export const ADMIN_SETTINGS = ['assistant.enabled', 'assistant.model', 'assistant.ratePerMin', 'assistant.maxToolRounds']
 
-const adminUser = (/** @type {DbUser} */ u) => ({ id: u.id, email: u.email, role: u.role, disabled: Boolean(u.disabled), mfaEnabled: Boolean(u.mfa?.enabledAt), createdAt: u.createdAt, updatedAt: u.updatedAt })
+// `excludedUntil`: the end of the account's running self-exclusion break, for support (Phase 4),
+// else null. Only the end date: not when or why it was set. The PATCH below cannot change it: a
+// break is not lifted early, by the user or an administrator.
+const adminUser = (/** @type {DbUser} */ u) => ({ id: u.id, email: u.email, role: u.role, disabled: Boolean(u.disabled), mfaEnabled: Boolean(u.mfa?.enabledAt), excludedUntil: activeExclusion(u), createdAt: u.createdAt, updatedAt: u.updatedAt })
 
 /**
  * Data quality of the retained slates (ADM-05). Counts only; nothing is estimated.

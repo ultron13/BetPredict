@@ -447,7 +447,12 @@ final phase, not before.
 - [ ] Self-exclusion only binds the signed-in account: signed out, the public site is open as
   to any visitor. Stronger options (a device cookie that persists after sign-out, refusing
   sign-up from the same email) need a product decision.
-- [ ] Admin console view of excluded accounts (count and end dates, no lifting), for support.
+- [x] **Admin view of self-excluded accounts** (iteration 34, 2026-12-18). The admin user list
+  (`GET /api/admin/users`) gives each account's `excludedUntil`: the end of its running break,
+  else `null` (an ended break reads as none; when and why it was set are not sent). The Users
+  panel shows "On a break until …" in the status column and counts the accounts on a break.
+  Nothing lifts a break: `PATCH /api/admin/users/:id` ignores `excludedUntil`, and a patch
+  naming only it is refused. Tests: `tests/server/admin.test.mjs` (ADM-06b) and the admin UI test.
 
 ## Phase 5: Performance, testing and observability
 
