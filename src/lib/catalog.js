@@ -4,6 +4,7 @@ import {
   Goal, Basketball, TennisBall, IceHockey, Baseball, FootballHelmet, CircleDot, Hand, Volleyball,
 } from 'lucide-react'
 
+/** @type {Record<string, { name: string, Icon: import('lucide-react').LucideIcon, draws: boolean }>} */
 export const SPORT_META = {
   football: { name: 'Football', Icon: Goal, draws: true },
   basketball: { name: 'Basketball', Icon: Basketball, draws: false },
@@ -16,7 +17,7 @@ export const SPORT_META = {
   volleyball: { name: 'Volleyball', Icon: Volleyball, draws: false },
 }
 export const SPORT_ORDER = Object.keys(SPORT_META)
-export const sportMeta = (key) => SPORT_META[key] ?? { name: key, Icon: CircleDot, draws: false }
+export const sportMeta = (/** @type {string} */ key) => SPORT_META[key] ?? { name: key, Icon: CircleDot, draws: false }
 
 export const KIND_LABEL = {
   expert: 'Expert',
@@ -84,6 +85,7 @@ export const PROVIDERS = [
 ]
 
 /** Friendly label for an external match link based on its host. */
+/** @param {string | null | undefined} link */
 export function linkLabel(link) {
   const url = String(link ?? '') // a match may have no source link (null)
   if (url.includes('bettingexpert')) return 'bettingexpert'

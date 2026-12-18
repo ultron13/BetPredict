@@ -1,19 +1,23 @@
 // Account API client (server/auth.mjs). Every state-changing call sends the CSRF header.
 
 export class AuthError extends Error {
+  /** @param {string} code @param {string} message @param {string | null} [field] the form field it concerns */
   constructor(code, message, field = null) {
     super(message)
     this.code = code
+    /** @type {string | null} */
     this.field = field
   }
 }
 
+/** @type {Record<string, string>} */
 const MESSAGES = {
   network: 'Could not reach the server. Check your connection and try again.',
   rate_limited: 'Too many sign-in attempts. Wait a few minutes and try again.',
   server: 'Something went wrong on our side. Try again in a moment.',
 }
 
+/** @param {string} method @param {string} path @param {Record<string, unknown>} [body] */
 async function send(method, path, body) {
   let res
   try {
@@ -32,7 +36,7 @@ async function send(method, path, body) {
   const code = data?.error || (res.status === 429 ? 'rate_limited' : 'server')
   throw new AuthError(code, data?.message || MESSAGES[code] || MESSAGES.server, data?.field ?? null)
 }
-const post = (path, body) => send('POST', path, body)
+const post = (/** @type {string} */ path, /** @type {Record<string, unknown> | undefined} */ body = undefined) => send('POST', path, body)
 
 /**
  * The signed-in user: { available: true, user } (user null when signed out), or
@@ -55,16 +59,24 @@ export async function fetchMe({ signal } = {}) {
 }
 
 /** With two-step sign-in on, the first call (no code) fails with code `mfa_required` (B-31-b-2). */
+/** @param {string} email @param {string} password @param {string} [code] */
 export const login = async (email, password, code) => (await post('/api/auth/login', code ? { email, password, code } : { email, password })).user
+/** @param {string} email @param {string} password */
 export const register = async (email, password) => (await post('/api/auth/register', { email, password })).user
 export const logout = () => post('/api/auth/logout')
 /** B-21: needs the current password; other sessions end, this one is renewed. */
+/** @param {string} currentPassword @param {string} newPassword */
 export const changePassword = async (currentPassword, newPassword) => (await post('/api/auth/password', { currentPassword, newPassword })).user
 /** B-22: deletes the account and everything saved to it. */
+/** @param {string} password */
 export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { password })
 /** B-31-b-2: two-step sign-in. setup → { secret, uri }; enable → the 8 recovery codes, shown once. */
+/** @param {string} password */
 export const mfaSetup = (password) => post('/api/auth/mfa/setup', { password })
+/** @param {string} code */
 export const mfaEnable = async (code) => (await post('/api/auth/mfa/enable', { code })).recoveryCodes
+/** @param {string} password @param {string} code */
 export const mfaDisable = async (password, code) => (await post('/api/auth/mfa/disable', { password, code })).user
 /** B-41: 8 new recovery codes, replacing the old ones; also the account with its new count. */
+/** @param {string} password @param {string} code */
 export const mfaRenewRecovery = (password, code) => post('/api/auth/mfa/recovery', { password, code })

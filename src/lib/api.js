@@ -2,21 +2,32 @@
 // where it came from so the UI can say whether it is showing live or snapshot data.
 
 export class HttpError extends Error {
-  /** `code`: the API's own error code ("not_found", "invalid_date") when it answered in JSON. */
+  /**
+   * `code`: the API's own error code ("not_found", "invalid_date") when it answered in JSON.
+   * @param {number} status @param {string} url @param {string | null} [code]
+   */
   constructor(status, url, code = null) {
     super(`HTTP ${status} for ${url}`)
     this.status = status
+    /** @type {string | null} */
     this.code = code
   }
 }
 
+/** @param {unknown} e */
+const isAbort = (e) => Boolean(e) && typeof e === 'object' && /** @type {{ name?: unknown }} */ (e).name === 'AbortError'
+/** @param {unknown} e */
+const messageOf = (e) => (e instanceof Error ? e.message : String(e))
+
 /**
  * @param {string} url
  * @param {{ signal?: AbortSignal }} [opts]
+ * @returns {Promise<unknown>} the parsed body, unchecked: callers check its shape
  */
 export async function fetchJson(url, { signal } = {}) {
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' })
   if (!res.ok) {
+    /** @type {unknown} */
     let code = null
     if ((res.headers.get('content-type') || '').includes('json')) {
       try { code = (await res.json())?.error ?? null } catch { /* not the API's JSON */ }
@@ -33,25 +44,27 @@ export async function fetchJson(url, { signal } = {}) {
  * Try the live API, then each static URL in order.
  * `accept(data)` can reject a structurally valid but wrong snapshot.
  * Resolves { data, origin: 'live' | 'static' }; rejects if every source fails, with the
- * reasons in `err.details`.
+ * reasons in `err.details`. `accept` is a type guard, so `data` has the shape it checked.
+ * @template T
  * @param {string} apiUrl
  * @param {string[]} [staticUrls]
- * @param {{ signal?: AbortSignal, accept?: (data: any) => boolean }} [opts]
- * @returns {Promise<{ data: any, origin: 'live' | 'static' }>}
+ * @param {{ signal?: AbortSignal, accept?: (data: unknown) => data is T }} [opts] without `accept`, any JSON is taken
+ * @returns {Promise<{ data: T, origin: 'live' | 'static' }>}
  */
-export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept = () => true } = {}) {
+export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept = /** @type {(data: unknown) => data is T} */ (/** @type {unknown} */ (() => true)) } = {}) {
+  /** @type {string[]} */
   const errors = []
   try {
     const data = await fetchJson(apiUrl, { signal })
     if (accept(data)) return { data, origin: 'live' }
     errors.push(`${apiUrl}: unexpected payload`)
   } catch (e) {
-    if (e.name === 'AbortError') throw e
+    if (isAbort(e)) throw e
     // The API answered that it has no such slate, or that the date is not one: the snapshots
     // cannot know better, and saying none "responded" was not true (live 2026-12-14: a link
     // to 1 Nov read "Neither the live API nor the static snapshot responded (4 attempts)").
     if (e instanceof HttpError && e.code && (e.status === 404 || e.status === 400)) throw e
-    errors.push(e.message)
+    errors.push(messageOf(e))
   }
   for (const url of staticUrls) {
     try {
@@ -59,8 +72,8 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
       if (accept(data)) return { data, origin: 'static' }
       errors.push(`${url}: unexpected payload`)
     } catch (e) {
-      if (e.name === 'AbortError') throw e
-      errors.push(e.message)
+      if (isAbort(e)) throw e
+      errors.push(messageOf(e))
     }
   }
   const err = /** @type {Error & { details?: string[] }} */ (new Error('No data source responded'))

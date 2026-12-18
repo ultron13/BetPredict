@@ -1,7 +1,15 @@
 // Derivations over the stats payload. Sample sizes always travel with percentages.
 import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 
-/** Rolling hit rate over `window` days, from per-day won/lost counts (oldest first). */
+/**
+ * @typedef {{ won?: number, lost?: number, ci?: [number, number] | null }} RateRow a tally with won / lost counts
+ * @typedef {{ date: string, won?: number, lost?: number }} DayTally
+ */
+
+/**
+ * Rolling hit rate over `window` days, from per-day won/lost counts (oldest first).
+ * @param {DayTally[]} [daily] @param {number} [window]
+ */
 export function rollingAccuracy(daily = [], window = 7) {
   return daily.map((d, i) => {
     const span = daily.slice(Math.max(0, i - window + 1), i + 1)
@@ -12,7 +20,11 @@ export function rollingAccuracy(daily = [], window = 7) {
   })
 }
 
-/** Turn a { key: {won,lost,void,settled,accuracy} } map into sorted rows. */
+/**
+ * Turn a { key: {won,lost,void,settled,accuracy} } map into sorted rows.
+ * @template {{ settled?: number }} V
+ * @param {Record<string, V>} [obj] @param {(key: string) => string} [labelOf]
+ */
 export function toRows(obj = {}, labelOf = (k) => k) {
   return Object.entries(obj)
     .map(([key, v]) => ({ key, label: labelOf(key), ...v }))
@@ -26,11 +38,12 @@ export { SMALL_SAMPLE }
  * The sample size beside a percentage (TRK-02): "n = 12 · small sample" for 1..SMALL_SAMPLE−1;
  * "n = 0" alone when nothing is settled (there is no rate to flag).
  */
-export const nText = (n) => `n = ${n ?? 0}${n > 0 && n < SMALL_SAMPLE ? ' · small sample' : ''}`
+export const nText = (/** @type {number | null | undefined} */ n) => `n = ${n ?? 0}${n != null && n > 0 && n < SMALL_SAMPLE ? ' · small sample' : ''}`
 
 /**
  * The 95 % interval of a rate row as whole percentages, e.g. [46, 72]. Uses the row's own
  * `ci` when the server sent one (older snapshots did not), else computes Wilson from won/lost.
+ * @param {RateRow | null | undefined} row
  */
 export function ciPct(row) {
   if (!row) return null
@@ -40,20 +53,26 @@ export function ciPct(row) {
 }
 
 /** "95 % CI 46–72 %" for a rate row, or '' without graded picks. */
-export const ciText = (row) => {
+export const ciText = (/** @type {RateRow | null | undefined} */ row) => {
   const c = ciPct(row)
   return c ? `95% CI ${c[0]}–${c[1]}%` : ''
 }
 
-/** Most recently settled matches across the given enriched matches. */
+/**
+ * Most recently settled matches across the given enriched matches.
+ * @template {{ result?: { settledAt?: string | null } | null }} M
+ * @param {M[]} matches @param {number} [limit]
+ */
 export function recentlySettled(matches, limit = 8) {
+  const at = (/** @type {M} */ m) => m.result?.settledAt ?? ''
   return matches
-    .filter((m) => m.result?.settledAt)
-    .sort((a, b) => b.result.settledAt.localeCompare(a.result.settledAt))
+    .filter((m) => at(m))
+    .sort((a, b) => at(b).localeCompare(at(a)))
     .slice(0, limit)
 }
 
 /** "31 days", or the days that hold graded picks when there are fewer ("5 days"; 2026-12-15). */
+/** @param {{ windowDays?: number, settledDays?: number | null } | null | undefined} stats */
 export function windowText(stats) {
   const w = stats?.windowDays ?? 31
   const n = stats?.settledDays

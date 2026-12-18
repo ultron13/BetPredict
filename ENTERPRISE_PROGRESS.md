@@ -255,10 +255,21 @@ final phase, not before.
   types were widened to match the data: a job record's `finishedAt` may be `null`, and the
   favourite's hit rate in the stats may be `null` before any match settles (the consensus
   estimate already returned nothing then; its guard now says so). No behaviour change.
-- [ ] Continue the strict ratchet into the frontend: `src/` lib+hooks ~405 strict errors.
-  Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed
-  JSON: each reader should declare what it stored. JSX components are not type-checked at
-  all yet.
+- [x] **Strict ratchet: the frontend helpers** (iteration 31, 2026-12-18). Every file in
+  `src/lib/` (17 modules, about 200 errors) passes the strict check; `@types/react` added.
+  - The API client: `loadWithFallback` is generic over its `accept` check, which is now a type
+    guard, so a response has the shape that was checked instead of an untyped value; the hooks'
+    checks declare the pipeline's slate, statistics and dates types. Aborts are recognised on
+    any thrown object (jsdom's DOMException is not an `Error`).
+  - Saved accumulators from the server pass `sanitizeSlip`, the check local storage already
+    used, and keep only text grades; before, the server's legs were taken as sent.
+  - `matches.js` declares the slate it reads (`ViewSlate`) and the view match it builds; its
+    `@param {any}` is gone. `lazyPage` returns a typed lazy page with `preload`.
+  - The explicit-`any` test ignores quoted text (the filter label "Settled (any)").
+- [ ] Continue the strict ratchet into `src/hooks/` (about 150 strict errors, 114 of them in
+  `useSlip.js`). Stored values that `store.mjs` reads back (slates, summaries) are still typed
+  as parsed JSON: each reader should declare what it stored. JSX components are not
+  type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

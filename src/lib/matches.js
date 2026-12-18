@@ -6,7 +6,19 @@ import { fmtDayMonth, fmtKickoff, localDateOf } from './format.js'
 import { isNoResultSource } from '../../shared/coverage.mjs'
 import { teamKey } from '../../shared/identity.mjs'
 
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/**
+ * A match as a slate stores it, with the settlement and kick-off fields the views read.
+ * @typedef {import('../../shared/predictions.mjs').Tip} Tip
+ * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: string[], settledAt?: string | null }} MatchResult
+ * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result' | 'tips'> & { id: string, tips: Tip[], result?: MatchResult | null,
+ *   kickoff?: string | null, kickoffUtc?: string | null }} SlateMatch
+ * @typedef {{ slateDate: string, sports?: Array<{ key: string, name?: string, matches?: SlateMatch[] }>,
+ *   statsMeta?: { status?: string } | null }} ViewSlate
+ * @typedef {ReturnType<typeof enrichSlate>[number]} ViewMatch a match with what the pages show precomputed
+ * @typedef {typeof FILTER_DEFAULTS} Filters
+ */
+
+const fold = (/** @type {unknown} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const SEARCH_JOINERS = new Set(['v', 'vs', 'vs.', '-', 'x', '@', 'at'])
 
 /**
@@ -15,11 +27,12 @@ const SEARCH_JOINERS = new Set(['v', 'vs', 'vs.', '-', 'x', '@', 'at'])
  * for "Man City" found nothing. Now every word must appear in the teams' names (accents and
  * case ignored) or in their full names ("Man City" is also "manchester city"); "v", "vs"
  * and "-" between the teams are ignored.
+ * @param {{ home?: string | null, away?: string | null }} m @param {string} q
  */
 export function matchesQuery(m, q) {
   const words = fold(q).split(/\s+/).filter((w) => w && !SEARCH_JOINERS.has(w))
   if (!words.length) return true
-  const hay = `${fold(m.home)} ${fold(m.away)} ${teamKey(m.home)} ${teamKey(m.away)}`
+  const hay = `${fold(m.home)} ${fold(m.away)} ${teamKey(m.home ?? '')} ${teamKey(m.away ?? '')}`
   return words.every((w) => hay.includes(w))
 }
 
@@ -30,8 +43,10 @@ export function matchesQuery(m, q) {
  *  - awaiting: kick-off passed (or past slate) without a settled result
  *  - scheduled: current-day slate, kick-off time not published (TBD)
  *  - postponed: a result source says the match was postponed (unsettled, never graded)
+ * @param {SlateMatch} m @param {string} slateDate @param {Date} [now] @param {string} [todayISO]
+ * @returns {string}
  */
-export function matchStatus(m, slateDate, now = new Date(), todayISO) {
+export function matchStatus(m, slateDate, now = new Date(), todayISO = undefined) {
   if (m.result?.status) return m.result.status
   if (m.postponed) return 'postponed'
   // No result source lists it, 48 h past kick-off: it will never settle (I-03).
@@ -48,7 +63,10 @@ export function matchStatus(m, slateDate, now = new Date(), todayISO) {
   return mins > now.getHours() * 60 + now.getMinutes() ? 'upcoming' : 'awaiting'
 }
 
-/** "8 Dec" when the kick-off falls on another date than the slate, in the viewer's time; otherwise null. */
+/**
+ * "8 Dec" when the kick-off falls on another date than the slate, in the viewer's time; otherwise null.
+ * @param {{ kickoffUtc?: string | null }} m @param {string} slateDate @param {string | null} [timeZone]
+ */
 export function kickoffDay(m, slateDate, timeZone) {
   const d = localDateOf(m.kickoffUtc, timeZone)
   return d && d !== slateDate ? fmtDayMonth(d) : null
@@ -58,6 +76,7 @@ export function kickoffDay(m, slateDate, timeZone) {
  * A start as the viewer reads it: "21:45", or "15 Dec 04:45" when it falls on another date than
  * the slate in their zone. The Builder's picker showed the sources' UTC clock (live 2026-12-14:
  * Juventus v Monza "19:45" in Johannesburg, where it starts at 21:45). Null with no time.
+ * @param {import('./format.js').KickoffLike} m @param {string} slateDate @param {string | null} [timeZone]
  */
 export function kickoffLabel(m, slateDate, timeZone) {
   const time = fmtKickoff(m, timeZone)
@@ -67,22 +86,27 @@ export function kickoffLabel(m, slateDate, timeZone) {
 }
 
 /** The viewer's date ("YYYY-MM-DD") of a ticket or slip leg: from its start, else the date it was built for. */
-export const legDate = (leg, start, timeZone) => localDateOf(start, timeZone) ?? leg.date ?? null
+export const legDate = (/** @type {{ date?: string | null }} */ leg, /** @type {string | null | undefined} */ start, /** @type {string | null} */ timeZone = null) => localDateOf(start, timeZone) ?? leg.date ?? null
 
 /**
  * The day's matches that count towards its figures: those the dates index does not count on
  * another day (`duplicateIds`, "sport|id"). Without that list, all of them.
+ * @template {{ sportKey: string, id: string }} M
+ * @param {M[]} matches @param {{ duplicateIds?: string[] } | null | undefined} row
  */
 export function countedMatches(matches, row) {
   const elsewhere = new Set(row?.duplicateIds ?? [])
   return elsewhere.size ? matches.filter((m) => !elsewhere.has(`${m.sportKey}|${m.id}`)) : matches
 }
 
+/** @type {ReadonlySet<string>} */
 export const SETTLED = new Set(['won', 'lost', 'void'])
 
 /**
  * The matches a page lists (I-19, user decision 2026-12-08): on today's slate finished games
  * are left out everywhere except Results; other days' slates are shown whole.
+ * @template {{ status: string }} M
+ * @param {M[]} matches @param {{ slateDate?: string | null, today?: string | null, path?: string }} where
  */
 export function visibleMatches(matches, { slateDate, today, path }) {
   if (slateDate !== today || path === '/results') return matches
@@ -90,7 +114,7 @@ export function visibleMatches(matches, { slateDate, today, path }) {
 }
 
 /**
- * @param {any} slate
+ * @param {ViewSlate | null | undefined} slate
  * @param {{ now?: Date, todayISO?: string, timeZone?: string }} [opts]
  */
 export function enrichSlate(slate, { now = new Date(), todayISO, timeZone } = {}) {
@@ -98,8 +122,9 @@ export function enrichSlate(slate, { now = new Date(), todayISO, timeZone } = {}
   const out = []
   for (const sport of slate.sports || []) {
     for (const m of sport.matches || []) {
-      const headline = m.result?.tip
-        ? m.tips.find((t) => t.source === m.result.tip.source && t.market === m.result.tip.market && t.pick === m.result.tip.pick) ?? m.result.tip
+      const settledTip = m.result?.tip
+      const headline = settledTip
+        ? m.tips.find((t) => t.source === settledTip.source && t.market === settledTip.market && t.pick === settledTip.pick) ?? settledTip
         : pickHeadline(m.tips)
       const consensus = buildConsensus(m)
       // Retired placeholder model tips stay in m.tips (result grades are indexed by
@@ -120,7 +145,7 @@ export function enrichSlate(slate, { now = new Date(), todayISO, timeZone } = {}
         hasExternal: m.tips.some((t) => sourceKind(t.source) !== 'model'),
         hasExpert: m.tips.some((t) => sourceKind(t.source) === 'expert'),
         hasMarket: m.tips.some((t) => sourceKind(t.source) === 'market') || m.probsSource === 'market',
-        hasOdds: m.tips.some((t) => Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
+        hasOdds: m.tips.some((t) => typeof t.odds === 'number' && Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
         status: matchStatus(m, slate.slateDate, now, todayISO),
         kickoffDay: kickoffDay(m, slate.slateDate, timeZone),
         time: fmtKickoff(m, timeZone),
@@ -129,10 +154,10 @@ export function enrichSlate(slate, { now = new Date(), todayISO, timeZone } = {}
       })
     }
   }
-  return out.sort((a, b) => kickoffKey(a.time ?? a.kickoff) - kickoffKey(b.time ?? b.kickoff) || a.home.localeCompare(b.home))
+  return out.sort((a, b) => kickoffKey(a.time ?? a.kickoff) - kickoffKey(b.time ?? b.kickoff) || String(a.home ?? '').localeCompare(String(b.home ?? '')))
 }
 
-const kickoffKey = (k) => {
+const kickoffKey = (/** @type {string | null | undefined} */ k) => {
   const mm = /^(\d{1,2}):(\d{2})$/.exec(k || '')
   return mm ? +mm[1] * 60 + +mm[2] : 24 * 60
 }
@@ -188,11 +213,12 @@ export const ODDS_OPTIONS = [
   ['without', 'No published odds'],
 ]
 
-export const disagrees = (c) => Boolean(c.status === 'split' || c.status === 'majority' || c.modelDisagrees || c.marketDisagrees)
+export const disagrees = (/** @type {{ status?: string, modelDisagrees?: unknown, marketDisagrees?: unknown }} */ c) => Boolean(c.status === 'split' || c.status === 'majority' || c.modelDisagrees || c.marketDisagrees)
 
 // A filter with a fixed list of choices takes only one of them from the address; anything else
 // is left at its default (live 2026-12-14: "?status=xyz" or "?sport=nonsense" hid every match,
 // "?type=xyz" was ignored, and the dropdown showed a blank).
+/** @returns {Partial<Record<keyof Filters, string[]>>} */
 const CHOICES = () => ({
   sport: ['all', ...SPORT_ORDER],
   status: STATUS_OPTIONS.map(([v]) => v),
@@ -202,20 +228,24 @@ const CHOICES = () => ({
   odds: ODDS_OPTIONS.map(([v]) => v),
 })
 
+/** @param {URLSearchParams} params @returns {Filters} */
 export function filtersFromParams(params) {
   const f = { ...FILTER_DEFAULTS }
   const choices = CHOICES()
-  for (const k of Object.keys(FILTER_DEFAULTS)) {
+  for (const k of /** @type {Array<keyof Filters>} */ (Object.keys(FILTER_DEFAULTS))) {
     const v = params.get(k)
-    if (v != null && v !== '' && (!choices[k] || choices[k].includes(v))) f[k] = v
+    const allowed = choices[k]
+    if (v != null && v !== '' && (!allowed || allowed.includes(v))) f[k] = v
   }
   return f
 }
 
+/** @param {Filters} f */
 export function activeFilterCount(f) {
-  return Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport' && k !== 'q' && f[k] !== FILTER_DEFAULTS[k]).length
+  return /** @type {Array<keyof Filters>} */ (Object.keys(FILTER_DEFAULTS)).filter((k) => k !== 'sport' && k !== 'q' && f[k] !== FILTER_DEFAULTS[k]).length
 }
 
+/** @param {ViewMatch[]} matches @param {Filters} f */
 export function filterMatches(matches, f) {
   const q = f.q.trim()
   return matches.filter((m) => {
@@ -243,22 +273,30 @@ export function filterMatches(matches, f) {
  * Distinct values present in the slate, for filter dropdowns. Markets are the groups the
  * statistics count under (`marketGroup`), not each tip's wording (live 2026-12-14: the list
  * offered "Game feature fewer than 2.5 goals" and "Tottenham to score in the first half").
+ * @param {Array<{ home?: string | null, away?: string | null, tips: Tip[] }>} matches
  */
 export function filterFacets(matches) {
+  /** @type {Set<string>} */
   const markets = new Set()
+  /** @type {Set<string>} */
   const sources = new Set()
   for (const m of matches) {
-    for (const t of m.tips) if (!t.retired) { markets.add(marketGroup(t, m.home, m.away)); sources.add(t.source) }
+    for (const t of m.tips) if (!t.retired) { markets.add(marketGroup(t, m.home, m.away)); if (t.source) sources.add(t.source) }
   }
   return { markets: [...markets].sort(), sources: [...sources].sort() }
 }
 
 /** A match with at least one current (not retired) tip: something to read and to grade. */
-export const hasPick = (m) => m.tips.some((t) => !t.retired)
+export const hasPick = (/** @type {{ tips: Tip[] }} */ m) => m.tips.some((t) => !t.retired)
 
-/** Overview KPIs, all derived from the slate in view. */
+/**
+ * Overview KPIs, all derived from the slate in view.
+ * @param {Array<{ tips: Tip[], status: string, hasExpert?: boolean }>} matches
+ */
 export function slateKpis(matches) {
-  const k = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0, awaitingTipped: 0 }
+  /** @type {Record<string, number> & { settled?: number, pending?: number, accuracy?: number | null }} */
+  const counts = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0, awaitingTipped: 0 }
+  const k = counts
   for (const m of matches) {
     const live = m.tips.filter((t) => !t.retired)
     k.predictions += live.length
@@ -272,7 +310,7 @@ export function slateKpis(matches) {
       if (live.length) k.awaitingTipped++
     }
     else if (m.status === 'no_source') k.noSource++
-    else k[m.status]++
+    else k[m.status] = (k[m.status] ?? 0) + 1
   }
   k.settled = k.won + k.lost + k.void
   k.pending = k.upcoming + k.awaiting
@@ -283,12 +321,17 @@ export function slateKpis(matches) {
 /**
  * The slate match a ticket leg names: by its id, else by an id the match had before (a fixture
  * two sources listed apart, joined later). Null when no loaded slate has it.
+ * @template {{ id: string, formerIds?: string[], kickoffUtc?: string | null }} M
+ * @param {{ date?: string | null, sport?: string | null, matchId?: string | null }} leg
+ * @param {Iterable<{ slateDate: string, sports?: Array<{ key: string, matches?: M[] }> } | null | undefined>} slates
+ * @returns {M | null}
  */
 export function legMatch(leg, slates) {
   for (const s of slates) {
     if (!s || (leg.date && s.slateDate !== leg.date)) continue
     for (const sp of s.sports || []) {
-      const m = sp.key === leg.sport && (sp.matches?.find((x) => x.id === leg.matchId) ?? sp.matches?.find((x) => x.formerIds?.includes(leg.matchId)))
+      const id = leg.matchId ?? ''
+      const m = sp.key === leg.sport && (sp.matches?.find((x) => x.id === id) ?? sp.matches?.find((x) => x.formerIds?.includes(id)))
       if (m) return m
     }
   }
@@ -300,6 +343,8 @@ export function legMatch(leg, slates) {
  * legs of tickets and saved slips built before 2026-12-13 carry only a UTC clock, which may
  * also predate a corrected kick-off. Also by a match's earlier id (`formerIds`). Falls back to
  * what the leg itself stored.
+ * @param {{ date?: string | null, sport?: string | null, matchId?: string | null, kickoffUtc?: string | null }} leg
+ * @param {Parameters<typeof legMatch>[1]} slates
  */
 export function legStart(leg, slates) {
   return legMatch(leg, slates)?.kickoffUtc ?? leg.kickoffUtc ?? null

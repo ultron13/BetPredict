@@ -64,7 +64,8 @@ describe('tsconfig.strict.json', () => {
 
   it('has no explicit any in a strict file', () => {
     for (const f of files) {
-      const src = readFileSync(join(ROOT, f), 'utf8')
+      // Quoted text is left out: a label such as 'Settled (any)' is not a type.
+      const src = readFileSync(join(ROOT, f), 'utf8').replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
       expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b/)
     }
   })

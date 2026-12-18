@@ -5,6 +5,7 @@
 const RULE = 'gradable, and either estimated at 50% or better or picked by an expert'
 
 /** Why a size has no ticket: `qualifying` matches had a selection that qualifies. */
+/** @param {unknown} qualifying @param {string} slateDate @param {string} today */
 export function shortfallText(qualifying, slateDate, today) {
   const q = Number(qualifying) || 0
   const open = slateDate >= today
@@ -14,6 +15,7 @@ export function shortfallText(qualifying, slateDate, today) {
 }
 
 /** The Overview's empty accumulator panel: { title, body }. */
+/** @param {string} slateDate @param {string} today */
 export function noTicketText(slateDate, today) {
   if (slateDate > today) return { title: 'No accumulator for this date yet', body: 'Its tickets are built from the predictions in by midnight before it; none qualify yet.' }
   if (slateDate === today) return { title: 'No accumulator for this date', body: 'Not enough selections qualified at midnight to build one.' }

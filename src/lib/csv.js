@@ -2,6 +2,7 @@
 
 const FORMULA = /^[=+\-@\t\r]/
 
+/** @param {unknown} v */
 function cell(v) {
   if (v == null) return ''
   let s = String(v)
@@ -10,14 +11,21 @@ function cell(v) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-/** columns: [[header, row => value], ...] */
+/**
+ * columns: [[header, row => value], ...]
+ * @template R
+ * @param {Iterable<R>} rows @param {Array<[string, (row: R) => unknown]>} columns
+ */
 export function toCsv(rows, columns) {
   const lines = [columns.map(([h]) => cell(h)).join(',')]
   for (const r of rows) lines.push(columns.map(([, get]) => cell(get(r))).join(','))
   return `${lines.join('\r\n')}\r\n`
 }
 
-/** Save text as a file in the browser. */
+/**
+ * Save text as a file in the browser.
+ * @param {string} filename @param {string} text @param {string} [type]
+ */
 export function downloadText(filename, text, type = 'text/csv;charset=utf-8') {
   // A BOM helps Excel read UTF-8 CSV; other formats (e.g. JSON) get none.
   const parts = type.startsWith('text/csv') ? ['\ufeff', text] : [text]

@@ -400,7 +400,13 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
 }
 
-const isSlateFor = (date) => (d) => d && Array.isArray(d.sports) && d.slateDate === date
+/** @param {string} date */
+const isSlateFor = (date) =>
+  /** @param {unknown} d @returns {d is import('../../scripts/lib/slate.mjs').SlSlate} */
+  (d) => {
+    const s = /** @type {{ sports?: unknown, slateDate?: unknown } | null} */ (d)
+    return Boolean(s) && typeof s === 'object' && Array.isArray(s?.sports) && s?.slateDate === date
+  }
 
 /**
  * Slates for the given dates, for grading legs (the current slate is passed in so
