@@ -1,5 +1,5 @@
 import { memo, useContext, useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Star } from 'lucide-react'
+import { CalendarPlus, ChevronDown, ChevronUp, Star } from 'lucide-react'
 import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
@@ -93,7 +93,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       {open && (
         <div id={panelId} className="match-detail">
           <p className="match-kickoff muted">Kick-off: {kickoffDetail(m)}</p>
-          <div className="follow-row" role="group" aria-label="Follow teams">
+          <div className="follow-row" role="group" aria-label="Follow teams and reminders">
             {[m.home, m.away].map((team) => {
               const on = isFollowed(team)
               return (
@@ -102,6 +102,11 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
                 </button>
               )
             })}
+            {m.kickoffUtc && m.status === 'upcoming' && (
+              <button type="button" className="btn btn--ghost" onClick={() => addToCalendar(m)}>
+                <CalendarPlus {...ICON} size={14} /> Add to calendar
+              </button>
+            )}
           </div>
           {m.postponed && !m.result && (
             <p className="match-kickoff">
@@ -114,6 +119,14 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       )}
     </article>
   )
+}
+
+/** Download a calendar event for the match (with a 30-minute reminder). Code loads on use. */
+export async function addToCalendar(m) {
+  const [{ matchIcs, icsFileName }, { downloadText }] = await Promise.all([import('../lib/ics.js'), import('../lib/csv.js')])
+  const url = `${window.location.origin}/predictions?sport=${encodeURIComponent(m.sportKey ?? '')}&match=${encodeURIComponent(m.id)}`
+  const text = matchIcs(m, { url })
+  if (text) downloadText(icsFileName(m), text, 'text/calendar;charset=utf-8')
 }
 
 function FollowedMark() {

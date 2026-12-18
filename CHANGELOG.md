@@ -13,6 +13,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   self-chosen cool-off (24 h / 7 d / 30 d, extend-only) that hides tips and the assistant (B-11).
 - Share an accumulator by link from the builder (`#slip=` fragment, nothing stored server-side);
   opening the link offers to load it.
+- **Add to calendar** on an upcoming match: an `.ics` event with a 30-minute reminder.
 
 ## Unreleased (branch `vercel/deploy`)
 
