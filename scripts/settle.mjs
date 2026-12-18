@@ -28,6 +28,11 @@ export const COMPETITION_LOOKUPS = 25
 /**
  * Name the competition of unlisted matches whose only page is a Sports Mole preview, from
  * that page's event header (the page the tip came from). Returns how many were named.
+ * @param {{ sports?: Array<{ matches?: Array<{ home?: string | null, away?: string | null, link?: string | null,
+ *   league?: string | null, resultSource?: import('../shared/coverage.mjs').ResultSource }> }> }} slate
+ * @param {(url: string) => Promise<string>} fetchHtml
+ * @param {{ left: number }} budget
+ * @param {{ warn(...args: unknown[]): void }} [log]
  */
 export async function nameCompetitions(slate, fetchHtml, budget, log = console) {
   let named = 0
@@ -38,13 +43,13 @@ export async function nameCompetitions(slate, fetchHtml, budget, log = console) 
       if (!rs || rs.provider !== null || rs.competition || !/^https:\/\/www\.sportsmole\.co\.uk\//.test(m.link ?? '')) continue
       budget.left--
       try {
-        const { league } = parseSportsMoleEvent(await fetchHtml(m.link))
+        const { league } = parseSportsMoleEvent(await fetchHtml(String(m.link)))
         if (!league) continue
         m.league ??= league
         rs.competition = league
         named++
       } catch (e) {
-        log.warn(`[settle] could not read the competition of ${m.home} v ${m.away}: ${e.message}`)
+        log.warn(`[settle] could not read the competition of ${m.home} v ${m.away}: ${/** @type {Error} */ (e).message}`)
       }
     }
   }
@@ -91,6 +96,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     // (its evening matches just over) can no longer use up the run's page budget.
     const svMoved = new Set()
     for (const [, slate] of [...loaded].reverse()) {
+      /** @type {import('./lib/soccervital-results.mjs').SrMatch[]} */
       const moved = []
       for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg), moved })) {
         addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital', validation)

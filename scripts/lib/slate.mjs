@@ -6,10 +6,40 @@ import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
 import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kickoffDate } from '../../shared/identity.mjs'
 
 /**
+ * The slate model. Stored slates carry more fields than these name; they pass through untouched.
+ * @typedef {import('../../shared/predictions.mjs').Tip & { sourceUrl?: string | null, retrievedAt?: string | null,
+ *   firstSeenAt?: string | null, note?: string, bookmakers?: number, replacedAt?: string, withdrawnAt?: string }} SlTip
+ * @typedef {{ home: number, draw: number, away: number }} SlProbs
+ * @typedef {{ intervals?: Record<string, unknown>, best?: Record<string, unknown>, [k: string]: unknown }} SlMarket
+ * @typedef {{ lambda: number, mu: number, fitted?: { home?: number, away?: number, [k: string]: unknown } | null,
+ *   [k: string]: unknown }} SlGoals
+ * @typedef {{ home: string, away: string, link?: string | null, tips: SlTip[], kickoffUtc?: string | null, kickoff?: string,
+ *   league?: string | null, matchDate?: string | null, probs?: SlProbs | null, probsSource?: string, market?: SlMarket,
+ *   totals?: unknown, goals?: SlGoals }} Extra a match as the sources describe it, before it joins a fixture
+ * @typedef {import('./providers.mjs').Fixture} Fixture
+ * @typedef {import('./providers.mjs').SportDef} SportDef
+ * @typedef {{ id: string, sport?: string, league?: string | null, home: string, away: string, kickoff?: string,
+ *   kickoffUtc?: string | null, matchDate?: string | null, link?: string | null, probs?: SlProbs | null, probsSource?: string,
+ *   market?: SlMarket, modelInfo?: unknown, forecasts?: import('../../shared/forecasts.mjs').Forecasts | null,
+ *   hasExpert?: boolean, tips: SlTip[], tipHistory?: SlTip[], formerIds?: string[],
+ *   result?: import('../../shared/accumulators.mjs').AccMatch['result'],
+ *   resultSource?: import('../../shared/coverage.mjs').ResultSource, [k: string]: unknown }} SlMatch
+ * @typedef {{ key: string, name?: string, icon?: string, count?: number, matches: SlMatch[] }} SlSport
+ * @typedef {{ status?: string, legs?: Array<{ sport: string, matchId: string }>, [k: string]: unknown }} SlTicket
+ * @typedef {{ slateDate: string, generatedAt?: string, sports: SlSport[], totals?: { sports: number, matches: number, tips: number },
+ *   accumulators?: SlTicket[], accumulatorsMeta?: { provisional?: boolean, [k: string]: unknown },
+ *   mixed?: { batches?: Array<{ id: string }>, [k: string]: unknown }, [k: string]: unknown }} SlSlate
+ */
+
+/**
  * Football has no double-headers: the same teams with kick-offs on the same date are one
  * match even when the sources' stated times disagree (bettingexpert 21:00 UTC, Sports Mole and
  * Statarea 20:00 UTC for Hibernian v Rangers on 2026-12-07, I-05). Other sports keep the
  * 15-minute rule. Returns 'same', 'reversed' or null like sameFixture.
+ */
+/**
+ * @param {string} sportKey
+ * @param {import('../../shared/identity.mjs').FixtureLike} a @param {import('../../shared/identity.mjs').FixtureLike} b
  */
 export function sameMatch(sportKey, a, b) {
   const rel = sameFixture(a, b)
@@ -28,10 +58,12 @@ import { isRetiredModelTip, isResultMarket, pickOutcome, namedOutcome } from '..
  * fixture's name for the side the source meant (its own home/away, flipped when it listed
  * the teams the other way round). Picks that already name a fixture team in full are left as
  * written (I-04); short names that `pickOutcome` also reads ("West Ham") are restated too.
+ * @param {SlTip[]} tips @param {{ home: string, away: string }} ex @param {boolean} reversed
+ * @param {{ home: string, away: string }} fix
  */
 export function restatePicks(tips, ex, reversed, fix) {
   return tips.map((t) => {
-    if (!isResultMarket(t.market) || namedOutcome(t, fix.home, fix.away)) return t
+    if (!isResultMarket(t.market ?? null) || namedOutcome(t, fix.home, fix.away)) return t
     const o = pickOutcome(t, ex.home, ex.away)
     if (o !== 'home' && o !== 'away') return t
     const side = (o === 'home') !== reversed ? 'home' : 'away'
@@ -41,6 +73,7 @@ export function restatePicks(tips, ex, reversed, fix) {
 
 export const SCHEMA_VERSION = 2
 
+/** @type {Record<string, { name: string, short: string, color: string, url: string }>} */
 export const SOURCES = {
   bettingexpert: { name: 'bettingexpert', short: 'BE', color: '#00c389', url: BASE },
   oddsapi: { name: 'The Odds API', short: 'OA', color: '#0aa6ff', url: 'https://the-odds-api.com' },
@@ -59,7 +92,7 @@ export const SOURCES = {
 // alone, so a future meeting of the same teams never inherits stale tips.
 export const CURATED_DATE = '2026-06-09'
 // Gathered by hand on that date from each provider's site (no per-tip page was recorded).
-const q = (t) => ({ oddsKind: 'quoted', confidence: null, retrievedAt: CURATED_DATE, ...t })
+const q = (/** @type {SlTip} */ t) => ({ oddsKind: 'quoted', confidence: null, retrievedAt: CURATED_DATE, ...t })
 export const EXPERT_FOOTBALL = {
   [`${norm('Armenia')}|${norm('Moldova')}`]: [
     q({ source: 'fw', market: 'Both Teams To Score', pick: 'Yes', odds: 2.07, note: 'Meetings between these teams have often produced goals at both ends.' }),
@@ -87,32 +120,41 @@ export const EXPERT_FOOTBALL = {
  * A tip as stored (ING-08, ING-10): its market in the app's vocabulary, the page it came
  * from (`sourceUrl`: the article, or the provider's site when no page is known) and when it
  * was retrieved. Values a tip already carries are kept.
+ * @param {SlTip} tip @param {string | null | undefined} pageUrl @param {string} retrievedAt
+ * @returns {SlTip}
  */
 export function withProvenance(tip, pageUrl, retrievedAt) {
   return {
     ...tip,
     market: canonicalMarket(tip.market),
-    sourceUrl: tip.sourceUrl ?? pageUrl ?? SOURCES[tip.source]?.url ?? null,
+    sourceUrl: tip.sourceUrl ?? pageUrl ?? SOURCES[String(tip.source)]?.url ?? null,
     retrievedAt: tip.retrievedAt ?? retrievedAt,
   }
 }
 
-/** Flip "a-b" correct-score picks when a source listed the teams the other way round. */
+/** Flip "a-b" correct-score picks when a source listed the teams the other way round. @param {SlTip[]} tips */
 export function orientTips(tips) {
   return tips.map((t) => {
-    if (!/correct score/i.test(t.market)) return t
+    if (!/correct score/i.test(String(t.market))) return t
     const mm = String(t.pick).match(/^(\d+)-(\d+)$/)
     return mm ? { ...t, pick: `${mm[2]}-${mm[1]}` } : t
   })
 }
 
-/** Merge per-source scraped maps into one extras map keyed "home|away". */
+/**
+ * Merge per-source scraped maps into one extras map keyed "home|away".
+ * @param {Array<Map<string, import('./providers.mjs').ProviderEntry>>} maps
+ * @param {(e: import('./providers.mjs').ProviderEntry, home: string, away: string) => SlTip[]} tipsFromProvider
+ * @param {string} dateISO
+ * @returns {Map<string, Extra>}
+ */
 export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated = true } = {}) {
+  /** @type {Map<string, Extra>} */
   const out = new Map()
   for (const m of maps) {
     for (const [key, e] of m) {
       if (!out.has(key)) out.set(key, { home: e.home, away: e.away, link: e.link, tips: [] })
-      const x = out.get(key)
+      const x = /** @type {Extra} */ (out.get(key))
       // Each tip keeps the page of the source that published it, not the first source's (I-15).
       x.tips.push(...tipsFromProvider(e, e.home, e.away).map((t) => (t.sourceUrl || !e.link ? t : { ...t, sourceUrl: e.link })))
       // The first source that states a kick-off supplies it (I-02).
@@ -125,17 +167,20 @@ export function mergeFootballExtras(maps, tipsFromProvider, dateISO, { curated =
   }
   if (curated && dateISO === CURATED_DATE) {
     for (const [key, tips] of Object.entries(EXPERT_FOOTBALL)) {
-      if (out.has(key)) out.get(key).tips.push(...tips)
+      out.get(key)?.tips.push(...tips)
     }
   }
   return out
 }
 
-/** Fold an odds-api entry into an extras map (bookmaker consensus leads). */
+/**
+ * Fold an odds-api entry into an extras map (bookmaker consensus leads).
+ * @param {Map<string, Extra>} target @param {Extra} entry
+ */
 export function addOddsEntry(target, entry) {
   const key = `${norm(entry.home)}|${norm(entry.away)}`
-  if (target.has(key)) {
-    const ex = target.get(key)
+  const ex = target.get(key)
+  if (ex) {
     ex.tips = [...entry.tips, ...ex.tips]
     ex.probs = entry.probs || ex.probs
     ex.probsSource = entry.probs ? 'market' : ex.probsSource
@@ -149,15 +194,22 @@ export function addOddsEntry(target, entry) {
   }
 }
 
-/** Build one sport's matches from its fixtures and scraped extras. */
+/**
+ * Build one sport's matches from its fixtures and scraped extras.
+ * @param {SportDef} sport @param {Fixture[]} fixtures @param {Map<string, Extra> | null | undefined} sportExtras
+ * @param {string} dateISO @param {string} [createdAt]
+ * @param {import('./models/football-model.mjs').FootballModel | null} [footballModel]
+ * @returns {SlMatch[]}
+ */
 export function buildSportMatches(sport, fixtures, sportExtras, dateISO, createdAt = new Date().toISOString(), footballModel = null) {
   const matchedKeys = new Set()
   // Every scraped or priced entry for this fixture (ING-06): team-name variants and either
   // orientation, kick-offs within 15 minutes when both are known in UTC. Their tips are
   // combined; the first entry with market probabilities supplies them (and its goal model).
-  const stamp = (tips, ex) => tips.map((t) => withProvenance(t, ex.link, createdAt))
-  const liveExtra = (fix) => {
+  const stamp = (/** @type {SlTip[]} */ tips, /** @type {{ link?: string | null }} */ ex) => tips.map((t) => withProvenance(t, ex.link, createdAt))
+  const liveExtra = (/** @type {Fixture} */ fix) => {
     if (!sportExtras) return null
+    /** @type {Array<{ ex: Extra, reversed: boolean }>} */
     const hits = []
     for (const [key, ex] of sportExtras) {
       if (matchedKeys.has(key)) continue
@@ -171,25 +223,31 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     const tips = hits.flatMap((h) => stamp(restatePicks(h.reversed ? orientTips(h.ex.tips) : h.ex.tips, h.ex, h.reversed, fix), h.ex))
     return { ex: { ...lead.ex, tips }, reversed: lead.reversed, kickoffUtc: hits.find((h) => h.ex.kickoffUtc)?.ex.kickoffUtc ?? null, matchDate: hits.find((h) => h.ex.matchDate)?.ex.matchDate ?? null }
   }
-  const marketProbs = (ex, reversed) => {
+  /** @returns {SlProbs | null} */
+  const marketProbs = (/** @type {Extra} */ ex, /** @type {boolean} */ reversed) => {
     if (!ex.probs) return null
     return reversed ? { home: ex.probs.away, draw: ex.probs.draw, away: ex.probs.home } : ex.probs
   }
 
   // The market block, oriented to the fixture: per-outcome intervals and best prices swap
   // sides on a reversed listing, like the probabilities.
-  const swapSides = (o) => (o ? { ...o, home: o.away, away: o.home } : o)
-  const marketFor = (ex, reversed) => {
+  const swapSides = (/** @type {Record<string, unknown>} */ o) => (o ? { ...o, home: o.away, away: o.home } : o)
+  const marketFor = (/** @type {Extra} */ ex, /** @type {boolean} */ reversed) => {
     if (!reversed || !ex.market) return ex.market
+    /** @type {SlMarket} */
     const m = { ...ex.market }
-    for (const k of ['intervals', 'best']) if (m[k]) m[k] = Object.fromEntries(Object.entries(swapSides(m[k])).filter(([, v]) => v != null))
+    for (const k of /** @type {const} */ (['intervals', 'best'])) {
+      const side = m[k]
+      if (side) m[k] = Object.fromEntries(Object.entries(swapSides(side)).filter(([, v]) => v != null))
+    }
     return m
   }
 
   // The market's goal model, oriented to the fixture (a reversed listing swaps λ and μ
   // and the home / away probabilities). Totals do not depend on which side is home.
-  const goalFields = (ex, reversed) => {
+  const goalFields = (/** @type {Extra} */ ex, /** @type {boolean} */ reversed) => {
     if (!ex.probs) return {}
+    /** @type {{ totals?: unknown, goals?: SlGoals }} */
     const out = {}
     if (ex.totals) out.totals = ex.totals
     if (ex.goals) {
@@ -201,7 +259,7 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     return out
   }
 
-  const matches = fixtures.map((fix) => {
+  const matches = fixtures.map((fix) => /** @type {SlMatch} */ ((() => {
     const hit = liveExtra(fix)
     const mp = hit && marketProbs(hit.ex, hit.reversed)
     const model = modelPredict({ ...fix, league: fix.league ?? hit?.ex.league ?? null }, sport, dateISO, footballModel, mp || null)
@@ -218,23 +276,24 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       link: fix.link,
       probs: mp || model.probs || null,
       probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
-      ...(mp && hit.ex.market ? { market: marketFor(hit.ex, hit.reversed) } : {}),
-      ...(mp ? goalFields(hit.ex, hit.reversed) : {}),
+      ...(mp && hit?.ex.market ? { market: marketFor(hit.ex, hit.reversed) } : {}),
+      ...(mp && hit ? goalFields(hit.ex, hit.reversed) : {}),
       ...(model.meta ? { modelInfo: model.meta } : {}),
-      forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? marketFor(hit.ex, hit.reversed) : null, modelProbs: model.probs }),
+      forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp && hit ? marketFor(hit.ex, hit.reversed) : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
       tips: dedupeTips([...expertTips, ...stamp(model.tips, {})]),
     }
-  })
+  })()))
 
   // Matches a scraped source covered that bettingexpert didn't list are added as
   // their own fixtures so those sources' predictions always appear.
   if (sportExtras) {
+    /** @type {Array<{ entry: Extra, match: SlMatch }>} */
     const added = []
     const ids = new Set(matches.map((m) => m.id))
     // An added match never takes an id already on the slate (a duplicate React key, and the
     // ledger keys matches by id).
-    const freeId = (slug) => {
+    const freeId = (/** @type {string} */ slug) => {
       let id = slug
       for (let n = 2; ids.has(id); n++) id = `${slug}-${n}`
       ids.add(id)
@@ -261,7 +320,8 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       const kickoff = ex.kickoff || 'TBD'
       const fix = { slug: freeId(key.replace('|', '-vs-')), home: ex.home, away: ex.away, kickoff, link: ex.link }
       const model = modelPredict({ ...fix, league: ex.league ?? null }, sport, dateISO, footballModel, ex.probs || null)
-      matches.push({
+      /** @type {SlMatch} */
+      const match = {
         id: fix.slug, sport: sport.key, league: ex.league ?? null,
         home: ex.home, away: ex.away, kickoff, link: ex.link,
         probs: ex.probs || model.probs || null,
@@ -273,24 +333,18 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
         hasExpert: ex.tips.some((t) => t.source !== 'oddsapi'),
         tips: dedupeTips([...stamp(ex.tips, ex), ...stamp(model.tips, {})]),
         ...(ex.kickoffUtc ? { kickoffUtc: ex.kickoffUtc } : ex.matchDate ? { matchDate: ex.matchDate } : {}),
-      })
-      added.push({ entry: ex, match: matches.at(-1) })
+      }
+      matches.push(match)
+      added.push({ entry: ex, match })
     }
   }
   return matches
 }
 
 /**
- * Assemble the full payload.
- * @param {object} p
- * @param {string} p.dateISO
- * @param {Record<string, any>} p.fixturesBySport by sport key: fixture[] or { error }
- * @param {Record<string, Map<any, any>>} [p.extras] by sport key
- * @param {Record<string, any>} [p.providers] integration report entries keyed by provider id
- * @param {string} [p.startedAt]
- * @param {Date} [p.now]
+ * The model's line in the ingest report: how many matches got model probabilities.
+ * @param {SlSport[]} sportsOut @param {unknown} model @param {Date} now
  */
-/** The model's line in the ingest report: how many matches got model probabilities. */
 function modelReport(sportsOut, model, now) {
   const at = now.toISOString()
   const count = sportsOut.reduce((n, s) => n + s.matches.filter((m) => m.forecasts?.model).length, 0)
@@ -298,7 +352,19 @@ function modelReport(sportsOut, model, now) {
   return { status: 'unavailable', count: 0, at, note: model ? 'No match today is in a league where the published model beat the market.' : MODEL_UNAVAILABLE_REASON }
 }
 
+/**
+ * Assemble the full payload.
+ * @param {object} p
+ * @param {string} p.dateISO
+ * @param {Record<string, Fixture[] | { error: string } | undefined>} p.fixturesBySport by sport key: fixture[] or { error }
+ * @param {Record<string, Map<string, Extra> | undefined>} p.extras by sport key
+ * @param {object} [p.providers] integration report entries keyed by provider id
+ * @param {string} [p.startedAt]
+ * @param {Date} [p.now]
+ * @param {import('./models/football-model.mjs').FootballModel | null} [p.model]
+ */
 export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date(), model = null }) {
+  /** @type {SlSport[]} */
   const sportsOut = []
   for (const sport of SPORTS) {
     const fixtures = fixturesBySport[sport.key]
@@ -308,8 +374,9 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
   }
   const totalMatches = sportsOut.reduce((s, x) => s + x.matches.length, 0)
   const totalTips = sportsOut.reduce((s, x) => s + x.matches.reduce((a, m) => a + m.tips.length, 0), 0)
+  /** @type {Record<string, number>} */
   const tipsBySource = {}
-  for (const s of sportsOut) for (const m of s.matches) for (const t of m.tips) tipsBySource[t.source] = (tipsBySource[t.source] || 0) + 1
+  for (const s of sportsOut) for (const m of s.matches) for (const t of m.tips) tipsBySource[String(t.source)] = (tipsBySource[String(t.source)] || 0) + 1
 
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -321,7 +388,7 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
       startedAt: startedAt ?? now.toISOString(),
       finishedAt: now.toISOString(),
       // Keyed by provider id; the fetch script adds more after this (e.g. footballdata).
-      providers: /** @type {Record<string, any>} */ ({
+      providers: /** @type {Record<string, Record<string, unknown>>} */ ({
         ...providers,
         model: modelReport(sportsOut, model, now),
       }),
@@ -348,13 +415,15 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
  * - tips of a provider that returned nothing for the match this time are kept as they were
  *   (the source was unreachable or the page dropped off its index: what it published stands).
  * Retired placeholder model tips are not carried.
+ * @param {SlTip[]} [prevTips] @param {SlTip[]} [nextTips] @param {string} [at]
  */
 export function mergeTipHistory(prevTips = [], nextTips = [], at = new Date().toISOString()) {
-  const market = (t) => `${t.source}|${canonicalMarket(t.market).toLowerCase()}`
+  const market = (/** @type {SlTip} */ t) => `${t.source}|${canonicalMarket(t.market).toLowerCase()}`
   const nextByKey = new Map(nextTips.map((t) => [tipKey(t), t]))
   const nextMarkets = new Set(nextTips.map(market))
   const nextSources = new Set(nextTips.map((t) => t.source))
   const tips = nextTips.map((t) => t)
+  /** @type {SlTip[]} */
   const history = []
   for (const p of prevTips) {
     if (isRetiredModelTip(p)) continue
@@ -375,8 +444,10 @@ export function mergeTipHistory(prevTips = [], nextTips = [], at = new Date().to
  * Whether the published tickets must be rebuilt: a leg names no match on the slate (its id
  * is gone) or one ticket holds the same match twice (I-05: 8 tickets on 2026-12-07 held
  * Venezia v Sassuolo under both of its ids).
+ * @param {{ sports?: Array<{ key: string, matches?: Array<{ id: string, formerIds?: string[] }> }>, accumulators?: SlTicket[] }} slate
  */
 export function ticketsNeedRebuild(slate) {
+  /** @type {Map<string, unknown>} */
   const where = new Map()
   for (const sp of slate.sports ?? []) {
     for (const m of sp.matches ?? []) {
@@ -403,15 +474,25 @@ export function ticketsNeedRebuild(slate) {
  * two are found to be one match. Null when the match is not a women's game or is already so named.
  */
 const WOMEN = /\bwomen\b|\bwsl\b|feminin|femenin|frauen/i
+/**
+ * @template {{ home?: string | null, away?: string | null, league?: unknown }} M
+ * @param {M | null | undefined} m
+ * @returns {M | null}
+ */
 export function asWomen(m) {
   const trailing = /\s+(W|Women|Ladies|Wfc)$/i
   const marked = [m?.home, m?.away].some((n) => trailing.test(String(n ?? '')))
   if (!m || !(WOMEN.test(String(m.league ?? '')) || marked)) return null
-  const name = (n) => `${String(n ?? '').replace(trailing, '')} Women`
+  const name = (/** @type {unknown} */ n) => `${String(n ?? '').replace(trailing, '')} Women`
   const home = name(m.home), away = name(m.away)
   return home === m.home && away === m.away ? null : { ...m, home, away }
 }
 
+/**
+ * @param {SlSlate | null | undefined} prev
+ * @param {SlSlate} next
+ * @returns {SlSlate}
+ */
 export function carryForward(prev, next) {
   if (!prev?.sports?.length) return next
   const nextSports = new Map(next.sports.map((s) => [s.key, s]))
@@ -424,6 +505,7 @@ export function carryForward(prev, next) {
     }
     const byId = new Map(ns.matches.map((m) => [m.id, m]))
     for (const pm of ps.matches || []) {
+      /** @type {SlMatch | undefined} */
       let nm = byId.get(pm.id)
       if (!nm) {
         // The same fixture under another id this run (I-05: a match a source added on its own
@@ -431,7 +513,8 @@ export function carryForward(prev, next) {
         const women = asWomen(pm)
         nm = ns.matches.find((m) => sameMatch(ps.key, m, pm) || (women && sameMatch(ps.key, m, women)))
         if (!nm) { ns.matches.push(pm); continue }
-        nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...(pm.formerIds ?? []), pm.id])].filter((id) => id !== nm.id)
+        const keepId = nm.id
+        nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...(pm.formerIds ?? []), pm.id])].filter((id) => id !== keepId)
       } else if (pm.formerIds?.length) {
         nm.formerIds = [...new Set([...(nm.formerIds ?? []), ...pm.formerIds])]
       }
@@ -459,11 +542,11 @@ export function carryForward(prev, next) {
         nm.tips = pm.tips
         if (pm.tipHistory) nm.tipHistory = pm.tipHistory
       } else {
-        const { tips, history } = mergeTipHistory(pm.tips, nm.tips, next.generatedAt)
+        const { tips, history } = mergeTipHistory(pm.tips, nm.tips, next.generatedAt ?? new Date().toISOString())
         nm.tips = tips
         const all = [...(pm.tipHistory ?? []), ...history]
         if (all.length) nm.tipHistory = all
-        nm.hasExpert = tips.some((t) => !['oddsapi', 'model'].includes(t.source))
+        nm.hasExpert = tips.some((t) => !['oddsapi', 'model'].includes(String(t.source)))
       }
     }
     ns.count = ns.matches.length
@@ -489,12 +572,15 @@ export function carryForward(prev, next) {
  * Give the slate's football matches that have no stated start the one a source lists for the
  * same fixture (same teams, same order) on the slate's date: `starts` [{ home, away, date,
  * kickoffUtc }]. A stated start is never changed. Returns how many matches got one.
+ * @param {{ slateDate?: string, sports?: Array<{ key: string, matches?: Array<{ home?: string | null, away?: string | null,
+ *   kickoffUtc?: string | null, kickoff?: string, matchDate?: string | null }> }> } | null | undefined} slate
+ * @param {Array<{ home: string, away: string, date: string, kickoffUtc: string }>} [starts]
  */
 export function fillKickoffs(slate, starts = []) {
   const day = starts.filter((r) => r.date === slate?.slateDate && r.kickoffUtc)
   if (!day.length) return 0
   let n = 0
-  for (const sp of slate.sports ?? []) {
+  for (const sp of slate?.sports ?? []) {
     if (sp.key !== 'football') continue
     for (const m of sp.matches ?? []) {
       if (m.kickoffUtc) continue

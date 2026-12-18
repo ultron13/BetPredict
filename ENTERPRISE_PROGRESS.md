@@ -213,15 +213,22 @@ final phase, not before.
   `footballDataResults`' report parameter is gone. Typedefs `ResultScore`, `ResultRow`,
   `ResultsCheck`, `PutResult`, `ResultFixture`, `MatchResult`, `SetMatch`, `SetSlate`,
   `AiAcca`, `AiLeg`, `ChatImpl`. No behaviour change.
+- [x] **Strict ratchet: slate building and the settle script** (iteration 27, 2026-12-18).
+  `scripts/lib/slate.mjs` and `scripts/settle.mjs` join `tsconfig.strict.json` and the
+  ratchet floor. `slate.mjs` declares the slate it builds (`SlSlate`, `SlSport`, `SlMatch`,
+  `SlTip`, `SlMarket`, `SlTicket`) and what it is fed (`Fixture`, `Extra`, `SportDef`); the
+  explicit `any`s in `buildSlate`'s parameters are gone, and a match's `result` and
+  `resultSource` reuse the accumulator and coverage types so the two cannot drift.
+  `settle.mjs`'s competition-naming step is typed. `exclusions.mjs` accepts tips without a
+  source (they were never counted). No behaviour change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 26): `server/` 146 (`app` 81,
-  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the pipeline scripts the server
-  reaches add 180 more (`fetch-predictions` 92, `slate` 82, `settle` 6). `src/` lib+hooks
-  ~405. `app.mjs` is blocked only through `cron.mjs`, whose scheduled steps import the
-  pipeline scripts. Stored values that `store.mjs` reads back (slates, summaries) are still
-  typed as parsed JSON: each reader should declare what it stored. Next: `slate.mjs`, then
-  `fetch-predictions.mjs` and `settle.mjs`, then `refresh`, `auto-update`, `cron`, `app` and
-  `build`. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 27): `server/` 146 (`app` 81,
+  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the main fetch script
+  `fetch-predictions.mjs` adds 94. `src/` lib+hooks ~405. `app.mjs` is blocked only
+  through `cron.mjs`, whose scheduled steps import `fetch-predictions.mjs`. Stored values
+  that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each
+  reader should declare what it stored. Next: `fetch-predictions.mjs`, then `refresh`,
+  `auto-update`, `cron`, `app` and `build`. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

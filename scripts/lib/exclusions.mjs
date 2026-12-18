@@ -12,7 +12,7 @@ export const EXCLUDED_FILE = join(dirname(fileURLToPath(import.meta.url)), '..',
 /**
  * The parts of a slate these functions read and change; the rest is carried through untouched.
  * @typedef {{ id: string, home?: string, away?: string, kickoffUtc?: string | null, matchDate?: string | null,
- *   tips?: Array<{ source: string }>, [k: string]: unknown }} ExMatch
+ *   tips?: Array<{ source?: string }>, [k: string]: unknown }} ExMatch
  * @typedef {{ key: string, name?: string, icon?: string, count?: number, matches: ExMatch[], [k: string]: unknown }} ExSport
  * @typedef {{ sport: { key: string, name?: string, icon?: string }, match: ExMatch }} Taken
  * @typedef {{
@@ -67,7 +67,7 @@ function removeMatches(slate, drop) {
       if (!drop(sport.key, m)) return true
       out.removed.push(key(sport.key, m.id))
       out.taken.push({ sport: { key: sport.key, name: sport.name, icon: sport.icon }, match: m })
-      for (const t of m.tips || []) if (bySource?.[t.source]) bySource[t.source]--
+      for (const t of m.tips || []) if (t.source && bySource?.[t.source]) bySource[t.source]--
       return false
     })
     if ('count' in sport) sport.count = sport.matches.length
