@@ -89,8 +89,8 @@ final phase, not before.
   `shared/` is covered. Typedefs for slip legs (`SlipLeg`, loose: it is what storage and the
   assistant send), selections, tickets, tracked bets and batches. Team-name and market
   parameters in `predictions` and `accumulators` now accept `null`, which they already
-  handled. Behaviour unchanged, apart from two edge cases that threw before and now don't: a
-  settled slip with fewer legs than grades, and `sanitizeSlip` given a non-object.
+  handled. Behaviour unchanged, apart from one edge case that threw before and now doesn't:
+  settling a slip with fewer legs than grades (the missing leg counts as unpriced).
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
   noImplicitAny (measured 2026-12-18): `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243.
   Next: the server modules (smallest first, then `app.mjs`); JSX components are not
