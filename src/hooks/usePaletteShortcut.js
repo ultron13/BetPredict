@@ -2,10 +2,13 @@
 // demand (I-09).
 import { useEffect } from 'react'
 
-/** Ctrl/⌘ K anywhere toggles the palette; "/" opens it outside text fields. */
+/**
+ * Ctrl/⌘ K anywhere toggles the palette; "/" opens it outside text fields.
+ * @param {import('react').Dispatch<import('react').SetStateAction<boolean>>} setOpen
+ */
 export function usePaletteShortcut(setOpen) {
   useEffect(() => {
-    const onKey = (e) => {
+    const onKey = (/** @type {KeyboardEvent} */ e) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setOpen((o) => !o)

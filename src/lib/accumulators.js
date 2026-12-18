@@ -1,7 +1,7 @@
 // Client for the signed-in user's saved accumulators (server/accumulators.mjs).
 
 import { ApiError, apiCall as call, idempotencyKey } from './http.js'
-import { sanitizeSlip } from '../../shared/slip.mjs'
+import { sanitizeSlip, isValidCashOut } from '../../shared/slip.mjs'
 
 export { ApiError as SyncError }
 
@@ -17,11 +17,12 @@ export const syncFields = (s) => ({ name: s.name ?? '', legs: s.legs ?? [], stak
 
 /**
  * A server accumulator in the shape the app keeps saved accumulators in. Its legs, stake and
- * currency pass the same check as those read from local storage (`sanitizeSlip`), and only
- * text grades are kept from its results.
+ * currency pass the same check as those read from local storage (`sanitizeSlip`), as do its
+ * placed date and cash-out amount, and only text grades are kept from its results.
  */
 export const fromServer = (/** @type {SavedAcca} */ a) => ({
   ...syncFields(a), ...sanitizeSlip(a), id: String(a.id), name: a.name || 'Untitled', savedAt: a.updatedAt ?? a.createdAt ?? null,
+  placedAt: typeof a.placedAt === 'string' ? a.placedAt : null, cashOut: isValidCashOut(a.cashOut) ? a.cashOut : null,
   results: /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(a.results ?? {}).filter(([, v]) => typeof v === 'string'))),
   source: a.source ?? 'custom', rev: typeof a.rev === 'number' && Number.isInteger(a.rev) ? a.rev : null,
 })

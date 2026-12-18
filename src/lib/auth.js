@@ -1,5 +1,11 @@
 // Account API client (server/auth.mjs). Every state-changing call sends the CSRF header.
 
+/**
+ * The signed-in account as the server describes it (server/auth.mjs `publicUser` and `userView`).
+ * @typedef {{ id: string, email: string, role?: string, mfaEnabled?: boolean, mfaRecoveryLeft?: number,
+ *   adminMfaRequired?: boolean, createdAt?: string, excludedUntil?: string }} AuthUser
+ */
+
 export class AuthError extends Error {
   /** @param {string} code @param {string} message @param {string | null} [field] the form field it concerns */
   constructor(code, message, field = null) {
@@ -59,13 +65,13 @@ export async function fetchMe({ signal } = {}) {
 }
 
 /** With two-step sign-in on, the first call (no code) fails with code `mfa_required` (B-31-b-2). */
-/** @param {string} email @param {string} password @param {string} [code] */
+/** @param {string} email @param {string} password @param {string} [code] @returns {Promise<AuthUser>} */
 export const login = async (email, password, code) => (await post('/api/auth/login', code ? { email, password, code } : { email, password })).user
-/** @param {string} email @param {string} password */
+/** @param {string} email @param {string} password @returns {Promise<AuthUser>} */
 export const register = async (email, password) => (await post('/api/auth/register', { email, password })).user
 export const logout = () => post('/api/auth/logout')
 /** B-21: needs the current password; other sessions end, this one is renewed. */
-/** @param {string} currentPassword @param {string} newPassword */
+/** @param {string} currentPassword @param {string} newPassword @returns {Promise<AuthUser>} */
 export const changePassword = async (currentPassword, newPassword) => (await post('/api/auth/password', { currentPassword, newPassword })).user
 /** B-22: deletes the account and everything saved to it. */
 /** @param {string} password */
@@ -73,10 +79,10 @@ export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { pass
 /** B-31-b-2: two-step sign-in. setup → { secret, uri }; enable → the 8 recovery codes, shown once. */
 /** @param {string} password */
 export const mfaSetup = (password) => post('/api/auth/mfa/setup', { password })
-/** @param {string} code */
+/** @param {string} code @returns {Promise<string[]>} */
 export const mfaEnable = async (code) => (await post('/api/auth/mfa/enable', { code })).recoveryCodes
-/** @param {string} password @param {string} code */
+/** @param {string} password @param {string} code @returns {Promise<AuthUser>} */
 export const mfaDisable = async (password, code) => (await post('/api/auth/mfa/disable', { password, code })).user
 /** B-41: 8 new recovery codes, replacing the old ones; also the account with its new count. */
-/** @param {string} password @param {string} code */
+/** @param {string} password @param {string} code @returns {Promise<{ recoveryCodes: string[], user: AuthUser }>} */
 export const mfaRenewRecovery = (password, code) => post('/api/auth/mfa/recovery', { password, code })

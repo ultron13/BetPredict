@@ -75,6 +75,17 @@
     "src/lib/lazyPage.js",
     "src/lib/legsShown.js",
     "src/lib/matches.js",
-    "src/lib/ticketText.js"
+    "src/lib/ticketText.js",
+    "src/hooks/useAppData.js",
+    "src/hooks/useAssistant.js",
+    "src/hooks/useAuth.js",
+    "src/hooks/useAutoRefresh.js",
+    "src/hooks/useFocusTrap.js",
+    "src/hooks/usePaletteShortcut.js",
+    "src/hooks/useRouter.js",
+    "src/hooks/useSlateToday.js",
+    "src/hooks/useSlip.js",
+    "src/hooks/useTheme.js",
+    "src/hooks/useTrackedBets.js"
   ]
 }

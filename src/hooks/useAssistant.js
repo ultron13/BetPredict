@@ -5,7 +5,8 @@ import { remoteConversations } from '../lib/conversations.js'
 const CLIENT_TIMEOUT_MS = 60_000
 
 /** localStorage: the conversation a signed-in user had open, restored after a reload. */
-export const activeConversationKey = (userId) => `betpredict.conversation.${userId}`
+export const activeConversationKey = (/** @type {string} */ userId) => `betpredict.conversation.${userId}`
+/** @param {string} userId @param {string | null} id */
 const remember = (userId, id) => {
   try {
     if (id) window.localStorage.setItem(activeConversationKey(userId), id)
@@ -25,34 +26,44 @@ const remember = (userId, id) => {
  * history also restores the slip the conversation ended with, through `onSlip` (undoable).
  */
 /**
+ * A message in the panel: the user's question or the assistant's answer.
+ * @typedef {{ role: string, content: string, truncated?: unknown, slip?: unknown }} ChatMessage
+ * The stored conversation `conversations.get` returns (server/conversations.mjs).
+ * @typedef {{ id: string, messages: Array<{ role: string, content: string }>, slip?: unknown }} StoredConversation
+ * @typedef {{ date?: string, focusId?: string }} AskOptions
+ */
+/** @param {unknown} e @returns {{ code?: string, name?: string, status?: number }} */
+const errorFields = (e) => (e && typeof e === 'object' ? /** @type {{ code?: string, name?: string, status?: number }} */ (e) : {})
+
+/**
  * @param {{
- *   getSlip?: () => any,
- *   onSlip?: (slip: any) => void,
- *   onActions?: (actions: any[]) => void,
+ *   getSlip?: () => unknown,
+ *   onSlip?: (slip: unknown) => void,
+ *   onActions?: (actions: unknown[]) => void,
  *   user?: { id: string } | null,
  *   conversations?: typeof remoteConversations,
  * }} [opts]
  */
 export function useAssistant({ getSlip, onSlip, onActions, user = null, conversations = remoteConversations } = {}) {
-  const [messages, setMessages] = useState([])
-  const [conversationId, setConversationId] = useState(null)
+  const [messages, setMessages] = useState(/** @type {ChatMessage[]} */ ([]))
+  const [conversationId, setConversationId] = useState(/** @type {string | null} */ (null))
   const [loading, setLoading] = useState(false)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(null)
-  const [steps, setSteps] = useState([])
+  const [error, setError] = useState(/** @type {string | null | undefined} */ (null))
+  const [steps, setSteps] = useState(/** @type {Record<string, unknown>[]} */ ([]))
   // The answer as it streams in: text of the latest model round only.
   const [draft, setDraft] = useState({ round: -1, text: '' })
-  const inflight = useRef(null)
+  const inflight = useRef(/** @type {AbortController | null} */ (null))
   const slipIO = useRef({ getSlip, onSlip, onActions })
   useEffect(() => { slipIO.current = { getSlip, onSlip, onActions } }, [getSlip, onSlip, onActions])
   const userId = user?.id ?? null
-  const convRef = useRef({ userId, id: null })
+  const convRef = useRef(/** @type {{ userId: string | null, id: string | null }} */ ({ userId, id: null }))
   useEffect(() => { convRef.current = { userId, id: conversationId } }, [userId, conversationId])
 
   useEffect(() => () => inflight.current?.abort(), [])
 
   // Ask with an explicit history whose last entry is the user's question.
-  const run = useCallback(async (history, /** @type {{ date?: string, focusId?: string }} */ { date, focusId } = {}) => {
+  const run = useCallback(async (/** @type {ChatMessage[]} */ history, /** @type {AskOptions} */ { date, focusId } = {}) => {
     if (inflight.current) return
     setMessages(history)
     setError(null)
@@ -73,15 +84,16 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
           setDraft((d) => (round === d.round ? { round, text: d.text + text } : round > d.round ? { round, text } : d))
         },
       })
-      if (who && out.conversationId) {
+      if (who && typeof out.conversationId === 'string') {
         setConversationId(out.conversationId)
         remember(who, out.conversationId)
       }
       if (out.slip) slipIO.current.onSlip?.(out.slip)
       if (out.actions?.length) slipIO.current.onActions?.(out.actions)
       setMessages([...history, { role: 'assistant', content: out.reply, truncated: out.truncated, slip: out.slip ?? null }])
-    } catch (e) {
+    } catch (err) {
       if (ctrl.signal.reason === 'reset') return
+      const e = errorFields(err)
       // The stored conversation is gone (deleted elsewhere) or the session ended: the
       // retry starts a new conversation instead of failing again.
       if (e.code === 'conversation_not_found' || e.code === 'unauthenticated') {
@@ -97,14 +109,14 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
     }
   }, [])
 
-  const send = useCallback((text, opts) => {
+  const send = useCallback((/** @type {string} */ text, /** @type {AskOptions} [opts] */ opts) => {
     const question = text.trim()
     if (!question) return
     run([...messages, { role: 'user', content: question }], opts)
   }, [messages, run])
 
   /** Ask the unanswered last question again. */
-  const retry = useCallback((opts) => {
+  const retry = useCallback((/** @type {AskOptions} [opts] */ opts) => {
     if (messages.at(-1)?.role === 'user') run(messages, opts)
   }, [messages, run])
 
@@ -125,13 +137,13 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
   }, [clear])
 
   /** Show a stored conversation; `restoreSlip` also brings back the slip it ended with. */
-  const open = useCallback(async (id, { restoreSlip = true } = {}) => {
+  const open = useCallback(async (/** @type {string} */ id, /** @type {{ restoreSlip?: boolean }} */ { restoreSlip = true } = {}) => {
     const who = convRef.current.userId
     if (!who) return false
     clear()
     setLoading(true)
     try {
-      const c = await conversations.get(id)
+      const c = /** @type {StoredConversation} */ (await conversations.get(id))
       if (convRef.current.userId !== who) return false
       setMessages(c.messages.map(({ role, content }) => ({ role, content })))
       setConversationId(c.id)
@@ -139,7 +151,7 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
       if (restoreSlip && c.slip) slipIO.current.onSlip?.(c.slip)
       return true
     } catch (e) {
-      if (e.status === 404) remember(who, null)
+      if (errorFields(e).status === 404) remember(who, null)
       else setError('history_unavailable')
       return false
     } finally {
@@ -162,16 +174,17 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
   useEffect(() => { messagesRef.current = messages }, [messages])
   useEffect(() => {
     if (!userId) return undefined
+    /** @type {string | null} */
     let id = null
     try { id = window.localStorage.getItem(activeConversationKey(userId)) } catch { /* nothing to restore */ }
     // A chat already started (before signing in) is not replaced.
     if (!id || messagesRef.current.length) return undefined
     let live = true
-    conversations.get(id).then((c) => {
+    conversations.get(id).then((/** @type {StoredConversation} */ c) => {
       if (!live || messagesRef.current.length) return
       setMessages(c.messages.map(({ role, content }) => ({ role, content })))
       setConversationId(c.id)
-    }, (e) => { if (live && e.status === 404) remember(userId, null) })
+    }, (e) => { if (live && errorFields(e).status === 404) remember(userId, null) })
     return () => { live = false }
   }, [userId, conversations])
 

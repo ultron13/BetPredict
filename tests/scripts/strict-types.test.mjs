@@ -44,6 +44,15 @@ const FLOOR = [
   'scripts/lib/slate.mjs', 'scripts/settle.mjs', 'scripts/fetch-predictions.mjs',
   'server/refresh.mjs', 'server/cron.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
   'scripts/lib/bettingexpert-tips.mjs',
+  // iterations 31 and 32: the frontend helpers and the React hooks
+  'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',
+  'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js',
+  'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/format.js', 'src/lib/http.js',
+  'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
+  'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
+  'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
+  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/hooks/useTheme.js',
+  'src/hooks/useTrackedBets.js',
 ]
 
 describe('tsconfig.strict.json', () => {

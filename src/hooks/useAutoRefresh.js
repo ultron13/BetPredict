@@ -5,7 +5,10 @@ import { useEffect } from 'react'
 
 export const AUTO_REFRESH_MS = 15 * 60 * 1000
 
-/** Calls `refresh` every `every` ms while the tab is in view, and on return to a tab hidden for longer. */
+/**
+ * Calls `refresh` every `every` ms while the tab is in view, and on return to a tab hidden for longer.
+ * @param {() => void} refresh
+ */
 export function useAutoRefresh(refresh, every = AUTO_REFRESH_MS) {
   useEffect(() => {
     let last = Date.now()

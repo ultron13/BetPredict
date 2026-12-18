@@ -5,11 +5,16 @@ import { useEffect, useRef, useState } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/** Focusable elements inside `root`, in tab order, skipping hidden ones. */
+/** Focusable elements inside `root`, in tab order, skipping hidden ones. @param {ParentNode} root @returns {Array<HTMLElement | SVGElement>} */
 export function focusables(root) {
-  return [...root.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden], [inert]') && el.getAttribute('aria-hidden') !== 'true')
+  return Array.from(root.querySelectorAll(FOCUSABLE)).filter((el) => el instanceof HTMLElement || el instanceof SVGElement).filter((el) => !el.closest('[hidden], [inert]') && el.getAttribute('aria-hidden') !== 'true')
 }
 
+/**
+ * @param {{ current: HTMLElement | null }} ref the container
+ * @param {boolean} active
+ * @param {(() => void) | undefined} [onEscape]
+ */
 export function useFocusTrap(ref, active, onEscape) {
   const escRef = useRef(onEscape)
   useEffect(() => { escRef.current = onEscape })
@@ -25,7 +30,7 @@ export function useFocusTrap(ref, active, onEscape) {
     const restore = root.contains(document.activeElement) ? opener : document.activeElement
     if (!root.contains(document.activeElement)) focusables(root)[0]?.focus()
 
-    const onKey = (e) => {
+    const onKey = (/** @type {KeyboardEvent} */ e) => {
       if (e.key === 'Escape' && escRef.current) { e.preventDefault(); escRef.current(); return }
       if (e.key !== 'Tab') return
       const els = focusables(root)

@@ -266,10 +266,19 @@ final phase, not before.
   - `matches.js` declares the slate it reads (`ViewSlate`) and the view match it builds; its
     `@param {any}` is gone. `lazyPage` returns a typed lazy page with `preload`.
   - The explicit-`any` test ignores quoted text (the filter label "Settled (any)").
-- [ ] Continue the strict ratchet into `src/hooks/` (about 150 strict errors, 114 of them in
-  `useSlip.js`). Stored values that `store.mjs` reads back (slates, summaries) are still typed
-  as parsed JSON: each reader should declare what it stored. JSX components are not
-  type-checked at all yet.
+- [x] **Strict ratchet: the React hooks** (iteration 32, 2026-12-18). All 11 files in
+  `src/hooks/` (about 150 errors) pass the strict check; `src/lib/` and `src/hooks/` are on the
+  ratchet's floor.
+  - The slip, auth and assistant contexts are typed (`SlipState`, `AuthState`, chat messages and
+    stored conversations); the slip's saved accumulators, history and server queues declare
+    their shapes. Thrown API errors are read through one guarded helper instead of `e.code`.
+  - Saved accumulators from the server now also check `placedAt` and `cashOut` (a cash-out
+    that is not a valid amount is dropped) before the tracker shows them.
+  - Smaller fixes: the theme is checked with a type guard, the router's params are typed, and
+    the focus trap keeps SVG links focusable while typing its elements.
+- [ ] Type-check the JSX components (`src/components/`, `src/pages/`): they are not checked at
+  all yet. Stored values that `store.mjs` reads back (slates, summaries) are still typed as
+  parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity
 
