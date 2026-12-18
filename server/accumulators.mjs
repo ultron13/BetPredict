@@ -12,6 +12,7 @@
 // The server never trusts client totals: combined odds, returns and chance come from
 // slipSummary over the stored legs, and leg grades from the retained slates.
 import express from 'express'
+import { noIdempotency } from './idempotency.mjs'
 import { slipSummary, gradeWithStored, slipStatus, settleTracked, accaCategories } from '../shared/slip.mjs'
 import { DbError, MAX_SAVED_PER_USER } from '../scripts/lib/db.mjs'
 
@@ -30,10 +31,11 @@ export function view(acca, slatesByDate) {
 }
 
 /** Express router. `getDb` resolves the database; `loadSlates` → Map date → slate. */
-export function accumulatorsRouter({ getDb, requireUser, loadSlates }) {
+export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent = noIdempotency }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
-  r.use(requireUser, express.json({ limit: '64kb' }))
+  // Idempotency-Key (server/idempotency.mjs) after the body parser: the body is fingerprinted.
+  r.use(requireUser, express.json({ limit: '64kb' }), idempotent)
   r.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
 
   const notFound = (res) => res.status(404).json({ error: 'not_found' })

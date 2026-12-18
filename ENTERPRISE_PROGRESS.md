@@ -66,8 +66,20 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   (`ifRev`, 409 `conflict`) on saved accumulators.
 - [ ] Audit Redis key layout and secondary indexes for match / odds / prediction lookups;
   document them and add any missing index sets.
-- [ ] Generic `Idempotency-Key` header support for state-changing POSTs (replayed response
-  within a TTL), backed by the shared Redis store.
+- [x] **`Idempotency-Key` for state-changing requests** (iteration 5, 2026-12-18).
+  `server/idempotency.mjs` (strictly typed, no Express types needed), after the IETF draft:
+  optional header on POST/PATCH under `/api/accumulators`, `/api/conversations` and
+  `/api/admin`, mounted after each router's body parser. Records are scoped by user (or client
+  IP), method and path, fingerprinted by a SHA-256 of the body, and kept 24 h: a repeat replays
+  the stored status and body (`Idempotent-Replayed: true`) without running the handler; a
+  different body is 422 `idempotency_key_reused`; an in-flight duplicate is 409
+  `idempotency_in_progress` + `Retry-After`; a 5xx or a client that disconnects frees the key.
+  Claiming is atomic (`SET NX PX` in Redis, shared across instances, with a memory fallback
+  and one warning; a fully failed store serves the request without idempotency). The web client
+  (`src/lib/http.js`) sends a key when given one and then retries once on a network failure;
+  creating a saved accumulator is keyed by its local id, so a lost answer can't create a
+  duplicate. Documented in `docs/API.md#idempotency-keys`. Tests: server, middleware, both
+  stores, client retry.
 - [x] **Ingestion validation for every external feed** (iteration 4, 2026-12-18).
   `scripts/lib/feed-validation.mjs` (in the strict type-check) sits between each source's
   parser and the slate merge in `scripts/fetch-predictions.mjs`. Entries with an unusable

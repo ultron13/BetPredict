@@ -6,6 +6,7 @@
 //   PATCH  /api/conversations/:id    { title } → the conversation summary
 //   DELETE /api/conversations/:id    204
 import express from 'express'
+import { noIdempotency } from './idempotency.mjs'
 
 export const MAX_LISTED = 50
 
@@ -27,10 +28,10 @@ export function titleFrom(text) {
   return `${(sp > 30 ? cut.slice(0, sp) : cut).trim()}…`
 }
 
-export function conversationsRouter({ getDb, requireUser }) {
+export function conversationsRouter({ getDb, requireUser, idempotent = noIdempotency }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
-  r.use(requireUser, express.json({ limit: '4kb' }))
+  r.use(requireUser, express.json({ limit: '4kb' }), idempotent)
   r.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
   const notFound = (res) => res.status(404).json({ error: 'not_found' })
 

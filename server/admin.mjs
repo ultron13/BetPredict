@@ -14,6 +14,7 @@
 //   PUT   /settings           { 'assistant.model'?, 'assistant.enabled'?, 'assistant.ratePerMin'?, 'assistant.maxToolRounds'? }
 //   GET   /usage              assistant tool-usage counters
 import express from 'express'
+import { noIdempotency } from './idempotency.mjs'
 import { settlementCoverage } from '../shared/coverage.mjs'
 import { rateLimit } from 'express-rate-limit'
 import { SOURCES, SOURCE_IDS } from '../shared/sources.mjs'
@@ -56,10 +57,10 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
   }
 }
 
-export function adminRouter({ getDb, requireAdmin, loadRetained, readSlo = async () => null, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), onSettingsChanged = () => {} }) {
+export function adminRouter({ getDb, requireAdmin, loadRetained, readSlo = async () => null, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = (..._args) => {}, sharedStore = (/** @type {string} */ _name) => ({}), onSettingsChanged = () => {}, idempotent = noIdempotency }) {
   const r = express.Router()
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
-  r.use(requireAdmin, express.json({ limit: '4kb' }))
+  r.use(requireAdmin, express.json({ limit: '4kb' }), idempotent)
 
   // B-31-a: every change an admin makes is kept in the database's audit trail. If the trail
   // cannot be written the change still stands, and the whole entry goes to the error log.

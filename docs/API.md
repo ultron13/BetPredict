@@ -20,6 +20,23 @@ in the code but not in that table. This page describes what every endpoint has i
   `X-Requested-With: BetPredict`, or it gets 403 `csrf`.
 - `/api/metrics` is the one route that uses a bearer token (`METRICS_TOKEN`), for scrapers.
 
+## Idempotency keys
+
+`POST` and `PATCH` requests under `/api/accumulators`, `/api/conversations` and `/api/admin`
+accept an optional `Idempotency-Key` header (8–128 of `A–Z a–z 0–9 . _ : -`), after the IETF
+draft *The Idempotency-Key HTTP Header Field* (`server/idempotency.mjs`). The first outcome is
+kept for 24 hours, scoped to the user, method and path:
+
+- the same key and body again: the stored response is replayed with `Idempotent-Replayed: true`,
+  and nothing runs a second time;
+- the same key with another body: `422 idempotency_key_reused`;
+- while the first request is still running: `409 idempotency_in_progress`, `Retry-After: 1`;
+- a 5xx outcome is not kept, so the same key can be retried.
+
+The web client keys the creation of a saved accumulator by its local id and retries a keyed
+request once when the network fails, so a lost answer never saves a duplicate. Records are in
+Redis (`idem:*`), shared by every instance; without Redis, in the process's memory.
+
 ## Errors
 
 Every error is an RFC 7807 / RFC 9457 problem document, served as `application/problem+json`
@@ -49,11 +66,12 @@ not a problem document.
 
 | Status | `error` codes |
 |---|---|
-| 400 | `invalid_request` (with `field` when one input is at fault), `invalid_date`, `invalid_days`, `invalid_status`, `invalid_category`, `self_change` |
+| 400 | `invalid_idempotency_key`, `invalid_request` (with `field` when one input is at fault), `invalid_date`, `invalid_days`, `invalid_status`, `invalid_category`, `self_change` |
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `csrf`, `forbidden` (not an admin), `account_disabled` |
 | 404 | `not_found`, `no_slates`, `conversation_not_found`. Another user's resource is also 404, so ids cannot be probed |
-| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators) |
+| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators), `idempotency_in_progress` (with `Retry-After: 1`) |
+| 422 | `idempotency_key_reused` (an `Idempotency-Key` sent again with a different body) |
 | 413 | `payload_too_large` |
 | 429 | `rate_limited` (with `RateLimit-*` headers, draft-7) |
 | 500 | `internal_error`, `cron_failed`, `cron_step_failed` |

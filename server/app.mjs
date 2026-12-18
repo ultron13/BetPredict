@@ -22,6 +22,8 @@
  *   /api/accumulators[/:id[/duplicate]|/import]   the signed-in user's saved accumulators (CRUD)
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
+ * POST/PATCH under /api/accumulators, /api/conversations and /api/admin accept an optional
+ * Idempotency-Key header: a retry replays the first response (server/idempotency.mjs).
  * Every error is application/problem+json (RFC 7807): type, title, status, detail, instance,
  * requestId, plus the legacy `error` code and `message` (server/problem.mjs).
  */
@@ -54,6 +56,7 @@ import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
 import { problemDetails } from './problem.mjs'
+import { idempotency, memoryIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -140,6 +143,8 @@ export function createApp({
   // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
   // limiter counts in this process's memory.
   rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
+  // Idempotency-Key records (server/idempotency.mjs): Redis in production, memory by default.
+  idempotencyStore = memoryIdempotencyStore(),
   // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
   mfaKey = /** @type {Buffer | null} */ (null),
   // Administrators must have two-step sign-in on to use /api/admin (ADMIN_REQUIRE_MFA); off by default.
@@ -423,8 +428,9 @@ export function createApp({
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the
   // retained slates.
   const loadSlates = async () => new Map((await loadRetained()).slates.filter(Boolean).map((s) => [s.slateDate, s]))
-  app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates }))
-  app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser }))
+  const idempotent = idempotency({ store: idempotencyStore, log })
+  app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates, idempotent }))
+  app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser, idempotent }))
 
   // Assistant settings an admin can change (ADM-07), read per request (cached briefly).
   // Without the database the server's own configuration applies.
@@ -552,7 +558,7 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings'), idempotent }))
 
   // B-44: on Vercel a missing /assets file (an old bundle name after a deploy) is rewritten
   // here (rewrites apply only when no file exists). The /assets header rule would mark the 404

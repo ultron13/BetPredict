@@ -21,6 +21,10 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   quarantined, bad tips and impossible prices removed, and the source's report and the Data
   sources page say how many.
 
+- `Idempotency-Key` support for POST/PATCH on the accumulators, conversations and admin APIs
+  (`server/idempotency.mjs`, Redis-backed): a retried request replays the first answer. The app
+  keys accumulator creation by its local id and retries it once on a network failure.
+
 **Changed**
 - Every `/api` error is an RFC 7807 problem document (`application/problem+json`): `type`,
   `title`, `status`, `detail`, `instance` and `requestId`, with the old `error` code and
