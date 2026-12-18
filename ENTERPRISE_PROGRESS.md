@@ -102,13 +102,26 @@ final phase, not before.
   explicit `any` types are gone: the Redis client it needs is a small typed interface
   (`RateRedis`). Typedefs `Conversation`, `ConversationDb`, `Gauge`, `JobRecord`. No behaviour
   change.
+- [x] **Strict ratchet: the database and the slate store** (iteration 16, 2026-12-18).
+  `scripts/lib/db.mjs` (users, sessions, saved accumulators, conversations, jobs, settings,
+  audit trail) and `scripts/lib/store.mjs` (slates, summaries, locks, the shared Redis client)
+  joined the strict check: 206 errors fixed, no explicit `any`. A typed key-value interface
+  (`Kv`) that both adapters implement, a typed transaction write (`BatchOp`), and record
+  typedefs `DbUser`, `DbSession`, `DbJob` and `Settings` (so `getSettings()` gives each
+  setting its own type). Dynamic dispatch on command names (`kv[op](...)`) became explicit
+  branches. `server/idempotency.mjs`'s Redis interface now matches node-redis's real `SET`
+  options. No behaviour change, apart from the in-memory test double: it now rejects a batch
+  op named after an inherited property (such as `toString`), which it used to try to run.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 15): `server/` 512 (plus 1,076 in the
-  `scripts/` files the server imports), `src/` lib+hooks ~405, `scripts/` ~1,243. Blocked
-  for now: `refresh.mjs`, `auto-update.mjs` and `cron.mjs` import pipeline scripts
-  dynamically, and most other server modules import `scripts/lib/db.mjs` or the store, so
-  those `scripts/lib` modules must go strict first. Next: `scripts/lib/db.mjs` and the store,
-  then `server/auth.mjs` and `app.mjs`. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 16): `server/` ~515, led by
+  `slip-tools` 96, `app` 85, `assistant` 81, `auth` 76, `admin` 63 and `accumulators` 33;
+  the `scripts/` files the server imports add ~970 more (`fetch-predictions` 95, `providers`
+  90, `slate` 82, `stats` 80, `match-stats` 64, …). `src/` lib+hooks ~405. Stored values
+  that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each reader
+  should declare what it stored. Next: `server/auth.mjs` (its imports are now strict), then
+  `server/accumulators.mjs` and `server/admin.mjs`. `refresh.mjs`, `auto-update.mjs` and
+  `cron.mjs` stay blocked by their dynamic imports of pipeline scripts. JSX components are
+  not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

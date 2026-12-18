@@ -16,13 +16,20 @@ const unbrotli = promisify(brotliDecompress)
 // restore and redis-cli stay plain-text; values written before are still read as JSON.
 export const PACKED = 'br1:'
 
-/** A value as stored: PACKED + base64(Brotli(JSON)). */
+/**
+ * A value as stored: PACKED + base64(Brotli(JSON)).
+ * @param {unknown} value
+ */
 export async function pack(value) {
   const bytes = await brotli(Buffer.from(JSON.stringify(value)), { params: { [zlib.BROTLI_PARAM_QUALITY]: 9 } })
   return PACKED + bytes.toString('base64')
 }
 
-/** A stored value back, packed or plain JSON; null stays null. */
+/**
+ * A stored value back, packed or plain JSON; null stays null. Typed as JSON.parse's result:
+ * each reader knows what it stored (a slate, a summary).
+ * @param {string | null | undefined} raw
+ */
 export async function unpack(raw) {
   if (raw == null) return null
   if (!raw.startsWith(PACKED)) return JSON.parse(raw)
@@ -33,16 +40,19 @@ export const RETAIN_DAYS = 31
 export const TTL_SECONDS = RETAIN_DAYS * 24 * 60 * 60
 const redisUrl = () => process.env.REDIS_URL || 'redis://127.0.0.1:6379'
 
-export const KEY = (date) => `slate:${date}`
+export const KEY = (/** @type {string} */ date) => `slate:${date}`
 export const INDEX = 'slate:index'
 // Bumped on every slate write and prune: a summary computed from the slates (the stats, the
 // dates index) is reused only while the revision it was computed at is still current.
 export const REV = 'slate:rev'
-const SUMMARY = (name) => `summary:${name}`
+const SUMMARY = (/** @type {string} */ name) => `summary:${name}`
 
-export const epochDay = (date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
+export const epochDay = (/** @type {string} */ date) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
 
+/** @typedef {ReturnType<typeof createClient>} RedisClient */
+/** @type {RedisClient | undefined} */
 let client
+/** @type {Promise<RedisClient> | undefined} */
 let connecting
 
 // A client that never connected gives up after this many retries: a request (or a Vercel
@@ -84,7 +94,7 @@ export async function getClient() {
   if (connecting) return connecting
   const state = { connected: false }
   const c = createClient(clientOptions(redisUrl(), state))
-  c.on('error', (e) => logger('error', 'redis_error', { error: e.message }))
+  c.on('error', (/** @type {Error} */ e) => logger('error', 'redis_error', { error: e.message }))
   connecting = c
     .connect()
     .then(() => { state.connected = true; client = c; return c })
@@ -101,6 +111,7 @@ export async function getClient() {
  * `index: false` (I-20): tomorrow's slate, saved a day ahead, is readable by date but not listed
  * (the newest listed date stays today for stats, settlement and the midnight build); the
  * day's own run saves it again, listed.
+ * @param {string} date @param {unknown} payload @param {{ index?: boolean }} [opts]
  */
 export async function saveSlate(date, payload, { index = true } = {}) {
   const c = await getClient()
@@ -131,17 +142,19 @@ export async function repackSlates() {
   return n
 }
 
+/** @param {string} date */
 export async function getSlate(date) {
   const c = await getClient()
   return unpack(await c.get(KEY(date)))
 }
 
 /** Fetch several slates in one round-trip; missing (expired) ones are skipped. */
+/** @param {string[]} dates */
 export async function getSlates(dates) {
   if (!dates.length) return []
   const c = await getClient()
   const raws = await c.mGet(dates.map(KEY))
-  return Promise.all(raws.filter(Boolean).map(unpack))
+  return Promise.all(raws.filter((r) => r != null && r !== '').map((r) => unpack(r)))
 }
 
 // Most-recent dates first, limited to the retention window.
@@ -165,12 +178,14 @@ export async function getRev() {
 }
 
 /** A stored summary ({ rev, at, value }) or null. */
+/** @param {string} name */
 export async function getSummary(name) {
   const c = await getClient()
   return unpack(await c.get(SUMMARY(name)))
 }
 
 /** Store a summary for an hour at most; readers also check its revision and age. */
+/** @param {string} name @param {unknown} summary */
 export async function saveSummary(name, summary) {
   const c = await getClient()
   await c.set(SUMMARY(name), await pack(summary), { EX: 3600 })
@@ -179,6 +194,7 @@ export async function saveSummary(name, summary) {
 /**
  * A short-lived lock shared by every process on this Redis (the API's automatic refresher):
  * true when `owner` got it. It expires after `ttlMs`, so a crashed holder cannot block forever.
+ * @param {string} name @param {string} owner @param {number} ttlMs
  */
 export async function acquireLock(name, owner, ttlMs) {
   const c = await getClient()
@@ -194,6 +210,7 @@ return 0`
  * Releases the lock if `owner` still holds it. A lock that expired and was taken by another
  * is left alone: the check and the delete run as one script, so nothing can take the lock
  * between them (B-30).
+ * @param {string} name @param {string} owner
  */
 export async function releaseLock(name, owner) {
   const c = await getClient()

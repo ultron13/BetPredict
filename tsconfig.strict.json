@@ -11,6 +11,8 @@
     "shared/models/*.mjs",
     "shared/ratings/*.mjs",
     "scripts/lib/feed-validation.mjs",
+    "scripts/lib/store.mjs",
+    "scripts/lib/db.mjs",
     "server/idempotency.mjs",
     "server/bot-guard.mjs",
     "server/problem.mjs",

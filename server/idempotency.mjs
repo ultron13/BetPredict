@@ -70,9 +70,9 @@ export function memoryIdempotencyStore({ max = 10_000, now = Date.now } = {}) {
  * Redis store (`idem:<hash>` keys, expiring on their own), falling back to memory with one
  * warning when Redis is unreachable: requests still work, only without cross-instance memory.
  * @typedef {{
- *   get: (key: string) => Promise<string | null>,
- *   set: (key: string, value: string, opts: { NX?: boolean, PX: number }) => Promise<string | null>,
- *   del: (key: string) => Promise<unknown>,
+ *   get(key: string): Promise<string | null>,
+ *   set(key: string, value: string, opts: { NX?: true, PX: number }): Promise<string | null>,
+ *   del(key: string): Promise<unknown>,
  * }} RedisLike the commands used, as node-redis v4 names them
  * @param {{ getClient: () => Promise<RedisLike>, log?: import('../shared/logger.mjs').LogFn, prefix?: string }} options
  * @returns {IdemStore}
