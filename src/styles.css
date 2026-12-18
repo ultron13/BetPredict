@@ -798,6 +798,14 @@ kbd {
   display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 10px; min-width: 180px; cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); color: var(--ink-3); font: inherit;
 }
+/* Odds format: a compact select in the top bar (also in the command palette). */
+.odds-format {
+  height: 34px; padding: 0 8px; border-radius: var(--r); border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer;
+}
+.odds-format:hover { border-color: var(--line-strong); }
+.odds-format:focus-visible { outline: none; box-shadow: var(--focus); }
+.odds-format option { background: var(--surface); color: var(--ink); }
 .palette-trigger:hover { border-color: var(--line-strong); color: var(--ink-2); }
 .palette-trigger:focus-visible { outline: none; box-shadow: var(--focus); }
 .palette-trigger kbd { margin-left: auto; }
@@ -1163,3 +1171,9 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
   .btn, .sporttab, .pick-opt, .palette-trigger, .daychip, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
   .icon-btn { min-width: 44px; min-height: 44px; }
 }
+
+/* Followed teams */
+.followed-mark { color: var(--pending); margin-left: 4px; vertical-align: -1px; flex: none; }
+.follow-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.follow-btn.is-on, .my-teams.is-on { color: var(--pending); border-color: currentColor; }
+.my-teams .pill { margin-left: 2px; }

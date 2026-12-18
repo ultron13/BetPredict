@@ -1,5 +1,5 @@
 import { memo, useContext, useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, Star } from 'lucide-react'
 import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
@@ -8,6 +8,7 @@ import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
+import { usePrefs } from '../hooks/usePrefs.js'
 
 /**
  * One match in the ledger: kick-off/status, teams, probability strip, top pick,
@@ -26,6 +27,8 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
     if (target) ref.current?.scrollIntoView?.({ block: 'center' })
   }, [target])
   const setFocus = useContext(AssistantFocusContext)
+  // Also re-renders this memoised row when the odds format changes.
+  const { isFollowed, toggleFollow } = usePrefs()
   const panelId = useId()
   const { Icon } = sportMeta(m.sportKey)
   const h = m.headline
@@ -44,8 +47,8 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
             <Icon {...ICON} size={13} />
             {showSport ? m.sportName : (m.league || m.sportName)}
           </span>
-          <span className="team team--home">{m.home}</span>
-          <span className="team team--away">{m.away}</span>
+          <span className="team team--home">{m.home}{isFollowed(m.home) && <FollowedMark />}</span>
+          <span className="team team--away">{m.away}{isFollowed(m.away) && <FollowedMark />}</span>
         </div>
 
         <div className="match-prob">
@@ -90,6 +93,16 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       {open && (
         <div id={panelId} className="match-detail">
           <p className="match-kickoff muted">Kick-off: {kickoffDetail(m)}</p>
+          <div className="follow-row" role="group" aria-label="Follow teams">
+            {[m.home, m.away].map((team) => {
+              const on = isFollowed(team)
+              return (
+                <button key={team} type="button" className={`btn btn--ghost follow-btn ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => toggleFollow(team)}>
+                  <Star {...ICON} size={14} fill={on ? 'currentColor' : 'none'} /> {on ? `Following ${team}` : `Follow ${team}`}
+                </button>
+              )
+            })}
+          </div>
           {m.postponed && !m.result && (
             <p className="match-kickoff">
               {m.postponed.source} lists this match as {m.postponed.abandoned ? 'abandoned' : 'postponed'}{m.postponed.rescheduledTo ? `, now dated ${fmtDateShort(m.postponed.rescheduledTo)}` : ''}. Its tips stay unsettled: none is graded until a result is published.
@@ -101,6 +114,10 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       )}
     </article>
   )
+}
+
+function FollowedMark() {
+  return <><Star className="followed-mark" size={12} fill="currentColor" aria-hidden="true" /><span className="sr-only"> (followed)</span></>
 }
 
 export const MatchRow = memo(MatchRowImpl)

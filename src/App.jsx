@@ -37,6 +37,8 @@ import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
 import { useTheme } from './hooks/useTheme.js'
+import { PrefsContext, usePrefsState } from './hooks/usePrefs.js'
+import { ODDS_FORMATS } from './lib/odds.js'
 import { assistantStatus } from './lib/assistant.js'
 import { AssistantFocusContext } from './lib/assistantFocus.js'
 import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.jsx'
@@ -168,6 +170,8 @@ export default function App() {
   // Pages behind a role are listed only for it (features.admin, like features.assistant).
   const allowed = useMemo(() => ({ ...features, admin: authApi.user?.role === 'admin' }), [features, authApi.user?.role])
   const { theme, toggle: toggleTheme } = useTheme()
+  const prefs = usePrefsState()
+  const { oddsFormat, setOddsFormat } = prefs
 
   const slate = data.slate.data
   const matches = useMemo(() => enrichSlate(slate, { todayISO: today, now: new Date() }), [slate, today])
@@ -229,9 +233,12 @@ export default function App() {
       id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
+    ...ODDS_FORMATS.filter((f) => f.id !== oddsFormat).map((f) => ({
+      id: `act:odds:${f.id}`, group: 'Actions', label: `Show odds as ${f.label.toLowerCase()} (${f.example})`, Icon: Palette, keywords: 'odds format decimal fractional american moneyline', run: () => setOddsFormat(f.id),
+    })),
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
     ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
-  ], [features, allowed, path, theme, toggleTheme, data.refresh, go])
+  ], [features, allowed, path, theme, toggleTheme, oddsFormat, setOddsFormat, data.refresh, go])
   const openTeam = useCallback((team) => go('/predictions', { q: team }), [go])
 
   // Arrived on the support page without confirming age, then navigated on: gate again.
@@ -294,6 +301,7 @@ export default function App() {
 
   return (
     <AuthContext.Provider value={authApi}>
+    <PrefsContext.Provider value={prefs}>
     <SlateContext.Provider value={ctx}>
     <SlipContext.Provider value={slipApi}>
     <AssistantFocusContext.Provider value={features.assistant ? focusMatch : null}>
@@ -327,6 +335,9 @@ export default function App() {
                 <span className="sr-only">Search pages, actions and teams</span>
                 <span className="palette-trigger-text" aria-hidden="true">Search</span> <kbd aria-hidden="true">Ctrl K</kbd>
               </button>
+              <select className="odds-format topbar-optional" aria-label="Odds format" value={oddsFormat} onChange={(e) => setOddsFormat(e.target.value)}>
+                {ODDS_FORMATS.map((f) => <option key={f.id} value={f.id}>{f.label} {f.example}</option>)}
+              </select>
               <IconButton icon={RefreshCw} label="Refresh data" onClick={data.refresh} className="topbar-optional" />
               <IconButton icon={theme === 'dark' ? Sun : Moon} label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme} className="topbar-optional" />
               <a
@@ -379,6 +390,7 @@ export default function App() {
     </AssistantFocusContext.Provider>
     </SlipContext.Provider>
     </SlateContext.Provider>
+    </PrefsContext.Provider>
     </AuthContext.Provider>
   )
 }

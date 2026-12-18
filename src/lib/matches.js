@@ -150,6 +150,7 @@ export const FILTER_DEFAULTS = {
   market: 'all',
   agreement: 'all',
   odds: 'all',
+  teams: 'all',
 }
 
 export const STATUS_OPTIONS = [
@@ -188,6 +189,11 @@ export const ODDS_OPTIONS = [
   ['without', 'No published odds'],
 ]
 
+export const TEAMS_OPTIONS = [
+  ['all', 'All teams'],
+  ['followed', 'My teams'],
+]
+
 export const disagrees = (c) => Boolean(c.status === 'split' || c.status === 'majority' || c.modelDisagrees || c.marketDisagrees)
 
 // A filter with a fixed list of choices takes only one of them from the address; anything else
@@ -200,6 +206,7 @@ const CHOICES = () => ({
   outcome: OUTCOME_OPTIONS.map(([v]) => v),
   agreement: AGREEMENT_OPTIONS.map(([v]) => v),
   odds: ODDS_OPTIONS.map(([v]) => v),
+  teams: TEAMS_OPTIONS.map(([v]) => v),
 })
 
 export function filtersFromParams(params) {
@@ -216,9 +223,17 @@ export function activeFilterCount(f) {
   return Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport' && k !== 'q' && f[k] !== FILTER_DEFAULTS[k]).length
 }
 
-export function filterMatches(matches, f) {
+/**
+ * @param {any[]} matches
+ * @param {any} f the filters
+ * @param {{ isFollowed?: (team: string) => boolean }} [opts] the viewer's followed teams, for
+ *   `teams: 'followed'` (without it that filter keeps nothing).
+ */
+export function filterMatches(matches, f, opts = {}) {
+  const isFollowed = opts.isFollowed ?? ((/** @type {string} */ _team) => false)
   const q = f.q.trim()
   return matches.filter((m) => {
+    if (f.teams === 'followed' && !(isFollowed(m.home) || isFollowed(m.away))) return false
     if (f.sport !== 'all' && m.sportKey !== f.sport) return false
     if (q && !matchesQuery(m, q)) return false
     if (f.status === 'settled' ? !SETTLED.has(m.status) : f.status !== 'all' && m.status !== f.status) return false

@@ -1,10 +1,11 @@
 import { useDeferredValue, useMemo } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, Star } from 'lucide-react'
 import { MatchList } from '../components/MatchRow.jsx'
 import { DateNavigator, DaySwitch, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
 import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS, hasPick } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
+import { usePrefs, involvesFollowed } from '../hooks/usePrefs.js'
 
 export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params, upcoming, today, days }) {
   // ?match=<id> (from the assistant's fixture cards): that row opens and scrolls into view.
@@ -17,7 +18,10 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
     for (const m of matches) c[m.sportKey] = (c[m.sportKey] || 0) + 1
     return c
   }, [matches])
-  const visible = useMemo(() => filterMatches(matches, deferred), [matches, deferred])
+  const { followed, isFollowed } = usePrefs()
+  const visible = useMemo(() => filterMatches(matches, deferred, { isFollowed }), [matches, deferred, isFollowed])
+  const mineCount = useMemo(() => matches.filter((m) => involvesFollowed(m, isFollowed)).length, [matches, isFollowed])
+  const onlyMine = filters.teams === 'followed'
   const reset = () => setFilters(Object.fromEntries(Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport').map((k) => [k, FILTER_DEFAULTS[k]])))
   const inSport = filters.sport === 'all' ? matches.length : counts[filters.sport] || 0
   // Live 2026-12-13: about half of a slate's matches have no tip, and the list opened on one.
@@ -32,6 +36,11 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
       <SportSelector counts={counts} value={filters.sport} onChange={(sport) => setFilters({ sport })} />
       <div className="toolbar toolbar--filters">
         <SearchBar value={filters.q} onChange={(q) => setFilters({ q })} />
+        {(followed.length > 0 || onlyMine) && (
+          <button type="button" className={`btn btn--ghost my-teams ${onlyMine ? 'is-on' : ''}`} aria-pressed={onlyMine} onClick={() => setFilters({ teams: onlyMine ? 'all' : 'followed' })}>
+            <Star {...ICON} size={14} fill={onlyMine ? 'currentColor' : 'none'} /> My teams <span className="pill num">{mineCount}</span>
+          </button>
+        )}
         <FilterPanel filters={filters} facets={facets} sourceNames={sourcesMap} onChange={setFilters} onReset={reset} />
       </div>
       <p className="result-count" aria-live="polite">
@@ -49,10 +58,10 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
         <MatchList matches={visible} showSport={filters.sport === 'all'} target={target} />
       ) : (
         <EmptyState
-          title={filters.q ? `No team matches “${filters.q}”` : 'No matches fit these filters'}
+          title={filters.q ? `No team matches “${filters.q}”` : onlyMine ? 'None of your teams play on this day' : 'No matches fit these filters'}
           action={<button type="button" className="btn" onClick={reset}><RotateCcw {...ICON} size={14} /> Reset filters</button>}
         >
-          Try another sport or day, or clear the search and filters.
+          {onlyMine ? 'Try another day, or follow more teams: open a match and choose Follow.' : 'Try another sport or day, or clear the search and filters.'}
         </EmptyState>
       )}
       <RgNotice go={go}>Predictions are opinions and estimates, not guarantees.</RgNotice>
