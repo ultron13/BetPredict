@@ -51,15 +51,36 @@ export const OUT = join(ROOT, 'public', 'data', 'predictions.json')
 export const UPCOMING_DIR = 'upcoming'
 const ENV_FILE = join(ROOT, '.env')
 
+/**
+ * What this script works with. Stored slates carry more fields than these name.
+ * @typedef {import('./lib/feed-validation.mjs').FeedCheck} FeedCheck
+ * @typedef {import('./lib/providers.mjs').Fixture} Fixture
+ * @typedef {import('./lib/slate.mjs').Extra} Extra
+ * @typedef {{ status: string, count: number, error?: string | null, at?: string, listed?: number, note?: string,
+ *   [k: string]: unknown }} SourceReport one source's line in the run's integration report
+ * @typedef {{ map: Map<string, never>, report: { status: string, count: number, at: string }, postponed: never[], starts: never[] }} Skipped a switched-off scraper's result
+ * @typedef {{ startedAt?: string, meta?: { sources?: Record<string, { count?: number }> } }} PrevJob
+ * @typedef {{ status?: string, note?: string, retriedAt?: string, [k: string]: unknown }} AiMeta
+ * @typedef {{ builtAt?: string, provisional?: boolean, ai?: AiMeta, excludedMatches?: string[],
+ *   rebuilt?: { reason: string, previousBuiltAt: string | null }, [k: string]: unknown }} AccMeta
+ * @typedef {ReturnType<typeof import('../shared/accumulators.mjs').buildAccumulators>[number] & { aiSkipped?: boolean,
+ *   ai?: { summary: string, model: string } | null, aiTries?: number }} Ticket a published ticket, with its AI summary once written
+ * @typedef {ReturnType<typeof buildSlate> & { ingest: { jobId?: string }, accumulators?: Ticket[], accumulatorsMeta?: AccMeta,
+ *   mixed?: { batches: ReturnType<typeof addMixedBatch>['batches'] }, statsMeta?: { provider: string, status: string } }} FetchSlate
+ */
+
 /** Today's slate date: the local date in SLATE_TZ (default Africa/Johannesburg), not UTC (FRESH-01). */
-export const todayISO = (now = new Date()) => localDate(now, slateZone())
+export const todayISO = (now = new Date()) => /** @type {string} */ (localDate(now, slateZone()))
 
 /** Fetch bettingexpert fixtures for every sport, recording failures per sport. */
 export async function fetchAllFixtures({ now = new Date() } = {}) {
+  /** @type {Record<string, Fixture[] | { error: string }>} */
   const fixturesBySport = {}
+  /** @type {string[]} */
   const errors = []
   let count = 0
   // Feed validation (scripts/lib/feed-validation.mjs): malformed fixtures never reach a slate.
+  /** @type {FeedCheck} */
   const check = { accepted: 0, rejected: 0, pruned: 0, reasons: [] }
   for (const sport of SPORTS) {
     try {
@@ -72,7 +93,8 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
       console.log(`[fetch] ${sport.name}: ${fixtures.length} fixtures`)
       fixturesBySport[sport.key] = fixtures
       count += fixtures.length
-    } catch (err) {
+    } catch (e) {
+      const err = /** @type {Error} */ (e)
       console.warn(`[fetch] ${sport.name} failed: ${err.message}`)
       fixturesBySport[sport.key] = { error: err.message }
       errors.push(`${sport.key}: ${err.message}`)
@@ -83,7 +105,11 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
   return { fixturesBySport, report: withCheck(rep, check) }
 }
 
-/** Layer bookmaker odds into the basketball/cricket extras maps. */
+/**
+ * Layer bookmaker odds into the basketball/cricket extras maps.
+ * @param {Record<string, Map<string, Extra>>} extras by sport key
+ * @param {{ now?: Date }} [options]
+ */
 export async function addOddsApi(extras, { now = new Date() } = {}) {
   if (!apiKey()) {
     console.log('[fetch] THE_ODDS_API_KEY not set — skipping odds-api (football/basketball/cricket)')
@@ -98,6 +124,7 @@ export async function addOddsApi(extras, { now = new Date() } = {}) {
   let added = 0
   // Feed validation: an event with unusable teams or start is rejected; impossible prices are
   // removed before they can skew the consensus (scripts/lib/feed-validation.mjs).
+  /** @type {FeedCheck} */
   const check = { accepted: 0, rejected: 0, pruned: 0, reasons: [] }
   for (const sportKey of wanted) {
     const ourKey = sportKey.startsWith('soccer') ? 'football' : sportKey.startsWith('basketball') ? 'basketball' : 'cricket'
@@ -127,20 +154,27 @@ export async function addOddsApi(extras, { now = new Date() } = {}) {
 /**
  * A source that normally yields items and now returns none, without an error, most likely
  * failed to parse a changed page: report it as `degraded` (parser drift) rather than empty.
+ * @param {Record<string, SourceReport>} reports
+ * @param {PrevJob | null | undefined} previousJob
+ * @returns {Record<string, SourceReport>}
  */
 export function markDrift(reports, previousJob) {
+  /** @type {Record<string, SourceReport>} */
   const out = {}
   for (const [id, r] of Object.entries(reports)) {
     const before = previousJob?.meta?.sources?.[id]?.count ?? 0
     // A page that listed rows (all of them filtered out, e.g. kicked off) did parse.
-    out[id] = r.status === 'empty' && before > 0 && !(r.listed > 0)
-      ? { ...r, status: 'degraded', error: `Returned no items; the previous run (${previousJob.startedAt}) returned ${before}. The page layout may have changed.` }
+    out[id] = r.status === 'empty' && before > 0 && !((r.listed ?? 0) > 0)
+      ? { ...r, status: 'degraded', error: `Returned no items; the previous run (${previousJob?.startedAt}) returned ${before}. The page layout may have changed.` }
       : r
   }
   return out
 }
 
-/** Overall job status (db JOB_STATUSES) from its per-source reports; switched-off sources do not count. */
+/**
+ * Overall job status (db JOB_STATUSES) from its per-source reports; switched-off sources do not count.
+ * @param {Record<string, { status: string }>} reports
+ */
 export function jobStatus(reports) {
   const ran = Object.values(reports).filter((r) => !['disabled', 'not_configured', 'inactive'].includes(r.status))
   if (!ran.length) return 'skipped'
@@ -163,9 +197,9 @@ export async function fillSummaries({
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
   env = process.env, budgetMs = SUMMARY_BUDGET_MS, now = Date.now, log = console.log,
 } = {}) {
-  const slate = await load(dateISO)
+  const slate = /** @type {FetchSlate | null} */ (await load(dateISO))
   const before = slate?.accumulatorsMeta?.ai?.status
-  if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(before)) {
+  if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(String(before))) {
     return { status: 'nothing', date: dateISO, ai: before ?? null }
   }
   // The free daily allowance ran out earlier this UTC day: no request can succeed before it
@@ -216,15 +250,18 @@ export async function run({
     previousJob = (await jobs.listJobs(20)).find((j) => j.type === 'fetch' && j.status !== 'running') ?? null
     jobId = (await jobs.createJob('fetch', { date: dateISO })).id
   } catch (e) {
-    console.warn(`[fetch] database unavailable (${e.message}): all sources enabled, run not recorded`)
+    console.warn(`[fetch] database unavailable (${/** @type {Error} */ (e).message}): all sources enabled, run not recorded`)
     jobs = null
   }
-  const gate = (id) => sourceGate(id, { disabled, env })
+  const gate = (/** @type {string} */ id) => sourceGate(id, { disabled, env })
   for (const id of REGISTRY.map((s) => s.id)) if (gate(id) !== 'enabled') console.log(`[fetch] ${id}: ${gate(id).replace('_', ' ')}, not fetched`)
-  const off = (id) => ({ status: gate(id), count: 0, at: new Date().toISOString() })
+  const off = (/** @type {string} */ id) => ({ status: gate(id), count: 0, at: new Date().toISOString() })
+  /** @type {Record<string, number>} */
   const ms = {}
+  /** @type {<T>(id: string, fn: () => Promise<T>) => Promise<T>} */
   const timed = async (id, fn) => { const t = Date.now(); try { return await fn() } finally { ms[id] = (ms[id] ?? 0) + Date.now() - t } }
-  const none = (id) => ({ map: new Map(), report: off(id), postponed: [], starts: [] })
+  /** @type {(id: string) => Skipped} */
+  const none = (id) => ({ map: /** @type {Map<string, never>} */ (new Map()), report: off(id), postponed: [], starts: [] })
   takeRetries()
 
   // Kick-offs are checked against the slate's own day, not the wall clock (a back-fill run
@@ -232,18 +269,28 @@ export async function run({
   const slateNoon = new Date(`${dateISO}T12:00:00Z`)
   // Feed validation (scripts/lib/feed-validation.mjs): each scraper's entries are checked before
   // they are merged; quarantined entries and removed tips show in the source's report.
-  const checked = (/** @type {string} */ id, r) => {
-    const { map, check } = validateEntries(id, r.map, { host: sourceHost(REGISTRY.find((s) => s.id === id)), now: slateNoon })
-    return { ...r, map, report: withCheck(r.report, check) }
+  /**
+   * @template {{ map: Map<string, unknown>, report: { status: string, count: number, error?: string } }} T
+   * @param {string} id @param {T} r @returns {T} the same result with the checked entries and the check in its report
+   */
+  const checked = (id, r) => {
+    const { map, check } = validateEntries(id, r.map, { host: sourceHost(/** @type {{ url?: string }} */ (REGISTRY.find((s) => s.id === id))), now: slateNoon })
+    return /** @type {T} */ ({ ...r, map, report: withCheck(r.report, check) })
   }
-  const [sm, sk, skBasket, skCricket, sa, sv] = (await Promise.all([
+  const [smR, skR, skBasketR, skCricketR, saR, svR] = await Promise.all([
     gate('sm') === 'enabled' ? timed('sm', scrapeSportsMole) : none('sm'),
     gate('sk') === 'enabled' ? timed('sk', scrapeSportskeeda) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball', 'https://www.sportskeeda.com/basketball/nba'])) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('cricket', ['https://www.sportskeeda.com/cricket'])) : none('sk'),
     gate('sa') === 'enabled' ? timed('sa', () => scrapeStatarea(dateISO)) : none('sa'),
     gate('sv') === 'enabled' ? timed('sv', () => scrapeSoccerVital(dateISO)) : none('sv'),
-  ])).map((r, i) => checked(['sm', 'sk', 'sk', 'sk', 'sa', 'sv'][i], r))
+  ])
+  const sm = checked('sm', smR)
+  const sk = checked('sk', skR)
+  const skBasket = checked('sk', skBasketR)
+  const skCricket = checked('sk', skCricketR)
+  const sa = checked('sa', saR)
+  const sv = checked('sv', svR)
 
   const extras = {
     football: mergeFootballExtras([sm.map, sk.map, sa.map, sv.map], tipsFromProvider, dateISO, { curated: gate('curated') === 'enabled' }),
@@ -255,7 +302,7 @@ export async function run({
     ? await timed('bettingexpert', () => fetchAllFixtures({ now: slateNoon }))
     : { fixturesBySport: {}, report: off('bettingexpert') }
 
-  const sumReports = (...rs) => ({
+  const sumReports = (/** @type {SourceReport[]} */ ...rs) => ({
     status: rs.some((r) => r.status === 'ok') ? (rs.some((r) => r.status === 'error') ? 'partial' : 'ok') : rs.find((r) => r.status === 'error') ? 'error' : 'empty',
     count: rs.reduce((a, r) => a + r.count, 0),
     ...(rs.some((r) => r.error) ? { error: rs.map((r) => r.error).filter(Boolean).join('; ') } : {}),
@@ -263,7 +310,7 @@ export async function run({
   })
 
   const retries = takeRetries()
-  const hostRetries = (id) => { const h = sourceHost(REGISTRY.find((s) => s.id === id)); return retries[h] ?? 0 }
+  const hostRetries = (/** @type {string} */ id) => { const h = sourceHost(/** @type {{ url?: string }} */ (REGISTRY.find((s) => s.id === id))); return h ? retries[h] ?? 0 : 0 }
   const reports = markDrift({
     bettingexpert: beReport,
     sm: sm.report,
@@ -286,13 +333,13 @@ export async function run({
       const slates = []
       for (const d of await listDates()) slates.push(await load(d))
       model.monitor = monitorModel(slates.filter(Boolean), model)
-      for (const [div, m] of Object.entries(model.monitor)) if (m.tripped) console.warn(`[model] ${div}: live monitor tripped on ${m.n} settled matches (e ${m.max.toFixed(1)}); the model is off for it until the next fit`)
+      for (const [div, m] of Object.entries(model.monitor)) if (m.tripped) console.warn(`[model] ${div}: live monitor tripped on ${m.n} settled matches (e ${Number(m.max).toFixed(1)}); the model is off for it until the next fit`)
     } catch (e) {
-      console.warn(`[model] live monitor unavailable (${e.message}); the model is off this run`)
+      console.warn(`[model] live monitor unavailable (${/** @type {Error} */ (e).message}); the model is off this run`)
       model.monitor = Object.fromEntries(Object.keys(model.divisions).map((div) => [div, { unavailable: true }]))
     }
   }
-  const payload = buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports, model })
+  const payload = /** @type {FetchSlate} */ (buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports, model }))
   if (jobId) payload.ingest.jobId = jobId
 
   // A second run on the same day keeps what the first stored: frozen forecasts, results,
@@ -301,7 +348,7 @@ export async function run({
   try {
     prev = await load(dateISO)
   } catch (e) {
-    console.warn(`[fetch] could not read the stored slate (${e.message}); building fresh`)
+    console.warn(`[fetch] could not read the stored slate (${/** @type {Error} */ (e).message}); building fresh`)
   }
   carryForward(prev, payload)
 
@@ -309,6 +356,7 @@ export async function run({
   // also when the stored slate carried them. Published tickets holding one are rebuilt.
   // Why published tickets were rebuilt during the day, shown with them (2026-12-13: today's
   // read "posted 17:29 … posted every day at midnight" with no reason).
+  /** @type {AccMeta['rebuilt'] | null} */
   let rebuilt = null
   const excludedList = excluded ?? await loadExcludedMatches()
   const { removed, sizesHit } = dropExcludedMatches(payload, excludedList)
@@ -328,7 +376,7 @@ export async function run({
   // Those dated tomorrow and the day after make those days' slates (I-20, I-21), cut before
   // statistics and tickets.
   const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
-  const aheadFresh = ahead.map((iso) => nextDaySlate(structuredClone(payload), otherDay.taken, iso))
+  const aheadFresh = ahead.map((iso) => /** @type {FetchSlate | null} */ (nextDaySlate(structuredClone(payload), otherDay.taken, iso)))
   const onNoSlate = gamesOnNoSlate(otherDay.taken, ahead)
   if (onNoSlate.length) console.log(`[fetch] ${onNoSlate.length} game(s) dated another day are on no slate: ${onNoSlate.slice(0, 12).join('; ')}`)
   // Starts Statarea still lists for games already played (no tip is read from those rows).
@@ -369,7 +417,7 @@ export async function run({
     console.log('[fetch] keeping the accumulators already published for this date')
     // Posted while the AI failed (free models are often rate-limited at midnight): fill in the
     // missing summaries now. The tickets, their legs and builtAt stay as published.
-    if (aiKey && !deferSummaries && ['error', 'partial', 'pending'].includes(payload.accumulatorsMeta?.ai?.status)) {
+    if (aiKey && !deferSummaries && ['error', 'partial', 'pending'].includes(String(payload.accumulatorsMeta?.ai?.status))) {
       const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, onlyMissing: true, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
       payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
     }
@@ -388,10 +436,11 @@ export async function run({
 
   // `out: null` (V-7, Vercel): a read-only filesystem, so no snapshot files; Redis has it all.
   const upcomingDir = out ? join(dirname(out), UPCOMING_DIR) : null
-  if (out) {
+  if (out && upcomingDir) {
     await mkdir(dirname(out), { recursive: true })
     await mkdir(upcomingDir, { recursive: true })
   }
+  /** @type {Array<FetchSlate | null>} */
   const nexts = []
   for (const [i, nextISO] of ahead.entries()) {
     nexts.push(await saveNextDay({ fresh: aheadFresh[i], nextISO, load, save, excluded: excludedList, file: upcomingDir ? join(upcomingDir, `${nextISO}.json`) : null, now: clock() }))
@@ -416,7 +465,7 @@ export async function run({
       await jobs.finishJob(jobId, { status, error: failed.length ? failed.join('; ') : null, meta: { sources: jobSources, totals: payload.totals } })
       console.log(`[fetch] job ${jobId}: ${status}`)
     } catch (e) {
-      console.warn(`[fetch] could not record the job (${e.message})`)
+      console.warn(`[fetch] could not record the job (${/** @type {Error} */ (e).message})`)
     }
   }
 
@@ -424,8 +473,9 @@ export async function run({
     await save(dateISO, payload)
     console.log(`[fetch] saved slate ${dateISO} to Redis`)
   } catch (e) {
-    console.warn(`[fetch] Redis save failed (is Redis running?): ${e.message}`)
-    if (requireSave) throw new Error(`slate ${dateISO} not saved: ${e.message}`)
+    const err = /** @type {Error} */ (e)
+    console.warn(`[fetch] Redis save failed (is Redis running?): ${err.message}`)
+    if (requireSave) throw new Error(`slate ${dateISO} not saved: ${err.message}`)
   } finally {
     await close().catch(() => {})
   }
@@ -444,22 +494,30 @@ export async function run({
  * for no rule. Only when football-data.org answered in full (`ok`, or `empty` with nothing to
  * cover): without its statistics every game it covers would look unlisted, so on a night it
  * failed (or is not configured) the legs are chosen as before.
+ * @param {{ status?: string } | null | undefined} fdReport
  */
 export function resultSourceRule(fdReport, env = process.env) {
-  if (!['ok', 'empty'].includes(fdReport?.status)) return null
+  if (!['ok', 'empty'].includes(String(fdReport?.status))) return null
   const statarea = statareaEnabled(env)
-  return (m, sport) => mayHaveResultSource(m, sport, { statarea })
+  return (/** @type {import('../shared/coverage.mjs').CovMatch} */ m, /** @type {string} */ sport) => mayHaveResultSource(m, sport, { statarea })
 }
 
+/**
+ * @param {{ fresh: FetchSlate | null, nextISO: string, load: (date: string) => Promise<unknown>,
+ *   save: (date: string, slate: unknown, opts?: { index?: boolean }) => Promise<unknown>,
+ *   excluded?: import('./lib/exclusions.mjs').Excluded[], file: string | null, now?: Date }} p
+ * @returns {Promise<FetchSlate | null>}
+ */
 export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], file, now = new Date() }) {
+  /** @type {FetchSlate | null} */
   let prev = null
   try {
-    prev = await load(nextISO)
+    prev = /** @type {FetchSlate | null} */ (await load(nextISO))
   } catch (e) {
-    console.warn(`[fetch] could not read the stored ${nextISO} slate (${e.message})`)
+    console.warn(`[fetch] could not read the stored ${nextISO} slate (${/** @type {Error} */ (e).message})`)
   }
   if (!fresh && !prev?.sports?.length) return null
-  const next = fresh ?? { ...prev, sports: [], totals: { sports: 0, matches: 0, tips: 0 } }
+  const next = fresh ?? /** @type {FetchSlate} */ ({ ...prev, sports: [], totals: { sports: 0, matches: 0, tips: 0 } })
   carryForward(prev, next)
   dropExcludedMatches(next, excluded)
   dropOtherDayMatches(next, nextISO)
@@ -471,7 +529,7 @@ export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], f
     await save(nextISO, next, { index: false })
     console.log(`[fetch] saved the ${nextISO} slate ahead: ${next.totals.matches} matches, ${built} provisional tickets`)
   } catch (e) {
-    console.warn(`[fetch] could not save tomorrow's slate (${e.message})`)
+    console.warn(`[fetch] could not save tomorrow's slate (${/** @type {Error} */ (e).message})`)
   }
   return next
 }

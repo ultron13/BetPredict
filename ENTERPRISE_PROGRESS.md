@@ -221,14 +221,25 @@ final phase, not before.
   `resultSource` reuse the accumulator and coverage types so the two cannot drift.
   `settle.mjs`'s competition-naming step is typed. `exclusions.mjs` accepts tips without a
   source (they were never counted). No behaviour change.
+- [x] **Docker image build fixed** (2026-12-18). Since iteration 11 `vite.config.js` imports
+  `scripts/lib/route-preload.mjs`, which the Dockerfile's build stage did not copy, so CI's
+  `image` job failed. The stage now copies it, and `tests/server/dockerfile.test.mjs` follows
+  every local import of `vite.config.js` and fails if the build stage misses one.
+- [x] **Strict ratchet: the main fetch script** (iteration 28, 2026-12-18).
+  `scripts/fetch-predictions.mjs` joins `tsconfig.strict.json` and the ratchet floor. It
+  declares the run's integration report (`SourceReport`), the published tickets and their
+  metadata (`Ticket`, `AccMeta`) and the slate it saves (`FetchSlate`); each scraper's result
+  is checked by a typed `checked()` call instead of an index into a list of ids. `todayISO`
+  now promises a string (the current time always has a local date). Two shared types were
+  widened to match the data: a SoccerVital tip's `sourceUrl` may be `null`, and a stored
+  mixed batch's `id` is optional. No behaviour change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 27): `server/` 146 (`app` 81,
-  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the main fetch script
-  `fetch-predictions.mjs` adds 94. `src/` lib+hooks ~405. `app.mjs` is blocked only
-  through `cron.mjs`, whose scheduled steps import `fetch-predictions.mjs`. Stored values
-  that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each
-  reader should declare what it stored. Next: `fetch-predictions.mjs`, then `refresh`,
-  `auto-update`, `cron`, `app` and `build`. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 28): `server/` 146 (`app` 81,
+  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); nothing they import is outside the
+  strict list any more. `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
+  (slates, summaries) are still typed as parsed JSON: each reader should declare what it
+  stored. Next: `refresh`, `cron` and `auto-update`, then `app` and `build`. JSX components
+  are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

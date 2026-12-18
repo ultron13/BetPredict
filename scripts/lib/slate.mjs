@@ -28,7 +28,7 @@ import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kic
  * @typedef {{ status?: string, legs?: Array<{ sport: string, matchId: string }>, [k: string]: unknown }} SlTicket
  * @typedef {{ slateDate: string, generatedAt?: string, sports: SlSport[], totals?: { sports: number, matches: number, tips: number },
  *   accumulators?: SlTicket[], accumulatorsMeta?: { provisional?: boolean, [k: string]: unknown },
- *   mixed?: { batches?: Array<{ id: string }>, [k: string]: unknown }, [k: string]: unknown }} SlSlate
+ *   mixed?: { batches?: Array<{ id?: string }>, [k: string]: unknown }, [k: string]: unknown }} SlSlate
  */
 
 /**
