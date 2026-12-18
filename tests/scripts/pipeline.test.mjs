@@ -318,9 +318,16 @@ describe('results collection', () => {
     process.env.THESPORTSDB_KEY = 'premium'
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
     await writeFile(join(dir, 'results-override.json'), '{not json')
-    const f = stubNetwork([[/eventsday/, { events: [] }]])
-    const { report } = await collectResults(['2026-12-01'], { dataDir: dir })
+    const f = stubNetwork([[/eventsday/, { events: [
+      { strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '-2', intAwayScore: '1', strStatus: 'FT' },
+      { strHomeTeam: 'Leeds', strAwayTeam: 'Hull', intHomeScore: '1', intAwayScore: '0', strStatus: 'FT' },
+    ] }]])
+    const { report, results } = await collectResults(['2026-12-01'], { dataDir: dir })
     expect(report.errors[0]).toMatch(/^overrides:/)
+    // A corrupt score from the feed is refused, counted and never settles anything.
+    expect(results.has('arsenal|chelsea')).toBe(false)
+    expect(results.get('leeds|hull')).toMatchObject({ hg: 1, ag: 0 })
+    expect(report.validation).toMatchObject({ rejected: 1, conflicts: 0 })
     expect(String(f.mock.calls[0][0])).toContain('/json/premium/')
     expect((await collectResults([], {})).results.size).toBe(0)
   })
@@ -500,7 +507,7 @@ describe('settle run', () => {
       closeStore: vi.fn(),
     }
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
-    expect(await run({ dataDir: dir, store })).toEqual({ settled: 1, backfilled: 0, days: 2 })
+    expect(await run({ dataDir: dir, store })).toMatchObject({ settled: 1, backfilled: 0, days: 2 })
     expect(store.saveSlate).toHaveBeenCalledTimes(1)
     expect(store.saveSlate.mock.calls[0][1].sports[0].matches[0].result.status).toBe('won')
     expect(store.closeStore).toHaveBeenCalled()
@@ -526,7 +533,7 @@ describe('settle run', () => {
       closeStore: vi.fn(),
     }
     // A path built from null would throw (join(null, …)), so resolving proves nothing was written.
-    expect(await run({ dataDir: null, store })).toEqual({ settled: 1, backfilled: 0, days: 1 })
+    expect(await run({ dataDir: null, store })).toMatchObject({ settled: 1, backfilled: 0, days: 1 })
     expect(store.saveSlate).toHaveBeenCalledTimes(1)
   }, 15000)
 

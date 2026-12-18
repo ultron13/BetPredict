@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
 import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
-import { collectResults, materialise, addResult } from './lib/results.mjs'
+import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
 import { statareaPages, statareaEnabled, markPostponed } from './lib/statarea-results.mjs'
 import { markResultSources } from '../shared/coverage.mjs'
@@ -72,6 +72,8 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
     }
     if (report.errors.length) log.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`)
+    // Results validation (scripts/lib/results.mjs addResult): refused scores and disagreements.
+    const validation = report.validation ?? resultsCheck()
 
     const slates = []
     const budget = { left: COMPETITION_LOOKUPS }
@@ -91,7 +93,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     for (const [, slate] of [...loaded].reverse()) {
       const moved = []
       for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg), moved })) {
-        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital')
+        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital', validation)
         svFinals++
       }
       if (moved.length) {
@@ -104,7 +106,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     let saFinals = 0
     const saPages = statareaEnabled(env) ? await statareaPages(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : { finals: [], postponed: [] }
     for (const f of saPages.finals) {
-      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea')
+      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea', validation)
       saFinals++
     }
     if (saFinals) log.log(`[settle] Statarea date pages gave ${saFinals} final score(s)`)
@@ -130,6 +132,9 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     for (const s of slates) if (stampMixedResults(s, byDate)) await store.saveSlate(s.slateDate, s)
     if (svFinals) log.log(`[settle] SoccerVital match pages gave ${svFinals} final score(s)`)
     log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
+    if (validation.rejected || validation.conflicts) {
+      log.warn(`[settle] results validation: ${validation.rejected} score(s) refused, ${validation.conflicts} disagreement(s) between sources (${validation.reasons.slice(0, 3).join('; ')})`)
+    }
 
     // `dataDir: null` (V-7, Vercel): no snapshot files on a read-only filesystem; the API
     // serves the same data from Redis.
@@ -137,7 +142,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       await materialise(slates, dates, dataDir)
       log.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
     }
-    return { settled, backfilled, days: slates.length }
+    return { settled, backfilled, days: slates.length, validation }
   } finally {
     await store.closeStore()
   }

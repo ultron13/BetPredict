@@ -26,6 +26,10 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   keys accumulator creation by its local id and retries it once on a network failure.
 
 **Changed**
+- Final scores are validated before they settle anything (whole numbers 0–999, real names and
+  dates). When two results sources disagree, the first in collection order now stands (the
+  APIs before scraped pages) instead of the last, a manual override always wins, and each
+  disagreement is logged (`result_conflict`).
 - Every `/api` error is an RFC 7807 problem document (`application/problem+json`): `type`,
   `title`, `status`, `detail`, `instance` and `requestId`, with the old `error` code and
   `message` kept as extension members (`server/problem.mjs`). A failed cron step is now

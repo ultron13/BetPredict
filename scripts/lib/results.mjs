@@ -25,25 +25,69 @@ import { createStatsClient, memoryCache } from './match-stats.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
 import { PREVIEW_DAYS } from '../../shared/identity.mjs'
+import { finalScoreProblems, LIMITS } from './feed-validation.mjs'
+import { logger } from '../../shared/logger.mjs'
+
+/** The source name of a score typed in by the owner (public/data/results-override.json). */
+export const MANUAL = 'Manual override'
+
+/**
+ * What results validation did in a run: scores refused, sources that disagreed, and the
+ * first few reasons (ENTERPRISE_PROGRESS.md Phase 2, scripts/lib/feed-validation.mjs).
+ * @returns {{ rejected: number, conflicts: number, reasons: string[] }}
+ */
+export const resultsCheck = () => ({ rejected: 0, conflicts: 0, reasons: [] })
 
 /**
  * Adds a final score to `map` and `list`; `date` is the match's local date, or null when the
  * source has none; `source` names where the score came from (stored on the result, I-24).
+ *
+ * Every score is validated first (whole numbers 0–999, real team names, a real date): a bad
+ * one is refused, counted in `check` and logged, and never grades a tip. When two sources
+ * disagree on a match, the first one stands (sources are collected in order of trust: the
+ * APIs, then the scraped pages), except that the owner's manual override replaces anything;
+ * the disagreement is counted and logged either way, never resolved silently.
+ * A score not given yet (null or empty) is skipped without comment: the match is not over.
  */
-export function addResult(map, list, home, away, hg, ag, date = null, source = null) {
+export function addResult(map, list, home, away, hg, ag, date = null, source = null, check = null, log = logger) {
   if (hg == null || ag == null || hg === '' || ag === '') return
-  if (!Number.isFinite(+hg) || !Number.isFinite(+ag)) return
+  const problems = finalScoreProblems({ home, away, hg, ag, date })
+  if (problems.length) {
+    if (check) {
+      check.rejected++
+      if (check.reasons.length < LIMITS.reasonsKept) check.reasons.push(`${source ?? 'unknown'}: ${String(home).slice(0, 40)} v ${String(away).slice(0, 40)}: ${problems.join('; ')}`)
+    }
+    log('warn', 'result_rejected', { source, home: String(home).slice(0, 80), away: String(away).slice(0, 80), problems })
+    return
+  }
   const key = `${normName(home)}|${normName(away)}`
   const tag = source ? { source } : {}
-  if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date, ...tag })
-  map.set(key, { hg: +hg, ag: +ag, ...tag })
+  const score = { hg: +hg, ag: +ag }
+  const existing = map.get(key)
+  if (!existing) {
+    list.push({ home, away, ...score, date, ...tag })
+    map.set(key, { ...score, ...tag })
+    return
+  }
+  if (existing.hg === score.hg && existing.ag === score.ag) return // agreement: the first source keeps the credit
+  const overrides = source === MANUAL && existing.source !== MANUAL
+  if (check) {
+    check.conflicts++
+    if (check.reasons.length < LIMITS.reasonsKept) check.reasons.push(`${key}: ${existing.source ?? 'unknown'} ${existing.hg}-${existing.ag} vs ${source ?? 'unknown'} ${score.hg}-${score.ag}`)
+  }
+  log('warn', 'result_conflict', { match: key, kept: overrides ? source : existing.source ?? null, kept_score: overrides ? `${score.hg}-${score.ag}` : `${existing.hg}-${existing.ag}`, other: overrides ? existing.source ?? null : source, other_score: overrides ? `${existing.hg}-${existing.ag}` : `${score.hg}-${score.ag}` })
+  if (!overrides) return
+  map.set(key, { ...score, ...tag })
+  const entry = list.find((r) => `${normName(r.home)}|${normName(r.away)}` === key)
+  if (entry) Object.assign(entry, score, tag)
 }
 
-export function createResultsMap() {
+export function createResultsMap({ log = logger } = {}) {
   const map = new Map()
   const list = []
-  const put = (home, away, hg, ag, date = null, source = null) => addResult(map, list, home, away, hg, ag, date, source)
-  return { map, list, put }
+  const check = resultsCheck()
+  const put = (home, away, hg, ag, date = null, source = null) => addResult(map, list, home, away, hg, ag, date, source, check, log)
+  return { map, list, put, check }
 }
 
 /** Windows of at most `size` days covering [from, to] (football-data.org's free limit is 10). */
@@ -83,8 +127,8 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
 }
 
 export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined, now = new Date() } = {}) {
-  const { map, list, put } = createResultsMap()
-  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, openligadb: 0, errors: [], fdChecked: false, oddsApiChecked: false, olChecked: false }
+  const { map, list, put, check } = createResultsMap()
+  const report = { validation: check, oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, openligadb: 0, errors: [], fdChecked: false, oddsApiChecked: false, olChecked: false }
   const fixtures = []
 
   if (apiKey()) {
@@ -107,7 +151,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
       for (const [k, v] of Object.entries(ov)) {
         const mm = String(v).match(/(\d+)\D+(\d+)/)
         const [h, a] = k.split('|')
-        if (mm && h && a) { put(h, a, +mm[1], +mm[2], null, 'Manual override'); report.overrides++ }
+        if (mm && h && a) { put(h, a, +mm[1], +mm[2], null, MANUAL); report.overrides++ }
       }
       log.log(`[settle] applied ${report.overrides} manual override(s)`)
     } catch (e) {

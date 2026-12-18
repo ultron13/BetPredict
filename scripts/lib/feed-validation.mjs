@@ -26,6 +26,8 @@ export const LIMITS = {
   oddsMin: 1, // exclusive: a decimal price must be above 1
   oddsMax: 1000,
   goalsMax: 30,
+  // Final scores of every sport settled (football goals, basketball points, cricket runs).
+  finalScoreMax: 999,
   kickoffWindowDays: 400,
   reasonsKept: 5,
 }
@@ -247,5 +249,27 @@ export function withCheck(report, check) {
   if (check.rejected && !check.accepted && report.status !== 'error') {
     return { ...out, status: 'error', error: `All ${check.rejected} entries failed validation (${check.reasons[0] ?? 'see the log'})`.slice(0, 200) }
   }
+  return out
+}
+
+/**
+ * Why a final score from a results feed is unusable (an empty list when it is fine). Scores
+ * arrive as numbers or numeric strings ("2"); they must be whole and within 0–999, so a
+ * half-written "2.5", a negative or a runaway value never grades a tip.
+ * @param {{ home: unknown, away: unknown, hg: unknown, ag: unknown, date?: unknown }} r
+ * @returns {string[]}
+ */
+export function finalScoreProblems({ home, away, hg, ag, date = null }) {
+  const out = []
+  const h = textProblem(home, LIMITS.nameMax, 'home team')
+  const a = textProblem(away, LIMITS.nameMax, 'away team')
+  if (h) out.push(h)
+  if (a) out.push(a)
+  if (!h && !a && String(home).trim().toLowerCase() === String(away).trim().toLowerCase()) out.push('home and away are the same team')
+  for (const [k, v] of /** @type {const} */ ([['home score', hg], ['away score', ag]])) {
+    const n = typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : v
+    if (!(Number.isInteger(n) && /** @type {number} */ (n) >= 0 && /** @type {number} */ (n) <= LIMITS.finalScoreMax)) out.push(`${k} ${JSON.stringify(v)} is not a whole number from 0 to ${LIMITS.finalScoreMax}`)
+  }
+  if (date != null && !(typeof date === 'string' && DAY.test(date) && Number.isFinite(Date.parse(date)))) out.push(`date ${JSON.stringify(date)} is not YYYY-MM-DD`)
   return out
 }

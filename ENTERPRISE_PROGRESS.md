@@ -80,6 +80,20 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   creating a saved accumulator is keyed by its local id, so a lost answer can't create a
   duplicate. Documented in `docs/API.md#idempotency-keys`. Tests: server, middleware, both
   stores, client retry.
+- [x] **Results-feed validation and an explicit precedence rule** (iteration 6, 2026-12-18).
+  Every final score, from all seven sources (The Odds API scores, manual overrides,
+  football-data.org, TheSportsDB, OpenLigaDB, SoccerVital and Statarea pages), passes through
+  `addResult` (`scripts/lib/results.mjs`), which now validates it with `finalScoreProblems`
+  (`scripts/lib/feed-validation.mjs`): whole numbers 0–999 (numeric strings accepted), usable
+  and distinct team names, a real `YYYY-MM-DD` date. A malformed score is refused, counted and
+  logged (`result_rejected`) and never grades a tip. Before this, a later source silently
+  overwrote an earlier one (a scraped page could override football-data.org, or even the
+  owner's manual override). Now the first source in collection order stands (APIs before
+  scraped pages), a manual override replaces any source and is never replaced, and every
+  disagreement is counted and logged (`result_conflict` with both scores). `collectResults`
+  returns `report.validation`; `settle.mjs` reports the totals and returns them. Documented in
+  the README ("Where final scores come from"). Tests: `tests/scripts/results-validation.test.mjs`,
+  a corrupt-feed case through `collectResults`.
 - [x] **Ingestion validation for every external feed** (iteration 4, 2026-12-18).
   `scripts/lib/feed-validation.mjs` (in the strict type-check) sits between each source's
   parser and the slate merge in `scripts/fetch-predictions.mjs`. Entries with an unusable
@@ -134,9 +148,8 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 - CLI entry scripts (`scripts/*.mjs`) still print free text with `console.*` (allowed by the
   lint rule on purpose); when they run in-process on Vercel their library calls are already
   structured, but their own summary lines are not.
-- Results ingestion (`scripts/lib/results.mjs`, the TheSportsDB / OpenLigaDB / Odds API
-  scores used for settlement) is not yet behind `feed-validation.mjs`; a corrupt score feed
-  could still mis-settle a tip. Next Phase 2 candidate after the idempotency work.
+- The settle cron job record (`cron:settle`) doesn't carry the validation totals yet; they
+  are in the logs and the run's return value. Add them to the job meta for the admin console.
 - The browser logger only writes to the console; a client error-reporting endpoint
   (`POST /api/client-errors`, rate limited) would get UI crashes into the server log.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,

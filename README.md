@@ -519,7 +519,11 @@ scripts/fetch-predictions.mjs  ──▶  Redis (slate:DATE, 31-day TTL)  ──
 request per 10 retained days, the 12 free-plan competitions) and TheSportsDB (free key "123":
 only a few events a day). Preview sites shorten names ("Nottm Forest", "Qpr"), so a score is
 matched to a fixture by team identity (`shared/identity.mjs`), only among results of the slate's
-own date and the next day, and never when two results fit. **Without a result key most matches
+own date and the next day, and never when two results fit. Every score is validated first
+(whole numbers 0–999, real team names, a real date); a malformed one is refused and logged
+(`result_rejected`). When two sources disagree, the first in that order stands, except that a
+manual override replaces any of them; each disagreement is logged (`result_conflict`) and
+counted in the run's summary. **Without a result key most matches
 stay pending**: on 2026-12-07 the free sources settled 0 of the 42 tipped matches of 4–5 Dec.
 
 The slate date is the local date in `SLATE_TZ` (default Africa/Johannesburg), not UTC.
