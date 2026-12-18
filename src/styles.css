@@ -1177,3 +1177,18 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .follow-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .follow-btn.is-on, .my-teams.is-on { color: var(--pending); border-color: currentColor; }
 .my-teams .pill { margin-left: 2px; }
+
+/* Staying in control: weekly budget and cool-off (B-11) */
+.stay-in-control { display: grid; gap: 18px; }
+.control-block { display: grid; gap: 8px; }
+.control-block .subhead { display: flex; align-items: center; gap: 6px; margin: 0; }
+.budget-bar { height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+.budget-bar > span { display: block; height: 100%; background: var(--won); }
+.budget-bar--near > span { background: var(--pending); }
+.budget-bar--over > span { background: var(--lost); }
+.budget-msg--near { color: var(--pending); }
+.budget-msg--over { color: var(--lost); font-weight: 600; }
+.cooloff-options { display: flex; flex-wrap: wrap; gap: 12px; border: 0; padding: 0; margin: 0; }
+.cooloff-options .radio { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 32px; }
+.cooloff-screen { max-width: 560px; margin: 40px auto; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.cooloff-screen .row-actions { justify-content: center; }

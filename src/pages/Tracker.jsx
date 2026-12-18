@@ -9,6 +9,7 @@ import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '.
 import { CURRENCIES, MAX_STAKE, parseDecimal, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
+import { StayInControl } from '../components/StayInControl.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
@@ -601,6 +602,9 @@ export default function Tracker({ slate, go }) {
       <Panel title={<><Ticket {...ICON} /> My bets</>} meta={signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
         <SyncNotice slipApi={slipApi} />
         <MyBets slate={slate} go={go} />
+      </Panel>
+      <Panel title="Staying in control" meta="An optional weekly stake budget and a break from tips. Advisory: BetPredict places no bets." id="control-title" className="no-print">
+        <StayInControl go={go} />
       </Panel>
       <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
         <SavedOutcomes slate={slate} />

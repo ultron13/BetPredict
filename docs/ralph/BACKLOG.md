@@ -287,7 +287,7 @@ Found 2026-12-14 after PR #174: `vercel.json` sets `Cache-Control: public, max-a
   always says "check your inbox", and the existing owner gets a sign-in link, plus email password
   reset and verification.
 
-### B-11 Personal stake budget / cool-off for tracked bets · blocked
+### B-11 Personal stake budget / cool-off for tracked bets · done (2026-12-18): owner said "you decide"; opt-in weekly budget with 80 %/over warnings and a 24 h / 7 d / 30 d cool-off that hides tips and the assistant (extend-only), both in this browser, Tracker → Staying in control
 - **Question:** do you want users to set a weekly stake budget (a warning when tracked stakes pass
   it) and a self-chosen cool-off that hides tips for a period? Both are product and
   responsible-gambling decisions. The app places no bets, so they would be advisory.

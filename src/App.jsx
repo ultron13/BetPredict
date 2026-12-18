@@ -39,6 +39,9 @@ import { SlipContext, useSlipState } from './hooks/useSlip.js'
 import { useTheme } from './hooks/useTheme.js'
 import { PrefsContext, usePrefsState } from './hooks/usePrefs.js'
 import { ODDS_FORMATS } from './lib/odds.js'
+import { COOL_OFF_OPEN, coolOffEnd } from './lib/limits.js'
+import { CoolOffScreen } from './components/StayInControl.jsx'
+import { useNow } from './hooks/useNow.js'
 import { assistantStatus } from './lib/assistant.js'
 import { AssistantFocusContext } from './lib/assistantFocus.js'
 import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.jsx'
@@ -172,6 +175,11 @@ export default function App() {
   const { theme, toggle: toggleTheme } = useTheme()
   const prefs = usePrefsState()
   const { oddsFormat, setOddsFormat } = prefs
+  // A self-chosen cool-off (B-11) also puts the assistant away: it gives tips.
+  // Ticks only while a cool-off is set, so its end shows the pages again without a reload.
+  const now = useNow(prefs.limits.coolOffUntil ? 30_000 : null)
+  const coolingOff = Boolean(coolOffEnd(prefs.limits.coolOffUntil, now))
+  const askable = Boolean(features.assistant) && !coolingOff
 
   const slate = data.slate.data
   const matches = useMemo(() => enrichSlate(slate, { todayISO: today, now: new Date() }), [slate, today])
@@ -237,8 +245,8 @@ export default function App() {
       id: `act:odds:${f.id}`, group: 'Actions', label: `Show odds as ${f.label.toLowerCase()} (${f.example})`, Icon: Palette, keywords: 'odds format decimal fractional american moneyline', run: () => setOddsFormat(f.id),
     })),
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
-    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
-  ], [features, allowed, path, theme, toggleTheme, oddsFormat, setOddsFormat, data.refresh, go])
+    ...(askable ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
+  ], [askable, allowed, path, theme, toggleTheme, oddsFormat, setOddsFormat, data.refresh, go])
   const openTeam = useCallback((team) => go('/predictions', { q: team }), [go])
 
   // Arrived on the support page without confirming age, then navigated on: gate again.
@@ -254,6 +262,9 @@ export default function App() {
     body = authApi.status === 'loading'
       ? <LoadingSkeleton rows={4} label="Checking your account" />
       : <EmptyState title="Administrators only">{authApi.user ? 'Your account does not have access to this page.' : 'Sign in with an administrator account to open this page.'}</EmptyState>
+  } else if (coolingOff && !COOL_OFF_OPEN.includes(route.path) && route.requires !== 'admin') {
+    // A self-chosen cool-off (B-11): tips stay hidden until it ends; the tracker and support stay open.
+    body = <CoolOffScreen until={prefs.limits.coolOffUntil} go={go} />
   } else if (route.standalone || route.noSlate) {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
@@ -294,7 +305,7 @@ export default function App() {
         days={daysAhead()}
         today={today}
         onRefresh={data.refresh}
-        onAsk={features.assistant ? () => setAssistantOpen(true) : null}
+        onAsk={askable ? () => setAssistantOpen(true) : null}
       />
     )
   }
@@ -349,7 +360,7 @@ export default function App() {
                 <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
               </a>
               <AccountMenu />
-              {features.assistant && (
+              {askable && (
                 <IconButton icon={Sparkles} label={assistantOpen ? 'Close assistant' : 'Ask the assistant'} active={assistantOpen} aria-expanded={assistantOpen} onClick={() => setAssistantOpen((o) => !o)} />
               )}
             </div>
@@ -370,7 +381,7 @@ export default function App() {
             </p>
           </footer>
         </div>
-        {features.assistant && assistantUsed && (
+        {askable && assistantUsed && (
           <Suspense fallback={null}>
           <AssistantPanel
             open={assistantOpen}
