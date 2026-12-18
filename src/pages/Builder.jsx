@@ -1,7 +1,7 @@
 // Accumulator builder: the user's own slip. Selections come from the slate (or
 // from the assistant); odds and returns are calculated here, never invented.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
+import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket, Link2, Inbox } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton, TableScroll } from '../components/ui.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import CompareAccumulators from '../components/CompareAccumulators.jsx'
@@ -17,6 +17,7 @@ import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
 import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js'
+import { shareUrl, slipFromHash } from '../lib/share.js'
 
 /** What a leg's market means for the bet (B13). */
 const legNote = (market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
@@ -31,11 +32,11 @@ export const money = fmtMoney // kept for the pages that import it from here
 
 function useCopy() {
   const [msg, setMsg] = useState('')
-  const copy = async (text) => {
+  const copy = async (text, done = 'Copied') => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
       await navigator.clipboard.writeText(text)
-      setMsg('Copied')
+      setMsg(done)
     } catch {
       setMsg('Copy is not available here')
     }
@@ -149,11 +150,13 @@ function SlipPanel({ slate, slipApi, slates, go }) {
         <div className="panel-actions">
           <IconButton icon={Undo2} label="Undo last change" onClick={slipApi.undo} disabled={!slipApi.canUndo} />
           <IconButton icon={msg === 'Copied' ? Check : Copy} label="Copy selections" onClick={() => copy(slipText(slip, slip))} disabled={!slip.legs.length} />
+          <IconButton icon={msg === 'Link copied' ? Check : Link2} label="Copy a link to share this accumulator" onClick={() => copy(shareUrl(slip), 'Link copied')} disabled={!slip.legs.length} />
           <IconButton icon={Trash2} label="Clear accumulator" onClick={slipApi.clear} disabled={!slip.legs.length} />
         </div>
       </header>
       <span className="sr-only" role="status" aria-live="polite">{msg}</span>
-      {msg && msg !== 'Copied' && <p className="acca-note">{msg}</p>}
+      {msg && msg !== 'Copied' && msg !== 'Link copied' && <p className="acca-note">{msg}</p>}
+      {msg === 'Link copied' && <p className="acca-note">Link copied. Anyone who opens it sees these selections and can load them into their own builder; nothing is stored on our side.</p>}
 
       {slip.legs.length === 0 ? (
         <EmptyState title="No selections yet">
@@ -396,6 +399,34 @@ function SavedList({ slipApi, slates }) {
   )
 }
 
+/** Drop the shared slip from the address, keeping the page and its query. */
+const clearShareHash = () => window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+
+/** A slip shared by link (#slip=…): offered, never loaded over the viewer's own without asking. */
+function SharedSlipOffer({ slipApi }) {
+  const [shared, setShared] = useState(() => slipFromHash())
+  if (!shared) return null
+  const dismiss = () => { clearShareHash(); setShared(null) }
+  const load = () => { slipApi.loadLegs(shared.legs, shared.name); dismiss() }
+  const n = shared.legs.length
+  return (
+    <section className="shared-offer" aria-labelledby="shared-title">
+      <Inbox {...ICON} aria-hidden="true" />
+      <div>
+        <h2 id="shared-title" className="subhead">Someone shared an accumulator with you</h2>
+        <p className="muted">
+          {shared.name ? `“${shared.name}”, ` : ''}{n} selection{n === 1 ? '' : 's'}: {shared.legs.slice(0, 3).map((l) => `${l.home} v ${l.away}`).join(', ')}{n > 3 ? ` and ${n - 3} more` : ''}.
+          {slipApi.slip.legs.length > 0 ? ' Loading it replaces the accumulator you are building (Undo brings yours back).' : ''}
+        </p>
+      </div>
+      <div className="row-actions">
+        <button type="button" className="btn" onClick={load}>Load into my builder</button>
+        <button type="button" className="btn btn--ghost" onClick={dismiss}>Dismiss</button>
+      </div>
+    </section>
+  )
+}
+
 export default function Builder({ slate, onAsk, go, upcoming, retainedDates, today, setDate }) {
   const slipApi = useSlipContext()
   const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)
@@ -409,6 +440,7 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
         </p>
         {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
       </div>
+      <SharedSlipOffer slipApi={slipApi} />
       <div className="builder-grid">
         <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
         <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} retainedDates={retainedDates} today={today} setDate={setDate} />
