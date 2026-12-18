@@ -97,6 +97,9 @@ Gambling content is heavily regulated and varies by country/US-state.
 - **Accounts**: favorites, followed leagues/teams, notification preferences.
 - **Personalization & alerts**: "your teams play today", value-bet alerts.
 - **Premium tier**: advanced stats, model confidence, historical ROI, API access.
+  **Built last** (owner decision, 2026-12-18): Free vs Pro tiers are the final phase of the
+  enterprise upgrade, after the app is fully operational. Plan in `ENTERPRISE_PROGRESS.md`
+  ("Final phase").
 - **Affiliate integration** with bookmakers (region-aware, compliant) — primary revenue.
 - **Editorial layer**: written previews to complement data (SEO + engagement).
 

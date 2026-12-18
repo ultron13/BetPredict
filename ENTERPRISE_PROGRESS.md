@@ -11,7 +11,12 @@ Playwright e2e, Vercel Function entry (`api/`). JavaScript checked by `tsc` (`ch
 strict).
 
 Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited, not redone) ·
-`[ ]` open · `[-]` out of scope (owner decision).
+`[ ]` open · `[>]` deferred to the final phase (owner decision).
+
+**Order (owner decision, 2026-12-18):** Phases 1–5 first. Free vs Pro tiers are built **last**,
+in the final phase below, once the app is fully operational. Pick them only when every Phase 1–5
+item and backlog entry that the owner wants is done; `ENTERPRISE_READY` is signalled after the
+final phase, not before.
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -172,9 +177,8 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   restricted to GET with configurable origins.
 - [~] Age gate (`AgeGate.jsx`), responsible-gambling page with help lines and self-exclusion
   schemes.
-- [-] **Tiered RBAC (Free vs Pro): out of scope** (owner decision, 2026-12-18). BetPredict has
-  no paid tiers; the roles stay user and admin, enforced server-side. Revisit only if paid
-  plans are introduced.
+- [>] **Tiered RBAC (Free vs Pro): deferred to the final phase** (owner decision, 2026-12-18).
+  Until then the roles stay user and admin, enforced server-side. See "Final phase" below.
 - [x] **Self-exclusion (iteration 10).** `shared/self-exclusion.mjs` (strict-typed): periods
   24 h, 7 d, 30 d, 6 m, 1 y; a new choice can only lengthen a running break. `POST
   /api/auth/self-exclusion` (`{ period, confirm: true }`, account rate limit, logged as
@@ -224,6 +228,24 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   others ≤ 1.6 s except Builder (2.4 s, still "good"). FCP ~1.3 s. Main bundle unchanged
   within its budget. Tests: `tests/scripts/route-preload.test.mjs`, placeholder cases in the
   dashboard, Health and Results UI tests.
+
+## Final phase: Free vs Pro tiers (after the app is fully operational)
+
+Deferred by the owner on 2026-12-18: build this last, once Phases 1–5 are done and the app is
+running fully in production. Not out of scope; not to be started early.
+
+- [ ] Plan model and entitlements: a `plan` (free / pro) on the user, separate from the
+  `role` (user / admin), checked server-side on every gated route (403 with an
+  `upgrade_required` problem type), never only in the UI.
+- [ ] Decide what Pro unlocks (candidates from `ROADMAP.md` §6: advanced stats, model
+  confidence intervals, longer track record, backtest exports, API access). Free keeps the
+  responsible-gambling features and the honest track record.
+- [ ] Billing via a payment provider (subscriptions, webhooks with signature checks and
+  idempotency, plan changes and cancellation, tax), after legal review
+  (`docs/ENTERPRISE_ROADMAP.md`, P3 "Subscription tier").
+- [ ] Responsible gambling and paid plans: self-exclusion also pauses billing or blocks
+  upgrades; no upsell to an excluded account; no urgency or loss-chasing prompts.
+- [ ] Tests for each gated route on both plans, the webhook flow, and the UI states.
 
 ## Technical debt found
 

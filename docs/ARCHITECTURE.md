@@ -59,7 +59,7 @@ figures (normalised to whole cents on write), ownership and roles. The browser u
 | One process for API and scheduler | One thing to deploy; a Redis lock stops several replicas fetching at once; fetch and settle run as child processes, so a crash there never takes the API down |
 | Plain JavaScript checked by `tsc --checkJs` | No build step for the server; types where they catch bugs (B-06, B-19) |
 | Exact money arithmetic | Integer minor units and BigInt odds scaling; floats only for display of probabilities (B-01) |
-| No payments, no bet placement | Out of scope and out of licence: see Responsible gambling in the README and SECURITY.md |
+| No bet placement; no payments yet | Bet placement is out of scope and out of licence: see Responsible gambling in the README and SECURITY.md. Paid Free vs Pro plans are planned as the final phase, once the app is fully operational (`ENTERPRISE_PROGRESS.md`, "Final phase") |
 
 ## Scaling boundaries (today)
 
