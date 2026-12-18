@@ -17,6 +17,7 @@ export const THRESHOLD = 1 / ALPHA
 export const LAMBDA_MAX = 0.45
 
 /** Brier loss (sum of squared errors) of a probability vector for the outcome index `o`. */
+/** @param {number[]} probs @param {number} o @returns {number} */
 export function brierLoss(probs, o) {
   return probs.reduce((s, p, i) => s + (p - (i === o ? 1 : 0)) ** 2, 0)
 }
@@ -26,6 +27,7 @@ export function brierLoss(probs, o) {
  * mean / (variance + mean²), clipped to [0, LAMBDA_MAX]. Predictable: it never sees d_t.
  * A weak prior (one pseudo-difference of 0 with variance 1) keeps the first bets small.
  */
+/** @param {number} n @param {number} sum @param {number} sumSq @returns {number} */
 function lambdaFrom(n, sum, sumSq) {
   const mean = sum / (n + 1)
   const second = (sumSq + 1) / (n + 1) // E[d²], prior 1
@@ -38,9 +40,15 @@ function lambdaFrom(n, sum, sumSq) {
  * final value, its running maximum, and the first step (1-based) at which it reached the
  * threshold, or null.
  */
+/**
+ * @param {Iterable<number>} diffs
+ * @param {{ threshold?: number }} [options]
+ * @returns {{ e: number, max: number, n: number, rejectedAt: number | null, rejected: boolean }}
+ */
 export function eProcess(diffs, { threshold = THRESHOLD } = {}) {
   let e = 1
   let max = 1
+  /** @type {number | null} */
   let at = null
   let n = 0
   let sum = 0

@@ -41,6 +41,8 @@ import { summariseAccumulators, ACCA_AI_TRIES } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
 import { localDate, slateZone, addDays } from '../shared/dates.mjs'
+import { logger } from '../shared/logger.mjs'
+import { validateEntries, validateList, validateOddsEvent, withCheck, LIMITS } from './lib/feed-validation.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -53,13 +55,20 @@ const ENV_FILE = join(ROOT, '.env')
 export const todayISO = (now = new Date()) => localDate(now, slateZone())
 
 /** Fetch bettingexpert fixtures for every sport, recording failures per sport. */
-export async function fetchAllFixtures() {
+export async function fetchAllFixtures({ now = new Date() } = {}) {
   const fixturesBySport = {}
   const errors = []
   let count = 0
+  // Feed validation (scripts/lib/feed-validation.mjs): malformed fixtures never reach a slate.
+  const check = { accepted: 0, rejected: 0, pruned: 0, reasons: [] }
   for (const sport of SPORTS) {
     try {
-      const fixtures = parseFixtures(await getHtml(`${BASE}/${sport.key}`), sport.key)
+      const parsed = validateList('bettingexpert', parseFixtures(await getHtml(`${BASE}/${sport.key}`), sport.key), { host: 'bettingexpert.com', now })
+      const fixtures = parsed.list
+      check.accepted += parsed.check.accepted
+      check.rejected += parsed.check.rejected
+      check.pruned += parsed.check.pruned
+      check.reasons.push(...parsed.check.reasons.slice(0, LIMITS.reasonsKept - check.reasons.length))
       console.log(`[fetch] ${sport.name}: ${fixtures.length} fixtures`)
       fixturesBySport[sport.key] = fixtures
       count += fixtures.length
@@ -71,11 +80,11 @@ export async function fetchAllFixtures() {
   }
   const rep = providerReport(count, errors.length === SPORTS.length ? errors.join('; ') : null)
   if (errors.length && errors.length < SPORTS.length) { rep.status = 'partial'; rep.error = errors.join('; ').slice(0, 200) }
-  return { fixturesBySport, report: rep }
+  return { fixturesBySport, report: withCheck(rep, check) }
 }
 
 /** Layer bookmaker odds into the basketball/cricket extras maps. */
-export async function addOddsApi(extras) {
+export async function addOddsApi(extras, { now = new Date() } = {}) {
   if (!apiKey()) {
     console.log('[fetch] THE_ODDS_API_KEY not set — skipping odds-api (football/basketball/cricket)')
     return { status: 'skipped', count: 0, error: 'THE_ODDS_API_KEY not configured', at: new Date().toISOString() }
@@ -87,18 +96,32 @@ export async function addOddsApi(extras) {
   const wanted = active.filter((k) => !k.startsWith('soccer') || leagues.has(k))
   console.log(`[fetch] odds-api sports: ${wanted.join(', ') || 'none'}`)
   let added = 0
+  // Feed validation: an event with unusable teams or start is rejected; impossible prices are
+  // removed before they can skew the consensus (scripts/lib/feed-validation.mjs).
+  const check = { accepted: 0, rejected: 0, pruned: 0, reasons: [] }
   for (const sportKey of wanted) {
     const ourKey = sportKey.startsWith('soccer') ? 'football' : sportKey.startsWith('basketball') ? 'basketball' : 'cricket'
     const opts = ourKey === 'football' ? FOOTBALL_ODDS : undefined
-    for (const ev of (await getOdds(sportKey, opts)) || []) {
+    const events = await getOdds(sportKey, opts)
+    for (const raw of Array.isArray(events) ? events : []) {
+      const { event: ev, problems, pruned } = validateOddsEvent(raw, { now })
+      check.pruned += pruned
+      if (!ev) {
+        check.rejected++
+        if (check.reasons.length < LIMITS.reasonsKept) check.reasons.push(`${sportKey}: ${problems.join('; ')}`)
+        logger('warn', 'feed_entry_rejected', { source: 'oddsapi', sportKey, problems })
+        continue
+      }
       const entry = eventToEntry(ev)
       if (!entry) continue
       addOddsEntry(extras[ourKey], entry)
       added++
     }
   }
+  check.accepted = added
+  if (check.pruned && check.reasons.length < LIMITS.reasonsKept) check.reasons.push(`${check.pruned} bookmaker market(s) with an impossible price removed`)
   const errs = takeErrors()
-  return providerReport(added, errs.length && !added ? errs.join('; ') : null)
+  return withCheck(providerReport(added, errs.length && !added ? errs.join('; ') : null), check)
 }
 
 /**
@@ -204,23 +227,32 @@ export async function run({
   const none = (id) => ({ map: new Map(), report: off(id), postponed: [], starts: [] })
   takeRetries()
 
-  const [sm, sk, skBasket, skCricket, sa, sv] = await Promise.all([
+  // Kick-offs are checked against the slate's own day, not the wall clock (a back-fill run
+  // for an old date is still valid).
+  const slateNoon = new Date(`${dateISO}T12:00:00Z`)
+  // Feed validation (scripts/lib/feed-validation.mjs): each scraper's entries are checked before
+  // they are merged; quarantined entries and removed tips show in the source's report.
+  const checked = (/** @type {string} */ id, r) => {
+    const { map, check } = validateEntries(id, r.map, { host: sourceHost(REGISTRY.find((s) => s.id === id)), now: slateNoon })
+    return { ...r, map, report: withCheck(r.report, check) }
+  }
+  const [sm, sk, skBasket, skCricket, sa, sv] = (await Promise.all([
     gate('sm') === 'enabled' ? timed('sm', scrapeSportsMole) : none('sm'),
     gate('sk') === 'enabled' ? timed('sk', scrapeSportskeeda) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball', 'https://www.sportskeeda.com/basketball/nba'])) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('cricket', ['https://www.sportskeeda.com/cricket'])) : none('sk'),
     gate('sa') === 'enabled' ? timed('sa', () => scrapeStatarea(dateISO)) : none('sa'),
     gate('sv') === 'enabled' ? timed('sv', () => scrapeSoccerVital(dateISO)) : none('sv'),
-  ])
+  ])).map((r, i) => checked(['sm', 'sk', 'sk', 'sk', 'sa', 'sv'][i], r))
 
   const extras = {
     football: mergeFootballExtras([sm.map, sk.map, sa.map, sv.map], tipsFromProvider, dateISO, { curated: gate('curated') === 'enabled' }),
     basketball: skBasket.map,
     cricket: skCricket.map,
   }
-  const oddsReport = gate('oddsapi') === 'enabled' ? await timed('oddsapi', () => addOddsApi(extras)) : off('oddsapi')
+  const oddsReport = gate('oddsapi') === 'enabled' ? await timed('oddsapi', () => addOddsApi(extras, { now: slateNoon })) : off('oddsapi')
   const { fixturesBySport, report: beReport } = gate('bettingexpert') === 'enabled'
-    ? await timed('bettingexpert', fetchAllFixtures)
+    ? await timed('bettingexpert', () => fetchAllFixtures({ now: slateNoon }))
     : { fixturesBySport: {}, report: off('bettingexpert') }
 
   const sumReports = (...rs) => ({

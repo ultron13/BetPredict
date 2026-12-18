@@ -3,6 +3,7 @@ import { Info } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
 import { AccuracyBars, RollingLine, ReliabilityChart } from '../components/charts.jsx'
 import { ProbabilityScores } from '../components/scores.jsx'
+import { BacktestDashboard } from '../components/backtest.jsx'
 import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE, windowText } from '../lib/analytics.js'
 import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
@@ -35,6 +36,8 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
   const stats = period.stats
   // No origin yet: the statistics are still loading (live 2026-12-15: a slow /api/stats read as
   // "No performance statistics available … Neither is available right now").
+  // A page-level skeleton (it fills the screen, src/styles.css): a shorter one showed the footer,
+  // which the loaded page then pushed off screen (CLS 0.18 on a phone, 2026-12-18).
   if (!base && origins && !origins.stats) return <div className="page"><LoadingSkeleton rows={5} label="Loading statistics" /></div>
   if (!base) {
     return (
@@ -137,6 +140,8 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
           )}
         </>
       )}
+
+      <BacktestDashboard params={params} setParams={setParams} sourcesMap={sourcesMap} />
 
       <p className="disclaimer-inline">
         <Info {...ICON} size={14} /> Hit rate = won ÷ (won + lost). The range after each rate (and the thin line over each bar) is its 95% Wilson

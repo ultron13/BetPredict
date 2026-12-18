@@ -52,6 +52,12 @@ describe('QuickActions', () => {
     rerender(<QuickActions go={go} onAsk={null} />)
     expect(screen.queryByRole('button', { name: /Ask the assistant/ })).toBeNull()
   })
+
+  it('holds the assistant tile\'s place, hidden, until the server says whether it is on', () => {
+    const { container } = render(<QuickActions go={vi.fn()} onAsk={undefined} />)
+    expect(screen.queryByRole('button', { name: /Ask the assistant/ })).toBeNull()
+    expect(container.querySelector('.quick-action.is-placeholder')).toHaveAttribute('aria-hidden', 'true')
+  })
 })
 
 describe('YourBetsPanel', () => {
@@ -475,6 +481,23 @@ describe("Overview on today's slate, where finished games are not listed (2026-1
     expect(within(panel).getByText(/1 game on this slate has finished/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: /Results & history/ }))
     expect(go).toHaveBeenCalledWith('/results')
+  })
+})
+
+describe('provider rows show what feed validation left out', () => {
+  it('adds the rejected and pruned counts to the note, after any note of its own', async () => {
+    const { providerRows } = await import('../../src/pages/Sources.jsx')
+    const { validationNote } = await import('../../src/components/ProviderStatus.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const { normalizeSlate } = await import('../../shared/predictions.mjs')
+    const raw = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [tip('sm', 'Match Result', 'Arsenal to win')] })] }])
+    raw.ingest = { providers: { sm: { status: 'ok', count: 1, rejected: 2, pruned: 1, at: `${D}T06:00:10Z` }, sv: { status: 'ok', count: 0, note: 'Listed 4', rejected: 1, at: `${D}T06:00:10Z` } } }
+    const s = normalizeSlate(raw)
+    const rows = Object.fromEntries(providerRows(s, enrichSlate(s)).map((r) => [r.id, r]))
+    expect(rows.sm.note).toBe('2 malformed entries left out; 1 malformed tip or price removed by validation')
+    expect(rows.sv.note).toBe('Listed 4. 1 malformed entry left out by validation')
+    expect(validationNote({ status: 'ok' })).toBeNull()
+    expect(validationNote(undefined)).toBeNull()
   })
 })
 

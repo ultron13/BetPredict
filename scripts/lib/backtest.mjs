@@ -10,15 +10,22 @@
 // was taken at, which BetPredict never has, so it is not reported.
 import { logLoss, rps, brier, meanScore, skillScore, dieboldMariano } from '../../shared/metrics.mjs'
 
+/**
+ * @typedef {{ id?: string, kickoff: string, hg: number, ag: number }} BtGame a finished game (callers' games carry more)
+ * @typedef {{ probs: number[], asOf: string | null | undefined }} BtForecast [H, D, A] and when its inputs were known
+ */
+
 export class LeakageError extends Error {
+  /** @param {string} message */
   constructor(message) {
     super(message)
     this.name = 'LeakageError'
   }
 }
 
-const outcomeOf = (g) => (g.hg > g.ag ? 0 : g.hg === g.ag ? 1 : 2)
+const outcomeOf = (/** @type {BtGame} */ g) => (g.hg > g.ag ? 0 : g.hg === g.ag ? 1 : 2)
 
+/** @param {BtForecast} out @param {string} who @param {BtGame} g */
 function checked(out, who, g) {
   if (!out?.asOf || Number.isNaN(Date.parse(out.asOf))) throw new LeakageError(`${who} forecast for ${g.id} has no input timestamp (asOf), so leakage cannot be ruled out`)
   if (Date.parse(out.asOf) >= Date.parse(g.kickoff)) throw new LeakageError(`${who} input for ${g.id} is timestamped ${out.asOf}, after kick-off ${g.kickoff}`)
@@ -31,9 +38,14 @@ function checked(out, who, g) {
  * abstain (counted in `skipped`); history holds only games that kicked off earlier.
  * `from` (ISO): only games kicking off at or after it are forecast and scored; earlier ones are
  * history only (a held-out test season).
+ * @template {BtGame} G
+ * @param {G[]} games
+ * @param {{ model: (g: G, history: G[]) => BtForecast | null, market: (g: G, history: G[]) => BtForecast | null,
+ *   from?: string | null }} opts
  */
 export function walkForwardBacktest(games, { model, market, from = null }) {
   const order = [...games].sort((p, q) => Date.parse(p.kickoff) - Date.parse(q.kickoff))
+  /** @type {Record<'model' | 'market', Array<[number[], number]>>} */
   const pairs = { model: [], market: [] }
   let skipped = 0
   let seen = 0
@@ -49,7 +61,7 @@ export function walkForwardBacktest(games, { model, market, from = null }) {
     pairs.market.push([checked(ma, 'market', g), o])
   }
   const n = pairs.model.length
-  const score = (which) => ({ logLoss: meanScore(logLoss, pairs[which]), rps: meanScore(rps, pairs[which]), brier: meanScore(brier, pairs[which]) })
+  const score = (/** @type {'model' | 'market'} */ which) => ({ logLoss: meanScore(logLoss, pairs[which]), rps: meanScore(rps, pairs[which]), brier: meanScore(brier, pairs[which]) })
   const m = score('model')
   const k = score('market')
   return {

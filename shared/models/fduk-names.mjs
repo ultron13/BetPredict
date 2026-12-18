@@ -17,6 +17,7 @@ export const FDUK_DIVISIONS = {
   F1: 'Ligue 1', F2: 'Ligue 2', N1: 'Eredivisie', B1: 'Belgian Pro League', P1: 'Primeira Liga', T1: 'Süper Lig', G1: 'Super League Greece',
 }
 
+/** @param {unknown} s */
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 
 // Cups, continental and international competitions, play-offs: teams from different leagues or
@@ -54,11 +55,14 @@ const AMBIGUOUS_BARE = new Set(['primera division', 'super league', 'pro league'
 // Bare names mapped although another country uses them, because the site's English-language
 // sources use them for this one (a wrong guess is caught by team matching: both teams must be
 // in that division's fit).
+/** @type {Record<string, string>} */
 const DEFAULT_COUNTRY = { premiership: 'scotland' }
 
 /**
  * The football-data.co.uk division of a league label: a code such as 'E0', 'cup' for a cup or
  * a competition between leagues, or null when the league is not one football-data.co.uk covers.
+ * @param {unknown} label
+ * @returns {string | null}
  */
 export function divisionOf(label) {
   let s = fold(label)
@@ -92,6 +96,7 @@ export function divisionOf(label) {
 
 // football-data.co.uk short forms → the names `teamKey` knows (keys as teamKey makes them).
 // From memory of its files: verify with `npm run model:names` on real files (M-14).
+/** @type {Record<string, string>} */
 export const FDUK_ALIASES = {
   'ath madrid': 'atletico madrid', 'ath bilbao': 'athletic', sociedad: 'real sociedad', betis: 'real betis',
   celta: 'celta vigo', vallecano: 'rayo vallecano', espanol: 'espanyol', 'ein frankfurt': 'eintracht frankfurt',
@@ -103,13 +108,14 @@ export const FDUK_ALIASES = {
 }
 
 // Slate spellings that need the same canonical form.
+/** @type {Record<string, string>} */
 const SLATE_ALIASES = {
   'athletic club': 'athletic', '1 fc koln': '1 koln', 'hamburger sv': 'hamburger',
   // Seen on the slates, unmatched in `npm run model:names` (2026-12-12).
   'sheff weds': 'sheffield wednesday', 'sheffield wed': 'sheffield wednesday', 'sporting cp': 'sporting lisbon',
 }
 
-/** One canonical key for a name from either side. */
+/** One canonical key for a name from either side. @param {unknown} name */
 function canon(name) {
   const k = teamKey(name)
   return FDUK_ALIASES[k] ?? SLATE_ALIASES[k] ?? k
@@ -118,6 +124,9 @@ function canon(name) {
 /**
  * The one name in `teams` (football-data.co.uk spellings) that is `name`, or null when none or
  * more than one is.
+ * @param {unknown} name
+ * @param {string[]} teams
+ * @returns {string | null}
  */
 export function matchTeam(name, teams) {
   const c = canon(name)
@@ -132,6 +141,9 @@ export function matchTeam(name, teams) {
 /**
  * Where a slate match sits in the fitted divisions: { ok: true, div, home, away } with
  * football-data.co.uk spellings, or { ok: false, reason }. `fits` is { E0: { teams: [...] }, … }.
+ * @param {{ league?: unknown, home?: unknown, away?: unknown }} match
+ * @param {Record<string, { teams: string[] }>} fits
+ * @returns {{ ok: true, div: string, home: string, away: string } | { ok: false, reason: string }}
  */
 export function resolveFixture(match, fits) {
   const div = divisionOf(match.league)
@@ -144,6 +156,7 @@ export function resolveFixture(match, fits) {
     if (!home || !away) return { ok: false, reason: `team not matched in ${div}: ${[!home && match.home, !away && match.away].filter(Boolean).join(', ')}` }
     return { ok: true, div, home, away }
   }
+  /** @type {Array<{ ok: true, div: string, home: string, away: string }>} */
   const found = []
   for (const [d, f] of Object.entries(fits)) {
     const home = matchTeam(match.home, f.teams)

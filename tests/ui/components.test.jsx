@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { RefreshCw } from 'lucide-react'
 import { IconButton, ExternalAnchor, Panel, EmptyState, ErrorState, LoadingSkeleton, Figure, AccuracyText } from '../../src/components/ui.jsx'
@@ -163,6 +163,34 @@ describe('comparison and breakdown', () => {
     expect(within(rows[2]).queryByRole('link')).toBeNull()
     expect(rows[2]).toHaveTextContent('4/5')
     expect(screen.getByText(/Retrieved/)).toBeInTheDocument()
+  })
+  it('PredictionBreakdown shows EV for real prices only, with the market interval and verdict (Phase 3)', async () => {
+    const m = viewMatch({
+      probsSource: 'market', probs: { home: 0.5, draw: 0.25, away: 0.25 },
+      market: { method: 'power', intervals: { home: [0.47, 0.53] }, best: { home: { price: 2.2, book: 'Book A' }, draw: { price: 3.7, book: 'Book B' } }, intervalBooks: 6 },
+      tips: [tip('oddsapi', 'Match Result', 'Arsenal to win', { odds: 2.2, oddsKind: 'bookmaker' }), tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair' }), tip('sm', 'Correct Score', '2-0', { odds: 9, oddsKind: 'quoted' })],
+    })
+    withCtx(<PredictionBreakdown match={m} />)
+    // The EV figures load with the first opened details (src/components/value.jsx).
+    const value = await screen.findByRole('table', { name: /Best price value/ })
+    await waitFor(() => expect(screen.getAllByText('+EV').length).toBeGreaterThan(0))
+    const table = screen.getByRole('table', { name: /All predictions/ })
+    const ev = within(table).getAllByRole('columnheader').findIndex((h) => h.textContent === 'EV')
+    const rows = within(table).getAllByRole('row').slice(1)
+    const byProvider = Object.fromEntries(rows.map((r) => [r.cells[0].textContent, r.cells[ev]]))
+    expect(byProvider['The Odds API']).toHaveTextContent('+10.0 %+EV')
+    expect(byProvider['The Odds API']).toHaveTextContent('95 % interval +3.4 % to +16.6 %')
+    expect(byProvider['BetPredict Model'].textContent).toBe('—') // the model's own fair price is no bet
+    expect(byProvider.SportsMole.textContent).toBe('—') // not a result pick
+    // The market panel's best-price table: implied vs estimate, fair odds, EV.
+    const [home, draw] = within(value).getAllByRole('row').slice(1)
+    expect(home).toHaveTextContent('Arsenal')
+    expect(home).toHaveTextContent('Book A')
+    expect(home).toHaveTextContent('45.5%') // 1 / 2.2
+    expect(home).toHaveTextContent('47.0% to 53.0%')
+    expect(home).toHaveTextContent('+EV')
+    expect(draw).toHaveTextContent('−7.5 %No interval')
+    expect(screen.getByText(/across 6 bookmakers/)).toBeInTheDocument()
   })
   it('PredictionBreakdown tolerates an unparseable link', () => {
     withCtx(<PredictionBreakdown match={viewMatch({ link: 'not a url', tips: [tip('sm', 'Match Result', 'Arsenal to win')] })} />)

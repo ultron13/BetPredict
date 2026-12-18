@@ -20,11 +20,14 @@ import { scoreMatrix, marketProb, rhoBounds } from './score-matrix.mjs'
 
 export const IMPLIED_MODELS = ['dc', 'poisson']
 
+/** @type {(p: unknown) => p is number} */
 const isProb = (p) => typeof p === 'number' && Number.isFinite(p) && p > 0 && p < 1
 
+/** @typedef {{ home: number, draw: number, away: number, over25: number }} Implied */
+/** @param {number} lambda @param {number} mu @param {number} rho @returns {Implied} */
 function predict(lambda, mu, rho) {
   const m = scoreMatrix(lambda, mu, rho)
-  const pr = (spec) => marketProb(m, spec)
+  const pr = (/** @type {import('./score-matrix.mjs').MarketSpec} */ spec) => marketProb(m, spec)
   return {
     home: pr({ market: '1x2', pick: 'home' }),
     draw: pr({ market: '1x2', pick: 'draw' }),
@@ -34,6 +37,7 @@ function predict(lambda, mu, rho) {
 }
 
 /** Solve the small dense system A x = b (Gaussian elimination with partial pivoting). */
+/** @param {number[][]} A @param {number[]} b @returns {number[] | null} */
 function solve(A, b) {
   const n = b.length
   const M = A.map((row, i) => [...row, b[i]])
@@ -62,6 +66,10 @@ function solve(A, b) {
  * `model`: 'dc' (λ, μ, ρ) or 'poisson' (ρ = 0).
  * Returns { model, lambda, mu, rho, sse, fitted, totalsAssumed, converged, iterations }.
  */
+/**
+ * @param {{ home: number, draw: number, away: number, over25?: number | null }} targets
+ * @param {{ model?: string, maxIter?: number }} [options]
+ */
 export function impliedGoals(targets, { model = 'dc', maxIter = 200 } = {}) {
   if (!IMPLIED_MODELS.includes(model)) throw new RangeError(`unknown model ${model}`)
   const { home, draw, away, over25 } = targets || {}
@@ -71,11 +79,12 @@ export function impliedGoals(targets, { model = 'dc', maxIter = 200 } = {}) {
   if (hasTotals && !isProb(over25)) throw new RangeError('over25 must be a probability in (0, 1)')
 
   const fitRho = model === 'dc' && hasTotals
+  /** @type {Array<keyof Implied>} */
   const keys = hasTotals ? ['home', 'draw', 'away', 'over25'] : ['home', 'draw', 'away']
-  const target = keys.map((k) => targets[k])
+  const target = keys.map((k) => /** @type {number} */ (targets[k]))
 
   // θ = [ln λ, ln μ, ρ]; ρ only when it is identified.
-  const unpack = (t) => {
+  const unpack = (/** @type {number[]} */ t) => {
     const lambda = Math.exp(t[0])
     const mu = Math.exp(t[1])
     let rho = fitRho ? t[2] : 0
@@ -83,12 +92,12 @@ export function impliedGoals(targets, { model = 'dc', maxIter = 200 } = {}) {
     rho = Math.min(hi, Math.max(lo, rho))
     return { lambda, mu, rho }
   }
-  const residuals = (t) => {
+  const residuals = (/** @type {number[]} */ t) => {
     const { lambda, mu, rho } = unpack(t)
     const f = predict(lambda, mu, rho)
     return keys.map((k, i) => f[k] - target[i])
   }
-  const sseOf = (r) => r.reduce((s, x) => s + x * x, 0)
+  const sseOf = (/** @type {number[]} */ r) => r.reduce((s, x) => s + x * x, 0)
 
   // Start: favourite gets more goals, total level about 2.6 goals.
   let theta = [Math.log(1.3 + home - away), Math.log(1.3 + away - home), 0].slice(0, fitRho ? 3 : 2)

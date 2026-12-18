@@ -24,13 +24,30 @@ if n > 0 then return redis.call('DECR', KEYS[1]) end
 return 0`
 
 /**
- * @param {{ getClient: () => Promise<any>, prefix: string, log?: (level: string, msg: string, meta?: object) => void }} opts
+ * The Redis commands the store uses (node-redis v4 names).
+ * @typedef {{
+ *   eval: (script: string, opts: { keys: string[], arguments: string[] }) => Promise<unknown>,
+ *   del: (key: string) => Promise<unknown>,
+ *   get: (key: string) => Promise<string | null>,
+ *   pTTL: (key: string) => Promise<number>,
+ * }} RateRedis
+ */
+/** @typedef {{ totalHits: number, resetTime: Date | undefined }} Hits */
+
+/**
+ * @param {{ getClient: () => Promise<RateRedis>, prefix: string, log?: (level: string, msg: string, meta?: object) => void }} opts
  */
 export function redisRateStore({ getClient, prefix, log = () => {} }) {
   let windowMs = 60_000
   const fallback = new MemoryStore()
   let warned = false
   // Any Redis error: count in this process instead, and say so once.
+  /**
+   * @template T
+   * @param {(c: RateRedis) => Promise<T>} fn
+   * @param {() => T | Promise<T>} fallbackFn
+   * @returns {Promise<T>}
+   */
   const orFallback = async (fn, fallbackFn) => {
     try {
       return await fn(await getClient())
@@ -48,11 +65,11 @@ export function redisRateStore({ getClient, prefix, log = () => {} }) {
     /** @param {{ windowMs: number }} options */
     init(options) {
       windowMs = options.windowMs
-      fallback.init(/** @type {any} */ (options))
+      fallback.init(/** @type {import('express-rate-limit').Options} */ (/** @type {unknown} */ (options)))
     },
     /** @param {string} key */
     increment: (key) => orFallback(async (c) => {
-      const [n, ttl] = await c.eval(HIT_LUA, { keys: [prefix + key], arguments: [String(windowMs)] })
+      const [n, ttl] = /** @type {[unknown, unknown]} */ (await c.eval(HIT_LUA, { keys: [prefix + key], arguments: [String(windowMs)] }))
       return { totalHits: Number(n), resetTime: new Date(Date.now() + Number(ttl)) }
     }, () => fallback.increment(key)),
     /** @param {string} key */
@@ -60,7 +77,7 @@ export function redisRateStore({ getClient, prefix, log = () => {} }) {
     /** @param {string} key */
     resetKey: (key) => orFallback(async (c) => { await c.del(prefix + key) }, () => fallback.resetKey(key)),
     /** @param {string} key */
-    get: (key) => orFallback(async (c) => {
+    get: (key) => orFallback(/** @returns {Promise<Hits | undefined>} */ async (c) => {
       const [n, ttl] = await Promise.all([c.get(prefix + key), c.pTTL(prefix + key)])
       if (n == null) return undefined
       return { totalHits: Number(n), resetTime: new Date(Date.now() + Math.max(0, Number(ttl))) }

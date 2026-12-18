@@ -25,29 +25,99 @@ import { createStatsClient, memoryCache } from './match-stats.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
 import { PREVIEW_DAYS } from '../../shared/identity.mjs'
+import { finalScoreProblems, LIMITS } from './feed-validation.mjs'
+import { logger } from '../../shared/logger.mjs'
+
+/**
+ * @typedef {{ hg: number, ag: number, source?: string }} ResultScore one match's final score, by `home|away` key
+ * @typedef {{ home: string, away: string, hg: number, ag: number, date: string | null, source?: string }} ResultRow
+ * @typedef {{ rejected: number, conflicts: number, reasons: string[] }} ResultsCheck
+ * @typedef {(home: unknown, away: unknown, hg: unknown, ag: unknown, date?: string | null, source?: string | null) => void} PutResult
+ * @typedef {{ home?: string, away?: string, utcDate: string, competition: string | null, status?: string }} ResultFixture
+ *   a listed match, finished or not, so settlement can tell "not played yet" from "not listed"
+ * @typedef {(level: 'debug' | 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void} Log
+ */
+
+/** The source name of a score typed in by the owner (public/data/results-override.json). */
+export const MANUAL = 'Manual override'
+
+/**
+ * What results validation did in a run: scores refused, sources that disagreed, and the
+ * first few reasons (ENTERPRISE_PROGRESS.md Phase 2, scripts/lib/feed-validation.mjs).
+ * @returns {ResultsCheck}
+ */
+export const resultsCheck = () => ({ rejected: 0, conflicts: 0, reasons: [] })
 
 /**
  * Adds a final score to `map` and `list`; `date` is the match's local date, or null when the
  * source has none; `source` names where the score came from (stored on the result, I-24).
+ *
+ * Every score is validated first (whole numbers 0–999, real team names, a real date): a bad
+ * one is refused, counted in `check` and logged, and never grades a tip. When two sources
+ * disagree on a match, the first one stands (sources are collected in order of trust: the
+ * APIs, then the scraped pages), except that the owner's manual override replaces anything;
+ * the disagreement is counted and logged either way, never resolved silently.
+ * A score not given yet (null or empty) is skipped without comment: the match is not over.
+ * @param {Map<string, ResultScore>} map
+ * @param {ResultRow[]} list
+ * @param {unknown} home @param {unknown} away @param {unknown} hg @param {unknown} ag
+ * @param {string | null} [date] @param {string | null} [source] @param {ResultsCheck | null} [check]
+ * @param {Log} [log]
  */
-export function addResult(map, list, home, away, hg, ag, date = null, source = null) {
+export function addResult(map, list, home, away, hg, ag, date = null, source = null, check = null, log = logger) {
   if (hg == null || ag == null || hg === '' || ag === '') return
-  if (!Number.isFinite(+hg) || !Number.isFinite(+ag)) return
-  const key = `${normName(home)}|${normName(away)}`
+  const problems = finalScoreProblems({ home, away, hg, ag, date })
+  if (problems.length) {
+    if (check) {
+      check.rejected++
+      if (check.reasons.length < LIMITS.reasonsKept) check.reasons.push(`${source ?? 'unknown'}: ${String(home).slice(0, 40)} v ${String(away).slice(0, 40)}: ${problems.join('; ')}`)
+    }
+    log('warn', 'result_rejected', { source, home: String(home).slice(0, 80), away: String(away).slice(0, 80), problems })
+    return
+  }
+  // Validated above: both names are usable text and both scores whole numbers.
+  const h = /** @type {string} */ (home)
+  const a = /** @type {string} */ (away)
+  const key = `${normName(h)}|${normName(a)}`
   const tag = source ? { source } : {}
-  if (!map.has(key)) list.push({ home, away, hg: +hg, ag: +ag, date, ...tag })
-  map.set(key, { hg: +hg, ag: +ag, ...tag })
+  const score = { hg: Number(hg), ag: Number(ag) }
+  const existing = map.get(key)
+  if (!existing) {
+    list.push({ home: h, away: a, ...score, date, ...tag })
+    map.set(key, { ...score, ...tag })
+    return
+  }
+  if (existing.hg === score.hg && existing.ag === score.ag) return // agreement: the first source keeps the credit
+  const overrides = source === MANUAL && existing.source !== MANUAL
+  if (check) {
+    check.conflicts++
+    if (check.reasons.length < LIMITS.reasonsKept) check.reasons.push(`${key}: ${existing.source ?? 'unknown'} ${existing.hg}-${existing.ag} vs ${source ?? 'unknown'} ${score.hg}-${score.ag}`)
+  }
+  log('warn', 'result_conflict', { match: key, kept: overrides ? source : existing.source ?? null, kept_score: overrides ? `${score.hg}-${score.ag}` : `${existing.hg}-${existing.ag}`, other: overrides ? existing.source ?? null : source, other_score: overrides ? `${existing.hg}-${existing.ag}` : `${score.hg}-${score.ag}` })
+  if (!overrides) return
+  map.set(key, { ...score, ...tag })
+  const entry = list.find((r) => `${normName(r.home)}|${normName(r.away)}` === key)
+  if (entry) Object.assign(entry, score, tag)
 }
 
-export function createResultsMap() {
+/** @param {{ log?: Log }} [opts] */
+export function createResultsMap({ log = logger } = {}) {
+  /** @type {Map<string, ResultScore>} */
   const map = new Map()
+  /** @type {ResultRow[]} */
   const list = []
-  const put = (home, away, hg, ag, date = null, source = null) => addResult(map, list, home, away, hg, ag, date, source)
-  return { map, list, put }
+  const check = resultsCheck()
+  /** @type {PutResult} */
+  const put = (home, away, hg, ag, date = null, source = null) => addResult(map, list, home, away, hg, ag, date, source, check, log)
+  return { map, list, put, check }
 }
 
-/** Windows of at most `size` days covering [from, to] (football-data.org's free limit is 10). */
+/**
+ * Windows of at most `size` days covering [from, to] (football-data.org's free limit is 10).
+ * @param {string} from @param {string} to
+ */
 export function dateWindows(from, to, size = 10) {
+  /** @type {Array<[string, string]>} */
   const out = []
   for (let a = from; a <= to; a = addDays(a, size)) {
     const b = addDays(a, size - 1)
@@ -61,14 +131,19 @@ export function dateWindows(from, to, size = 10) {
  * the newest (late kick-offs, previews published ahead), any status. Finished ones give
  * scores (returns how many); every one is pushed to `fixtures`, so settlement can tell a
  * match not played yet from one this source does not list at all (I-03).
+ * @param {string[]} dates
+ * @param {PutResult} put
+ * @param {{ apiKey?: string, fetchImpl?: import('./match-stats.mjs').StatsFetch, sleep?: (ms: number) => Promise<unknown>,
+ *   tz?: string, fixtures?: ResultFixture[], report?: { fdTo?: string, [k: string]: unknown } }} [opts]
  */
-export async function footballDataResults(dates, put, { apiKey = undefined, fetchImpl = undefined, sleep = undefined, tz = slateZone(), fixtures = [], report = /** @type {Record<string, any>} */ ({}) } = {}) {
+export async function footballDataResults(dates, put, { apiKey = undefined, fetchImpl = undefined, sleep = undefined, tz = slateZone(), fixtures = [], report = {} } = {}) {
   if (!apiKey || !dates.length) return 0
   const sorted = [...dates].sort()
   const client = createStatsClient({ apiKey, cache: memoryCache(), maxRequests: 6, ...(fetchImpl ? { fetchImpl } : {}), ...(sleep ? { sleep } : {}) })
   let added = 0
-  report.fdTo = addDays(sorted.at(-1), PREVIEW_DAYS)
-  for (const [a, b] of dateWindows(sorted[0], report.fdTo)) {
+  const fdTo = addDays(sorted[sorted.length - 1], PREVIEW_DAYS)
+  report.fdTo = fdTo
+  for (const [a, b] of dateWindows(sorted[0], fdTo)) {
     // dateTo is exclusive (checked 2026-12-07: 9–9 Dec returns no match, 9–10 Dec returns 9 Dec's).
     const body = await client.get(`/matches?dateFrom=${a}&dateTo=${addDays(b, 1)}`, 3600)
     for (const m of body?.matches || []) {
@@ -82,9 +157,20 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
   return added
 }
 
+/**
+ * Final scores from every source, in order of trust (see addResult), with a report per source.
+ * @param {string[]} dates
+ * @param {{ dataDir?: string, log?: { log(...args: unknown[]): void, warn(...args: unknown[]): void },
+ *   env?: Record<string, string | undefined>, fetchImpl?: import('./match-stats.mjs').StatsFetch,
+ *   sleep?: (ms: number) => Promise<unknown>, now?: Date }} [opts]
+ */
 export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined, now = new Date() } = {}) {
-  const { map, list, put } = createResultsMap()
-  const report = { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, openligadb: 0, errors: [], fdChecked: false, oddsApiChecked: false, olChecked: false }
+  const { map, list, put, check } = createResultsMap()
+  /** @type {{ validation: ResultsCheck, oddsapi: number, overrides: number, footballdata: number, thesportsdb: number,
+   *   openligadb: number, errors: string[], fdChecked: boolean, oddsApiChecked: boolean, olChecked: boolean, fdTo?: string,
+   *   [k: string]: unknown }} */
+  const report = { validation: check, oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, openligadb: 0, errors: [], fdChecked: false, oddsApiChecked: false, olChecked: false }
+  /** @type {ResultFixture[]} */
   const fixtures = []
 
   if (apiKey()) {
@@ -92,7 +178,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
     for (const sk of await listActiveSports(['Basketball', 'Cricket'])) {
       for (const ev of (await getScores(sk, 3)) || []) {
         if (!ev.completed || !Array.isArray(ev.scores)) continue
-        const byName = Object.fromEntries(ev.scores.map((s) => [s.name, s.score]))
+        const byName = Object.fromEntries(ev.scores.map((/** @type {{ name: string, score: unknown }} */ s) => [s.name, s.score]))
         const before = map.size
         put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team], ev.commence_time ? localDate(ev.commence_time, slateZone(env)) : null, 'The Odds API')
         report.oddsapi += map.size - before
@@ -107,12 +193,12 @@ export async function collectResults(dates, { dataDir = undefined, log = console
       for (const [k, v] of Object.entries(ov)) {
         const mm = String(v).match(/(\d+)\D+(\d+)/)
         const [h, a] = k.split('|')
-        if (mm && h && a) { put(h, a, +mm[1], +mm[2], null, 'Manual override'); report.overrides++ }
+        if (mm && h && a) { put(h, a, +mm[1], +mm[2], null, MANUAL); report.overrides++ }
       }
       log.log(`[settle] applied ${report.overrides} manual override(s)`)
     } catch (e) {
-      log.warn(`[settle] override parse failed: ${e.message}`)
-      report.errors.push(`overrides: ${e.message}`)
+      log.warn(`[settle] override parse failed: ${/** @type {Error} */ (e).message}`)
+      report.errors.push(`overrides: ${/** @type {Error} */ (e).message}`)
     }
   }
 
@@ -121,7 +207,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
       report.footballdata = await footballDataResults(dates, put, { apiKey: env.FOOTBALL_DATA_API_KEY, fetchImpl, sleep, tz: slateZone(env), fixtures, report })
       report.fdChecked = true
     } catch (e) {
-      report.errors.push(`football-data.org: ${e.message}`)
+      report.errors.push(`football-data.org: ${/** @type {Error} */ (e).message}`)
     }
   }
 
@@ -139,7 +225,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
         report.thesportsdb += map.size - before
       }
     } catch (e) {
-      report.errors.push(`thesportsdb ${d}: ${e.message}`)
+      report.errors.push(`thesportsdb ${d}: ${/** @type {Error} */ (e).message}`)
     }
   }
   // I-24: OpenLigaDB, one request per league (Champions, Europa and Conference League).
@@ -156,6 +242,9 @@ export async function collectResults(dates, { dataDir = undefined, log = console
  * Write the static snapshots the frontend falls back to:
  * predictions.json (latest), history/<date>.json, dates.json, stats.json.
  * Files outside the retention window are pruned.
+ * @param {import('./stats.mjs').StatsSlate[]} slates
+ * @param {string[]} dates
+ * @param {string} dataDir
  */
 export async function materialise(slates, dates, dataDir) {
   const history = join(dataDir, 'history')

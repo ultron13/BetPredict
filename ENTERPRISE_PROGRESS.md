@@ -11,7 +11,12 @@ Playwright e2e, Vercel Function entry (`api/`). JavaScript checked by `tsc` (`ch
 strict).
 
 Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited, not redone) ·
-`[ ]` open.
+`[ ]` open · `[>]` deferred to the final phase (owner decision).
+
+**Order (owner decision, 2026-12-18):** Phases 1–5 first. Free vs Pro tiers are built **last**,
+in the final phase below, once the app is fully operational. Pick them only when every Phase 1–5
+item and backlog entry that the owner wants is done; `ENTERPRISE_READY` is signalled after the
+final phase, not before.
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -42,9 +47,188 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   at startup (`server/config.mjs`) and documented (README table, `.env.example`). ESLint
   `no-console: error` for `server/`, `shared/`, `api/`, `scripts/lib/` and `src/` (CLI entry
   scripts keep their human-readable output). Tests: `tests/shared/logger.test.mjs`, config.
-- [ ] Stricter static typing: turn on `strict` (or at least `noImplicitAny`) in
-  `tsconfig.json` file group by file group (start with `shared/`), and include the JSX
-  components; zero explicit `any` (`/** @type {any} */` casts exist, e.g. `server/vercel.mjs`).
+- [x] **Strict type-check ratchet, prediction math core strict** (iteration 3, 2026-12-18).
+  `tsconfig.strict.json` extends the base config with `strict` + `noImplicitAny` for a growing
+  file list, and `npm run typecheck` now runs both configs. The import-closed money / odds /
+  EV / model / ratings core is in it with zero errors and zero explicit `any`: `money`, `odds`
+  (typed `Demargined`, exhaustive `demargin`), `acca-math`, `dates`, `sources`, `logger`,
+  `models/{dc-file,evalue,implied-goals,margin,score-matrix}` (typed `ScoreMatrix`,
+  `MarketSpec`, `Settler`; the model-file validator now narrows `unknown` JSON instead of
+  reading untyped properties) and `ratings/*` (222 errors fixed, no behaviour change).
+  `tests/scripts/strict-types.test.mjs` guards the ratchet: the floor list can't shrink,
+  every entry exists, no explicit `any` in a strict file, and typecheck runs the strict config.
+- [x] **Strict ratchet: fixture identity, scoring and calibration** (iteration 12, 2026-12-18).
+  `shared/identity.mjs` (team keys, fixture matching, cross-slate dedupe), `shared/models/
+  fduk-names.mjs` (league and team mapping for the fitted model), `shared/metrics.mjs` (proper
+  scores, intervals, special functions, Diebold–Mariano) and `shared/calibration.mjs` (Platt,
+  beta, isotonic, reliability, walk-forward) joined `tsconfig.strict.json` and the test's floor:
+  248 errors fixed, zero explicit `any`. Shared slate typedefs (`Slate`, `SlateMatch`,
+  `Occurrence`, `Cluster`), a typed result union for `resolveFixture`, an assertion signature
+  on `checkForecast`. Two code changes, behaviour unchanged: `betaShrink` rejects a missing
+  `kappa` explicitly (it already threw), and walk-forward calibration falls back to Platt if an
+  isotonic fit is ever unavailable (it never is once 'isotonic' is chosen). `dedupeSlates` is
+  generic over the caller's slate type, so loosely typed callers keep their field types.
+- [x] **Strict ratchet: headline picks, grading and consensus** (iteration 13, 2026-12-18).
+  `shared/predictions.mjs` (headline tip, pick → outcome, `settleTip`, slate normalisation,
+  expert consensus and its probability) and the modules it imports, `shared/aggregate.mjs`
+  (opinion pools, naive Bayes, κ, source dependence) and `shared/legPack.mjs` (packed ticket
+  legs), plus `shared/forecasts.mjs` (frozen forecasts), joined the strict check: 126 errors
+  fixed, and `confusionPosterior`'s explicit `any` is gone (`slip.mjs` still has three).
+  Typedefs `Tip`, `PredMatch`, `Vote`, `Outcome`, `ProbVector`, `Confusion`, `Forecasts`.
+  `normalizeTip`, `normalizeMatch`, `normalizeSlate`, `questionTip`, `packLegs` and
+  `unpackLegs` are generic over the caller's object, so callers keep their own field types.
+  No behaviour change; `unpackLegs` and the mixed-batch walk now skip a non-object entry
+  instead of throwing on it.
+- [x] **Strict ratchet: all of `shared/`** (iteration 14, 2026-12-18). The last five shared
+  modules joined: `coverage` (result-source marks), `accumulators` (daily tickets and leg
+  grading), `slip` (the builder, auto-build, slip grading and the bet tracker), `compare`
+  (comparing accumulators) and `mixed` (multi-day batches): 372 errors fixed, and the last
+  three explicit `any` in `shared/` (`autoBuild`, `sanitizeSlip`) are gone. `tsconfig.strict.json`
+  now includes `shared/*.mjs`, `shared/models/*.mjs` and `shared/ratings/*.mjs`, so a new
+  shared module is strict from its first commit, and the ratchet test checks every module in
+  `shared/` is covered. Typedefs for slip legs (`SlipLeg`, loose: it is what storage and the
+  assistant send), selections, tickets, tracked bets and batches. Team-name and market
+  parameters in `predictions` and `accumulators` now accept `null`, which they already
+  handled. Behaviour unchanged, apart from one edge case that threw before and now doesn't:
+  settling a slip with fewer legs than grades (the missing leg counts as unpriced).
+- [x] **Strict ratchet: typed Express requests and the first server modules** (iteration 15,
+  2026-12-18). Added `@types/express` (dev only) and `server/express-request.d.ts`, which
+  declares the two fields the app adds to a request: `req.id` (correlation id) and `req.user`
+  (the signed-in `AppUser`, or null). Both type checks now see Express's real types, which
+  turned up 14 untyped uses of `req.id` and `req.user` in the base check. Seven server modules
+  joined the strict check: `problem` (RFC 7807 bodies), `security-headers`, `mfa` (TOTP and
+  recovery codes), `rate-store` (Redis rate-limit counts), `slo` (pipeline objectives),
+  `metrics` (Prometheus text) and `conversations` (the conversations router). The rate store's
+  explicit `any` types are gone: the Redis client it needs is a small typed interface
+  (`RateRedis`). Typedefs `Conversation`, `ConversationDb`, `Gauge`, `JobRecord`. No behaviour
+  change.
+- [x] **Strict ratchet: the database and the slate store** (iteration 16, 2026-12-18).
+  `scripts/lib/db.mjs` (users, sessions, saved accumulators, conversations, jobs, settings,
+  audit trail) and `scripts/lib/store.mjs` (slates, summaries, locks, the shared Redis client)
+  joined the strict check: 206 errors fixed, no explicit `any`. A typed key-value interface
+  (`Kv`) that both adapters implement, a typed transaction write (`BatchOp`), and record
+  typedefs `DbUser`, `DbSession`, `DbJob` and `Settings` (so `getSettings()` gives each
+  setting its own type). Dynamic dispatch on command names (`kv[op](...)`) became explicit
+  branches. `server/idempotency.mjs`'s Redis interface now matches node-redis's real `SET`
+  options. No behaviour change, apart from the in-memory test double: it now rejects a batch
+  op named after an inherited property (such as `toString`), which it used to try to run.
+- [x] **Strict ratchet: sign-in and sessions** (iteration 17, 2026-12-18). `server/auth.mjs`
+  (password hashing, session cookies, CSRF guard, sign-in throttling, the second factor,
+  self-exclusion and the account routes) joined the strict check: 76 errors fixed. The
+  signed-in account on `req.user` is now the database's own `DbUser` type everywhere on the
+  server (`server/express-request.d.ts`), and `req.sessionToken` is declared. Routes that run
+  after `requireUser` read the account through one helper, and `createAuth`'s options are
+  typed, including the shared rate-limit store. One edge case no longer crashes: if an account
+  is deleted while its break is being set, the log line is written without the end date
+  instead of throwing.
+- [x] **Strict ratchet: accumulator and admin routes** (iteration 18, 2026-12-18).
+  `server/accumulators.mjs` (saved accumulators: list, save, import, edit with a revision
+  check, duplicate, delete) and `server/admin.mjs` (sources, jobs, refresh, data quality,
+  users, settings, audit trail, tool usage) joined the strict check: 96 errors fixed. Typedefs
+  `StoredAcca`, `QualitySlate`, `Refresher`; both routers' options are typed. The admin
+  settings check now treats a missing bound as open instead of comparing with `undefined`
+  (every setting has its bounds, so nothing changes in practice). One latent crash fixed: if
+  an accumulator was deleted while it was being graded, the request failed with a 500; it is
+  now shown as read. That race isn't covered by a test.
+- [x] **Strict ratchet: the assistant's slip tools** (iteration 19, 2026-12-18).
+  `server/slip-tools.mjs` (the tool schemas, argument validation, and the tools that read the
+  slate and change the user's accumulator) joined the strict check: 96 errors fixed. Typedefs
+  for the tool state (`ToolState`, `ToolSlip`, `ToolSlate`, `ToolMatch`, `MatchStats`),
+  schema properties and validated arguments (`ToolArgs`). The repeated `if (needDay())
+  return needDay()` checks now return the same error once and narrow the slate. Behaviour is
+  unchanged for valid input; two malformed inputs that threw now get an answer: a leg
+  without a backers list is shown as derived from the probability strip (covered by a new
+  assertion), and a schema property without an item schema reports an error instead of
+  crashing.
+- [x] **Strict ratchet: the assistant, its OpenRouter client and the statistics**
+  (iteration 20, 2026-12-18). `server/assistant.mjs` (grounding context, conversation checks,
+  the tool loop), `scripts/lib/openrouter.mjs` (chat and streaming chat) and
+  `scripts/lib/stats.mjs` (track record, accumulator record, forecast scores; the assistant
+  imports it) joined the strict check: 188 errors fixed, and the last explicit `any` in
+  `stats.mjs` is gone. Typedefs `ChatMessage`, `ChatResult`, `ChatOptions`, `ToolCall`,
+  `AssistantSlate`, `AssistantStats`, `StatsSlate`, `StatsMatch`, `Ticket`, `Tally`.
+  `OpenRouterError` declares `status` and `finish`. Two shared type fixes found on the way:
+  `AccMatch.postponed` was typed as a boolean but the results sources store an object
+  (`{ source, competition, abandoned?, rescheduledTo?, checkedAt }`), and `FORECASTERS` /
+  `CONSENSUS_KEYS` now have literal element types. No behaviour change.
+- [x] **Strict ratchet: server settings and the Redis backup** (iteration 21, 2026-12-18).
+  `server/config.mjs` (settings validation), `server/backup.mjs` (daily off-site backup) and
+  `scripts/redis-dump.mjs` (the dump and restore it uses) joined the strict check. To make
+  `config.mjs` a leaf module, `parseTrustProxy` (from `app.mjs`) and `DEFAULT_MINUTES` (from
+  `auto-update.mjs`) moved into it; both old modules re-export them, so callers are
+  unchanged. Typedefs `DumpRecord`, `DumpValue`, `DumpClient`/`DumpMulti` (method signatures,
+  so a real node-redis client fits) and `BlobStore` (the part of `@vercel/blob` the backup
+  uses). The explicit `any` in the `LOG_LEVEL` check is gone. One small behaviour change: the
+  dump script's `--from-env`, `--match` and `--out` flags now fall back to their defaults
+  when given without a value, instead of passing `undefined` on.
+- [x] **Strict ratchet: HTTP helper, match exclusions and the track record** (iteration 22,
+  2026-12-18). `scripts/lib/http.mjs` (fetch with timeout and retries, the concurrency pool),
+  `scripts/lib/exclusions.mjs` (hand-excluded and other-day matches) and
+  `scripts/lib/track-record.mjs` (the backtest ledger and report behind `/api/backtest`)
+  joined the strict check: 98 errors fixed. `pool` is now generic (`T[]` in, the worker's
+  non-null results out); `parseBacktestQuery` returns a union keyed on `error`, so callers
+  narrow on it. Typedefs `FetchOpts`, `ExSlate`/`ExSport`/`ExMatch`/`Taken`/`Excluded`,
+  `TrSlate`, `LedgerRow`, `BacktestFilters`, `Acc`. `localDate` in `shared/dates.mjs` now
+  declares that it takes a Date, ISO string or ms (its default had narrowed it to Date). No
+  behaviour change.
+- [x] **Strict ratchet: the odds, statistics and OpenLigaDB clients** (iteration 23,
+  2026-12-18). `scripts/lib/odds-api.mjs` (The Odds API client and its consensus, per-book
+  spread and EV inputs), `scripts/lib/match-stats.mjs` (football-data.org statistics and
+  official kick-off times) and `scripts/lib/openligadb.mjs` (the UEFA results source) joined
+  the strict check: 116 errors fixed, and the explicit `any` in `openLigaResults`' report
+  parameter is gone. Typedefs for the external answers as far as they are read: `OddsEvent`,
+  `OddsBookmaker`, `OddsMarket`, `OddsOutcome`; `FdMatch`, `FdTeam`, `FdStandings`,
+  `FdTableRow`, `FdBody`; `OlMatch`, `OlFinal`, `OlFixture`. `validateOddsEvent`
+  (feed-validation) now returns an `OddsEvent`, since it has checked the teams, start time
+  and every outcome. `StatsError` declares `status`; the stats client's cache and fetch are
+  typed as interfaces (`StatsCache`, `StatsFetch`), so the database cache and test fakes fit.
+  One defensive change: a finished head-to-head meeting without a score no longer throws
+  (it would have dropped the statistics for every match in the run).
+- [x] **Strict ratchet: the football model** (iteration 24, 2026-12-18). The whole model
+  chain joined the strict check: `scripts/lib/backtest.mjs` (the walk-forward harness),
+  `models/dixon-coles.mjs` (the fit), `models/dc-walkforward.mjs` (tuning, verdicts, the
+  model–market pool), `models/dc-dynamic.mjs` (the dynamic-strength challenger),
+  `models/football-model.mjs` (loading and gating the published model) and
+  `models/model-monitor.mjs` (the live e-process): 158 errors fixed, and the two explicit
+  `any`s in `backtestDivision` and `compareDynamic` options are gone. `walkForwardBacktest`
+  is generic over the caller's game type. Typedefs `DcMatch`, `DcParams`, `DcFit`,
+  `BtGame`, `BtForecast`, `WfGame`, `FdukRow`, `Forecaster`, `DcForecasterOptions`,
+  `FootballModel` (the validated model file), `ModelDivision`, `ModelVerdict`,
+  `MonitorEntry`, `MonSlate`. No behaviour change: a missing log-loss skill already compared
+  as "not above 0", which the code now says explicitly.
+- [x] **Strict ratchet: the tip sources and two results readers** (iteration 25, 2026-12-18).
+  `scripts/lib/providers.mjs` (the bettingexpert fixtures and the SportsMole, Statarea,
+  SoccerVital and Sportskeeda scrapers), `scripts/lib/statarea-results.mjs` and
+  `scripts/lib/soccervital-results.mjs` joined the strict check: 125 errors fixed. Typedefs
+  `ProviderEntry` (one source's verdict on a match), `ScrapedTip`, `ProviderReport`,
+  `Fixture`, `SportDef`, `ArticleLink`, and for the readers `SrSlate`, `SrMatch`,
+  `Postponement`, `SrFinal`, `StatareaFinal`. Every scraper's map is now
+  `Map<string, ProviderEntry>`. One defensive change: when a date cannot be converted to the
+  Statarea page's zone, no page is requested for it, instead of a request for `/date/null`.
+- [x] **Strict ratchet: results, settlement and accumulator summaries** (iteration 26,
+  2026-12-18). `scripts/lib/results.mjs` (collecting final scores from every source, the
+  trust order, the static snapshots), `scripts/lib/settlement.mjs` (grading tips, settling
+  matches and fixture twins) and `scripts/lib/acca-ai.mjs` (the AI-written ticket
+  summaries) joined the strict check: 90 errors fixed, and the explicit `any` in
+  `footballDataResults`' report parameter is gone. Typedefs `ResultScore`, `ResultRow`,
+  `ResultsCheck`, `PutResult`, `ResultFixture`, `MatchResult`, `SetMatch`, `SetSlate`,
+  `AiAcca`, `AiLeg`, `ChatImpl`. No behaviour change.
+- [x] **Strict ratchet: slate building and the settle script** (iteration 27, 2026-12-18).
+  `scripts/lib/slate.mjs` and `scripts/settle.mjs` join `tsconfig.strict.json` and the
+  ratchet floor. `slate.mjs` declares the slate it builds (`SlSlate`, `SlSport`, `SlMatch`,
+  `SlTip`, `SlMarket`, `SlTicket`) and what it is fed (`Fixture`, `Extra`, `SportDef`); the
+  explicit `any`s in `buildSlate`'s parameters are gone, and a match's `result` and
+  `resultSource` reuse the accumulator and coverage types so the two cannot drift.
+  `settle.mjs`'s competition-naming step is typed. `exclusions.mjs` accepts tips without a
+  source (they were never counted). No behaviour change.
+- [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
+  noImplicitAny (measured 2026-12-18, after iteration 27): `server/` 146 (`app` 81,
+  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the main fetch script
+  `fetch-predictions.mjs` adds 94. `src/` lib+hooks ~405. `app.mjs` is blocked only
+  through `cron.mjs`, whose scheduled steps import `fetch-predictions.mjs`. Stored values
+  that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each
+  reader should declare what it stored. Next: `fetch-predictions.mjs`, then `refresh`,
+  `auto-update`, `cron`, `app` and `build`. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 
@@ -54,10 +238,51 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   (`ifRev`, 409 `conflict`) on saved accumulators.
 - [ ] Audit Redis key layout and secondary indexes for match / odds / prediction lookups;
   document them and add any missing index sets.
-- [ ] Generic `Idempotency-Key` header support for state-changing POSTs (replayed response
-  within a TTL), backed by the shared Redis store.
-- [ ] Schema validation of external source payloads at ingestion (reject or quarantine
-  malformed feeds before they reach a slate), with tests per source.
+- [x] **`Idempotency-Key` for state-changing requests** (iteration 5, 2026-12-18).
+  `server/idempotency.mjs` (strictly typed, no Express types needed), after the IETF draft:
+  optional header on POST/PATCH under `/api/accumulators`, `/api/conversations` and
+  `/api/admin`, mounted after each router's body parser. Records are scoped by user (or client
+  IP), method and path, fingerprinted by a SHA-256 of the body, and kept 24 h: a repeat replays
+  the stored status and body (`Idempotent-Replayed: true`) without running the handler; a
+  different body is 422 `idempotency_key_reused`; an in-flight duplicate is 409
+  `idempotency_in_progress` + `Retry-After`; a 5xx or a client that disconnects frees the key.
+  Claiming is atomic (`SET NX PX` in Redis, shared across instances, with a memory fallback
+  and one warning; a fully failed store serves the request without idempotency). The web client
+  (`src/lib/http.js`) sends a key when given one and then retries once on a network failure;
+  creating a saved accumulator is keyed by its local id, so a lost answer can't create a
+  duplicate. Documented in `docs/API.md#idempotency-keys`. Tests: server, middleware, both
+  stores, client retry.
+- [x] **Results-feed validation and an explicit precedence rule** (iteration 6, 2026-12-18).
+  Every final score, from all seven sources (The Odds API scores, manual overrides,
+  football-data.org, TheSportsDB, OpenLigaDB, SoccerVital and Statarea pages), passes through
+  `addResult` (`scripts/lib/results.mjs`), which now validates it with `finalScoreProblems`
+  (`scripts/lib/feed-validation.mjs`): whole numbers 0–999 (numeric strings accepted), usable
+  and distinct team names, a real `YYYY-MM-DD` date. A malformed score is refused, counted and
+  logged (`result_rejected`) and never grades a tip. Before this, a later source silently
+  overwrote an earlier one (a scraped page could override football-data.org, or even the
+  owner's manual override). Now the first source in collection order stands (APIs before
+  scraped pages), a manual override replaces any source and is never replaced, and every
+  disagreement is counted and logged (`result_conflict` with both scores). `collectResults`
+  returns `report.validation`; `settle.mjs` reports the totals and returns them. Documented in
+  the README ("Where final scores come from"). Tests: `tests/scripts/results-validation.test.mjs`,
+  a corrupt-feed case through `collectResults`.
+- [x] **Ingestion validation for every external feed** (iteration 4, 2026-12-18).
+  `scripts/lib/feed-validation.mjs` (in the strict type-check) sits between each source's
+  parser and the slate merge in `scripts/fetch-predictions.mjs`. Entries with an unusable
+  identity are quarantined: team names that are empty, over 80 characters, or contain markup
+  or control characters, the same team twice, a kick-off that isn't an ISO instant or is more
+  than 400 days from the slate's day, a bad `HH:MM`/`TBD` clock or match date, an impossible
+  score, a non-https link or one off the source's own host. Malformed tips (odds outside
+  (1, 1000], confidence outside 0–100) and non-probability vectors are pruned from entries that
+  are kept, without mutating the parser's objects. The Odds API's raw events are checked
+  before `eventToEntry`: impossible bookmaker prices are removed so they can't skew the
+  consensus average, and events with unusable teams or start are rejected. Each source's
+  report gains `rejected`, `pruned` and `rejectReasons` (first 5), its `count` becomes what
+  was accepted, and a source whose every entry failed is an `error`. Every rejection logs a
+  structured `feed_entry_rejected` / `feed_entry_pruned` line. The Data sources page adds a
+  "N malformed entries left out by validation" note. Kick-off windows are anchored to the
+  slate's date, not the wall clock, so back-fills and tests don't expire. Tests:
+  `tests/scripts/feed-validation.test.mjs`, a pipeline quarantine case, a provider-row note.
 
 ## Phase 3: Prediction engine and domain features
 
@@ -65,11 +290,52 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   (`shared/calibration.mjs`), backtesting CLI (`scripts/backtest.mjs`), accuracy analytics page.
 - [~] Rate limiting on all `/api` routes, stricter limits on auth and the assistant, shared
   store across instances (`server/rate-store.mjs`).
-- [ ] Confidence intervals on model probabilities exposed in the API and UI.
-- [ ] Backtesting dashboard filters (league, market, date range, yield) over the stored
-  history, if not fully covered by the Analytics page (audit first).
-- [ ] Bot protection on public prediction endpoints beyond rate limits (e.g. user-agent /
-  burst heuristics), only if needed after the audit.
+- [x] **Confidence intervals and clearer +EV (iteration 7).** `shared/value.mjs` (strict-typed):
+  implied probability, fair odds, edge, EV, a Student-t mean interval and `valueAt`, which maps
+  a probability interval onto an EV interval with a verdict (+EV only when the whole interval
+  is above zero). The Odds API ingestion (`eventToEntry`) now publishes `market.intervals`
+  (95 % interval across each complete bookmaker's margin-free probabilities),
+  `market.intervalBooks` and `market.best` (best price and bookmaker per outcome); slate
+  assembly flips both for reversed listings, and frozen forecasts are unchanged. The match
+  details gain an EV column (bookmaker and quoted result picks only, never the model's fair
+  price) and a best-price table in the market panel: implied vs estimated probability with
+  its range, fair odds and EV with a verdict badge. Tests: `tests/shared/value.test.mjs`,
+  odds-api and slate-orientation cases, and a breakdown UI test.
+- [ ] Confidence intervals on **model** probabilities (parameter uncertainty of the fitted
+  Dixon–Coles model, e.g. a bootstrap at fit time stored in the model file). Until then model
+  EV is shown without an interval ("No interval").
+- [ ] EV on the match list (a +EV marker on the row) and an EV filter, once the intervals have
+  been seen on live slates.
+- [x] **Backtesting dashboard (iteration 8).** Audit: the Analytics page had 7/14/31-day
+  periods and hit rates by provider, sport and market, but no league, market, provider or
+  date-range filter and no yield. `scripts/lib/track-record.mjs` flattens the retained slates
+  into a ledger of graded predictions (counted like the prediction-level stats: each fixture
+  once, each source / market / pick once per match, retired picks never) and reports hit rate
+  (Wilson 95 %) and flat-stake yield (one unit per pick with a bookmaker or quoted price; a
+  95 % Student-t interval over the per-pick returns) overall, by provider, market, league and
+  sport, with a running profit per day. `GET /api/backtest` serves it with validated filters
+  (RFC 7807 400s), the ledger and each filter combination cached in the bounded in-process
+  cache. The Analytics page gains a Backtest panel: sport, league, market, provider and
+  from/to filters kept in the URL (`bt_*`), headline figures, a running-profit line with an
+  accessible data table, and breakdown tables. Tests: ledger and report, query validation,
+  the route, and the dashboard.
+- [ ] Backtest history is the retained window (31 days). A longer verifiable record needs an
+  append-only archive of graded predictions (one row per pick, written at settlement).
+- [ ] Closing-line value (price taken vs closing price) in the backtest, once closing prices
+  are stored per pick.
+- [x] **Bot protection (iteration 9).** Audit: only a per-minute limit per IP (120) guarded
+  the public reads, enough for a scraper to take the whole retained history in a few bursts.
+  `server/bot-guard.mjs` (strict-typed) adds, on the public prediction reads only (`/api/slate`,
+  `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`):
+  a client-shape check (no User-Agent, or an HTTP automation library or CLI tool: 403
+  `automated_client` problem) and a 10-second burst limit per IP (`BOT_BURST_LIMIT`, default
+  40; 429, counted in the shared Redis rate-limit store). Browsers, headless ones included,
+  pass; health, liveness, metrics, cron, auth and signed-in routes are never checked.
+  `BOT_GUARD=block|log|off` (production default `block`, a warning when off); refusals are
+  logged (`bot_refused`, no IP) and counted (`bp_bot_refusals_total{reason}`).
+- [ ] Bot protection beyond self-identified clients: a client that copies a browser
+  User-Agent only meets the burst limit. A proof-of-work or managed challenge (e.g. Vercel
+  BotID / Turnstile) on the public reads, if `bp_bot_refusals_total` and traffic show the need.
 
 ## Phase 4: Security, auth and compliance
 
@@ -78,9 +344,26 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   restricted to GET with configurable origins.
 - [~] Age gate (`AgeGate.jsx`), responsible-gambling page with help lines and self-exclusion
   schemes.
-- [ ] Tiered RBAC (free vs pro) if the product introduces paid tiers (today: user/admin only).
-- [ ] In-app self-exclusion / cool-off toggle on the account (hides tips for a chosen period,
-  enforced server-side).
+- [>] **Tiered RBAC (Free vs Pro): deferred to the final phase** (owner decision, 2026-12-18).
+  Until then the roles stay user and admin, enforced server-side. See "Final phase" below.
+- [x] **Self-exclusion (iteration 10).** `shared/self-exclusion.mjs` (strict-typed): periods
+  24 h, 7 d, 30 d, 6 m, 1 y; a new choice can only lengthen a running break. `POST
+  /api/auth/self-exclusion` (`{ period, confirm: true }`, account rate limit, logged as
+  `self_exclusion_set`) stores `excludedUntil` / `excludedAt` on the user (validated in
+  `db.updateUser`). Enforcement is server-side in `server/app.mjs`: while the break runs every
+  `/api` route except `/api/auth/*`, health, liveness and metrics answers the account 403
+  `self_excluded` (`no-store`), and administrators keep `/api/admin` so the service can still
+  be run. The account view carries `excludedUntil`; the app shows a break screen (end date,
+  support links, sign out) on every page but the responsible-gambling page, hides the
+  assistant, and account settings gain a "Take a break" form with a confirmation. Tests: the
+  period logic, the route and enforcement, the database field, and the UI.
+  Bundle: the main chunk had reached its 117 kB gzip budget, so the break screen and the form
+  load on demand, and the iteration-7 EV figures moved to `src/components/value.jsx`, loaded
+  with the first opened match details.
+- [ ] Self-exclusion only binds the signed-in account: signed out, the public site is open as
+  to any visitor. Stronger options (a device cookie that persists after sign-out, refusing
+  sign-up from the same email) need a product decision.
+- [ ] Admin console view of excluded accounts (count and end dates, no lifting), for support.
 
 ## Phase 5: Performance, testing and observability
 
@@ -89,15 +372,63 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 - [~] Lazy-loaded pages (`src/lib/lazyPage.js`), skeleton states, bundle budget
   (`scripts/check-budgets.mjs`).
 - [~] `/api/health` (Redis + SLOs), `/api/live`, Prometheus `/api/metrics`, CI workflow.
+- [x] **Core Web Vitals audit (iteration 11, 2026-12-18).** Measured every page from the
+  production build with Playwright (Pixel 7, CPU slowed 4×, ~1.6 Mbps / 150 ms network).
+  Before: layout shift (CLS) up to 0.18 on Predictions, 0.11–0.16 on Sports, 0.12 on Health,
+  0.06–0.14 on the Overview; lazily loaded pages painted their largest element (LCP) at
+  2.2–2.55 s. Causes and fixes:
+  - *Web-font swap* reflowed text: metric-matched fallback faces (`Barlow Fallback`,
+    `Barlow Semi Condensed Fallback`: Arial with `size-adjust` and ascent/descent overrides)
+    so the swap barely moves text. A font preload was tried and dropped: it delayed first
+    paint by ~350 ms.
+  - *Lazy page chunks* started downloading only after the main script ran:
+    `scripts/lib/route-preload.mjs`, a Vite plugin that emits a small same-origin script
+    adding `<link rel=modulepreload>` for the opened page's chunk and its imports.
+  - *Content that appeared late*: the Predictions day switch wrapped at ~412 px (fixed height
+    and fixed-width counts); the assistant tile is held hidden until the feature flag is known;
+    page-level skeletons take the full viewport height; the Results chart and its note keep
+    their size while statistics load; Health holds the Settlement and Backup rows ("Checking…")
+    during the first check; the main area is at least one viewport tall so the footer never
+    starts on screen.
+  After: CLS ≤ 0.04 on every page (Overview 0.004, Predictions 0.007, Sports 0.018, Health
+  0.019, Analytics 0.015–0.036); LCP Overview ~1.5 s, Analytics ~1.9 s, Results ~1.6 s, the
+  others ≤ 1.6 s except Builder (2.4 s, still "good"). FCP ~1.3 s. Main bundle unchanged
+  within its budget. Tests: `tests/scripts/route-preload.test.mjs`, placeholder cases in the
+  dashboard, Health and Results UI tests.
+
+## Final phase: Free vs Pro tiers (after the app is fully operational)
+
+Deferred by the owner on 2026-12-18: build this last, once Phases 1–5 are done and the app is
+running fully in production. Not out of scope; not to be started early.
+
+- [ ] Plan model and entitlements: a `plan` (free / pro) on the user, separate from the
+  `role` (user / admin), checked server-side on every gated route (403 with an
+  `upgrade_required` problem type), never only in the UI.
+- [ ] Decide what Pro unlocks (candidates from `ROADMAP.md` §6: advanced stats, model
+  confidence intervals, longer track record, backtest exports, API access). Free keeps the
+  responsible-gambling features and the honest track record.
+- [ ] Billing via a payment provider (subscriptions, webhooks with signature checks and
+  idempotency, plan changes and cancellation, tax), after legal review
+  (`docs/ENTERPRISE_ROADMAP.md`, P3 "Subscription tier").
+- [ ] Responsible gambling and paid plans: self-exclusion also pauses billing or blocks
+  upgrades; no upsell to an excluded account; no urgency or loss-chasing prompts.
+- [ ] Tests for each gated route on both plans, the webhook flow, and the UI states.
 
 ## Technical debt found
 
 - CLI entry scripts (`scripts/*.mjs`) still print free text with `console.*` (allowed by the
   lint rule on purpose); when they run in-process on Vercel their library calls are already
   structured, but their own summary lines are not.
+- The settle cron job record (`cron:settle`) doesn't carry the validation totals yet; they
+  are in the logs and the run's return value. Add them to the job meta for the admin console.
 - The browser logger only writes to the console; a client error-reporting endpoint
   (`POST /api/client-errors`, rate limited) would get UI crashes into the server log.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,
   `docs/ralph/BACKLOG.md`); consolidate when the loop finishes.
+- No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
+  Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
+  on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
+- The Builder page's LCP (2.4 s throttled) is its largest text, painted once the slate and
+  the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.

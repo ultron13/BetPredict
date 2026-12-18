@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { routePreload } from './scripts/lib/route-preload.mjs'
+import { PAGE_PATHS } from './shared/pages.mjs'
 
 // dist/404.html: the app shell, which Vercel serves with status 404 for any path that is not a
 // page or a file (vercel.json rewrites only the page paths). The app then shows "Not found".
@@ -16,7 +18,7 @@ const notFoundPage = () => {
 }
 
 export default defineConfig({
-  plugins: [react(), notFoundPage()],
+  plugins: [react(), notFoundPage(), routePreload(PAGE_PATHS)],
   server: {
     host: true,
     port: 5173,

@@ -22,29 +22,45 @@ import { reliabilityBins, ece, murphy, oneVsRest, calibrationMethodFor } from '.
 import { fixtureIdentities, dedupeSlates, occurrenceKey } from '../../shared/identity.mjs'
 import { isNoResultSource, settlementCoverage } from '../../shared/coverage.mjs'
 
+/**
+ * @typedef {{ won: number, lost: number, void: number }} Tally
+ * @typedef {import('../../shared/predictions.mjs').Tip} Tip
+ * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: string[], twinOf?: string | null }} StatsResult
+ * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result'> & { result?: StatsResult | null, forecasts?: Partial<Record<'market' | 'model', Partial<import('../../shared/forecasts.mjs').FrozenForecast>>> | null }} StatsMatch
+ * @typedef {import('../../shared/accumulators.mjs').LegRef & { prob?: number | null }} TicketLeg
+ * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null, fairOdds?: number | null, legs: TicketLeg[] }} Ticket
+ * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: StatsMatch[] }>, accumulators?: Ticket[], mixed?: { batches?: Array<{ tickets?: Ticket[] }> } }} StatsSlate
+ */
+
+/** @returns {Tally} */
 const blank = () => ({ won: 0, lost: 0, void: 0 })
+/** @template {{ won: number, lost: number }} T @param {T} o */
 export function withAcc(o) {
   const n = o.won + o.lost
   const rate = n ? o.won / n : null
   return {
     ...o,
     settled: n,
-    accuracy: n ? Math.round(rate * 1000) / 10 : null,
+    accuracy: rate != null ? Math.round(rate * 1000) / 10 : null,
     n,
     rate,
     ci: n ? wilson(o.won, n) : null,
     small: n < SMALL_SAMPLE,
   }
 }
+/** @template {{ won: number, lost: number }} T @param {Record<string, T>} obj */
 const finalise = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, withAcc(v)]))
 const GRADES = new Set(['won', 'lost', 'void'])
 
-/** Per-date summary used by /api/dates and data/dates.json. */
+/**
+ * Per-date summary used by /api/dates and data/dates.json.
+ * @param {StatsSlate} slate @param {Date} [now]
+ */
 export function summariseSlate(slate, now = new Date()) {
   const ms = slate.sports.flatMap((s) => s.matches)
   // I-03: no result source lists it and it kicked off 48 h ago: it will never settle.
-  const noSrc = (m) => isNoResultSource(m, slate.slateDate, now)
-  const count = (st) => ms.filter((m) => m.result?.status === st).length
+  const noSrc = (/** @type {StatsMatch} */ m) => isNoResultSource(m, slate.slateDate, now)
+  const count = (/** @type {string} */ st) => ms.filter((m) => m.result?.status === st).length
   const won = count('won')
   const lost = count('lost')
   const voided = count('void')
@@ -69,23 +85,26 @@ export function summariseSlate(slate, now = new Date()) {
 /**
  * Per-date summaries with each fixture counted once (I-01): a match also listed on another
  * slate is counted on its preferred slate only, and `duplicates` says how many were left out.
+ * @param {StatsSlate[]} slates @param {Date} [now]
  */
 export function summariseSlates(slates, now = new Date()) {
   const ids = fixtureIdentities(slates)
   const kept = dedupeSlates(slates, ids)
   return kept.map((s, i) => {
-    const all = slates[i].sports.reduce((n, sp) => n + sp.matches.length, 0)
+    const own = /** @type {StatsSlate} */ (slates[i])
+    let all = 0
+    for (const sp of own.sports) all += sp.matches.length
     const row = summariseSlate(s, now)
     // Which of this slate's matches those are ("sport|id"), so a page listing the day can leave
     // them out of its figures as the record does (live 2026-12-14: Results showed 11 Dec as
     // 58–44 under a chart reading 39–29).
-    const date = slates[i].slateDate
-    const duplicateIds = slates[i].sports.flatMap((sp) => sp.matches.filter((m) => ids.duplicates.has(occurrenceKey(date, sp.key, m.id))).map((m) => `${sp.key}|${m.id}`))
+    const date = own.slateDate
+    const duplicateIds = own.sports.flatMap((sp) => sp.matches.filter((m) => ids.duplicates.has(occurrenceKey(date, sp.key, m.id))).map((m) => `${sp.key}|${m.id}`))
     return { ...row, duplicates: all - row.total, duplicateIds: [...new Set(duplicateIds)] }
   })
 }
 
-const gradable = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
+const gradable = (/** @type {StatsMatch} */ m) => Boolean(pickHeadline(normalizeMatch(m).tips))
 
 /**
  * Accumulator record per size, graded from each slate's ledger. An accumulator is
@@ -93,9 +112,16 @@ const gradable = (m) => Boolean(pickHeadline(normalizeMatch(m).tips))
  */
 // `tickets` picks which tickets of a slate to count: its daily ones by default; I-23 counts
 // mixed batches separately (`mixedTickets`), so neither record inflates the other.
+/** @param {StatsSlate} slate @returns {Ticket[]} */
 export const mixedTickets = (slate) => (slate.mixed?.batches || []).flatMap((b) => b.tickets || [])
 
+/**
+ * @param {StatsSlate[]} slates @param {{ idOf: Map<string, string>, duplicates: Set<string> }} [ids]
+ * @param {{ tickets?: (s: StatsSlate) => Ticket[] }} [opts]
+ */
 export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tickets = (s) => s.accumulators || [] } = {}) {
+  /** @typedef {Tally & { built: number, tickets: number, days: number, pending: number, legs: Tally, _dates: Set<string>, _legs: Set<string> }} SizeRow */
+  /** @type {Record<string, SizeRow>} */
   const out = {}
   const seen = new Set()
   for (const slate of slates) {
@@ -109,13 +135,13 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
       row.tickets++
       row._dates.add(slate.slateDate)
       row.days = row._dates.size
-      if (g.status === 'pending') row.pending++
-      else row[g.status]++
+      if (g.status === 'won' || g.status === 'lost' || g.status === 'void') row[g.status]++
+      else if (g.status === 'pending') row.pending++
       // A leg is counted once per size: the same pick on the same fixture, in several
       // tickets or on several slates (I-01), is one leg.
       a.legs.forEach((l, i) => {
         const r = g.legResults[i]
-        if (!GRADES.has(r)) return
+        if (r !== 'won' && r !== 'lost' && r !== 'void') return
         // A mixed leg's own day (I-23); a daily leg's is its slate's.
         const occ = occurrenceKey(l.date ?? slate.slateDate, l.sport, l.matchId)
         const fixture = ids.idOf.get(occ) ?? occ
@@ -132,8 +158,10 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
 /**
  * Every BetPredict accumulator built in the retained window, newest first, each graded
  * from its slate's ledger with per-leg results. `status` filters ('won', 'lost', …).
+ * @param {StatsSlate[]} slates @param {{ status?: string }} [opts]
  */
 export function accumulatorHistory(slates, { status = undefined } = {}) {
+  /** @type {Array<Record<string, unknown> & { date: string, size: number, ticket: number }>} */
   const out = []
   const seen = new Set()
   for (const slate of slates) {
@@ -169,7 +197,10 @@ export function accumulatorHistory(slates, { status = undefined } = {}) {
 
 const P_FLOOR = 1e-15
 const RULES = { logLoss, rps, brier }
+/** @typedef {{ logLoss: number, rps: number, brier: number }} MatchScore */
+/** @typedef {keyof MatchScore} Rule */
 
+/** @param {number[]} v */
 function floored(v) {
   if (v.every((p) => p >= P_FLOOR)) return v
   const f = v.map((p) => Math.max(p, P_FLOOR))
@@ -177,20 +208,27 @@ function floored(v) {
   return f.map((p) => p / s)
 }
 
+/** @param {number[]} v @param {number} o @returns {MatchScore} */
 function scoreOne(v, o) {
   return { logLoss: logLoss(floored(v), o), rps: rps(v, o), brier: brier(v, o) }
 }
 
-const meanOf = (rows) => {
+const meanOf = (/** @type {MatchScore[]} */ rows) => {
   const n = rows.length
-  const avg = (k) => (n ? rows.reduce((s, r) => s + r[k], 0) / n : null)
+  const avg = (/** @type {Rule} */ k) => (n ? rows.reduce((s, r) => s + r[k], 0) / n : null)
   return { n, logLoss: avg('logLoss'), rps: avg('rps'), brier: avg('brier') }
 }
 
-/** Score the frozen forecasts of the given matches. See the block comment above. */
+/**
+ * Score the frozen forecasts of the given matches. See the block comment above.
+ * @param {StatsMatch[]} matches
+ */
 export function forecastScores(matches) {
+  /** @type {Record<string, MatchScore[]>} */
   const per = Object.fromEntries(FORECASTERS.map((f) => [f, []]))
+  /** @type {Record<string, { v: number[][], o: number[] }>} */
   const vecs = Object.fromEntries(FORECASTERS.map((f) => [f, { v: [], o: [] }]))
+  /** @type {Array<{ market: MatchScore, model: MatchScore }>} */
   const pairs = []
   const excluded = { inPlay: 0, unscorable: 0, unverifiedTiming: 0 }
   for (const m of matches) {
@@ -198,6 +236,7 @@ export function forecastScores(matches) {
     if (!m.result || !fc) continue
     const sm = String(m.result.score ?? '').match(/^(\d+)-(\d+)$/)
     const start = fc.market?.commenceAt
+    /** @type {Partial<Record<'market' | 'model', MatchScore>>} */
     const row = {}
     for (const name of FORECASTERS) {
       const f = fc[name]
@@ -207,20 +246,23 @@ export function forecastScores(matches) {
       const timing = isPreKickoff({ ...f, commenceAt: f.commenceAt ?? start })
       if (timing === false) { excluded.inPlay++; continue }
       if (timing === null) excluded.unverifiedTiming++
+      /** @type {MatchScore} */
+      let s
       try {
-        row[name] = scoreOne(f.probs, o)
+        s = scoreOne(f.probs, o)
       } catch {
         excluded.unscorable++
         continue
       }
-      per[name].push(row[name])
-      vecs[name].v.push(f.probs)
-      vecs[name].o.push(o)
+      row[name] = s
+      per[name]?.push(s)
+      vecs[name]?.v.push(f.probs)
+      vecs[name]?.o.push(o)
     }
-    if (row.market && row.model) pairs.push(row)
+    if (row.market && row.model) pairs.push({ market: row.market, model: row.model })
   }
-  /** @type {Record<string, any>} */
-  const out = Object.fromEntries(FORECASTERS.map((f) => [f, meanOf(per[f])]))
+  /** @type {Record<string, unknown>} */
+  const out = Object.fromEntries(FORECASTERS.map((f) => [f, meanOf(per[f] ?? [])]))
   out.paired = null
   if (pairs.length) {
     const model = meanOf(pairs.map((r) => r.model))
@@ -229,12 +271,12 @@ export function forecastScores(matches) {
       n: pairs.length,
       model,
       market,
-      skill: Object.fromEntries(Object.keys(RULES).map((k) => [k, skillScore(model[k], market[k])])),
+      skill: Object.fromEntries(/** @type {Rule[]} */ (Object.keys(RULES)).map((k) => [k, skillScore(model[k], market[k])])),
       dm: pairs.length >= 2 ? dieboldMariano(pairs.map((r) => r.model.logLoss), pairs.map((r) => r.market.logLoss)) : null,
     }
   }
   out.excluded = excluded
-  out.calibration = Object.fromEntries(FORECASTERS.map((f) => [f, calibrationReport(vecs[f].v, vecs[f].o)]))
+  out.calibration = Object.fromEntries(FORECASTERS.map((f) => [f, calibrationReport(vecs[f]?.v ?? [], vecs[f]?.o ?? [])]))
   return out
 }
 
@@ -246,6 +288,7 @@ export const MIN_RELIABILITY_POINTS = 30
  * over every outcome, 10 equal-mass reliability bins with Wilson intervals, ECE, the Murphy
  * decomposition, and the recalibration the sample could support. Null bins below
  * MIN_RELIABILITY_POINTS; the counts are always given.
+ * @param {number[][]} vectors @param {number[]} outcomes
  */
 export function calibrationReport(vectors, outcomes) {
   const { ps, ys } = oneVsRest(vectors, outcomes)
@@ -257,7 +300,10 @@ export function calibrationReport(vectors, outcomes) {
 
 export const STATS_PERIODS = [7, 14, RETAIN_DAYS]
 
-/** Slates within the last `days` days, counted back from the newest slate date (inclusive). */
+/**
+ * Slates within the last `days` days, counted back from the newest slate date (inclusive).
+ * @template {{ slateDate: string }} S @param {S[]} slates @param {number | null | undefined} days
+ */
 export function withinDays(slates, days) {
   if (!days || days >= RETAIN_DAYS || !slates.length) return slates
   const newest = slates.reduce((d, s) => (s.slateDate > d ? s.slateDate : d), '')
@@ -267,16 +313,22 @@ export function withinDays(slates, days) {
   return slates.filter((s) => s.slateDate >= cutoff)
 }
 
+/** @param {StatsSlate[]} allSlates @param {Date} [now] @param {{ days?: number }} [opts] */
 export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS } = {}) {
   const windowed = withinDays(allSlates, days)
   // Each fixture once (I-01): a match listed on several slates is counted on one of them.
   const ids = fixtureIdentities(windowed)
   const slates = dedupeSlates(windowed, ids)
   const overall = blank()
+  /** @type {Record<string, Tally>} */
   const bySource = {}
+  /** @type {Record<string, Tally>} */
   const bySport = {}
+  /** @type {Record<string, Tally>} */
   const byMarket = {}
+  /** @type {{ overall: Tally, bySource: Record<string, Tally>, byMarket: Record<string, Tally>, bySport: Record<string, Tally>, bySourceSport: Record<string, Record<string, Tally>>, bySourceMarket: Record<string, Record<string, Tally>> }} */
   const pred = { overall: blank(), bySource: {}, byMarket: {}, bySport: {}, bySourceSport: {}, bySourceMarket: {} }
+  /** @type {ReturnType<typeof withAcc<Tally & { date: string, pending: number, postponed: number, untipped: number, noSource: number }>>[]} */
   const daily = []
   const seenMatches = new Set()
   let pending = 0
@@ -284,15 +336,18 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   let noSource = 0
   let postponed = 0
   let totalMatches = 0
+  /** @type {Array<Record<string, string>>} */
   const expertPicks = [] // { source: outcome } per match with ≥ 2 expert picks
+  /** @type {Record<string, Record<string, Record<string, number>>>} */
   const confusion = {} // source → actual outcome → pick → n (settled match-result picks)
   const favourite = { n: 0, hits: 0 } // how often the bookmaker favourite won
+  /** @type {StatsMatch[]} */
   const scored = []
 
   for (const slate of slates) {
     const day = { date: slate.slateDate, ...blank(), pending: 0, postponed: 0, untipped: 0, noSource: 0 }
     for (const sport of slate.sports) {
-      bySport[sport.key] ??= blank()
+      const sportTally = (bySport[sport.key] ??= blank())
       for (const m of sport.matches) {
         const mk = `${slate.slateDate}|${sport.key}|${m.id}`
         if (seenMatches.has(mk)) continue
@@ -313,42 +368,44 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
             const row = ((confusion[e.source] ??= {})[actual] ??= {})
             row[e.outcome] = (row[e.outcome] ?? 0) + 1
           }
-          if (probsSourceOf(m) === 'market' && m.probs) {
-            const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(m.probs[k]))
-            const fav = keys.reduce((a, b) => (m.probs[b] > m.probs[a] ? b : a))
+          const probs = m.probs
+          if (probsSourceOf(m) === 'market' && probs) {
+            const keys = CONSENSUS_KEYS.filter((k) => Number.isFinite(probs[k]))
+            const fav = keys.reduce((a, b) => ((probs[b] ?? 0) > (probs[a] ?? 0) ? b : a))
             favourite.n++
             if (fav === actual) favourite.hits++
           }
         }
         scored.push(m)
         const st = m.result.status
-        if (!GRADES.has(st)) continue
+        if (st !== 'won' && st !== 'lost' && st !== 'void') continue
         overall[st]++
         day[st]++
-        bySport[sport.key][st]++
+        sportTally[st]++
         const src = m.result.tip?.source ?? 'unknown'
         ;(bySource[src] ??= blank())[st]++
-        const market = m.result.tip ? marketGroup(m.result.tip, m.home, m.away) : 'Unknown'
+        const market = m.result.tip ? marketGroup(m.result.tip, m.home ?? null, m.away ?? null) : 'Unknown'
         ;(byMarket[market] ??= blank())[st]++
 
         const grades = m.result.tipResults
         if (!Array.isArray(grades)) continue
         const seenTips = new Set()
-        m.tips.forEach((t, i) => {
+        ;(m.tips ?? []).forEach((t, i) => {
           const g = grades[i]
-          if (!GRADES.has(g)) return
+          if (g !== 'won' && g !== 'lost' && g !== 'void') return
+          const source = t.source ?? 'unknown'
           const tk = `${t.source}|${t.market}|${t.pick}`.toLowerCase()
           if (seenTips.has(tk)) return
           seenTips.add(tk)
           pred.overall[g]++
-          ;(pred.bySource[t.source] ??= blank())[g]++
-          const mg = marketGroup(t, m.home, m.away)
+          ;(pred.bySource[source] ??= blank())[g]++
+          const mg = marketGroup(t, m.home ?? null, m.away ?? null)
           ;(pred.byMarket[mg] ??= blank())[g]++
           // Sources tip different mixes of markets (Statarea only results; the others also
           // correct scores, which rarely hit), so a like-for-like comparison is per market.
-          ;((pred.bySourceMarket[t.source] ??= {})[mg] ??= blank())[g]++
+          ;((pred.bySourceMarket[source] ??= {})[mg] ??= blank())[g]++
           ;(pred.bySport[sport.key] ??= blank())[g]++
-          ;((pred.bySourceSport[t.source] ??= {})[sport.key] ??= blank())[g]++
+          ;((pred.bySourceSport[source] ??= {})[sport.key] ??= blank())[g]++
         })
       }
     }
@@ -398,7 +455,10 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
   }
 }
 
-/** The settled result as home / draw / away from the final score; null when it cannot be read. */
+/**
+ * The settled result as home / draw / away from the final score; null when it cannot be read.
+ * @param {{ result?: { score?: string } | null, probs?: { draw?: number } | null }} m @param {string} sportKey
+ */
 export function actualOutcome(m, sportKey) {
   const sc = String(m.result?.score ?? '').match(/^(\d+)-(\d+)$/)
   if (!sc) return null

@@ -33,6 +33,17 @@ export function ProviderStatus({ status }) {
   )
 }
 
+/**
+ * What feed validation (scripts/lib/feed-validation.mjs) left out of the last run, in words,
+ * or null when nothing was: quarantined entries and removed malformed tips/probabilities.
+ */
+export function validationNote(rep) {
+  const parts = []
+  if (rep?.rejected > 0) parts.push(`${rep.rejected} malformed ${rep.rejected === 1 ? 'entry' : 'entries'} left out`)
+  if (rep?.pruned > 0) parts.push(`${rep.pruned} malformed ${rep.pruned === 1 ? 'tip or price' : 'tips or prices'} removed`)
+  return parts.length ? `${parts.join('; ')} by validation` : null
+}
+
 /** Provider rows for a slate: static description + that slate's ingest record + counts. */
 export function providerRows(slate, matches) {
   const report = slate?.ingest?.providers || {}
@@ -50,6 +61,7 @@ export function providerRows(slate, matches) {
     // "No items" beside the items earlier runs left reads as a contradiction (live 2026-12-14:
     // SoccerVital, all of the day's matches kicked off, 73 picks on the slate).
     const status = rep?.status === 'empty' && items > 0 ? 'kept' : rep?.status ?? 'unreported'
-    return { ...p, status, at: rep?.at ?? null, error: rep?.error ?? null, note: rep?.note ?? null, items }
+    const note = [rep?.note, validationNote(rep)].filter(Boolean).join('. ') || null
+    return { ...p, status, at: rep?.at ?? null, error: rep?.error ?? null, note, items }
   })
 }

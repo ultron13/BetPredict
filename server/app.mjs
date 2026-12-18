@@ -22,6 +22,8 @@
  *   /api/accumulators[/:id[/duplicate]|/import]   the signed-in user's saved accumulators (CRUD)
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
+ * POST/PATCH under /api/accumulators, /api/conversations and /api/admin accept an optional
+ * Idempotency-Key header: a retry replays the first response (server/idempotency.mjs).
  * Every error is application/problem+json (RFC 7807): type, title, status, detail, instance,
  * requestId, plus the legacy `error` code and `message` (server/problem.mjs).
  */
@@ -40,6 +42,7 @@ import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery } from '../scripts/lib/track-record.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
@@ -54,6 +57,9 @@ import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
 import { problemDetails } from './problem.mjs'
+import { botGuard, DEFAULT_BURST_LIMIT } from './bot-guard.mjs'
+import { activeExclusion } from '../shared/self-exclusion.mjs'
+import { idempotency, memoryIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -110,19 +116,9 @@ export function storeUnavailable(err) {
 export const withTimeout = (p, ms, label = 'timeout') =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms).unref?.())])
 
-/**
- * Express's `trust proxy` from the TRUST_PROXY setting. Off by default: trusting
- * X-Forwarded-For without a proxy in front lets any client pick its own IP and
- * so dodge the rate limits. Behind N proxies use N (usually 1); 'loopback' or a
- * comma-separated list of addresses/CIDRs are also accepted.
- */
-export function parseTrustProxy(value) {
-  const v = String(value ?? '').trim().toLowerCase()
-  if (!v || v === 'false' || v === '0' || v === 'off' || v === 'no') return false
-  if (v === 'true') return 1 // a single proxy hop, never "trust every hop"
-  if (/^\d+$/.test(v)) return Math.min(Number(v), 10)
-  return v.split(',').map((s) => s.trim()).filter(Boolean)
-}
+// Lives in server/config.mjs with the other settings parsers (so the config module imports no
+// part of the app); re-exported here for existing callers.
+export { parseTrustProxy } from './config.mjs'
 
 export const CACHE_SWEEP_AT = 100
 export const CACHE_MAX = 500
@@ -137,9 +133,15 @@ export function createApp({
   corsOrigin = /** @type {boolean | string | string[]} */ ('*'),
   cacheTtlMs = 15_000,
   rateLimitPerMin = 120,
+  // Bot protection on the public prediction reads (server/bot-guard.mjs): 'block', 'log' or
+  // 'off'. Off unless asked for; the production wiring (server/build.mjs) turns it on (BOT_GUARD).
+  botGuardMode = /** @type {'block' | 'log' | 'off'} */ ('off'),
+  burstLimit = DEFAULT_BURST_LIMIT,
   // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
   // limiter counts in this process's memory.
   rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
+  // Idempotency-Key records (server/idempotency.mjs): Redis in production, memory by default.
+  idempotencyStore = memoryIdempotencyStore(),
   // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
   mfaKey = /** @type {Buffer | null} */ (null),
   // Administrators must have two-step sign-in on to use /api/admin (ADMIN_REQUIRE_MFA); off by default.
@@ -289,6 +291,7 @@ export function createApp({
   app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'OPTIONS'] }))
   const sharedStore = (/** @type {string} */ name) => (rateLimitStore ? { store: rateLimitStore(name) } : {})
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
+  for (const mw of botGuard({ mode: botGuardMode, burstLimit, ...sharedStore('burst'), log, onRefuse: (reason) => metrics.botRefusal(reason) })) app.use(mw)
   // Before the CSRF guard: a scheduler has no browser or cookies, only its bearer token (V-4).
   if (cron) {
     app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))
@@ -300,6 +303,16 @@ export function createApp({
   const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, onAuthFailure: (reason) => metrics.authFailure(reason) })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
+  // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every
+  // other /api route refuses it, except the service checks. Signing out shows the public site
+  // again; the break screen says so rather than pretending otherwise. Administrators keep the
+  // admin console, which runs the service, not betting.
+  const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics'])
+  app.use('/api', (req, res, next) => {
+    const until = activeExclusion(req.user)
+    if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user.role === 'admin' && req.path.startsWith('/admin'))) return next()
+    res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account until then.` })
+  })
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
@@ -347,6 +360,7 @@ export function createApp({
       if (!timingSafeEqual(createHash('sha256').update(got).digest(), want)) {
         return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'unauthenticated' })
       }
+      /** @type {import('./metrics.mjs').Gauge[]} */
       const gauges = []
       try {
         const { slates } = await loadRetained()
@@ -412,6 +426,21 @@ export function createApp({
     res.set(PUBLIC_CACHE).json(await statsFor(days))
   }))
 
+  // The backtesting dashboard (Phase 3): every graded prediction over the retained history,
+  // filtered by sport, league, market, source and slate dates, with hit rate and flat-stake
+  // yield (scripts/lib/track-record.mjs). The ledger is built once per cache period; each
+  // filter combination is a cheap pass over it, cached in the same bounded map.
+  app.get('/api/backtest', route(async (req, res) => {
+    const q = parseBacktestQuery(req.query)
+    if (q.error) return res.status(400).json({ error: q.error, message: q.message })
+    const key = `backtest:${JSON.stringify(Object.entries(q.filters).sort())}`
+    const body = await cached(key, async () => {
+      const rows = await cached('backtest:ledger', async () => trackRecordLedger((await loadRetained()).slates))
+      return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, ...backtestReport(rows, q.filters) })
+    })
+    sendBody(req, res.set(PUBLIC_CACHE), body)
+  }))
+
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
   app.get('/api/accumulators/history', route(async (req, res) => {
     const status = req.query.status
@@ -423,8 +452,9 @@ export function createApp({
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the
   // retained slates.
   const loadSlates = async () => new Map((await loadRetained()).slates.filter(Boolean).map((s) => [s.slateDate, s]))
-  app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates }))
-  app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser }))
+  const idempotent = idempotency({ store: idempotencyStore, log })
+  app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates, idempotent }))
+  app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser, idempotent }))
 
   // Assistant settings an admin can change (ADM-07), read per request (cached briefly).
   // Without the database the server's own configuration applies.
@@ -552,7 +582,7 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings') }))
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings'), idempotent }))
 
   // B-44: on Vercel a missing /assets file (an old bundle name after a deploy) is rewritten
   // here (rewrites apply only when no file exists). The /assets header rule would mark the 404

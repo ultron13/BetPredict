@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
 import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
-import { collectResults, materialise, addResult } from './lib/results.mjs'
+import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
 import { statareaPages, statareaEnabled, markPostponed } from './lib/statarea-results.mjs'
 import { markResultSources } from '../shared/coverage.mjs'
@@ -28,6 +28,11 @@ export const COMPETITION_LOOKUPS = 25
 /**
  * Name the competition of unlisted matches whose only page is a Sports Mole preview, from
  * that page's event header (the page the tip came from). Returns how many were named.
+ * @param {{ sports?: Array<{ matches?: Array<{ home?: string | null, away?: string | null, link?: string | null,
+ *   league?: string | null, resultSource?: import('../shared/coverage.mjs').ResultSource }> }> }} slate
+ * @param {(url: string) => Promise<string>} fetchHtml
+ * @param {{ left: number }} budget
+ * @param {{ warn(...args: unknown[]): void }} [log]
  */
 export async function nameCompetitions(slate, fetchHtml, budget, log = console) {
   let named = 0
@@ -38,13 +43,13 @@ export async function nameCompetitions(slate, fetchHtml, budget, log = console) 
       if (!rs || rs.provider !== null || rs.competition || !/^https:\/\/www\.sportsmole\.co\.uk\//.test(m.link ?? '')) continue
       budget.left--
       try {
-        const { league } = parseSportsMoleEvent(await fetchHtml(m.link))
+        const { league } = parseSportsMoleEvent(await fetchHtml(String(m.link)))
         if (!league) continue
         m.league ??= league
         rs.competition = league
         named++
       } catch (e) {
-        log.warn(`[settle] could not read the competition of ${m.home} v ${m.away}: ${e.message}`)
+        log.warn(`[settle] could not read the competition of ${m.home} v ${m.away}: ${/** @type {Error} */ (e).message}`)
       }
     }
   }
@@ -72,6 +77,8 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
     }
     if (report.errors.length) log.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`)
+    // Results validation (scripts/lib/results.mjs addResult): refused scores and disagreements.
+    const validation = report.validation ?? resultsCheck()
 
     const slates = []
     const budget = { left: COMPETITION_LOOKUPS }
@@ -89,9 +96,10 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     // (its evening matches just over) can no longer use up the run's page budget.
     const svMoved = new Set()
     for (const [, slate] of [...loaded].reverse()) {
+      /** @type {import('./lib/soccervital-results.mjs').SrMatch[]} */
       const moved = []
       for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg), moved })) {
-        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital')
+        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital', validation)
         svFinals++
       }
       if (moved.length) {
@@ -104,7 +112,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     let saFinals = 0
     const saPages = statareaEnabled(env) ? await statareaPages(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : { finals: [], postponed: [] }
     for (const f of saPages.finals) {
-      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea')
+      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea', validation)
       saFinals++
     }
     if (saFinals) log.log(`[settle] Statarea date pages gave ${saFinals} final score(s)`)
@@ -130,6 +138,9 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
     for (const s of slates) if (stampMixedResults(s, byDate)) await store.saveSlate(s.slateDate, s)
     if (svFinals) log.log(`[settle] SoccerVital match pages gave ${svFinals} final score(s)`)
     log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
+    if (validation.rejected || validation.conflicts) {
+      log.warn(`[settle] results validation: ${validation.rejected} score(s) refused, ${validation.conflicts} disagreement(s) between sources (${validation.reasons.slice(0, 3).join('; ')})`)
+    }
 
     // `dataDir: null` (V-7, Vercel): no snapshot files on a read-only filesystem; the API
     // serves the same data from Redis.
@@ -137,7 +148,7 @@ export async function run({ dataDir = DATA, store = { getClient, getSlate, listD
       await materialise(slates, dates, dataDir)
       log.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
     }
-    return { settled, backfilled, days: slates.length }
+    return { settled, backfilled, days: slates.length, validation }
   } finally {
     await store.closeStore()
   }

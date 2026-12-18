@@ -20,6 +20,23 @@ in the code but not in that table. This page describes what every endpoint has i
   `X-Requested-With: BetPredict`, or it gets 403 `csrf`.
 - `/api/metrics` is the one route that uses a bearer token (`METRICS_TOKEN`), for scrapers.
 
+## Idempotency keys
+
+`POST` and `PATCH` requests under `/api/accumulators`, `/api/conversations` and `/api/admin`
+accept an optional `Idempotency-Key` header (8–128 of `A–Z a–z 0–9 . _ : -`), after the IETF
+draft *The Idempotency-Key HTTP Header Field* (`server/idempotency.mjs`). The first outcome is
+kept for 24 hours, scoped to the user, method and path:
+
+- the same key and body again: the stored response is replayed with `Idempotent-Replayed: true`,
+  and nothing runs a second time;
+- the same key with another body: `422 idempotency_key_reused`;
+- while the first request is still running: `409 idempotency_in_progress`, `Retry-After: 1`;
+- a 5xx outcome is not kept, so the same key can be retried.
+
+The web client keys the creation of a saved accumulator by its local id and retries a keyed
+request once when the network fails, so a lost answer never saves a duplicate. Records are in
+Redis (`idem:*`), shared by every instance; without Redis, in the process's memory.
+
 ## Errors
 
 Every error is an RFC 7807 / RFC 9457 problem document, served as `application/problem+json`
@@ -49,11 +66,12 @@ not a problem document.
 
 | Status | `error` codes |
 |---|---|
-| 400 | `invalid_request` (with `field` when one input is at fault), `invalid_date`, `invalid_days`, `invalid_status`, `invalid_category`, `self_change` |
+| 400 | `invalid_idempotency_key`, `invalid_request` (with `field` when one input is at fault), `invalid_date`, `invalid_days`, `invalid_status`, `invalid_category`, `self_change` |
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `csrf`, `forbidden` (not an admin), `account_disabled` |
 | 404 | `not_found`, `no_slates`, `conversation_not_found`. Another user's resource is also 404, so ids cannot be probed |
-| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators) |
+| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators), `idempotency_in_progress` (with `Retry-After: 1`) |
+| 422 | `idempotency_key_reused` (an `Idempotency-Key` sent again with a different body) |
 | 413 | `payload_too_large` |
 | 429 | `rate_limited` (with `RateLimit-*` headers, draft-7) |
 | 500 | `internal_error`, `cron_failed`, `cron_step_failed` |
@@ -76,7 +94,7 @@ nothing written, the latest version in `current`) if someone else changed it fir
 
 ## Caching
 
-Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/sports`,
+Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/backtest`, `/api/sports`,
 `/api/accumulators/history`) send `Cache-Control: public, max-age=30` and, for the Vercel CDN,
 `CDN-Cache-Control: max-age=60, stale-while-revalidate=300` (only on 200 responses), and the server keeps a
 15 s in-process cache. `/api/slate` and `/api/accumulators/history` also send a strong `ETag`
@@ -97,6 +115,17 @@ sharing that Redis (B-29). If Redis cannot be reached, each process counts in me
 | Password change, account deletion | 10 per 15 minutes per account and IP |
 | Assistant | `ASSISTANT_RATE_PER_MIN` (10) a minute, adjustable in the admin console |
 | Admin refresh | 3 per 10 minutes per admin |
+| Public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`) | `BOT_BURST_LIMIT` (40) per 10 s, on top of the per-minute limit |
+
+### Bot protection
+
+The public prediction reads above are also refused with 403 `automated_client`
+(`reason`: `no_user_agent` or `automation_library`) for a request without a User-Agent or from
+an HTTP automation library or command-line tool (python-requests, Scrapy, Go's net/http, curl,
+wget, axios and the like); a burst past `BOT_BURST_LIMIT` gets 429 `too_many_requests` with
+`reason: burst`. Browsers, headless ones included, pass. Health, liveness, metrics, cron, auth
+and signed-in routes are never checked. `BOT_GUARD=log` measures without refusing;
+`BOT_GUARD=off` turns it off (`server/bot-guard.mjs`).
 
 ## Versioning
 

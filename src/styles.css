@@ -4,6 +4,30 @@
    (home blue · neutral draw · away amber). Won/lost are reserved status colours,
    always paired with an icon and a label. */
 
+/* Metric-matched fallbacks (Core Web Vitals, 2026-12-18). Until Barlow arrives the text is set
+   in a local sans scaled to Barlow's width and line box, so the swap does not rewrap and move
+   the page (CLS 0.14 on the overview on a slow phone). Measured in Chromium against Arial on a
+   sample of the app's text: Barlow 400 is 94.45 % of Arial's width, Barlow Semi Condensed 600
+   87.27 %; both have ascent 1.0 em and descent 0.2 em, which the overrides restore after the
+   size adjustment (ascent / size-adjust). Liberation Sans has Arial's metrics; Helvetica and
+   Roboto are close. */
+@font-face {
+  font-family: 'Barlow Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
+  size-adjust: 94.45%;
+  ascent-override: 105.88%;
+  descent-override: 21.18%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
+  size-adjust: 87.27%;
+  ascent-override: 114.59%;
+  descent-override: 22.92%;
+  line-gap-override: 0%;
+}
+
 :root {
   --navy-900: #0f1b2d;
   --navy-800: #16263d;
@@ -39,8 +63,8 @@
   --k-market: #8a4b0c;
   --k-model: #5b45c8;
 
-  --font: 'Barlow', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Barlow Semi Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
+  --font: 'Barlow', 'Barlow Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Barlow Semi Condensed', 'Barlow Semi Condensed Fallback', 'Barlow', ui-sans-serif, system-ui, sans-serif;
 
   --r-sm: 4px;
   --r: 6px;
@@ -172,6 +196,9 @@ html { scroll-padding-top: 80px; }
 .origin-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--won); }
 .origin--static .origin-dot { background: var(--lamp); }
 .content { flex: 1; padding: 24px 28px 40px; max-width: 1480px; width: 100%; }
+/* The footer starts below the fold, so a short page that fills in (or the footer's own font
+   swap) never moves it on screen (CLS 0.11–0.16 on /sports, 2026-12-18). */
+.content { min-height: 100svh; }
 .content:focus { outline: none; }
 .footer { padding: 16px 28px 24px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); max-width: 1480px; }
 .footer p { max-width: 110ch; }
@@ -275,7 +302,7 @@ html { scroll-padding-top: 80px; }
 .skeleton { display: grid; gap: 8px; }
 /* A page-level skeleton fills the screen, so the footer starts below the fold and the page's
    content does not push it out of view when it loads (CLS 0.16-0.19 on every page at 375 px, 2026-12-14). */
-.content > .skeleton { min-height: 100vh; align-content: start; }
+.content > .skeleton, .content > .page > .skeleton:only-child { min-height: 100vh; align-content: start; }
 .skeleton-row { height: 58px; border-radius: var(--r-sm); background: linear-gradient(90deg, var(--line-soft), var(--surface-2), var(--line-soft)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -305,6 +332,9 @@ html { scroll-padding-top: 80px; }
 .sporttab:hover { color: var(--ink); }
 .sporttab.is-on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .sporttab-count { font-size: 12px; color: var(--ink-2); background: var(--line-soft); border-radius: 999px; padding: 0 7px; }
+/* A day's count keeps the room of three digits, loaded or not, so its arrival never rewraps the
+   day switch (CLS 0.18 on Predictions with one-digit counts, 2026-12-18). */
+.day-switch .sporttab-count { display: inline-block; min-width: 3ch; text-align: center; }
 
 .toolbar--filters { align-items: flex-start; }
 .search { position: relative; display: flex; align-items: center; flex: 0 1 300px; min-width: 200px; }
@@ -862,6 +892,10 @@ kbd {
   .segmented.day-switch { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; width: 100%; }
   /* At 320 px "Tomorrow Thu 10 Dec 12" is wider than a column: let it wrap (B-33, 1.4.10). */
   .segmented.day-switch button { justify-content: center; min-height: 44px; min-width: 0; flex-wrap: wrap; white-space: normal; text-align: center; }
+  /* Two lines' room whatever the text: on a 412 px phone "Tomorrow Sat 19 Dec" and its count fit
+     one line to within a pixel, so the count's arrival or the font swap flipped it between one
+     line and two and moved the page (CLS 0.18 on Predictions, 2026-12-18). */
+  .segmented.day-switch button { min-height: 54px; }
 }
 /* The palette's own frame shows focus; the input inside needs no second ring. */
 .palette-search input:focus-visible { box-shadow: none; }
@@ -1163,3 +1197,40 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
   .btn, .sporttab, .pick-opt, .palette-trigger, .daychip, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
   .icon-btn { min-width: 44px; min-height: 44px; }
 }
+
+/* Expected value (Phase 3): EV figure with a verdict badge, and the best-price value table. */
+.ev-cell { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+.ev-badge { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+.ev-badge.is-pos { background: var(--won-bg); color: var(--won); }
+.ev-badge.is-neg { background: var(--lost-bg); color: var(--lost); }
+.ev-badge.is-unc { background: var(--pending-bg); color: var(--pending); }
+.ev-badge.is-unr { background: var(--void-bg); color: var(--void); }
+.market-value { margin-top: 8px; overflow-x: auto; }
+.value-table td, .value-table th { white-space: nowrap; }
+.value-book, .value-range { display: block; font-size: 11px; color: var(--ink-3); }
+
+/* Backtesting dashboard (Phase 3). */
+.bt-filters { margin-bottom: 12px; }
+.bt-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.bt-date input { padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.bt-date input:focus { outline: none; box-shadow: var(--focus); }
+.figure--won .figure-value { color: var(--won); }
+.figure--lost .figure-value { color: var(--lost); }
+.bt-profit { margin: 12px 0; }
+.bt-profit svg { width: 100%; height: 140px; display: block; }
+.bt-zero { stroke: var(--line); stroke-dasharray: 4 3; }
+.bt-line { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.bt-line.is-pos { stroke: var(--won); }
+.bt-line.is-neg { stroke: var(--lost); }
+.bt-profit-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
+.bt-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+.bt-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
+
+/* Self-exclusion (Phase 4): the break screen and the account-settings form. */
+.break-screen { max-width: 620px; margin: 40px auto; padding: 28px; border: 1px solid var(--line); border-radius: var(--r-md, 8px); background: var(--surface); text-align: center; }
+.break-screen h2 { margin: 10px 0; }
+.break-screen p { margin: 8px 0; }
+.break-periods { border: 0; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+/* The daily record's chart takes at least its loading skeleton's height (4 rows, 256 px), so the
+   swap does not move the day table below it (CLS 0.09 on Results on a phone, 2026-12-18). */
+.page--results .chart { min-height: 256px; align-content: start; }

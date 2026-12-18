@@ -1,0 +1,88 @@
+// Expected value in the match details (ENTERPRISE_PROGRESS.md, Phase 3): the EV of each priced
+// tip with its verdict, and the best-price table of the market panel. Loaded on demand by
+// predictions.jsx with the first opened match details.
+import { pickOutcome } from '../../shared/predictions.mjs'
+import { tipValue, valueAt, evText } from '../../shared/value.mjs'
+import { fmtOdds } from '../lib/format.js'
+
+const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
+
+const VERDICT = {
+  positive: { label: '+EV', cls: 'is-pos', note: 'positive across the whole 95 % interval' },
+  negative: { label: '−EV', cls: 'is-neg', note: 'negative across the whole 95 % interval' },
+  uncertain: { label: 'Unclear', cls: 'is-unc', note: 'the 95 % interval spans zero' },
+  unrated: { label: 'No interval', cls: 'is-unr', note: 'no interval: too few bookmakers or a model probability' },
+}
+const pctText = (p) => `${(p * 100).toFixed(1)}%`
+const rangeText = (iv, fmt) => (iv ? `${fmt(iv[0])} to ${fmt(iv[1])}` : null)
+
+/** EV of one price with its interval and verdict badge; a dash without a value. */
+export function EvCell({ value }) {
+  if (!value) return <span className="muted">—</span>
+  const v = VERDICT[value.verdict]
+  const iv = rangeText(value.evInterval, evText)
+  const title = `Expected value ${evText(value.ev)} per unit staked${iv ? ` (95 % interval ${iv})` : ''}; ${v.note}. Win probability ${pctText(value.p)} against ${pctText(value.implied)} implied by the price.`
+  return (
+    <span className="ev-cell" title={title}>
+      <span className="num">{evText(value.ev)}</span>
+      <span className={`ev-badge ${v.cls}`}>{v.label}</span>
+      <span className="sr-only">{title}</span>
+    </span>
+  )
+}
+
+/**
+ * The best price on offer for each outcome against the market's margin-free probability:
+ * implied vs estimated probability (with the 95 % interval across bookmakers), fair odds and EV.
+ */
+export function MarketValue({ match }) {
+  const { market, probs, home, away } = match
+  const outcomes = match.draws ? ['home', 'draw', 'away'] : ['home', 'away']
+  const rows = outcomes.map((k) => {
+    const best = market?.best?.[k]
+    const v = best && probs ? valueAt({ p: probs[k], odds: best.price, interval: market?.intervals?.[k] ?? null }) : null
+    return { k, best, v }
+  }).filter((r) => r.v)
+  if (!rows.length) return null
+  return (
+    <div className="market-value">
+      <table className="mini-table value-table">
+        <caption className="sr-only">Best price value for {home} vs {away}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Outcome</th>
+            <th scope="col" className="ta-r">Best price</th>
+            <th scope="col" className="ta-r">Implied</th>
+            <th scope="col" className="ta-r">Estimate (95 %)</th>
+            <th scope="col" className="ta-r">Fair odds</th>
+            <th scope="col" className="ta-r">EV</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ k, best, v }) => (
+            <tr key={k}>
+              <th scope="row">{outcomeName(k, home, away)}</th>
+              <td className="num ta-r" title={best.book}>{fmtOdds(best.price)}<span className="value-book">{best.book}</span></td>
+              <td className="num ta-r">{pctText(v.implied)}</td>
+              <td className="num ta-r">{pctText(v.p)}{v.probInterval && <span className="value-range">{rangeText(v.probInterval, pctText)}</span>}</td>
+              <td className="num ta-r">{fmtOdds(v.fairOdds)}</td>
+              <td className="ta-r"><EvCell value={v} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">
+        EV is the average return per unit staked at the best price if the margin-free consensus is right.
+        The range is a 95 % interval across {market?.intervalBooks ? `${market.intervalBooks} bookmakers` : 'the bookmakers'}; +EV only when the whole range is above zero.
+        An estimate, not a guarantee.
+      </p>
+    </div>
+  )
+}
+
+
+/** EV for one tip: only for a real price (a bookmaker's or a quoted one), never the model's own fair price. */
+export function TipEv({ tip, match }) {
+  const value = ['bookmaker', 'quoted'].includes(tip.oddsKind) ? tipValue(tip, match, pickOutcome(tip, match.home, match.away)) : null
+  return <EvCell value={value} />
+}

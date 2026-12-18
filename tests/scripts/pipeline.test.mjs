@@ -39,6 +39,19 @@ describe('slate assembly', () => {
     expect(m).toMatchObject({ probsSource: 'market', hasExpert: true, league: null })
   })
 
+  it('orients the market intervals and best prices to the fixture (Phase 3 EV)', () => {
+    const market = { method: 'power', intervals: { home: [0.6, 0.7], draw: [0.08, 0.12], away: [0.18, 0.22] }, best: { home: { price: 1.5, book: 'H' }, draw: { price: 9, book: 'D' }, away: { price: 5.5, book: 'A' } } }
+    const extras = new Map([['chelsea|arsenal', { home: 'Chelsea', away: 'Arsenal', link: 'x', tips: [], probs: { home: 0.65, draw: 0.1, away: 0.25 }, market }]])
+    const [m] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
+    expect(m.market.intervals).toEqual({ home: [0.18, 0.22], draw: [0.08, 0.12], away: [0.6, 0.7] })
+    expect(m.market.best).toEqual({ home: { price: 5.5, book: 'A' }, draw: { price: 9, book: 'D' }, away: { price: 1.5, book: 'H' } })
+    expect(market.intervals.home).toEqual([0.6, 0.7]) // the source entry is not mutated
+    // Frozen forecasts keep only the scoring fields.
+    expect(m.forecasts.market.intervals).toBeUndefined()
+    const [same] = buildSportMatches(football, [fix('chelsea-vs-arsenal', 'Chelsea', 'Arsenal')], extras, '2026-12-04')
+    expect(same.market.intervals.home).toEqual([0.6, 0.7])
+  })
+
   it('carries totals and implied goals, swapping λ and μ when the fixture is reversed (A4)', () => {
     const goals = { model: 'dc', lambda: 1.7, mu: 1.0, rho: -0.09, sse: 1e-11, totalsAssumed: false, fitted: { home: 0.53, draw: 0.26, away: 0.21, over25: 0.5 } }
     const totals = { line: 2.5, over: 1.9, under: 1.95, probs: { over: 0.506, under: 0.494 }, method: 'power', bookmakers: 3 }
@@ -210,6 +223,28 @@ describe('odds-api client', () => {
     expect(e.kickoff).toMatch(/^\d{2}:\d{2}$/)
     expect(e.kickoffUtc).toBe('2026-12-04T19:30:00.000Z') // ING-10: the instant, for matching across sources
   })
+  it('publishes 95 % intervals across books and the best price per outcome (Phase 3 EV)', () => {
+    const named = (title, prices) => ({ title, ...book(prices) })
+    const e = odds.eventToEntry(event([named('Book A', { Celtics: 1.5, Knicks: 2.8 }), named('Book B', { Celtics: 1.7, Knicks: 2.4 }), named('Book C', { Celtics: 1.6, Knicks: 2.6 }), named('Half', { Celtics: 1.9 })]))
+    const { intervals, best, intervalBooks } = e.market
+    expect(intervalBooks).toBe(3) // 'Half' priced one side only: no margin-free estimate from it
+    expect(best).toEqual({ home: { price: 1.9, book: 'Half' }, away: { price: 2.8, book: 'Book A' } }) // the best price may still come from it
+    for (const k of ['home', 'away']) {
+      expect(intervals[k][0]).toBeLessThan(intervals[k][1])
+      expect(intervals[k][0]).toBeGreaterThanOrEqual(0)
+      expect(intervals[k][1]).toBeLessThanOrEqual(1)
+    }
+    expect(intervals.home[0]).toBeLessThan(e.probs.home)
+    expect(intervals.home[1]).toBeGreaterThan(e.probs.home)
+    // One book: a best price, but no interval to measure.
+    const one = odds.eventToEntry(event([named('Solo', { Celtics: 1.5, Knicks: 2.8 })]))
+    expect(one.market.intervals).toBeUndefined()
+    expect(one.market.best.home).toEqual({ price: 1.5, book: 'Solo' })
+    // Three-way markets get a draw interval too.
+    const three = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 2.1, B: 3.6, Draw: 3.4 }), book({ A: 2.2, B: 3.4, Draw: 3.3 })] })
+    expect(Object.keys(three.market.intervals).sort()).toEqual(['away', 'draw', 'home'])
+    expect(three.market.best.draw.book).toBe('bookmaker') // no title or key: a generic name
+  })
   it('handles three-way markets and favourite draws', () => {
     const e = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 4, B: 4, Draw: 2 })] })
     expect(e.tips[0]).toMatchObject({ market: 'Match Result', pick: 'Draw', odds: 2 })
@@ -318,9 +353,16 @@ describe('results collection', () => {
     process.env.THESPORTSDB_KEY = 'premium'
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
     await writeFile(join(dir, 'results-override.json'), '{not json')
-    const f = stubNetwork([[/eventsday/, { events: [] }]])
-    const { report } = await collectResults(['2026-12-01'], { dataDir: dir })
+    const f = stubNetwork([[/eventsday/, { events: [
+      { strHomeTeam: 'Arsenal', strAwayTeam: 'Chelsea', intHomeScore: '-2', intAwayScore: '1', strStatus: 'FT' },
+      { strHomeTeam: 'Leeds', strAwayTeam: 'Hull', intHomeScore: '1', intAwayScore: '0', strStatus: 'FT' },
+    ] }]])
+    const { report, results } = await collectResults(['2026-12-01'], { dataDir: dir })
     expect(report.errors[0]).toMatch(/^overrides:/)
+    // A corrupt score from the feed is refused, counted and never settles anything.
+    expect(results.has('arsenal|chelsea')).toBe(false)
+    expect(results.get('leeds|hull')).toMatchObject({ hg: 1, ag: 0 })
+    expect(report.validation).toMatchObject({ rejected: 1, conflicts: 0 })
     expect(String(f.mock.calls[0][0])).toContain('/json/premium/')
     expect((await collectResults([], {})).results.size).toBe(0)
   })
@@ -341,6 +383,19 @@ describe('results collection', () => {
 })
 
 describe('fetch-predictions run (mocked providers)', () => {
+  it('quarantines a malformed fixture before it reaches the slate, and says so in the report', async () => {
+    quiet()
+    const { fetchAllFixtures } = await import('../../scripts/fetch-predictions.mjs')
+    stubNetwork([
+      ['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea'], ['arsenal-vs-arsenal', '17:00', 'Arsenal', 'Arsenal']])],
+      ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
+    ])
+    const { fixturesBySport, report } = await fetchAllFixtures({ now: new Date('2026-12-04T12:00:00Z') })
+    expect(fixturesBySport.football.map((f) => `${f.home} v ${f.away}`)).toEqual(['Arsenal v Chelsea'])
+    expect(report).toMatchObject({ status: 'ok', count: 1, rejected: 1 })
+    expect(report.rejectReasons[0]).toMatch(/home and away are the same team/)
+  })
+
   it('builds, writes and saves a slate with an honest integration report', async () => {
     quiet()
     const { run, fetchAllFixtures, addOddsApi } = await import('../../scripts/fetch-predictions.mjs')
@@ -457,19 +512,19 @@ describe('fetch-predictions run (mocked providers)', () => {
         { key: 'basketball_nba', group: 'Basketball', active: true }, { key: 'cricket_ipl', group: 'Cricket', active: true },
         { key: 'soccer_epl', group: 'Soccer', active: true }, { key: 'soccer_korea_kleague1', group: 'Soccer', active: true }, // not configured: never requested
       ]],
-      [/\/sports\/soccer_epl\/odds\?(?=.*markets=h2h%2Ctotals)(?=.*regions=uk&)/, [{ home_team: 'Arsenal', away_team: 'Chelsea', bookmakers: [{ markets: [
+      [/\/sports\/soccer_epl\/odds\?(?=.*markets=h2h%2Ctotals)(?=.*regions=uk&)/, [{ home_team: 'Arsenal', away_team: 'Chelsea', commence_time: '2026-12-05T15:00:00Z', bookmakers: [{ markets: [
         { key: 'h2h', outcomes: [{ name: 'Arsenal', price: 1.8 }, { name: 'Chelsea', price: 4.5 }, { name: 'Draw', price: 3.7 }] },
         { key: 'totals', outcomes: [{ name: 'Over', point: 2.5, price: 1.9 }, { name: 'Under', point: 2.5, price: 1.95 }] },
       ] }] }]],
-      ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D' }]],
+      ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', commence_time: '2026-12-05T19:00:00Z', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D', commence_time: '2026-12-05T20:00:00Z' }]],
     ])
     const extras = { football: new Map(), basketball: new Map(), cricket: new Map() }
     const fetchFn = globalThis.fetch
-    expect(await addOddsApi(extras)).toMatchObject({ status: 'ok', count: 2 })
+    expect(await addOddsApi(extras, { now: new Date('2026-12-05T12:00:00Z') })).toMatchObject({ status: 'ok', count: 2 })
     expect(extras.football.get('arsenal|chelsea')).toMatchObject({ totals: { line: 2.5 }, goals: { model: 'dc' } })
     expect(fetchFn.mock.calls.some(([u]) => String(u).includes('kleague'))).toBe(false)
     stubNetwork([['https://api.the-odds-api.com/v4/sports?', { status: 500, body: 'x' }]])
-    expect(await addOddsApi(extras)).toMatchObject({ status: 'error' })
+    expect(await addOddsApi(extras, { now: new Date('2026-12-05T12:00:00Z') })).toMatchObject({ status: 'error' })
   }, 60000)
 })
 
@@ -487,7 +542,7 @@ describe('settle run', () => {
       closeStore: vi.fn(),
     }
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
-    expect(await run({ dataDir: dir, store })).toEqual({ settled: 1, backfilled: 0, days: 2 })
+    expect(await run({ dataDir: dir, store })).toMatchObject({ settled: 1, backfilled: 0, days: 2 })
     expect(store.saveSlate).toHaveBeenCalledTimes(1)
     expect(store.saveSlate.mock.calls[0][1].sports[0].matches[0].result.status).toBe('won')
     expect(store.closeStore).toHaveBeenCalled()
@@ -513,7 +568,7 @@ describe('settle run', () => {
       closeStore: vi.fn(),
     }
     // A path built from null would throw (join(null, …)), so resolving proves nothing was written.
-    expect(await run({ dataDir: null, store })).toEqual({ settled: 1, backfilled: 0, days: 1 })
+    expect(await run({ dataDir: null, store })).toMatchObject({ settled: 1, backfilled: 0, days: 1 })
     expect(store.saveSlate).toHaveBeenCalledTimes(1)
   }, 15000)
 

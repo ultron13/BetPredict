@@ -15,6 +15,7 @@ import { stepRunner, CRON_TASKS, CRON_TASKS_DEFERRED } from './cron.mjs'
 import { createAutoUpdater } from './auto-update.mjs'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { redisRateStore } from './rate-store.mjs'
+import { redisIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
 
 // The process-wide structured logger (shared/logger.mjs): JSON lines, LOG_LEVEL, secrets redacted.
@@ -50,8 +51,13 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
     // Production: no cross-origin readers unless CORS_ORIGIN names them (B-17).
     corsOrigin: config.corsOrigin,
     rateLimitPerMin: config.rateLimitPerMin,
+    // Bot protection on the public prediction reads (BOT_GUARD, BOT_BURST_LIMIT; server/bot-guard.mjs).
+    botGuardMode: config.botGuardMode,
+    burstLimit: config.burstLimit,
     // Limits counted in Redis, shared by every API process or function instance (B-29).
     rateLimitStore: (name) => redisRateStore({ getClient: store.getClient, prefix: `rl:${name}:`, log }),
+    // Idempotency-Key records shared by every instance (server/idempotency.mjs).
+    idempotencyStore: redisIdempotencyStore({ getClient: store.getClient, log }),
     trustProxy: config.trustProxy,
     // Session cookies are Secure in production (HTTPS); plain http on localhost in development.
     secureCookie: config.secureCookie,

@@ -17,5 +17,5 @@
     "strict": false,
     "noImplicitAny": false
   },
-  "include": ["shared/**/*.mjs", "server/**/*.mjs", "scripts/**/*.mjs", "src/lib/**/*.js", "src/hooks/**/*.js"]
+  "include": ["shared/**/*.mjs", "server/**/*.mjs", "server/**/*.d.ts", "scripts/**/*.mjs", "src/lib/**/*.js", "src/hooks/**/*.js"]
 }

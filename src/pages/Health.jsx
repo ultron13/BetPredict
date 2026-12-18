@@ -85,8 +85,10 @@ export default function Health({ health, slate, slateOrigin, origins, retainedDa
               detail={slate ? `Slate built ${fmtDateTime(slate.generatedAt)} (${fmtAgo(slate.generatedAt, now ?? undefined)})${ageH > STALE_HOURS ? ' — older than one daily cycle' : ''}` : '—'}
             />
           )}
-          {settleSlo && <Check state={settleSlo.state} label="Settlement" detail={settleSlo.detail} />}
-          {backupSlo && <Check state={backupSlo.state} label="Backup" detail={backupSlo.detail} />}
+          {/* While checking, the settle and backup rows hold their place: they used to appear
+              with the answer and push the list down (CLS 0.12 on a phone, 2026-12-18). */}
+          {settleSlo ? <Check state={settleSlo.state} label="Settlement" detail={settleSlo.detail} /> : checking && <Check state="unknown" label="Settlement" detail="Checking…" />}
+          {backupSlo ? <Check state={backupSlo.state} label="Backup" detail={backupSlo.detail} /> : checking && <Check state="unknown" label="Backup" detail="Checking…" />}
           <Check
             state={checking ? 'unknown' : origins.stats === 'unavailable' ? 'warn' : 'ok'}
             label="Statistics"

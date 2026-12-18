@@ -1,0 +1,74 @@
+// The strict type-check ratchet (tsconfig.strict.json, ENTERPRISE_PROGRESS.md Phase 1): files in
+// it are checked with strict + noImplicitAny by `npm run typecheck`. This test keeps the list
+// honest: every entry exists, none may be removed, and no strict file escapes with explicit any.
+import { describe, it, expect } from 'vitest'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+// tsconfig allows comments; strip them before parsing.
+const config = JSON.parse(readFileSync(join(ROOT, 'tsconfig.strict.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+
+/** The files an include entry names (a path, or a directory glob such as shared/ratings/*.mjs). */
+const expand = (entry) => {
+  if (!entry.includes('*')) return [entry]
+  const dir = dirname(entry)
+  return readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.mjs')).map((f) => `${dir}/${f}`)
+}
+const files = config.include.flatMap(expand)
+
+// The floor: the prediction, odds, EV and money core made strict in iteration 3. Add, never remove.
+const FLOOR = [
+  'shared/money.mjs', 'shared/odds.mjs', 'shared/acca-math.mjs', 'shared/dates.mjs', 'shared/sources.mjs',
+  'shared/logger.mjs', 'shared/models/dc-file.mjs', 'shared/models/evalue.mjs', 'shared/models/implied-goals.mjs',
+  'shared/models/margin.mjs', 'shared/models/score-matrix.mjs', 'shared/ratings/elo.mjs', 'shared/ratings/glicko2.mjs',
+  'shared/ratings/index.mjs', 'shared/ratings/pi.mjs', 'scripts/lib/feed-validation.mjs',
+  'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'shared/self-exclusion.mjs',
+  'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
+  'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
+  'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/compare.mjs',
+  'shared/mixed.mjs',
+  'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
+  'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
+  'scripts/lib/store.mjs', 'scripts/lib/db.mjs', 'server/auth.mjs',
+  'server/accumulators.mjs', 'server/admin.mjs', 'server/slip-tools.mjs',
+  'scripts/lib/openrouter.mjs', 'scripts/lib/stats.mjs', 'server/assistant.mjs',
+  'server/config.mjs', 'server/backup.mjs', 'scripts/redis-dump.mjs',
+  'scripts/lib/http.mjs', 'scripts/lib/exclusions.mjs', 'scripts/lib/track-record.mjs',
+  'scripts/lib/odds-api.mjs', 'scripts/lib/match-stats.mjs', 'scripts/lib/openligadb.mjs',
+  'scripts/lib/backtest.mjs', 'scripts/lib/models/dixon-coles.mjs', 'scripts/lib/models/dc-walkforward.mjs',
+  'scripts/lib/models/dc-dynamic.mjs', 'scripts/lib/models/football-model.mjs', 'scripts/lib/models/model-monitor.mjs',
+  'scripts/lib/providers.mjs', 'scripts/lib/statarea-results.mjs', 'scripts/lib/soccervital-results.mjs',
+  'scripts/lib/results.mjs', 'scripts/lib/settlement.mjs', 'scripts/lib/acca-ai.mjs',
+  'scripts/lib/slate.mjs', 'scripts/settle.mjs',
+]
+
+describe('tsconfig.strict.json', () => {
+  it('is strict and extends the base config', () => {
+    expect(config.extends).toBe('./tsconfig.json')
+    expect(config.compilerOptions).toMatchObject({ strict: true, noImplicitAny: true })
+  })
+
+  it('keeps every file of the floor and names only files that exist', () => {
+    expect(files).toEqual(expect.arrayContaining(FLOOR))
+    for (const f of files) expect(existsSync(join(ROOT, f)), f).toBe(true)
+  })
+
+  it('covers every module in shared/ (all of it is strict since iteration 14)', () => {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.mjs') ? [`${dir}/${e.name}`] : []))
+    expect(files).toEqual(expect.arrayContaining(walk('shared')))
+  })
+
+  it('has no explicit any in a strict file', () => {
+    for (const f of files) {
+      const src = readFileSync(join(ROOT, f), 'utf8')
+      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b/)
+    }
+  })
+
+  it('is run by npm run typecheck', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    expect(pkg.scripts.typecheck).toContain('tsc -p tsconfig.strict.json')
+  })
+})

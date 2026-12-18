@@ -17,13 +17,23 @@ import { slipSummary, matchKey } from './slip.mjs'
 
 export const MAX_COMPARE = 3
 
+/**
+ * @typedef {import('./slip.mjs').SlipLeg} SlipLeg
+ * @typedef {{ name?: string, legs?: SlipLeg[], stake?: number | null }} NamedSlip
+ * @typedef {{ key?: string, market?: string | null, pick?: unknown }} Pick
+ */
+
+/** @param {number} x */
 const r4 = (x) => Math.round(x * 1e4) / 1e4
+/** @param {SlipLeg[]} legs */
 const clash = (legs) => legs.length > 1 && slipSummary({ legs }).warnings.some((w) => w.code === 'contradiction')
+/** @param {NamedSlip} slip @param {string} key */
 const legsIn = (slip, key) => (slip.legs || []).filter((l) => matchKey(l) === key)
 
 /**
  * Do accumulators a and b back results on match `key` that cannot both happen? A
  * contradiction inside one accumulator is that accumulator's own problem, not the pair's.
+ * @param {NamedSlip[]} slips @param {number} a @param {number} b @param {string} key
  */
 function pairClash(slips, a, b, key) {
   const la = legsIn(slips[a], key)
@@ -31,16 +41,24 @@ function pairClash(slips, a, b, key) {
   return la.length > 0 && lb.length > 0 && !clash(la) && !clash(lb) && clash(unionLegs([{ legs: la }, { legs: lb }]))
 }
 
-/** Union of legs, a selection that appears in several accumulators counted once. */
+/**
+ * Union of legs, a selection that appears in several accumulators counted once.
+ * @param {NamedSlip[]} slips
+ * @returns {SlipLeg[]}
+ */
 export function unionLegs(slips) {
+  /** @type {Map<unknown, SlipLeg>} */
   const byKey = new Map()
   for (const s of slips) for (const l of s.legs || []) if (!byKey.has(l.key)) byKey.set(l.key, l)
   return [...byKey.values()]
 }
 
-/** Statistics for a pair of accumulators with chances pa, pb and joint chance pab. */
+/**
+ * Statistics for a pair of accumulators with chances pa, pb and joint chance pab.
+ * @param {number | null} pa @param {number | null} pb @param {number | null} pab
+ */
 export function pairStats(pa, pb, pab) {
-  if (![pa, pb, pab].every(Number.isFinite)) return { joint: Number.isFinite(pab) ? r4(pab) : null, independent: null, atLeastOne: null, phi: null, lift: null }
+  if (pa == null || pb == null || pab == null || ![pa, pb, pab].every(Number.isFinite)) return { joint: pab != null && Number.isFinite(pab) ? r4(pab) : null, independent: null, atLeastOne: null, phi: null, lift: null }
   const independent = pa * pb
   const sd = Math.sqrt(pa * (1 - pa) * pb * (1 - pb))
   return {
@@ -60,11 +78,13 @@ export function pairStats(pa, pb, pab) {
  *   pairs:   for each pair, shared matches / selections and the pair statistics above
  *   all:     for three, the chance that all three win
  *   warnings: [{ code: 'shared_match' | 'contradiction', text }]
+ * @param {NamedSlip[]} slips
  */
 export function compareSlips(slips) {
   if (!Array.isArray(slips) || slips.length < 2 || slips.length > MAX_COMPARE) throw new RangeError(`compare 2 to ${MAX_COMPARE} accumulators`)
   const items = slips.map((s, i) => ({ index: i, name: s.name || `Accumulator ${i + 1}`, summary: slipSummary(s) }))
 
+  /** @type {Map<string, { key: string, date?: string | null, sport?: string | null, home?: string | null, away?: string | null, picks: Map<number, Pick[]> }>} */
   const byMatch = new Map()
   slips.forEach((s, i) => {
     for (const l of s.legs || []) {
@@ -85,6 +105,7 @@ export function compareSlips(slips) {
     }
   })
 
+  /** @type {Array<{ a: number, b: number, sharedMatches: number, sharedLegs: number, contradiction: boolean } & ReturnType<typeof pairStats>>} */
   const pairs = []
   for (let a = 0; a < slips.length; a++) {
     for (let b = a + 1; b < slips.length; b++) {
@@ -101,6 +122,7 @@ export function compareSlips(slips) {
   }
   const all = slips.length === 3 ? slipSummary({ legs: unionLegs(slips) }).chance : null
 
+  /** @type {Array<{ code: string, text: string }>} */
   const warnings = []
   if (shared.length) {
     const n = shared.length

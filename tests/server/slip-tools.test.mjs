@@ -43,6 +43,9 @@ describe('views', () => {
     expect(selectionView(o, slate().sources)).toMatchObject({ id: o.key, match: 'TeamA v RivalA', estimated_chance: '60%', odds_kind: 'model fair price', backed_by: ['BetPredict Model', 'SportsMole'] })
     const dc = findSelection(s, key('m1', DOUBLE_CHANCE, 'TeamB or Draw'))
     expect(selectionView({ ...dc, kickoff: null, prob: null, oddsKind: 'nope' })).toMatchObject({ backed_by: ['derived from the probability strip'], kickoff: 'not listed', estimated_chance: 'unknown', odds_kind: 'none' })
+    // A leg from storage or the browser without a backers list is shown, not thrown on.
+    const { backers: _b, ...bare } = dc
+    expect(selectionView(bare)).toMatchObject({ backed_by: ['derived from the probability strip'] })
     const v = slipView({ legs: [{ ...o, userOdds: 1.75 }, dc], stake: 100, currency: 'R' })
     expect(v.legs[0]).toMatchObject({ position: 1, odds: 1.75, odds_kind: "user's own bookmaker price" })
     expect(v.legs[1]).toMatchObject({ position: 2, odds_kind: 'estimate (1 ÷ chance)' })

@@ -47,7 +47,7 @@ starting point is in ENTERPRISE_AUDIT.md.
 | Long-term public track record (beyond 31 days) | high: trust | the core differentiator | medium: stored aggregates | must not cherry-pick periods; show intervals, as today |
 | Per-model and per-source calibration reports | medium: for power users | credibility | low: the data and metrics exist (`calibration.mjs`) | small samples; keep the "small sample" flags |
 | Notifications (ticket posted, bet settled) | medium | engagement | medium: needs email or web push | must not become urgency or loss-chasing prompts |
-| Subscription tier | — | revenue | high: billing, entitlements, tax | needs legal review, decision 1 and a payment provider; do not build before staging and email exist |
+| Subscription tier | — | revenue | high: billing, entitlements, tax | needs legal review, decision 1 and a payment provider; do not build before staging and email exist. Owner decision 2026-12-18: the last item built, once the app is fully operational (`ENTERPRISE_PROGRESS.md`, "Final phase") |
 
 ## Not recommended
 

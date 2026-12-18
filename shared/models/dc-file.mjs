@@ -8,47 +8,59 @@ export const MODEL_FILE_VERSION = 1
 export const VERDICT_KINDS = ['model', 'market', 'none', 'too_few']
 const DIV = /^[A-Z]{1,3}\d?$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** @typedef {Record<string, unknown>} Obj */
+/** @type {(x: unknown) => x is number} */
 const fin = (x) => typeof x === 'number' && Number.isFinite(x)
+/** @type {(x: unknown) => x is Obj} */
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x)
 
 /** { ok, errors }: every problem found, so a bad file explains itself in the log. */
+/** @param {unknown} file @returns {{ ok: boolean, errors: string[] }} */
 export function validateModelFile(file) {
+  /** @type {string[]} */
   const errors = []
-  if (!file || typeof file !== 'object') return { ok: false, errors: ['the model file is not a JSON object'] }
+  if (!isObj(file)) return { ok: false, errors: ['the model file is not a JSON object'] }
   if (file.version !== MODEL_FILE_VERSION) errors.push(`version must be ${MODEL_FILE_VERSION}, not ${JSON.stringify(file.version)}`)
   if (file.model !== 'dixon-coles') errors.push(`model must be "dixon-coles", not ${JSON.stringify(file.model)}`)
   if (typeof file.createdAt !== 'string' || Number.isNaN(Date.parse(file.createdAt))) errors.push('createdAt must be an ISO time')
-  if (!file.divisions || typeof file.divisions !== 'object') {
+  if (!isObj(file.divisions)) {
     errors.push('divisions must be an object')
     return { ok: false, errors }
   }
   for (const [div, d] of Object.entries(file.divisions)) {
-    const at = (m) => errors.push(`${div}: ${m}`)
+    const at = (/** @type {string} */ m) => errors.push(`${div}: ${m}`)
     if (!DIV.test(div)) { errors.push(`bad division code ${JSON.stringify(div)}`); continue }
-    if (!d || typeof d !== 'object') { at('not an object'); continue }
-    if (!DAY.test(String(d.fitDate)) || Number.isNaN(Date.parse(d.fitDate))) at('fitDate must be YYYY-MM-DD')
+    if (!isObj(d)) { at('not an object'); continue }
+    if (!DAY.test(String(d.fitDate)) || Number.isNaN(Date.parse(String(d.fitDate)))) at('fitDate must be YYYY-MM-DD')
     if (!fin(d.xi) || d.xi < 0 || d.xi > 0.05) at('xi must be between 0 and 0.05')
-    if (!Number.isInteger(d.matches) || d.matches < 1) at('matches must be a positive whole number')
+    if (!Number.isInteger(d.matches) || Number(d.matches) < 1) at('matches must be a positive whole number')
     for (const k of ['intercept', 'home']) if (!fin(d[k])) at(`${k} must be a finite number`)
     if (!fin(d.rho) || d.rho < -0.2 || d.rho > 0.2) at('rho must be between -0.2 and 0.2')
-    if (!Array.isArray(d.teams) || !d.teams.length || d.teams.some((t) => typeof t !== 'string' || !t)) { at('teams must be a list of names'); continue }
+    const teams = /** @type {unknown[]} */ (Array.isArray(d.teams) ? d.teams : [])
+    if (!teams.length || teams.some((t) => typeof t !== 'string' || !t)) { at('teams must be a list of names'); continue }
+    const names = /** @type {string[]} */ (teams)
     for (const k of ['attack', 'defence']) {
       const r = d[k]
-      if (!r || typeof r !== 'object') { at(`${k} must be an object`); continue }
-      for (const t of d.teams) if (!fin(r[t])) at(`${k} has no finite value for ${t}`)
-      for (const t of Object.keys(r)) if (!d.teams.includes(t)) at(`${k} rates ${t}, which is not in teams`)
+      if (!isObj(r)) { at(`${k} must be an object`); continue }
+      for (const t of names) if (!fin(r[t])) at(`${k} has no finite value for ${t}`)
+      for (const t of Object.keys(r)) if (!names.includes(t)) at(`${k} rates ${t}, which is not in teams`)
     }
     // M-32: the dynamic-strength challenger's result, optional.
-    if (d.dynamic !== undefined && (!d.dynamic || typeof d.dynamic.adopted !== 'boolean' || !fin(d.dynamic.kappa) || d.dynamic.kappa <= 0)) at('dynamic must say whether it was adopted, with a positive kappa')
+    const dyn = d.dynamic
+    if (dyn !== undefined && (!isObj(dyn) || typeof dyn.adopted !== 'boolean' || !fin(dyn.kappa) || dyn.kappa <= 0)) at('dynamic must say whether it was adopted, with a positive kappa')
     const v = d.verdict
     if (!v || typeof v !== 'object') at('verdict is missing')
     else {
-      if (!VERDICT_KINDS.includes(v.kind)) at(`unknown verdict kind ${JSON.stringify(v.kind)}`)
+      const verdict = /** @type {Obj} */ (v)
+      if (!VERDICT_KINDS.includes(/** @type {string} */ (verdict.kind))) at(`unknown verdict kind ${JSON.stringify(verdict.kind)}`)
       // M-31: the model–market pool's own verdict, optional.
-      if (v.pool !== undefined && (!v.pool || !VERDICT_KINDS.includes(v.pool.kind))) at(`unknown pool verdict kind ${JSON.stringify(v.pool?.kind)}`)
+      const pool = verdict.pool
+      const poolKind = isObj(pool) ? pool.kind : undefined
+      if (pool !== undefined && !VERDICT_KINDS.includes(/** @type {string} */ (poolKind))) at(`unknown pool verdict kind ${JSON.stringify(poolKind)}`)
     }
   }
   return { ok: errors.length === 0, errors }
 }
 
 /** A division's parameters in the shape `dcRates` takes. */
-export const fitOf = (d) => ({ intercept: d.intercept, home: d.home, rho: d.rho, attack: d.attack, defence: d.defence })
+export const fitOf = (/** @type {{ intercept: number, home: number, rho: number, attack: Record<string, number>, defence: Record<string, number> }} */ d) => ({ intercept: d.intercept, home: d.home, rho: d.rho, attack: d.attack, defence: d.defence })

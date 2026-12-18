@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
 import { IconButton, ICON } from './ui.jsx'
+import { TakeABreakSection } from './SelfExclusion.jsx'
 
 const MIN_PASSWORD = 10
 
@@ -194,6 +195,8 @@ export function AccountSettingsDialog({ onClose }) {
         </form>
 
         <TwoStepSection />
+
+        <TakeABreakSection />
 
         <form onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
           <h3 id={`${id}-del`} className="auth-section">Delete account</h3>

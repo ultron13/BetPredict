@@ -8,19 +8,37 @@ export class ApiError extends Error {
   }
 }
 
-/** Send a request; state changes carry the CSRF header. Resolves to the JSON body (null for 204). */
-export async function apiCall(method, path, body) {
+/** Milliseconds before the one retry of a keyed request whose answer was lost. */
+export const RETRY_DELAY_MS = 600
+
+/** A key the server accepts (server/idempotency.mjs): 8–128 of [A-Za-z0-9._:-]. */
+export const idempotencyKey = (...parts) => parts.join(':').replace(/[^A-Za-z0-9._:-]/g, '-').padEnd(8, '-').slice(0, 128)
+
+/**
+ * Send a request; state changes carry the CSRF header. Resolves to the JSON body (null for 204).
+ * With `idempotencyKey` the request carries Idempotency-Key, so the server answers a repeat with
+ * the first outcome instead of acting twice; such a request is retried once when the network
+ * fails (the answer may have been lost after the server acted).
+ */
+export async function apiCall(method, path, body, { idempotencyKey: key = null, retryDelayMs = RETRY_DELAY_MS } = {}) {
+  const send = () => fetch(path, {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      Accept: 'application/json',
+      ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict' }),
+      ...(key ? { 'Idempotency-Key': key } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
   let res
   try {
-    res = await fetch(path, {
-      method,
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { Accept: 'application/json', ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
+    res = await send()
   } catch {
-    throw new ApiError(0, 'Could not reach the server.')
+    if (!key) throw new ApiError(0, 'Could not reach the server.')
+    await new Promise((r) => setTimeout(r, retryDelayMs))
+    try { res = await send() } catch { throw new ApiError(0, 'Could not reach the server.') }
   }
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)

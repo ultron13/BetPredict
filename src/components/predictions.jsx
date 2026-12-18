@@ -1,6 +1,6 @@
 // Prediction presentation components. Pure: everything is computed upstream in
 // shared/predictions.mjs and src/lib/matches.js.
-import { createContext, useContext, useMemo, useState } from 'react'
+import { createContext, lazy, Suspense, useContext, useMemo, useState } from 'react'
 import {
   CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash, CalendarX,
 } from 'lucide-react'
@@ -254,6 +254,14 @@ export function ModelProvenance({ info }) {
   )
 }
 
+// The EV figures (Phase 3) load with the first opened match details, not with the app:
+// src/components/value.jsx.
+const loadValue = () => import('./value.jsx')
+const LazyTipEv = lazy(() => loadValue().then((m) => ({ default: m.TipEv })))
+const LazyMarketValue = lazy(() => loadValue().then((m) => ({ default: m.MarketValue })))
+const TipEv = (p) => <Suspense fallback={<span className="muted">…</span>}><LazyTipEv {...p} /></Suspense>
+const MarketValue = (p) => <Suspense fallback={null}><LazyMarketValue {...p} /></Suspense>
+
 /** Side-by-side comparison of expert votes, the market and the model. */
 export function SignalComparison({ match }) {
   const { consensus: c, home, away, probs, probsSource } = match
@@ -290,6 +298,7 @@ export function SignalComparison({ match }) {
             <ProbabilityBar probs={probs} source="market" draws={match.draws} home={home} away={away} compact />
             <FrequencyGrid probs={probs} draws={match.draws} home={home} away={away} />
             <p className="note">Implied by prices, margin removed. Not an expert opinion.</p>
+            <MarketValue match={match} />
           </>
         ) : (
           <p className="muted">No bookmaker prices for this match.</p>
@@ -376,6 +385,7 @@ export function PredictionBreakdown({ match }) {
               <th scope="col">Market</th>
               <th scope="col">Pick</th>
               <th scope="col" className="ta-r">Odds</th>
+              <th scope="col" className="ta-r"><abbr title="Expected value per unit staked">EV</abbr></th>
               <th scope="col" className="ta-r">Confidence</th>
               <th scope="col">Track record</th>
               <th scope="col">Result</th>
@@ -400,6 +410,7 @@ export function PredictionBreakdown({ match }) {
                   <td>{t.market}</td>
                   <td className="strong">{t.pick}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
+                  <td className="ta-r"><TipEv tip={t} match={match} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
                   <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${tr.accuracy}% (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : statsLoading ? <span className="muted" aria-busy="true">Loading…</span> : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
@@ -414,7 +425,8 @@ export function PredictionBreakdown({ match }) {
       )}
       <p className="breakdown-foot">
         <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).
-        Odds marked “fair” are the model’s own price, not a bookmaker’s. Track record is the provider’s settled hit rate over the retained window.
+        Odds marked “fair” are the model’s own price, not a bookmaker’s.
+        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95 % interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the provider’s settled hit rate over the retained window.
         {retiredNote(match.tips.length - rows.length)}
       </p>
     </div>

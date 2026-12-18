@@ -36,21 +36,39 @@ const EXONYMS = [
 const EXONYM_RE = EXONYMS.map(([de, en]) => [new RegExp(`(?<!\\p{L})${de}(?!\\p{L})`, 'gu'), en])
 
 /** An OpenLigaDB team name with German place names in English ("Sparta Prag" → "Sparta Prague"). */
-export const englishName = (name) => EXONYM_RE.reduce((s, [re, en]) => s.replace(re, en), String(name ?? '').trim())
+export const englishName = (/** @type {unknown} */ name) => EXONYM_RE.reduce((s, [re, en]) => s.replace(re, en), String(name ?? '').trim())
+
+/**
+ * One getmatchdata entry, as far as it is read; every field is checked before use.
+ * @typedef {{ team1?: { teamName?: string }, team2?: { teamName?: string }, matchDateTimeUTC?: string,
+ *   matchIsFinished?: boolean, group?: { groupName?: string },
+ *   matchResults?: Array<{ resultName?: string, pointsTeam1?: number, pointsTeam2?: number } | null> }} OlMatch
+ * @typedef {{ home: string, away: string, hg: number, ag: number, date: string | null }} OlFinal
+ * @typedef {{ home: string, away: string, utcDate: string, competition: string, status: 'FINISHED' | 'SCHEDULED' }} OlFixture
+ * @typedef {{ shortcut: string, season: number, competition: string }} OlLeague
+ * @typedef {{ errors?: string[], olChecked?: boolean, [k: string]: unknown }} OlReport
+ */
 
 const MATCHDAY = /Spieltag/i
 const NOT_90_MINUTES = /verl|elfm|n\.\s?v|i\.\s?e|penalt|extra/i
 const MIN_GAME_MS = 105 * 60_000
 
-/** { finals, fixtures } from one league's getmatchdata answer. */
+/**
+ * { finals, fixtures } from one league's getmatchdata answer.
+ * @param {unknown} matches
+ * @param {{ competition: string, now?: Date, tz?: string }} opts
+ */
 export function parseOpenLigaMatches(matches, { competition, now = new Date(), tz = undefined }) {
+  /** @type {OlFinal[]} */
   const finals = []
+  /** @type {OlFixture[]} */
   const fixtures = []
-  for (const m of Array.isArray(matches) ? matches : []) {
+  for (const m of /** @type {Array<OlMatch | null>} */ (Array.isArray(matches) ? matches : [])) {
     const home = englishName(m?.team1?.teamName)
     const away = englishName(m?.team2?.teamName)
     const kick = Date.parse(m?.matchDateTimeUTC ?? '')
     if (!home || !away || !Number.isFinite(kick)) continue
+    if (!m) continue
     fixtures.push({ home, away, utcDate: new Date(kick).toISOString(), competition, status: m.matchIsFinished ? 'FINISHED' : 'SCHEDULED' })
     if (m.matchIsFinished !== true || !MATCHDAY.test(m.group?.groupName ?? '')) continue
     if (now.getTime() < kick + MIN_GAME_MS) continue
@@ -58,16 +76,22 @@ export function parseOpenLigaMatches(matches, { competition, now = new Date(), t
     if (results.some((r) => NOT_90_MINUTES.test(r?.resultName ?? ''))) continue
     const end = results.find((r) => r?.resultName === 'Endergebnis')
     if (!end || !Number.isInteger(end.pointsTeam1) || !Number.isInteger(end.pointsTeam2)) continue
-    finals.push({ home, away, hg: end.pointsTeam1, ag: end.pointsTeam2, date: localDate(new Date(kick), tz) })
+    finals.push({ home, away, hg: Number(end.pointsTeam1), ag: Number(end.pointsTeam2), date: localDate(new Date(kick), tz) })
   }
   return { finals, fixtures }
 }
 
-/** Every configured league, one request each. A failed league is recorded in `report.errors`. */
-export async function openLigaResults({ fetchJson = getJson, now = new Date(), tz = undefined, report = /** @type {Record<string, any>} */ ({}), leagues = OPENLIGADB_LEAGUES } = {}) {
+/**
+ * Every configured league, one request each. A failed league is recorded in `report.errors`.
+ * @param {{ fetchJson?: (url: string, opts: import('./http.mjs').FetchOpts) => Promise<unknown>, now?: Date,
+ *   tz?: string, report?: OlReport, leagues?: OlLeague[] }} [opts]
+ */
+export async function openLigaResults({ fetchJson = getJson, now = new Date(), tz = undefined, report = {}, leagues = OPENLIGADB_LEAGUES } = {}) {
+  /** @type {OlFinal[]} */
   const finals = []
+  /** @type {OlFixture[]} */
   const fixtures = []
-  report.errors ??= []
+  const errors = (report.errors ??= [])
   for (const { shortcut, season, competition } of leagues) {
     try {
       const json = await fetchJson(`${OPENLIGADB_URL}/getmatchdata/${shortcut}/${season}`, { retries: 1, timeoutMs: 20000, headers: { 'User-Agent': OPENLIGADB_UA } })
@@ -76,7 +100,7 @@ export async function openLigaResults({ fetchJson = getJson, now = new Date(), t
       fixtures.push(...out.fixtures)
       report.olChecked = true
     } catch (e) {
-      report.errors.push(`openligadb ${shortcut}: ${e.message}`)
+      errors.push(`openligadb ${shortcut}: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   return { finals, fixtures }

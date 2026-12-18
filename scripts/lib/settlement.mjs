@@ -7,20 +7,36 @@ import { addDays } from '../../shared/dates.mjs'
 export { pickHeadline, settleTip }
 
 /**
+ * @typedef {import('./results.mjs').ResultScore} ResultScore
+ * @typedef {import('./results.mjs').ResultRow} ResultRow
+ * @typedef {'won' | 'lost' | 'void'} Grade
+ * @typedef {{ status?: Grade, score?: string, tip?: { source?: string, market?: string | null, pick?: unknown },
+ *   tipResults?: Array<Grade | null>, settledAt?: string, source?: string, twinOf?: string }} MatchResult
+ * @typedef {import('../../shared/predictions.mjs').PredMatch & { id?: string, kickoffUtc?: string | null,
+ *   matchDate?: string | null, result?: MatchResult | null }} SetMatch
+ * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: SetMatch[] }> }} SetSlate
+ */
+
+/**
  * Look up a final score, tolerating reversed home/away ordering between sources.
  * Exact (punctuation-free) names first. Then, when a dated `list` is given, team-name variants
  * ("Nottm Forest" ↔ "Nottingham Forest FC", shared/identity.mjs) among the results of the
  * slate's date and the next day (late kick-offs), plus undated ones. A fixture that fits more
  * than one result is left pending: grading the wrong match is worse than waiting.
+ * @param {Map<string, ResultScore>} results
+ * @param {string | null | undefined} home @param {string | null | undefined} away
+ * @param {{ list?: ResultRow[], date?: string | null }} [opts]
+ * @returns {ResultScore | null}
  */
 export function lookup(results, home, away, { list = [], date = null } = {}) {
-  const tag = (r) => (r.source ? { source: r.source } : {})
+  const tag = (/** @type {{ source?: string }} */ r) => (r.source ? { source: r.source } : {})
   const a = results.get(`${normName(home)}|${normName(away)}`)
   if (a) return { hg: a.hg, ag: a.ag, ...tag(a) }
   const b = results.get(`${normName(away)}|${normName(home)}`)
   if (b) return { hg: b.ag, ag: b.hg, ...tag(b) } // reversed: swap
   if (!list.length || !date) return null
   const days = new Set([date, addDays(date, 1)])
+  /** @type {ResultScore[]} */
   const hits = []
   for (const r of list) {
     if (r.date && !days.has(r.date)) continue
@@ -40,6 +56,8 @@ export function lookup(results, home, away, { list = [], date = null } = {}) {
 /**
  * Grade every tip of a match (aligned with match.tips by index). A retired placeholder
  * model tip gets null: it is not graded as a prediction (see shared/predictions.mjs).
+ * @param {SetMatch} match @param {number} hg @param {number} ag
+ * @returns {Array<Grade | null>}
  */
 export function gradeTips(match, hg, ag) {
   return normalizeMatch(match).tips.map((t) => (t.retired ? null : settleTip(t, hg, ag, match.home, match.away)))
@@ -50,6 +68,7 @@ export function gradeTips(match, hg, ag) {
  * - Pending match with a known score → headline graded + every tip graded.
  * - Already-settled match missing per-tip grades (pre-v2 ledger) → backfill the
  *   per-tip grades from the stored score; the headline result is never rewritten.
+ * @param {SetMatch} match @param {ResultScore | null} score
  */
 export function settleMatch(match, score, now = new Date().toISOString()) {
   if (match.result) {
@@ -76,6 +95,8 @@ export function settleMatch(match, score, now = new Date().toISOString()) {
 /**
  * Settle every match in a slate. Returns { settled, backfilled } counts. `list` is the dated
  * result list from collectResults, used for name variants on the slate's own date.
+ * @param {SetSlate} slate @param {Map<string, ResultScore>} results @param {string} [now]
+ * @param {ResultRow[]} [list]
  */
 export function settleSlate(slate, results, now, list = []) {
   let settled = 0
@@ -107,20 +128,24 @@ const TWIN_SPORTS = new Set(['football'])
  * date is its kick-off date, else its slate's). All copies found must agree on the score. Only
  * unsettled matches change; a settled one is never rewritten, and a copy settled this way never
  * feeds another. Returns the slates changed.
+ * @param {SetSlate[]} slates
+ * @returns {SetSlate[]}
  */
 export function settleFixtureTwins(slates, now = new Date().toISOString()) {
-  const dateOf = (m) => kickoffDate(m) ?? m.matchDate ?? null
-  const dayNo = (d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000)
+  const dateOf = (/** @type {SetMatch} */ m) => kickoffDate(m) ?? m.matchDate ?? null
+  const dayNo = (/** @type {string} */ d) => Math.floor(Date.parse(`${d}T00:00:00Z`) / 86_400_000)
+  /** @type {Array<{ sport: string, m: SetMatch, slateDate: string, day: string, kick: string | null, hg: number, ag: number }>} */
   const settled = []
   for (const s of slates) {
     for (const sp of s.sports) {
       if (!TWIN_SPORTS.has(sp.key)) continue
       for (const m of sp.matches) {
         const mm = /^(\d+)-(\d+)$/.exec(m.result?.score ?? '')
-        if (mm && !m.result.twinOf) settled.push({ sport: sp.key, m, slateDate: s.slateDate, day: dateOf(m) ?? s.slateDate, kick: dateOf(m), hg: +mm[1], ag: +mm[2] })
+        if (mm && !m.result?.twinOf) settled.push({ sport: sp.key, m, slateDate: s.slateDate, day: dateOf(m) ?? s.slateDate, kick: dateOf(m), hg: +mm[1], ag: +mm[2] })
       }
     }
   }
+  /** @type {Set<SetSlate>} */
   const changed = new Set()
   for (const s of slates) {
     for (const sp of s.sports) {
@@ -134,8 +159,10 @@ export function settleFixtureTwins(slates, now = new Date().toISOString()) {
           && sameFixture(m, c.m) === 'same')
         if (!hits.length || hits.some((h) => h.hg !== hits[0].hg || h.ag !== hits[0].ag)) continue
         const twin = hits[0]
-        if (settleMatch(m, { hg: twin.hg, ag: twin.ag, ...(twin.m.result.source ? { source: twin.m.result.source } : {}) }, now)) {
-          m.result.twinOf = twin.slateDate // the slate whose settled copy gave the score
+        if (settleMatch(m, { hg: twin.hg, ag: twin.ag, ...(twin.m.result?.source ? { source: twin.m.result.source } : {}) }, now)) {
+          // settleMatch has just set the result (TypeScript still narrows it to empty here).
+          const res = /** @type {MatchResult} */ (/** @type {unknown} */ (m.result))
+          res.twinOf = twin.slateDate // the slate whose settled copy gave the score
           changed.add(s)
         }
       }

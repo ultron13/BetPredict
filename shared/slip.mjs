@@ -23,6 +23,19 @@ import { sameFixture, sameFixtureOnDay, teamKey } from './identity.mjs'
 import { localDate, slateZone } from './dates.mjs'
 import { isNoResultSource } from './coverage.mjs'
 
+/**
+ * @typedef {import('./predictions.mjs').Tip} Tip
+ * @typedef {import('./models/score-matrix.mjs').MarketSpec} MarketSpec
+ * @typedef {{ lambda: number, mu: number, rho: number }} GoalRates
+ * @typedef {'agree' | 'expert' | 'model' | 'derived'} SlipTier
+ * @typedef {import('./accumulators.mjs').AccMatch & { totals?: { line?: number, over?: number, under?: number } | null }} SlipMatch
+ * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: SlipMatch[] }> }} SlipSlate
+ * @typedef {{ market: string | null, pick: string, backers: string[], tier: SlipTier, prob: number | null, probFrom: string | null, odds: number | null, oddsKind: string | null, highUncertainty?: boolean }} OptionCore
+ * @typedef {OptionCore & { date: string, sport: string, matchId: string, home?: string | null, away?: string | null, kickoff: string | null, kickoffUtc?: string, group: string, goals?: GoalRates, key: string }} Selection
+ * @typedef {{ key?: string, date?: string | null, sport?: string | null, matchId?: string | null, home?: string | null, away?: string | null, kickoff?: string | null, kickoffUtc?: string | null, market?: string | null, pick?: unknown, group?: string | null, backers?: string[], tier?: string, prob?: number | null, probFrom?: string | null, odds?: number | null, oddsKind?: string | null, userOdds?: number | null, goals?: unknown }} SlipLeg a leg as stored on a slip (from the builder, storage or the assistant)
+ * @typedef {'won' | 'lost' | 'void' | 'half-won' | 'half-lost' | 'pending' | 'postponed' | 'no_source'} SlipGrade
+ */
+
 /** The per-leg bookmaker margin assumed for the compounded-margin figure (stated in the UI). */
 export const TYPICAL_MARGIN = 0.05
 
@@ -35,6 +48,7 @@ export const MAX_ODDS = 1000
  * Europe). Anything else is not a number: null. That includes "1,000": a comma before exactly
  * three digits may be a thousands separator, and reading it as 1 (or as 1000) could be 1000×
  * off, so the user is asked to type it plainly.
+ * @param {unknown} text
  */
 export function parseDecimal(text) {
   const t = String(text ?? '').trim()
@@ -45,14 +59,18 @@ export function parseDecimal(text) {
 export const CURRENCIES = ['', 'R', '£', '$', '€', '₦', 'KSh']
 export const DOUBLE_CHANCE = 'Double Chance'
 export const DRAW_NO_BET = 'Draw No Bet'
+/** @param {unknown} market */
 export const isCorrectScore = (market) => /correct score/i.test(String(market))
+/** @param {unknown} market */
 export const isAsianHandicap = (market) => /asian handicap/i.test(String(market))
 /** Correct score: one exact score among dozens, so a pick wins rarely even when well judged. */
+/** @param {unknown} market */
 export const isHighUncertainty = (market) => isCorrectScore(market)
 
 export { RISK_TIERS }
 
 /** Market filters accepted by the builder and the assistant. */
+/** @type {Record<string, string | null>} */
 export const MARKET_FILTERS = {
   any: null,
   result: 'Result',
@@ -65,27 +83,39 @@ export const MARKET_FILTERS = {
 }
 
 // Money: exact decimal arithmetic (B-01). r2 stays for non-money display figures (combined odds).
+/** @param {number} n */
 const r2 = (n) => Math.round(n * 100) / 100
+/** @type {Record<string, number>} */
 const TIER = { agree: 3, expert: 2, model: 1, derived: 1 }
+/** @type {Record<string, number>} */
 const PRICE_RANK = { bookmaker: 3, quoted: 2, 'model-fair': 1 }
 
-export const isValidOdds = (o) => Number.isFinite(o) && o >= MIN_ODDS && o <= MAX_ODDS
-export const isValidStake = (s) => Number.isFinite(s) && s > 0 && s <= MAX_STAKE
+/** @param {unknown} o @returns {o is number} */
+export const isValidOdds = (o) => typeof o === 'number' && Number.isFinite(o) && o >= MIN_ODDS && o <= MAX_ODDS
+/** @param {unknown} s @returns {s is number} */
+export const isValidStake = (s) => typeof s === 'number' && Number.isFinite(s) && s > 0 && s <= MAX_STAKE
 
+/** @param {{ date?: unknown, sport?: unknown, matchId?: unknown, market?: unknown, pick?: unknown }} s */
 export const selectionKey = (s) => [s.date, s.sport, s.matchId, s.market, s.pick].join('|')
+/** @param {{ date?: unknown, sport?: unknown, matchId?: unknown }} l */
 export const matchKey = (l) => `${l.date}|${l.sport}|${l.matchId}`
 
-/** Group a market for filtering (adds Double Chance to the accumulator groups). */
+/**
+ * Group a market for filtering (adds Double Chance to the accumulator groups).
+ * @param {string | null | undefined} market
+ * @returns {string}
+ */
 export const slipGroup = (market) => (market === DOUBLE_CHANCE || market === DRAW_NO_BET ? market
-  : isCorrectScore(market) ? 'Correct score' : isAsianHandicap(market) ? 'Asian handicap' : marketGroup(market))
+  : isCorrectScore(market) ? 'Correct score' : isAsianHandicap(market) ? 'Asian handicap' : /** @type {string} */ (marketGroup(market)))
 
-/** "2-1", "2 - 1" or "2:1" → "2-1"; null otherwise. */
+/** "2-1", "2 - 1" or "2:1" → "2-1"; null otherwise. @param {unknown} pick */
 export function csPick(pick) {
   const m = String(pick ?? '').trim().match(/^(\d{1,2})\s*[-:–]\s*(\d{1,2})$/)
   return m ? `${+m[1]}-${+m[2]}` : null
 }
 
 /** Which side a team name in a pick is ("Arsenal" → home), or null. */
+/** @param {unknown} text @param {unknown} home @param {unknown} away @returns {'home' | 'away' | null} */
 function sideOf(text, home, away) {
   const n = normName(text)
   if (!n) return null
@@ -98,6 +128,7 @@ function sideOf(text, home, away) {
  * An Asian handicap pick: "<team> <line>", the line a multiple of 0.25 ("Arsenal -1.5",
  * "Chelsea +0.25", "Arsenal 0"), or split notation "Arsenal -0.5, -1" (= −0.75).
  * Returns { side, line } or null.
+ * @param {unknown} pick @param {unknown} home @param {unknown} away
  */
 export function parseHandicap(pick, home, away) {
   const m = String(pick ?? '').trim().match(/^(.*?)\s+([+-]?\d+(?:\.\d+)?)(?:\s*,\s*([+-]?\d+(?:\.\d+)?))?$/)
@@ -113,17 +144,22 @@ export function parseHandicap(pick, home, away) {
   return { side, line }
 }
 
-/** The best price published for this pick on the slate: bookmaker > quoted > model fair. */
+/**
+ * The best price published for this pick on the slate: bookmaker > quoted > model fair.
+ * @param {SlipMatch} match @param {string | null | undefined} market @param {unknown} pick
+ */
 function bestPrice(match, market, pick) {
+  /** @type {{ odds: number, kind: string } | null} */
   let best = null
   for (const t of match.tips || []) {
     if (t.market !== market || String(t.pick).trim().toLowerCase() !== String(pick).trim().toLowerCase()) continue
-    if (!isValidOdds(t.odds) || !PRICE_RANK[t.oddsKind]) continue
-    if (!best || PRICE_RANK[t.oddsKind] > PRICE_RANK[best.kind]) best = { odds: t.odds, kind: t.oddsKind }
+    const kind = t.oddsKind ?? ''
+    if (!isValidOdds(t.odds) || !PRICE_RANK[kind]) continue
+    if (!best || PRICE_RANK[kind] > PRICE_RANK[best.kind]) best = { odds: t.odds, kind }
   }
   // The bookmaker Over/Under consensus (match.totals, A4) prices a totals pick at its line.
   const tot = match.totals
-  if (tot && /total|over\/under/i.test(market) && !/team goals/i.test(market)) {
+  if (tot && /total|over\/under/i.test(market ?? '') && !/team goals/i.test(market ?? '')) {
     const p = String(pick).toLowerCase()
     const line = Number(p.match(/(\d+(?:\.\d+)?)/)?.[1])
     const side = /\bover\b/.test(p) ? 'over' : /\bunder\b/.test(p) ? 'under' : null
@@ -134,9 +170,11 @@ function bestPrice(match, market, pick) {
 }
 
 /** Which outcomes a Double Chance pick covers ("Arsenal or Draw" → home, draw). */
+/** @param {unknown} pick @param {unknown} home @param {unknown} away */
 function dcOutcomes(pick, home, away) {
   const p = String(pick).toLowerCase()
   const parts = p.split(/\s+or\s+/)
+  /** @type {Set<'home' | 'draw' | 'away'>} */
   const out = new Set()
   for (const part of parts) {
     const n = normName(part)
@@ -150,26 +188,40 @@ function dcOutcomes(pick, home, away) {
 /**
  * Draw No Bet from the strip: the chance a side wins given the match is not drawn
  * (a draw refunds the stake), so its fair price is (home + away) / side.
+ * @param {SlipMatch} match
+ * @returns {OptionCore[]}
  */
 function drawNoBetOptions(match) {
-  const p = match.probs
-  if (!p || ![p.home, p.draw, p.away].every((x) => Number.isFinite(x) && x > 0)) return []
+  const p = strip(match)
+  if (!p) return []
   const from = match.probsSource === 'market' ? 'market' : 'model'
-  return [[match.home, p.home], [match.away, p.away]].map(([pick, x]) => {
+  return /** @type {Array<[string, number]>} */ ([[match.home, p.home], [match.away, p.away]]).map(([pick, x]) => {
     const pr = r2(Math.min(x / (p.home + p.away), 0.99))
     return { market: DRAW_NO_BET, pick, backers: [], tier: 'derived', prob: pr, probFrom: from, odds: r2(1 / pr), oddsKind: 'estimate' }
   })
 }
 
-function doubleChanceOptions(match) {
+/**
+ * The match's full probability strip, or null unless home, draw and away are all positive.
+ * @param {SlipMatch} match
+ * @returns {{ home: number, draw: number, away: number } | null}
+ */
+function strip(match) {
   const p = match.probs
-  if (!p || ![p.home, p.draw, p.away].every((x) => Number.isFinite(x) && x > 0)) return []
+  if (!p || ![p.home, p.draw, p.away].every((x) => typeof x === 'number' && Number.isFinite(x) && x > 0)) return null
+  return /** @type {{ home: number, draw: number, away: number }} */ (p)
+}
+
+/** @param {SlipMatch} match @returns {OptionCore[]} */
+function doubleChanceOptions(match) {
+  const p = strip(match)
+  if (!p) return []
   const from = match.probsSource === 'market' ? 'market' : 'model'
-  return [
+  return /** @type {Array<[string, number]>} */ ([
     [`${match.home} or Draw`, p.home + p.draw],
     [`Draw or ${match.away}`, p.draw + p.away],
     [`${match.home} or ${match.away}`, p.home + p.away],
-  ].map(([pick, prob]) => {
+  ]).map(([pick, prob]) => {
     const pr = r2(Math.min(prob, 0.99))
     return { market: DOUBLE_CHANCE, pick, backers: [], tier: 'derived', prob: pr, probFrom: from, odds: r2(1 / pr), oddsKind: 'estimate' }
   })
@@ -178,17 +230,26 @@ function doubleChanceOptions(match) {
 /**
  * The match's market goal rates as a leg snapshot { lambda, mu, rho }, when the market
  * priced the totals (so the matrix is market evidence) and the rates are admissible.
+ * @param {unknown} input
+ * @returns {GoalRates | null}
  */
-export function goalRates(g) {
-  if (!g || typeof g !== 'object' || g.totalsAssumed === true) return null
+export function goalRates(input) {
+  if (!input || typeof input !== 'object') return null
+  const g = /** @type {{ lambda?: unknown, mu?: unknown, rho?: unknown, totalsAssumed?: unknown }} */ (input)
+  if (g.totalsAssumed === true) return null
   const { lambda, mu } = g
   const rho = g.rho ?? 0
+  if (typeof lambda !== 'number' || typeof mu !== 'number' || typeof rho !== 'number') return null
   if (![lambda, mu].every((x) => Number.isFinite(x) && x > 0 && x <= 10) || !Number.isFinite(rho)) return null
   const [lo, hi] = rhoBounds(lambda, mu)
   return rho >= lo && rho <= hi ? { lambda, mu, rho } : null
 }
 
-/** A slip leg as a score-matrix spec (result, double chance, BTTS, half-line totals), or null. */
+/**
+ * A slip leg as a score-matrix spec (result, double chance, BTTS, half-line totals), or null.
+ * @param {SlipLeg} l
+ * @returns {MarketSpec | null}
+ */
 export function legSpec(l) {
   if (l.market === DRAW_NO_BET) {
     const side = sideOf(l.pick, l.home, l.away)
@@ -209,28 +270,35 @@ export function legSpec(l) {
   }
   if (isResultMarket(l.market)) {
     const o = pickOutcome({ market: l.market, pick: l.pick }, l.home, l.away)
+    // (a result pick is graded by the side it names)
     return o ? { market: '1x2', pick: o } : null
   }
-  return goalSpec(l.market, l.pick)
+  return goalSpec(l.market ?? '', l.pick)
 }
 
-const sameRates = (a, b) => a && b && a.lambda === b.lambda && a.mu === b.mu && a.rho === b.rho
+/** @param {Array<MarketSpec | null>} xs @returns {xs is MarketSpec[]} */
+const allSpecs = (xs) => xs.every(Boolean)
+
+/** @param {GoalRates | null} a @param {GoalRates | null} b */
+const sameRates = (a, b) => Boolean(a && b && a.lambda === b.lambda && a.mu === b.mu && a.rho === b.rho)
 
 /**
  * Chance that every leg of one match wins: the leg's own estimate for a single leg;
  * for several, the joint probability over the match's score matrix (legs of one match
  * are not independent, so their chances are never multiplied). Null when it cannot be
  * computed honestly.
+ * @param {SlipLeg[]} group
+ * @returns {number | null}
  */
 export function groupChance(group) {
-  if (group.length === 1) return Number.isFinite(group[0].prob) ? group[0].prob : null
+  if (group.length === 1) { const p = group[0].prob; return typeof p === 'number' && Number.isFinite(p) ? p : null }
   // Legs that cannot all win on any score (home win and away win): 0, with or without a model.
   const logical = group.map(legSpec)
-  if (logical.every(Boolean) && compatible(logical) === false) return 0
+  if (allSpecs(logical) && compatible(logical) === false) return 0
   const g = goalRates(group[0].goals)
   if (!g || !group.every((l) => sameRates(goalRates(l.goals), g))) return null
   const specs = group.map(legSpec)
-  if (specs.some((s) => !s)) return null
+  if (!allSpecs(specs)) return null
   try {
     return jointProb(scoreMatrix(g.lambda, g.mu, g.rho), specs)
   } catch {
@@ -241,8 +309,11 @@ export function groupChance(group) {
 /**
  * Every selection a user can put on a slip for one match: each gradable prediction
  * (one per distinct market + pick, with all providers backing it) and Double Chance.
+ * @param {SlipMatch} match @param {string} sport @param {string} date
+ * @returns {Selection[]}
  */
 export function selectionOptions(match, sport, date) {
+  /** @type {Map<string, { market: string | null, pick: string, backers: string[] }>} */
   const byPick = new Map()
   for (const t of match.tips || []) {
     if (t.retired) continue
@@ -250,11 +321,13 @@ export function selectionOptions(match, sport, date) {
     if (!extra && !isGradable(t, match.home, match.away)) continue
     // One option per pick however a source capitalises it ("over 2.5" = "Over 2.5").
     const k = `${t.market}|${String(t.pick).trim().toLowerCase()}`
-    const e = byPick.get(k) || { market: t.market, pick: String(t.pick).trim(), backers: [] }
-    if (!e.backers.includes(t.source)) e.backers.push(t.source)
+    const e = byPick.get(k) || { market: t.market ?? null, pick: String(t.pick).trim(), backers: [] }
+    const src = String(t.source)
+    if (!e.backers.includes(src)) e.backers.push(src)
     byPick.set(k, e)
   }
   const rates = goalRates(match.goals)
+  /** @type {OptionCore[]} */
   const opts = [...byPick.values()].map((e) => {
     const est = isCorrectScore(e.market) || isAsianHandicap(e.market) ? matrixEstimate(rates, legSpec({ ...e, home: match.home, away: match.away })) : estimateProb(match, e.market, e.pick)
     const price = bestPrice(match, e.market, e.pick)
@@ -262,10 +335,12 @@ export function selectionOptions(match, sport, date) {
     const model = e.backers.includes('model')
     let odds = price?.odds ?? null
     let oddsKind = price?.kind ?? null
-    if (odds == null && est) { odds = r2(est.fairOdds ?? 1 / est.prob); oddsKind = 'estimate' }
+    if (odds == null && est) { odds = r2(('fairOdds' in est && typeof est.fairOdds === 'number' ? est.fairOdds : null) ?? 1 / est.prob); oddsKind = 'estimate' }
+    /** @type {SlipTier} */
+    const tier = expert && model ? 'agree' : expert ? 'expert' : 'model'
     return {
       market: e.market, pick: e.pick, backers: e.backers,
-      tier: expert && model ? 'agree' : expert ? 'expert' : 'model',
+      tier,
       prob: est?.prob ?? null, probFrom: est?.from ?? null, odds, oddsKind,
       ...(isHighUncertainty(e.market) ? { highUncertainty: true } : {}),
     }
@@ -273,6 +348,7 @@ export function selectionOptions(match, sport, date) {
   opts.push(...doubleChanceOptions(match), ...drawNoBetOptions(match))
   const goals = goalRates(match.goals)
   return opts.map((o) => {
+    /** @type {Omit<Selection, 'key'>} */
     const leg = {
       ...o, date, sport, matchId: match.id, home: match.home, away: match.away,
       kickoff: match.kickoff || null, ...(match.kickoffUtc ? { kickoffUtc: match.kickoffUtc } : {}), group: slipGroup(o.market), ...(goals ? { goals } : {}),
@@ -287,17 +363,23 @@ export function selectionOptions(match, sport, date) {
  * (the leg's own), else the first, and merges the others' backers into it. Keys are not
  * changed: saved slips and ticket legs still find their option. Other markets and picks
  * that name neither team are left as they are.
+ * @template {Selection} S
+ * @param {S[]} options @param {string | null} [keepKey]
+ * @returns {S[]}
  */
 export function dedupeByOutcome(options, keepKey = null) {
+  /** @param {S} x */
   const outcomeOf = (x) => (isResultMarket(x.market) ? pickOutcome(x, x.home, x.away) : null)
+  /** @type {Map<string, S[]>} */
   const groups = new Map()
   for (const x of options) {
     const out = outcomeOf(x)
     if (!out) continue
     const g = `${x.market}|${out}`
-    if (!groups.has(g)) groups.set(g, [])
-    groups.get(g).push(x)
+    const list = groups.get(g) ?? /** @type {S[]} */ (groups.set(g, []).get(g))
+    list.push(x)
   }
+  /** @type {Map<string, S>} */
   const kept = new Map()
   for (const [g, xs] of groups) {
     if (xs.length < 2) continue
@@ -307,19 +389,25 @@ export function dedupeByOutcome(options, keepKey = null) {
     kept.set(g, { ...keep, backers })
   }
   if (!kept.size) return options
+  /** @type {S[]} */
   const out = []
   for (const x of options) {
     const o = outcomeOf(x)
     const g = o && `${x.market}|${o}`
     if (!g || !kept.has(g)) { out.push(x); continue }
-    const k = kept.get(g)
+    const k = /** @type {S} */ (kept.get(g))
     if (x.key === k.key) out.push(k)
   }
   return out
 }
 
 /** A match by id, also by an id it had in an earlier fetch run (`formerIds`, I-05). */
-export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? matches?.find((x) => x.formerIds?.includes(id)) ?? null
+/**
+ * @template {{ id?: string, formerIds?: string[] }} M
+ * @param {M[] | null | undefined} matches @param {unknown} id
+ * @returns {M | null}
+ */
+export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? matches?.find((x) => x.formerIds?.includes(String(id))) ?? null
 
 /**
  * True when the match's stated kick-off (UTC) is at or before `now`: it can no longer be
@@ -331,19 +419,27 @@ export const matchById = (matches, id) => matches?.find((x) => x.id === id) ?? m
  * once its slate's day is over in the slates' zone (live 2026-12-15: Anderlecht v Charleroi of
  * 13 Dec, time unknown, was still offered by the builder two days later). `slateDate` defaults
  * to a selection's own `date`.
+ * @param {{ kickoffUtc?: string | null, kickoff?: string | null, date?: string | null } | null | undefined} m
+ * @param {Date | number | null | undefined} now
+ * @param {string | null | undefined} [slateDate]
  */
 export const hasStarted = (m, now, slateDate = m?.date) => {
   if (now == null || !m) return false
   if (m.kickoffUtc) return Date.parse(m.kickoffUtc) <= +now
   // A clock time without its zone ("15:00", older slates) is left as it was: open.
   if (/^\d{1,2}:\d{2}$/.test(String(m.kickoff ?? '').trim())) return false
-  return Boolean(slateDate) && localDate(new Date(+now), slateZone()) > slateDate
+  if (!slateDate) return false
+  const today = localDate(new Date(+now), slateZone())
+  return today != null && today > slateDate
 }
 
-/** Matches open for selection: not settled and, given `now`, not kicked off. */
+/**
+ * Matches open for selection: not settled and, given `now`, not kicked off.
+ * @param {SlipSlate} slate @param {Date | number | null} [now]
+ */
 const openMatches = (slate, now = null) => slate.sports.flatMap((s) => s.matches.filter((m) => !m.result && !hasStarted(m, now, slate.slateDate)).map((m) => ({ m, sport: s.key })))
 
-/** Find one selection on a slate by its key. */
+/** Find one selection on a slate by its key. @param {SlipSlate | null | undefined} slate @param {unknown} key */
 export function findSelection(slate, key) {
   if (!slate || typeof key !== 'string') return null
   const [date, sport, matchId] = key.split('|')
@@ -355,6 +451,7 @@ export function findSelection(slate, key) {
 }
 
 // Letters only, accents folded ("Atlético" is "atletico", not "atltico").
+/** @param {unknown} s */
 const nameLetters = (s) => normName(String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
 // "Home v Away" as people and the assistant write it: v, vs, versus, x, @, at, -.
 const FIXTURE_SIDES = /\s+(?:v|vs\.?|versus|x|@|at|-|–)\s+/i
@@ -362,6 +459,7 @@ const FIXTURE_SIDES = /\s+(?:v|vs\.?|versus|x|@|at|-|–)\s+/i
 /**
  * Whether a team name fits what was asked: part of the name as listed, or the same team by its
  * full name or a short form ("Tottenham" for a slate's "Spurs").
+ * @param {unknown} name @param {unknown} text
  */
 export function teamFits(name, text) {
   const t = nameLetters(text)
@@ -372,6 +470,7 @@ export function teamFits(name, text) {
 /**
  * Whether a match fits a name: "Home v Away" in either order, or one team (2026-12-14: only one
  * team's listed name worked, so "Espanyol v Celta Vigo" and "Tottenham" for "Spurs" did not).
+ * @param {{ home?: unknown, away?: unknown }} m @param {unknown} text
  */
 export function matchFitsName(m, text) {
   const sides = String(text ?? '').split(FIXTURE_SIDES).map((x) => x.trim()).filter(Boolean)
@@ -384,52 +483,68 @@ export function matchFitsName(m, text) {
  * expert only, then model / derived, then estimated chance.
  *   { sport, market (MARKET_FILTERS key), team, minProb, agreement ('any'|'expert'|'agree'), minOdds, maxOdds, now }
  * With `now`, matches already kicked off are left out.
+ * @param {SlipSlate} slate
+ * @param {SelectionFilters} [f]
+ * @returns {Selection[]}
  */
 export function findSelections(slate, f = {}) {
   const group = MARKET_FILTERS[f.market ?? 'any']
   const team = nameLetters(f.team) ? f.team : null
+  /** @type {Selection[]} */
   const out = []
   for (const { m, sport } of openMatches(slate, f.now ?? null)) {
     if (f.sport && sport !== f.sport) continue
     if (team && !matchFitsName(m, team)) continue
     for (const o of selectionOptions(m, sport, slate.slateDate)) {
       if (group && o.group !== group) continue
-      if (f.minProb != null && !(o.prob >= f.minProb)) continue
+      if (f.minProb != null && !(o.prob != null && o.prob >= f.minProb)) continue
       if (f.agreement === 'agree' && o.tier !== 'agree') continue
       if (f.agreement === 'expert' && !['agree', 'expert'].includes(o.tier)) continue
-      if (f.minOdds != null && !(o.odds >= f.minOdds)) continue
-      if (f.maxOdds != null && !(o.odds <= f.maxOdds)) continue
+      if (f.minOdds != null && !(o.odds != null && o.odds >= f.minOdds)) continue
+      if (f.maxOdds != null && !(o.odds != null && o.odds <= f.maxOdds)) continue
       out.push(o)
     }
   }
   return out.sort(rankSelections)
 }
 
+/**
+ * @typedef {{ sport?: string, market?: string, team?: string, minProb?: number | null, agreement?: string, minOdds?: number | null, maxOdds?: number | null, now?: Date | number | null }} SelectionFilters
+ */
+
+/** @param {Selection} a @param {Selection} b */
 export function rankSelections(a, b) {
   return TIER[b.tier] - TIER[a.tier] || (b.prob ?? 0) - (a.prob ?? 0) || a.key.localeCompare(b.key)
 }
 
-/** Effective price for a leg: the user's own price when set, otherwise the slate's. */
+/** Effective price for a leg: the user's own price when set, otherwise the slate's. @param {SlipLeg} l */
 export const legOdds = (l) => (isValidOdds(l.userOdds) ? l.userOdds : l.odds)
 
-/** Combined odds, returns, estimated chance and warnings for a slip. */
+/**
+ * Combined odds, returns, estimated chance and warnings for a slip.
+ * @param {{ legs?: SlipLeg[], stake?: number | null }} [slip]
+ */
 export function slipSummary({ legs = [], stake = null } = {}) {
   const prices = legs.map(legOdds)
   const priced = prices.filter(isValidOdds).length
   const complete = legs.length > 0 && priced === legs.length
-  const product = complete ? prices.reduce((p, o) => p * o, 1) : null
+  // Every price is valid when complete.
+  const valid = /** @type {number[]} */ (prices)
+  const product = complete ? valid.reduce((p, o) => p * o, 1) : null
   const s = isValidStake(stake) ? stake : null
-  const returns = product != null && s != null ? fromCents(payoutCents(s, prices.map((o) => ['won', o]))) : null
+  const returns = product != null && s != null ? fromCents(payoutCents(s, valid.map((o) => /** @type {[string, number]} */ (['won', o])))) : null
 
   // Chance: independent across matches, joint within a match (A5).
+  /** @type {Map<string, SlipLeg[]>} */
   const groups = new Map()
   for (const l of legs) groups.set(matchKey(l), [...(groups.get(matchKey(l)) || []), l])
   const multi = [...groups.values()].filter((g) => g.length > 1)
   const groupChances = [...groups.values()].map(groupChance)
-  const chance = legs.length && groupChances.every((c) => c != null) ? groupChances.reduce((p, c) => p * c, 1) : null
+  const chance = legs.length && groupChances.every((c) => c != null) ? /** @type {number[]} */ (groupChances).reduce((p, c) => p * c, 1) : null
 
+  /** @type {Array<{ code: string, text: string }>} */
   const warnings = []
-  const clashes = multi.filter((g) => groupChance(g) === 0 && compatible(g.map(legSpec)) === false)
+  const clashes = multi.filter((g) => { const specs = g.map(legSpec); return groupChance(g) === 0 && allSpecs(specs) && compatible(specs) === false })
   for (const g of clashes) {
     warnings.push({ code: 'contradiction', text: `${g[0].home} v ${g[0].away}: ${g.map((l) => l.pick).join(' and ')} cannot all win on any final score, so this accumulator cannot win.` })
   }
@@ -445,7 +560,7 @@ export function slipSummary({ legs = [], stake = null } = {}) {
     })
   }
   if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. Enter your bookmaker's price to see combined odds.` })
-  const estimated = legs.filter((l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind)).length
+  const estimated = legs.filter((l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind ?? '')).length
   if (estimated) warnings.push({ code: 'estimated_prices', text: `${estimated} of ${legs.length} prices are model or estimated fair prices, not bookmaker odds. Enter your bookmaker's prices for an accurate return.` })
 
   return {
@@ -453,12 +568,12 @@ export function slipSummary({ legs = [], stake = null } = {}) {
     combinedOdds: product != null ? r2(product) : null,
     stake: s,
     returns,
-    profit: returns != null ? subMoney(returns, s) : null,
+    profit: returns != null && s != null ? subMoney(returns, s) : null,
     chance,
     chanceMethod: chance == null ? null : repeats ? 'joint' : 'independent',
-    impliedChance: complete ? impliedChance(prices) : null,
-    riskBand: riskBand(chance)?.label ?? null,
-    oneInN: oneInN(chance),
+    impliedChance: complete ? impliedChance(valid) : null,
+    riskBand: chance == null ? null : riskBand(chance)?.label ?? null,
+    oneInN: chance == null ? null : oneInN(chance),
     marginPerLeg: TYPICAL_MARGIN,
     compoundedMargin: legs.length ? compoundedMargin(TYPICAL_MARGIN, legs.length) : null,
     userPriced: legs.filter((l) => isValidOdds(l.userOdds)).length,
@@ -469,6 +584,7 @@ export function slipSummary({ legs = [], stake = null } = {}) {
 /**
  * Chance (and fair price) of a correct-score or handicap pick from the market goal model,
  * or null without one. A handicap's chance is given it is settled (pushes refund).
+ * @param {GoalRates | null} rates @param {MarketSpec | null} spec
  */
 function matrixEstimate(rates, spec) {
   if (!rates || !spec) return null
@@ -482,7 +598,11 @@ function matrixEstimate(rates, spec) {
   }
 }
 
-/** A settled fraction { win, push, lose } as a grade; quarter lines give half grades. */
+/**
+ * A settled fraction { win, push, lose } as a grade; quarter lines give half grades.
+ * @param {{ win: number, push: number, lose: number }} s
+ * @returns {SlipGrade}
+ */
 function fractionGrade(s) {
   if (s.win === 1) return 'won'
   if (s.lose === 1) return 'lost'
@@ -490,7 +610,7 @@ function fractionGrade(s) {
   return s.win > 0 ? 'half-won' : 'half-lost'
 }
 
-/** What a leg pays per unit staked on it, by grade (void = 1; a half win pays half at the odds and refunds half). */
+/** What a leg pays per unit staked on it, by grade (void = 1; a half win pays half at the odds and refunds half). @param {string} grade @param {number} odds */
 export function legFactor(grade, odds) {
   switch (grade) {
     case 'won': return odds
@@ -507,14 +627,18 @@ export function legFactor(grade, odds) {
  * unsettled leg whose match a source says was postponed is 'postponed' (still undecided), and
  * one no result source lists, 48 h past kick-off, is 'no_source' (with `slateDate`, its slate's
  * day): it will never be graded (2026-12-15, as a BetPredict ticket's leg).
+ * @param {SlipLeg} leg
+ * @param {SlipMatch | null | undefined} match
+ * @param {{ slateDate?: string | null, now?: Date }} [opts]
+ * @returns {SlipGrade}
  */
 export function gradeSlipLeg(leg, match, { slateDate = null, now = new Date() } = {}) {
-  if (!match?.result) {
+  if (!match || !match.result) {
     if (match?.postponed) return 'postponed'
     return slateDate && isNoResultSource(match, slateDate, now) ? 'no_source' : 'pending'
   }
   const mm = String(match.result.score || '').match(/^(\d+)-(\d+)$/)
-  if (!mm) return match.result.status === 'void' ? 'void' : 'pending'
+  if (!mm) return /** @type {{ status?: string }} */ (match.result).status === 'void' ? 'void' : 'pending'
   const hg = +mm[1]
   const ag = +mm[2]
   if (leg.market === DOUBLE_CHANCE) {
@@ -526,12 +650,13 @@ export function gradeSlipLeg(leg, match, { slateDate = null, now = new Date() } 
     const spec = legSpec({ ...leg, home: match.home, away: match.away })
     return spec ? fractionGrade(settleScore(spec, hg, ag)) : 'void'
   }
-  return settleTip(leg, hg, ag, match.home, match.away)
+  return settleTip(/** @type {Tip} */ (leg), hg, ag, match.home, match.away)
 }
 
 /**
  * Slip status from its leg grades: lost if any leg lost; won when settled with a (half)
  * win. A slip whose best leg was a half loss is 'lost' with a partial return.
+ * @param {string[]} grades
  */
 export function slipStatus(grades) {
   if (grades.includes('lost')) return 'lost'
@@ -545,6 +670,8 @@ const FINAL = new Set(['won', 'lost', 'void', 'half-won', 'half-lost'])
 /**
  * Keep only final leg results ({ legKey: won | lost | void }) for legs still on the slip.
  * Results are stored on a tracked bet so it stays graded after its slates age out.
+ * @param {unknown} results @param {SlipLeg[] | null | undefined} legs
+ * @returns {Record<string, string>}
  */
 export function cleanResults(results, legs) {
   if (!results || typeof results !== 'object' || Array.isArray(results)) return {}
@@ -553,15 +680,20 @@ export function cleanResults(results, legs) {
 }
 
 /**
+ * @typedef {{ legs?: SlipLeg[], stake?: number | null, results?: unknown, cashOut?: unknown }} Slip
+ * @typedef {Map<string | null | undefined, SlipSlate>} SlatesByDate
+ */
+/**
  * Leg grades from live slates, falling back to stored results where a slate is no
  * longer available. Returns the grades and the results to store (null when unchanged).
+ * @param {Slip} slip @param {SlatesByDate} slatesByDate
  */
 export function gradeWithStored(slip, slatesByDate) {
   const stored = cleanResults(slip.results, slip.legs)
   const live = gradeSlip(slip, slatesByDate).grades
-  const grades = (slip.legs || []).map((l, i) => (FINAL.has(live[i]) ? live[i] : stored[l.key] ?? live[i]))
+  const grades = (slip.legs || []).map((l, i) => (FINAL.has(live[i]) ? live[i] : stored[String(l.key)] ?? live[i]))
   const next = { ...stored }
-  ;(slip.legs || []).forEach((l, i) => { if (FINAL.has(grades[i])) next[l.key] = grades[i] })
+  ;(slip.legs || []).forEach((l, i) => { if (FINAL.has(grades[i])) next[String(l.key)] = grades[i] })
   const changed = Object.keys(next).length !== Object.keys(stored).length || Object.keys(next).some((k) => next[k] !== stored[k])
   return { grades, results: changed ? next : null }
 }
@@ -570,6 +702,7 @@ export function gradeWithStored(slip, slatesByDate) {
  * Unsettled legs whose match settlement found no result source for (its last check recorded
  * `resultSource.provider` null): a slip holding one may never settle (2026-12-14: published
  * tickets with such legs stayed pending for days). A match not checked yet is not counted.
+ * @param {Slip} slip @param {SlatesByDate} slatesByDate
  */
 export function unsourcedLegs(slip, slatesByDate) {
   return (slip.legs || []).filter((l) => {
@@ -583,17 +716,24 @@ export function unsourcedLegs(slip, slatesByDate) {
  * may spell the teams otherwise or list them the other way (live 2026-12-14: "Al Ahly v Asyut
  * Petrol" became "Al Ahly Cairo v Asyut Petroleum"), and the leg's pick uses its own names:
  * the leg's names, with the score turned to its order. Otherwise the match as it is.
+ * @template {SlipMatch} M
+ * @param {SlipLeg} leg @param {M | null | undefined} m
+ * @returns {M | null | undefined}
  */
 export function asLegSaw(leg, m) {
   if (!m || m.id === leg.matchId || !leg.home || !leg.away) return m
-  const how = sameFixture(leg, m) ?? (leg.sport === 'football' ? sameFixtureOnDay(leg, m) : null)
+  const fx = { home: leg.home, away: leg.away, kickoffUtc: leg.kickoffUtc }
+  const how = sameFixture(fx, m) ?? (leg.sport === 'football' ? sameFixtureOnDay(fx, m) : null)
   if (!how) return m
   const sc = /^(\d+)-(\d+)$/.exec(String(m.result?.score ?? ''))
   const score = sc && how === 'reversed' ? `${sc[2]}-${sc[1]}` : m.result?.score
   return { ...m, home: leg.home, away: leg.away, ...(m.result ? { result: { ...m.result, score } } : {}) }
 }
 
-/** Grade every leg whose slate is available. `slatesByDate`: Map date → slate. */
+/**
+ * Grade every leg whose slate is available. `slatesByDate`: Map date → slate.
+ * @param {Slip} slip @param {SlatesByDate} slatesByDate
+ */
 export function gradeSlip(slip, slatesByDate, now = new Date()) {
   const grades = (slip.legs || []).map((l) => {
     const s = slatesByDate.get(l.date)
@@ -609,26 +749,33 @@ export function gradeSlip(slip, slatesByDate, now = new Date()) {
  * mixed markets when no market is requested, then nudged into an odds window.
  * Returns { legs } or { legs: [], error, available }.
  */
+/** @param {number} p */
 const pct = (p) => `${Math.round(p * 1000) / 10}%`
 /** How far x is outside [lo, hi] on a log scale (0 inside); a missing bound is open. */
+/** @param {number} x @param {number | null | undefined} lo @param {number | null | undefined} hi */
 const logGap = (x, lo, hi) => (lo != null && x < lo ? Math.log(lo / x) : 0) + (hi != null && x > hi ? Math.log(x / hi) : 0)
 
 /**
  * Expert picks for an automatic build when no leg has an estimated chance: one per match,
  * most expert sources backing the outcome first (a team's spellings merged), ties by kick-off.
+ * @param {SlipSlate} slate @param {SelectionFilters} filters @param {number} n @param {number} cap
  */
 function expertBuild(slate, filters, n, cap) {
+  /** @type {Map<string, Selection[]>} */
   const byMatch = new Map()
   for (const o of findSelections(slate, filters)) {
     if (o.highUncertainty || !['agree', 'expert'].includes(o.tier)) continue
     byMatch.set(matchKey(o), [...(byMatch.get(matchKey(o)) || []), o])
   }
+  /** @param {Selection} o */
   const experts = (o) => o.backers.filter((b) => sourceKind(b) === 'expert').length
   const best = [...byMatch.values()]
     .flatMap((opts) => dedupeByOutcome(opts))
     .sort((a, b) => experts(b) - experts(a) || TIER[b.tier] - TIER[a.tier] || (a.kickoff || '').localeCompare(b.kickoff || '') || a.key.localeCompare(b.key))
+  /** @type {Selection[]} */
   const legs = []
   const used = new Set()
+  /** @type {Record<string, number>} */
   const groups = {}
   for (const o of best) {
     if (legs.length === n) break
@@ -651,14 +798,17 @@ function expertBuild(slate, filters, n, cap) {
  * `minProb` (an explicit per-leg floor from the user) still filters legs.
  */
 /**
- * @param {any} slate
- * @param {Record<string, any>} [opts]
+ * @param {SlipSlate} slate
+ * @param {SelectionFilters & { legs?: number, risk?: string, minTotalOdds?: number | null, maxTotalOdds?: number | null }} [opts]
  */
 export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds, ...filters } = {}) {
-  const n = Math.max(1, Math.min(MAX_LEGS, Math.round(size) || 0))
-  const tier = RISK_TIERS[risk] ?? null
+  const n = Math.max(1, Math.min(MAX_LEGS, Math.round(size ?? 0) || 0))
+  /** @type {Record<string, { min: number, max: number, label: string } | undefined>} */
+  const tiers = RISK_TIERS
+  const tier = (risk == null ? undefined : tiers[risk]) ?? null
   // Correct score is never chosen automatically (high uncertainty); a user can add one by hand.
-  const pool = findSelections(slate, filters).filter((o) => isValidOdds(o.odds) && !o.highUncertainty && Number.isFinite(o.prob) && o.prob > 0)
+  /** A priced leg with an estimated chance. @typedef {Selection & { odds: number, prob: number }} PricedSelection */
+  const pool = /** @type {PricedSelection[]} */ (findSelections(slate, filters).filter((o) => isValidOdds(o.odds) && !o.highUncertainty && typeof o.prob === 'number' && Number.isFinite(o.prob) && o.prob > 0))
   const cap = (filters.market ?? 'any') === 'any' && n > 1 ? Math.ceil(n / 2) : n
   const ask = [
     filters.minProb != null ? `estimated chance at least ${Math.round(filters.minProb * 100)}%` : 'an estimated chance',
@@ -666,8 +816,10 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
     filters.sport ? `sport ${filters.sport}` : null,
   ].filter(Boolean).join(', ')
 
+  /** @type {PricedSelection[]} */
   const picked = []
   const used = new Set()
+  /** @type {Record<string, number>} */
   const groups = {}
   for (const o of pool) {
     if (picked.length === n) break
@@ -688,9 +840,11 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
 
   const odds = () => picked.reduce((p, l) => p * l.odds, 1)
   const prob = () => picked.reduce((p, l) => p * l.prob, 1)
+  /** @param {number} o @param {number} p */
   const gap = (o, p) => logGap(o, minTotalOdds, maxTotalOdds) + (tier ? logGap(p, tier.min, tier.max) : 0)
   for (let step = 0; step < 4 * MAX_LEGS && gap(odds(), prob()) > 0; step++) {
     const [o0, p0] = [odds(), prob()]
+    /** @type {{ i: number, o: PricedSelection, d: number } | null} */
     let best = null
     for (let i = 0; i < picked.length; i++) {
       const others = new Set(picked.filter((_, j) => j !== i).map(matchKey))
@@ -719,12 +873,16 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
 
 /** Plain-text slip for the clipboard. */
 /** Money with thousands separators and 2 dp: fmtMoney(2700, 'R') → "R2,700.00"; "—" when not a number. */
-export const fmtMoney = (n, currency = '') => (Number.isFinite(n) ? `${currency}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
+/** @param {unknown} n @param {string} [currency] */
+export const fmtMoney = (n, currency = '') => (typeof n === 'number' && Number.isFinite(n) ? `${currency}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
 
 /** Shown wherever combined odds are: on screen and in copied text (CALC-08). */
 export const INDEPENDENCE_NOTE = 'Combined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.'
 
-/** Plain-text accumulator for copying: legs, combined odds, stake and return, and the independence note. */
+/**
+ * Plain-text accumulator for copying: legs, combined odds, stake and return, and the independence note.
+ * @param {Slip} slip @param {{ currency?: string }} [opts]
+ */
 export function slipText(slip, { currency = '' } = {}) {
   const sum = slipSummary(slip)
   const head = `BetPredict accumulator — ${sum.legs} selection${sum.legs === 1 ? '' : 's'}${sum.combinedOdds ? `, combined odds ${sum.combinedOdds.toFixed(2)}` : ''}`
@@ -737,32 +895,43 @@ export function slipText(slip, { currency = '' } = {}) {
 }
 
 /** Is this a result-type selection (for labelling)? */
+/** @param {SlipLeg} l */
 export const isResultLeg = (l) => isResultMarket(l.market) || l.market === DOUBLE_CHANCE || l.market === DRAW_NO_BET
 
 /**
  * Clean a slip received from a browser or storage: known fields only, bounded
  * strings and numbers. Unknown legs are kept (they belong to the user) but cannot
  * gain fields the server did not set.
+ * @param {unknown} input
  */
-export function sanitizeSlip(raw) {
+export function sanitizeSlip(input) {
+  const raw = /** @type {{ legs?: unknown, stake?: unknown, currency?: unknown } | null | undefined} */ (input && typeof input === 'object' ? input : null)
+  /** @param {unknown} v @param {number} [n] */
   const str = (v, n = 120) => (typeof v === 'string' ? v.slice(0, n) : null)
-  const num = (v) => (Number.isFinite(v) ? v : null)
-  const legs = (Array.isArray(raw?.legs) ? raw.legs : []).slice(0, MAX_LEGS).flatMap((l) => {
-    if (!l || typeof l !== 'object' || !str(l.matchId) || !str(l.market) || !str(l.pick)) return []
+  /** @param {unknown} v */
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  /** @param {unknown} v @param {string[]} allowed */
+  const oneOf = (v, allowed) => (typeof v === 'string' && allowed.includes(v) ? v : null)
+  const legs = (Array.isArray(raw?.legs) ? raw.legs : []).slice(0, MAX_LEGS).flatMap((/** @type {unknown} */ input) => {
+    if (!input || typeof input !== 'object') return []
+    const l = /** @type {Record<string, unknown>} */ (input)
+    if (!str(l.matchId) || !str(l.market) || !str(l.pick)) return []
+    const prob = num(l.prob)
     const leg = {
       date: str(l.date, 10), sport: str(l.sport, 40), matchId: str(l.matchId, 200), home: str(l.home), away: str(l.away),
       kickoff: str(l.kickoff, 20), market: str(l.market, 60), pick: str(l.pick), group: str(l.group, 40),
       backers: Array.isArray(l.backers) ? l.backers.filter((b) => typeof b === 'string').slice(0, 10).map((b) => b.slice(0, 40)) : [],
-      tier: ['agree', 'expert', 'model', 'derived'].includes(l.tier) ? l.tier : 'model',
-      prob: num(l.prob) != null && l.prob > 0 && l.prob < 1 ? l.prob : null,
-      probFrom: ['market', 'model', 'market-goals'].includes(l.probFrom) ? l.probFrom : null,
+      tier: oneOf(l.tier, ['agree', 'expert', 'model', 'derived']) ?? 'model',
+      prob: prob != null && prob > 0 && prob < 1 ? prob : null,
+      probFrom: oneOf(l.probFrom, ['market', 'model', 'market-goals']),
       odds: isValidOdds(l.odds) ? l.odds : null,
-      oddsKind: ['bookmaker', 'quoted', 'model-fair', 'estimate'].includes(l.oddsKind) ? l.oddsKind : null,
+      oddsKind: oneOf(l.oddsKind, ['bookmaker', 'quoted', 'model-fair', 'estimate']),
       userOdds: isValidOdds(l.userOdds) ? l.userOdds : null,
     }
-    /** @type {Record<string, any>} */
+    /** @type {{ kickoffUtc?: string, goals?: GoalRates }} */
     const extra = {}
-    if (str(l.kickoffUtc, 30) && Number.isFinite(Date.parse(l.kickoffUtc))) extra.kickoffUtc = l.kickoffUtc
+    const ko = str(l.kickoffUtc, 30)
+    if (ko && typeof l.kickoffUtc === 'string' && Number.isFinite(Date.parse(l.kickoffUtc))) extra.kickoffUtc = l.kickoffUtc
     const goals = goalRates(l.goals)
     if (goals) extra.goals = goals
     const full = { ...leg, ...extra }
@@ -772,7 +941,7 @@ export function sanitizeSlip(raw) {
     legs,
     // Stored in whole cents (B-01): 10.125 → 10.13; an amount that rounds to 0 is no stake.
     stake: isValidStake(raw?.stake) && isValidStake(normalizeMoney(raw.stake)) ? normalizeMoney(raw.stake) : null,
-    currency: CURRENCIES.includes(raw?.currency) ? raw.currency : '',
+    currency: oneOf(raw?.currency, CURRENCIES) ?? '',
   }
 }
 
@@ -781,18 +950,21 @@ export function sanitizeSlip(raw) {
  * at 1.00, so the return is stake × the product of the winning legs' prices. A bet
  * with no valid stake (or an unpriced winning leg) has no money figures.
  * Returns { status, returns, profit } (money figures null while pending).
+ * @param {Slip | null | undefined} slip @param {string[]} grades
+ * @returns {{ status: string, returns: number | null, profit: number | null }}
  */
 export function settleSlip(slip, grades) {
   const status = slipStatus(grades)
   const stake = isValidStake(slip?.stake) ? slip.stake : null
   if (stake == null || status === 'pending') return { status, returns: null, profit: null }
   if (grades.includes('lost')) return { status, returns: 0, profit: -stake }
+  /** @type {Array<[string, number]>} */
   const legs = []
   for (let i = 0; i < grades.length; i++) {
     const g = grades[i]
-    const o = legOdds(slip.legs[i])
+    const o = legOdds((slip?.legs ?? [])[i] ?? {})
     if ((g === 'won' || g === 'half-won') && !isValidOdds(o)) return { status, returns: null, profit: null }
-    legs.push([g, o])
+    legs.push([g, /** @type {number} */ (o)])
   }
   const returns = fromCents(payoutCents(stake, legs))
   return { status, returns, profit: subMoney(returns, stake) }
@@ -802,11 +974,17 @@ export function settleSlip(slip, grades) {
  * Win highlights for tracked bets: the biggest win by profit, the longest odds that
  * won, the best winning streak and the current run. Streaks follow the order placed
  * and count won / lost bets only (void and cashed-out bets are skipped).
+ * @template {TrackedBet} B
+ * @param {B[]} bets
  */
 export function betHighlights(bets) {
   const won = bets.filter((b) => b.status === 'won')
-  const biggestWin = won.filter((b) => Number.isFinite(b.profit)).reduce((m, b) => (!m || b.profit > m.profit ? b : m), null)
-  const longestOdds = won.filter((b) => Number.isFinite(b.summary?.combinedOdds)).reduce((m, b) => (!m || b.summary.combinedOdds > m.summary.combinedOdds ? b : m), null)
+  /** @param {B} b */
+  const profitOf = (b) => (typeof b.profit === 'number' ? b.profit : NaN)
+  /** @param {B} b */
+  const oddsOf = (b) => (typeof b.summary?.combinedOdds === 'number' ? b.summary.combinedOdds : NaN)
+  const biggestWin = won.filter((b) => Number.isFinite(profitOf(b))).reduce((/** @type {B | null} */ m, b) => (!m || profitOf(b) > profitOf(m) ? b : m), null)
+  const longestOdds = won.filter((b) => Number.isFinite(oddsOf(b))).reduce((/** @type {B | null} */ m, b) => (!m || oddsOf(b) > oddsOf(m) ? b : m), null)
   const decided = bets.filter((b) => b.status === 'won' || b.status === 'lost')
     .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
   let best = 0
@@ -815,6 +993,7 @@ export function betHighlights(bets) {
     run = b.status === 'won' ? run + 1 : 0
     best = Math.max(best, run)
   }
+  /** @type {{ status: string, length: number } | null} */
   let current = null
   for (let i = decided.length - 1; i >= 0; i--) {
     if (!current) current = { status: decided[i].status, length: 1 }
@@ -832,14 +1011,22 @@ export const BET_PERIODS = [
   { key: '90', label: '90 days', days: 90 },
 ]
 
-/** Bets placed within the last `days` days of `now` (all bets when days is null). */
+/**
+ * @typedef {{ id?: string, name?: string, status: string, stake?: number | null, returns?: number | null, profit?: number | null, placedAt?: string, summary?: { combinedOdds?: number | null } | null, legs?: unknown[] }} TrackedBet
+ */
+
+/**
+ * Bets placed within the last `days` days of `now` (all bets when days is null).
+ * @template {{ placedAt?: string }} B
+ * @param {B[]} bets @param {number | null | undefined} days
+ */
 export function betsInPeriod(bets, days, now = Date.now()) {
   if (days == null) return bets
   const from = now - days * 86400000
-  return bets.filter((b) => { const t = Date.parse(b.placedAt); return Number.isFinite(t) && t >= from && t <= now + 60000 })
+  return bets.filter((b) => { const t = Date.parse(b.placedAt ?? ''); return Number.isFinite(t) && t >= from && t <= now + 60000 })
 }
 
-/** A cash-out amount (gross, what the bookmaker paid): a finite amount ≥ 0, 2 dp. */
+/** A cash-out amount (gross, what the bookmaker paid): a finite amount ≥ 0, 2 dp. @param {unknown} v @returns {v is number} */
 export function isValidCashOut(v) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1e9
 }
@@ -847,9 +1034,10 @@ export function isValidCashOut(v) {
 /**
  * Settle a tracked bet, honouring a recorded cash-out: the bet is then 'cashed', its
  * return is the amount received, whatever the legs did. Needs a stake.
+ * @param {Slip | null | undefined} slip @param {string[]} grades
  */
 export function settleTracked(slip, grades) {
-  if (isValidCashOut(slip?.cashOut) && isValidStake(slip?.stake)) {
+  if (slip && isValidCashOut(slip.cashOut) && isValidStake(slip.stake)) {
     const returns = normalizeMoney(slip.cashOut)
     return { status: 'cashed', returns, profit: subMoney(returns, slip.stake) }
   }
@@ -860,13 +1048,16 @@ export function settleTracked(slip, grades) {
  * Totals for a list of settled-or-pending bets ({ status, stake, returns, profit }).
  * Hit rate = won / (won + lost); voids and pending are counted separately. Money
  * totals use settled bets with a stake only, so ROI = profit / settled stake.
+ * @template {TrackedBet} B
+ * @param {B[]} bets
  */
 export function trackerSummary(bets) {
+  /** @param {string} s */
   const n = (s) => bets.filter((b) => b.status === s).length
   // Cashed-out bets count in the money totals, not in the hit rate (neither won nor lost).
-  const settled = bets.filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && Number.isFinite(b.returns))
-  const staked = sumMoney(settled.map((b) => b.stake))
-  const returned = sumMoney(settled.map((b) => b.returns))
+  const settled = bets.filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && typeof b.returns === 'number' && Number.isFinite(b.returns))
+  const staked = sumMoney(settled.map((b) => /** @type {number} */ (b.stake)))
+  const returned = sumMoney(settled.map((b) => /** @type {number} */ (b.returns)))
   const won = n('won')
   const lost = n('lost')
   return {
@@ -875,21 +1066,22 @@ export function trackerSummary(bets) {
     settledWithStake: settled.length,
     staked, returned, profit: subMoney(returned, staked),
     roi: staked > 0 ? Math.round(((returned - staked) / staked) * 1000) / 10 : null,
-    bestWin: settled.filter((b) => b.status === 'won').reduce((m, b) => (b.profit > (m?.profit ?? -Infinity) ? b : m), null),
+    bestWin: settled.filter((b) => b.status === 'won').reduce((/** @type {B | null} */ m, b) => ((b.profit ?? NaN) > (m?.profit ?? -Infinity) ? b : m), null),
   }
 }
 
 /**
  * Running profit / loss over the user's settled bets that have a stake, in the
  * order they were placed. Returns [{ id, name, status, profit, cumulative }].
+ * @param {TrackedBet[]} bets
  */
 export function profitSeries(bets) {
   let total = 0 // cents
   return bets
-    .filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && Number.isFinite(b.profit))
+    .filter((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status) && typeof b.profit === 'number' && Number.isFinite(b.profit))
     .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
     .map((b) => {
-      total += toCents(b.profit)
+      total += toCents(/** @type {number} */ (b.profit))
       return { id: b.id, name: b.name, status: b.status, profit: b.profit, cumulative: fromCents(total) }
     })
 }
@@ -901,7 +1093,11 @@ export const SIZE_BANDS = [
   { key: '10+', label: '10+ legs', min: 10, max: Infinity },
 ]
 
-/** Tracked bets grouped by number of legs, each band summarised like trackerSummary. Empty bands are left out. */
+/**
+ * Tracked bets grouped by number of legs, each band summarised like trackerSummary. Empty bands are left out.
+ * @template {TrackedBet & { legs: unknown[] }} B
+ * @param {B[]} bets
+ */
 export function summaryBySize(bets) {
   return SIZE_BANDS.flatMap((band) => {
     const inBand = bets.filter((b) => b.legs.length >= band.min && b.legs.length <= band.max)
@@ -913,24 +1109,28 @@ export function summaryBySize(bets) {
 // Categories and outcome history (B11 API, B15 Tracker)
 
 /** Size band by leg count: ≤ 3 low-leg, 4–6 medium, ≥ 7 high-variance. */
+/** @param {number} n */
 export const sizeCategory = (n) => (n <= 3 ? 'low-leg' : n <= 6 ? 'medium' : 'high-variance')
 
 /**
  * Categories of an accumulator: its size band; `daily` when every leg is on one date;
  * `weekend` when every leg's date is a Saturday or Sunday (leg dates are calendar dates,
  * so no time-zone conversion is involved); and its origin (`custom` or `betpredict`).
+ * @param {{ legs?: Array<{ date?: string | null }>, source?: string }} acca
  */
 export function accaCategories(acca) {
   const legs = acca.legs || []
   const out = [sizeCategory(legs.length)]
   const dates = [...new Set(legs.map((l) => l.date).filter(Boolean))]
   if (legs.length && dates.length === 1 && legs.every((l) => l.date)) out.push('daily')
+  /** @param {string} d */
   const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay()
   if (legs.length && legs.every((l) => l.date && [0, 6].includes(weekday(l.date)))) out.push('weekend')
   out.push(acca.source === 'betpredict' ? 'betpredict' : 'custom')
   return out
 }
 
+/** @type {Record<string, string>} */
 export const CATEGORY_LABELS = {
   'low-leg': 'Low-leg (1–3)', medium: 'Medium (4–6)', 'high-variance': 'High-variance (7+)',
   daily: 'Daily (one date)', weekend: 'Weekend', custom: 'Your own', betpredict: 'From BetPredict',
@@ -940,12 +1140,18 @@ export const CATEGORY_LABELS = {
  * Outcome history of accumulators by status and by category (TRK-03). `items`:
  * [{ status, categories }]. Win rate = won ÷ (won + lost); void, cashed and pending are
  * counted separately and never in the rate.
+ * @param {Array<{ status: string, categories?: string[] }>} items
  */
 export function outcomeHistory(items) {
+  /** @typedef {{ total: number, won: number, lost: number, void: number, cashed: number, pending: number }} Tally */
+  /** @returns {Tally} */
   const empty = () => ({ total: 0, won: 0, lost: 0, void: 0, cashed: 0, pending: 0 })
-  const add = (o, st) => { o.total++; if (st in o) o[st]++ }
+  /** @param {Tally} o @param {string} st */
+  const add = (o, st) => { o.total++; if (st in o) o[/** @type {keyof Tally} */ (st)]++ }
+  /** @param {Tally} o */
   const rate = (o) => ({ ...o, settled: o.won + o.lost, winRate: o.won + o.lost ? Math.round((o.won / (o.won + o.lost)) * 1000) / 10 : null })
   const all = empty()
+  /** @type {Record<string, Tally>} */
   const by = {}
   for (const it of items) {
     add(all, it.status)

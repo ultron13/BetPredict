@@ -1,0 +1,205 @@
+// The verifiable track record behind the backtesting dashboard (ENTERPRISE_PROGRESS.md, Phase 3).
+//
+// `trackRecordLedger(slates)` flattens the retained slates into one row per graded prediction,
+// counted the way the prediction-level statistics count them (scripts/lib/stats.mjs): each
+// fixture once across slates (shared/identity.mjs), each source / market / pick once per match,
+// retired placeholder picks never. `backtestReport(rows, filters)` filters those rows by sport,
+// league, market group, source and slate date range and reports:
+//
+//   - hit rate = won ÷ (won + lost), with its 95 % Wilson interval (voids excluded);
+//   - a flat-stake backtest: one unit on every graded pick that carries a real price (a
+//     bookmaker's or one quoted by the source; never the model's own fair price). A win
+//     returns odds − 1, a loss −1, a void 0 and is not staked. Yield = profit ÷ staked, with a
+//     95 % Student-t interval over the per-pick returns (it says whether the yield can be told
+//     from zero, like the Wilson interval does for a hit rate);
+//   - the same figures by source, market, league and sport, and the cumulative profit per day.
+//
+// Past results only: a positive backtest yield does not predict future returns.
+import { marketGroup } from '../../shared/predictions.mjs'
+import { dedupeSlates } from '../../shared/identity.mjs'
+import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
+import { tCritical95 } from '../../shared/value.mjs'
+import { isValidOdds } from '../../shared/slip.mjs'
+
+/**
+ * The slate fields the ledger reads (stored slates carry more).
+ * @typedef {import('../../shared/predictions.mjs').Tip} Tip
+ * @typedef {{ id: string, home?: string | null, away?: string | null, league?: unknown, tips?: Tip[],
+ *   result?: { tipResults?: unknown } | null }} TrMatch
+ * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
+ * @typedef {'won' | 'lost' | 'void'} Grade
+ * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
+ *   odds: number | null }} LedgerRow
+ * @typedef {{ sport?: string, league?: string, market?: string, source?: string, from?: string, to?: string }} BacktestFilters
+ * @typedef {{ won: number, lost: number, void: number, priced: number, staked: number, profit: number,
+ *   sum: number, sumSq: number }} Acc
+ */
+
+/** @type {Set<unknown>} */
+const GRADES = new Set(['won', 'lost', 'void'])
+/** Prices a bettor could actually have taken. */
+const REAL_PRICE = new Set(/** @type {Array<string | null | undefined>} */ (['bookmaker', 'quoted']))
+export const UNKNOWN_LEAGUE = 'Unknown league'
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const FILTER_KEYS = /** @type {const} */ (['sport', 'league', 'market', 'source'])
+const r4 = (/** @type {number} */ x) => Math.round(x * 1e4) / 1e4
+const r2 = (/** @type {number} */ x) => Math.round(x * 100) / 100
+
+/**
+ * One row per graded prediction: { date, sport, league, source, market, grade, odds }, `odds`
+ * null when the pick has no real price.
+ * @param {Array<TrSlate | null | undefined>} allSlates
+ * @returns {LedgerRow[]}
+ */
+export function trackRecordLedger(allSlates) {
+  const slates = dedupeSlates(allSlates.filter(/** @returns {s is TrSlate} */ (s) => Boolean(s)))
+  /** @type {LedgerRow[]} */
+  const rows = []
+  const seenMatches = new Set()
+  for (const slate of slates) {
+    for (const sport of slate.sports ?? []) {
+      for (const m of sport.matches ?? []) {
+        const mk = `${slate.slateDate}|${sport.key}|${m.id}`
+        if (seenMatches.has(mk)) continue
+        seenMatches.add(mk)
+        const grades = m.result?.tipResults
+        if (!Array.isArray(grades)) continue
+        const seenTips = new Set()
+        ;(m.tips ?? []).forEach((t, i) => {
+          const grade = /** @type {Grade} */ (grades[i])
+          if (!GRADES.has(grade) || t.retired) return
+          const tk = `${t.source}|${t.market}|${t.pick}`.toLowerCase()
+          if (seenTips.has(tk)) return
+          seenTips.add(tk)
+          rows.push({
+            date: slate.slateDate,
+            sport: sport.key,
+            league: typeof m.league === 'string' && m.league.trim() ? m.league.trim() : UNKNOWN_LEAGUE,
+            source: /** @type {string} */ (t.source),
+            market: marketGroup(t, m.home, m.away),
+            grade,
+            odds: REAL_PRICE.has(t.oddsKind) && isValidOdds(t.odds) ? Number(t.odds) : null,
+          })
+        })
+      }
+    }
+  }
+  return rows
+}
+
+/**
+ * Check backtest query parameters. Returns { filters } or { error, message } (a 400 for the
+ * API). Every filter is optional; values are exact matches against the ledger.
+ * @param {Record<string, unknown>} [query]
+ * @returns {{ filters: BacktestFilters, error?: undefined, message?: undefined }
+ *   | { filters?: undefined, error: string, message: string }}
+ */
+export function parseBacktestQuery(query = {}) {
+  /** @type {BacktestFilters} */
+  const filters = {}
+  for (const k of /** @type {const} */ ([...FILTER_KEYS, 'from', 'to'])) {
+    const v = query[k]
+    if (v === undefined || v === '') continue
+    if (typeof v !== 'string' || v.length > 120) return { error: 'invalid_filter', message: `${k} must be one text value of at most 120 characters` }
+    if ((k === 'from' || k === 'to') && !(DATE_RE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)))) return { error: 'invalid_date', message: `${k} must be a date as YYYY-MM-DD` }
+    filters[k] = v
+  }
+  if (filters.from && filters.to && filters.from > filters.to) return { error: 'invalid_date_range', message: 'from must not be after to' }
+  return { filters }
+}
+
+/** @returns {Acc} */
+const blank = () => ({ won: 0, lost: 0, void: 0, priced: 0, staked: 0, profit: 0, sum: 0, sumSq: 0 })
+
+/** @param {Acc} acc @param {LedgerRow} row */
+function add(acc, row) {
+  acc[row.grade]++
+  if (row.odds == null) return
+  acc.priced++
+  if (row.grade === 'void') return
+  const ret = row.grade === 'won' ? row.odds - 1 : -1
+  acc.staked++
+  acc.profit += ret
+  acc.sum += ret
+  acc.sumSq += ret * ret
+}
+
+/**
+ * The hit rate and yield of an accumulator, each with its 95 % interval.
+ * @param {Acc} acc
+ */
+export function summarise(acc) {
+  const n = acc.won + acc.lost
+  const ci = n ? wilson(acc.won, n) : null
+  const s = acc.staked
+  const mean = s ? acc.sum / s : null
+  let yieldCi = null
+  if (s >= 2 && mean != null) {
+    const variance = Math.max(0, (acc.sumSq - s * mean * mean) / (s - 1))
+    const half = tCritical95(s - 1) * Math.sqrt(variance / s)
+    yieldCi = [r4(mean - half), r4(mean + half)]
+  }
+  return {
+    won: acc.won, lost: acc.lost, void: acc.void, n,
+    hitRate: n ? r4(acc.won / n) : null,
+    ci: ci ? [r4(ci[0]), r4(ci[1])] : null,
+    small: n < SMALL_SAMPLE,
+    priced: acc.priced, staked: s,
+    profit: r2(acc.profit),
+    yield: mean == null ? null : r4(mean),
+    yieldCi,
+  }
+}
+
+/** @param {LedgerRow[]} rows @param {'sport' | 'league' | 'market' | 'source'} k */
+const sortedValues = (rows, k) => [...new Set(rows.map((r) => r[k]))].sort((a, b) => String(a).localeCompare(String(b)))
+
+/**
+ * Filter the ledger and report the backtest (see the header).
+ * @param {LedgerRow[]} rows
+ * @param {BacktestFilters} [filters]
+ */
+export function backtestReport(rows, filters = {}) {
+  const facets = {
+    sports: sortedValues(rows, 'sport'),
+    leagues: sortedValues(rows, 'league'),
+    markets: sortedValues(rows, 'market'),
+    sources: sortedValues(rows, 'source'),
+    from: rows.reduce(/** @param {string | null} d */ (d, r) => (!d || r.date < d ? r.date : d), null),
+    to: rows.reduce(/** @param {string | null} d */ (d, r) => (!d || r.date > d ? r.date : d), null),
+  }
+  const keep = rows.filter((r) => FILTER_KEYS.every((k) => filters[k] == null || r[k] === filters[k])
+    && (!filters.from || r.date >= filters.from) && (!filters.to || r.date <= filters.to))
+  const overall = blank()
+  /** @type {Record<'bySource' | 'byMarket' | 'byLeague' | 'bySport', Record<string, Acc>>} */
+  const groups = { bySource: {}, byMarket: {}, byLeague: {}, bySport: {} }
+  /** @type {Record<string, Acc>} */
+  const days = {}
+  for (const r of keep) {
+    add(overall, r)
+    add(groups.bySource[r.source] ??= blank(), r)
+    add(groups.byMarket[r.market] ??= blank(), r)
+    add(groups.byLeague[r.league] ??= blank(), r)
+    add(groups.bySport[r.sport] ??= blank(), r)
+    add(days[r.date] ??= blank(), r)
+  }
+  let cumulative = 0
+  const daily = Object.keys(days).sort().map((date) => {
+    const d = summarise(days[date])
+    cumulative += days[date].profit
+    return { date, n: d.n, won: d.won, lost: d.lost, staked: d.staked, profit: d.profit, cumulative: r2(cumulative) }
+  })
+  const table = (/** @type {Record<string, Acc>} */ obj) => Object.entries(obj)
+    .map(([key, acc]) => ({ key, ...summarise(acc) }))
+    .sort((a, b) => b.n - a.n || a.key.localeCompare(b.key))
+  return {
+    filters,
+    facets,
+    overall: summarise(overall),
+    bySource: table(groups.bySource),
+    byMarket: table(groups.byMarket),
+    byLeague: table(groups.byLeague),
+    bySport: table(groups.bySport),
+    daily,
+  }
+}

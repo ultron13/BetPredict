@@ -20,7 +20,33 @@ import { categories } from './accumulators.mjs'
 import { DbError } from '../scripts/lib/db.mjs'
 import { kickoffText } from '../shared/dates.mjs'
 
+/**
+ * @typedef {import('../shared/slip.mjs').SlipLeg} SlipLeg
+ * @typedef {import('../shared/slip.mjs').SlipMatch} SlipMatch
+ * @typedef {import('../shared/predictions.mjs').Tip} Tip
+ * @typedef {Record<string, { name?: string } | undefined>} Sources provider id → display details
+ * @typedef {{ position?: number, tableSize?: number, played?: number, points?: number, goalsFor?: number, goalsAgainst?: number }} TableRow
+ * @typedef {{ result?: string, venue?: string, opponent?: string, goalsFor?: number, goalsAgainst?: number }} FormGame
+ * @typedef {{ team?: string, table?: TableRow | null, form?: { games: FormGame[], goalsFor?: number, goalsAgainst?: number } | null }} StatsSide
+ * @typedef {{ provider?: string, competition: { name?: string }, retrievedAt?: string, home: StatsSide, away: StatsSide, h2h?: { matches?: number, homeWins?: number, draws?: number, awayWins?: number } | null }} MatchStats
+ * @typedef {SlipMatch & { stats?: MatchStats | null }} ToolMatch
+ * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: ToolMatch[] }>, statsMeta?: { status?: string } }} ToolSlate
+ * @typedef {{ won?: number, lost?: number, void?: number, n: number, accuracy?: number | null }} SourceRecord
+ * @typedef {{ dependence?: { rho?: number | null }, consensusModel?: Parameters<typeof consensusProbability>[2], predictions?: { bySourceSport?: Record<string, Record<string, SourceRecord | undefined> | undefined> }, windowDays?: number, settledDays?: number }} ToolStats
+ * @typedef {{ legs: SlipLeg[], stake?: number | null, currency?: string, name?: string }} ToolSlip
+ * @typedef {{
+ *   slate: ToolSlate | null, slip: ToolSlip, sources?: Sources, stats?: ToolStats | null,
+ *   retained?: { dates?: string[], slates?: (ToolSlate | null)[], ahead?: (ToolSlate | null)[] } | null,
+ *   user?: { id: string } | null, getDb?: (() => Promise<import('../scripts/lib/db.mjs').Db>) | null,
+ *   now?: Date, changed?: boolean,
+ * }} ToolState what runTool reads and changes
+ * @typedef {{ type: string, enum?: unknown[], minimum?: number, maximum?: number, maxLength?: number, pattern?: string, minItems?: number, maxItems?: number, items?: SchemaProp, description?: string }} SchemaProp
+ * Arguments after validateArgs: each has its schema's type.
+ * @typedef {{ date?: string, sport?: string, market?: string, team?: string, min_prob?: number, agreement?: string, limit?: number, match?: string, selection_ids?: string[], stake?: number, name?: string, id?: string, legs?: number, risk?: string, min_total_odds?: number, max_total_odds?: number, selection_id?: string, position?: number, weakest?: boolean, currency?: string, status?: string, sort?: string }} ToolArgs
+ */
+
 const MARKETS = Object.keys(MARKET_FILTERS)
+/** @param {string} name @param {string} description @param {Record<string, SchemaProp>} [properties] @param {string[]} [required] */
 const fn = (name, description, properties = {}, required = []) => ({
   type: 'function',
   function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } },
@@ -92,11 +118,16 @@ export const TOOL_DEFS = [
   fn('clear_accumulator', "Remove every leg from the user's accumulator."),
 ]
 
-const pct = (p) => (Number.isFinite(p) ? `${Math.round(p * 100)}%` : 'unknown')
-const nameOf = (id, sources) => sources?.[id]?.name || (id === 'model' ? 'BetPredict Model' : id)
+const pct = (/** @type {number | null | undefined} */ p) => (typeof p === 'number' && Number.isFinite(p) ? `${Math.round(p * 100)}%` : 'unknown')
+/** @param {string | undefined} id @param {Sources | undefined} sources */
+const nameOf = (id, sources) => (id != null ? sources?.[id]?.name : undefined) || (id === 'model' ? 'BetPredict Model' : id)
+/** @type {Record<string, string>} */
 const PRICE = { bookmaker: 'bookmaker average', quoted: 'quoted by source', 'model-fair': 'model fair price', estimate: 'estimate (1 ÷ chance)' }
 
-/** Compact selection for a tool result. */
+/**
+ * Compact selection for a tool result.
+ * @param {SlipLeg} o @param {Sources | undefined} sources
+ */
 export function selectionView(o, sources) {
   return {
     id: o.key,
@@ -108,13 +139,16 @@ export function selectionView(o, sources) {
     estimated_chance: pct(o.prob),
     chance_from: o.probFrom ? probFromLabel(o.probFrom) : null,
     odds: o.odds,
-    odds_kind: PRICE[o.oddsKind] ?? 'none',
-    backed_by: o.backers.length ? o.backers.map((b) => nameOf(b, sources)) : ['derived from the probability strip'],
+    odds_kind: PRICE[o.oddsKind ?? ''] ?? 'none',
+    backed_by: o.backers?.length ? o.backers.map((b) => nameOf(b, sources)) : ['derived from the probability strip'],
     ...(marketNote(o.market) ? { note: marketNote(o.market) } : {}),
   }
 }
 
-/** What the user must be told about a market (B13). */
+/**
+ * What the user must be told about a market (B13).
+ * @param {string | null | undefined} market
+ */
 function marketNote(market) {
   if (isHighUncertainty(market)) return 'high uncertainty: one exact score among many; never put in an accumulator unless the user asks for it'
   if (market === DRAW_NO_BET) return 'a draw refunds the stake (counts as odds 1.00 in an accumulator); the chance is given that the match is not drawn'
@@ -122,13 +156,16 @@ function marketNote(market) {
   return null
 }
 
-/** The slip as the model sees it. */
+/**
+ * The slip as the model sees it.
+ * @param {ToolSlip} slip @param {Sources | undefined} sources
+ */
 export function slipView(slip, sources) {
   const s = slipSummary(slip)
   return {
     legs: slip.legs.map((l, i) => {
       const u = l.userOdds != null && l.userOdds === legOdds(l)
-      return { position: i + 1, ...selectionView(l, sources), odds: legOdds(l), odds_kind: u ? "user's own bookmaker price" : PRICE[l.oddsKind] ?? 'none' }
+      return { position: i + 1, ...selectionView(l, sources), odds: legOdds(l), odds_kind: u ? "user's own bookmaker price" : PRICE[l.oddsKind ?? ''] ?? 'none' }
     }),
     combined_odds: s.combinedOdds,
     estimated_chance_all_win: s.chance != null ? `${(s.chance * 100).toPrecision(2)}%` : 'unknown',
@@ -143,6 +180,7 @@ export function slipView(slip, sources) {
   }
 }
 
+/** @template {{ group?: unknown }} T @param {T} o @returns {Omit<T, 'group'>} */
 const strip = (o) => {
   const { group: _g, ...rest } = o
   return rest
@@ -150,6 +188,7 @@ const strip = (o) => {
 
 export const TOOL_NAMES = TOOL_DEFS.map((d) => d.function.name)
 const DEF = new Map(TOOL_DEFS.map((d) => [d.function.name, d.function.parameters]))
+/** @type {Record<string, (v: unknown) => boolean>} */
 const TYPE = {
   string: (v) => typeof v === 'string',
   number: (v) => typeof v === 'number' && Number.isFinite(v),
@@ -158,15 +197,25 @@ const TYPE = {
   array: (v) => Array.isArray(v),
 }
 
-/** Check one value against a schema property. Returns an error message or null. */
+/**
+ * Check one value against a schema property. Returns an error message or null.
+ * @param {string} key @param {unknown} v @param {SchemaProp | undefined} p
+ * @returns {string | null}
+ */
 function checkValue(key, v, p) {
-  if (!TYPE[p.type](v)) return `${key} must be ${p.type === 'integer' ? 'a whole number' : `a ${p.type}`}`
+  if (!p) return `${key} is not expected`
+  const type = TYPE[p.type]
+  if (!type || !type(v)) return `${key} must be ${p.type === 'integer' ? 'a whole number' : `a ${p.type}`}`
   if (p.enum && !p.enum.includes(v)) return `${key} must be one of ${p.enum.join(', ')}`
-  if (p.minimum != null && v < p.minimum) return `${key} must be at least ${p.minimum}`
-  if (p.maximum != null && v > p.maximum) return `${key} must be at most ${p.maximum}`
-  if (p.maxLength != null && v.length > p.maxLength) return `${key} must be at most ${p.maxLength} characters`
-  if (p.pattern && !new RegExp(p.pattern).test(v)) return `${key} has the wrong format`
-  if (p.type === 'array') {
+  if (typeof v === 'number') {
+    if (p.minimum != null && v < p.minimum) return `${key} must be at least ${p.minimum}`
+    if (p.maximum != null && v > p.maximum) return `${key} must be at most ${p.maximum}`
+  }
+  if (typeof v === 'string') {
+    if (p.maxLength != null && v.length > p.maxLength) return `${key} must be at most ${p.maxLength} characters`
+    if (p.pattern && !new RegExp(p.pattern).test(v)) return `${key} has the wrong format`
+  }
+  if (Array.isArray(v)) {
     if (p.minItems != null && v.length < p.minItems) return `${key} needs at least ${p.minItems} item(s)`
     if (p.maxItems != null && v.length > p.maxItems) return `${key} takes at most ${p.maxItems} items`
     for (const item of v) { const e = checkValue(`${key} item`, item, p.items); if (e) return e }
@@ -174,27 +223,38 @@ function checkValue(key, v, p) {
   return null
 }
 
-/** Validate tool arguments against the tool's schema. Returns an error message or null. */
+/**
+ * Validate tool arguments against the tool's schema. Returns an error message or null.
+ * @param {string} name @param {unknown} args
+ */
 export function validateArgs(name, args) {
   const schema = DEF.get(name)
   if (!schema) return `Unknown tool ${name}.`
   if (!args || typeof args !== 'object' || Array.isArray(args)) return 'Tool arguments must be a JSON object.'
-  for (const k of Object.keys(args)) if (!Object.hasOwn(schema.properties, k)) return `Unknown argument "${k}" for ${name}.`
-  for (const k of schema.required) if (args[k] === undefined) return `${name} needs "${k}".`
-  for (const [k, v] of Object.entries(args)) {
+  /** @type {Record<string, unknown>} */
+  const given = /** @type {Record<string, unknown>} */ (args)
+  /** @type {Record<string, SchemaProp>} */
+  const props = schema.properties
+  for (const k of Object.keys(given)) if (!Object.hasOwn(props, k)) return `Unknown argument "${k}" for ${name}.`
+  for (const k of schema.required) if (given[k] === undefined) return `${name} needs "${k}".`
+  for (const [k, v] of Object.entries(given)) {
     if (v === undefined || v === null) continue
-    const e = checkValue(k, v, schema.properties[k])
+    const e = checkValue(k, v, props[k])
     if (e) return e
   }
   return null
 }
 
+/** @type {Record<string, string>} */
 const PROBS_FROM = { market: 'bookmaker prices (margin removed)', model: 'BetPredict model', seeded: 'retired placeholder (not a forecast)' }
+/** @type {Record<string, string>} */
 const OUTCOME = { home: 'home win', draw: 'draw', away: 'away win' }
 
-/** All matches on a slate with their sport. */
+/** @typedef {{ m: ToolMatch, sport: string }} Located a match and its sport */
+/** All matches on a slate with their sport. @param {ToolSlate | null | undefined} slate @returns {Located[]} */
 const matchesOf = (slate) => (slate?.sports || []).flatMap((s) => s.matches.map((m) => ({ m, sport: s.key })))
 
+/** @param {Located} located @param {string} date */
 function fixtureView({ m, sport }, date) {
   return {
     match_id: `${date}|${sport}|${m.id}`,
@@ -209,14 +269,20 @@ function fixtureView({ m, sport }, date) {
   }
 }
 
-/** Expert sources on a match and how they agree on the result (agreement, not probability). */
+/**
+ * Expert sources on a match and how they agree on the result (agreement, not probability).
+ * @param {ToolMatch} m
+ */
 function expertView(m) {
   const c = buildConsensus(m)
   return { expert_sources: expertSources(m), agreement: c.n ? `${c.status}${c.outcome ? `, ${c.counts[c.outcome]} of ${c.n}` : ''}` : 'none' }
 }
-const expertSources = (m) => new Set((m.tips || []).filter((t) => !t.retired && sourceKind(t.source) === 'expert').map((t) => t.source)).size
+const expertSources = (/** @type {ToolMatch} */ m) => new Set((m.tips || []).filter((t) => !t.retired && sourceKind(t.source) === 'expert').map((t) => t.source)).size
 
-/** The slate for `date`: the current one, a retained day, or one of the next days saved ahead. */
+/**
+ * The slate for `date`: the current one, a retained day, or one of the next days saved ahead.
+ * @param {ToolState} state @param {string | undefined} date @returns {ToolSlate | null}
+ */
 function slateFor(state, date) {
   if (date === state.slate?.slateDate) return state.slate
   return [...(state.retained?.slates || []), ...(state.retained?.ahead || [])].find((s) => s?.slateDate === date) ?? null
@@ -227,6 +293,8 @@ function slateFor(state, date) {
  * one team's name. Returns { m, sport } or { error } (unknown, or several matches fit).
  * Before 2026-12-14 only one team's listed name worked: "Espanyol v Celta Vigo", the fixture
  * as shown, and "Tottenham" for "Spurs" were "No match".
+ * @param {ToolSlate} slate @param {string} text @param {ToolState | null} [state]
+ * @returns {Located | { error: string, candidates?: unknown[] }}
  */
 function resolveMatch(slate, text, state = null) {
   const all = matchesOf(slate)
@@ -245,7 +313,7 @@ function resolveMatch(slate, text, state = null) {
 }
 
 const signInRequired = { error: 'sign_in_required', message: 'Saved accumulators belong to an account. Ask the user to sign in (the Sign in button at the top), then try again.' }
-const record = (r) => (r ? { won: r.won, lost: r.lost, void: r.void, settled: r.n, hit_rate: r.accuracy != null ? `${r.accuracy}%` : null, small_sample: r.n < 30 } : null)
+const record = (/** @type {SourceRecord | null | undefined} */ r) => (r ? { won: r.won, lost: r.lost, void: r.void, settled: r.n, hit_rate: r.accuracy != null ? `${r.accuracy}%` : null, small_sample: r.n < 30 } : null)
 
 /**
  * Run one tool. `state` = { slate, slip, sources, stats?, retained?: { dates, slates },
@@ -253,7 +321,10 @@ const record = (r) => (r ? { won: r.won, lost: r.lost, void: r.void, settled: r.
  * Resolves to a JSON-serialisable result; failures are { error } results, never throws
  * for bad input.
  */
-/** The statistics part of get_match_statistics (B12): the provider's data, or why there is none. */
+/**
+ * The statistics part of get_match_statistics (B12): the provider's data, or why there is none.
+ * @param {ToolMatch} m @param {string} sport @param {string | null | undefined} status
+ */
 function statsView(m, sport, status) {
   const s = m.stats
   if (!s) {
@@ -262,7 +333,7 @@ function statsView(m, sport, status) {
         : 'the statistics provider does not cover this match'
     return { league_table: `unavailable: ${why}`, form: `unavailable: ${why}`, head_to_head: `unavailable: ${why}` }
   }
-  const side = (x) => ({
+  const side = (/** @type {StatsSide} */ x) => ({
     team: x.team,
     table: x.table ? { position: x.table.position, of: x.table.tableSize, played: x.table.played, points: x.table.points, goals_for: x.table.goalsFor, goals_against: x.table.goalsAgainst } : 'unavailable (no league table, e.g. a cup)',
     last_5: x.form ? { results_newest_first: x.form.games.map((g) => `${g.result} ${g.venue === 'H' ? 'v' : '@'} ${g.opponent} ${g.goalsFor}-${g.goalsAgainst}`), goals_for: x.form.goalsFor, goals_against: x.form.goalsAgainst } : 'unavailable: no results this season',
@@ -274,43 +345,51 @@ function statsView(m, sport, status) {
   }
 }
 
+/**
+ * @param {string} name @param {unknown} args @param {ToolState} state
+ * @returns {Promise<Record<string, unknown>>}
+ */
 export async function runTool(name, args, state) {
   const invalid = validateArgs(name, args)
   if (invalid) return { error: invalid }
   const { slate } = state
-  const a = args
+  const a = /** @type {ToolArgs} */ (args)
   const filters = {
     sport: typeof a.sport === 'string' ? a.sport : undefined,
-    market: MARKETS.includes(a.market) ? a.market : 'any',
+    market: a.market && MARKETS.includes(a.market) ? a.market : 'any',
     team: typeof a.team === 'string' ? a.team : undefined,
     minProb: Number.isFinite(a.min_prob) ? a.min_prob : undefined,
-    agreement: ['expert', 'agree'].includes(a.agreement) ? a.agreement : 'any',
+    agreement: a.agreement === 'expert' || a.agreement === 'agree' ? a.agreement : 'any',
     // Never a match that has kicked off: the picks are made before the game.
     now: state.now ?? new Date(),
   }
-  const needSlate = () => (slate ? null : { error: 'No prediction slate is available.' })
+  const noSlate = () => ({ error: 'No prediction slate is available.' })
+  const needSlate = () => (slate ? null : noSlate())
   // The day to take selections from (2026-12-14: asked for tomorrow's accumulator, the tools
   // could only offer today's matches and the model gave up after 11 calls).
   const day = a.date && a.date !== slate?.slateDate ? slateFor(state, a.date) : slate
   const needDay = () => (a.date && !day ? { error: `There is no slate for ${a.date}: selections come from the current slate, the retained days, or tomorrow and the day after once published.` } : needSlate())
   // A selection id starts with its day: found on that day's slate.
-  const selectionOn = (id) => findSelection((typeof id === 'string' && slateFor(state, id.split('|')[0])) || slate, id)
+  const selectionOn = (/** @type {unknown} */ id) => findSelection((typeof id === 'string' && slateFor(state, id.split('|')[0])) || slate, id)
+  /** @param {SlipLeg[]} legs @param {Partial<ToolSlip>} [extra] */
   const change = (legs, extra = {}) => {
     state.slip = { ...state.slip, legs, ...extra }
     state.changed = true
     return { ok: true, accumulator: slipView(state.slip, state.sources) }
   }
-  const position = (p) => (Number.isInteger(p) && p >= 1 && p <= state.slip.legs.length ? p - 1 : null)
+  const position = (/** @type {number | undefined} */ p) => (p !== undefined && Number.isInteger(p) && p >= 1 && p <= state.slip.legs.length ? p - 1 : null)
 
   switch (name) {
     case 'find_selections': {
-      if (needDay()) return needDay()
-      const limit = Math.min(25, Math.max(1, Number.isInteger(a.limit) ? a.limit : 10))
+      const miss = needDay()
+      if (miss || !day) return miss ?? noSlate()
+      const limit = Math.min(25, Math.max(1, typeof a.limit === 'number' && Number.isInteger(a.limit) ? a.limit : 10))
       const all = findSelections(day, filters)
       return { total: all.length, selections: all.slice(0, limit).map((o) => selectionView(o, state.sources)) }
     }
     case 'get_match_options': {
-      if (needDay()) return needDay()
+      const miss = needDay()
+      if (miss || !day) return miss ?? noSlate()
       if (!normName(a.team)) return { error: 'Give a team name.' }
       const found = day.sports.flatMap((s) => s.matches.filter((m) => matchFitsName(m, a.team)).map((m) => ({ m, sport: s.key })))
       if (!found.length) return { error: `No match on the ${day.slateDate} slate involves "${a.team}".` }
@@ -323,11 +402,12 @@ export async function runTool(name, args, state) {
       }
     }
     case 'build_accumulator': {
-      if (needDay()) return needDay()
+      const miss = needDay()
+      if (miss || !day) return miss ?? noSlate()
       const out = autoBuild(day, {
         ...filters,
         legs: a.legs,
-        risk: Object.hasOwn(RISK_TIERS, a.risk) ? a.risk : undefined,
+        risk: a.risk !== undefined && Object.hasOwn(RISK_TIERS, a.risk) ? a.risk : undefined,
         minTotalOdds: Number.isFinite(a.min_total_odds) ? a.min_total_odds : undefined,
         maxTotalOdds: Number.isFinite(a.max_total_odds) ? a.max_total_odds : undefined,
       })
@@ -367,7 +447,7 @@ export async function runTool(name, args, state) {
     }
     case 'set_stake': {
       if (!isValidStake(a.stake)) return { error: 'The stake must be a positive amount up to 1,000,000.' }
-      return change(state.slip.legs, { stake: a.stake, ...(CURRENCIES.includes(a.currency) ? { currency: a.currency } : {}) })
+      return change(state.slip.legs, { stake: a.stake, ...(a.currency !== undefined && CURRENCIES.includes(a.currency) ? { currency: a.currency } : {}) })
     }
     case 'get_fixtures': {
       const dates = state.retained?.dates ?? (slate ? [slate.slateDate] : [])
@@ -393,19 +473,19 @@ export async function runTool(name, args, state) {
       }
     }
     case 'get_match_predictions': {
-      if (needSlate()) return needSlate()
-      const hit = resolveMatch(slate, a.match, state)
-      if (hit.error) return hit
+      if (!slate) return noSlate()
+      const hit = resolveMatch(slate, String(a.match), state)
+      if ('error' in hit) return hit
       const { m } = hit
       const rho = state.stats?.dependence?.rho ?? null
       const c = buildConsensus(m, { rho })
       const cp = consensusProbability(m, c, state.stats?.consensusModel, rho)
-      const pct = (p) => `${Math.round(p * 1000) / 10}%`
+      const pct = (/** @type {number} */ p) => `${Math.round(p * 1000) / 10}%`
       return {
         match: `${m.home} v ${m.away}`,
         predictions: (m.tips || []).filter((t) => !t.retired).map((t) => ({
           provider: nameOf(t.source, state.sources), kind: sourceKind(t.source), market: t.market, pick: t.pick,
-          odds: t.odds ?? null, odds_kind: PRICE[t.oddsKind] ?? 'none', ...(t.confidence != null ? { confidence: `${t.confidence}/5 as stated by the provider` } : {}),
+          odds: t.odds ?? null, odds_kind: PRICE[t.oddsKind ?? ''] ?? 'none', ...(t.confidence != null ? { confidence: `${t.confidence}/5 as stated by the provider` } : {}),
         })),
         expert_consensus: {
           experts: c.n,
@@ -428,20 +508,20 @@ export async function runTool(name, args, state) {
       }
     }
     case 'get_match_statistics': {
-      if (needSlate()) return needSlate()
-      const hit = resolveMatch(slate, a.match, state)
-      if (hit.error) return hit
+      if (!slate) return noSlate()
+      const hit = resolveMatch(slate, String(a.match), state)
+      if ('error' in hit) return hit
       const { m, sport } = hit
       const providers = [...new Set((m.tips || []).filter((t) => !t.retired).map((t) => t.source))]
       const bySourceSport = state.stats?.predictions?.bySourceSport ?? {}
       return {
         match: `${m.home} v ${m.away}`, sport, league: m.league || null, kickoff: kickoffText(m),
         result: m.result?.score ?? null,
-        probabilities: m.probs ? { home_win: pct(m.probs.home), draw: m.probs.draw != null ? pct(m.probs.draw) : null, away_win: pct(m.probs.away), source: PROBS_FROM[probsSourceOf(m)] ?? 'unknown' } : 'unavailable: no probability strip for this match',
+        probabilities: m.probs ? { home_win: pct(m.probs.home), draw: m.probs.draw != null ? pct(m.probs.draw) : null, away_win: pct(m.probs.away), source: PROBS_FROM[probsSourceOf(m) ?? ''] ?? 'unknown' } : 'unavailable: no probability strip for this match',
         goal_model: m.goals && Number.isFinite(m.goals.lambda)
           ? { expected_home_goals: Math.round(m.goals.lambda * 100) / 100, expected_away_goals: Math.round(m.goals.mu * 100) / 100, totals_from_market: m.goals.totalsAssumed === false }
           : 'unavailable: no bookmaker prices to fit a goal model',
-        provider_records_on_this_sport: providers.map((s) => ({ provider: nameOf(s, state.sources), record: record(bySourceSport[s]?.[sport]) ?? 'no settled predictions in the window' })),
+        provider_records_on_this_sport: providers.map((s) => ({ provider: nameOf(s, state.sources), record: record(s != null ? bySourceSport[s]?.[sport] : undefined) ?? 'no settled predictions in the window' })),
         record_window_days: state.stats?.windowDays ?? null,
         record_days_with_graded_picks: state.stats?.settledDays ?? null,
         ...statsView(m, sport, slate.statsMeta?.status),
@@ -451,11 +531,11 @@ export async function runTool(name, args, state) {
     case 'calculate_accumulator': {
       let legs = state.slip.legs
       if (a.selection_ids) {
-        if (needSlate()) return needSlate()
+        if (!slate) return noSlate()
         const found = a.selection_ids.map((id) => selectionOn(id))
         const bad = a.selection_ids.filter((_, i) => !found[i])
         if (bad.length) return { error: `Unknown selection id(s): ${bad.join(', ')}. Use find_selections or get_match_options.` }
-        legs = found.map(strip)
+        legs = found.map((o) => strip(/** @type {NonNullable<typeof o>} */ (o)))
       }
       if (!legs.length) return { error: 'No legs: give selection_ids or build an accumulator first.' }
       const slip = { legs, stake: a.stake ?? state.slip.stake, currency: state.slip.currency }
@@ -485,7 +565,7 @@ export async function runTool(name, args, state) {
     }
     case 'load_saved_accumulator': {
       if (!state.user || !state.getDb) return signInRequired
-      const x = await (await state.getDb()).getAccumulator(state.user.id, a.id)
+      const x = await (await state.getDb()).getAccumulator(state.user.id, String(a.id))
       if (!x) return { error: `No saved accumulator with id ${a.id}. Use list_saved_accumulators.` }
       const clean = sanitizeSlip(x)
       return { loaded: x.name || '(no name)', ...change(clean.legs, { stake: clean.stake, currency: clean.currency }) }

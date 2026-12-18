@@ -20,26 +20,42 @@ import { dcRates, outcomeProbs } from './dixon-coles.mjs'
 import { poolProbs, POOL_WEIGHT } from './dc-walkforward.mjs'
 import { logger } from '../../../shared/logger.mjs'
 
+/**
+ * The published model file, once `validateModelFile` (shared/models/dc-file.mjs) has passed it.
+ * `monitor` is added at run time from the live monitor (model-monitor.mjs).
+ * @typedef {{ kind: string, text?: string, testSeason?: number, skill?: unknown, n?: number,
+ *   pool?: { kind: string, skill?: unknown, n?: number } }} ModelVerdict
+ * @typedef {{ fitDate: string, xi: number, matches: number, intercept: number, home: number, rho: number,
+ *   attack: Record<string, number>, defence: Record<string, number>, teams: string[], verdict: ModelVerdict,
+ *   dynamic?: { adopted: boolean, kappa: number } }} ModelDivision
+ * @typedef {{ n?: number, max?: number, tripped?: boolean, unavailable?: boolean }} MonitorEntry
+ * @typedef {{ version: number, model: string, createdAt: string, source?: unknown,
+ *   divisions: Record<string, ModelDivision>, monitor?: Record<string, MonitorEntry> }} FootballModel
+ */
+
+const message = (/** @type {unknown} */ e) => (e instanceof Error ? e.message : String(e))
+
 export const MODEL_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'config', 'models', 'football-dc.json')
 export const MAX_FIT_AGE_DAYS = 14
 
 /**
  * The published model, or null when there is none. An unreadable or invalid file is reported
  * through `warn` and also gives null: a bad file must never put numbers on the site.
+ * @returns {Promise<FootballModel | null>}
  */
 export async function loadFootballModel(file = MODEL_FILE, { warn = (/** @type {string} */ detail) => logger('warn', 'model_unavailable', { detail }) } = {}) {
   let raw
   try {
     raw = await readFile(file, 'utf8')
   } catch (e) {
-    if (e.code !== 'ENOENT') warn(`[model] could not read ${file}: ${e.message}; the model stays off`)
+    if (/** @type {NodeJS.ErrnoException} */ (e).code !== 'ENOENT') warn(`[model] could not read ${file}: ${message(e)}; the model stays off`)
     return null
   }
   let parsed
   try {
     parsed = JSON.parse(raw)
   } catch (e) {
-    warn(`[model] ${file} is not JSON (${e.message}); the model stays off`)
+    warn(`[model] ${file} is not JSON (${message(e)}); the model stays off`)
     return null
   }
   const check = validateModelFile(parsed)
@@ -55,11 +71,15 @@ const DAY_MS = 86_400_000
 /**
  * The football model's forecast for a fixture: { probs: { home, draw, away }, meta } when the
  * gate is open, else { probs: null, reason }.
+ * @param {{ league?: unknown, home?: unknown, away?: unknown }} fix
+ * @param {FootballModel | null | undefined} model
+ * @param {string} dateISO
+ * @param {{ maxAgeDays?: number, marketProbs?: { home: number, draw: number, away: number } | null }} [opts]
  */
 export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FIT_AGE_DAYS, marketProbs = null } = {}) {
   if (!model) return { probs: null, reason: 'No published football model (config/models/football-dc.json).' }
   const where = resolveFixture(fix, model.divisions)
-  if (!where.ok) return { probs: null, reason: `Model not used: ${where.reason}.` }
+  if (where.ok === false) return { probs: null, reason: `Model not used: ${where.reason}.` }
   const d = model.divisions[where.div]
   const blend = d.verdict.kind !== 'model' && d.verdict.pool?.kind === 'model'
   if (d.verdict.kind !== 'model' && !blend) return { probs: null, reason: `Model not used for ${where.div}: ${d.verdict.text ?? `verdict ${d.verdict.kind}`}.` }
@@ -68,13 +88,14 @@ export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FI
   if (age > maxAgeDays) return { probs: null, reason: `Model not used for ${where.div}: its fit is ${Math.round(age)} days old (at most ${maxAgeDays}); run npm run model:fit.` }
   const live = model.monitor?.[where.div]
   if (live?.unavailable) return { probs: null, reason: `Model not used for ${where.div}: its live monitor could not be read this run.` }
-  if (live?.tripped) return { probs: null, reason: `Model not used for ${where.div}: on ${live.n} settled matches since its fit the closing market beat it (live e-value ${live.max.toFixed(1)} ≥ 20, α = 5 %); it returns with the next fit.` }
-  const mk = marketProbs && [marketProbs.home, marketProbs.draw, marketProbs.away]
+  if (live?.tripped) return { probs: null, reason: `Model not used for ${where.div}: on ${live.n} settled matches since its fit the closing market beat it (live e-value ${Number(live.max).toFixed(1)} ≥ 20, α = 5 %); it returns with the next fit.` }
+  const mk = marketProbs ? [marketProbs.home, marketProbs.draw, marketProbs.away] : null
   if (blend && !(mk && mk.every((p) => Number.isFinite(p) && p >= 0))) return { probs: null, reason: `Model not used for ${where.div}: only its 50/50 blend with the market beat the market, and this match has no market price.` }
   const { lambda, mu, rho } = dcRates(fitOf(d), where.home, where.away)
   const dc = outcomeProbs(scoreMatrix(lambda, mu, clampRho(rho, lambda, mu)))
-  const [home, draw, away] = blend ? poolProbs(dc, mk) : dc
-  const v = blend ? d.verdict.pool : d.verdict
+  // `blend` is only reached with a usable market vector (checked above).
+  const [home, draw, away] = blend && mk ? poolProbs(dc, mk) : dc
+  const v = (blend ? d.verdict.pool : d.verdict) ?? d.verdict
   return {
     probs: { home, draw, away },
     meta: {

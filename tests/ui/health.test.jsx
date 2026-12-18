@@ -38,6 +38,15 @@ describe('Health page', () => {
     expect(screen.queryByText('Backup')).toBeNull()
     expect(sloCheck(undefined, 'x')).toBeNull()
   })
+
+  it('holds the settle and backup rows while the first check runs, so the list does not jump', () => {
+    render(<Health {...base} health={null} origins={{}} stats={null} retainedDates={[]} />)
+    for (const label of ['Settlement', 'Backup']) {
+      expect(row(label)).toHaveClass('check--unknown')
+      expect(row(label)).toHaveTextContent('Checking…')
+    }
+    expect(screen.getAllByRole('listitem')).toHaveLength(8)
+  })
 })
 
 describe('the Health page before its first check returns', () => {

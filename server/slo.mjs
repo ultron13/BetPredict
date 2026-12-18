@@ -24,22 +24,37 @@ export const SLO_TARGETS = {
   backup: { okHours: 26, warnHours: 50 },
 }
 
+/** @type {Record<string, number>} */
 const RANK = { ok: 0, off: 0, unknown: 1, warn: 2, breach: 3 }
+/** @param {number} v @param {number} ok @param {number} warn */
 const grade = (v, ok, warn) => (v <= ok ? 'ok' : v <= warn ? 'warn' : 'breach')
+/** @param {string | null | undefined} iso @param {number} now */
 const minutesSince = (iso, now) => {
   const t = Date.parse(iso ?? '')
   return Number.isFinite(t) ? Math.max(0, Math.round((now - t) / 60_000)) : null
 }
 
-// The newest successful job of `type` among the records, in any order.
-const lastOk = (jobs, type) => jobs
-  .filter((j) => j?.type === type && j.status === 'ok' && Number.isFinite(Date.parse(j.finishedAt ?? '')))
-  .reduce((best, j) => (!best || Date.parse(j.finishedAt) > Date.parse(best.finishedAt) ? j : best), null)
+/** @typedef {{ type?: string, status?: string, finishedAt?: string } | null | undefined} JobRecord */
+
+/**
+ * The newest successful job of `type` among the records, in any order.
+ * @param {JobRecord[]} jobs @param {string} type
+ */
+const lastOk = (jobs, type) => {
+  /** @type {{ finishedAt: string } | null} */
+  let best = null
+  for (const j of jobs) {
+    if (j?.type !== type || j.status !== 'ok' || !j.finishedAt || !Number.isFinite(Date.parse(j.finishedAt))) continue
+    if (!best || Date.parse(j.finishedAt) > Date.parse(best.finishedAt)) best = { ...j, finishedAt: j.finishedAt }
+  }
+  return best
+}
 
 /**
  * The objectives from what the server can read cheaply: the latest slate's build time, job
  * records (the last success of each type plus recent jobs, any order), the loaded model file
  * (or null), and whether a backup is scheduled here.
+ * @param {{ slateGeneratedAt?: string | null, jobs?: JobRecord[] | null, model?: { divisions?: Record<string, { fitDate?: string }> } | null, backups?: boolean, now?: number }} [input]
  */
 export function pipelineSlo({ slateGeneratedAt = null, jobs = null, model = null, backups = false, now = Date.now() } = {}) {
   const t = SLO_TARGETS
@@ -61,7 +76,7 @@ export function pipelineSlo({ slateGeneratedAt = null, jobs = null, model = null
   let modelObj
   if (!model) modelObj = { status: 'off', note: 'no published football model' }
   else {
-    const fits = Object.values(model.divisions ?? {}).map((d) => Date.parse(d.fitDate)).filter(Number.isFinite)
+    const fits = Object.values(model.divisions ?? {}).map((d) => Date.parse(d.fitDate ?? '')).filter(Number.isFinite)
     if (!fits.length) modelObj = { status: 'unknown', note: 'the model file has no fit dates' }
     else {
       const days = Math.floor((now - Math.max(...fits)) / 86_400_000)
@@ -80,6 +95,6 @@ export function pipelineSlo({ slateGeneratedAt = null, jobs = null, model = null
   }
 
   const objectives = { slate, settlement, backup, model: modelObj }
-  const status = Object.values(objectives).reduce((w, o) => (RANK[o.status] > RANK[w] ? o.status : w), 'ok')
+  const status = Object.values(objectives).reduce((w, o) => ((RANK[o.status] ?? 0) > (RANK[w] ?? 0) ? o.status : w), 'ok')
   return { status: status === 'off' ? 'ok' : status, objectives }
 }

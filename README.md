@@ -519,7 +519,11 @@ scripts/fetch-predictions.mjs  ──▶  Redis (slate:DATE, 31-day TTL)  ──
 request per 10 retained days, the 12 free-plan competitions) and TheSportsDB (free key "123":
 only a few events a day). Preview sites shorten names ("Nottm Forest", "Qpr"), so a score is
 matched to a fixture by team identity (`shared/identity.mjs`), only among results of the slate's
-own date and the next day, and never when two results fit. **Without a result key most matches
+own date and the next day, and never when two results fit. Every score is validated first
+(whole numbers 0–999, real team names, a real date); a malformed one is refused and logged
+(`result_rejected`). When two sources disagree, the first in that order stands, except that a
+manual override replaces any of them; each disagreement is logged (`result_conflict`) and
+counted in the run's summary. **Without a result key most matches
 stay pending**: on 2026-12-07 the free sources settled 0 of the 42 tipped matches of 4–5 Dec.
 
 The slate date is the local date in `SLATE_TZ` (default Africa/Johannesburg), not UTC.
@@ -537,6 +541,7 @@ Code layout:
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
 - `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
+- `shared/value.mjs` — EV, edge, implied probability and fair odds, with 95 % intervals across bookmakers.
 - `shared/ratings/elo.mjs`, `shared/ratings/glicko2.mjs`, `shared/ratings/pi.mjs` — rating engines
   with sourced constants; `shared/ratings/index.mjs` — the verified method per sport, or why there is none.
 - `shared/calibration.mjs` — calibration fits (Platt, beta, isotonic, power map), reliability bins, ECE, Murphy, walk-forward.
@@ -722,6 +727,16 @@ Provenance rules (slate schema v2):
 - `probsSource` says whether the probability strip is **market-implied** (margin removed by the
   power method, p = π^k; the match's `market` record keeps the booksum, k, bookmaker count and
   snapshot time) or a **model estimate**. Bookmaker probabilities are never presented as expert opinion.
+- **Expected value with an interval** (`shared/value.mjs`). For a price `o` and a probability `p`,
+  EV = p·o − 1, implied probability = 1/o and fair odds = 1/p. Each bookmaker that prices every
+  outcome gives its own margin-free probability; the match's `market.intervals` holds a 95 %
+  Student-t interval across them (`market.intervalBooks` books), and `market.best` the best price
+  per outcome with its bookmaker. EV is linear in p, so the interval maps straight onto EV. The
+  verdict is **+EV** only when the whole interval is above zero, **−EV** when it is all below,
+  "Unclear" when it spans zero and "No interval" with fewer than two complete books or a model
+  probability (model parameter uncertainty is not published yet). The match details show EV for
+  every bookmaker or quoted result pick, never for the model's own fair price, and a best-price
+  table in the market panel. EV is an estimate, never a promise of profit.
 - **Expert consensus** counts one vote per provider on the match-result market; tips that cannot
   be mapped to an outcome are ignored, never guessed. The market and the model are shown beside
   the vote, not inside it. Agreement is shown as a count ("3 of 3 sources"), never as a
@@ -841,6 +856,7 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET /api/slate?date=YYYY-MM-DD` | Slate for a date (defaults to the most recent). 400 on a malformed date. `&tickets=count` (S-14): the same slate with `accumulators: []`, no `mixed`, and `ticketCount` (built tickets); the app loads the next days this way; any other `tickets` value is 400 |
 | `GET /api/dates` | Retained dates with won / lost / void / pending counts; a fixture listed on several slates is counted on one date only (`duplicates` = how many were left out of that date, `duplicateIds` = which, as `sport|id`) |
 | `GET /api/stats?days=` | Accuracy over the last `days` (7, 14 or 31; default 31; 400 otherwise): `overall`, `bySource`, `bySport`, `byMarket`, `daily` (match level) and `predictions.*` (individual tips); each fixture counts once even when it sat on several slates (`duplicates`), and accumulator legs count once per size |
+| `GET /api/backtest?sport=&league=&market=&source=&from=&to=` | The backtesting dashboard over the retained history: every graded prediction (each fixture once, each source / market / pick once per match), filtered by exact `sport`, `league`, `market` group and `source` and by slate dates `from`–`to` (`YYYY-MM-DD`; 400 `invalid_date` / `invalid_date_range` / `invalid_filter`). Returns `overall`, `bySource`, `byMarket`, `byLeague`, `bySport` (each: `won`, `lost`, `void`, `n`, `hitRate` with 95 % Wilson `ci`, `staked`, `profit` and `yield` with a 95 % t-interval `yieldCi`, at one unit per pick with a bookmaker or quoted price), `daily` (profit and running total) and `facets` (the values each filter can take) |
 | `GET /api/sports?date=` | Sport list + counts for a date |
 | `GET /api/accumulators/history?status=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise) |
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |
@@ -850,6 +866,7 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
 | `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `mfaEnabled`, `createdAt`; never the hash or a second-factor secret) or 401 |
 | `POST /api/auth/password` | Signed in: `{ currentPassword, newPassword }` → `{ user }`. Every session ends and this browser gets a new cookie. 401 `invalid_credentials` (`field: currentPassword`), 400 with `field: newPassword`, 429 after 10 attempts per account and IP in 15 minutes |
+| `POST /api/auth/self-exclusion` | Signed in: `{ period, confirm: true }` with `period` one of `24h`, `7d`, `30d`, `6m`, `1y` → `{ user }` with `excludedUntil`. Starts a break, or lengthens a running one (never shortens it). While it runs every other `/api` route except `/api/auth/*`, `/api/health`, `/api/live` and `/api/metrics` answers this account 403 `self_excluded` with `until` (administrators keep `/api/admin`). 400 with `field: period` or `field: confirm`; 429 after 10 attempts in 15 minutes |
 | `POST /api/auth/mfa/setup` | Signed in: `{ password }` → `{ secret, uri }` (base32 secret and `otpauth://` URI for an authenticator app; the only response that carries the secret). 503 `mfa_unavailable` without `MFA_KEY`; 409 `mfa_enabled` |
 | `POST /api/auth/mfa/enable` | Signed in: `{ code }` (the first code from the app) → `{ recoveryCodes }` (8 single-use codes, shown once). 400 `invalid_code`; 409 `mfa_not_set_up` |
 | `POST /api/auth/mfa/disable` | Signed in: `{ password, code }` (a current code or a recovery code) → `{ user }`. 401 for a wrong password, 400 `invalid_code`, 409 `mfa_not_enabled` |
@@ -885,6 +902,14 @@ In dev, Vite proxies `/api` → `:3001`, so the same relative paths work in dev 
   navigating on from it shows the gate again.
 - An 18+ notice with a link to that page appears on the dashboard, Predictions, Accumulators, the
   builder and the assistant.
+- **Take a break** (self-exclusion, `shared/self-exclusion.mjs`): in account settings a signed-in
+  user closes predictions, statistics, accumulators and the assistant to their account for 24 hours,
+  7 or 30 days, 6 months or a year, after confirming it cannot be ended early. The server enforces it
+  (403 `self_excluded`); every page but the responsible-gambling page shows a break screen with
+  the end date and support links. A new choice can only lengthen a running break; it ends by itself.
+  Saved accumulators and conversations are kept. Signing out shows the public site, as for any
+  visitor; the screen points to bookmaker and national self-exclusion schemes for a break from
+  betting itself.
 
 ### Accounts and security
 
@@ -964,6 +989,8 @@ promoted from the console's **Users** panel.
 | `REDIS_URL` | `redis://127.0.0.1:6379` | |
 | `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
+| `BOT_GUARD` | block | Bot protection on the public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`): `block` refuses HTTP automation libraries and requests without a User-Agent (403 `automated_client`) and bursts (429); `log` only logs `bot_refused` and counts `bp_bot_refusals_total`; `off` turns it off |
+| `BOT_BURST_LIMIT` | 40 | Public prediction reads per client IP per 10 s (5–10000) |
 | `LOG_LEVEL` | info | Lowest level written: `debug`, `info`, `warn` or `error` (structured logger, `shared/logger.mjs`) |
 | `LOG_FORMAT` | json | `json` (one object per line, secrets redacted) or `pretty` (readable, for a terminal) |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |

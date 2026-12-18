@@ -126,6 +126,26 @@ describe('API', () => {
     expect(res.body.daily).toHaveLength(2)
   })
 
+  it('GET /api/backtest reports the filtered track record and rejects bad filters (Phase 3)', async () => {
+    const priced = match({ id: 'bt', home: 'Lyon', away: 'Nice', league: 'Ligue 1', tips: [{ source: 'oddsapi', market: 'Match Result', pick: 'Lyon to win', odds: 2.5, oddsKind: 'bookmaker' }], result: { status: 'won', score: '1-0', tip: { source: 'oddsapi', market: 'Match Result' }, tipResults: ['won'] } })
+    const store = fakeStore({ '2026-12-03': slate('2026-12-03', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [priced] }]) })
+    const app = createApp({ store })
+    const all = await request(app).get('/api/backtest')
+    expect(all.status).toBe(200)
+    expect(all.body).toMatchObject({ windowDays: 31, overall: { won: 1, n: 1, staked: 1, profit: 1.5, yield: 1.5 }, facets: { leagues: ['Ligue 1'], sources: ['oddsapi'], from: '2026-12-03', to: '2026-12-03' } })
+    expect(all.headers['cache-control']).toMatch(/max-age/)
+    const none = await request(app).get('/api/backtest?league=Serie%20A&from=2026-12-01')
+    expect(none.body.overall.n).toBe(0)
+    expect(none.body.filters).toEqual({ league: 'Serie A', from: '2026-12-01' })
+    for (const [q, code] of [['from=2026-02-30x', 'invalid_date'], ['from=2026-12-05&to=2026-12-01', 'invalid_date_range']]) {
+      const res = await request(app).get(`/api/backtest?${q}`)
+      expect(res.status).toBe(400)
+      expect(res.headers['content-type']).toMatch(/problem\+json/)
+      expect(res.body).toMatchObject({ error: code, status: 400 })
+    }
+    expect(store.getSlates).toHaveBeenCalledTimes(1) // the retained slates and the ledger are cached
+  })
+
   it('GET /api/stats?days= limits the window and rejects other periods', async () => {
     const app = createApp({ store: fakeStore(data) })
     const week = await request(app).get('/api/stats?days=7')

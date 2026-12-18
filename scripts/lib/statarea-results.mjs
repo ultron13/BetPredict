@@ -14,6 +14,12 @@ import { EXTRA_TIME_POSSIBLE, isTipped } from '../../shared/coverage.mjs'
 import { STATAREA_URL, parseStatareaPostponed, statareaZone, statareaPageDates } from './providers.mjs'
 import { sameFixture } from '../../shared/identity.mjs'
 
+/**
+ * @typedef {import('./soccervital-results.mjs').SrSlate} SrSlate
+ * @typedef {{ home: string, away: string, hg: number, ag: number, competition: string, time?: string | null }} StatareaFinal
+ * @typedef {{ home: string, away: string, competition: string, abandoned?: boolean, date: string }} StatareaPostponed
+ */
+
 export { EXTRA_TIME_POSSIBLE, parseStatareaPostponed }
 export const STATAREA_RESULT_DAYS = 3
 
@@ -23,10 +29,15 @@ export const STATAREA_RESULT_DAYS = 3
  */
 export const statareaEnabled = (env = process.env) => env.STATAREA_RESULTS === '1'
 
-const text = (s) => s.replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').trim()
+const text = (/** @type {string} */ s) => s.replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').trim()
 
-/** [{ home, away, hg, ag, competition }] from a Statarea date page, league matches only. */
+/**
+ * [{ home, away, hg, ag, competition }] from a Statarea date page, league matches only.
+ * @param {unknown} html
+ * @returns {StatareaFinal[]}
+ */
 export function parseStatareaFinals(html, { withTime = false } = {}) {
+  /** @type {StatareaFinal[]} */
   const out = []
   for (const block of String(html).split("<div class='competition").slice(1)) {
     const competition = text(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '')
@@ -47,12 +58,14 @@ export function parseStatareaFinals(html, { withTime = false } = {}) {
  * postponed or abandoned: `m.postponed = { source, competition, abandoned?, checkedAt }`. Nothing is graded: the tips
  * stay unsettled (a postponed match may be replayed, and how its tips settle is a bookmaker's
  * rule), but the match no longer reads as awaiting a result. Returns how many were marked.
+ * @param {SrSlate | null | undefined} slate
+ * @param {Array<{ home: string, away: string, competition?: string, abandoned?: boolean, date?: string }>} postponed
  */
 export function markPostponed(slate, postponed, checkedAt = new Date().toISOString()) {
   let n = 0
   const day = postponed.filter((p) => p.date === slate?.slateDate)
   if (!day.length) return 0
-  for (const sp of slate.sports ?? []) {
+  for (const sp of slate?.sports ?? []) {
     if (sp.key !== 'football') continue
     for (const m of sp.matches ?? []) {
       if (m.result || m.postponed) continue
@@ -65,36 +78,46 @@ export function markPostponed(slate, postponed, checkedAt = new Date().toISOStri
   return n
 }
 
-const hasOpenTip = (s) => (s?.sports ?? []).some((sp) => sp.key === 'football' && (sp.matches ?? []).some((m) => !m.result && isTipped(m)))
+const hasOpenTip = (/** @type {SrSlate | null | undefined} */ s) => (s?.sports ?? []).some((sp) => sp.key === 'football' && (sp.matches ?? []).some((m) => !m.result && isTipped(/** @type {import('../../shared/coverage.mjs').CovMatch} */ (m))))
 
 /**
  * Scores for the slates whose local day is over (up to STATAREA_RESULT_DAYS days back) and that
  * still have an unsettled tipped football match; each dated by its slate.
+ * @param {Array<SrSlate | null | undefined>} slates
+ * @param {StatareaOptions} opts
  */
 export async function statareaFinals(slates, opts) {
   return (await statareaPages(slates, opts)).finals
 }
 
-/** The same date pages read once: their final scores and their postponed matches, each dated by its slate. */
-export async function statareaPages(slates, { fetchHtml, now = new Date(), log = (..._args) => {} }) {
+/**
+ * The same date pages read once: their final scores and their postponed matches, each dated by its slate.
+ * @typedef {{ fetchHtml: (url: string) => Promise<string>, now?: Date, log?: (msg: string) => void }} StatareaOptions
+ * @param {Array<SrSlate | null | undefined>} slates
+ * @param {StatareaOptions} opts
+ */
+export async function statareaPages(slates, { fetchHtml, now = new Date(), log = () => {} }) {
   const today = localDate(now, slateZone())
+  /** @type {Array<Omit<StatareaFinal, 'time'> & { date: string }>} */
   const finals = []
+  /** @type {StatareaPostponed[]} */
   const postponed = []
   for (const s of slates) {
     const d = s?.slateDate
-    if (!d || !(today > d && today <= addDays(d, STATAREA_RESULT_DAYS)) || !hasOpenTip(s)) continue
+    if (!d || !today || !(today > d && today <= addDays(d, STATAREA_RESULT_DAYS)) || !hasOpenTip(s)) continue
     // The page is dated in the visitor's zone (production: New York): read every page that
     // covers the slate's day, and keep the rows whose start falls on it (2026-12-13).
+    /** @type {string | null} */
     let zone = null
     const seen = new Set()
-    const read = async (pd) => {
+    const read = async (/** @type {string} */ pd) => {
       const url = `${STATAREA_URL}/date/${pd}`
       try {
         const html = await fetchHtml(url)
-        zone ??= statareaZone(html)
-        const onSlate = (r) => {
-          if (!zone) return pd === d
-          const k = r.time ? zonedToUtc(pd, r.time, zone) : null
+        const z = (zone ??= statareaZone(html))
+        const onSlate = (/** @type {{ time?: string | null }} */ r) => {
+          if (!z) return pd === d
+          const k = r.time ? zonedToUtc(pd, r.time, z) : null
           return k ? localDate(new Date(k), slateZone()) === d : pd === d
         }
         for (const r of parseStatareaFinals(html, { withTime: true })) {
@@ -110,7 +133,7 @@ export async function statareaPages(slates, { fetchHtml, now = new Date(), log =
           postponed.push({ ...rest, date: d })
         }
       } catch (e) {
-        log(`[settle] Statarea ${url}: ${e.message}`)
+        log(`[settle] Statarea ${url}: ${/** @type {Error} */ (e).message}`)
       }
     }
     await read(d)

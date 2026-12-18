@@ -1,6 +1,6 @@
 // Client for the signed-in user's saved accumulators (server/accumulators.mjs).
 
-import { ApiError, apiCall as call } from './http.js'
+import { ApiError, apiCall as call, idempotencyKey } from './http.js'
 
 export { ApiError as SyncError }
 
@@ -15,7 +15,9 @@ export const fromServer = (a) => ({
 
 export const remoteAccumulators = {
   list: async () => (await call('GET', '/api/accumulators')).map(fromServer),
-  create: async (s) => fromServer(await call('POST', '/api/accumulators', { ...syncFields(s), ...(s.source ? { source: s.source } : {}) })),
+  // Keyed by the local id: if the answer is lost and the call retried, the server returns the
+  // accumulator it already made instead of saving a duplicate (server/idempotency.mjs).
+  create: async (s) => fromServer(await call('POST', '/api/accumulators', { ...syncFields(s), ...(s.source ? { source: s.source } : {}) }, s.id ? { idempotencyKey: idempotencyKey('acca-create', s.id) } : {})),
   /** `ifRev`: the revision this edit is based on; a stale one is refused with 409 'conflict' (B-04). */
   update: async (id, s, ifRev) => fromServer(await call('PUT', `/api/accumulators/${encodeURIComponent(id)}`, { ...syncFields(s), ...(Number.isInteger(ifRev) ? { ifRev } : {}) })),
   remove: (id) => call('DELETE', `/api/accumulators/${encodeURIComponent(id)}`),

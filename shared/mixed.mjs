@@ -18,12 +18,25 @@ export const MIN_NEW_MATCHES = 3
 export const NEW_SHARE = 0.15
 export const MAX_BATCHES = 6
 
+/**
+ * @typedef {import('./accumulators.mjs').AccMatch} AccMatch
+ * @typedef {import('./accumulators.mjs').LegRef} LegRef
+ * @typedef {{ slateDate: string, sports?: Array<{ key: string, name?: string, matches?: AccMatch[] }> }} DaySlate
+ * @typedef {{ id?: string, matchKeys?: string[], days?: string[], matches?: number, tickets?: Array<{ legs?: LegRef[] }> }} Batch
+ */
+
+/** @type {Set<unknown>} */
 const SETTLED = new Set(['won', 'lost', 'void'])
 
-/** Open games with at least one possible leg, as `date|sport|id` keys, from the given slates. */
+/**
+ * Open games with at least one possible leg, as `date|sport|id` keys, from the given slates.
+ * @param {Array<DaySlate | null | undefined>} slates @param {Date | string | number | null} now
+ */
 function poolOf(slates, now) {
   const cutoff = now ? new Date(now).getTime() : null
+  /** @type {Map<string, { key: string, name?: string, matches: AccMatch[] }>} */
   const sports = new Map()
+  /** @type {string[]} */
   const keys = []
   for (const s of slates) {
     if (!s?.sports) continue
@@ -32,19 +45,23 @@ function poolOf(slates, now) {
         if (m.result) continue
         if (cutoff != null && m.kickoffUtc && Date.parse(m.kickoffUtc) <= cutoff) continue
         if (!legCandidates(m, sp.key).length) continue
-        if (!sports.has(sp.key)) sports.set(sp.key, { key: sp.key, name: sp.name, matches: [] })
-        sports.get(sp.key).matches.push({ ...m, day: s.slateDate })
+        const entry = sports.get(sp.key) ?? /** @type {{ key: string, name?: string, matches: AccMatch[] }} */ (sports.set(sp.key, { key: sp.key, name: sp.name, matches: [] }).get(sp.key))
+        entry.matches.push({ ...m, day: s.slateDate })
         keys.push(`${s.slateDate}|${sp.key}|${m.id}`)
       }
     }
   }
-  return { sports: [...sports.values()], keys, days: [...new Set(slates.filter((s) => s?.sports).map((s) => s.slateDate))] }
+  return { sports: [...sports.values()], keys, days: [...new Set(slates.flatMap((s) => (s?.sports ? [s.slateDate] : [])))] }
 }
 
 /**
  * The batches after this run: `batches` unchanged, plus a new one when the pool (today first,
  * then the following days) spans two days or more and is new enough. Pure; `now` leaves out
  * games that have kicked off.
+ * @template {Batch} B
+ * @param {B[] | undefined} batches
+ * @param {Array<DaySlate | null | undefined>} slates
+ * @param {{ now?: Date | string | number | null, sizes?: number[], tickets?: number }} [opts]
  */
 export function addMixedBatch(batches = [], slates, { now = null, sizes = ACCA_SIZES, tickets = MIXED_TICKETS_PER_SIZE } = {}) {
   const pool = poolOf(slates, now)
@@ -76,23 +93,30 @@ export function addMixedBatch(batches = [], slates, { now = null, sizes = ACCA_S
  * Settlement for mixed tickets (I-21): each leg on another day's slate gets that slate's
  * grade as `leg.result`. `slatesByDate` maps a date to its slate. Returns the number of legs
  * whose grade changed (so the caller knows to save).
+ * @param {{ mixed?: { batches?: Batch[] } } | null | undefined} slate
+ * @param {Map<string, { sports: Array<{ key: string, matches: AccMatch[] }> }>} slatesByDate
  */
 export function stampMixedResults(slate, slatesByDate) {
   let changed = 0
+  /** @type {Map<string, Map<string, AccMatch> | null>} */
   const index = new Map()
   // Every slate's matches, for a game that moved to another day's slate after the batch was
   // posted (a date stated later, I-22).
+  /** @param {{ sports: Array<{ key: string, matches: AccMatch[] }> }} s */
+  const entriesOf = (s) => s.sports.flatMap((sp) => sp.matches.map((m) => /** @type {[string, AccMatch]} */ ([`${sp.key}|${m.id}`, m])))
+  /** @type {Map<string, AccMatch> | null} */
   let anywhere = null
   const findAnywhere = () => {
-    anywhere ??= new Map([...slatesByDate.values()].flatMap((s) => s.sports.flatMap((sp) => sp.matches.map((m) => [`${sp.key}|${m.id}`, m]))))
+    anywhere ??= new Map([...slatesByDate.values()].flatMap(entriesOf))
     return anywhere
   }
+  /** @param {string} date */
   const byId = (date) => {
     if (!index.has(date)) {
       const s = slatesByDate.get(date)
-      index.set(date, s ? new Map(s.sports.flatMap((sp) => sp.matches.map((m) => [`${sp.key}|${m.id}`, m]))) : null)
+      index.set(date, s ? new Map(entriesOf(s)) : null)
     }
-    return index.get(date)
+    return index.get(date) ?? null
   }
   for (const b of slate?.mixed?.batches || []) {
     for (const t of b.tickets || []) {

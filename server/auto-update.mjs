@@ -12,7 +12,9 @@ import { randomUUID } from 'node:crypto'
 import { FULL_RUN } from './refresh.mjs'
 import { localDate, slateZone, zonedToUtc, addDays } from '../shared/dates.mjs'
 
-export const DEFAULT_MINUTES = 60
+// The interval's default lives with the other settings (server/config.mjs); re-exported here.
+import { DEFAULT_MINUTES } from './config.mjs'
+export { DEFAULT_MINUTES }
 // The day's tickets are built and posted at local midnight (user decision 2026-12-08). One
 // minute past, so the local date has certainly turned: the first run of a new local day
 // fetches (decideSteps), and the fetch builds the tickets for the new date.

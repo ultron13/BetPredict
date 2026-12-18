@@ -5,7 +5,12 @@
 // tests/server/vercel-config.test.mjs keeps the two equal.
 export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
 
-/** Express middleware: sets the Permissions-Policy header on every response. */
+/**
+ * Express middleware: sets the Permissions-Policy header on every response.
+ * @param {import('express').Request} _req
+ * @param {import('express').Response} res
+ * @param {import('express').NextFunction} next
+ */
 export function permissionsPolicy(_req, res, next) {
   res.setHeader('Permissions-Policy', PERMISSIONS_POLICY)
   next()

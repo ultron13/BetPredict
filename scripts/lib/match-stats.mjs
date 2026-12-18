@@ -18,11 +18,31 @@ import { sameTeam, kickoffsAgree, kickoffDate, PREVIEW_DAYS } from '../../shared
 import { addDays } from '../../shared/dates.mjs'
 
 /**
+ * The parts of football-data.org's v4 answers this module reads.
+ * @typedef {{ id: number, name: string, shortName?: string | null }} FdTeam
+ * @typedef {{ utcDate: string, status?: string, homeTeam: FdTeam, awayTeam: FdTeam,
+ *   score?: { fullTime?: { home: number | null, away: number | null } },
+ *   competition?: { code: string, name?: string } }} FdMatch
+ * @typedef {{ position: number, playedGames: number, won: number, draw: number, lost: number, points: number,
+ *   goalsFor: number, goalsAgainst: number, goalDifference: number, team?: { id: number } }} FdTableRow
+ * @typedef {{ standings?: Array<{ type: string, group?: string | null, table?: FdTableRow[] }> }} FdStandings
+ * @typedef {{ matches?: FdMatch[] } & FdStandings} FdBody one answer: a match list or a table
+ * @typedef {{ get(k: string): Promise<unknown>, set(k: string, v: unknown, ttlSec: number): Promise<unknown> }} StatsCache
+ * @typedef {(url: string, init: { headers: Record<string, string>, signal: AbortSignal }) => Promise<{
+ *   ok: boolean, status: number, headers?: { get?(name: string): string | null }, json(): Promise<unknown> }>} StatsFetch
+ * @typedef {{ home?: string | null, away?: string | null, kickoffUtc?: string | null, kickoff?: string | null,
+ *   hasExpert?: unknown, stats?: unknown, [k: string]: unknown }} StatsSlateMatch
+ * @typedef {ReturnType<typeof createStatsClient>} StatsClient
+ */
+
+const message = (/** @type {unknown} */ e) => (e instanceof Error ? e.message : String(e))
+
+/**
  * The day list asked for: the slate date and PREVIEW_DAYS after it, since previews are
  * published days ahead (I-05). football-data.org's dateTo is exclusive (checked 2026-12-07).
  */
-export const fdSeasonPath = (code) => `/competitions/${code}/matches`
-export const fdWindowPath = (dateISO) => `/matches?dateFrom=${dateISO}&dateTo=${addDays(dateISO, PREVIEW_DAYS + 1)}`
+export const fdSeasonPath = (/** @type {string | undefined} */ code) => `/competitions/${code}/matches`
+export const fdWindowPath = (/** @type {string} */ dateISO) => `/matches?dateFrom=${dateISO}&dateTo=${addDays(dateISO, PREVIEW_DAYS + 1)}`
 
 export const FD_BASE = 'https://api.football-data.org/v4'
 export const FD_PROVIDER = 'football-data.org'
@@ -31,14 +51,20 @@ export const H2H_LENGTH = 5
 const TTL = { day: 3600, standings: 6 * 3600, results: 6 * 3600 }
 
 export class StatsError extends Error {
+  /** @param {string} message @param {number | null} [status] */
   constructor(message, status = null) {
     super(message)
+    /** HTTP status of the failed answer; null for network, budget and parse failures. */
     this.status = status
   }
 }
 
-/** A Map-backed cache with the db cache's interface (used when the database is down). */
+/**
+ * A Map-backed cache with the db cache's interface (used when the database is down).
+ * @returns {StatsCache}
+ */
 export function memoryCache() {
+  /** @type {Map<string, { v: unknown, until: number }>} */
   const m = new Map()
   return {
     get: async (k) => { const e = m.get(k); return e && e.until > Date.now() ? e.v : null },
@@ -49,18 +75,21 @@ export function memoryCache() {
 /**
  * Keyed, cached, paced GET client. `maxRequests` bounds the network calls of one run
  * (cache hits are free). Throws StatsError; a 429 waits for the reset once and retries.
+ * @param {{ apiKey?: string, fetchImpl?: StatsFetch, cache?: StatsCache, maxRequests?: number,
+ *   sleep?: (ms: number) => Promise<unknown>, timeoutMs?: number }} [opts]
  */
-export function createStatsClient({ apiKey = undefined, fetchImpl = fetch, cache = memoryCache(), maxRequests = 30, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutMs = 20_000 } = {}) {
+export function createStatsClient({ apiKey = undefined, fetchImpl = fetch, cache = memoryCache(), maxRequests = 30, sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)), timeoutMs = 20_000 } = {}) {
   let requests = 0
   let waitMs = 0
+  /** @param {string} path @returns {Promise<unknown>} */
   async function call(path, retried = false) {
     if (waitMs) { await sleep(waitMs); waitMs = 0 }
     requests++
     let res
     try {
-      res = await fetchImpl(`${FD_BASE}${path}`, { headers: { 'X-Auth-Token': apiKey, Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) })
+      res = await fetchImpl(`${FD_BASE}${path}`, { headers: { 'X-Auth-Token': String(apiKey), Accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) })
     } catch (e) {
-      throw new StatsError(`network: ${e.message}`)
+      throw new StatsError(`network: ${message(e)}`)
     }
     const reset = Number(res.headers?.get?.('X-RequestCounter-Reset'))
     const left = res.headers?.get?.('X-RequestsAvailable')
@@ -78,34 +107,42 @@ export function createStatsClient({ apiKey = undefined, fetchImpl = fetch, cache
   }
   return {
     requests: () => requests,
-    /** Cached GET; `ttlSec` for a fresh answer. */
+    /**
+     * Cached GET; `ttlSec` for a fresh answer. The parsed body, typed as the fields this
+     * module and its callers read.
+     * @param {string} path @param {number} ttlSec @returns {Promise<FdBody>}
+     */
     async get(path, ttlSec) {
       const key = `stats:fd:${path}`
       const hit = await cache.get(key)
-      if (hit != null) return hit
+      if (hit != null) return /** @type {FdBody} */ (hit)
       if (requests >= maxRequests) throw new StatsError('request budget for this run used up')
       const body = await call(path)
       await cache.set(key, body, ttlSec)
-      return body
+      return /** @type {FdBody} */ (body)
     },
   }
 }
 
+/** @param {FdMatch} m @param {number} teamId */
 const resultFor = (m, teamId) => {
   const h = m.score?.fullTime?.home
   const a = m.score?.fullTime?.away
-  if (!Number.isInteger(h) || !Number.isInteger(a)) return null
+  if (typeof h !== 'number' || typeof a !== 'number' || !Number.isInteger(h) || !Number.isInteger(a)) return null
   const home = m.homeTeam?.id === teamId
   const [gf, ga] = home ? [h, a] : [a, h]
   return { date: String(m.utcDate).slice(0, 10), venue: home ? 'H' : 'A', opponent: (home ? m.awayTeam : m.homeTeam)?.shortName || (home ? m.awayTeam : m.homeTeam)?.name, goalsFor: gf, goalsAgainst: ga, result: gf > ga ? 'W' : gf < ga ? 'L' : 'D' }
 }
-const newestFirst = (a, b) => String(b.utcDate).localeCompare(String(a.utcDate))
+const newestFirst = (/** @type {FdMatch} */ a, /** @type {FdMatch} */ b) => String(b.utcDate).localeCompare(String(a.utcDate))
 
-/** A team's last FORM_LENGTH results in `finished` (newest first), with totals; null without any. */
+/**
+ * A team's last FORM_LENGTH results in `finished` (newest first), with totals; null without any.
+ * @param {FdMatch[]} finished @param {number} teamId @param {string} [beforeIso]
+ */
 export function teamForm(finished, teamId, beforeIso) {
   const games = finished
     .filter((m) => (m.homeTeam?.id === teamId || m.awayTeam?.id === teamId) && (!beforeIso || m.utcDate < beforeIso))
-    .sort(newestFirst).map((m) => resultFor(m, teamId)).filter(Boolean).slice(0, FORM_LENGTH)
+    .sort(newestFirst).map((m) => resultFor(m, teamId)).filter((g) => g != null).slice(0, FORM_LENGTH)
   if (!games.length) return null
   return {
     games,
@@ -117,12 +154,15 @@ export function teamForm(finished, teamId, beforeIso) {
   }
 }
 
-/** This season's meetings of the two teams (either venue), newest first, from the home side's view. */
+/**
+ * This season's meetings of the two teams (either venue), newest first, from the home side's view.
+ * @param {FdMatch[]} finished @param {number} homeId @param {number} awayId @param {string} [beforeIso]
+ */
 export function headToHead(finished, homeId, awayId, beforeIso) {
   const meetings = finished
     .filter((m) => ((m.homeTeam?.id === homeId && m.awayTeam?.id === awayId) || (m.homeTeam?.id === awayId && m.awayTeam?.id === homeId)) && (!beforeIso || m.utcDate < beforeIso))
     .sort(newestFirst).slice(0, H2H_LENGTH)
-  const rows = meetings.map((m) => ({ date: String(m.utcDate).slice(0, 10), home: m.homeTeam.shortName || m.homeTeam.name, away: m.awayTeam.shortName || m.awayTeam.name, score: `${m.score.fullTime.home}-${m.score.fullTime.away}`, r: resultFor(m, homeId) }))
+  const rows = meetings.map((m) => ({ date: String(m.utcDate).slice(0, 10), home: m.homeTeam.shortName || m.homeTeam.name, away: m.awayTeam.shortName || m.awayTeam.name, score: `${m.score?.fullTime?.home}-${m.score?.fullTime?.away}`, r: resultFor(m, homeId) }))
   return {
     matches: rows.map(({ r: _r, ...x }) => x),
     homeWins: rows.filter((x) => x.r?.result === 'W').length,
@@ -131,7 +171,10 @@ export function headToHead(finished, homeId, awayId, beforeIso) {
   }
 }
 
-/** The TOTAL league-table row for a team (any group); null for cups or an unknown team. */
+/**
+ * The TOTAL league-table row for a team (any group); null for cups or an unknown team.
+ * @param {FdStandings | null | undefined} standings @param {number} teamId
+ */
 export function tableRow(standings, teamId) {
   for (const s of standings?.standings ?? []) {
     if (s.type !== 'TOTAL') continue
@@ -140,7 +183,7 @@ export function tableRow(standings, teamId) {
       return {
         position: r.position, played: r.playedGames, won: r.won, drawn: r.draw, lost: r.lost, points: r.points,
         goalsFor: r.goalsFor, goalsAgainst: r.goalsAgainst, goalDifference: r.goalDifference, group: s.group ?? null,
-        tableSize: s.table.length,
+        tableSize: (s.table ?? []).length,
       }
     }
   }
@@ -155,11 +198,16 @@ export function tableRow(standings, teamId) {
  * over a later one.
  */
 export const FD_KICKOFF_SLACK = 120
+/**
+ * @param {StatsSlateMatch} m @param {FdMatch[]} fdMatches @param {string | null} [dateISO]
+ * @returns {FdMatch | null}
+ */
 export function findFdMatch(m, fdMatches, dateISO = null) {
   const kd = kickoffDate(m)
+  /** @param {FdMatch} x @param {'name' | 'shortName'} side */
   const fits = (x, side) => sameTeam(m.home, x.homeTeam?.[side]) && sameTeam(m.away, x.awayTeam?.[side])
     && (!kd || (String(x.utcDate).slice(0, 10) === kd && kickoffsAgree(m.kickoffUtc, x.utcDate, FD_KICKOFF_SLACK)))
-  for (const side of ['name', 'shortName']) {
+  for (const side of /** @type {const} */ (['name', 'shortName'])) {
     const hits = fdMatches.filter((x) => fits(x, side))
     if (hits.length) return hits.find((x) => String(x.utcDate).slice(0, 10) === dateISO) ?? hits[0]
   }
@@ -170,17 +218,23 @@ export function findFdMatch(m, fdMatches, dateISO = null) {
  * Attach `stats` to the slate's football matches that the provider covers. Returns the
  * source report { status, count, covered, requests, error? }. Matches with expert tips are
  * served first, so a used-up budget costs the least-watched matches.
+ * @param {{ sports?: Array<{ key: string, matches?: StatsSlateMatch[] }> }} slate
+ * @param {{ client: StatsClient, dateISO: string, now?: () => Date }} opts
  */
 export async function addMatchStats(slate, { client, dateISO, now = () => new Date() }) {
   const football = (slate.sports ?? []).find((s) => s.key === 'football')?.matches ?? []
   const at = now().toISOString()
+  /** @type {FdMatch[]} */
   let day
   try {
     day = (await client.get(fdWindowPath(dateISO), TTL.day)).matches ?? []
   } catch (e) {
-    return { status: 'error', count: 0, covered: 0, requests: client.requests(), error: e.message, at }
+    return { status: 'error', count: 0, covered: 0, requests: client.requests(), error: message(e), at }
   }
-  const pairs = football.map((m) => ({ m, fd: findFdMatch(m, day, dateISO) })).filter((p) => p.fd)
+  const pairs = football.flatMap((m) => {
+    const fd = findFdMatch(m, day, dateISO)
+    return fd ? [{ m, fd }] : []
+  })
   // Kick-off times (I-02): the provider is the competitions' own schedule, in UTC. Fill the
   // start where no source stated one, and correct one a source stated wrongly (live
   // 2026-12-13: three of bettingexpert's featured games were an hour late).
@@ -198,35 +252,40 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
     if (!m.kickoff || m.kickoff === 'TBD' || m.kickoff === wasClock) m.kickoff = official.slice(11, 16)
   }
   pairs.sort((a, b) => Number(Boolean(b.m.hasExpert)) - Number(Boolean(a.m.hasExpert)))
+  /** @type {Map<string | undefined, { standings: FdStandings | null, finished: FdMatch[] | null }>} */
   const comps = new Map() // code → { standings, finished } (or the error)
+  /** @type {string[]} */
   const errors = []
   let count = 0
   for (const { m, fd } of pairs) {
     const code = fd.competition?.code
     if (!comps.has(code)) {
+      /** @type {{ standings: FdStandings | null, finished: FdMatch[] | null }} */
       const c = { standings: null, finished: null }
       try {
         c.finished = ((await client.get(fdSeasonPath(code), TTL.results)).matches ?? []).filter((x) => x.status === 'FINISHED')
-      } catch (e) { errors.push(`${code} results: ${e.message}`) }
+      } catch (e) { errors.push(`${code} results: ${message(e)}`) }
       try {
         c.standings = await client.get(`/competitions/${code}/standings`, TTL.standings)
       } catch (e) {
-        if (e.status !== 404) errors.push(`${code} table: ${e.message}`) // 404: a cup, which has no table
+        if (!(e instanceof StatsError && e.status === 404)) errors.push(`${code} table: ${message(e)}`) // 404: a cup, which has no table
       }
       comps.set(code, c)
     }
     const c = comps.get(code)
-    if (!c.finished && !c.standings) continue
-    const side = (team) => ({
+    if (!c || (!c.finished && !c.standings)) continue
+    const finished = c.finished
+    const standings = c.standings
+    const side = (/** @type {FdTeam} */ team) => ({
       team: team.name,
-      table: c.standings ? tableRow(c.standings, team.id) : null,
-      form: c.finished ? teamForm(c.finished, team.id, fd.utcDate) : null,
+      table: standings ? tableRow(standings, team.id) : null,
+      form: finished ? teamForm(finished, team.id, fd.utcDate) : null,
     })
     m.stats = {
       provider: FD_PROVIDER, retrievedAt: at,
       competition: { code, name: fd.competition?.name ?? code },
       home: side(fd.homeTeam), away: side(fd.awayTeam),
-      h2h: c.finished ? headToHead(c.finished, fd.homeTeam.id, fd.awayTeam.id, fd.utcDate) : null,
+      h2h: finished ? headToHead(finished, fd.homeTeam.id, fd.awayTeam.id, fd.utcDate) : null,
     }
     count++
   }

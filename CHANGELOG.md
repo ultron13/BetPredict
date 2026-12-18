@@ -5,14 +5,59 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
+**Changed**
+- Core Web Vitals: pages no longer jump while they load (layout shift ≤ 0.04 on every page on
+  a throttled phone, from up to 0.18), and pages opened directly paint sooner (route chunks
+  preloaded with the HTML; LCP 2.2–2.55 s → 1.5–1.9 s). Metric-matched fallback fonts,
+  reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
+
 **Added**
+- Self-exclusion ("Take a break" in account settings): a signed-in user closes predictions,
+  statistics, accumulators and the assistant to their account for 24 hours to a year. The API
+  enforces it (403 `self_excluded`, `POST /api/auth/self-exclusion`); the app shows a break
+  screen with support links. A break can be lengthened, never shortened or ended early.
+
+- Bot protection on the public prediction reads (`server/bot-guard.mjs`): requests without a
+  User-Agent or from HTTP automation libraries get 403 `automated_client`, and more than
+  `BOT_BURST_LIMIT` (40) reads per client in 10 s get 429. `BOT_GUARD=block|log|off`
+  (default `block`); refusals are logged and counted in `/api/metrics`. Health checks, cron,
+  auth and signed-in routes are not affected.
+
+- Backtesting dashboard: `GET /api/backtest` and a Backtest panel on the Analytics page,
+  filtering every graded prediction in the stored history by sport, league, market, provider
+  and date range, with hit rate, flat-stake yield and profit (each with a 95 % interval where
+  it applies), breakdown tables and a running-profit line. Filters are kept in the URL.
+
+- Expected value with confidence intervals (`shared/value.mjs`): The Odds API ingestion
+  publishes a 95 % interval across bookmakers for each outcome and the best price per outcome;
+  the match details show EV for every bookmaker or quoted result pick with a +EV / −EV /
+  Unclear / No interval verdict, and a best-price table (implied vs estimated probability,
+  fair odds, EV). +EV is claimed only when the whole interval is above zero.
+
 - `shared/logger.mjs`: one structured JSON logger for the API, the pipeline library and the
   browser, with `LOG_LEVEL`, `LOG_FORMAT=pretty` and redaction of secret-looking fields.
   Source scrapers, the odds API, Redis errors, the model loader, server start/stop and the UI
   error boundary log structured events instead of free text; ESLint forbids raw `console`
   calls in application and library code.
 
+- `tsconfig.strict.json`: a strict (`strict` + `noImplicitAny`) type check, run by
+  `npm run typecheck`, for a growing list of files. The money, odds, EV, score-matrix,
+  ratings, dates and logger modules pass it with no explicit `any`.
+
+- Feed validation (`scripts/lib/feed-validation.mjs`): every scraped source, bettingexpert
+  fixtures and The Odds API events are checked before they reach a slate. Malformed entries are
+  quarantined, bad tips and impossible prices removed, and the source's report and the Data
+  sources page say how many.
+
+- `Idempotency-Key` support for POST/PATCH on the accumulators, conversations and admin APIs
+  (`server/idempotency.mjs`, Redis-backed): a retried request replays the first answer. The app
+  keys accumulator creation by its local id and retries it once on a network failure.
+
 **Changed**
+- Final scores are validated before they settle anything (whole numbers 0–999, real names and
+  dates). When two results sources disagree, the first in collection order now stands (the
+  APIs before scraped pages) instead of the last, a manual override always wins, and each
+  disagreement is logged (`result_conflict`).
 - Every `/api` error is an RFC 7807 problem document (`application/problem+json`): `type`,
   `title`, `status`, `detail`, `instance` and `requestId`, with the old `error` code and
   `message` kept as extension members (`server/problem.mjs`). A failed cron step is now

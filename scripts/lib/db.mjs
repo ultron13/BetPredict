@@ -27,22 +27,66 @@ import { normalizeMoney } from '../../shared/money.mjs'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mjs'
 
+/**
+ * A write that batch() can hold: one MULTI/EXEC transaction on Redis (B-02).
+ * @typedef {['set', string, string, { ttlSec?: number }?] | ['del', string] | ['zAdd', string, number, string] | ['zRem', string, string]} BatchOp
+ */
+/** @typedef {{ ttlSec?: number }} TtlOpts */
+/**
+ * The key-value commands the database uses, on Redis (`redisKv`) or in memory (`memoryKv`).
+ * `batch` and `setJsonIfVer` are optional: without them writes run one by one.
+ * @typedef {{
+ *   get(k: string): Promise<string | null>,
+ *   mGet(keys: string[]): Promise<(string | null)[]>,
+ *   set(k: string, v: string, opts?: TtlOpts): Promise<unknown>,
+ *   setNX(k: string, v: string, opts?: TtlOpts): Promise<boolean>,
+ *   del(k: string): Promise<number>,
+ *   zAdd(k: string, score: number, member: string): Promise<unknown>,
+ *   zRem(k: string, member: string): Promise<number>,
+ *   zRangeRev(k: string, start: number, stop: number): Promise<string[]>,
+ *   zCard(k: string): Promise<number>,
+ *   zIncrBy(k: string, by: number, member: string): Promise<number>,
+ *   zEntries(k: string): Promise<{ member: string, score: number }[]>,
+ *   batch?(ops: BatchOp[]): Promise<void>,
+ *   setJsonIfVer?(k: string, expectVer: number, json: string, index: string, score: number, member: string): Promise<'ok' | 'missing' | 'stale'>,
+ * }} Kv
+ */
+/**
+ * A stored account (`user:<id>`).
+ * @typedef {{ secret: string, enabledAt: string, lastStep: number, recovery: string[] }} UserMfa
+ * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, createdAt: string, updatedAt: string }} DbUser
+ * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
+ * @typedef {{ id: string, type: string, status: string, meta: Record<string, unknown>, error: string | null, startedAt: string, finishedAt: string | null, durationMs: number | null }} DbJob
+ * @typedef {{ type: 'boolean' | 'string' | 'string[]' | 'number', default: unknown, min?: number, max?: number, int?: boolean, nullable?: boolean }} SettingDef
+ * @typedef {{ 'assistant.enabled': boolean, 'assistant.model': string, 'assistant.ratePerMin': number | null, 'assistant.maxToolRounds': number | null, 'sources.disabled': string[], 'accumulators.minLegProb': number }} Settings the values getSettings() returns, each validated against SETTINGS
+ */
+
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
+const isRec = (v) => v != null && typeof v === 'object'
+
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
 export const MAX_MESSAGES = 100
 export const JOB_KEEP = 200
 export const FAILURE_KEEP = 500
 export const AUDIT_KEEP = 1000
+/** @type {string[]} */
 export const ROLES = ['user', 'admin']
 export const MAX_SAVED_PER_USER = 200
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
+/** @type {string[]} */
 export const AUDITED_FIELDS = ['stake', 'cashOut', 'currency', 'placedAt']
 export const MAX_AUDIT = 50
 // B-04: what a user edits. A change to any of these moves the revision; grading does not.
 const EDITED_FIELDS = ['name', 'legs', 'stake', 'currency', 'placedAt', 'cashOut']
+/** @type {unknown[]} */
 export const ACCA_SOURCES = ['custom', 'betpredict']
+/** @type {unknown[]} */
 export const JOB_STATUSES = ['ok', 'error', 'partial', 'skipped']
 
-/** Validated application settings and their defaults. */
+/**
+ * Validated application settings and their defaults.
+ * @type {Record<string, SettingDef>}
+ */
 export const SETTINGS = {
   'assistant.enabled': { type: 'boolean', default: true },
   'assistant.model': { type: 'string', default: '', max: 100 }, // '' = the server's OPENROUTER_MODEL
@@ -54,16 +98,19 @@ export const SETTINGS = {
 }
 
 export class DbError extends Error {
+  /** @param {string} code @param {string} message */
   constructor(code, message) {
     super(message)
     this.code = code
+    /** The record as it stands now, on a 'conflict'. @type {unknown} */
+    this.current = undefined
   }
 }
-const invalid = (m) => new DbError('invalid', m)
-const notFound = (m) => new DbError('not_found', m)
+const invalid = (/** @type {string} */ m) => new DbError('invalid', m)
+const notFound = (/** @type {string} */ m) => new DbError('not_found', m)
 
-export const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex')
-const normEmail = (e) => String(e ?? '').trim().toLowerCase()
+export const hashToken = (/** @type {unknown} */ token) => createHash('sha256').update(String(token)).digest('hex')
+const normEmail = (/** @type {unknown} */ e) => String(e ?? '').trim().toLowerCase()
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // ---------------------------------------------------------------------------
@@ -72,31 +119,52 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /**
  * In-memory double with Redis semantics for the commands used: strings with TTL
  * (expiry read from the clock, so fake timers work) and sorted sets.
+ * @returns {Kv & { batch(ops: BatchOp[]): Promise<void> }}
  */
 export function memoryKv() {
-  const strings = new Map() // key -> { v, exp }
-  const zsets = new Map() // key -> Map(member -> score)
-  const live = (k) => {
+  /** @type {Map<string, { v: string, exp: number | null }>} */
+  const strings = new Map()
+  /** @type {Map<string, Map<string, number>>} */
+  const zsets = new Map()
+  const zset = (/** @type {string} */ k) => {
+    let z = zsets.get(k)
+    if (!z) { z = new Map(); zsets.set(k, z) }
+    return z
+  }
+  const live = (/** @type {string} */ k) => {
     const e = strings.get(k)
     if (e && e.exp != null && Date.now() >= e.exp) { strings.delete(k); return null }
     return e ?? null
   }
-  const desc = (z) => [...z.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+  const desc = (/** @type {Map<string, number>} */ z) => [...z.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
+  /** @template T @param {T[]} arr @param {number} start @param {number} stop */
   const range = (arr, start, stop) => arr.slice(start, stop < 0 ? arr.length + stop + 1 : stop + 1)
   // The write commands batch() can hold (B-02), applied synchronously: no other call can run
   // between them, as with MULTI/EXEC.
   const WRITE = {
+    /** @param {string} k @param {unknown} v @param {TtlOpts} [opts] */
     set: (k, v, { ttlSec = undefined } = {}) => { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
-    del: (k) => { strings.delete(k); zsets.delete(k) },
-    zAdd: (k, score, member) => { if (!zsets.has(k)) zsets.set(k, new Map()); zsets.get(k).set(member, score) },
+    del: (/** @type {string} */ k) => { strings.delete(k); zsets.delete(k) },
+    /** @param {string} k @param {number} score @param {string} member */
+    zAdd: (k, score, member) => { zset(k).set(member, score) },
+    /** @param {string} k @param {string} member */
     zRem: (k, member) => { zsets.get(k)?.delete(member) },
   }
+  /** @param {BatchOp} o */
+  const apply = (o) => {
+    if (o[0] === 'set') WRITE.set(o[1], o[2], o[3])
+    else if (o[0] === 'del') WRITE.del(o[1])
+    else if (o[0] === 'zAdd') WRITE.zAdd(o[1], o[2], o[3])
+    else if (o[0] === 'zRem') WRITE.zRem(o[1], o[2])
+  }
   return {
+    /** @param {BatchOp[]} ops */
     async batch(ops) {
-      for (const [op] of ops) if (!WRITE[op]) throw new Error(`unknown batch op: ${op}`)
-      for (const [op, ...args] of ops) WRITE[op](...args)
+      for (const [op] of ops) if (!Object.hasOwn(WRITE, op)) throw new Error(`unknown batch op: ${op}`)
+      for (const o of ops) apply(o)
     },
     // B-20: compare-and-set on a JSON record's write counter `ver`, plus its index entry.
+    /** @param {string} k @param {number} expectVer @param {string} json @param {string} index @param {number} score @param {string} member */
     async setJsonIfVer(k, expectVer, json, index, score, member) {
       const cur = live(k)
       if (!cur) return 'missing'
@@ -105,25 +173,36 @@ export function memoryKv() {
       WRITE.zAdd(index, score, member)
       return 'ok'
     },
+    /** @param {string} k */
     async get(k) { return live(k)?.v ?? null },
+    /** @param {string[]} keys */
     async mGet(keys) { return keys.map((k) => live(k)?.v ?? null) },
+    /** @param {string} k @param {unknown} v @param {TtlOpts} [opts] */
     async set(k, v, { ttlSec = undefined } = {}) { strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null }) },
+    /** @param {string} k @param {unknown} v @param {TtlOpts} [opts] */
     async setNX(k, v, { ttlSec = undefined } = {}) {
       if (live(k)) return false
       strings.set(k, { v: String(v), exp: ttlSec ? Date.now() + ttlSec * 1000 : null })
       return true
     },
+    /** @param {string} k */
     async del(k) { const had = live(k) != null || zsets.has(k); strings.delete(k); zsets.delete(k); return had ? 1 : 0 },
-    async zAdd(k, score, member) { if (!zsets.has(k)) zsets.set(k, new Map()); zsets.get(k).set(member, score) },
+    /** @param {string} k @param {number} score @param {string} member */
+    async zAdd(k, score, member) { zset(k).set(member, score) },
+    /** @param {string} k @param {string} member */
     async zRem(k, member) { return zsets.get(k)?.delete(member) ? 1 : 0 },
+    /** @param {string} k @param {number} start @param {number} stop */
     async zRangeRev(k, start, stop) { const z = zsets.get(k); return z ? range(desc(z), start, stop).map(([m]) => m) : [] },
+    /** @param {string} k */
     async zCard(k) { return zsets.get(k)?.size ?? 0 },
+    /** @param {string} k @param {number} by @param {string} member */
     async zIncrBy(k, by, member) {
-      if (!zsets.has(k)) zsets.set(k, new Map())
-      const z = zsets.get(k)
-      z.set(member, (z.get(member) ?? 0) + by)
-      return z.get(member)
+      const z = zset(k)
+      const n = (z.get(member) ?? 0) + by
+      z.set(member, n)
+      return n
     },
+    /** @param {string} k */
     async zEntries(k) { const z = zsets.get(k); return z ? desc(z).map(([m, s]) => ({ member: m, score: s })) : [] },
   }
 }
@@ -140,7 +219,11 @@ redis.call('SET', KEYS[1], ARGV[2])
 redis.call('ZADD', KEYS[2], ARGV[3], ARGV[4])
 return 1`
 
-/** Adapter over a node-redis v4 client. */
+/**
+ * Adapter over a node-redis v4 client.
+ * @param {import('./store.mjs').RedisClient} c
+ * @returns {Kv}
+ */
 export function redisKv(c) {
   return {
     async setJsonIfVer(k, expectVer, json, index, score, member) {
@@ -161,12 +244,12 @@ export function redisKv(c) {
     // B-02: several writes as one MULTI/EXEC transaction.
     async batch(ops) {
       const m = c.multi()
-      for (const [op, k, ...a] of ops) {
-        if (op === 'set') m.set(k, a[0], a[1]?.ttlSec ? { EX: a[1].ttlSec } : {})
-        else if (op === 'del') m.del(k)
-        else if (op === 'zAdd') m.zAdd(k, [{ score: a[0], value: a[1] }])
-        else if (op === 'zRem') m.zRem(k, a[0])
-        else throw new Error(`unknown batch op: ${op}`)
+      for (const o of ops) {
+        if (o[0] === 'set') m.set(o[1], o[2], o[3]?.ttlSec ? { EX: o[3].ttlSec } : {})
+        else if (o[0] === 'del') m.del(o[1])
+        else if (o[0] === 'zAdd') m.zAdd(o[1], [{ score: o[2], value: o[3] }])
+        else if (o[0] === 'zRem') m.zRem(o[1], o[2])
+        else throw new Error(`unknown batch op: ${String(/** @type {unknown[]} */ (o)[0])}`)
       }
       await m.exec()
     },
@@ -176,17 +259,19 @@ export function redisKv(c) {
 // ---------------------------------------------------------------------------
 // Settings validation
 
+/** @param {SettingDef} def @param {unknown} v */
 function validSetting(def, v) {
   if (v === null && def.nullable) return true
   switch (def.type) {
     case 'boolean': return typeof v === 'boolean'
-    case 'string': return typeof v === 'string' && v.length <= def.max
+    case 'string': return typeof v === 'string' && v.length <= (def.max ?? Infinity)
     case 'string[]': return Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === 'string' && x.length <= 60)
-    case 'number': return Number.isFinite(v) && v >= def.min && v <= def.max && (!def.int || Number.isInteger(v))
+    case 'number': return typeof v === 'number' && Number.isFinite(v) && v >= (def.min ?? -Infinity) && v <= (def.max ?? Infinity) && (!def.int || Number.isInteger(v))
     /* c8 ignore next */
     default: return false
   }
 }
+/** @returns {Record<string, unknown>} */
 export const defaultSettings = () => Object.fromEntries(Object.entries(SETTINGS).map(([k, d]) => [k, structuredClone(d.default)]))
 
 // ---------------------------------------------------------------------------
@@ -194,13 +279,17 @@ export const defaultSettings = () => Object.fromEntries(Object.entries(SETTINGS)
 /**
  * Typed helpers over a kv adapter. Options: `log` ({ warn }), `jobKeep` (jobs kept in
  * the recent index), `failureKeep` (failed jobs kept in the failure index).
+ * @param {Kv} kv
+ * @param {{ log?: { warn: (msg: string) => void }, jobKeep?: number, failureKeep?: number, auditKeep?: number }} [opts]
  */
 export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = FAILURE_KEEP, auditKeep = AUDIT_KEEP } = {}) {
   const now = () => new Date().toISOString()
 
+  /** @param {string} key */
   async function readJson(key) {
     return parseJson(key, await kv.get(key))
   }
+  /** @param {string} key @param {string | null} raw */
   function parseJson(key, raw) {
     if (raw == null) return null
     try {
@@ -210,15 +299,24 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       return null
     }
   }
+  /** @param {string} key @param {unknown} value @param {TtlOpts} [opts] */
   const writeJson = (key, value, opts) => kv.set(key, JSON.stringify(value), opts)
   // Several writes at once (B-02): one transaction where the kv has batch(); in order otherwise.
+  /** @param {BatchOp[]} ops */
   const batch = async (ops) => {
     if (kv.batch) return kv.batch(ops)
-    for (const [op, ...a] of ops) await kv[op](...a)
+    for (const o of ops) {
+      if (o[0] === 'set') await kv.set(o[1], o[2], o[3])
+      else if (o[0] === 'del') await kv.del(o[1])
+      else if (o[0] === 'zAdd') await kv.zAdd(o[1], o[2], o[3])
+      else if (o[0] === 'zRem') await kv.zRem(o[1], o[2])
+    }
   }
+  /** @param {string} key @param {unknown} value @returns {BatchOp} */
   const setJson = (key, value) => ['set', key, JSON.stringify(value)]
 
   /** Records listed by an index, newest first; vanished or corrupt ones are skipped. */
+  /** @param {string} index @param {string} prefix */
   async function listBy(index, prefix, limit = 100) {
     const ids = await kv.zRangeRev(index, 0, limit - 1)
     // One MGET for the whole list (2026-12-17): one round trip and one command, where a GET per
@@ -235,13 +333,16 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
 
   // ---- users
+  /** @param {string | null | undefined} id @returns {Promise<DbUser | null>} */
   async function getUser(id) {
     return id ? readJson(`user:${id}`) : null
   }
+  /** @param {unknown} email */
   async function getUserByEmail(email) {
     const id = await kv.get(`user:email:${normEmail(email)}`)
     return id ? getUser(id) : null
   }
+  /** @param {{ email?: unknown, passwordHash?: unknown, role?: string }} [input] @returns {Promise<DbUser>} */
   async function createUser({ email = undefined, passwordHash = undefined, role = 'user' } = {}) {
     const e = normEmail(email)
     if (!EMAIL.test(e) || e.length > 254) throw invalid('a valid email address is required')
@@ -255,13 +356,19 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await kv.zAdd('users:index', Date.parse(t), id)
     return user
   }
+  /**
+   * @param {string} id
+   * @param {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown }} [patch]
+   * @returns {Promise<DbUser | null>}
+   */
   async function updateUser(id, patch = {}) {
     const user = await getUser(id)
     if (!user) return null
     if ('id' in patch && patch.id !== id) throw invalid('a user id cannot change')
+    /** @type {DbUser} */
     const next = { ...user }
     if (patch.role !== undefined) {
-      if (!ROLES.includes(patch.role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
+      if (typeof patch.role !== 'string' || !ROLES.includes(patch.role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
       next.role = patch.role
     }
     if (patch.disabled !== undefined) {
@@ -272,15 +379,24 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     // codes; `mfaPending` holds a secret between setup and the first valid code. null clears.
     if (patch.mfa !== undefined) {
       const m = patch.mfa
-      if (m !== null && !(typeof m === 'object' && typeof m.secret === 'string' && typeof m.enabledAt === 'string' && Number.isInteger(m.lastStep) && Array.isArray(m.recovery) && m.recovery.every((h) => typeof h === 'string'))) throw invalid('mfa must be null or { secret, enabledAt, lastStep, recovery[] }')
       if (m === null) delete next.mfa
-      else next.mfa = { secret: m.secret, enabledAt: m.enabledAt, lastStep: m.lastStep, recovery: [...m.recovery] }
+      else if (isRec(m) && typeof m.secret === 'string' && typeof m.enabledAt === 'string' && typeof m.lastStep === 'number' && Number.isInteger(m.lastStep) && Array.isArray(m.recovery) && m.recovery.every((/** @type {unknown} */ h) => typeof h === 'string')) {
+        next.mfa = { secret: m.secret, enabledAt: m.enabledAt, lastStep: m.lastStep, recovery: [...m.recovery] }
+      } else throw invalid('mfa must be null or { secret, enabledAt, lastStep, recovery[] }')
     }
     if (patch.mfaPending !== undefined) {
       const m = patch.mfaPending
-      if (m !== null && !(typeof m === 'object' && typeof m.secret === 'string' && typeof m.createdAt === 'string')) throw invalid('mfaPending must be null or { secret, createdAt }')
       if (m === null) delete next.mfaPending
-      else next.mfaPending = { secret: m.secret, createdAt: m.createdAt }
+      else if (isRec(m) && typeof m.secret === 'string' && typeof m.createdAt === 'string') next.mfaPending = { secret: m.secret, createdAt: m.createdAt }
+      else throw invalid('mfaPending must be null or { secret, createdAt }')
+    }
+    // Self-exclusion (shared/self-exclusion.mjs): when the break ends (ISO instant) and when it
+    // was last set. Only server/auth.mjs sets it, and never earlier than a running one.
+    if (patch.excludedUntil !== undefined) {
+      const u = patch.excludedUntil
+      if (u === null) { delete next.excludedUntil; delete next.excludedAt }
+      else if (typeof u === 'string' && Number.isFinite(Date.parse(u))) { next.excludedUntil = new Date(u).toISOString(); next.excludedAt = now() }
+      else throw invalid('excludedUntil must be null or an ISO date-time')
     }
     if (patch.passwordHash !== undefined) {
       if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')
@@ -300,8 +416,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return next
   }
   async function listUsers(limit = 500) {
-    return (await listBy('users:index', 'user:', limit)).sort((a, b) => a.email.localeCompare(b.email))
+    return (/** @type {DbUser[]} */ (await listBy('users:index', 'user:', limit))).sort((a, b) => a.email.localeCompare(b.email))
   }
+  /** @param {string} id */
   async function deleteUser(id) {
     const user = await getUser(id)
     if (!user) return false
@@ -313,11 +430,12 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
       `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:email:${user.email}`, `user:${id}`,
     ]
-    await batch([...keys.map((k) => ['del', k]), ['zRem', 'users:index', id]])
+    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id]])
     return true
   }
 
   // ---- sessions
+  /** @param {string} userId @param {{ ttlSec?: number }} [opts] */
   async function createSession(userId, { ttlSec = SESSION_TTL_SECONDS } = {}) {
     if (!(await getUser(userId))) throw notFound('no such user')
     const token = randomBytes(32).toString('base64url')
@@ -327,12 +445,14 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await kv.zAdd(`user:${userId}:sessions`, Date.parse(expiresAt), h)
     return { token, expiresAt }
   }
+  /** @param {unknown} token @returns {Promise<DbSession | null>} */
   async function getSession(token) {
     if (typeof token !== 'string' || !token) return null
     const s = await readJson(`session:${hashToken(token)}`)
     if (!s || Date.parse(s.expiresAt) <= Date.now()) return null
     return s
   }
+  /** @param {unknown} token */
   async function revokeSession(token) {
     if (typeof token !== 'string' || !token) return false
     const h = hashToken(token)
@@ -340,6 +460,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (s) await kv.zRem(`user:${s.userId}:sessions`, h)
     return (await kv.del(`session:${h}`)) > 0
   }
+  /** @param {string} userId */
   async function revokeUserSessions(userId) {
     let n = 0
     for (const h of await kv.zRangeRev(`user:${userId}:sessions`, 0, -1)) n += (await kv.del(`session:${h}`)) > 0 ? 1 : 0
@@ -350,6 +471,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   // ---- saved accumulators (owner-scoped)
   // Only these fields are stored; anything else a client sends (combined odds, returns,
   // ownerId, …) is dropped, and odds are recomputed from the legs when read.
+  /** @param {Record<string, unknown> | null | undefined} raw */
   const accaFields = (raw) => {
     const clean = sanitizeSlip(raw)
     return {
@@ -359,15 +481,17 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       currency: clean.currency,
       placedAt: typeof raw?.placedAt === 'string' && Number.isFinite(Date.parse(raw.placedAt)) ? raw.placedAt : null,
       results: cleanResults(raw?.results, clean.legs),
-      cashOut: isValidCashOut(raw?.cashOut) ? normalizeMoney(raw.cashOut) : null, // whole cents (B-01)
-      source: ACCA_SOURCES.includes(raw?.source) ? raw.source : 'custom',
+      cashOut: isValidCashOut(raw?.cashOut) ? normalizeMoney(/** @type {number} */ (raw?.cashOut)) : null, // whole cents (B-01)
+      source: ACCA_SOURCES.includes(raw?.source) ? /** @type {string} */ (raw?.source) : 'custom',
       clientId: typeof raw?.clientId === 'string' && /^[\w-]{1,40}$/.test(raw.clientId) ? raw.clientId : null,
     }
   }
+  /** @param {string} ownerId @param {string} id */
   async function getAccumulator(ownerId, id) {
     const a = await readJson(`acca:${id}`)
     return a && a.ownerId === ownerId ? a : null
   }
+  /** @param {string} ownerId @param {Record<string, unknown> | null | undefined} slip */
   async function saveAccumulator(ownerId, slip) {
     if (!(await getUser(ownerId))) throw notFound('no such user')
     const index = `user:${ownerId}:accas`
@@ -390,7 +514,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   // Read-check-write of one accumulator runs one at a time per id (B-04), so two edits from
   // the same revision cannot both pass the check. This serialises within one API process;
   // several processes would need Redis WATCH (docs/ralph/BACKLOG.md B-20).
+  /** @type {Map<string, Promise<unknown>>} */
   const locks = new Map()
+  /** @template T @param {string} key @param {() => Promise<T>} fn @returns {Promise<T>} */
   const withLock = (key, fn) => {
     const run = (locks.get(key) ?? Promise.resolve()).then(fn)
     const tail = run.catch(() => {})
@@ -401,6 +527,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   /**
    * Apply `patch`. With `ifRev`, only when the stored revision is still that one; otherwise a
    * DbError 'conflict' carrying the current record, and nothing is written (B-04).
+   * @param {string} ownerId @param {string} id @param {Record<string, unknown>} [patch] @param {{ ifRev?: number }} [opts]
    */
   const updateAccumulator = (ownerId, id, patch = {}, { ifRev = undefined } = {}) => withLock(`acca:${id}`, async () => {
     // Another process may write between our read and our write (B-20): the write only lands
@@ -420,26 +547,35 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
     }
   })
+  /**
+   * @param {{ id: string, ownerId: string, createdAt: string, [k: string]: unknown }} a
+   * @param {Record<string, unknown>} patch @param {number} rev
+   */
   function nextAccumulator(a, patch, rev) {
     const t = now()
     const fields = accaFields({ ...a, ...patch })
-    const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(fields[f] ?? null))
+    /** @type {Record<string, unknown>} */
+    const f2 = fields
+    const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(f2[f] ?? null))
     // The trail is the server's (B-08): appended from the stored values, never taken from a client.
-    const changes = AUDITED_FIELDS.filter((f) => (a[f] ?? null) !== (fields[f] ?? null)).map((f) => ({ at: t, field: f, from: a[f] ?? null, to: fields[f] ?? null }))
+    const changes = AUDITED_FIELDS.filter((f) => (a[f] ?? null) !== (f2[f] ?? null)).map((f) => ({ at: t, field: f, from: a[f] ?? null, to: f2[f] ?? null }))
     const audit = [...(Array.isArray(a.audit) ? a.audit : []), ...changes].slice(-MAX_AUDIT)
     return { ...a, ...fields, audit, rev: edited ? rev + 1 : rev, id: a.id, ownerId: a.ownerId, createdAt: a.createdAt, updatedAt: t }
   }
   // Under the same lock: a delete landing between an update's read and write would otherwise
   // be undone by that write (the record and its index entry put back).
+  /** @param {string} ownerId @param {string} id */
   const deleteAccumulator = (ownerId, id) => withLock(`acca:${id}`, async () => {
     if (!(await getAccumulator(ownerId, id))) return false
     await batch([['del', `acca:${id}`], ['zRem', `user:${ownerId}:accas`, id]])
     return true
   })
+  /** @param {string} ownerId */
   const listAccumulators = (ownerId, limit = 200) => listBy(`user:${ownerId}:accas`, 'acca:', limit)
 
   // ---- conversations (owner-scoped)
-  const cleanTitle = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 80) : '')
+  const cleanTitle = (/** @type {unknown} */ t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 80) : '')
+  /** @param {string} ownerId @param {{ title?: unknown }} [opts] */
   async function createConversation(ownerId, { title = '' } = {}) {
     if (!(await getUser(ownerId))) throw notFound('no such user')
     const t = now()
@@ -447,25 +583,33 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await batch([setJson(`conv:${c.id}`, c), ['zAdd', `user:${ownerId}:convs`, Date.parse(t), c.id]])
     return c
   }
+  /** @param {string} ownerId @param {string} id */
   async function getConversation(ownerId, id) {
     const c = await readJson(`conv:${id}`)
     return c && c.ownerId === ownerId ? c : null
   }
+  /**
+   * @param {string} ownerId @param {string} id
+   * @param {{ role?: unknown, content?: unknown }[]} messages
+   * @param {{ slip?: unknown }} [opts]
+   */
   async function appendMessages(ownerId, id, messages, { slip = undefined } = {}) {
     const c = await getConversation(ownerId, id)
     if (!c) return null
     for (const m of messages) {
-      if (!m || !['user', 'assistant'].includes(m.role) || typeof m.content !== 'string') throw invalid('messages need role user|assistant and text content')
+      if (!m || (m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') throw invalid('messages need role user|assistant and text content')
     }
-    const added = messages.map((m) => ({ role: m.role, content: m.content.slice(0, 8000), at: now() }))
+    const added = messages.map((m) => ({ role: m.role, content: String(m.content).slice(0, 8000), at: now() }))
     const next = { ...c, messages: [...c.messages, ...added].slice(-MAX_MESSAGES), updatedAt: now() }
     if (slip !== undefined) next.slip = slip == null ? null : sanitizeSlip(slip)
     await writeJson(`conv:${id}`, next)
     await kv.zAdd(`user:${ownerId}:convs`, Date.parse(next.updatedAt), id)
     return next
   }
+  /** @param {string} ownerId */
   const listConversations = (ownerId, limit = 50) => listBy(`user:${ownerId}:convs`, 'conv:', limit)
   /** Rename; the order of the list (most recently active first) does not change. */
+  /** @param {string} ownerId @param {string} id @param {unknown} title */
   async function renameConversation(ownerId, id, title) {
     const c = await getConversation(ownerId, id)
     if (!c) return null
@@ -475,6 +619,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await writeJson(`conv:${id}`, next)
     return next
   }
+  /** @param {string} ownerId @param {string} id */
   async function deleteConversation(ownerId, id) {
     if (!(await getConversation(ownerId, id))) return false
     await batch([['del', `conv:${id}`], ['zRem', `user:${ownerId}:convs`, id]])
@@ -491,6 +636,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       await kv.zRem('jobs:index', id)
     }
   }
+  /** @param {unknown} type @param {Record<string, unknown>} [meta] @returns {Promise<DbJob>} */
   async function createJob(type, meta = {}) {
     if (typeof type !== 'string' || !type || type.length > 40) throw invalid('a job type is required')
     const t = now()
@@ -500,9 +646,14 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await trimJobs()
     return job
   }
+  /** @param {string} id @returns {Promise<DbJob | null>} */
   const getJob = (id) => readJson(`job:${id}`)
+  /**
+   * @param {string} id @param {{ status?: unknown, error?: unknown, meta?: Record<string, unknown> }} [outcome]
+   * @returns {Promise<DbJob | null>}
+   */
   async function finishJob(id, { status = undefined, error = null, meta = {} } = {}) {
-    if (!JOB_STATUSES.includes(status)) throw invalid(`status must be one of ${JOB_STATUSES.join(', ')}`)
+    if (typeof status !== 'string' || !JOB_STATUSES.includes(status)) throw invalid(`status must be one of ${JOB_STATUSES.join(', ')}`)
     const j = await getJob(id)
     if (!j) return null
     const t = now()
@@ -523,40 +674,47 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
     return next
   }
+  /** @param {number} [limit] @param {{ failures?: boolean }} [opts] @returns {Promise<DbJob[]>} */
   const listJobs = (limit = 50, { failures = false } = {}) => listBy(failures ? 'jobs:failures' : 'jobs:index', 'job:', limit)
   /** The last job of `type` that finished ok, or null (S-10). */
+  /** @param {string} type @returns {Promise<DbJob | null>} */
   const lastSuccessfulJob = async (type) => (await readJson(`jobs:lastok:${type}`)) ?? null
 
   // ---- settings
   async function getSettings() {
+    /** @type {Record<string, unknown>} */
     const stored = (await readJson('settings')) || {}
     const out = defaultSettings()
     for (const [k, def] of Object.entries(SETTINGS)) if (k in stored && validSetting(def, stored[k])) out[k] = stored[k]
-    return out
+    return /** @type {Settings} */ (out)
   }
+  /** @param {string} key @returns {Promise<unknown>} */
   async function getSetting(key) {
     if (!SETTINGS[key]) throw invalid(`unknown setting ${key}`)
-    return (await getSettings())[key]
+    return (await getSettings())[/** @type {keyof Settings} */ (key)]
   }
+  /** @param {string} key @param {unknown} value */
   async function setSetting(key, value) {
     const def = SETTINGS[key]
     if (!def) throw invalid(`unknown setting ${key}`)
     if (!validSetting(def, value)) throw invalid(`${key} must be a ${def.type}`)
-    const next = { ...(await getSettings()), [key]: value }
+    const next = /** @type {Settings} */ ({ ...(await getSettings()), [key]: value })
     await writeJson('settings', next)
     return next
   }
 
   // Assistant tool usage (B6, AI-TOOL-10; shown to admins in ADM-07): one counter per
   // tool for calls and one for calls that returned an error. Atomic increments, no reads.
+  /** @param {unknown} name @param {boolean} ok */
   async function recordToolUse(name, ok) {
     if (typeof name !== 'string' || !/^[a-z_]{1,40}$/.test(name)) return
     await kv.zIncrBy('usage:tools:calls', 1, name)
     if (!ok) await kv.zIncrBy('usage:tools:errors', 1, name)
   }
   // ---- response cache (B12 statistics): JSON values with a TTL, under cache:
-  const cacheGet = (key) => readJson(`cache:${key}`)
-  const cacheSet = (key, value, ttlSec) => writeJson(`cache:${key}`, value, { ttlSec })
+  const cacheGet = (/** @type {string} */ key) => readJson(`cache:${key}`)
+  /** @param {string} key @param {unknown} value @param {number} ttlSec */
+  const cacheSet = async (key, value, ttlSec) => { await writeJson(`cache:${key}`, value, { ttlSec }) }
 
   async function toolUsage() {
     const errors = new Map((await kv.zEntries('usage:tools:errors')).map((e) => [e.member, e.score]))
@@ -581,6 +739,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
     return e
   }
+  /** @param {number} [limit] */
   const listAdminActions = (limit = 50) => listBy('admin_audit:index', 'admin_audit:', limit)
 
   return {
@@ -597,7 +756,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
 }
 
 /* c8 ignore start: needs a live Redis (checked by the smoke run in BUILD_STATUS) */
+/** @type {ReturnType<typeof createDb> | undefined} */
 let shared
+/** @typedef {ReturnType<typeof createDb>} Db the application database's helpers */
 /** The application database over the shared Redis connection (scripts/lib/store.mjs). */
 export async function getDb() {
   if (!shared) {
