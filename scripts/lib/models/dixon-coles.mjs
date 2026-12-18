@@ -17,18 +17,32 @@
 // football-data.co.uk, so the fit is exercised on a seeded synthetic league (ALG-FIT-*).
 import { scoreMatrix, dcTau, rhoBounds } from '../../../shared/models/score-matrix.mjs'
 
+/**
+ * @typedef {{ date: string, home: string, away: string, hg: number, ag: number }} DcMatch a finished match
+ * @typedef {{ attack?: number, defence?: number }} DcPrior
+ * @typedef {{ xi?: number, asOf?: string | null, ridge?: number, prior?: Record<string, DcPrior>,
+ *   teams?: string[], maxIter?: number, tol?: number }} DcFitOptions
+ * @typedef {ReturnType<typeof fitDC>} DcFit
+ * @typedef {{ intercept: number, home: number, rho: number, attack: Record<string, number>,
+ *   defence: Record<string, number> }} DcParams the parts of a fit `dcRates` reads (a stored model has them too)
+ * @typedef {() => number} Rng
+ */
+
 const DAY = 86_400_000
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/
+/** @type {[number, number]} */
 const RHO_RANGE = [-0.2, 0.2] // the search interval the research gives
 const MAX_STEP = 1 // a log-rate never moves by more than this in one Newton step
 
-const dayOf = (d) => Date.parse(String(d).slice(0, 10))
+const dayOf = (/** @type {unknown} */ d) => Date.parse(String(d).slice(0, 10))
 
 /**
  * Fit the model to finished matches [{ date: 'YYYY-MM-DD…', home, away, hg, ag }].
  * Options: xi (per day, default 0), asOf (the fit date; default the last match; a match after
  * it is an error), ridge (κ, default 0), prior { team: { attack, defence } }, teams (extra team
  * names with no match, e.g. promoted), maxIter, tol.
+ * @param {DcMatch[]} matches
+ * @param {DcFitOptions} [opts]
  */
 export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, teams: extra = [], maxIter = 1000, tol = 1e-10 } = {}) {
   const t0 = performance.now()
@@ -51,11 +65,14 @@ export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, tea
   const x = new Float64Array(n)
   const y = new Float64Array(n)
   const w = new Float64Array(n)
+  /** @type {number[][]} */
   const homeOf = Array.from({ length: T }, () => [])
+  /** @type {number[][]} */
   const awayOf = Array.from({ length: T }, () => [])
   matches.forEach((m, k) => {
-    H[k] = idx.get(m.home)
-    A[k] = idx.get(m.away)
+    // Every match's teams are in `names`, so the lookups always hit.
+    H[k] = /** @type {number} */ (idx.get(m.home))
+    A[k] = /** @type {number} */ (idx.get(m.away))
     x[k] = m.hg
     y[k] = m.ag
     w[k] = Math.exp(-xi * Math.round((fitDay - dayOf(m.date)) / DAY))
@@ -75,14 +92,14 @@ export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, tea
   const logM = new Float64Array(n) // log μ
   const lam = new Float64Array(n)
   const mu = new Float64Array(n)
-  const refresh = (k) => {
+  const refresh = (/** @type {number} */ k) => {
     logL[k] = c + g + a[H[k]] + b[A[k]]
     logM[k] = c + a[A[k]] + b[H[k]]
     lam[k] = Math.exp(Math.min(logL[k], 20))
     mu[k] = Math.exp(Math.min(logM[k], 20))
   }
   for (let k = 0; k < n; k++) refresh(k)
-  const clamp = (s) => Math.max(-MAX_STEP, Math.min(MAX_STEP, s))
+  const clamp = (/** @type {number} */ s) => Math.max(-MAX_STEP, Math.min(MAX_STEP, s))
 
   let iterations = 0
   let converged = false
@@ -153,7 +170,7 @@ export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, tea
     lo = Math.max(lo, l + 1e-9)
     hi = Math.min(hi, u - 1e-9)
   }
-  const tauLL = (rho) => {
+  const tauLL = (/** @type {number} */ rho) => {
     let s = 0
     for (let k = 0; k < n; k++) if (x[k] <= 1 && y[k] <= 1) s += w[k] * Math.log(dcTau(x[k], y[k], lam[k], mu[k], rho))
     return s
@@ -165,7 +182,9 @@ export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, tea
 
   const meanA = a.reduce((s, v) => s + v, 0) / T
   const meanB = b.reduce((s, v) => s + v, 0) / T
+  /** @type {Record<string, number>} */
   const attack = {}
+  /** @type {Record<string, number>} */
   const defence = {}
   names.forEach((t, i) => { attack[t] = a[i] - meanA; defence[t] = b[i] - meanB })
   return {
@@ -176,7 +195,10 @@ export function fitDC(matches, { xi = 0, asOf = null, ridge = 0, prior = {}, tea
   }
 }
 
-/** λ, μ and ρ for a fixture from a fit; a team the fit does not know is an error. */
+/**
+ * λ, μ and ρ for a fixture from a fit; a team the fit does not know is an error.
+ * @param {DcParams} fit @param {string} home @param {string} away
+ */
 export function dcRates(fit, home, away) {
   for (const t of [home, away]) if (!(t in fit.attack)) throw new RangeError(`dcRates: ${t} is not in the fit`)
   const lambda = Math.exp(fit.intercept + fit.home + fit.attack[home] + fit.defence[away])
@@ -185,7 +207,11 @@ export function dcRates(fit, home, away) {
   return { lambda, mu, rho: Math.min(hi, Math.max(lo, fit.rho)) }
 }
 
-/** [P(home), P(draw), P(away)] from a scoreMatrix. */
+/**
+ * [P(home), P(draw), P(away)] from a scoreMatrix.
+ * @param {{ p: number[][] }} m
+ * @returns {[number, number, number]}
+ */
 export function outcomeProbs(m) {
   let h = 0
   let d = 0
@@ -194,6 +220,7 @@ export function outcomeProbs(m) {
   return [h, d, aw]
 }
 
+/** @param {(x: number) => number} f @param {number} lo @param {number} hi */
 function goldenMax(f, lo, hi, tol = 1e-8) {
   const r = (Math.sqrt(5) - 1) / 2
   let a = lo
@@ -209,6 +236,7 @@ function goldenMax(f, lo, hi, tol = 1e-8) {
 }
 
 const LN_FACT = [0]
+/** @param {number} k */
 function lnFact(k) {
   for (let i = LN_FACT.length; i <= k; i++) LN_FACT[i] = LN_FACT[i - 1] + Math.log(i)
   return LN_FACT[k]
@@ -217,7 +245,11 @@ function lnFact(k) {
 // ---------------------------------------------------------------------------
 // A seeded synthetic league for tests (no historical data is downloaded; see A6).
 
-/** Mulberry32: a small seeded generator returning numbers in [0, 1). */
+/**
+ * Mulberry32: a small seeded generator returning numbers in [0, 1).
+ * @param {number} seed
+ * @returns {Rng}
+ */
 export function mulberry32(seed) {
   let s = seed >>> 0
   return () => {
@@ -229,7 +261,10 @@ export function mulberry32(seed) {
   }
 }
 
-/** A Poisson draw (Knuth's product method; fine for the small means of football). */
+/**
+ * A Poisson draw (Knuth's product method; fine for the small means of football).
+ * @param {number} lambda @param {Rng} rng
+ */
 export function poissonSample(lambda, rng) {
   const L = Math.exp(-lambda)
   let k = 0
@@ -238,35 +273,40 @@ export function poissonSample(lambda, rng) {
   return k
 }
 
-const normal = (rng) => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
+const normal = (/** @type {Rng} */ rng) => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
 
 /**
  * Double round-robins (circle method), one matchday a week from 2023-08-12, a season a year.
  * Scores are drawn from the Dixon–Coles matrix of the true parameters. `change` moves one
  * team's attack from a season on (for the time-decay test); `truth` holds the base values.
+ * @param {{ seed?: number, teams?: number, seasons?: number, home?: number, rho?: number, intercept?: number,
+ *   spread?: number, change?: { team: string, from: number, attack: number } | null }} [opts]
  */
 export function syntheticLeague({ seed = 1, teams = 20, seasons = 3, home = 0.25, rho = -0.08, intercept = Math.log(1.2), spread = 0.25, change = null } = {}) {
   const rng = mulberry32(seed)
   const names = Array.from({ length: teams }, (_, i) => `T${String(i).padStart(2, '0')}`)
-  const centred = (xs) => { const m = xs.reduce((s, v) => s + v, 0) / xs.length; return xs.map((v) => v - m) }
+  const centred = (/** @type {number[]} */ xs) => { const m = xs.reduce((s, v) => s + v, 0) / xs.length; return xs.map((v) => v - m) }
   const att = centred(names.map(() => spread * normal(rng)))
   const def = centred(names.map(() => spread * 0.8 * normal(rng)))
   const truth = { home, rho, intercept, attack: Object.fromEntries(names.map((t, i) => [t, att[i]])), defence: Object.fromEntries(names.map((t, i) => [t, def[i]])) }
 
+  /** @type {Array<Array<[string, string]>>} */
   const rounds = []
   const ring = names.slice()
   for (let r = 0; r < teams - 1; r++) {
+    /** @type {Array<[string, string]>} */
     const pairs = []
     for (let i = 0; i < teams / 2; i++) pairs.push(r % 2 ? [ring[teams - 1 - i], ring[i]] : [ring[i], ring[teams - 1 - i]])
     rounds.push(pairs)
-    ring.splice(1, 0, ring.pop())
+    ring.splice(1, 0, /** @type {string} */ (ring.pop()))
   }
-  const all = [...rounds, ...rounds.map((ps) => ps.map(([h, a]) => [a, h]))]
+  const all = [...rounds, ...rounds.map((ps) => ps.map(([h, a]) => /** @type {[string, string]} */ ([a, h])))]
 
+  /** @type {DcMatch[]} */
   const matches = []
   const start = Date.parse('2023-08-12')
   for (let s = 0; s < seasons; s++) {
-    const attackOf = (t) => (change && t === change.team && s >= change.from ? change.attack : truth.attack[t])
+    const attackOf = (/** @type {string} */ t) => (change && t === change.team && s >= change.from ? change.attack : truth.attack[t])
     all.forEach((pairs, md) => {
       const date = new Date(start + (s * 365 + md * 7) * DAY).toISOString().slice(0, 10)
       for (const [h, a] of pairs) {

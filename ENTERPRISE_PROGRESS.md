@@ -184,17 +184,29 @@ final phase, not before.
   typed as interfaces (`StatsCache`, `StatsFetch`), so the database cache and test fakes fit.
   One defensive change: a finished head-to-head meeting without a score no longer throws
   (it would have dropped the statistics for every match in the run).
+- [x] **Strict ratchet: the football model** (iteration 24, 2026-12-18). The whole model
+  chain joined the strict check: `scripts/lib/backtest.mjs` (the walk-forward harness),
+  `models/dixon-coles.mjs` (the fit), `models/dc-walkforward.mjs` (tuning, verdicts, the
+  model–market pool), `models/dc-dynamic.mjs` (the dynamic-strength challenger),
+  `models/football-model.mjs` (loading and gating the published model) and
+  `models/model-monitor.mjs` (the live e-process): 158 errors fixed, and the two explicit
+  `any`s in `backtestDivision` and `compareDynamic` options are gone. `walkForwardBacktest`
+  is generic over the caller's game type. Typedefs `DcMatch`, `DcParams`, `DcFit`,
+  `BtGame`, `BtForecast`, `WfGame`, `FdukRow`, `Forecaster`, `DcForecasterOptions`,
+  `FootballModel` (the validated model file), `ModelDivision`, `ModelVerdict`,
+  `MonitorEntry`, `MonSlate`. No behaviour change: a missing log-loss skill already compared
+  as "not above 0", which the code now says explicitly.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 23): `server/` 146 (`app` 81,
+  noImplicitAny (measured 2026-12-18, after iteration 24): `server/` 146 (`app` 81,
   `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the `scripts/` files the server
-  imports add ~530 more (`fetch-predictions` 96, `providers` 87, `slate` 82, `results` 48,
-  `dc-walkforward` 48, `dixon-coles` 41, `statarea-results` 25, `settlement` 22, `acca-ai`
-  20, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back (slates,
-  summaries) are still typed as parsed JSON: each reader should declare what it stored.
-  Next: the results sources (`statarea-results`, `soccervital-results`, then `results.mjs`),
-  which unblock `app.mjs`. `build.mjs` waits for `app.mjs`; `refresh.mjs`,
-  `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of pipeline
-  scripts. JSX components are not type-checked at all yet.
+  imports add ~410 more (`fetch-predictions` 98, `providers` 87, `slate` 82, `results` 48,
+  `statarea-results` 25, `settlement` 22, `acca-ai` 20, `soccervital-results` 13, `settle`
+  12). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back (slates, summaries)
+  are still typed as parsed JSON: each reader should declare what it stored. Next:
+  `providers.mjs` (its model import is now strict) with `statarea-results` and
+  `soccervital-results`, then `results.mjs`, which unblocks `app.mjs`. `build.mjs` waits for
+  `app.mjs`; `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic
+  imports of pipeline scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

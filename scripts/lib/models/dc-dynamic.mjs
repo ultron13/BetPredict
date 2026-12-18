@@ -21,11 +21,25 @@ import { WINDOW_DAYS, seasonOf, dcForecaster } from './dc-walkforward.mjs'
 /** κ to try: slow to quick adaptation. */
 export const KAPPA_GRID = [0.01, 0.02, 0.04, 0.07]
 const DAY = 86_400_000
-const addDays = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
+/**
+ * @typedef {import('./dc-walkforward.mjs').WfGame} WfGame
+ * @typedef {import('./dc-walkforward.mjs').Forecaster} Forecaster
+ * @typedef {{ intercept: number, home: number, rho: number }} DynGlobals
+ * @typedef {{ kappa?: number, minMatches?: number, refitDays?: number, windowDays?: number, minTeamMatches?: number }} DynOptions
+ */
 
-/** Filtered strengths after running `games` (sorted) through the filter with fixed globals. */
+const addDays = (/** @type {string} */ day, /** @type {number} */ n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10)
+
+/**
+ * Filtered strengths after running `games` (sorted) through the filter with fixed globals.
+ * @param {Array<{ home: string, away: string, hg: number, ag: number }>} games
+ * @param {{ intercept: number, home: number }} globals
+ * @param {number} kappa
+ */
 export function filterStrengths(games, { intercept, home }, kappa) {
+  /** @type {Record<string, number>} */
   const attack = {}
+  /** @type {Record<string, number>} */
   const defence = {}
   for (const g of games) {
     for (const t of [g.home, g.away]) { attack[t] ??= 0; defence[t] ??= 0 }
@@ -44,9 +58,13 @@ export function filterStrengths(games, { intercept, home }, kappa) {
 /**
  * A walk-forward dynamic forecaster, (game, history) => { probs, asOf } | null. Globals refit
  * every `refitDays`; strengths are filtered up to the day before the game's.
+ * @param {DynOptions} [opts]
+ * @returns {Forecaster}
  */
 export function dynamicForecaster({ kappa = 0.04, minMatches = 150, refitDays = 7, windowDays = WINDOW_DAYS, minTeamMatches = 6 } = {}) {
+  /** @type {{ day: string, nextDay: string, start: string, fit: DynGlobals } | null} */
   let globals = null
+  /** @type {{ day: string, counts: Record<string, number>, s: ReturnType<typeof filterStrengths>, asOf: string | undefined } | null} */
   let state = null
   return (game, history) => {
     const day = game.kickoff.slice(0, 10)
@@ -59,17 +77,19 @@ export function dynamicForecaster({ kappa = 0.04, minMatches = 150, refitDays = 
       globals = { day, nextDay: addDays(day, refitDays), start, fit: { intercept: fit.intercept, home: fit.home, rho: fit.rho } }
       state = null
     }
+    const g0 = globals
     if (!state || state.day !== day) {
-      const past = history.filter((g) => g.kickoff < end && g.kickoff >= globals.start).sort((a, b) => a.kickoff.localeCompare(b.kickoff))
+      const past = history.filter((g) => g.kickoff < end && g.kickoff >= g0.start).sort((a, b) => a.kickoff.localeCompare(b.kickoff))
+      /** @type {Record<string, number>} */
       const counts = {}
       for (const g of past) for (const t of [g.home, g.away]) counts[t] = (counts[t] ?? 0) + 1
-      state = { day, counts, s: filterStrengths(past, globals.fit, kappa), asOf: past.at(-1)?.kickoff }
+      state = { day, counts, s: filterStrengths(past, g0.fit, kappa), asOf: past.at(-1)?.kickoff }
     }
     if ((state.counts[game.home] ?? 0) < minTeamMatches || (state.counts[game.away] ?? 0) < minTeamMatches) return null
     const { attack, defence } = state.s
-    const lambda = Math.exp(globals.fit.intercept + globals.fit.home + attack[game.home] + defence[game.away])
-    const mu = Math.exp(globals.fit.intercept + attack[game.away] + defence[game.home])
-    return { probs: outcomeProbs(scoreMatrix(lambda, mu, clampRho(globals.fit.rho, lambda, mu))), asOf: state.asOf }
+    const lambda = Math.exp(g0.fit.intercept + g0.fit.home + attack[game.home] + defence[game.away])
+    const mu = Math.exp(g0.fit.intercept + attack[game.away] + defence[game.home])
+    return { probs: outcomeProbs(scoreMatrix(lambda, mu, clampRho(g0.fit.rho, lambda, mu))), asOf: state.asOf }
   }
 }
 
@@ -77,9 +97,12 @@ export function dynamicForecaster({ kappa = 0.04, minMatches = 150, refitDays = 
 const uniform = () => ({ probs: [1 / 3, 1 / 3, 1 / 3], asOf: '1970-01-01T00:00:00Z' })
 
 /** Adopt the dynamic model only when it beats the static one significantly (DM p < 0.05). */
-export const adoptDynamic = (test) => Boolean(test?.dm && test.dm.p < 0.05 && test.skill.logLoss > 0)
+export const adoptDynamic = (/** @type {import('./dc-walkforward.mjs').BacktestResult | null | undefined} */ test) => Boolean(test?.dm && test.dm.p < 0.05 && (test.skill.logLoss ?? 0) > 0)
 
-/** Dynamic parameters fitted on `games` (the publishable form): globals from ξ = 0, filtered strengths. */
+/**
+ * Dynamic parameters fitted on `games` (the publishable form): globals from ξ = 0, filtered strengths.
+ * @param {WfGame[]} games @param {number} kappa
+ */
 export function dynamicFit(games, kappa) {
   const sorted = [...games].sort((a, b) => a.kickoff.localeCompare(b.kickoff))
   const fit = fitDC(sorted.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: 0 })
@@ -93,7 +116,7 @@ export function dynamicFit(games, kappa) {
  * Returns { kappa, tuning, test, adopt } with `test` as walkForwardBacktest gives it (`model` =
  * dynamic, `market` = static; a positive skill means the dynamic model did better).
  */
-/** @param {Array<any>} games @param {{ xi: number, grid?: number[], [k: string]: any }} options */
+/** @param {WfGame[]} games @param {DynOptions & import('./dc-walkforward.mjs').DcForecasterOptions & { xi: number, grid?: number[] }} options */
 export function compareDynamic(games, { xi, grid = KAPPA_GRID, ...opts }) {
   const seasons = [...new Set(games.map((g) => seasonOf(g.kickoff)))].sort((a, b) => a - b)
   if (seasons.length < 2) throw new RangeError('a comparison needs at least two seasons')
@@ -101,7 +124,7 @@ export function compareDynamic(games, { xi, grid = KAPPA_GRID, ...opts }) {
   const early = games.filter((g) => g.kickoff < testFrom)
   const tuning = grid.map((kappa) => {
     const r = walkForwardBacktest(early, { model: dynamicForecaster({ ...opts, kappa }), market: uniform })
-    return { kappa, logLoss: r.n ? r.model.logLoss : Infinity, n: r.n }
+    return { kappa, logLoss: r.n ? r.model.logLoss ?? Infinity : Infinity, n: r.n }
   })
   const best = tuning.reduce((a, b) => (b.logLoss < a.logLoss ? b : a))
   const test = walkForwardBacktest(games, { model: dynamicForecaster({ ...opts, kappa: best.kappa }), market: dcForecaster({ ...opts, xi }), from: testFrom })
