@@ -46,6 +46,9 @@
     "scripts/lib/models/model-monitor.mjs",
     "scripts/lib/providers.mjs",
     "scripts/lib/statarea-results.mjs",
-    "scripts/lib/soccervital-results.mjs"
+    "scripts/lib/soccervital-results.mjs",
+    "scripts/lib/results.mjs",
+    "scripts/lib/settlement.mjs",
+    "scripts/lib/acca-ai.mjs"
   ]
 }

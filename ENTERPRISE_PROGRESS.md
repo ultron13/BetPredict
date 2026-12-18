@@ -205,16 +205,23 @@ final phase, not before.
   `Postponement`, `SrFinal`, `StatareaFinal`. Every scraper's map is now
   `Map<string, ProviderEntry>`. One defensive change: when a date cannot be converted to the
   Statarea page's zone, no page is requested for it, instead of a request for `/date/null`.
+- [x] **Strict ratchet: results, settlement and accumulator summaries** (iteration 26,
+  2026-12-18). `scripts/lib/results.mjs` (collecting final scores from every source, the
+  trust order, the static snapshots), `scripts/lib/settlement.mjs` (grading tips, settling
+  matches and fixture twins) and `scripts/lib/acca-ai.mjs` (the AI-written ticket
+  summaries) joined the strict check: 90 errors fixed, and the explicit `any` in
+  `footballDataResults`' report parameter is gone. Typedefs `ResultScore`, `ResultRow`,
+  `ResultsCheck`, `PutResult`, `ResultFixture`, `MatchResult`, `SetMatch`, `SetSlate`,
+  `AiAcca`, `AiLeg`, `ChatImpl`. No behaviour change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 25): `server/` 146 (`app` 81,
-  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the `scripts/` files the server
-  imports add ~280 more (`fetch-predictions` 100, `slate` 82, `results` 48, `settlement` 22,
-  `acca-ai` 20, `settle` 10). `src/` lib+hooks ~405. Stored values that `store.mjs` reads
-  back (slates, summaries) are still typed as parsed JSON: each reader should declare what it
-  stored. Next: `results.mjs` (all its imports are now strict), which unblocks `app.mjs`;
-  then `settlement`, `acca-ai` and `slate`. `build.mjs` waits for `app.mjs`; `refresh.mjs`,
-  `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of pipeline
-  scripts. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 26): `server/` 146 (`app` 81,
+  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the pipeline scripts the server
+  reaches add 180 more (`fetch-predictions` 92, `slate` 82, `settle` 6). `src/` lib+hooks
+  ~405. `app.mjs` is blocked only through `cron.mjs`, whose scheduled steps import the
+  pipeline scripts. Stored values that `store.mjs` reads back (slates, summaries) are still
+  typed as parsed JSON: each reader should declare what it stored. Next: `slate.mjs`, then
+  `fetch-predictions.mjs` and `settle.mjs`, then `refresh`, `auto-update`, `cron`, `app` and
+  `build`. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

@@ -7,9 +7,20 @@ const PROMPT = `You write a short, neutral summary of a sports accumulator for B
 Use only the legs listed. In 2-3 sentences, cover what the "Write about" lines after the legs ask for, and nothing they rule out.
 State the estimated chance exactly as given. Never present anything as certain or free of risk. No staking advice, no instructions to bet. Plain text, no lists, no headings.`
 
+/**
+ * The ticket fields the summaries read and set.
+ * @typedef {{ home?: string | null, away?: string | null, sport: string, market?: string | null, pick?: unknown,
+ *   prob?: number | null, probFrom?: string | null, backers: string[] }} AiLeg
+ * @typedef {{ size: number, ticket?: number, status?: string, combinedProb?: number | null, legs: AiLeg[],
+ *   ai?: { summary: string, model: string } | null, aiSkipped?: boolean, aiPending?: boolean, aiTries?: number }} AiAcca
+ * @typedef {Record<string, { name?: string } | undefined>} AiSources
+ * @typedef {(opts: import('./openrouter.mjs').ChatOptions) => Promise<import('./openrouter.mjs').ChatResult>} ChatImpl
+ */
+
+/** @param {AiAcca} acca @param {AiSources} [sources] */
 export function accaPrompt(acca, sources = {}) {
-  const name = (s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
-  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${l.backers.map(name).join(' and ')}`)
+  const name = (/** @type {string} */ s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
+  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${l.prob != null && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${l.backers.map(name).join(' and ')}`)
   return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
 }
 
@@ -18,6 +29,7 @@ export function accaPrompt(acca, sources = {}) {
  * estimate and no model pick on any leg, fixed instructions to name the weakest legs by
  * probability and count expert-model agreement gave "Zero legs are backed by both … so both
  * legs are the weakest on the ticket".
+ * @param {AiAcca} acca
  */
 export function accaAsks(acca) {
   const asks = ['the market mix']
@@ -47,13 +59,18 @@ export const ACCA_AI_MAX = ACCA_SIZES.length
 // is trimmed to its last complete sentence, never shown half-finished.
 const TOKENS = [1500, 4000]
 
-/** The text up to and including its last full stop, question or exclamation mark; null if none. */
+/** The text up to and including its last full stop, question or exclamation mark; null if none. @param {unknown} text */
 export function lastFullSentence(text) {
   const m = String(text).match(/^[\s\S]*[.!?](?=\s|$)/)
   return m ? m[0].trim() : null
 }
 
+/**
+ * @param {ChatImpl} chatImpl
+ * @param {{ apiKey: string, model?: string, messages: import('./openrouter.mjs').ChatMessage[] }} req
+ */
 async function summariseOne(chatImpl, { apiKey, model, messages }) {
+  /** @type {import('./openrouter.mjs').ChatResult | null} */
   let last = null
   for (const maxTokens of TOKENS) {
     try {
@@ -61,12 +78,12 @@ async function summariseOne(chatImpl, { apiKey, model, messages }) {
       if (!out.truncated) return out
       last = out
     } catch (e) {
-      if (e.code !== 'empty') throw e
+      if (/** @type {{ code?: string }} */ (e).code !== 'empty') throw e
       last = last ?? null
     }
   }
   const trimmed = last && lastFullSentence(last.text)
-  if (!trimmed) { throw Object.assign(new Error('empty'), { code: 'empty' }) }
+  if (!last || !trimmed) { throw Object.assign(new Error('empty'), { code: 'empty' }) }
   return { ...last, text: trimmed }
 }
 
@@ -78,7 +95,12 @@ async function summariseOne(chatImpl, { apiKey, model, messages }) {
 // allowance of 50 a day that the assistant shares (2026-12-13).
 export const ACCA_AI_TRIES = 3
 
-export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = (..._args) => {}, max = ACCA_AI_MAX, onlyMissing = false, deadline = Infinity, now = Date.now } = {}) {
+/**
+ * @param {AiAcca[]} accas
+ * @param {{ apiKey?: string, model?: string, sources?: AiSources, chatImpl?: ChatImpl, log?: (msg: string) => void,
+ *   max?: number, onlyMissing?: boolean, deadline?: number, now?: () => number }} [opts]
+ */
+export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX, onlyMissing = false, deadline = Infinity, now = Date.now } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
   const limit = Number.isInteger(max) && max >= 0 ? max : ACCA_AI_MAX
@@ -87,6 +109,7 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
   if (!apiKey) return { status: 'skipped', count: 0, note: 'OPENROUTER_API_KEY not set' }
   // onlyMissing (a later run on posted tickets): keep the summaries already written.
   let ok = onlyMissing ? built.filter((a) => a.ai?.summary).length : 0
+  /** @type {string[]} */
   const errors = []
   let pending = 0
   // The day's free-model allowance is account-wide: once it is used up every further call fails
@@ -106,7 +129,8 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
       a.ai = { summary: out.text, model: out.model }
       ok++
     } catch (e) {
-      if (e.code === 'quota') {
+      const err = /** @type {Error & { code?: string }} */ (e)
+      if (err.code === 'quota') {
         quota = true
         Object.assign(a, { ai: null, aiPending: true })
         pending++
@@ -114,7 +138,7 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
       }
       a.ai = null
       a.aiTries = (a.aiTries ?? 0) + 1
-      errors.push(`${a.size}: ${e.code || e.message}`)
+      errors.push(`${a.size}: ${err.code || err.message}`)
     }
   }
   log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${pending ? `, ${pending} left for the next run${quota ? ' (free daily allowance used up)' : ''}` : ''}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
