@@ -12,6 +12,9 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- The track record grades Asian and European handicap, draw no bet and double chance tips
+  from the final score; quarter lines can be half won or half lost, and the backtest prices
+  them exactly (`gradeTip` in `shared/predictions.mjs`).
 - bettingexpert tipsters (`bet`) as an expert source: the community tips on the match pages of
   listed fixtures (up to 40 a run, busiest first), in every market, including Asian and European
   handicap, draw no bet and double chance; markets the app has no name for are kept under

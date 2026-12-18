@@ -1,6 +1,6 @@
 // Grading predictions against final scores. The pure grading rules live in
 // shared/predictions.mjs so the frontend and the pipeline can never disagree.
-import { pickHeadline, settleTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
+import { pickHeadline, settleTip, gradeTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
 import { sameFixture, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
 import { addDays } from '../../shared/dates.mjs'
 
@@ -9,9 +9,10 @@ export { pickHeadline, settleTip }
 /**
  * @typedef {import('./results.mjs').ResultScore} ResultScore
  * @typedef {import('./results.mjs').ResultRow} ResultRow
- * @typedef {'won' | 'lost' | 'void'} Grade
+ * @typedef {'won' | 'lost' | 'void'} Grade the headline pick's grade
+ * @typedef {import('../../shared/predictions.mjs').TipGrade} TipGrade a tip's grade (quarter lines can half win or lose)
  * @typedef {{ status?: Grade, score?: string, tip?: { source?: string, market?: string | null, pick?: unknown },
- *   tipResults?: Array<Grade | null>, settledAt?: string, source?: string, twinOf?: string }} MatchResult
+ *   tipResults?: Array<TipGrade | null>, settledAt?: string, source?: string, twinOf?: string }} MatchResult
  * @typedef {import('../../shared/predictions.mjs').PredMatch & { id?: string, kickoffUtc?: string | null,
  *   matchDate?: string | null, result?: MatchResult | null }} SetMatch
  * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: SetMatch[] }> }} SetSlate
@@ -57,10 +58,10 @@ export function lookup(results, home, away, { list = [], date = null } = {}) {
  * Grade every tip of a match (aligned with match.tips by index). A retired placeholder
  * model tip gets null: it is not graded as a prediction (see shared/predictions.mjs).
  * @param {SetMatch} match @param {number} hg @param {number} ag
- * @returns {Array<Grade | null>}
+ * @returns {Array<TipGrade | null>}
  */
 export function gradeTips(match, hg, ag) {
-  return normalizeMatch(match).tips.map((t) => (t.retired ? null : settleTip(t, hg, ag, match.home, match.away)))
+  return normalizeMatch(match).tips.map((t) => (t.retired ? null : gradeTip(t, hg, ag, match.home, match.away)))
 }
 
 /**

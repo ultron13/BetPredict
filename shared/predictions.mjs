@@ -7,6 +7,7 @@
 import { nEff as effectiveSources, independentSources, naiveBayes, confusionPosterior } from './aggregate.mjs'
 import { sameTeam, teamKey, canonicalMarket } from './identity.mjs'
 import { unpackLegs } from './legPack.mjs'
+import { settleScore } from './models/score-matrix.mjs'
 
 /**
  * The fields this module reads. Callers pass their own wider tip, match and slate objects.
@@ -166,7 +167,7 @@ export function questionTip(tip, home, away) {
   return tip
 }
 
-const MARKET_GROUPS = new Set(['Match Result', 'Both Teams To Score', 'Total Goals', 'Correct Score', 'Double Chance', 'Draw No Bet', 'Moneyline', 'Total Points', 'Total Runs', 'First Goal', 'Team To Score', 'Clean Sheet'])
+const MARKET_GROUPS = new Set(['Match Result', 'Both Teams To Score', 'Total Goals', 'Correct Score', 'Double Chance', 'Draw No Bet', 'Moneyline', 'Total Points', 'Total Runs', 'First Goal', 'Team To Score', 'Clean Sheet', 'Asian Handicap', 'European Handicap'])
 
 /**
  * The market a tip is counted under in statistics (2026-12-13: the by-market table had 17 rows,
@@ -187,6 +188,102 @@ export function marketGroup(tip, home, away) {
 }
 
 const FIRST_GOAL = /^(first to score|first goal|team to score first|first team to score|first goalscorer team)$/
+
+/**
+ * A tip's grade in the settlement ledger. Quarter lines (Asian handicap "-0.75", totals
+ * "Over 4.75") stake half on each neighbouring line, so they can half win or half lose.
+ * @typedef {'won' | 'lost' | 'void' | 'half-won' | 'half-lost'} TipGrade
+ */
+/** @type {ReadonlySet<unknown>} */
+export const TIP_GRADES = new Set(['won', 'lost', 'void', 'half-won', 'half-lost'])
+
+/** Handicaps reach ±35.5 in basketball and handball; anything wider is a misread. */
+const MAX_HANDICAP = 100
+
+/**
+ * A handicap pick "<team> <line>" ("Inter -1.75", "Kansas City Chiefs +3.5") or split
+ * notation "Inter -1.5, -2" (= -1.75), the line a multiple of 0.25: the side and its line.
+ * @param {unknown} pick @param {string | null | undefined} home @param {string | null | undefined} away
+ * @returns {{ side: 'home' | 'away', line: number } | null}
+ */
+function handicapPick(pick, home, away) {
+  const m = /^(.*?)\s+\(?([+-]?\d+(?:\.\d+)?)\)?(?:\s*,\s*([+-]?\d+(?:\.\d+)?))?$/.exec(String(pick ?? '').trim())
+  if (!m) return null
+  let line = Number(m[2])
+  if (m[3] != null) {
+    const b = Number(m[3])
+    if (Math.abs(Math.abs(line - b) - 0.5) > 1e-9) return null
+    line = (line + b) / 2
+  }
+  const side = pickedSide(m[1], home, away)
+  if (!side || !Number.isFinite(line) || !Number.isInteger(line * 4) || Math.abs(line) > MAX_HANDICAP) return null
+  return { side, line }
+}
+
+/** @param {{ win: number, push: number, lose: number }} s @returns {TipGrade} */
+function fractionGrade(s) {
+  if (s.win === 1) return 'won'
+  if (s.lose === 1) return 'lost'
+  if (s.push === 1) return 'void'
+  return s.win > 0 ? 'half-won' : 'half-lost'
+}
+
+/**
+ * The two outcomes of a double-chance pick ("1X", "Arsenal or Draw", "Arsenal/Chelsea"), as
+ * the score-matrix pick, or null.
+ * @param {unknown} pick @param {string | null | undefined} home @param {string | null | undefined} away
+ */
+function doubleChance(pick, home, away) {
+  const p = String(pick ?? '').trim()
+  const code = p.toUpperCase().replace(/\s+/g, '')
+  if (code === '1X' || code === 'X1') return '1X'
+  if (code === 'X2' || code === '2X') return 'X2'
+  if (code === '12' || code === '21') return '12'
+  const outs = new Set(p.split(/\s+or\s+|\s*\/\s*/i).map((part) => (/^(draw|x)$/i.test(part.trim()) ? 'draw' : pickedSide(part, home, away))))
+  if (outs.size !== 2 || outs.has(null)) return null
+  return !outs.has('away') ? '1X' : !outs.has('home') ? 'X2' : '12'
+}
+
+/**
+ * Grade one tip for the settlement ledger: `settleTip`'s grade, and also the markets a
+ * scoreline settles that it leaves void: Asian handicap (any sport's line, quarter lines in
+ * halves; a push is void), European handicap (three-way: a draw after the handicap loses), draw
+ * no bet (a draw is void), double chance, and quarter-line totals.
+ * @param {Tip | null | undefined} tip
+ * @param {number | null | undefined} hg @param {number | null | undefined} ag
+ * @param {string | null | undefined} home @param {string | null | undefined} away
+ * @returns {TipGrade}
+ */
+export function gradeTip(tip, hg, ag, home, away) {
+  if (hg == null || ag == null || !tip) return 'void'
+  const m = canonicalMarket(tip.market).toLowerCase()
+  /** @param {import('./models/score-matrix.mjs').MarketSpec} spec @returns {TipGrade} */
+  const at = (spec) => { try { return fractionGrade(settleScore(spec, hg, ag)) } catch { return 'void' } }
+  if (m === 'asian handicap') {
+    const h = handicapPick(tip.pick, home, away)
+    return h ? at({ market: 'ah', pick: h.side, line: h.line }) : 'void'
+  }
+  if (m === 'european handicap') {
+    const h = handicapPick(tip.pick, home, away)
+    if (!h || !Number.isInteger(h.line)) return 'void'
+    return (h.side === 'home' ? hg - ag : ag - hg) + h.line > 0 ? 'won' : 'lost'
+  }
+  if (m === 'draw no bet') {
+    const side = pickedSide(String(tip.pick ?? '').replace(/\s+draw no bet$/i, ''), home, away)
+    return side ? at({ market: 'dnb', pick: side }) : 'void'
+  }
+  if (m === 'double chance') {
+    const dc = doubleChance(tip.pick, home, away)
+    return dc ? at({ market: 'dc', pick: dc }) : 'void'
+  }
+  if (/total|goals|points|over\/under/.test(m) && !/team goals/.test(m)) {
+    const p = String(tip.pick ?? '').toLowerCase()
+    const line = Number(/(\d+(?:\.\d+)?)/.exec(p)?.[1])
+    const side = /\bover\b/.test(p) ? 'over' : /\bunder\b/.test(p) ? 'under' : null
+    if (side && Number.isInteger(line * 4) && !Number.isInteger(line * 2)) return at({ market: 'totals', pick: side, line })
+  }
+  return settleTip(tip, hg, ag, home, away)
+}
 
 /**
  * Grade one tip against a final score: 'won' | 'lost' | 'void'.

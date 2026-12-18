@@ -379,6 +379,16 @@ final phase, not before.
   Sources page; reported per run as `bet`. Live check 2026-12-18: 9 of 10 pages gave picks
   across 7 markets.
 
+- [x] **Grading handicap, draw-no-bet and double-chance tips (user request 2026-12-18).**
+  `gradeTip` (`shared/predictions.mjs`) grades every tip for the ledger: `settleTip`'s markets,
+  plus Asian handicap (any line up to ±100, split notation, loose team names; quarter lines via
+  the score-matrix settler give `half-won` / `half-lost`), European handicap (three-way), draw no
+  bet, double chance (names or 1X/X2/12) and quarter-line totals. `gradeTips` uses it, so new
+  settlements store half grades in `tipResults`. The backtest prices half grades exactly
+  (± half the stake) and counts them by side in the hit rate; the prediction statistics count
+  them as won / lost; a ticket leg on a quarter line is still graded whole from the score.
+  Handicaps are their own market groups. Matches settled earlier keep their grades.
+
 ## Phase 4: Security, auth and compliance
 
 - [~] Sessions with secure cookies, CSRF header guard, admin role, optional/required admin MFA.
@@ -474,10 +484,6 @@ running fully in production. Not out of scope; not to be started early.
   the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.
-- Tip-level settlement (`settleTip`) grades only won/lost/void, so Asian handicap, European
-  handicap, draw-no-bet and double-chance tips (now published by `bet`) are graded void in the
-  track record; slips already grade AH/DNB/DC with half grades. Grading them needs half
-  results in the ledger and its statistics.
 - `bet` totals marked "in ordinary time" (basketball, ice hockey) are graded against final
   scores, which may include overtime; ice-hockey "to win" tips may be three-way regulation time.
 - bettingexpert's terms of use have not been reviewed for the tipster pages (`bet`), as for its

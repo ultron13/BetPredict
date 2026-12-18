@@ -521,7 +521,11 @@ export function gradeLeg(leg, matchesById, { byTeams = !leg.date, slateDate = nu
     return settleTip({ market: leg.market, pick: leg.pick }, hg, ag, leg.home ?? m.home, leg.away ?? m.away)
   }
   const g = m.result.tipResults?.[i]
-  return g === 'won' || g === 'lost' || g === 'void' ? g : 'pending'
+  if (g === 'won' || g === 'lost' || g === 'void') return g
+  // A quarter line's half grade: a ticket pays whole legs, graded as before from the score.
+  const sc = /^(\d+)-(\d+)$/.exec(String(m.result.score ?? ''))
+  if ((g === 'half-won' || g === 'half-lost') && sc) return settleTip({ market: leg.market, pick: leg.pick }, +sc[1], +sc[2], m.home, m.away)
+  return 'pending'
 }
 
 /** Grade a built accumulator against its slate's settlement ledger. */

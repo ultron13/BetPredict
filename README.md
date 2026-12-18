@@ -526,6 +526,16 @@ manual override replaces any of them; each disagreement is logged (`result_confl
 counted in the run's summary. **Without a result key most matches
 stay pending**: on 2026-12-07 the free sources settled 0 of the 42 tipped matches of 4–5 Dec.
 
+
+**How a tip is graded.** Each tip gets a grade from the final score (`gradeTip` in
+`shared/predictions.mjs`): result, correct score, BTTS and totals as before, and also Asian
+handicap (any sport's line; a push is void), European handicap (three-way: a draw after the
+handicap loses), Draw No Bet (a draw is void) and Double Chance. Quarter lines (handicap
+"-0.75", totals "Over 4.75") stake half on each neighbouring line, so they can be **half won**
+or **half lost**. The backtest prices those exactly (a half win returns (odds − 1) ÷ 2, a half
+loss −0.5); hit rates count a half win as won and a half loss as lost. Markets a score cannot
+settle (scorers, first-half lines, "Other") stay void. Matches settled before 2026-12-18 keep
+their grades.
 The slate date is the local date in `SLATE_TZ` (default Africa/Johannesburg), not UTC.
 
 Redis is the **source of truth** (durable store + settlement ledger). Re-running the fetch on the
@@ -614,7 +624,7 @@ the env var it needs (The Odds API: `THE_ODDS_API_KEY`; football-data.org:
 | `sm` | SportsMole | expert previews and predicted scores | scrape | football | — |
 | `sk` | Sportskeeda | expert predictions | scrape | football, basketball, cricket | — (see the robots note below) |
 | `sa` | Statarea | published 1 / X / 2 tips from its free predictions page | scrape | football | — |
-| `bet` | bettingexpert tipsters | Community tipsters' picks from the match pages of listed fixtures with tips (up to 40 a run, busiest first), in every market: result, totals, BTTS, Asian and European handicap, draw no bet, double chance, and others under "Other"; one pick per market (the majority; a tie keeps none) at the median quoted price; handicap, draw-no-bet and double-chance tips are shown but graded void in the track record; terms not reviewed | scrape | 9 sports | — |
+| `bet` | bettingexpert tipsters | Community tipsters' picks from the match pages of listed fixtures with tips (up to 40 a run, busiest first), in every market: result, totals, BTTS, Asian and European handicap, draw no bet, double chance, and others under "Other"; one pick per market (the majority; a tie keeps none) at the median quoted price; terms not reviewed | scrape | 9 sports | — |
 | `sv` | SoccerVital | 1 / X / 2 tips, Over/Under 2.5 tips and predicted scores from its day pages; terms forbid reproduction, enabled by the user's decision (2026-12-08) | scrape | football | — |
 | `oddsapi` | The Odds API | bookmaker odds and scores | api | football, basketball, cricket | `THE_ODDS_API_KEY` |
 | `footballdata` | football-data.org | match statistics (table, form, head-to-head) | api | football | `FOOTBALL_DATA_API_KEY` |
