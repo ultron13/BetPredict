@@ -17,7 +17,7 @@ import { unpackLegs } from './legPack.mjs'
  * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote
  */
 
-/** Outcome keys of a match-result probability vector. */
+/** Outcome keys of a match-result probability vector. @type {Array<'home' | 'draw' | 'away'>} */
 export const CONSENSUS_KEYS = ['home', 'draw', 'away']
 /** Settled market-priced matches needed before the favourite's hit rate is used as the prior accuracy. */
 export const MIN_FAVOURITE_MATCHES = 30

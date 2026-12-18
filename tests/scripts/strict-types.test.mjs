@@ -33,6 +33,7 @@ const FLOOR = [
   'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
   'scripts/lib/store.mjs', 'scripts/lib/db.mjs', 'server/auth.mjs',
   'server/accumulators.mjs', 'server/admin.mjs', 'server/slip-tools.mjs',
+  'scripts/lib/openrouter.mjs', 'scripts/lib/stats.mjs', 'server/assistant.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

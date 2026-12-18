@@ -9,6 +9,7 @@
 // otherwise, the order RPS needs. Forecasters: `market` (de-margined bookmaker
 // consensus) and `model` (BetPredict Model).
 
+/** @type {Array<'market' | 'model'>} */
 export const FORECASTERS = ['market', 'model']
 
 /**

@@ -22,30 +22,54 @@ const MAX_LISTED = 40
 export const MAX_TOOL_ROUNDS = 5
 export const MAX_TOOL_ROUNDS_LIMIT = 8
 
+/**
+ * @typedef {import('./slip-tools.mjs').ToolMatch & { probsSource?: string | null }} AssistantMatch
+ * @typedef {import('./slip-tools.mjs').Sources} Sources
+ * @typedef {import('../shared/predictions.mjs').Tip} Tip
+ * @typedef {import('../shared/accumulators.mjs').LegRef & { backers?: string[], prob?: number | null, probFrom?: string | null }} AssistantLeg
+ * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null, fairOdds?: number | null, sports?: Record<string, number>, legs: AssistantLeg[] }} AssistantTicket
+ * @typedef {{
+ *   slateDate: string, generatedAt?: string, sources?: Sources, totals?: { matches?: number }, statsMeta?: { status?: string },
+ *   sports: Array<{ key: string, name?: string, count?: number, matches: AssistantMatch[] }>, accumulators?: AssistantTicket[],
+ * }} AssistantSlate
+ * @typedef {{ settled?: number, accuracy?: number | null, rate?: number | null, won?: number, lost?: number, void?: number }} RecordRow
+ * @typedef {import('./slip-tools.mjs').ToolStats & {
+ *   predictions?: { bySource?: Record<string, RecordRow>, bySourceMarket?: Record<string, Record<string, RecordRow | undefined>> },
+ *   bySource?: Record<string, RecordRow>, daily?: Array<Record<string, unknown> & { date?: string }>,
+ * }} AssistantStats
+ * @typedef {{ role: 'user' | 'assistant', content: string }} Turn
+ */
+
+/** @type {Record<string, string>} */
 const KIND_NOTE = { expert: 'expert', market: 'bookmaker market', model: 'BetPredict Model algorithm' }
 
-const pct = (p) => `${Math.round(p * 100)}%`
+const pct = (/** @type {number} */ p) => `${Math.round(p * 100)}%`
 
+/** @param {string | undefined} id @param {Sources | undefined} sources */
 function sourceName(id, sources) {
-  return sources?.[id]?.name || (id === 'model' ? 'BetPredict Model' : id)
+  return (id != null ? sources?.[id]?.name : undefined) || (id === 'model' ? 'BetPredict Model' : id)
 }
 
+/** @param {Tip} t */
 function priceText(t) {
-  if (!Number.isFinite(t.odds)) return 'no price published'
+  if (typeof t.odds !== 'number' || !Number.isFinite(t.odds)) return 'no price published'
   if (t.oddsKind === 'bookmaker') return `@${t.odds.toFixed(2)} bookmaker average`
   if (t.oddsKind === 'model-fair') return `@${t.odds.toFixed(2)} model fair price`
   if (t.oddsKind === 'quoted') return `@${t.odds.toFixed(2)} quoted by the source`
   return `@${t.odds.toFixed(2)}`
 }
 
-/** One match as compact, source-labelled text lines. */
+/**
+ * One match as compact, source-labelled text lines.
+ * @param {AssistantMatch & { sportName?: string }} m @param {Sources | undefined} sources
+ */
 export function describeMatch(m, sources) {
   const lines = [`[${m.id}] ${m.sportName} · ${m.home} v ${m.away} · kick-off ${kickoffText(m)}`]
   if (m.probs) {
     const label = m.probsSource === 'market' ? 'market-implied (bookmaker prices, margin removed)' : 'model estimate'
-    const parts = [`home ${pct(m.probs.home)}`]
+    const parts = [`home ${pct(m.probs.home ?? NaN)}`]
     if (m.probs.draw != null) parts.push(`draw ${pct(m.probs.draw)}`)
-    parts.push(`away ${pct(m.probs.away)}`)
+    parts.push(`away ${pct(m.probs.away ?? NaN)}`)
     lines.push(`  Probabilities, ${label}: ${parts.join(', ')}`)
   }
   // Retired placeholder picks (no fitted model; see shared/predictions.mjs) are not
@@ -55,18 +79,19 @@ export function describeMatch(m, sources) {
     lines.push('  No BetPredict model forecast for this match (no fitted model covers it).')
   }
   for (const t of tips) {
-    const conf = sourceKind(t.source) === 'model' && Number.isFinite(t.confidence) ? `, model confidence ${t.confidence}/5` : ''
-    lines.push(`  [${sourceName(t.source, sources)}] (${KIND_NOTE[sourceKind(t.source)]}) ${t.market}: ${t.pick} ${priceText(t)}${conf}`)
+    const conf = sourceKind(t.source) === 'model' && typeof t.confidence === 'number' && Number.isFinite(t.confidence) ? `, model confidence ${t.confidence}/5` : ''
+    lines.push(`  [${sourceName(t.source, sources)}] (${KIND_NOTE[sourceKind(t.source) ?? '']}) ${t.market}: ${t.pick} ${priceText(t)}${conf}`)
   }
   const c = buildConsensus(m)
   if (c.n > 0) {
+    /** @type {Record<string, string>} */
     const name = { home: `${m.home} win`, draw: 'Draw', away: `${m.away} win` }
     const leader = c.outcome ? `${name[c.outcome]} (${c.counts[c.outcome]} of ${c.n} providers)` : 'no single leader'
     lines.push(`  Expert agreement on the result: ${c.status}, ${leader}${c.marketDisagrees ? '; the bookmaker market favours another outcome' : ''}${c.modelDisagrees ? '; the model disagrees' : ''}`)
   } else {
     lines.push('  No external expert result prediction for this match.')
   }
-  if (m.result) lines.push(`  Settled: final score ${m.result.score}; headline pick ${m.result.status}`)
+  if (m.result) lines.push(`  Settled: final score ${m.result.score}; headline pick ${/** @type {{ status?: string }} */ (m.result).status}`)
   else if (m.postponed) lines.push(`  ${m.postponed.abandoned ? 'Abandoned' : 'Postponed'} (per ${m.postponed.source}${m.postponed.rescheduledTo ? `, now dated ${m.postponed.rescheduledTo}` : ''}); its tips are not graded`)
   return lines.join('\n')
 }
@@ -75,6 +100,7 @@ export function describeMatch(m, sources) {
 /** Character budget for the accumulator block of the assistant's context. */
 export const ACCA_CONTEXT_CHARS = 8000
 
+/** @param {AssistantSlate} slate */
 export function describeAccumulators(slate) {
   const built = (slate.accumulators || []).filter((a) => a.status === 'built')
     .sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
@@ -83,7 +109,7 @@ export function describeAccumulators(slate) {
   // One short line per ticket first, so every ticket is visible within the budget.
   const summary = built.map((a) => {
     const g = gradeAccumulator(a, slate)
-    const chance = !a.legacy && a.combinedProb > 0 ? `chance ${(a.combinedProb * 100).toPrecision(2)}%, fair odds ${a.fairOdds}` : 'chance not available'
+    const chance = !a.legacy && a.combinedProb != null && a.combinedProb > 0 ? `chance ${(a.combinedProb * 100).toPrecision(2)}%, fair odds ${a.fairOdds}` : 'chance not available'
     const sports = Object.entries(a.sports || {}).map(([k, n]) => `${k} ${n}`).join(', ')
     return `${a.size}-selection ticket ${a.ticket ?? 1}: ${chance}${sports ? `; ${sports}` : ''}; ${g.status} ${g.won}-${g.lost}-${g.pending}`
   })
@@ -103,8 +129,8 @@ export function describeAccumulators(slate) {
   for (const a of built) {
     const g = gradeAccumulator(a, slate)
     const block = [`Legs of the ${a.size}-selection ticket ${a.ticket ?? 1}:`, ...a.legs.map((l, i) => {
-      const who = l.backers.map((x) => `[${sourceName(x, slate.sources)}]`).join(' ')
-      const est = Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'
+      const who = (l.backers ?? []).map((x) => `[${sourceName(x, slate.sources)}]`).join(' ')
+      const est = typeof l.prob === 'number' && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'
       return `  - ${l.home} v ${l.away}: ${l.market} ${l.pick}, ${est}, backed by ${who}, leg ${g.legResults[i] === 'no_source' ? 'has no result source (cannot be graded)' : g.legResults[i]}`
     })].join('\n')
     if (used + block.length + 1 > ACCA_CONTEXT_CHARS) {
@@ -118,7 +144,7 @@ export function describeAccumulators(slate) {
 }
 
 /** Lower-case words without accents or punctuation. */
-export const words = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export const words = (/** @type {unknown} */ s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
 // Words too common in team names to identify a team on their own.
 const GENERIC = new Set(['united', 'city', 'town', 'real', 'club', 'sporting', 'athletic', 'atletico', 'rovers', 'county', 'young', 'saint', 'santa', 'north', 'south', 'women'])
@@ -126,31 +152,33 @@ const GENERIC = new Set(['united', 'city', 'town', 'real', 'club', 'sporting', '
 /**
  * Matches whose teams the question names: the full team name as whole words, or
  * its first word when that word is distinctive (5+ letters, not generic).
+ * @template {{ home?: unknown, away?: unknown }} M @param {M[]} matches @param {unknown} text
  */
 export function mentionedMatches(matches, text) {
   const q = ` ${words(text)} `
   return matches.filter((m) => [m.home, m.away].some((team) => {
     const full = words(team)
     if (full.length >= 3 && q.includes(` ${full} `)) return true
-    const first = full.split(' ')[0]
+    const first = full.split(' ')[0] ?? ''
     return full.includes(' ') && first.length >= 5 && !GENERIC.has(first) && q.includes(` ${first} `)
   }))
 }
 
+/** @param {AssistantStats | null | undefined} stats @param {Sources | undefined} sources */
 function trackRecordLines(stats, sources) {
   const by = stats?.predictions?.bySource || stats?.bySource || {}
-  const rows = Object.entries(by).filter(([, r]) => r.settled > 0)
+  const rows = Object.entries(by).filter(([, r]) => (r.settled ?? 0) > 0)
   if (!rows.length) return ['No settled predictions in the 31-day window yet, so no track record is available.']
   const lines = rows.map(([id, r]) => `[${sourceName(id, sources)}] ${r.accuracy}% hit rate over ${r.settled} settled predictions (${r.won} won, ${r.lost} lost${r.void ? `, ${r.void} void` : ''})`)
   // 2026-12-13: asked which source was most accurate, the assistant ranked these overall rates,
   // though the sources tip different markets (correct scores rarely hit). Like for like:
   const result = Object.entries(stats?.predictions?.bySourceMarket || {})
-    .map(([id, byM]) => [id, byM['Match Result'] || byM.Moneyline])
-    .filter(([, r]) => r?.settled > 0)
+    .map(([id, byM]) => /** @type {[string, RecordRow | undefined]} */ ([id, byM['Match Result'] || byM.Moneyline]))
+    .flatMap(([id, r]) => (r && (r.settled ?? 0) > 0 ? [/** @type {[string, RecordRow]} */ ([id, r])] : []))
   if (result.length < 2) return lines
   // Live 2026-12-13: given these after the overall rates, the model still ranked the overall
   // rates; the like-for-like comparison comes first, best first, and the overall rates after.
-  const rateOf = (r) => r.rate ?? r.accuracy / 100
+  const rateOf = (/** @type {RecordRow} */ r) => r.rate ?? (r.accuracy ?? NaN) / 100
   result.sort((a, b) => rateOf(b[1]) - rateOf(a[1]))
   return [
     'Like for like, on match-result picks only (use these to compare or rank the sources):',
@@ -165,22 +193,27 @@ function trackRecordLines(stats, sources) {
  * headline picks did, the assistant counted the 27 matches it was shown, "9 won, 15 lost",
  * against 101 won and 115 lost). From the statistics' daily row (each fixture counted once),
  * else from the slate itself.
+ * @param {AssistantSlate} slate @param {AssistantStats | null | undefined} stats @param {Date} [now]
  */
 export function dayRecordLine(slate, stats, now = new Date()) {
+  /** @type {Record<string, unknown>} */
   const row = stats?.daily?.find((d) => d.date === slate.slateDate) ?? summariseSlate(slate, now)
-  const n = (k) => row?.[k] ?? 0
+  const n = (/** @type {string} */ k) => row?.[k] ?? 0
   return `Results for ${slate.slateDate} (each match's headline pick, as the Results page counts them): ${n('won')} won, ${n('lost')} lost, ${n('void')} void, ${n('pending')} waiting for a result.`
 }
 
 /**
  * Build the grounding context: focused match, matches named in the question,
  * otherwise the expert-covered matches; plus slate totals and track records.
+ * @param {{ slate: AssistantSlate | null | undefined, stats?: AssistantStats | null, focusId?: string, question?: string }} input
+ * @returns {{ text: string, matchIds: string[] }}
  */
 export function buildContext({ slate, stats, focusId, question }) {
   if (!slate) return { text: 'No prediction slate is available right now.', matchIds: [] }
   const all = slate.sports.flatMap((s) => s.matches.map((m) => ({ ...m, sportName: s.name })))
+  /** @type {typeof all} */
   const picked = []
-  const add = (m) => { if (m && !picked.includes(m)) picked.push(m) }
+  const add = (/** @type {typeof all[number] | undefined} */ m) => { if (m && !picked.includes(m)) picked.push(m) }
   add(all.find((m) => m.id === focusId))
   mentionedMatches(all, question).forEach(add)
   if (picked.length === 0) {
@@ -188,7 +221,8 @@ export function buildContext({ slate, stats, focusId, question }) {
     // kick-off. Taken by kick-off alone, the 40 earliest were shown (live 2026-12-14: asked
     // for the strongest expert agreement, it named two 3-of-3 matches; Juventus and Benfica,
     // 4 of 4 in the evening, were not in the list).
-    const experts = (m) => new Set((m.tips || []).filter((t) => !t.retired && sourceKind(t.source) === 'expert').map((t) => t.source)).size
+    const experts = (/** @type {AssistantMatch} */ m) => new Set((m.tips || []).filter((t) => !t.retired && sourceKind(t.source) === 'expert').map((t) => t.source)).size
+    /** @param {AssistantMatch} a @param {AssistantMatch} b */
     const byKickoff = (a, b) => (a.kickoff || '').localeCompare(b.kickoff || '')
     all.filter((m) => m.tips?.some((t) => sourceKind(t.source) !== 'model'))
       .sort((a, b) => experts(b) - experts(a) || byKickoff(a, b))
@@ -209,6 +243,7 @@ export function buildContext({ slate, stats, focusId, question }) {
     `Matches${picked.length < all.length ? ` (${picked.length} of ${all.length}, a selection: use the Results line above for the day's totals, never a count of this list)` : ''}:`,
   ].filter((l) => l !== null)
   let text = head.join('\n')
+  /** @type {string[]} */
   const ids = []
   for (const m of picked) {
     const block = `\n${describeMatch(m, slate.sources)}`
@@ -250,25 +285,40 @@ export const MAX_HISTORY_CHARS = 4000
  * The slip travels separately, summarised in the system prompt. Stored replies can be
  * longer than a user may type, so this does not reuse validateConversation's limits.
  */
+/**
+ * @param {Array<{ role?: unknown, content?: unknown } | null | undefined> | null | undefined} stored @param {Turn} question
+ * @returns {Turn[]}
+ */
 export function contextMessages(stored, question) {
-  const prior = (stored || []).filter((m) => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string' && m.content.trim())
+  /** @type {Turn[]} */
+  const prior = []
+  for (const m of stored || []) {
+    if ((m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) prior.push({ role: m.role, content: m.content })
+  }
   return [...prior.slice(-(MAX_TURNS - 1)), question].map((m) => ({ role: m.role, content: m.content.slice(0, MAX_HISTORY_CHARS) }))
 }
 
-/** Validate the client's conversation. Returns { messages } or { error }. */
+/**
+ * Validate the client's conversation. Returns { messages } or { error }.
+ * @param {unknown} raw
+ * @returns {{ messages: Turn[], error?: undefined } | { error: string, messages?: undefined }}
+ */
 export function validateConversation(raw) {
   if (!Array.isArray(raw) || raw.length === 0) return { error: 'messages must be a non-empty array' }
-  const turns = raw.slice(-MAX_TURNS)
-  for (const t of turns) {
-    if (!t || !['user', 'assistant'].includes(t.role)) return { error: 'each message needs role "user" or "assistant"' }
+  /** @type {Turn[]} */
+  const turns = []
+  for (const t of raw.slice(-MAX_TURNS)) {
+    if (!t || (t.role !== 'user' && t.role !== 'assistant')) return { error: 'each message needs role "user" or "assistant"' }
     if (typeof t.content !== 'string' || !t.content.trim()) return { error: 'each message needs text content' }
     if (t.content.length > MAX_CHARS) return { error: `messages are limited to ${MAX_CHARS} characters` }
+    turns.push({ role: t.role, content: t.content.trim() })
   }
-  if (turns.at(-1).role !== 'user') return { error: 'the last message must be from the user' }
-  return { messages: turns.map((t) => ({ role: t.role, content: t.content.trim() })) }
+  if (turns.at(-1)?.role !== 'user') return { error: 'the last message must be from the user' }
+  return { messages: turns }
 }
 
 export class AssistantError extends Error {
+  /** @param {string} code @param {number} status @param {string} [message] */
   constructor(code, status, message) {
     super(message || code)
     this.code = code
@@ -276,12 +326,19 @@ export class AssistantError extends Error {
   }
 }
 
+/** @type {Record<string, [string, number]>} */
 const UPSTREAM = {
   timeout: ['assistant_timeout', 504],
   rate_limited: ['assistant_busy', 429],
   quota: ['assistant_quota', 429],
 }
 
+/**
+ * @param {{
+ *   apiKey?: string, model?: string, timeoutMs?: number, maxTokens?: number, appUrl?: string,
+ *   fetchImpl?: import('../scripts/lib/openrouter.mjs').FetchLike, log?: import('../shared/logger.mjs').LogFn,
+ * }} [opts]
+ */
 export function createAssistant({
   apiKey = undefined,
   model = DEFAULT_MODEL,
@@ -289,36 +346,49 @@ export function createAssistant({
   maxTokens = 2500,
   appUrl = undefined,
   fetchImpl = undefined,
-  log = (..._args) => {},
+  log = () => {},
 } = {}) {
   const configured = Boolean(apiKey)
 
   /**
    * `options` (from the admin settings, ADM-07): `model` overrides the configured model
    * when set; `maxToolRounds` caps the tool loop (1..MAX_TOOL_ROUNDS_LIMIT).
+   * @param {{
+   *   messages: Turn[], slate: AssistantSlate | null, stats?: AssistantStats | null, focusId?: string, slip?: unknown,
+   *   onStep?: (step: { tool: string, ok: boolean }) => void, onText?: (chunk: { round: number, text: string }) => void,
+   *   retained?: import('./slip-tools.mjs').ToolState['retained'], user?: { id: string } | null,
+   *   getDb?: () => Promise<import('../scripts/lib/db.mjs').Db>, options?: { model?: string, maxToolRounds?: number },
+   * }} input
    */
-  async function reply({ messages, slate, stats, focusId = undefined, slip = undefined, onStep = undefined, onText = undefined, retained = undefined, user = null, getDb = undefined, options = /** @type {{ model?: string, maxToolRounds?: number }} */ ({}) }) {
+  async function reply({ messages, slate, stats, focusId = undefined, slip = undefined, onStep = undefined, onText = undefined, retained = undefined, user = null, getDb = undefined, options = {} }) {
     const useModel = options.model || model
-    const rounds = Number.isInteger(options.maxToolRounds) ? Math.min(Math.max(options.maxToolRounds, 1), MAX_TOOL_ROUNDS_LIMIT) : MAX_TOOL_ROUNDS
-    if (!configured) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
-    const question = messages.at(-1).content
+    const maxRounds = options.maxToolRounds
+    const rounds = typeof maxRounds === 'number' && Number.isInteger(maxRounds) ? Math.min(Math.max(maxRounds, 1), MAX_TOOL_ROUNDS_LIMIT) : MAX_TOOL_ROUNDS
+    if (!configured || !apiKey) throw new AssistantError('assistant_not_configured', 503, 'OPENROUTER_API_KEY is not set')
+    const question = messages.at(-1)?.content ?? ''
     const ctx = buildContext({ slate, stats, focusId, question })
-    const state = { slate, slip: sanitizeSlip(slip), sources: slate?.sources, changed: false, stats, retained, user, getDb }
+    /** @type {import('./slip-tools.mjs').ToolState} */
+    const state = { slate: /** @type {import('./slip-tools.mjs').ToolSlate | null} */ (slate), slip: sanitizeSlip(slip), sources: slate?.sources, changed: false, stats, retained, user, getDb }
     // Per-tool usage counters (AI-TOOL-10); a counter failure never affects the reply.
+    /** @param {string} tool @param {boolean} ok */
     const count = (tool, ok) => {
       if (!getDb) return
       // Names the model invents share one bucket, so the counter set stays bounded.
       const name = TOOL_NAMES.includes(tool) ? tool : 'unknown_tool'
-      Promise.resolve().then(() => getDb()).then((db) => db.recordToolUse(name, ok)).catch((e) => log('warn', 'tool_usage_not_recorded', { tool, error: e.message }))
+      Promise.resolve().then(() => getDb()).then((db) => db.recordToolUse(name, ok)).catch((/** @type {unknown} */ e) => log('warn', 'tool_usage_not_recorded', { tool, error: e instanceof Error ? e.message : String(e) }))
     }
     const slipText = `\n\nThe user's current accumulator:\n${JSON.stringify(slipView(state.slip, state.sources))}`
+    /** @type {import('../scripts/lib/openrouter.mjs').ChatMessage[]} */
     const convo = [{ role: 'system', content: `${SYSTEM_PROMPT}\n\nDATA:\n${ctx.text}${slipText}` }, ...messages]
+    /** @type {Array<{ tool: string, ok: boolean }>} */
     const actions = []
     const started = Date.now()
     let tokens = 0
+    /** @type {import('../scripts/lib/openrouter.mjs').ChatResult | undefined} */
     let out
     try {
       for (let round = 0; round <= rounds; round++) {
+        /** @type {import('../scripts/lib/openrouter.mjs').ChatOptions} */
         const req = {
           apiKey, model: useModel, maxTokens, timeoutMs, appUrl, fetchImpl, messages: convo,
           tools: TOOL_DEFS, toolChoice: round === rounds ? 'none' : undefined,
@@ -332,12 +402,13 @@ export function createAssistant({
         for (const c of out.toolCalls) {
           let args = null
           try { args = JSON.parse(c.arguments || '{}') } catch { /* reported to the model below */ }
+          /** @type {Record<string, unknown>} */
           let result
           try {
             result = args && typeof args === 'object' ? await runTool(c.name, args, state) : { error: 'Tool arguments were not valid JSON.' }
           } catch (e) {
             // A storage failure inside a tool is reported to the model; the loop goes on.
-            log('error', 'assistant_tool_failed', { tool: c.name, error: e.message })
+            log('error', 'assistant_tool_failed', { tool: c.name, error: e instanceof Error ? e.message : String(e) })
             result = { error: 'That action failed on the server. Tell the user it could not be done right now.' }
           }
           count(c.name, !result.error)
@@ -354,11 +425,11 @@ export function createAssistant({
         log('warn', 'assistant_empty_after_changes', { ms: Date.now() - started, tools: actions.length })
         return { reply: changedText(state.slip), model: useModel, matchIds: ctx.matchIds, truncated: false, actions, slip: state.slip }
       }
-      const detail = /** @type {OpenRouterError & { status?: number, finish?: string }} */ (e)
-      log('error', 'assistant_upstream_failed', { reason: e.code, status: detail.status ?? null, finish: detail.finish ?? null, ms: Date.now() - started, tools: actions.length })
+      log('error', 'assistant_upstream_failed', { reason: e.code, status: e.status ?? null, finish: e.finish ?? null, ms: Date.now() - started, tools: actions.length })
       const [code, status] = UPSTREAM[e.code] ?? ['assistant_unavailable', 502]
       throw new AssistantError(code, status)
     }
+    if (!out) throw new AssistantError('assistant_unavailable', 502)
     const text = out.text || (state.changed ? changedText(state.slip) : '')
     log('info', 'assistant_reply', { model: out.model, ms: Date.now() - started, tokens, matches: ctx.matchIds.length, tools: actions.map((a) => a.tool) })
     if (!text) throw new AssistantError('assistant_unavailable', 502)
@@ -371,13 +442,17 @@ export function createAssistant({
   return { configured, model, reply }
 }
 
-/** What the accumulator holds after the tools changed it, for a reply the model left empty. */
+/**
+ * What the accumulator holds after the tools changed it, for a reply the model left empty.
+ * @param {{ legs?: import('../shared/slip.mjs').SlipLeg[] } | null | undefined} slip
+ */
 export function changedText(slip) {
   const legs = slip?.legs || []
   if (!legs.length) return 'I have emptied your accumulator.'
   return [`I have updated your accumulator. It now holds ${legs.length} ${legs.length === 1 ? 'selection' : 'selections'}:`, ...legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away}: ${l.market}, ${l.pick}`)].join('\n')
 }
 
+/** @param {NodeJS.ProcessEnv} [env] @param {Parameters<typeof createAssistant>[0]} [extra] */
 export function assistantFromEnv(env = process.env, extra = {}) {
   return createAssistant({
     apiKey: env.OPENROUTER_API_KEY || undefined,

@@ -140,16 +140,28 @@ final phase, not before.
   without a backers list is shown as derived from the probability strip (covered by a new
   assertion), and a schema property without an item schema reports an error instead of
   crashing.
+- [x] **Strict ratchet: the assistant, its OpenRouter client and the statistics**
+  (iteration 20, 2026-12-18). `server/assistant.mjs` (grounding context, conversation checks,
+  the tool loop), `scripts/lib/openrouter.mjs` (chat and streaming chat) and
+  `scripts/lib/stats.mjs` (track record, accumulator record, forecast scores; the assistant
+  imports it) joined the strict check: 188 errors fixed, and the last explicit `any` in
+  `stats.mjs` is gone. Typedefs `ChatMessage`, `ChatResult`, `ChatOptions`, `ToolCall`,
+  `AssistantSlate`, `AssistantStats`, `StatsSlate`, `StatsMatch`, `Ticket`, `Tally`.
+  `OpenRouterError` declares `status` and `finish`. Two shared type fixes found on the way:
+  `AccMatch.postponed` was typed as a boolean but the results sources store an object
+  (`{ source, competition, abandoned?, rescheduledTo?, checkedAt }`), and `FORECASTERS` /
+  `CONSENSUS_KEYS` now have literal element types. No behaviour change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 19): `server/` 247 (`app` 85,
-  `assistant` 81, `auto-update` 29, `refresh` 20, `cron` 10, `config` 10, `build` 6,
-  `backup` 6); the `scripts/` files the server imports add ~970 more (`fetch-predictions`
-  95, `providers` 90, `slate` 82, `stats` 80, `match-stats` 64, …). `src/` lib+hooks ~405.
-  Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed
-  JSON: each reader should declare what it stored. Next: `server/assistant.mjs` (it imports
-  `scripts/lib/openrouter.mjs`, 27 errors, which goes first). `refresh.mjs`,
-  `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of pipeline
-  scripts. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 20): `server/` 163 (`app` 82,
+  `auto-update` 29, `refresh` 20, `cron` 10, `config` 10, `build` 6, `backup` 6); the
+  `scripts/` files the server imports add ~850 more (`fetch-predictions` 95, `providers` 90,
+  `slate` 82, `match-stats` 64, `results` 49, `dc-walkforward` 48, `odds-api` 46,
+  `track-record` 43, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
+  (slates, summaries) are still typed as parsed JSON: each reader should declare what it
+  stored. Next: `server/config.mjs`, `build.mjs` and `backup.mjs` (small), then the
+  pipeline's `scripts/lib` modules that `app.mjs` needs (`track-record`, `exclusions`,
+  `http`, `results`). `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their
+  dynamic imports of pipeline scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

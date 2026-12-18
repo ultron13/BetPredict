@@ -22,7 +22,7 @@ import { isNoResultSource } from './coverage.mjs'
 /**
  * @typedef {import('./predictions.mjs').Tip & { prob?: number | null }} AccTip
  * @typedef {{ lambda: number, mu: number, rho?: number, totalsAssumed?: boolean }} GoalModel
- * @typedef {Omit<import('./predictions.mjs').PredMatch, 'tips'> & { id: string, kickoff?: string | null, kickoffUtc?: string | null, goals?: GoalModel | null, tips?: AccTip[], result?: { score?: string, tipResults?: string[] } | null, postponed?: boolean, day?: string, formerIds?: string[], resultSource?: import('./coverage.mjs').ResultSource }} AccMatch
+ * @typedef {Omit<import('./predictions.mjs').PredMatch, 'tips'> & { id: string, kickoff?: string | null, kickoffUtc?: string | null, goals?: GoalModel | null, tips?: AccTip[], result?: { score?: string, tipResults?: string[] } | null, postponed?: { source?: string, competition?: string | null, abandoned?: boolean, rescheduledTo?: string | null, checkedAt?: string } | null, day?: string, formerIds?: string[], resultSource?: import('./coverage.mjs').ResultSource }} AccMatch
  * @typedef {{ slateDate?: string, sports: Array<{ key: string, matches: AccMatch[] }> }} AccSlate
  * @typedef {'agree' | 'expert' | 'model'} Tier
  * @typedef {{ matchId: string, sport: string, home?: string | null, away?: string | null, kickoff: string | null, kickoffUtc?: string, link: string | null, market?: string | null, pick?: unknown, group: string, backers: string[], tier: Tier, prob: number | null, probFrom: string | null, date?: string }} Leg

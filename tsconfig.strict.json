@@ -25,6 +25,9 @@
     "server/auth.mjs",
     "server/accumulators.mjs",
     "server/admin.mjs",
-    "server/slip-tools.mjs"
+    "server/slip-tools.mjs",
+    "scripts/lib/openrouter.mjs",
+    "scripts/lib/stats.mjs",
+    "server/assistant.mjs"
   ]
 }
