@@ -175,3 +175,9 @@ Iteration 23: B-31-a done (`853b905`).
   3. verify and e2e are green.
   4. REPORT, the scorecard, TECHNICAL_DEBT and ROADMAP agree with BACKLOG.
 
+
+## User-features run (2026-12-18), branch `loop/user-delight-20261218`
+- Owner asked for new functionality to make users happy, choice left to the loop. Run in a cloud session: `gh` had no valid token, so the branch is pushed but no PR was opened or merged.
+- Added (one commit each): odds format (decimal / fractional / American); followed teams with a My teams filter and a Your teams panel; Tracker → Staying in control (weekly stake budget, extend-only cool-off that hides tips and the assistant; closes B-11); share an accumulator by link (`#slip=`); Add to calendar (`.ics`).
+- Main-chunk gzip budget 117,000 → 118,000 B with the reason in BUILD_STATUS.md; the cool-off screen and calendar code load on demand.
+- Gates: verify pass (2117 passed, 12 skipped; coverage 97.72 %). e2e not run here (Playwright's browser download is blocked in this sandbox); CI runs it on the PR.
