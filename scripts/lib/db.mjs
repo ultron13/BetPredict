@@ -282,6 +282,13 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (m === null) delete next.mfaPending
       else next.mfaPending = { secret: m.secret, createdAt: m.createdAt }
     }
+    // Self-exclusion (shared/self-exclusion.mjs): when the break ends (ISO instant) and when it
+    // was last set. Only server/auth.mjs sets it, and never earlier than a running one.
+    if (patch.excludedUntil !== undefined) {
+      const u = patch.excludedUntil
+      if (u !== null && !(typeof u === 'string' && Number.isFinite(Date.parse(u)))) throw invalid('excludedUntil must be null or an ISO date-time')
+      if (u === null) { delete next.excludedUntil; delete next.excludedAt } else { next.excludedUntil = new Date(u).toISOString(); next.excludedAt = now() }
+    }
     if (patch.passwordHash !== undefined) {
       if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')
       next.passwordHash = patch.passwordHash

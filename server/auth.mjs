@@ -14,6 +14,7 @@ import express from 'express'
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { DbError } from '../scripts/lib/db.mjs'
 import { newSecret, checkCode, encryptSecret, decryptSecret, newRecoveryCodes, hashRecoveryCode, looksLikeRecoveryCode } from './mfa.mjs'
+import { EXCLUSION_PERIODS, isExclusionPeriod, exclusionEnd, activeExclusion } from '../shared/self-exclusion.mjs'
 
 // Not util.promisify: its typing drops the options argument this code always passes.
 const scrypt = (password, salt, keylen, opts) =>
@@ -51,7 +52,11 @@ let dummyHash
 const getDummyHash = () => (dummyHash ??= hashPassword(randomBytes(16).toString('hex')))
 
 /** A user as the API returns it: never the password hash. */
-export const publicUser = (u) => (u ? { id: u.id, email: u.email, role: u.role, mfaEnabled: Boolean(u.mfa?.enabledAt), createdAt: u.createdAt } : null)
+export const publicUser = (u) => {
+  if (!u) return null
+  const until = activeExclusion(u)
+  return { id: u.id, email: u.email, role: u.role, mfaEnabled: Boolean(u.mfa?.enabledAt), createdAt: u.createdAt, ...(until ? { excludedUntil: until } : {}) }
+}
 
 /** Parse one cookie from the Cookie header (no dependency needed for a single value). */
 export function readCookie(header, name) {
@@ -287,6 +292,19 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   }))
 
   router.get('/me', requireUser, (req, res) => res.json({ user: userView(req.user) }))
+
+  // Self-exclusion (Phase 4): a break from every prediction, statistic, accumulator and
+  // assistant route for a chosen period, enforced in server/app.mjs. It can be lengthened, never
+  // shortened or ended from the account; `confirm: true` guards against a stray click.
+  router.post('/self-exclusion', requireUser, accountLimit, route(async (req, res) => {
+    const period = req.body?.period
+    if (!isExclusionPeriod(period)) return res.status(400).json({ error: 'invalid_request', field: 'period', message: `period must be one of ${EXCLUSION_PERIODS.map((p) => p.id).join(', ')}` })
+    if (req.body?.confirm !== true) return res.status(400).json({ error: 'invalid_request', field: 'confirm', message: 'Confirm that you understand the break cannot be ended early.' })
+    const db = await getDb()
+    const user = await db.updateUser(req.user.id, { excludedUntil: exclusionEnd(period, activeExclusion(req.user)) })
+    log('info', 'self_exclusion_set', { userId: req.user.id, period, until: user.excludedUntil })
+    res.json({ user: userView(user) })
+  }))
 
   // ---- second factor (B-31-b-1): optional TOTP with recovery codes, for any account.
   const mfaUnavailable = (res) => res.status(503).json({ error: 'mfa_unavailable', message: 'Two-step sign-in is not set up on this server (MFA_KEY).' })

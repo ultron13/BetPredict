@@ -1191,3 +1191,9 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .bt-profit-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
 .bt-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
 .bt-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
+
+/* Self-exclusion (Phase 4): the break screen and the account-settings form. */
+.break-screen { max-width: 620px; margin: 40px auto; padding: 28px; border: 1px solid var(--line); border-radius: var(--r-md, 8px); background: var(--surface); text-align: center; }
+.break-screen h2 { margin: 10px 0; }
+.break-screen p { margin: 8px 0; }
+.break-periods { border: 0; padding: 0; margin: 8px 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }

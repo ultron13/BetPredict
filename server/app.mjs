@@ -58,6 +58,7 @@ import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
 import { problemDetails } from './problem.mjs'
 import { botGuard, DEFAULT_BURST_LIMIT } from './bot-guard.mjs'
+import { activeExclusion } from '../shared/self-exclusion.mjs'
 import { idempotency, memoryIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
 
@@ -312,6 +313,16 @@ export function createApp({
   const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, onAuthFailure: (reason) => metrics.authFailure(reason) })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
+  // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every
+  // other /api route refuses it, except the service checks. Signing out shows the public site
+  // again; the break screen says so rather than pretending otherwise. Administrators keep the
+  // admin console, which runs the service, not betting.
+  const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics'])
+  app.use('/api', (req, res, next) => {
+    const until = activeExclusion(req.user)
+    if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user.role === 'admin' && req.path.startsWith('/admin'))) return next()
+    res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account until then.` })
+  })
 
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 

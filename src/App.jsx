@@ -43,6 +43,8 @@ import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.
 import { SettledBanner } from './components/SettledBanner.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from './hooks/useAuth.js'
+// Loaded only while an account's break runs (Phase 4 self-exclusion).
+const BreakScreen = lazyPage(() => import('./components/SelfExclusion.jsx').then((m) => ({ default: m.BreakScreen })))
 
 export const SITE_TITLE = 'BetPredict — Sports Prediction Intelligence'
 /** The document title for a page: "Results & history · BetPredict"; the site's title without one. */
@@ -237,8 +239,15 @@ export default function App() {
   // Arrived on the support page without confirming age, then navigated on: gate again.
   if (age && !age.confirmed && !route?.standalone) return <AgeGate onConfirm={age.confirm} />
 
+  // Self-exclusion (Phase 4): while the account's break runs, every page but the support page
+  // shows the break screen (the API refuses the account those routes anyway).
+  // The API sends excludedUntil only while the break runs (server/auth.mjs publicUser); a tab
+  // left open past the end shows the screen until the next reload.
+  const breakUntil = authApi.user?.excludedUntil ?? null
   let body
-  if (!route) {
+  if (breakUntil && route?.path !== RG_PATH) {
+    body = <BreakScreen until={breakUntil} go={go} onSignOut={authApi.signOut} />
+  } else if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
   } else if (route.requires === 'admin' && allowed.admin && authApi.user?.adminMfaRequired) {
     // ADMIN_REQUIRE_MFA on (off for now, owner 2026-12-12): the API refuses this admin until two-step sign-in is on.
@@ -338,7 +347,7 @@ export default function App() {
                 <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
               </a>
               <AccountMenu />
-              {features.assistant && (
+              {features.assistant && !breakUntil && (
                 <IconButton icon={Sparkles} label={assistantOpen ? 'Close assistant' : 'Ask the assistant'} active={assistantOpen} aria-expanded={assistantOpen} onClick={() => setAssistantOpen((o) => !o)} />
               )}
             </div>
@@ -359,7 +368,7 @@ export default function App() {
             </p>
           </footer>
         </div>
-        {features.assistant && assistantUsed && (
+        {features.assistant && assistantUsed && !breakUntil && (
           <Suspense fallback={null}>
           <AssistantPanel
             open={assistantOpen}

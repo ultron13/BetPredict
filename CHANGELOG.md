@@ -6,6 +6,11 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- Self-exclusion ("Take a break" in account settings): a signed-in user closes predictions,
+  statistics, accumulators and the assistant to their account for 24 hours to a year. The API
+  enforces it (403 `self_excluded`, `POST /api/auth/self-exclusion`); the app shows a break
+  screen with support links. A break can be lengthened, never shortened or ended early.
+
 - Bot protection on the public prediction reads (`server/bot-guard.mjs`): requests without a
   User-Agent or from HTTP automation libraries get 403 `automated_client`, and more than
   `BOT_BURST_LIMIT` (40) reads per client in 10 s get 429. `BOT_GUARD=block|log|off`

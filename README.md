@@ -866,6 +866,7 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
 | `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `mfaEnabled`, `createdAt`; never the hash or a second-factor secret) or 401 |
 | `POST /api/auth/password` | Signed in: `{ currentPassword, newPassword }` → `{ user }`. Every session ends and this browser gets a new cookie. 401 `invalid_credentials` (`field: currentPassword`), 400 with `field: newPassword`, 429 after 10 attempts per account and IP in 15 minutes |
+| `POST /api/auth/self-exclusion` | Signed in: `{ period, confirm: true }` with `period` one of `24h`, `7d`, `30d`, `6m`, `1y` → `{ user }` with `excludedUntil`. Starts a break, or lengthens a running one (never shortens it). While it runs every other `/api` route except `/api/auth/*`, `/api/health`, `/api/live` and `/api/metrics` answers this account 403 `self_excluded` with `until` (administrators keep `/api/admin`). 400 with `field: period` or `field: confirm`; 429 after 10 attempts in 15 minutes |
 | `POST /api/auth/mfa/setup` | Signed in: `{ password }` → `{ secret, uri }` (base32 secret and `otpauth://` URI for an authenticator app; the only response that carries the secret). 503 `mfa_unavailable` without `MFA_KEY`; 409 `mfa_enabled` |
 | `POST /api/auth/mfa/enable` | Signed in: `{ code }` (the first code from the app) → `{ recoveryCodes }` (8 single-use codes, shown once). 400 `invalid_code`; 409 `mfa_not_set_up` |
 | `POST /api/auth/mfa/disable` | Signed in: `{ password, code }` (a current code or a recovery code) → `{ user }`. 401 for a wrong password, 400 `invalid_code`, 409 `mfa_not_enabled` |
@@ -901,6 +902,14 @@ In dev, Vite proxies `/api` → `:3001`, so the same relative paths work in dev 
   navigating on from it shows the gate again.
 - An 18+ notice with a link to that page appears on the dashboard, Predictions, Accumulators, the
   builder and the assistant.
+- **Take a break** (self-exclusion, `shared/self-exclusion.mjs`): in account settings a signed-in
+  user closes predictions, statistics, accumulators and the assistant to their account for 24 hours,
+  7 or 30 days, 6 months or a year, after confirming it cannot be ended early. The server enforces it
+  (403 `self_excluded`); every page but the responsible-gambling page shows a break screen with
+  the end date and support links. A new choice can only lengthen a running break; it ends by itself.
+  Saved accumulators and conversations are kept. Signing out shows the public site, as for any
+  visitor; the screen points to bookmaker and national self-exclusion schemes for a break from
+  betting itself.
 
 ### Accounts and security
 

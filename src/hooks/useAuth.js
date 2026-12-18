@@ -57,5 +57,8 @@ export function useAuthState() {
     setState((s) => ({ ...s, user }))
     return recoveryCodes
   }, [])
-  return { ...state, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable, mfaRenewRecovery }
+  // The account as the server last returned it, for actions that live in lazily loaded code
+  // (the self-exclusion form, components/SelfExclusion.jsx).
+  const setUser = useCallback((user) => setState((s) => ({ ...s, user })), [])
+  return { ...state, setUser, signIn, signUp, signOut, changePassword, deleteAccount, mfaSetup, mfaEnable, mfaDisable, mfaRenewRecovery }
 }

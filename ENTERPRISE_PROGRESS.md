@@ -173,8 +173,24 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 - [~] Age gate (`AgeGate.jsx`), responsible-gambling page with help lines and self-exclusion
   schemes.
 - [ ] Tiered RBAC (free vs pro) if the product introduces paid tiers (today: user/admin only).
-- [ ] In-app self-exclusion / cool-off toggle on the account (hides tips for a chosen period,
-  enforced server-side).
+- [x] **Self-exclusion (iteration 10).** `shared/self-exclusion.mjs` (strict-typed): periods
+  24 h, 7 d, 30 d, 6 m, 1 y; a new choice can only lengthen a running break. `POST
+  /api/auth/self-exclusion` (`{ period, confirm: true }`, account rate limit, logged as
+  `self_exclusion_set`) stores `excludedUntil` / `excludedAt` on the user (validated in
+  `db.updateUser`). Enforcement is server-side in `server/app.mjs`: while the break runs every
+  `/api` route except `/api/auth/*`, health, liveness and metrics answers the account 403
+  `self_excluded` (`no-store`), and administrators keep `/api/admin` so the service can still
+  be run. The account view carries `excludedUntil`; the app shows a break screen (end date,
+  support links, sign out) on every page but the responsible-gambling page, hides the
+  assistant, and account settings gain a "Take a break" form with a confirmation. Tests: the
+  period logic, the route and enforcement, the database field, and the UI.
+  Bundle: the main chunk had reached its 117 kB gzip budget, so the break screen and the form
+  load on demand, and the iteration-7 EV figures moved to `src/components/value.jsx`, loaded
+  with the first opened match details.
+- [ ] Self-exclusion only binds the signed-in account: signed out, the public site is open as
+  to any visitor. Stronger options (a device cookie that persists after sign-out, refusing
+  sign-up from the same email) need a product decision.
+- [ ] Admin console view of excluded accounts (count and end dates, no lifting), for support.
 
 ## Phase 5: Performance, testing and observability
 

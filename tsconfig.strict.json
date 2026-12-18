@@ -20,6 +20,7 @@
     "scripts/lib/feed-validation.mjs",
     "server/idempotency.mjs",
     "server/bot-guard.mjs",
+    "shared/self-exclusion.mjs",
     "shared/value.mjs"
   ]
 }
