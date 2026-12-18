@@ -90,7 +90,9 @@ describe('auth API', () => {
     const unknown = await time({ email: 'nobody@example.com', password: PW })
     expect(wrong.res.status).toBe(401)
     expect(unknown.res.status).toBe(401)
-    expect(unknown.res.body).toEqual(wrong.res.body)
+    const { requestId: _a, ...unknownBody } = unknown.res.body
+    const { requestId: _b, ...wrongBody } = wrong.res.body
+    expect(unknownBody).toEqual(wrongBody)
     expect(sessionCookie(wrong.res)).toBeUndefined()
     // Both run one scrypt of the same cost; neither returns early.
     const [lo, hi] = [wrong.ms, unknown.ms].sort((a, b) => a - b)
@@ -229,7 +231,7 @@ describe('security', () => {
     const app = createApp({ store, db, log: () => {} })
     const res = await request(app).get('/api/auth/me').set('Cookie', `${SESSION_COOKIE}=x`)
     expect(res.status).toBe(500)
-    expect(res.body).toEqual({ error: 'internal_error', requestId: res.headers['x-request-id'] })
+    expect(res.body).toMatchObject({ error: 'internal_error', requestId: res.headers['x-request-id'] })
   })
 })
 

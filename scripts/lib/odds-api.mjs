@@ -5,6 +5,7 @@
 // rest of the pipeline keeps working.
 
 import { demargin } from '../../shared/odds.mjs'
+import { logger } from '../../shared/logger.mjs'
 import { impliedGoals } from '../../shared/models/implied-goals.mjs'
 
 const BASE = 'https://api.the-odds-api.com/v4'
@@ -28,12 +29,12 @@ async function call(path, params = {}) {
     const remaining = res.headers.get('x-requests-remaining')
     if (remaining != null) {
       lastRemaining = Number(remaining)
-      console.log(`[odds-api] ${path} — ${remaining} requests left`)
+      logger('info', 'odds_api_quota', { path, remaining: Number(remaining) })
     }
     if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 120)}`)
     return await res.json()
   } catch (e) {
-    console.warn(`[odds-api] ${path} failed: ${e.message}`)
+    logger('warn', 'odds_api_failed', { path, error: e.message })
     errors.push(`${path}: ${e.message}`)
     return null
   } finally {

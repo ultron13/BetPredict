@@ -358,7 +358,7 @@ describe('a page in a far-off zone (production is served New York time)', () => 
     ])
     expect(out.starts.map((r) => r.home).sort()).toEqual(['Late FC', 'Noon FC', 'Played FC'])
     expect(out.starts.every((r) => r.date === '2026-12-13')).toBe(true)
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('2 tips, 3 starts from 2 page(s) (page zone America/New_York)'))
+    expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({ msg: 'source_fetched', source: 'statarea', tips: 2, starts: 3, pages: 2, pageZone: 'America/New_York' })
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   }, 15000)

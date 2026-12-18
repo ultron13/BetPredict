@@ -96,7 +96,11 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
       const durationMs = Date.now() - startedAt
       if (job) await db.finishJob(job.id, { status, error: out.error ?? null }).catch((e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
       log(status === 'ok' ? 'info' : 'error', 'cron_finished', { task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })
-      return res.status(status === 'ok' ? 200 : 500).json({ task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })
+      // A failed run is a problem document (server/problem.mjs): its numeric status replaces the
+      // run's 'error'; the job id, duration and the step's error stay as extension members.
+      return status === 'ok'
+        ? res.json({ task, status, durationMs, jobId: job?.id ?? null })
+        : res.status(500).json({ error: 'cron_step_failed', message: out.error ?? 'The step failed.', task, durationMs, jobId: job?.id ?? null })
     } catch (e) {
       log('error', 'cron_failed', { task, error: e.message })
       if (job) await db.finishJob(job.id, { status: 'error', error: e.message }).catch(() => {})

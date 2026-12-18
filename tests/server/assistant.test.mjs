@@ -364,7 +364,7 @@ describe('assistant API routes', () => {
     const a = fake()
     const app = appWith(a)
     expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [] })).body).toMatchObject({ error: 'invalid_request' })
-    expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], date: 'nope' })).body).toEqual({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
+    expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], date: 'nope' })).body).toMatchObject({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
     const bad = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').set('Content-Type', 'application/json').send('{oops')
     expect(bad.status).toBe(400)
     expect(bad.body.message).toBe('body must be valid JSON')
@@ -377,11 +377,11 @@ describe('assistant API routes', () => {
     const busy = appWith(fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }))
     const r = await request(busy).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
     expect(r.status).toBe(429)
-    expect(r.body).toEqual({ error: 'assistant_busy' })
+    expect(r.body).toMatchObject({ error: 'assistant_busy' })
     const broken = appWith(fake({ reply: async () => { throw new Error('bug') } }))
     const b = await request(broken).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
     expect(b.status).toBe(500)
-    expect(b.body).toEqual({ error: 'internal_error', requestId: b.headers['x-request-id'] })
+    expect(b.body).toMatchObject({ error: 'internal_error', requestId: b.headers['x-request-id'] })
   })
   it('POST streams tool steps then the reply as Server-Sent Events, uncompressed', async () => {
     const a = fake({ reply: vi.fn(async ({ onStep }) => {

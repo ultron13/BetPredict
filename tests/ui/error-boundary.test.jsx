@@ -29,7 +29,8 @@ describe('ErrorBoundary', () => {
     expect(onHome).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Reload the page' }))
     expect(reload).toHaveBeenCalled()
-    expect(console.error).toHaveBeenCalledWith('page_render_failed', expect.any(Error), expect.anything())
+    const line = vi.mocked(console.error).mock.calls.map(([l]) => l).find((l) => typeof l === 'string' && l.includes('page_render_failed'))
+    expect(JSON.parse(line)).toMatchObject({ level: 'error', msg: 'page_render_failed', error: { name: 'Error' }, page: expect.any(String) })
     vi.unstubAllGlobals()
   })
   it('renders its children when nothing fails, and omits the overview button without onHome', () => {

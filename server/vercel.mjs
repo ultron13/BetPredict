@@ -6,6 +6,7 @@
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { buildApp, defaultLog } from './build.mjs'
+import { toProblem, PROBLEM_TYPE } from './problem.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PATH_PARAM = '__path'
@@ -38,9 +39,9 @@ export function createHandler({ env = process.env, log = defaultLog, build = bui
     for (const e of errors) log('error', 'config_invalid', { detail: e })
     return (/** @type {any} */ _req, /** @type {any} */ res) => {
       res.statusCode = 503
-      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('Content-Type', PROBLEM_TYPE)
       res.setHeader('Cache-Control', 'no-store')
-      res.end(JSON.stringify({ error: 'config_invalid' }))
+      res.end(JSON.stringify(toProblem(503, { error: 'config_invalid' })))
     }
   }
   return (/** @type {any} */ req, /** @type {any} */ res) => {

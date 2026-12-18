@@ -21,4 +21,11 @@ export default [
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]|^_', argsIgnorePattern: '^_|^[A-Z]' }],
     },
   },
+  // Application and library code logs through shared/logger.mjs (structured JSON, levels,
+  // secrets redacted), never raw console calls. CLI entry scripts (scripts/*.mjs) print
+  // human-readable progress and tests may use the console, so they are not covered.
+  {
+    files: ['server/**/*.mjs', 'shared/**/*.mjs', 'api/**/*.mjs', 'scripts/lib/**/*.mjs', 'src/**/*.{js,jsx}'],
+    rules: { 'no-console': 'error' },
+  },
 ]

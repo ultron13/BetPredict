@@ -8,6 +8,7 @@
 // 'model-fair'.
 import { footballModelForecast } from './models/football-model.mjs'
 import { getHtml, pool } from './http.mjs'
+import { logger } from '../../shared/logger.mjs'
 import { normName as norm, questionTip } from '../../shared/predictions.mjs'
 import { demargin } from '../../shared/odds.mjs'
 import { ratingMethod } from '../../shared/ratings/index.mjs'
@@ -368,10 +369,10 @@ export async function scrapeSportsMole() {
         link: `https://www.sportsmole.co.uk${l.path}`,
       })
     })
-    console.log(`[fetch] SportsMole: ${map.size} verdicts from ${links.length} previews`)
+    logger('info', 'source_fetched', { source: 'sportsmole', verdicts: map.size, previews: links.length })
     return { map, report: report(map.size) }
   } catch (e) {
-    console.warn(`[fetch] SportsMole failed: ${e.message}`)
+    logger('warn', 'source_failed', { source: 'sportsmole', error: e.message })
     return { map, report: report(map.size, e.message) }
   }
 }
@@ -504,7 +505,7 @@ export async function scrapeStatarea(dateISO) {
     for (const d of statareaPageDates(dateISO, zone)) {
       if (d === dateISO) continue
       const other = `${STATAREA_URL}/date/${d}`
-      try { pages.push({ html: await getHtml(other), link: other }) } catch (e) { console.warn(`[fetch] Statarea ${other}: ${e.message}`) }
+      try { pages.push({ html: await getHtml(other), link: other }) } catch (e) { logger('warn', 'source_page_failed', { source: 'statarea', url: other, error: e.message }) }
     }
     const onSlate = (r) => (r.kickoffUtc ? localDate(r.kickoffUtc, slateZone()) === dateISO : r.date === dateISO)
     const starts = []
@@ -521,10 +522,10 @@ export async function scrapeStatarea(dateISO) {
       starts.push(...parseStatareaStarts(p.html).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO })))
     }
     const postponed = parseStatareaPostponed(html).map((r) => ({ ...r, date: dateISO }))
-    console.log(`[fetch] Statarea: ${map.size} tips, ${starts.length} starts from ${pages.length} page(s) (page zone ${zone ?? 'not named'})${postponed.length ? `, ${postponed.length} postponed` : ''}`)
+    logger('info', 'source_fetched', { source: 'statarea', tips: map.size, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length })
     return { map, report: report(map.size), postponed, starts }
   } catch (e) {
-    console.warn(`[fetch] Statarea failed: ${e.message}`)
+    logger('warn', 'source_failed', { source: 'statarea', error: e.message })
     return { map, report: report(map.size, e.message), postponed: [], starts: [] }
   }
 }
@@ -601,11 +602,11 @@ export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZ
         })
       }
     }
-    console.log(`[fetch] SoccerVital: ${map.size} matches with tips (${listed} listed for the day)`)
+    logger('info', 'source_fetched', { source: 'soccervital', matches: map.size, listed })
     const started = !map.size && listed ? { listed, note: `All ${listed} of the day's listed matches have kicked off` } : { listed }
     return { map, report: { ...report(map.size), ...started } }
   } catch (e) {
-    console.warn(`[fetch] SoccerVital failed: ${e.message}`)
+    logger('warn', 'source_failed', { source: 'soccervital', error: e.message })
     return { map, report: report(map.size, e.message) }
   }
 }
@@ -693,10 +694,10 @@ export async function scrapeSportskeeda() {
         ...(sportskeedaSlugDate(l.path) ? { matchDate: sportskeedaSlugDate(l.path) } : {}),
       })
     })
-    console.log(`[fetch] Sportskeeda: ${map.size} verdicts from ${links.length} articles`)
+    logger('info', 'source_fetched', { source: 'sportskeeda', verdicts: map.size, articles: links.length })
     return { map, report: report(map.size) }
   } catch (e) {
-    console.warn(`[fetch] Sportskeeda failed: ${e.message}`)
+    logger('warn', 'source_failed', { source: 'sportskeeda', error: e.message })
     return { map, report: report(map.size, e.message) }
   }
 }
@@ -762,10 +763,10 @@ export async function scrapeSportskeedaSport(route, sectionUrls) {
       const matchDate = sportskeedaSlugDate(path)
       map.set(`${norm(home)}|${norm(awaySlug)}`, { home, away, link: `https://www.sportskeeda.com${path}`, tips, probs, ...(matchDate ? { matchDate } : {}) })
     })
-    console.log(`[fetch] Sportskeeda ${route}: ${map.size} verdicts`)
+    logger('info', 'source_fetched', { source: 'sportskeeda', route, verdicts: map.size })
     return { map, report: report(map.size) }
   } catch (e) {
-    console.warn(`[fetch] Sportskeeda ${route} failed: ${e.message}`)
+    logger('warn', 'source_failed', { source: 'sportskeeda', route, error: e.message })
     return { map, report: report(map.size, e.message) }
   }
 }

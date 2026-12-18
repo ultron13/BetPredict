@@ -3,6 +3,21 @@
 Notable changes to BetPredict. Dates are when the work landed on the `ralph/hardening` branch.
 Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 
+## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
+
+**Added**
+- `shared/logger.mjs`: one structured JSON logger for the API, the pipeline library and the
+  browser, with `LOG_LEVEL`, `LOG_FORMAT=pretty` and redaction of secret-looking fields.
+  Source scrapers, the odds API, Redis errors, the model loader, server start/stop and the UI
+  error boundary log structured events instead of free text; ESLint forbids raw `console`
+  calls in application and library code.
+
+**Changed**
+- Every `/api` error is an RFC 7807 problem document (`application/problem+json`): `type`,
+  `title`, `status`, `detail`, `instance` and `requestId`, with the old `error` code and
+  `message` kept as extension members (`server/problem.mjs`). A failed cron step is now
+  `500 cron_step_failed` (its run status was the string `"error"` in `status`).
+
 ## Unreleased (branch `vercel/deploy`)
 
 Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.

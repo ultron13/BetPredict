@@ -865,7 +865,8 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET` / `PATCH` / `DELETE /api/conversations/:id` | Read one (messages and the slip it ended with), rename it (`{ title }`) or delete it. Another user's id is a 404 |
 | `POST /api/accumulators/import` | `{ items }` (≤ 50) from this browser: each item's id is imported once, so a repeated import adds nothing |
 
-Unknown `/api/*` routes return JSON 404; failures return `500 {"error":"internal_error"}` and
+Every `/api` error is an RFC 7807 problem document (`application/problem+json`, see
+`docs/API.md#errors`): unknown routes are 404 `not_found`, failures 500 `internal_error`; they
 are logged as JSON lines. Built files: `/assets/*` (content-hashed) are cached for a year as immutable, `index.html` is revalidated (`no-cache`) so a deploy shows at once, and a missing asset is a 404, never the page. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),
 rate limiting (`RATE_LIMIT_PER_MIN`, default 120), request timeouts, graceful shutdown that
 closes Redis. The Redis client shares one connection, fails fast while disconnected and backs
@@ -963,6 +964,8 @@ promoted from the console's **Users** panel.
 | `REDIS_URL` | `redis://127.0.0.1:6379` | |
 | `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
+| `LOG_LEVEL` | info | Lowest level written: `debug`, `info`, `warn` or `error` (structured logger, `shared/logger.mjs`) |
+| `LOG_FORMAT` | json | `json` (one object per line, secrets redacted) or `pretty` (readable, for a terminal) |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
 | `MFA_KEY` | — | 32 bytes (`openssl rand -base64 32`) that encrypt two-step sign-in secrets. Unset, nobody can turn two-step sign-in on. Keep it with your other secrets and do not change it: accounts that use two-step sign-in would need their recovery codes |

@@ -11,6 +11,7 @@
 import { isIP } from 'node:net'
 import { parseTrustProxy } from './app.mjs'
 import { DEFAULT_MINUTES } from './auto-update.mjs'
+import { LEVELS } from '../shared/logger.mjs'
 
 const set = (v) => v != null && String(v).trim() !== ''
 const PROXY_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal'])
@@ -148,6 +149,15 @@ export function loadServerConfig(env = process.env) {
 
   // Bearer token for the scheduled endpoints /api/cron/* (V-4). Vercel sends it as given, so
   // whitespace would never match; its docs ask for at least 16 characters (docs/vercel/FACTS.md).
+  // The structured logger (shared/logger.mjs) reads these itself; a typo would silently log at
+  // the default level, so it is caught here like any other setting.
+  if (set(env.LOG_LEVEL) && !LEVELS.includes(/** @type {any} */ (String(env.LOG_LEVEL).trim().toLowerCase()))) {
+    errors.push(`LOG_LEVEL must be one of ${LEVELS.join(', ')} (got "${env.LOG_LEVEL}")`)
+  }
+  if (set(env.LOG_FORMAT) && !['json', 'pretty'].includes(String(env.LOG_FORMAT).trim())) {
+    errors.push(`LOG_FORMAT must be json or pretty (got "${env.LOG_FORMAT}")`)
+  }
+
   const cronSecret = set(env.CRON_SECRET) ? String(env.CRON_SECRET) : null
   if (cronSecret && (cronSecret.length < 16 || /\s/.test(cronSecret))) {
     errors.push('CRON_SECRET must be at least 16 characters with no spaces or line breaks (e.g. openssl rand -hex 32)')
