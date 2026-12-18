@@ -22,12 +22,30 @@ in the code but not in that table. This page describes what every endpoint has i
 
 ## Errors
 
-Every error is JSON with a stable machine-readable code and, for user-facing ones, a message
-that can be shown as is:
+Every error is an RFC 7807 / RFC 9457 problem document, served as `application/problem+json`
+(`server/problem.mjs`). Besides the standard members it keeps a stable machine-readable `error`
+code and, for user-facing errors, a `message` that can be shown as is:
 
 ```json
-{ "error": "invalid_request", "field": "newPassword", "message": "Use a password of at least 10 characters." }
+{
+  "type": "urn:betpredict:problem:invalid_request",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Use a password of at least 10 characters.",
+  "instance": "/api/auth/password",
+  "requestId": "7d0c…",
+  "error": "invalid_request",
+  "field": "newPassword",
+  "message": "Use a password of at least 10 characters."
+}
 ```
+
+`type` is `urn:betpredict:problem:<error code>`; `instance` is the path without its query;
+`requestId` matches the `X-Request-Id` header and the server's log line. Other route-specific
+members (`field`, `current`, `date`, `running`, ...) are extension members. A failed
+`/api/cron/<task>` run is `500 cron_step_failed` with the step's error as `detail`, plus `task`,
+`durationMs` and `jobId`. `/api/health`'s 503 is a status report (`{ "status": "degraded", ... }`),
+not a problem document.
 
 | Status | `error` codes |
 |---|---|
@@ -38,8 +56,8 @@ that can be shown as is:
 | 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators) |
 | 413 | `payload_too_large` |
 | 429 | `rate_limited` (with `RateLimit-*` headers, draft-7) |
-| 500 | `internal_error` with `requestId` |
-| 503 | `assistant_not_configured`, `assistant_disabled`, `refresh_unavailable`; `/api/health` when Redis is down |
+| 500 | `internal_error`, `cron_failed`, `cron_step_failed` |
+| 503 | `assistant_not_configured`, `assistant_disabled`, `refresh_unavailable`, `service_unavailable` (store out of reach, with `Retry-After`), `config_invalid` (Vercel, bad settings); `/api/health` when Redis is down |
 
 (`sign_in_required` is not an HTTP error: the assistant's tools return it to the model when a
 signed-out user asks it to save something.)

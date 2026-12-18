@@ -282,7 +282,7 @@ describe('ADM-07 assistant settings and usage', () => {
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: true, model: 'other/model' })
 
     await as(admin).put('/api/admin/settings', { 'assistant.enabled': false })
-    expect((await ask()).body).toEqual({ error: 'assistant_disabled' })
+    expect((await ask()).body).toMatchObject({ error: 'assistant_disabled' })
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: false, model: null })
     await as(admin).put('/api/admin/settings', { 'assistant.enabled': true, 'assistant.model': '' })
     await ask()

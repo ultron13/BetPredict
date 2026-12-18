@@ -97,7 +97,7 @@ describe('stored conversations', () => {
     ctx.fetchImpl.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
     expect((await ask(ctx.app, ann, { messages: [{ role: 'user', content: 'Hello' }] })).status).toBe(502)
     expect((await request(ctx.app).get('/api/conversations').set('Cookie', ann)).body).toEqual([])
-    expect((await ask(ctx.app, ann, { conversationId: 'nope', messages: [{ role: 'user', content: 'Hello' }] })).body).toEqual({ error: 'conversation_not_found' })
+    expect((await ask(ctx.app, ann, { conversationId: 'nope', messages: [{ role: 'user', content: 'Hello' }] })).body).toMatchObject({ error: 'conversation_not_found' })
     expect((await ask(ctx.app, ann, { conversationId: 5, messages: [{ role: 'user', content: 'Hello' }] })).status).toBe(400)
     expect(ctx.fetchImpl).toHaveBeenCalledTimes(1)
   })

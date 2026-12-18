@@ -59,7 +59,7 @@ describe('API', () => {
     expect(latest.body.slateDate).toBe('2026-12-02')
     expect(latest.headers['cache-control']).toBe('public, max-age=30')
     expect((await request(app).get('/api/slate?date=2026-12-01')).body.slateDate).toBe('2026-12-01')
-    expect((await request(app).get('/api/slate?date=2026-11-01')).body).toEqual({ error: 'not_found', date: '2026-11-01' })
+    expect((await request(app).get('/api/slate?date=2026-11-01')).body).toMatchObject({ error: 'not_found', date: '2026-11-01' })
     const bad = await request(app).get('/api/slate?date=../../etc')
     expect(bad.status).toBe(400)
     expect(bad.body.error).toBe('invalid_date')
@@ -101,7 +101,7 @@ describe('API', () => {
 
   it('404s when no slates exist', async () => {
     const app = createApp({ store: fakeStore({}) })
-    expect((await request(app).get('/api/slate')).body).toEqual({ error: 'no_slates' })
+    expect((await request(app).get('/api/slate')).body).toMatchObject({ error: 'no_slates' })
     expect((await request(app).get('/api/sports')).status).toBe(404)
   })
 
@@ -161,7 +161,7 @@ describe('API', () => {
     const store = fakeStore(data, { listDates: async () => { throw new Error('ECONNREFUSED') } })
     const res = await request(createApp({ store, log })).get('/api/stats')
     expect(res.status).toBe(500)
-    expect(res.body).toEqual({ error: 'internal_error', requestId: res.headers['x-request-id'] })
+    expect(res.body).toMatchObject({ error: 'internal_error', requestId: res.headers['x-request-id'] })
     expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ path: '/api/stats', error: 'ECONNREFUSED', requestId: res.headers['x-request-id'] }))
   })
 
@@ -191,7 +191,7 @@ describe('API', () => {
     const app = createApp({ store: fakeStore(data), corsOrigin: ['https://app.example'] })
     const res = await request(app).get('/api/unknown').set('Origin', 'https://app.example')
     expect(res.status).toBe(404)
-    expect(res.body).toEqual({ error: 'not_found' })
+    expect(res.body).toMatchObject({ error: 'not_found' })
     expect(res.headers['x-powered-by']).toBeUndefined()
     expect(res.headers['x-content-type-options']).toBe('nosniff')
     expect(res.headers['access-control-allow-origin']).toBe('https://app.example')

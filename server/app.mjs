@@ -22,6 +22,8 @@
  *   /api/accumulators[/:id[/duplicate]|/import]   the signed-in user's saved accumulators (CRUD)
  *
  * Every state-changing /api request must send X-Requested-With: BetPredict (CSRF).
+ * Every error is application/problem+json (RFC 7807): type, title, status, detail, instance,
+ * requestId, plus the legacy `error` code and `message` (server/problem.mjs).
  */
 import { PAGE_PATHS } from '../shared/pages.mjs'
 import { randomUUID, timingSafeEqual, createHash } from 'node:crypto'
@@ -51,6 +53,7 @@ import { accumulatorsRouter } from './accumulators.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
+import { problemDetails } from './problem.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 // Longest gap between scheduled runs (:01, :31, :46) plus slack; each run rebuilds them (2026-12-15).
@@ -258,6 +261,8 @@ export function createApp({
     res.setHeader('X-Request-Id', req.id)
     next()
   })
+  // Every 4xx/5xx JSON body is sent as RFC 7807 problem details (server/problem.mjs).
+  app.use(problemDetails)
   // Request metrics and the access log, recorded when the response is finished. The path is
   // logged without its query string; health checks and scrapes are counted but not logged.
   const QUIET = new Set(['/api/health', '/api/live', '/api/metrics'])

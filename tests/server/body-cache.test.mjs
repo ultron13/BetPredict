@@ -97,7 +97,7 @@ describe('B-37 /api/slate edge cases', () => {
     const app = createApp({ store: store(), log: () => {} })
     const res = await request(app).get('/api/slate?date=2026-01-01')
     expect(res.status).toBe(404)
-    expect(res.body).toEqual({ error: 'not_found', date: '2026-01-01' })
+    expect(res.body).toMatchObject({ error: 'not_found', date: '2026-01-01' })
   })
 })
 

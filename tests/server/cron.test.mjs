@@ -136,7 +136,8 @@ describe('V-4 /api/cron failures are reported', () => {
     const { app, db, logs } = setup({ runStep })
     const res = await request(app).post('/api/cron/settle').set(auth)
     expect(res.status).toBe(500)
-    expect(res.body).toMatchObject({ task: 'settle', status: 'error', error: 'slate 2026-12-10 not saved: down' })
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/)
+    expect(res.body).toMatchObject({ type: 'urn:betpredict:problem:cron_step_failed', status: 500, task: 'settle', error: 'cron_step_failed', detail: 'slate 2026-12-10 not saved: down' })
     expect((await db.listJobs(5))[0]).toMatchObject({ type: 'cron:settle', status: 'error', error: 'slate 2026-12-10 not saved: down' })
     expect(logs.some((l) => l.level === 'error' && l.msg === 'cron_finished')).toBe(true)
   })
@@ -146,7 +147,7 @@ describe('V-4 /api/cron failures are reported', () => {
     const { app, store, db } = setup({ runStep })
     const res = await request(app).post('/api/cron/settle').set(auth)
     expect(res.status).toBe(500)
-    expect(res.body).toEqual({ task: 'settle', status: 'error', error: 'cron_failed' })
+    expect(res.body).toMatchObject({ task: 'settle', status: 500, error: 'cron_failed', type: 'urn:betpredict:problem:cron_failed' })
     expect((await db.listJobs(5))[0]).toMatchObject({ status: 'error', error: 'boom' })
     expect(store.locks.size).toBe(0)
 
