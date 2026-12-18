@@ -11,7 +11,7 @@ Playwright e2e, Vercel Function entry (`api/`). JavaScript checked by `tsc` (`ch
 strict).
 
 Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited, not redone) ·
-`[ ]` open.
+`[ ]` open · `[-]` out of scope (owner decision).
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -172,7 +172,9 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   restricted to GET with configurable origins.
 - [~] Age gate (`AgeGate.jsx`), responsible-gambling page with help lines and self-exclusion
   schemes.
-- [ ] Tiered RBAC (free vs pro) if the product introduces paid tiers (today: user/admin only).
+- [-] **Tiered RBAC (Free vs Pro): out of scope** (owner decision, 2026-12-18). BetPredict has
+  no paid tiers; the roles stay user and admin, enforced server-side. Revisit only if paid
+  plans are introduced.
 - [x] **Self-exclusion (iteration 10).** `shared/self-exclusion.mjs` (strict-typed): periods
   24 h, 7 d, 30 d, 6 m, 1 y; a new choice can only lengthen a running break. `POST
   /api/auth/self-exclusion` (`{ period, confirm: true }`, account rate limit, logged as
