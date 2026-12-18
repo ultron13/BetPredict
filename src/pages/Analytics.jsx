@@ -36,6 +36,8 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
   const stats = period.stats
   // No origin yet: the statistics are still loading (live 2026-12-15: a slow /api/stats read as
   // "No performance statistics available … Neither is available right now").
+  // A page-level skeleton (it fills the screen, src/styles.css): a shorter one showed the footer,
+  // which the loaded page then pushed off screen (CLS 0.18 on a phone, 2026-12-18).
   if (!base && origins && !origins.stats) return <div className="page"><LoadingSkeleton rows={5} label="Loading statistics" /></div>
   if (!base) {
     return (

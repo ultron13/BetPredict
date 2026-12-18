@@ -199,6 +199,29 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 - [~] Lazy-loaded pages (`src/lib/lazyPage.js`), skeleton states, bundle budget
   (`scripts/check-budgets.mjs`).
 - [~] `/api/health` (Redis + SLOs), `/api/live`, Prometheus `/api/metrics`, CI workflow.
+- [x] **Core Web Vitals audit (iteration 11, 2026-12-18).** Measured every page from the
+  production build with Playwright (Pixel 7, CPU slowed 4×, ~1.6 Mbps / 150 ms network).
+  Before: layout shift (CLS) up to 0.18 on Predictions, 0.11–0.16 on Sports, 0.12 on Health,
+  0.06–0.14 on the Overview; lazily loaded pages painted their largest element (LCP) at
+  2.2–2.55 s. Causes and fixes:
+  - *Web-font swap* reflowed text: metric-matched fallback faces (`Barlow Fallback`,
+    `Barlow Semi Condensed Fallback`: Arial with `size-adjust` and ascent/descent overrides)
+    so the swap barely moves text. A font preload was tried and dropped: it delayed first
+    paint by ~350 ms.
+  - *Lazy page chunks* started downloading only after the main script ran:
+    `scripts/lib/route-preload.mjs`, a Vite plugin that emits a small same-origin script
+    adding `<link rel=modulepreload>` for the opened page's chunk and its imports.
+  - *Content that appeared late*: the Predictions day switch wrapped at ~412 px (fixed height
+    and fixed-width counts); the assistant tile is held hidden until the feature flag is known;
+    page-level skeletons take the full viewport height; the Results chart and its note keep
+    their size while statistics load; Health holds the Settlement and Backup rows ("Checking…")
+    during the first check; the main area is at least one viewport tall so the footer never
+    starts on screen.
+  After: CLS ≤ 0.04 on every page (Overview 0.004, Predictions 0.007, Sports 0.018, Health
+  0.019, Analytics 0.015–0.036); LCP Overview ~1.5 s, Analytics ~1.9 s, Results ~1.6 s, the
+  others ≤ 1.6 s except Builder (2.4 s, still "good"). FCP ~1.3 s. Main bundle unchanged
+  within its budget. Tests: `tests/scripts/route-preload.test.mjs`, placeholder cases in the
+  dashboard, Health and Results UI tests.
 
 ## Technical debt found
 
@@ -211,5 +234,10 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   (`POST /api/client-errors`, rate limited) would get UI crashes into the server log.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,
   `docs/ralph/BACKLOG.md`); consolidate when the loop finishes.
+- No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
+  Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
+  on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
+- The Builder page's LCP (2.4 s throttled) is its largest text, painted once the slate and
+  the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.

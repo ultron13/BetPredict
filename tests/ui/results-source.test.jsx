@@ -40,3 +40,16 @@ describe('the day\'s figures agree with its record (live 2026-12-14: 11 Dec read
     expect(screen.queryByText(/counted on another day/)).toBeNull()
   })
 })
+
+describe('the window chart\'s note keeps its place while the statistics load (Core Web Vitals, 2026-12-18)', () => {
+  const props = { matches: [], slate: { slateDate: '2026-12-11' }, dates: [], date: '2026-12-11', setDate: () => {} }
+  it('reserves the line, hidden, before the statistics arrive', () => {
+    const { container } = render(<Results {...props} stats={null} />)
+    expect(container.querySelector('.note.is-placeholder')).toHaveAttribute('aria-hidden', 'true')
+  })
+  it('then says how many days are graded', () => {
+    const { container } = render(<Results {...props} stats={{ settledDays: 31, windowDays: 31, days: [], kpis: {} }} />)
+    expect(screen.getByText('Graded picks on every day of the window.')).toBeInTheDocument()
+    expect(container.querySelector('.is-placeholder')).toBeNull()
+  })
+})

@@ -5,6 +5,12 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
+**Changed**
+- Core Web Vitals: pages no longer jump while they load (layout shift ≤ 0.04 on every page on
+  a throttled phone, from up to 0.18), and pages opened directly paint sooner (route chunks
+  preloaded with the HTML; LCP 2.2–2.55 s → 1.5–1.9 s). Metric-matched fallback fonts,
+  reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
+
 **Added**
 - Self-exclusion ("Take a break" in account settings): a signed-in user closes predictions,
   statistics, accumulators and the assistant to their account for 24 hours to a year. The API

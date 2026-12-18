@@ -52,6 +52,12 @@ describe('QuickActions', () => {
     rerender(<QuickActions go={go} onAsk={null} />)
     expect(screen.queryByRole('button', { name: /Ask the assistant/ })).toBeNull()
   })
+
+  it('holds the assistant tile\'s place, hidden, until the server says whether it is on', () => {
+    const { container } = render(<QuickActions go={vi.fn()} onAsk={undefined} />)
+    expect(screen.queryByRole('button', { name: /Ask the assistant/ })).toBeNull()
+    expect(container.querySelector('.quick-action.is-placeholder')).toHaveAttribute('aria-hidden', 'true')
+  })
 })
 
 describe('YourBetsPanel', () => {

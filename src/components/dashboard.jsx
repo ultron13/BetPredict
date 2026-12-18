@@ -22,6 +22,11 @@ import TicketsPosted from './TicketsPosted.jsx'
 
 const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
 
+/**
+ * `onAsk`: opens the assistant; null when there is none; undefined while that is not known yet,
+ * when the action's room is kept (hidden) so its arrival does not push the page down (CLS 0.02
+ * on the overview, 2026-12-18).
+ */
 export function QuickActions({ go, onAsk }) {
   return (
     <nav className="quick-actions" aria-label="Quick actions">
@@ -32,6 +37,11 @@ export function QuickActions({ go, onAsk }) {
         <button type="button" className="quick-action" onClick={onAsk}>
           <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit a slip from chat</small></span>
         </button>
+      )}
+      {onAsk === undefined && (
+        <div className="quick-action is-placeholder" aria-hidden="true">
+          <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit a slip from chat</small></span>
+        </div>
       )}
       <button type="button" className="quick-action" onClick={() => go('/tracker')}>
         <Ticket {...ICON} /> <span><strong>Track your bets</strong><small>Profit / loss, ROI and winners</small></span>

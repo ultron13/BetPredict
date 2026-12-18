@@ -122,7 +122,9 @@ export default function App() {
   useAutoRefresh(refresh)
   const [menuOpen, setMenuOpen] = useState(false)
   // Optional sections appear only when the server says they are backed by real data.
-  const [features, setFeatures] = useState({ assistant: null })
+  // `assistant` is undefined until /api/assistant answers (the overview keeps the assistant's
+  // quick action's room meanwhile, so its arrival does not move the page), then the status or null.
+  const [features, setFeatures] = useState({ assistant: undefined })
   useEffect(() => {
     const ctrl = new AbortController()
     assistantStatus({ signal: ctrl.signal }).then((ai) => {
@@ -296,7 +298,7 @@ export default function App() {
         days={daysAhead()}
         today={today}
         onRefresh={data.refresh}
-        onAsk={features.assistant ? () => setAssistantOpen(true) : null}
+        onAsk={features.assistant === undefined ? undefined : features.assistant ? () => setAssistantOpen(true) : null}
       />
     )
   }

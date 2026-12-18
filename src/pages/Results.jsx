@@ -50,11 +50,18 @@ export default function Results({ matches, slate, stats, dates, date, setDate, o
 
   return (
     <div className="page page--results">
-      <Panel title="Settled record per day" meta={`Headline picks across the ${stats?.windowDays ?? 31}-day window${stats?.settledDays != null && stats.settledDays < (stats.windowDays ?? 31) ? ` (graded picks on ${windowText(stats)} so far)` : ''}. Pending and void matches are not counted as wins or losses.`}>
+      {/* The description stays the same while the statistics load; the span of graded days goes
+          under the chart, which replaces the skeleton anyway (CLS 0.098 on a phone: the longer
+          description pushed the page down when the statistics arrived, 2026-12-18). */}
+      <Panel title="Settled record per day" meta={`Headline picks across the ${stats?.windowDays ?? 31}-day window. Pending and void matches are not counted as wins or losses.`}>
         {/* Still loading: the chart would say "No settled matches" for the first seconds (live 2026-12-15). */}
         {origins && !origins.stats && !daily.some((d) => d?.won + d?.lost > 0)
           ? <LoadingSkeleton rows={4} label="Loading the daily record" />
           : <DailyRecordChart daily={daily} />}
+        {/* Always one line (hidden while loading), so the panel keeps its height either way. */}
+        {stats?.settledDays != null
+          ? <p className="note">{stats.settledDays < (stats.windowDays ?? 31) ? `Graded picks on ${windowText(stats)} so far.` : 'Graded picks on every day of the window.'}</p>
+          : <p className="note is-placeholder" aria-hidden="true">Graded picks on 31 days so far.</p>}
       </Panel>
 
       <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
