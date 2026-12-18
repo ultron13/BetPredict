@@ -57,11 +57,22 @@ final phase, not before.
   reading untyped properties) and `ratings/*` (222 errors fixed, no behaviour change).
   `tests/scripts/strict-types.test.mjs` guards the ratchet: the floor list can't shrink,
   every entry exists, no explicit `any` in a strict file, and typecheck runs the strict config.
+- [x] **Strict ratchet: fixture identity, scoring and calibration** (iteration 12, 2026-12-18).
+  `shared/identity.mjs` (team keys, fixture matching, cross-slate dedupe), `shared/models/
+  fduk-names.mjs` (league and team mapping for the fitted model), `shared/metrics.mjs` (proper
+  scores, intervals, special functions, Diebold–Mariano) and `shared/calibration.mjs` (Platt,
+  beta, isotonic, reliability, walk-forward) joined `tsconfig.strict.json` and the test's floor:
+  248 errors fixed, zero explicit `any`. Shared slate typedefs (`Slate`, `SlateMatch`,
+  `Occurrence`, `Cluster`), a typed result union for `resolveFixture`, an assertion signature
+  on `checkForecast`. Two code changes, behaviour unchanged: `betShrink` rejects a missing
+  `kappa` explicitly (it already threw), and walk-forward calibration falls back to Platt if an
+  isotonic fit is ever unavailable (it never is once 'isotonic' is chosen). `dedupeSlates` is
+  generic over the caller's slate type, so loosely typed callers keep their field types.
 - [ ] Continue the strict ratchet. Remaining errors under strict + noImplicitAny (measured
-  2026-12-18): `shared/` 746 (slip 200, accumulators 116, calibration 97, identity 76,
-  metrics 63, predictions 55, ...), `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243.
-  Next: `shared/identity.mjs` → `models/fduk-names.mjs`, then `calibration`, `metrics`; then
-  the server modules; JSX components are not type-checked at all yet.
+  2026-12-18, after iteration 12): `shared/` 498 (slip 201, accumulators 116, predictions 55,
+  aggregate 44, coverage 23, compare 19, ...), `server/` 623, `src/` lib+hooks 405,
+  `scripts/` 1,243. Next: `predictions` → `forecasts`, `compare`, `mixed`; then `slip` and
+  `accumulators`; then the server modules; JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

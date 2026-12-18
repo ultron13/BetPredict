@@ -59,7 +59,7 @@ const DAY_MS = 86_400_000
 export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FIT_AGE_DAYS, marketProbs = null } = {}) {
   if (!model) return { probs: null, reason: 'No published football model (config/models/football-dc.json).' }
   const where = resolveFixture(fix, model.divisions)
-  if (!where.ok) return { probs: null, reason: `Model not used: ${where.reason}.` }
+  if (where.ok === false) return { probs: null, reason: `Model not used: ${where.reason}.` }
   const d = model.divisions[where.div]
   const blend = d.verdict.kind !== 'model' && d.verdict.pool?.kind === 'model'
   if (d.verdict.kind !== 'model' && !blend) return { probs: null, reason: `Model not used for ${where.div}: ${d.verdict.text ?? `verdict ${d.verdict.kind}`}.` }

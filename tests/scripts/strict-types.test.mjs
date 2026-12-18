@@ -25,6 +25,7 @@ const FLOOR = [
   'shared/models/margin.mjs', 'shared/models/score-matrix.mjs', 'shared/ratings/elo.mjs', 'shared/ratings/glicko2.mjs',
   'shared/ratings/index.mjs', 'shared/ratings/pi.mjs', 'scripts/lib/feed-validation.mjs',
   'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'shared/self-exclusion.mjs',
+  'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

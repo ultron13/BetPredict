@@ -24,6 +24,7 @@ export const SMALL_SAMPLE = 20
 // Accepts probabilities rounded to 4–5 dp (published vectors); renormalise coarser ones first.
 const TOL = 1e-4
 
+/** @param {unknown} probs @param {number} outcome @returns {asserts probs is number[]} */
 function checkForecast(probs, outcome) {
   if (!Array.isArray(probs) || probs.length < 2) throw new RangeError('a forecast needs at least two outcomes')
   let s = 0
@@ -35,6 +36,7 @@ function checkForecast(probs, outcome) {
   if (!Number.isInteger(outcome) || outcome < 0 || outcome >= probs.length) throw new RangeError(`bad outcome index: ${outcome}`)
 }
 
+/** @param {number} k @param {number} n */
 function checkCounts(k, n) {
   if (!Number.isInteger(k) || !Number.isInteger(n) || k < 0 || n < 0 || k > n) throw new RangeError(`impossible count ${k} of ${n}`)
 }
@@ -42,7 +44,7 @@ function checkCounts(k, n) {
 // ---------------------------------------------------------------------------
 // Scoring rules
 
-/** Ranked probability score for ordered outcomes: mean squared gap of the cumulative distributions. */
+/** Ranked probability score for ordered outcomes: mean squared gap of the cumulative distributions. @param {number[]} probs @param {number} outcome */
 export function rps(probs, outcome) {
   checkForecast(probs, outcome)
   let cp = 0
@@ -55,33 +57,38 @@ export function rps(probs, outcome) {
   return s / (probs.length - 1)
 }
 
-/** Brier score, sum form (range 0–2 for any number of outcomes). */
+/** Brier score, sum form (range 0–2 for any number of outcomes). @param {number[]} probs @param {number} outcome */
 export function brier(probs, outcome) {
   checkForecast(probs, outcome)
   return probs.reduce((s, p, i) => s + (p - (i === outcome ? 1 : 0)) ** 2, 0)
 }
 
-/** Log loss in nats: −ln p(outcome). Infinite when an outcome given probability 0 happens. */
+/** Log loss in nats: −ln p(outcome). Infinite when an outcome given probability 0 happens. @param {number[]} probs @param {number} outcome */
 export function logLoss(probs, outcome) {
   checkForecast(probs, outcome)
   const p = probs[outcome]
   return p === 1 ? 0 : -Math.log(p)
 }
 
-/** Ignorance score: log loss in bits. */
+/** Ignorance score: log loss in bits. @param {number[]} probs @param {number} outcome */
 export function ignorance(probs, outcome) {
   checkForecast(probs, outcome)
   const p = probs[outcome]
   return p === 1 ? 0 : -Math.log2(p)
 }
 
-/** Average of `rule` over [probs, outcome] pairs; null with no pairs. */
+/**
+ * Average of `rule` over [probs, outcome] pairs; null with no pairs.
+ * @param {(probs: number[], outcome: number) => number} rule
+ * @param {Array<[number[], number]>} pairs
+ * @returns {number | null}
+ */
 export function meanScore(rule, pairs) {
   if (!pairs.length) return null
   return pairs.reduce((s, [p, o]) => s + rule(p, o), 0) / pairs.length
 }
 
-/** Skill against a reference forecaster (the market): 1 − S_model / S_ref. Positive is better. */
+/** Skill against a reference forecaster (the market): 1 − S_model / S_ref. Positive is better. @param {number | null | undefined} model @param {number | null | undefined} ref */
 export function skillScore(model, ref) {
   if (model == null || ref == null || !Number.isFinite(model) || !Number.isFinite(ref) || ref === 0) return null
   return 1 - model / ref
@@ -96,7 +103,7 @@ const LANCZOS = [
   1.5056327351493116e-7,
 ]
 
-/** ln Γ(x) for x > 0 (Lanczos, g = 7; ~15 significant digits). */
+/** ln Γ(x) for x > 0 (Lanczos, g = 7; ~15 significant digits). @param {number} x @returns {number} */
 export function lnGamma(x) {
   if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x)
   x -= 1
@@ -109,6 +116,7 @@ export function lnGamma(x) {
 const EPS = 1e-16
 const FPMIN = 1e-300
 
+/** @param {number} x @param {number} a @param {number} b */
 function betaCf(x, a, b) {
   const qab = a + b
   const qap = a + 1
@@ -136,7 +144,7 @@ function betaCf(x, a, b) {
   return h
 }
 
-/** Regularised incomplete beta I_x(a, b). */
+/** Regularised incomplete beta I_x(a, b). @param {number} x @param {number} a @param {number} b */
 export function betaInc(x, a, b) {
   if (x <= 0) return 0
   if (x >= 1) return 1
@@ -145,7 +153,7 @@ export function betaInc(x, a, b) {
   return x < (a + 1) / (a + b + 2) ? (bt * betaCf(x, a, b)) / a : 1 - (bt * betaCf(1 - x, b, a)) / b
 }
 
-/** Inverse of I_x(a, b) in x, by bisection (I is increasing in x). */
+/** Inverse of I_x(a, b) in x, by bisection (I is increasing in x). @param {number} p @param {number} a @param {number} b */
 export function betaInv(p, a, b) {
   if (p <= 0) return 0
   if (p >= 1) return 1
@@ -160,7 +168,7 @@ export function betaInv(p, a, b) {
   return (lo + hi) / 2
 }
 
-/** Upper regularised incomplete gamma Q(a, x). */
+/** Upper regularised incomplete gamma Q(a, x). @param {number} a @param {number} x */
 function gammaQ(a, x) {
   if (x <= 0) return 1
   const gln = lnGamma(a)
@@ -191,7 +199,7 @@ function gammaQ(a, x) {
   return Math.exp(-x + a * Math.log(x) - gln) * h
 }
 
-/** Standard normal CDF Φ(x), via erfc(z) = Q(½, z²). */
+/** Standard normal CDF Φ(x), via erfc(z) = Q(½, z²). @param {number} x */
 export function normCdf(x) {
   const q = 0.5 * gammaQ(0.5, (x * x) / 2)
   return x >= 0 ? 1 - q : q
@@ -202,7 +210,7 @@ const ACK_B = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 
 const ACK_C = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783]
 const ACK_D = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416]
 
-/** Standard normal quantile Φ⁻¹(p) (Acklam's rational approximation plus one Halley step). */
+/** Standard normal quantile Φ⁻¹(p) (Acklam's rational approximation plus one Halley step). @param {number} p */
 export function normInv(p) {
   if (!(p > 0 && p < 1)) throw new RangeError(`normInv needs 0 < p < 1, got ${p}`)
   const lowP = 0.02425
@@ -223,7 +231,7 @@ export function normInv(p) {
   return x - u / (1 + (x * u) / 2)
 }
 
-/** Student's t CDF with `df` degrees of freedom. */
+/** Student's t CDF with `df` degrees of freedom. @param {number} t @param {number} df */
 export function tCdf(t, df) {
   const tail = 0.5 * betaInc(df / (df + t * t), df / 2, 0.5)
   return t >= 0 ? 1 - tail : tail
@@ -232,9 +240,14 @@ export function tCdf(t, df) {
 // ---------------------------------------------------------------------------
 // Binomial intervals and tests
 
+/** @param {number} level */
 const zFor = (level) => normInv(1 - (1 - level) / 2)
 
-/** Wilson score interval for k successes in n trials (Brown, Cai & DasGupta 2001). Null when n = 0. */
+/**
+ * Wilson score interval for k successes in n trials (Brown, Cai & DasGupta 2001). Null when n = 0.
+ * @param {number} k @param {number} n @param {{ level?: number }} [opts]
+ * @returns {[number, number] | null}
+ */
 export function wilson(k, n, { level = 0.95 } = {}) {
   checkCounts(k, n)
   if (n === 0) return null
@@ -247,7 +260,11 @@ export function wilson(k, n, { level = 0.95 } = {}) {
   return [Math.max(0, centre - half), Math.min(1, centre + half)]
 }
 
-/** Jeffreys interval: equal-tailed Beta(k + ½, n − k + ½), with the usual 0 / 1 ends at k = 0 / n. */
+/**
+ * Jeffreys interval: equal-tailed Beta(k + ½, n − k + ½), with the usual 0 / 1 ends at k = 0 / n.
+ * @param {number} k @param {number} n @param {{ level?: number }} [opts]
+ * @returns {[number, number] | null}
+ */
 export function jeffreys(k, n, { level = 0.95 } = {}) {
   checkCounts(k, n)
   if (n === 0) return null
@@ -255,7 +272,11 @@ export function jeffreys(k, n, { level = 0.95 } = {}) {
   return [k === 0 ? 0 : betaInv(a, k + 0.5, n - k + 0.5), k === n ? 1 : betaInv(1 - a, k + 0.5, n - k + 0.5)]
 }
 
-/** Clopper–Pearson exact interval. */
+/**
+ * Clopper–Pearson exact interval.
+ * @param {number} k @param {number} n @param {{ level?: number }} [opts]
+ * @returns {[number, number] | null}
+ */
 export function clopperPearson(k, n, { level = 0.95 } = {}) {
   checkCounts(k, n)
   if (n === 0) return null
@@ -263,7 +284,7 @@ export function clopperPearson(k, n, { level = 0.95 } = {}) {
   return [k === 0 ? 0 : betaInv(a, k, n - k + 1), k === n ? 1 : betaInv(1 - a, k + 1, n - k)]
 }
 
-/** Exact one-sided binomial test: P(X ≥ k | n, p0), using P(X ≥ k) = I_{p0}(k, n − k + 1). */
+/** Exact one-sided binomial test: P(X ≥ k | n, p0), using P(X ≥ k) = I_{p0}(k, n − k + 1). @param {number} k @param {number} n */
 export function binomTestOneSided(k, n, p0 = 0.5) {
   checkCounts(k, n)
   return k === 0 ? 1 : betaInc(p0, k, n - k + 1)
@@ -277,14 +298,18 @@ export function binomTestOneSided(k, n, p0 = 0.5) {
  */
 export function betaShrink(k, n, { mu = 0.5, kappa } = {}) {
   checkCounts(k, n)
-  if (!(kappa >= 0)) throw new RangeError('kappa must be ≥ 0')
+  if (kappa === undefined || !(kappa >= 0)) throw new RangeError('kappa must be ≥ 0')
   return (k + kappa * mu) / (n + kappa)
 }
 
-/** Benjamini–Hochberg step-up procedure at FDR `q`. Returns a rejection flag per p-value, in input order. */
+/**
+ * Benjamini–Hochberg step-up procedure at FDR `q`. Returns a rejection flag per p-value, in input order.
+ * @param {number[]} pvals
+ * @returns {boolean[]}
+ */
 export function benjaminiHochberg(pvals, q = 0.05) {
   const m = pvals.length
-  const order = pvals.map((p, i) => [p, i]).sort((x, y) => x[0] - y[0])
+  const order = pvals.map((p, i) => /** @type {[number, number]} */ ([p, i])).sort((x, y) => x[0] - y[0])
   let cut = -1
   order.forEach(([p], r) => { if (p <= ((r + 1) * q) / m) cut = r })
   const out = new Array(m).fill(false)
@@ -295,6 +320,8 @@ export function benjaminiHochberg(pvals, q = 0.05) {
 /**
  * Trials needed for a one-sample test of a proportion to tell p1 from p0 with the given
  * power (normal approximation). Rounded up to a whole trial unless `round` is false.
+ * @param {number} p0 @param {number} p1
+ * @param {{ alpha?: number, power?: number, sides?: number, round?: boolean }} [opts]
  */
 export function sampleSizeOneProportion(p0, p1, { alpha = 0.05, power = 0.8, sides = 1, round = true } = {}) {
   const za = normInv(1 - alpha / sides)
@@ -309,6 +336,8 @@ export function sampleSizeOneProportion(p0, p1, { alpha = 0.05, power = 0.8, sid
  * and a t(n − 1) reference. `h` is the forecast horizon (1 for one-step forecasts; lags
  * up to h − 1 enter the long-run variance). A positive `stat` means `a` scored worse.
  * Clustering by matchday is not applied here; pass matchday means to approximate it.
+ * @param {number[]} a @param {number[]} b @param {{ h?: number }} [opts]
+ * @returns {{ stat: number, p: number, n: number, meanDiff: number }}
  */
 export function dieboldMariano(a, b, { h = 1 } = {}) {
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length < 2) {
@@ -317,6 +346,7 @@ export function dieboldMariano(a, b, { h = 1 } = {}) {
   const n = a.length
   const d = a.map((x, i) => x - b[i])
   const mean = d.reduce((s, x) => s + x, 0) / n
+  /** @param {number} k */
   const gamma = (k) => {
     let s = 0
     for (let i = k; i < n; i++) s += (d[i] - mean) * (d[i - k] - mean)

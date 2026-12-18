@@ -21,6 +21,10 @@
     "server/idempotency.mjs",
     "server/bot-guard.mjs",
     "shared/self-exclusion.mjs",
-    "shared/value.mjs"
+    "shared/value.mjs",
+    "shared/identity.mjs",
+    "shared/models/fduk-names.mjs",
+    "shared/metrics.mjs",
+    "shared/calibration.mjs"
   ]
 }
