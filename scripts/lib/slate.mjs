@@ -176,6 +176,16 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
     return reversed ? { home: ex.probs.away, draw: ex.probs.draw, away: ex.probs.home } : ex.probs
   }
 
+  // The market block, oriented to the fixture: per-outcome intervals and best prices swap
+  // sides on a reversed listing, like the probabilities.
+  const swapSides = (o) => (o ? { ...o, home: o.away, away: o.home } : o)
+  const marketFor = (ex, reversed) => {
+    if (!reversed || !ex.market) return ex.market
+    const m = { ...ex.market }
+    for (const k of ['intervals', 'best']) if (m[k]) m[k] = Object.fromEntries(Object.entries(swapSides(m[k])).filter(([, v]) => v != null))
+    return m
+  }
+
   // The market's goal model, oriented to the fixture (a reversed listing swaps λ and μ
   // and the home / away probabilities). Totals do not depend on which side is home.
   const goalFields = (ex, reversed) => {
@@ -208,10 +218,10 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
       link: fix.link,
       probs: mp || model.probs || null,
       probsSource: mp ? 'market' : model.probs ? 'model' : 'unavailable',
-      ...(mp && hit.ex.market ? { market: hit.ex.market } : {}),
+      ...(mp && hit.ex.market ? { market: marketFor(hit.ex, hit.reversed) } : {}),
       ...(mp ? goalFields(hit.ex, hit.reversed) : {}),
       ...(model.meta ? { modelInfo: model.meta } : {}),
-      forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? hit.ex.market : null, modelProbs: model.probs }),
+      forecasts: makeForecasts({ draws: sport.draws, createdAt, marketProbs: mp, market: mp ? marketFor(hit.ex, hit.reversed) : null, modelProbs: model.probs }),
       hasExpert: expertTips.some((t) => t.source !== 'oddsapi'),
       tips: dedupeTips([...expertTips, ...stamp(model.tips, {})]),
     }

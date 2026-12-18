@@ -39,6 +39,19 @@ describe('slate assembly', () => {
     expect(m).toMatchObject({ probsSource: 'market', hasExpert: true, league: null })
   })
 
+  it('orients the market intervals and best prices to the fixture (Phase 3 EV)', () => {
+    const market = { method: 'power', intervals: { home: [0.6, 0.7], draw: [0.08, 0.12], away: [0.18, 0.22] }, best: { home: { price: 1.5, book: 'H' }, draw: { price: 9, book: 'D' }, away: { price: 5.5, book: 'A' } } }
+    const extras = new Map([['chelsea|arsenal', { home: 'Chelsea', away: 'Arsenal', link: 'x', tips: [], probs: { home: 0.65, draw: 0.1, away: 0.25 }, market }]])
+    const [m] = buildSportMatches(football, [fix('arsenal-vs-chelsea', 'Arsenal', 'Chelsea')], extras, '2026-12-04')
+    expect(m.market.intervals).toEqual({ home: [0.18, 0.22], draw: [0.08, 0.12], away: [0.6, 0.7] })
+    expect(m.market.best).toEqual({ home: { price: 5.5, book: 'A' }, draw: { price: 9, book: 'D' }, away: { price: 1.5, book: 'H' } })
+    expect(market.intervals.home).toEqual([0.6, 0.7]) // the source entry is not mutated
+    // Frozen forecasts keep only the scoring fields.
+    expect(m.forecasts.market.intervals).toBeUndefined()
+    const [same] = buildSportMatches(football, [fix('chelsea-vs-arsenal', 'Chelsea', 'Arsenal')], extras, '2026-12-04')
+    expect(same.market.intervals.home).toEqual([0.6, 0.7])
+  })
+
   it('carries totals and implied goals, swapping λ and μ when the fixture is reversed (A4)', () => {
     const goals = { model: 'dc', lambda: 1.7, mu: 1.0, rho: -0.09, sse: 1e-11, totalsAssumed: false, fitted: { home: 0.53, draw: 0.26, away: 0.21, over25: 0.5 } }
     const totals = { line: 2.5, over: 1.9, under: 1.95, probs: { over: 0.506, under: 0.494 }, method: 'power', bookmakers: 3 }
@@ -209,6 +222,28 @@ describe('odds-api client', () => {
     expect(e.market.commenceAt).toBe('2026-12-04T19:30:00.000Z') // lets scoring reject in-play snapshots
     expect(e.kickoff).toMatch(/^\d{2}:\d{2}$/)
     expect(e.kickoffUtc).toBe('2026-12-04T19:30:00.000Z') // ING-10: the instant, for matching across sources
+  })
+  it('publishes 95 % intervals across books and the best price per outcome (Phase 3 EV)', () => {
+    const named = (title, prices) => ({ title, ...book(prices) })
+    const e = odds.eventToEntry(event([named('Book A', { Celtics: 1.5, Knicks: 2.8 }), named('Book B', { Celtics: 1.7, Knicks: 2.4 }), named('Book C', { Celtics: 1.6, Knicks: 2.6 }), named('Half', { Celtics: 1.9 })]))
+    const { intervals, best, intervalBooks } = e.market
+    expect(intervalBooks).toBe(3) // 'Half' priced one side only: no margin-free estimate from it
+    expect(best).toEqual({ home: { price: 1.9, book: 'Half' }, away: { price: 2.8, book: 'Book A' } }) // the best price may still come from it
+    for (const k of ['home', 'away']) {
+      expect(intervals[k][0]).toBeLessThan(intervals[k][1])
+      expect(intervals[k][0]).toBeGreaterThanOrEqual(0)
+      expect(intervals[k][1]).toBeLessThanOrEqual(1)
+    }
+    expect(intervals.home[0]).toBeLessThan(e.probs.home)
+    expect(intervals.home[1]).toBeGreaterThan(e.probs.home)
+    // One book: a best price, but no interval to measure.
+    const one = odds.eventToEntry(event([named('Solo', { Celtics: 1.5, Knicks: 2.8 })]))
+    expect(one.market.intervals).toBeUndefined()
+    expect(one.market.best.home).toEqual({ price: 1.5, book: 'Solo' })
+    // Three-way markets get a draw interval too.
+    const three = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 2.1, B: 3.6, Draw: 3.4 }), book({ A: 2.2, B: 3.4, Draw: 3.3 })] })
+    expect(Object.keys(three.market.intervals).sort()).toEqual(['away', 'draw', 'home'])
+    expect(three.market.best.draw.book).toBe('bookmaker') // no title or key: a generic name
   })
   it('handles three-way markets and favourite draws', () => {
     const e = odds.eventToEntry({ home_team: 'A', away_team: 'B', bookmakers: [book({ A: 4, B: 4, Draw: 2 })] })

@@ -116,6 +116,9 @@ describe('eventToEntry uses the power method (ALG-DM-08)', () => {
     expect(e.market).toEqual({
       method: 'power', param: expect.any(Number), booksum: expect.any(Number),
       bookmakers: 2, snapshotAt: '2026-12-05T10:00:00.000Z', commenceAt: '2026-12-05T15:00:00.000Z',
+      // Two identical books: a zero-width interval around the consensus, and their shared price as the best.
+      intervals: { home: [0.5374, 0.5374], draw: [0.2584, 0.2584], away: [0.2041, 0.2041] }, intervalBooks: 2,
+      best: { home: { price: 1.8, book: 'bookmaker' }, draw: { price: 3.6, book: 'bookmaker' }, away: { price: 4.5, book: 'bookmaker' } },
     })
     expect(e.market.booksum).toBeCloseTo(1.05556, 5)
   })

@@ -541,6 +541,7 @@ Code layout:
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
 - `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
+- `shared/value.mjs` — EV, edge, implied probability and fair odds, with 95 % intervals across bookmakers.
 - `shared/ratings/elo.mjs`, `shared/ratings/glicko2.mjs`, `shared/ratings/pi.mjs` — rating engines
   with sourced constants; `shared/ratings/index.mjs` — the verified method per sport, or why there is none.
 - `shared/calibration.mjs` — calibration fits (Platt, beta, isotonic, power map), reliability bins, ECE, Murphy, walk-forward.
@@ -726,6 +727,16 @@ Provenance rules (slate schema v2):
 - `probsSource` says whether the probability strip is **market-implied** (margin removed by the
   power method, p = π^k; the match's `market` record keeps the booksum, k, bookmaker count and
   snapshot time) or a **model estimate**. Bookmaker probabilities are never presented as expert opinion.
+- **Expected value with an interval** (`shared/value.mjs`). For a price `o` and a probability `p`,
+  EV = p·o − 1, implied probability = 1/o and fair odds = 1/p. Each bookmaker that prices every
+  outcome gives its own margin-free probability; the match's `market.intervals` holds a 95 %
+  Student-t interval across them (`market.intervalBooks` books), and `market.best` the best price
+  per outcome with its bookmaker. EV is linear in p, so the interval maps straight onto EV. The
+  verdict is **+EV** only when the whole interval is above zero, **−EV** when it is all below,
+  "Unclear" when it spans zero and "No interval" with fewer than two complete books or a model
+  probability (model parameter uncertainty is not published yet). The match details show EV for
+  every bookmaker or quoted result pick, never for the model's own fair price, and a best-price
+  table in the market panel. EV is an estimate, never a promise of profit.
 - **Expert consensus** counts one vote per provider on the match-result market; tips that cannot
   be mapped to an outcome are ignored, never guessed. The market and the model are shown beside
   the vote, not inside it. Agreement is shown as a count ("3 of 3 sources"), never as a

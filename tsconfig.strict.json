@@ -18,6 +18,7 @@
     "shared/models/score-matrix.mjs",
     "shared/ratings/*.mjs",
     "scripts/lib/feed-validation.mjs",
-    "server/idempotency.mjs"
+    "server/idempotency.mjs",
+    "shared/value.mjs"
   ]
 }

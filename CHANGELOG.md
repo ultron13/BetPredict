@@ -6,6 +6,12 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- Expected value with confidence intervals (`shared/value.mjs`): The Odds API ingestion
+  publishes a 95 % interval across bookmakers for each outcome and the best price per outcome;
+  the match details show EV for every bookmaker or quoted result pick with a +EV / −EV /
+  Unclear / No interval verdict, and a best-price table (implied vs estimated probability,
+  fair odds, EV). +EV is claimed only when the whole interval is above zero.
+
 - `shared/logger.mjs`: one structured JSON logger for the API, the pipeline library and the
   browser, with `LOG_LEVEL`, `LOG_FORMAT=pretty` and redaction of secret-looking fields.
   Source scrapers, the odds API, Redis errors, the model loader, server start/stop and the UI

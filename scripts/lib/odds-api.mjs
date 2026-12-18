@@ -5,6 +5,7 @@
 // rest of the pipeline keeps working.
 
 import { demargin } from '../../shared/odds.mjs'
+import { meanInterval } from '../../shared/value.mjs'
 import { logger } from '../../shared/logger.mjs'
 import { impliedGoals } from '../../shared/models/implied-goals.mjs'
 
@@ -114,6 +115,32 @@ function consensusTotals(event, line = TOTALS_LINE) {
   return books ? { line, over: over / books, under: under / books, books } : null
 }
 
+/**
+ * Per-book view of the match-result market: each book that priced every outcome gives one
+ * margin-free probability per outcome (the same method as the consensus); `best` is the
+ * highest price per outcome over all books, with the book's name.
+ */
+export function bookSpread(event, names) {
+  const probs = {}
+  const best = {}
+  let complete = 0
+  for (const bk of event.bookmakers || []) {
+    const mkt = (bk.markets || []).find((m) => m.key === 'h2h')
+    if (!mkt) continue
+    const price = Object.fromEntries((mkt.outcomes || []).map((o) => [o.name, o.price]))
+    for (const n of names) {
+      const p = price[n]
+      if (Number.isFinite(p) && p > 1 && !(best[n]?.price >= p)) best[n] = { price: round2(p), book: String(bk.title || bk.key || 'bookmaker').slice(0, 60) }
+    }
+    if (!names.every((n) => Number.isFinite(price[n]) && price[n] > 1)) continue
+    let dm
+    try { dm = demargin(names.map((n) => price[n])) } catch { continue }
+    complete++
+    names.forEach((n, i) => { (probs[n] ??= []).push(dm.probs[i]) })
+  }
+  return { probs, best, complete }
+}
+
 const hhmm = (iso) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -137,6 +164,19 @@ export function eventToEntry(event, { now = new Date() } = {}) {
   }
   const pOf = Object.fromEntries(names.map((n, i) => [n, dm.probs[i]]))
   const prob = (n) => pOf[n] ?? 0
+  const spread = bookSpread(event, names)
+  const side = (n) => (n === home ? 'home' : n === away ? 'away' : n === drawName ? 'draw' : null)
+  // Phase 3: each outcome's 95 % interval over the books' own margin-free estimates, and the
+  // best price on offer with its bookmaker (shared/value.mjs turns these into EV intervals).
+  const intervals = {}
+  const best = {}
+  for (const n of names) {
+    const k = side(n)
+    if (!k) continue
+    const mi = meanInterval(spread.probs[n] ?? [])
+    if (mi?.interval) intervals[k] = mi.interval.map((x) => Math.round(x * 1e4) / 1e4)
+    if (spread.best[n]) best[k] = spread.best[n]
+  }
 
   const probs = {
     home: prob(home),
@@ -194,6 +234,8 @@ export function eventToEntry(event, { now = new Date() } = {}) {
       param: dm.param,
       booksum: dm.booksum,
       bookmakers: books,
+      ...(Object.keys(intervals).length ? { intervals, intervalBooks: spread.complete } : {}),
+      ...(Object.keys(best).length ? { best } : {}),
       snapshotAt: new Date(latest ?? now).toISOString(),
       ...(Number.isFinite(Date.parse(event.commence_time ?? '')) ? { commenceAt: new Date(event.commence_time).toISOString() } : {}),
     },

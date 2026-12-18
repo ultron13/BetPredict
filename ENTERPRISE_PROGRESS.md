@@ -118,7 +118,22 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   (`shared/calibration.mjs`), backtesting CLI (`scripts/backtest.mjs`), accuracy analytics page.
 - [~] Rate limiting on all `/api` routes, stricter limits on auth and the assistant, shared
   store across instances (`server/rate-store.mjs`).
-- [ ] Confidence intervals on model probabilities exposed in the API and UI.
+- [x] **Confidence intervals and clearer +EV (iteration 7).** `shared/value.mjs` (strict-typed):
+  implied probability, fair odds, edge, EV, a Student-t mean interval and `valueAt`, which maps
+  a probability interval onto an EV interval with a verdict (+EV only when the whole interval
+  is above zero). The Odds API ingestion (`eventToEntry`) now publishes `market.intervals`
+  (95 % interval across each complete bookmaker's margin-free probabilities),
+  `market.intervalBooks` and `market.best` (best price and bookmaker per outcome); slate
+  assembly flips both for reversed listings, and frozen forecasts are unchanged. The match
+  details gain an EV column (bookmaker and quoted result picks only, never the model's fair
+  price) and a best-price table in the market panel: implied vs estimated probability with
+  its range, fair odds and EV with a verdict badge. Tests: `tests/shared/value.test.mjs`,
+  odds-api and slate-orientation cases, and a breakdown UI test.
+- [ ] Confidence intervals on **model** probabilities (parameter uncertainty of the fitted
+  Dixon–Coles model, e.g. a bootstrap at fit time stored in the model file). Until then model
+  EV is shown without an interval ("No interval").
+- [ ] EV on the match list (a +EV marker on the row) and an EV filter, once the intervals have
+  been seen on live slates.
 - [ ] Backtesting dashboard filters (league, market, date range, yield) over the stored
   history, if not fully covered by the Analytics page (audit first).
 - [ ] Bot protection on public prediction endpoints beyond rate limits (e.g. user-agent /

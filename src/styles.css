@@ -1163,3 +1163,14 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
   .btn, .sporttab, .pick-opt, .palette-trigger, .daychip, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
   .icon-btn { min-width: 44px; min-height: 44px; }
 }
+
+/* Expected value (Phase 3): EV figure with a verdict badge, and the best-price value table. */
+.ev-cell { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; white-space: nowrap; }
+.ev-badge { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 600; }
+.ev-badge.is-pos { background: var(--won-bg); color: var(--won); }
+.ev-badge.is-neg { background: var(--lost-bg); color: var(--lost); }
+.ev-badge.is-unc { background: var(--pending-bg); color: var(--pending); }
+.ev-badge.is-unr { background: var(--void-bg); color: var(--void); }
+.market-value { margin-top: 8px; overflow-x: auto; }
+.value-table td, .value-table th { white-space: nowrap; }
+.value-book, .value-range { display: block; font-size: 11px; color: var(--ink-3); }
