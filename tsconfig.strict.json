@@ -31,6 +31,9 @@
     "server/assistant.mjs",
     "server/config.mjs",
     "server/backup.mjs",
-    "scripts/redis-dump.mjs"
+    "scripts/redis-dump.mjs",
+    "scripts/lib/http.mjs",
+    "scripts/lib/exclusions.mjs",
+    "scripts/lib/track-record.mjs"
   ]
 }

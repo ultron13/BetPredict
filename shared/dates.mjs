@@ -37,7 +37,10 @@ export function slateZone(env = globalThis.process?.env) {
   }
 }
 
-/** YYYY-MM-DD of `date` (Date, ISO string or ms) in `tz`; null for an invalid date. */
+/**
+ * YYYY-MM-DD of `date` (Date, ISO string or ms) in `tz`; null for an invalid date.
+ * @param {Date | string | number} [date]
+ */
 export function localDate(date = new Date(), tz = DEFAULT_TZ) {
   const d = date instanceof Date ? date : new Date(date)
   if (Number.isNaN(d.getTime())) return null

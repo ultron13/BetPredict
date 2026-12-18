@@ -161,17 +161,26 @@ final phase, not before.
   uses). The explicit `any` in the `LOG_LEVEL` check is gone. One small behaviour change: the
   dump script's `--from-env`, `--match` and `--out` flags now fall back to their defaults
   when given without a value, instead of passing `undefined` on.
+- [x] **Strict ratchet: HTTP helper, match exclusions and the track record** (iteration 22,
+  2026-12-18). `scripts/lib/http.mjs` (fetch with timeout and retries, the concurrency pool),
+  `scripts/lib/exclusions.mjs` (hand-excluded and other-day matches) and
+  `scripts/lib/track-record.mjs` (the backtest ledger and report behind `/api/backtest`)
+  joined the strict check: 98 errors fixed. `pool` is now generic (`T[]` in, the worker's
+  non-null results out); `parseBacktestQuery` returns a union keyed on `error`, so callers
+  narrow on it. Typedefs `FetchOpts`, `ExSlate`/`ExSport`/`ExMatch`/`Taken`/`Excluded`,
+  `TrSlate`, `LedgerRow`, `BacktestFilters`, `Acc`. `localDate` in `shared/dates.mjs` now
+  declares that it takes a Date, ISO string or ms (its default had narrowed it to Date). No
+  behaviour change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 21): `server/` ~145 (`app` 81,
-  `auto-update` 29, `refresh` 20, `cron` and `build` the rest); the `scripts/` files the
-  server imports add ~850 more (`fetch-predictions` 95, `providers` 90, `slate` 82,
-  `match-stats` 64, `results` 49, `dc-walkforward` 48, `odds-api` 46, `track-record` 43,
-  `exclusions` 40, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
-  (slates, summaries) are still typed as parsed JSON: each reader should declare what it
-  stored. Next: the pipeline's `scripts/lib` modules that `app.mjs` needs (`http`,
-  `track-record`, `exclusions`, `results`). `build.mjs` waits for `app.mjs`;
-  `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of
-  pipeline scripts. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 22): `server/` 146 (`app` 81,
+  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the `scripts/` files the server
+  imports add ~650 more (`fetch-predictions` 97, `providers` 87, `slate` 82, `match-stats`
+  64, `results` 49, `odds-api` 46, `statarea-results` 25, …). `src/` lib+hooks ~405. Stored
+  values that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each
+  reader should declare what it stored. Next: `odds-api.mjs`, then `match-stats.mjs` and the
+  results sources (`results.mjs` imports both), which unblock `app.mjs`. `build.mjs` waits
+  for `app.mjs`; `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their
+  dynamic imports of pipeline scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 
