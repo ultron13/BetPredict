@@ -1,12 +1,14 @@
 // Staying in control (B-11, 2026-12-18): a weekly stake budget for tracked bets and a
 // self-chosen cool-off that hides tips. Advisory; kept in this browser.
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { useLayoutEffect } from 'react'
 import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   cleanBudget, weekStaked, budgetState, coolOffEnd, fmtRemaining, DAY_MS, WEEK_MS, MAX_BUDGET,
 } from '../../src/lib/limits.js'
-import { StayInControl, CoolOffScreen } from '../../src/components/StayInControl.jsx'
+import { StayInControl } from '../../src/components/StayInControl.jsx'
+import CoolOffScreen from '../../src/components/CoolOffScreen.jsx'
 import { usePrefsState, PrefsContext, LIMITS_KEY, storedLimits } from '../../src/hooks/usePrefs.js'
 import { SlipContext } from '../../src/hooks/useSlip.js'
 import { useNow } from '../../src/hooks/useNow.js'
@@ -101,9 +103,14 @@ describe('Staying in control panel', () => {
   })
 
   it('a running cool-off is only ever extended, never shortened', () => {
-    let api
-    function Grab() { api = usePrefsState(); return null }
+    const ref = { current: null }
+    function Grab() {
+      const value = usePrefsState()
+      useLayoutEffect(() => { ref.current = value })
+      return null
+    }
     render(<Grab />)
+    const api = { startCoolOff: (...a) => ref.current.startCoolOff(...a) }
     act(() => api.startCoolOff(7 * DAY_MS, NOW))
     act(() => api.startCoolOff(DAY_MS, NOW))
     expect(Date.parse(storedLimits().coolOffUntil)).toBe(NOW + 7 * DAY_MS)

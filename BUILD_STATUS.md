@@ -5,6 +5,12 @@ Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `READ
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## 2026-12-18 — User features: odds format, followed teams, staying in control, share links
+
+- **Added:** odds shown as decimal, fractional or American; follow teams (starred rows, a My teams filter, a Your teams panel on the Overview); Tracker → Staying in control with a weekly stake budget and a cool-off that hides tips and the assistant (B-11); share an accumulator by link (`#slip=`).
+- **Budget:** the main chunk's gzip budget rose from 117,000 B to 118,000 B. The odds format and followed teams are used by every page's prices and match rows, so they belong in the main chunk; the cool-off screen was split into its own 0.5 kB chunk first. Measured 117,162 B gzip (354,010 B raw, under the unchanged 358,000 B raw budget).
+- **Tests:** tests/ui/prefs, limits, share and app-prefs (odds conversion, storage, filters, the panel, cool-off gating, link round trip).
+
 ## 2026-12-15 — Icons no longer squeezed beside long text
 
 - **Problem (live, 375 px):** an icon in a flex row next to text that wraps shrank: Data sources' external-link icon drawn 6.1 of 14 px wide, System health's ticks 13 of 18 px (beside two-line details), the Builder's add-pick icons, a Sports label and a provider status icon; at 320 px the Builder's down to 5.5 of 14 px.

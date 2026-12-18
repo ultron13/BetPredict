@@ -44,7 +44,7 @@ describe('share links', () => {
 })
 
 let api
-function Providers({ children }) {
+function Providers() {
   const value = useSlipState()
   useLayoutEffect(() => { api = value })
   const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a', home: 'Atlético', away: 'Getafe', tips: [tip('model', 'Match Result', 'Atlético to win', { prob: 0.6 })] })] }])

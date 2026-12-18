@@ -33,6 +33,8 @@ const ResponsibleGambling = lazyPage(() => import('./pages/ResponsibleGambling.j
 const Admin = lazyPage(() => import('./pages/Admin.jsx'))
 const loadAssistant = () => import('./components/AssistantPanel.jsx')
 const AssistantPanel = lazy(loadAssistant)
+// Shown only during a self-chosen cool-off (B-11), so it loads only then.
+const CoolOffScreen = lazy(() => import('./components/CoolOffScreen.jsx'))
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
@@ -40,7 +42,6 @@ import { useTheme } from './hooks/useTheme.js'
 import { PrefsContext, usePrefsState } from './hooks/usePrefs.js'
 import { ODDS_FORMATS } from './lib/odds.js'
 import { COOL_OFF_OPEN, coolOffEnd } from './lib/limits.js'
-import { CoolOffScreen } from './components/StayInControl.jsx'
 import { useNow } from './hooks/useNow.js'
 import { assistantStatus } from './lib/assistant.js'
 import { AssistantFocusContext } from './lib/assistantFocus.js'

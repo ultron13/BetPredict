@@ -3,6 +3,17 @@
 Notable changes to BetPredict. Dates are when the work landed on the `ralph/hardening` branch.
 Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 
+## Unreleased (branch `loop/user-delight-20261218`)
+
+**Added**
+- Odds format: decimal, fractional or American, from the top bar or the command palette.
+- Follow teams from an open match; followed teams are starred, Predictions gets a **My teams**
+  filter (`?teams=followed`) and the Overview a *Your teams* panel.
+- Bet tracker → *Staying in control*: an optional weekly stake budget with warnings, and a
+  self-chosen cool-off (24 h / 7 d / 30 d, extend-only) that hides tips and the assistant (B-11).
+- Share an accumulator by link from the builder (`#slip=` fragment, nothing stored server-side);
+  opening the link offers to load it.
+
 ## Unreleased (branch `vercel/deploy`)
 
 Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.

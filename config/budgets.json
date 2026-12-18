@@ -2,8 +2,8 @@
   "$comment": "S-13 performance budgets (B-39). Checked by `npm run budget` after the build (verify and CI) and, for the live slate, by `npm run smoke:prod`. Raise one only with a reason in BUILD_STATUS.md.",
   "mainJs": {
     "rawBytes": 358000,
-    "gzipBytes": 117000,
-    "reason": "the main chunk every page loads first: 325,403 B (106,034 B gzip) on 2026-12-11, plus 10 %"
+    "gzipBytes": 118000,
+    "reason": "the main chunk every page loads first: 325,403 B (106,034 B gzip) on 2026-12-11, plus 10 %. Gzip raised by 1,000 B on 2026-12-18 for the odds format, followed teams and Your teams panel, which every page's prices and match rows use (117,162 B gzip after the cool-off screen was split out); see BUILD_STATUS.md"
   },
   "mainCss": {
     "rawBytes": 70600,

@@ -806,6 +806,8 @@ kbd {
 .odds-format:hover { border-color: var(--line-strong); }
 .odds-format:focus-visible { outline: none; box-shadow: var(--focus); }
 .odds-format option { background: var(--surface); color: var(--ink); }
+/* Narrow top bars keep their room for search and the slip; the palette still switches the format. */
+@media (max-width: 900px) { .odds-format { display: none; } }
 .palette-trigger:hover { border-color: var(--line-strong); color: var(--ink-2); }
 .palette-trigger:focus-visible { outline: none; box-shadow: var(--focus); }
 .palette-trigger kbd { margin-left: auto; }
