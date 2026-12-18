@@ -233,13 +233,22 @@ final phase, not before.
   now promises a string (the current time always has a local date). Two shared types were
   widened to match the data: a SoccerVital tip's `sourceUrl` may be `null`, and a stored
   mixed batch's `id` is optional. No behaviour change.
+- [x] **Strict ratchet: the scheduled-update modules** (iteration 29, 2026-12-18).
+  `server/refresh.mjs`, `server/cron.mjs` and `server/auto-update.mjs` join
+  `tsconfig.strict.json` and the ratchet floor. The refresher declares its steps, a step's
+  outcome, the run in progress and the last run (`Step`, `StepOutcome`, `CurrentRun`,
+  `LastRun`) and the small part of a child process it uses, so test fakes still fit. The
+  scheduled-job router's store and job record are declared shapes instead of `Function` and
+  `Promise<any>` (its last explicit `any`). `createAutoUpdater` now requires its refresher and
+  store in its type, as every caller already passed them. The fetch script's `out` and the
+  settle script's `dataDir` accept `null` in their types, which Vercel already passes. No
+  behaviour change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 28): `server/` 146 (`app` 81,
-  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); nothing they import is outside the
-  strict list any more. `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
+  noImplicitAny (measured 2026-12-18, after iteration 29): `server/app.mjs` 81 and
+  `server/build.mjs` 9. `src/` lib+hooks ~405. Stored values that `store.mjs` reads back
   (slates, summaries) are still typed as parsed JSON: each reader should declare what it
-  stored. Next: `refresh`, `cron` and `auto-update`, then `app` and `build`. JSX components
-  are not type-checked at all yet.
+  stored. Next: `app.mjs` (it is large, so possibly over two iterations), then `build.mjs`.
+  JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

@@ -225,7 +225,7 @@ export async function fillSummaries({
 }
 
 export async function run({
-  dateISO = todayISO(), out = OUT, save = saveSlate, load = getSlate,
+  dateISO = todayISO(), out = /** @type {string | null} */ (OUT), save = saveSlate, load = getSlate,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL, summarise = summariseAccumulators,
   db = getDb, env = process.env, statsFetch = globalThis.fetch, statsSleep = undefined, excluded = null, clock = () => new Date(),
   // In the API process (server/refresh.mjs IN_PROCESS_STEPS) the Redis client is shared, so it
