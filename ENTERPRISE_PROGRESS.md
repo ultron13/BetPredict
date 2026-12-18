@@ -64,7 +64,7 @@ final phase, not before.
   beta, isotonic, reliability, walk-forward) joined `tsconfig.strict.json` and the test's floor:
   248 errors fixed, zero explicit `any`. Shared slate typedefs (`Slate`, `SlateMatch`,
   `Occurrence`, `Cluster`), a typed result union for `resolveFixture`, an assertion signature
-  on `checkForecast`. Two code changes, behaviour unchanged: `betShrink` rejects a missing
+  on `checkForecast`. Two code changes, behaviour unchanged: `betaShrink` rejects a missing
   `kappa` explicitly (it already threw), and walk-forward calibration falls back to Platt if an
   isotonic fit is ever unavailable (it never is once 'isotonic' is chosen). `dedupeSlates` is
   generic over the caller's slate type, so loosely typed callers keep their field types.
