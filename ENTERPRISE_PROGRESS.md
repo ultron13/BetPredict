@@ -151,8 +151,19 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   append-only archive of graded predictions (one row per pick, written at settlement).
 - [ ] Closing-line value (price taken vs closing price) in the backtest, once closing prices
   are stored per pick.
-- [ ] Bot protection on public prediction endpoints beyond rate limits (e.g. user-agent /
-  burst heuristics), only if needed after the audit.
+- [x] **Bot protection (iteration 9).** Audit: only a per-minute limit per IP (120) guarded
+  the public reads, enough for a scraper to take the whole retained history in a few bursts.
+  `server/bot-guard.mjs` (strict-typed) adds, on the public prediction reads only (`/api/slate`,
+  `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`):
+  a client-shape check (no User-Agent, or an HTTP automation library or CLI tool: 403
+  `automated_client` problem) and a 10-second burst limit per IP (`BOT_BURST_LIMIT`, default
+  40; 429, counted in the shared Redis rate-limit store). Browsers, headless ones included,
+  pass; health, liveness, metrics, cron, auth and signed-in routes are never checked.
+  `BOT_GUARD=block|log|off` (production default `block`, a warning when off); refusals are
+  logged (`bot_refused`, no IP) and counted (`bp_bot_refusals_total{reason}`).
+- [ ] Bot protection beyond self-identified clients: a client that copies a browser
+  User-Agent only meets the burst limit. A proof-of-work or managed challenge (e.g. Vercel
+  BotID / Turnstile) on the public reads, if `bp_bot_refusals_total` and traffic show the need.
 
 ## Phase 4: Security, auth and compliance
 

@@ -19,6 +19,7 @@
     "shared/ratings/*.mjs",
     "scripts/lib/feed-validation.mjs",
     "server/idempotency.mjs",
+    "server/bot-guard.mjs",
     "shared/value.mjs"
   ]
 }

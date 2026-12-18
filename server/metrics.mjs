@@ -7,6 +7,7 @@
  * Prometheus model). No dependency: the format is a few lines of text.
  */
 import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { BOT_REASONS } from './bot-guard.mjs'
 
 /** Reasons a sign-in or password check fails (B-40); each starts at 0 so rate() works at once. */
 export const AUTH_FAILURE_REASONS = ['credentials', 'code', 'disabled', 'throttled']
@@ -19,6 +20,7 @@ const labels = (o) => `{${Object.entries(o).map(([k, v]) => `${k}="${esc(v)}"`).
 export function createMetrics({ now = () => performance.now() } = {}) {
   const series = new Map()
   const authFailures = new Map(AUTH_FAILURE_REASONS.map((r) => [r, 0]))
+  const botRefusals = new Map(BOT_REASONS.map((r) => [r, 0]))
   const started = Date.now()
   const loop = monitorEventLoopDelay({ resolution: 20 })
   loop.enable()
@@ -43,6 +45,11 @@ export function createMetrics({ now = () => performance.now() } = {}) {
       if (authFailures.has(reason)) authFailures.set(reason, authFailures.get(reason) + 1)
     },
 
+    /** One request the bot guard refused, or would refuse in log mode (server/bot-guard.mjs). */
+    botRefusal(reason) {
+      if (botRefusals.has(reason)) botRefusals.set(reason, botRefusals.get(reason) + 1)
+    },
+
     /** The text exposition. `gauges` are extra [name, help, value] rows (null values are left out). */
     render(gauges = []) {
       const out = []
@@ -52,6 +59,9 @@ export function createMetrics({ now = () => performance.now() } = {}) {
       out.push('# HELP bp_auth_failures_total Failed sign-ins and password checks by reason.')
       out.push('# TYPE bp_auth_failures_total counter')
       for (const [reason, n] of authFailures) out.push(`bp_auth_failures_total${labels({ reason })} ${n}`)
+      out.push('# HELP bp_bot_refusals_total Public prediction reads refused as automated, by reason (counted in log mode too).')
+      out.push('# TYPE bp_bot_refusals_total counter')
+      for (const [reason, n] of botRefusals) out.push(`bp_bot_refusals_total${labels({ reason })} ${n}`)
       out.push('# HELP bp_http_request_duration_seconds API request duration.')
       out.push('# TYPE bp_http_request_duration_seconds histogram')
       for (const s of series.values()) {

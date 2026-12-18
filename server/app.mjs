@@ -57,6 +57,7 @@ import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
 import { problemDetails } from './problem.mjs'
+import { botGuard, DEFAULT_BURST_LIMIT } from './bot-guard.mjs'
 import { idempotency, memoryIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
 
@@ -141,6 +142,10 @@ export function createApp({
   corsOrigin = /** @type {boolean | string | string[]} */ ('*'),
   cacheTtlMs = 15_000,
   rateLimitPerMin = 120,
+  // Bot protection on the public prediction reads (server/bot-guard.mjs): 'block', 'log' or
+  // 'off'. Off unless asked for; the production wiring (server/build.mjs) turns it on (BOT_GUARD).
+  botGuardMode = /** @type {'block' | 'log' | 'off'} */ ('off'),
+  burstLimit = DEFAULT_BURST_LIMIT,
   // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
   // limiter counts in this process's memory.
   rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
@@ -295,6 +300,7 @@ export function createApp({
   app.use(cors({ origin: corsOrigin, methods: ['GET', 'HEAD', 'OPTIONS'] }))
   const sharedStore = (/** @type {string} */ name) => (rateLimitStore ? { store: rateLimitStore(name) } : {})
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
+  for (const mw of botGuard({ mode: botGuardMode, burstLimit, ...sharedStore('burst'), log, onRefuse: (reason) => metrics.botRefusal(reason) })) app.use(mw)
   // Before the CSRF guard: a scheduler has no browser or cookies, only its bearer token (V-4).
   if (cron) {
     app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))

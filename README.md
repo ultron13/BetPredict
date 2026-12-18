@@ -980,6 +980,8 @@ promoted from the console's **Users** panel.
 | `REDIS_URL` | `redis://127.0.0.1:6379` | |
 | `TRUST_PROXY` | off | Set to `1` behind one reverse proxy or load balancer (2 for two, or `loopback` / a list of CIDRs). Leave it off when clients connect directly: trusting `X-Forwarded-For` then lets anyone choose their own IP and bypass the rate limits. Left off behind a proxy, every client looks like the proxy and they share one rate limit |
 | `RATE_LIMIT_PER_MIN` | 120 | All `/api` routes, per client IP |
+| `BOT_GUARD` | block | Bot protection on the public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`): `block` refuses HTTP automation libraries and requests without a User-Agent (403 `automated_client`) and bursts (429); `log` only logs `bot_refused` and counts `bp_bot_refusals_total`; `off` turns it off |
+| `BOT_BURST_LIMIT` | 40 | Public prediction reads per client IP per 10 s (5–10000) |
 | `LOG_LEVEL` | info | Lowest level written: `debug`, `info`, `warn` or `error` (structured logger, `shared/logger.mjs`) |
 | `LOG_FORMAT` | json | `json` (one object per line, secrets redacted) or `pretty` (readable, for a terminal) |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |

@@ -74,6 +74,14 @@ export function loadServerConfig(env = process.env) {
 
   const port = int('PORT', env.PORT, 3001, 1, 65535)
   const rateLimitPerMin = int('RATE_LIMIT_PER_MIN', env.RATE_LIMIT_PER_MIN, 120, 1)
+  const burstLimit = int('BOT_BURST_LIMIT', env.BOT_BURST_LIMIT, 40, 5, 10_000)
+  let botGuardMode = /** @type {'block' | 'log' | 'off'} */ ('block')
+  if (set(env.BOT_GUARD)) {
+    const v = String(env.BOT_GUARD).trim().toLowerCase()
+    if (v === 'block' || v === 'log' || v === 'off') botGuardMode = v
+    else errors.push(`BOT_GUARD must be block, log or off (got "${env.BOT_GUARD}")`)
+  }
+  if (production && botGuardMode === 'off') warnings.push('BOT_GUARD=off: the public prediction API is open to scrapers beyond the per-minute rate limit')
   const assistantRatePerMin = int('ASSISTANT_RATE_PER_MIN', env.ASSISTANT_RATE_PER_MIN, 10, 1)
   const autoUpdateMinutes = int('AUTO_UPDATE_MINUTES', env.AUTO_UPDATE_MINUTES, DEFAULT_MINUTES, 0)
 
@@ -170,7 +178,7 @@ export function loadServerConfig(env = process.env) {
   if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
 
   return {
-    config: { port, rateLimitPerMin, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, adminRequireMfa, cronSecret },
+    config: { port, rateLimitPerMin, botGuardMode, burstLimit, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, adminRequireMfa, cronSecret },
     errors,
     warnings,
   }

@@ -6,6 +6,12 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Added**
+- Bot protection on the public prediction reads (`server/bot-guard.mjs`): requests without a
+  User-Agent or from HTTP automation libraries get 403 `automated_client`, and more than
+  `BOT_BURST_LIMIT` (40) reads per client in 10 s get 429. `BOT_GUARD=block|log|off`
+  (default `block`); refusals are logged and counted in `/api/metrics`. Health checks, cron,
+  auth and signed-in routes are not affected.
+
 - Backtesting dashboard: `GET /api/backtest` and a Backtest panel on the Analytics page,
   filtering every graded prediction in the stored history by sport, league, market, provider
   and date range, with hit rate, flat-stake yield and profit (each with a 95 % interval where

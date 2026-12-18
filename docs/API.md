@@ -115,6 +115,17 @@ sharing that Redis (B-29). If Redis cannot be reached, each process counts in me
 | Password change, account deletion | 10 per 15 minutes per account and IP |
 | Assistant | `ASSISTANT_RATE_PER_MIN` (10) a minute, adjustable in the admin console |
 | Admin refresh | 3 per 10 minutes per admin |
+| Public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`) | `BOT_BURST_LIMIT` (40) per 10 s, on top of the per-minute limit |
+
+### Bot protection
+
+The public prediction reads above are also refused with 403 `automated_client`
+(`reason`: `no_user_agent` or `automation_library`) for a request without a User-Agent or from
+an HTTP automation library or command-line tool (python-requests, Scrapy, Go's net/http, curl,
+wget, axios and the like); a burst past `BOT_BURST_LIMIT` gets 429 `too_many_requests` with
+`reason: burst`. Browsers, headless ones included, pass. Health, liveness, metrics, cron, auth
+and signed-in routes are never checked. `BOT_GUARD=log` measures without refusing;
+`BOT_GUARD=off` turns it off (`server/bot-guard.mjs`).
 
 ## Versioning
 
