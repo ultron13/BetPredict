@@ -2,6 +2,7 @@
 // the navigation, top bar and assistant keep working. App keys it by path, so moving to
 // another page starts fresh.
 import { Component } from 'react'
+import { logger } from '../../shared/logger.mjs'
 
 /**
  * A page's code could not be loaded (2026-12-13): after a deploy the previous bundle's files
@@ -22,7 +23,8 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('page_render_failed', error, info?.componentStack)
+    // One structured line (shared/logger.mjs), with the page, so a report can be matched to it.
+    logger('error', 'page_render_failed', { error, page: typeof window !== 'undefined' ? window.location.pathname : null, componentStack: info?.componentStack ?? null })
   }
 
   render() {

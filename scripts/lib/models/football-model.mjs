@@ -18,6 +18,7 @@ import { resolveFixture } from '../../../shared/models/fduk-names.mjs'
 import { scoreMatrix, clampRho } from '../../../shared/models/score-matrix.mjs'
 import { dcRates, outcomeProbs } from './dixon-coles.mjs'
 import { poolProbs, POOL_WEIGHT } from './dc-walkforward.mjs'
+import { logger } from '../../../shared/logger.mjs'
 
 export const MODEL_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'config', 'models', 'football-dc.json')
 export const MAX_FIT_AGE_DAYS = 14
@@ -26,7 +27,7 @@ export const MAX_FIT_AGE_DAYS = 14
  * The published model, or null when there is none. An unreadable or invalid file is reported
  * through `warn` and also gives null: a bad file must never put numbers on the site.
  */
-export async function loadFootballModel(file = MODEL_FILE, { warn = console.warn } = {}) {
+export async function loadFootballModel(file = MODEL_FILE, { warn = (/** @type {string} */ detail) => logger('warn', 'model_unavailable', { detail }) } = {}) {
   let raw
   try {
     raw = await readFile(file, 'utf8')

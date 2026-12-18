@@ -15,9 +15,10 @@ import { stepRunner, CRON_TASKS, CRON_TASKS_DEFERRED } from './cron.mjs'
 import { createAutoUpdater } from './auto-update.mjs'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { redisRateStore } from './rate-store.mjs'
+import { logger } from '../shared/logger.mjs'
 
-export const defaultLog = (level, msg, extra = {}) =>
-  console[level === 'error' ? 'error' : 'log'](JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }))
+// The process-wide structured logger (shared/logger.mjs): JSON lines, LOG_LEVEL, secrets redacted.
+export const defaultLog = logger
 
 /**
  * @param {{ env: Record<string, string | undefined>, root: string, runtime: 'server' | 'vercel',

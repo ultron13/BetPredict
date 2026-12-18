@@ -5,6 +5,7 @@
 import { promisify } from 'node:util'
 import { brotliCompress, brotliDecompress, constants as zlib } from 'node:zlib'
 import { createClient } from 'redis'
+import { logger } from '../../shared/logger.mjs'
 
 const brotli = promisify(brotliCompress)
 const unbrotli = promisify(brotliDecompress)
@@ -83,7 +84,7 @@ export async function getClient() {
   if (connecting) return connecting
   const state = { connected: false }
   const c = createClient(clientOptions(redisUrl(), state))
-  c.on('error', (e) => console.error('[redis]', e.message))
+  c.on('error', (e) => logger('error', 'redis_error', { error: e.message }))
   connecting = c
     .connect()
     .then(() => { state.connected = true; client = c; return c })

@@ -29,9 +29,19 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 - [~] Structured JSON logging with request correlation ids (`X-Request-Id`, `server/app.mjs`,
   `defaultLog` in `server/build.mjs`).
 - [~] UI error boundary: `src/components/ErrorBoundary.jsx`.
-- [ ] Route the last raw `console.*` calls through the structured logger
-  (`server/index.mjs` startup/shutdown lines; `ErrorBoundary.jsx` should report to a client
-  logger) and add a lint rule (`no-console`) for `server/` and `shared/`.
+- [x] **One structured logger, no raw console calls** (iteration 2, 2026-12-18).
+  `shared/logger.mjs` (no Node imports, so the browser bundle uses it too): JSON lines
+  `{ level, msg, time, ...fields }`, `LOG_LEVEL` threshold, `LOG_FORMAT=pretty` for terminals,
+  `child()` bindings, Errors flattened (stack outside production only), cycles/depth cut, and
+  secret-looking field names (`password`, `*Token`, `authorization`, `cookie`, `apiKey`, ...)
+  redacted at any depth; the envelope cannot be forged by a field. The server's `defaultLog`
+  and `createApp`'s default are now this logger; `server/index.mjs` startup/shutdown,
+  the source scrapers (`source_fetched` / `source_failed` with counts), the odds API
+  (`odds_api_quota` / `odds_api_failed`), Redis client errors, the football model loader and
+  the UI `ErrorBoundary` all log structured events. `LOG_LEVEL` / `LOG_FORMAT` are validated
+  at startup (`server/config.mjs`) and documented (README table, `.env.example`). ESLint
+  `no-console: error` for `server/`, `shared/`, `api/`, `scripts/lib/` and `src/` (CLI entry
+  scripts keep their human-readable output). Tests: `tests/shared/logger.test.mjs`, config.
 - [ ] Stricter static typing: turn on `strict` (or at least `noImplicitAny`) in
   `tsconfig.json` file group by file group (start with `shared/`), and include the JSX
   components; zero explicit `any` (`/** @type {any} */` casts exist, e.g. `server/vercel.mjs`).
@@ -82,6 +92,11 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 
 ## Technical debt found
 
+- CLI entry scripts (`scripts/*.mjs`) still print free text with `console.*` (allowed by the
+  lint rule on purpose); when they run in-process on Vercel their library calls are already
+  structured, but their own summary lines are not.
+- The browser logger only writes to the console; a client error-reporting endpoint
+  (`POST /api/client-errors`, rate limited) would get UI crashes into the server log.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,
   `docs/ralph/BACKLOG.md`); consolidate when the loop finishes.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`

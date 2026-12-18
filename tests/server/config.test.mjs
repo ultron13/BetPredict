@@ -45,6 +45,12 @@ describe('loadServerConfig', () => {
     expect(loadServerConfig({ PORT: '70000' }).errors[0]).toMatch(/PORT/)
   })
 
+  it('checks LOG_LEVEL and LOG_FORMAT (any case for the level)', () => {
+    expect(loadServerConfig({ LOG_LEVEL: 'verbose' }).errors[0]).toMatch(/LOG_LEVEL must be one of debug, info, warn, error/)
+    expect(loadServerConfig({ LOG_FORMAT: 'xml' }).errors[0]).toMatch(/LOG_FORMAT must be json or pretty/)
+    expect(loadServerConfig({ LOG_LEVEL: 'WARN', LOG_FORMAT: 'pretty' }).errors).toEqual([])
+  })
+
   it('accepts 0 to switch the automatic update off', () => {
     expect(loadServerConfig({ AUTO_UPDATE_MINUTES: '0' }).config.autoUpdateMinutes).toBe(0)
   })

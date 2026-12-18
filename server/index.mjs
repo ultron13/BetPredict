@@ -27,7 +27,7 @@ if (errors.length) {
 const PORT = config.port
 
 const server = app.listen(PORT, () => {
-  console.log(`[api] listening on :${PORT}`)
+  log('info', 'server_listening', { port: PORT })
   autoUpdater.start()
 })
 server.requestTimeout = 15_000
@@ -36,7 +36,7 @@ server.headersTimeout = 10_000
 // Graceful shutdown: stop accepting connections, drain, close Redis, exit.
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    console.log(`[api] ${sig} received, shutting down`)
+    log('info', 'server_shutdown', { signal: sig })
     autoUpdater.stop()
     server.close(async () => {
       await store.close().catch(() => {})
