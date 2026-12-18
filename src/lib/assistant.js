@@ -1,6 +1,7 @@
 // AI assistant client: API calls and a tiny, safe text formatter for replies.
 // Replies are rendered as React text nodes only — never as HTML.
 
+/** @type {Record<string, string>} */
 export const ERROR_TEXT = {
   assistant_busy: 'The assistant is busy right now. Try again in a minute.',
   assistant_quota: 'The assistant has used today\'s free allowance of questions. It is available again after midnight UTC.',
@@ -15,17 +16,21 @@ export const ERROR_TEXT = {
   unauthenticated: 'You were signed out. Try again to continue without saving the conversation.',
 }
 
-/** The next midnight UTC in the viewer's clock ("02:00"), when the free allowance resets. */
-export function quotaResetText(now = new Date(), timeZone) {
+/**
+ * The next midnight UTC in the viewer's clock ("02:00"), when the free allowance resets.
+ * @param {Date} [now] @param {string | null} [timeZone]
+ */
+export function quotaResetText(now = new Date(), timeZone = null) {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
   return next.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
 }
 
-export const errorText = (code, now = new Date(), timeZone) => (code === 'assistant_quota'
+export const errorText = (/** @type {string | null | undefined} */ code, now = new Date(), /** @type {string | null} */ timeZone = null) => (code === 'assistant_quota'
   ? `The assistant has used today's free allowance of questions. It is available again from ${quotaResetText(now, timeZone)} (midnight UTC).`
-  : ERROR_TEXT[code] ?? ERROR_TEXT.assistant_unavailable)
+  : (code && ERROR_TEXT[code]) || ERROR_TEXT.assistant_unavailable)
 
 /** What the assistant is doing, for each tool it can run (shown while it works). */
+/** @type {Record<string, string>} */
 export const STEP_TEXT = {
   find_selections: 'Searching selections on the slate',
   get_match_options: 'Looking up a match',
@@ -44,7 +49,7 @@ export const STEP_TEXT = {
   list_saved_accumulators: 'Reading your saved accumulators',
   load_saved_accumulator: 'Opening a saved accumulator',
 }
-export const stepText = (tool) => STEP_TEXT[tool] ?? 'Working'
+export const stepText = (/** @type {string} */ tool) => STEP_TEXT[tool] ?? 'Working'
 
 /**
  * Whether the server has an assistant configured. Never throws.
@@ -64,6 +69,11 @@ export async function assistantStatus({ signal } = {}) {
 /**
  * Ask a question. Sends only role + text for each turn, plus the user's current slip
  * so the assistant can change it. Resolves { reply, slip?, actions? } or rejects with err.code set.
+ * @typedef {{ round: number, text: string }} Delta a piece of the reply as it streams, in its tool round (server/app.mjs)
+ * @typedef {{ reply: string, slip?: unknown, actions?: unknown[], [k: string]: unknown }} Answer
+ * @param {{ messages: Array<{ role: string, content: string }>, date?: string | null, focusId?: string | null, slip?: unknown,
+ *   conversationId?: string | null, signal?: AbortSignal, onStep?: (step: Record<string, unknown>) => void, onDelta?: (delta: Delta) => void }} request
+ * @returns {Promise<Answer>}
  */
 export async function askAssistant({ messages, date, focusId, slip, conversationId, signal, onStep, onDelta }) {
   let res
@@ -76,7 +86,7 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
       body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}), ...(conversationId ? { conversationId } : {}) }),
     })
   } catch (e) {
-    if (e.name === 'AbortError') throw e
+    if (isAbort(e)) throw e
     throw Object.assign(new Error('offline'), { code: 'offline' })
   }
   const type = res.headers.get('content-type') || ''
@@ -92,12 +102,14 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
   return body
 }
 
-const fail = (code) => Object.assign(new Error(code), { code })
+const fail = (/** @type {string} */ code) => Object.assign(new Error(code), { code })
+/** @param {unknown} e */
+const isAbort = (e) => Boolean(e) && typeof e === 'object' && /** @type {{ name?: unknown }} */ (e).name === 'AbortError'
 
 /** Whether this browser can read a response as a stream. */
 export const canStream = () => typeof ReadableStream !== 'undefined' && typeof TextDecoder !== 'undefined'
 
-/** Text chunks of a response body as they arrive. */
+/** Text chunks of a response body as they arrive. @param {ReadableStream<Uint8Array>} stream */
 async function* bodyChunks(stream) {
   const reader = stream.getReader()
   const decoder = new TextDecoder()
@@ -106,24 +118,30 @@ async function* bodyChunks(stream) {
     try {
       chunk = await reader.read()
     } catch (e) {
-      if (e.name === 'AbortError') throw e
+      if (isAbort(e)) throw e
       throw fail('assistant_unavailable')
     }
     if (chunk.done) return
     yield decoder.decode(chunk.value, { stream: true })
   }
 }
-/** The whole response text as one chunk. */
+/** The whole response text as one chunk. @param {Response} res */
 async function* wholeText(res) {
   try {
     yield await res.text()
   } catch (e) {
-    if (e.name === 'AbortError') throw e
+    if (isAbort(e)) throw e
     throw fail('assistant_unavailable')
   }
 }
 
-/** Parse Server-Sent Events: "delta" → onDelta, "step" → onStep; "done" resolves; "error" rejects. */
+/**
+ * Parse Server-Sent Events: "delta" → onDelta, "step" → onStep; "done" resolves; "error" rejects.
+ * @param {AsyncIterable<string>} chunks
+ * @param {((step: Record<string, unknown>) => void) | undefined} onStep
+ * @param {((delta: Delta) => void) | undefined} onDelta
+ * @returns {Promise<Answer>}
+ */
 async function readEvents(chunks, onStep, onDelta) {
   let buf = ''
   for await (const text of chunks) {
@@ -134,12 +152,16 @@ async function readEvents(chunks, onStep, onDelta) {
       buf = buf.slice(cut + 2)
       const event = block.match(/^event: (.+)$/m)?.[1]
       const raw = block.match(/^data: (.*)$/m)?.[1]
+      /** @type {Record<string, unknown> | null} */
       let data = null
-      try { data = raw ? JSON.parse(raw) : null } catch { /* ignore a malformed event */ }
-      if (event === 'delta' && typeof data?.text === 'string') onDelta?.(data)
+      try {
+        const parsed = raw ? JSON.parse(raw) : null
+        data = parsed && typeof parsed === 'object' ? parsed : null
+      } catch { /* ignore a malformed event */ }
+      if (event === 'delta' && typeof data?.text === 'string') onDelta?.(/** @type {Delta} */ (data))
       else if (event === 'step' && data) onStep?.(data)
-      else if (event === 'done' && data?.reply) return data
-      else if (event === 'error') throw fail(data?.error ?? 'assistant_unavailable')
+      else if (event === 'done' && data?.reply) return /** @type {Answer} */ (data)
+      else if (event === 'error') throw fail(typeof data?.error === 'string' ? data.error : 'assistant_unavailable')
     }
   }
   // The stream ended without an answer (connection dropped).
@@ -149,8 +171,12 @@ async function readEvents(chunks, onStep, onDelta) {
 /**
  * Split a reply into blocks: { type: 'p' | 'ul', lines }. Handles the subset the
  * model uses: paragraphs, "-"/"*"/"•" bullets and "1." numbered items.
+ * @typedef {{ type: 'p' | 'ul', lines: string[] }} Block
+ * @param {unknown} text
+ * @returns {Block[]}
  */
 export function toBlocks(text) {
+  /** @type {Array<Block | null>} */
   const blocks = []
   for (const raw of String(text).split('\n')) {
     let line = raw.trim()
@@ -171,15 +197,17 @@ export function toBlocks(text) {
       blocks.push({ type: 'p', lines: [line.replace(/^#+\s*/, '')] })
     }
   }
-  return blocks.filter(Boolean)
+  return blocks.filter(/** @returns {b is Block} */ (b) => b != null)
 }
 
 /**
  * Split one line into inline tokens: { t: 'text' | 'strong' | 'cite' | 'inference', v }.
  * "[Source]" citations and "Inference:" markers are surfaced so the UI can show
  * which statements are sourced and which are the model's own reasoning.
+ * @param {string} line
  */
 export function toInline(line) {
+  /** @type {Array<{ t: 'text' | 'strong' | 'cite' | 'inference', v: string }>} */
   const out = []
   const re = /\*\*([^*]+)\*\*|\[([^\]\n]{1,60})\]|\b(Inference:)/g
   let i = 0
@@ -198,22 +226,26 @@ export function toInline(line) {
   return out
 }
 
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const fold = (/** @type {unknown} */ s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const escapeRe = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /**
  * Fixtures a reply names: both team names appear in it as whole words (accents and
  * case ignored), in the order the reply first names them. Requiring both teams keeps
  * a club that plays twice in the window, or a city name, from matching on its own.
+ * @template {{ home?: string | null, away?: string | null }} M
+ * @param {unknown} text @param {M[]} matches @param {number} [max]
+ * @returns {M[]}
  */
 export function mentionedFixtures(text, matches, max = 4) {
   const t = fold(text)
   if (!t || !Array.isArray(matches)) return []
-  const at = (name) => {
+  const at = (/** @type {unknown} */ name) => {
     const n = fold(name).trim()
     if (n.length < 3) return -1
     const m = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(n)}(?![\\p{L}\\p{N}])`, 'u').exec(t)
     return m ? m.index : -1
   }
+  /** @type {Array<{ m: M, pos: number }>} */
   const hits = []
   for (const m of matches) {
     const h = at(m.home)

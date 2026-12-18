@@ -3,19 +3,24 @@ import { useCallback, useEffect, useState } from 'react'
 
 export const THEME_KEY = 'betpredict.theme'
 export const THEMES = ['dark', 'light']
+/** @typedef {'dark' | 'light'} Theme */
+/** @param {unknown} t @returns {t is Theme} */
+const isTheme = (t) => typeof t === 'string' && THEMES.includes(t)
+
+/** @returns {Theme} */
 
 export function storedTheme() {
   try {
     const t = window.localStorage.getItem(THEME_KEY)
-    return THEMES.includes(t) ? t : 'dark'
+    return isTheme(t) ? t : 'dark'
   } catch {
     return 'dark'
   }
 }
 
-/** Set the theme on <html> (call before the first render to avoid a flash). */
+/** Set the theme on <html> (call before the first render to avoid a flash). @param {unknown} theme */
 export function applyTheme(theme) {
-  document.documentElement.dataset.theme = THEMES.includes(theme) ? theme : 'dark'
+  document.documentElement.dataset.theme = isTheme(theme) ? theme : 'dark'
 }
 
 export function useTheme() {
@@ -26,8 +31,8 @@ export function useTheme() {
   }, [theme])
   // A theme switched in another tab applies here too.
   useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key === THEME_KEY && THEMES.includes(e.newValue)) setTheme(e.newValue)
+    const onStorage = (/** @type {StorageEvent} */ e) => {
+      if (e.key === THEME_KEY && isTheme(e.newValue)) setTheme(e.newValue)
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)

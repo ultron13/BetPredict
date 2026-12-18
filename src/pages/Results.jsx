@@ -1,3 +1,6 @@
+/** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
+/** @typedef {import('../hooks/useAppData.js').Stats} Stats */
+/** @typedef {import('../hooks/useAppData.js').DateList} DateList */
 import { Panel, Figure, EmptyState, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
 import { DateNavigator } from '../components/filters.jsx'
 import { DailyRecordChart } from '../components/charts.jsx'
@@ -36,6 +39,10 @@ export function dayMeta(duplicates, leftOut = false) {
 
 export { countedMatches } // kept here for callers of the page module
 
+/**
+ * @param {{ matches: ViewMatch[], slate: import('../lib/matches.js').ViewSlate, stats: Stats | null, dates: DateList,
+ *   date?: string | null, setDate: (date: string) => void, origins?: Record<string, string> }} props
+ */
 export default function Results({ matches, slate, stats, dates, date, setDate, origins }) {
   const row = dates.find((d) => d.date === slate.slateDate)
   const counted = countedMatches(matches, row)
@@ -97,7 +104,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate, o
                       {elsewhere?.has(`${m.sportKey}|${m.id}`) && <span className="muted results-elsewhere"> · counted on another day</span>}
                     </th>
                     <td>{sportMeta(m.sportKey).name}</td>
-                    <td><span className="muted">{m.result.tip.market}:</span> {m.result.tip.pick}</td>
+                    <td><span className="muted">{m.result.tip.market}:</span> {String(m.result.tip.pick ?? '')}</td>
                     <td><SourceBadge id={m.result.tip.source} withName /></td>
                     <td className="ta-r num">{m.result.score}</td>
                     <td>{m.result.source ?? <span className="muted">Not recorded</span>}</td>

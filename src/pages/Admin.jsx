@@ -25,6 +25,10 @@ export function useLoad(fn) {
   return { ...state, reload }
 }
 
+/**
+ * @param {{ load: { status: string, data: unknown, error: { message?: string } | null, reload: () => void },
+ *   empty?: { when: unknown, title: string, body?: import('react').ReactNode }, children?: import('react').ReactNode }} props
+ */
 function PanelBody({ load, empty, children }) {
   if (load.status === 'loading' && !load.data) return <LoadingSkeleton rows={3} />
   if (load.status === 'error' && !load.data) {

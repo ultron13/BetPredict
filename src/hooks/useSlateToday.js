@@ -7,7 +7,7 @@ import { addDays, localDate, slateZone, zonedToUtc } from '../../shared/dates.mj
 
 /** Milliseconds from `now` to just after the next midnight in `zone` (at least 1 s). */
 export function msToNextDay(now = new Date(), zone = slateZone()) {
-  const next = Date.parse(zonedToUtc(addDays(localDate(now, zone), 1), '00:00', zone) ?? '')
+  const next = Date.parse(zonedToUtc(addDays(localDate(now, zone) ?? slateToday(now), 1), '00:00', zone) ?? '')
   return Number.isFinite(next) ? Math.max(1000, next - now.getTime() + 1000) : 60 * 60 * 1000
 }
 

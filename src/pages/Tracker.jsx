@@ -118,6 +118,7 @@ export function sortBets(bets, key, dir) {
 }
 
 /** A column header that sorts the table (announced through aria-sort). */
+/** @param {{ col: string, sort: { key: string, dir: string }, onSort: (key: string) => void, right?: boolean }} props */
 function SortHeader({ col, sort, onSort, right }) {
   const on = sort.key === col
   const Icon = on ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown
@@ -325,6 +326,7 @@ function MyBets({ slate, go }) {
 }
 
 /** Win highlights: shown once a bet in the period has won or lost. */
+/** @param {{ bets: Array<import('../../shared/slip.mjs').TrackedBet & { currency: string }>, mixed: boolean }} props */
 function Highlights({ bets, mixed }) {
   const h = betHighlights(bets)
   if (!h.current) return null

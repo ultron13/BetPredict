@@ -255,10 +255,42 @@ final phase, not before.
   types were widened to match the data: a job record's `finishedAt` may be `null`, and the
   favourite's hit rate in the stats may be `null` before any match settles (the consensus
   estimate already returned nothing then; its guard now says so). No behaviour change.
-- [ ] Continue the strict ratchet into the frontend: `src/` lib+hooks ~405 strict errors.
-  Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed
-  JSON: each reader should declare what it stored. JSX components are not type-checked at
-  all yet.
+- [x] **Strict ratchet: the frontend helpers** (iteration 31, 2026-12-18). Every file in
+  `src/lib/` (17 modules, about 200 errors) passes the strict check; `@types/react` added.
+  - The API client: `loadWithFallback` is generic over its `accept` check, which is now a type
+    guard, so a response has the shape that was checked instead of an untyped value; the hooks'
+    checks declare the pipeline's slate, statistics and dates types. Aborts are recognised on
+    any thrown object (jsdom's DOMException is not an `Error`).
+  - Saved accumulators from the server pass `sanitizeSlip`, the check local storage already
+    used, and keep only text grades; before, the server's legs were taken as sent.
+  - `matches.js` declares the slate it reads (`ViewSlate`) and the view match it builds; its
+    `@param {any}` is gone. `lazyPage` returns a typed lazy page with `preload`.
+  - The explicit-`any` test ignores quoted text (the filter label "Settled (any)").
+- [x] **Strict ratchet: the React hooks** (iteration 32, 2026-12-18). All 11 files in
+  `src/hooks/` (about 150 errors) pass the strict check; `src/lib/` and `src/hooks/` are on the
+  ratchet's floor.
+  - The slip, auth and assistant contexts are typed (`SlipState`, `AuthState`, chat messages and
+    stored conversations); the slip's saved accumulators, history and server queues declare
+    their shapes. Thrown API errors are read through one guarded helper instead of `e.code`.
+  - Saved accumulators from the server now also check `placedAt` and `cashOut` (a cash-out
+    that is not a valid amount is dropped) before the tracker shows them.
+  - Smaller fixes: the theme is checked with a type guard, the router's params are typed, and
+    the focus trap keeps SVG links focusable while typing its elements.
+- [x] **JSX pages and components in the type check** (iteration 33, 2026-12-18). All 41 `.jsx`
+  files under `src/` join the base check (`tsconfig.json`: `jsx: react-jsx`, lib ES2023 for
+  `findLastIndex`); 225 errors fixed. A test keeps them in it.
+  - The shared UI primitives (`Panel`, `Figure`, `EmptyState`, `IconButton`, `TableScroll`,
+    `ResultBadge`, `RgLink`/`RgNotice`, the chart plot, the command palette) declare their props,
+    so optional props are optional; most errors were calls leaving one out.
+  - The slate context is typed (`SlateCtx`: sources, track records, dependence, consensus
+    model), `lazyPage` is generic over a page's props, and the router hands pages one typed
+    props bag. Overview and Results declare their props with the view types.
+  - Real gaps found in shared types: the dates index is `summariseSlates`' rows (with
+    `duplicateIds`, which Overview and Results read), a match result may name its `source`, and
+    the slate KPIs declare `won`/`lost`/`void`. A tip's `pick` is printed as text.
+- [ ] Move the JSX into the strict check, page by page (the props of most pages are still
+  implicitly `any`). Stored values that `store.mjs` reads back (slates, summaries) are still
+  typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity
 

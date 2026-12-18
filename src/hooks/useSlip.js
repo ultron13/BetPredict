@@ -9,6 +9,19 @@ import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadWithFallback, slateUrls } from '../lib/api.js'
 import { remoteAccumulators, syncFields } from '../lib/accumulators.js'
 
+/**
+ * The slip being edited and the saved accumulators, as `sanitizeSlip` leaves them.
+ * @typedef {import('../../shared/slip.mjs').SlipLeg} SlipLeg
+ * @typedef {ReturnType<typeof sanitizeSlip>} CleanSlip legs, stake and currency, checked
+ * @typedef {CleanSlip['legs'][number]} Leg
+ * @typedef {{ legs: SlipLeg[], stake: number | null, currency: string, id: string | null, name: string }} Slip the slip being edited
+ * @typedef {CleanSlip & { id: string, name: string, savedAt: string | null, placedAt: string | null,
+ *   results: Record<string, string>, cashOut: number | null, source?: string, rev?: number | null }} Saved a saved accumulator
+ * @typedef {SlipLeg & { key: string }} Option a selection to add
+ * @typedef {typeof remoteAccumulators} Remote
+ * @typedef {ReturnType<typeof useSlipState>} SlipState
+ */
+
 export const SLIP_KEY = 'betpredict.slip.v1'
 export const SAVED_KEY = 'betpredict.saved.v1'
 // The browser's list holds as many as an account (it was 50: someone tracking the six daily
@@ -18,19 +31,21 @@ export const MAX_SAVED = 200
 /** The server keeps up to 200 per account (scripts/lib/db.mjs MAX_SAVED_PER_USER). */
 export const MAX_SAVED_ACCOUNT = 200
 /** localStorage flag: this user's browser items were imported or the offer dismissed. */
-export const importedKey = (userId) => `betpredict.imported.${userId}`
+export const importedKey = (/** @type {string} */ userId) => `betpredict.imported.${userId}`
 const UNDO_DEPTH = 20
 
-export const SlipContext = createContext(null)
-export const useSlipContext = () => useContext(SlipContext)
+export const SlipContext = createContext(/** @type {SlipState | null} */ (null))
+/** The slip state the app provides (App.jsx renders every page inside SlipContext). */
+export const useSlipContext = () => /** @type {SlipState} */ (useContext(SlipContext))
 
-const parse = (text) => {
+const parse = (/** @type {string | null} */ text) => {
   try {
-    return JSON.parse(text)
+    return text == null ? null : JSON.parse(text)
   } catch {
     return null
   }
 }
+/** @param {string} key @returns {unknown} */
 function read(key) {
   try {
     return parse(window.localStorage.getItem(key))
@@ -39,6 +54,7 @@ function read(key) {
   }
 }
 /** Store a value unless it is already stored as is (so tabs do not echo each other). */
+/** @param {string} key @param {unknown} value */
 function write(key, value) {
   try {
     const text = JSON.stringify(value)
@@ -46,25 +62,32 @@ function write(key, value) {
   } catch { /* storage full or blocked: the slip still works for this visit */ }
 }
 
-const cleanName = (n) => (typeof n === 'string' ? n.trim().slice(0, 60) : '')
+const cleanName = (/** @type {unknown} */ n) => (typeof n === 'string' ? n.trim().slice(0, 60) : '')
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 
-/** A slip with its edit identity: which saved accumulator (if any) it came from. */
+/**
+ * A slip with its edit identity: which saved accumulator (if any) it came from.
+ * @param {unknown} raw @returns {Slip}
+ */
 function fromStorage(raw) {
-  return { ...sanitizeSlip(raw), id: typeof raw?.id === 'string' ? raw.id : null, name: cleanName(raw?.name) }
+  const r = /** @type {{ id?: unknown, name?: unknown } | null} */ (raw && typeof raw === 'object' ? raw : null)
+  return { ...sanitizeSlip(raw), id: typeof r?.id === 'string' ? r.id : null, name: cleanName(r?.name) }
 }
 /** A placed bet still running: not cashed out, and a leg without a final result. */
-const isOpenBet = (x) => Boolean(x.placedAt) && x.cashOut == null && (x.legs ?? []).some((l) => !x.results?.[l.key])
+const isOpenBet = (/** @type {{ placedAt?: string | null, cashOut?: unknown, legs?: Array<{ key?: string }>, results?: Record<string, string> }} */ x) => Boolean(x.placedAt) && x.cashOut == null && (x.legs ?? []).some((l) => !x.results?.[l.key ?? ''])
 
 /**
  * At most `cap` saved accumulators (the list is newest first). Over the cap, the oldest
  * drafts (never placed) go first, then the oldest settled bets; a bet still running is
  * removed only when nothing else is left. The order of what stays is unchanged.
+ * @template {{ placedAt?: string | null, cashOut?: unknown, legs?: Array<{ key?: string }>, results?: Record<string, string> }} T
+ * @param {T[]} list @param {number} cap
+ * @returns {T[]}
  */
 export function capSaved(list, cap) {
   const over = list.length - cap
   if (over <= 0) return list
-  const rank = (x) => (!x.placedAt ? 0 : isOpenBet(x) ? 2 : 1)
+  const rank = (/** @type {T} */ x) => (!x.placedAt ? 0 : isOpenBet(x) ? 2 : 1)
   const drop = new Set(list
     .map((x, i) => ({ i, r: rank(x) }))
     .sort((a, b) => a.r - b.r || b.i - a.i)
@@ -73,8 +96,9 @@ export function capSaved(list, cap) {
   return list.filter((_, i) => !drop.has(i))
 }
 
+/** @param {unknown} raw @returns {Saved[]} */
 function savedFromStorage(raw) {
-  return (Array.isArray(raw) ? raw : []).slice(0, MAX_SAVED).flatMap((s) => {
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_SAVED).flatMap((/** @type {Record<string, unknown> | null} */ s) => {
     if (!s || typeof s.id !== 'string') return []
     return [{
       ...sanitizeSlip(s), id: s.id, name: cleanName(s.name) || 'Untitled', savedAt: typeof s.savedAt === 'string' ? s.savedAt : null,
@@ -87,13 +111,14 @@ function savedFromStorage(raw) {
   })
 }
 
+/** @type {Slip} */
 export const EMPTY_SLIP = { legs: [], stake: null, currency: '', id: null, name: '' }
 
 export const BACKUP_APP = 'betpredict'
 export const BACKUP_VERSION = 1
 export const MAX_BACKUP_BYTES = 1_000_000
 
-/** A downloadable backup of the saved accumulators (including tracked bets). */
+/** A downloadable backup of the saved accumulators (including tracked bets). @param {Saved[]} saved */
 export function backupJson(saved, now = new Date()) {
   return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), saved }, null, 2)
 }
@@ -101,6 +126,7 @@ export function backupJson(saved, now = new Date()) {
 /**
  * Read a backup file's text. Every entry is validated the same way as stored data;
  * anything malformed is dropped. Throws an Error with a user-facing message.
+ * @param {unknown} text
  */
 export function parseBackup(text) {
   if (typeof text !== 'string' || text.length > MAX_BACKUP_BYTES) throw new Error('The file is too large to be a BetPredict backup.')
@@ -112,14 +138,18 @@ export function parseBackup(text) {
   return { entries: savedFromStorage(data.saved), skipped: Math.max(0, Math.min(data.saved.length, MAX_SAVED) - savedFromStorage(data.saved).length), beyond: Math.max(0, data.saved.length - MAX_SAVED) }
 }
 
-/** State and actions for the slip. Provide the result through SlipContext. */
+/**
+ * State and actions for the slip. Provide the result through SlipContext.
+ * @param {{ user?: { id: string } | null, remote?: Remote }} [options]
+ */
 export function useSlipState({ user = null, remote = remoteAccumulators } = {}) {
   const [slip, setSlip] = useState(() => fromStorage(read(SLIP_KEY)))
-  const [saved, setSaved] = useState(() => (user ? [] : savedFromStorage(read(SAVED_KEY))))
+  const [saved, setSaved] = useState(/** @returns {Saved[]} */ () => (user ? [] : savedFromStorage(read(SAVED_KEY))))
   const [undoCount, setUndoCount] = useState(0)
   // Signed in: 'loading' until the server list arrives, then 'ready'; 'error' if it failed.
-  const [sync, setSync] = useState({ status: user ? 'loading' : 'local', error: null, offer: 0 })
-  const history = useRef([])
+  const [sync, setSync] = useState(/** @type {{ status: string, error: string | null, offer: number }} */ ({ status: user ? 'loading' : 'local', error: null, offer: 0 }))
+  /** @type {import('react').MutableRefObject<Slip[]>} */
+  const history = useRef(/** @type {Slip[]} */ ([]))
   const slipRef = useRef(slip)
   useEffect(() => { slipRef.current = slip }, [slip])
   const userId = user?.id ?? null
@@ -134,15 +164,15 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     setSync({ status: userId ? 'loading' : 'local', error: null, offer: 0 })
   }
   // What the server holds: id → JSON of its synced fields; null while not loaded.
-  const server = useRef(null)
-  const creating = useRef(new Set())
+  const server = useRef(/** @type {Map<string, string> | null} */ (null))
+  const creating = useRef(/** @type {Set<string>} */ (new Set()))
   // B-04: the server revision each accumulator is at, and the edit queue per accumulator.
   // Edits to one accumulator go one at a time, each with the revision the previous one
   // produced, so quick edits in this tab never conflict with each other.
-  const revs = useRef(new Map())
-  const queues = useRef(new Map())
+  const revs = useRef(/** @type {Map<string, number | null | undefined>} */ (new Map()))
+  const queues = useRef(/** @type {Map<string, Promise<unknown>>} */ (new Map()))
   // A conflict's message, kept across the reload it triggers (which otherwise clears errors).
-  const conflictNote = useRef(null)
+  const conflictNote = useRef(/** @type {string | null} */ (null))
   // Bumped to load the account list again (e.g. after the assistant saved to it).
   const [reloads, setReloads] = useState(0)
   const reloadSaved = useCallback(() => setReloads((n) => n + 1), [])
@@ -174,7 +204,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
       const offer = flagged ? 0 : savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length).length
       setSync({ status: 'ready', error: conflictNote.current, offer })
       conflictNote.current = null
-    }, (e) => { if (live) setSync({ status: 'error', error: e.message, offer: 0 }) })
+    }, (/** @type {Error} */ e) => { if (live) setSync({ status: 'error', error: e.message, offer: 0 }) })
     return () => { live = false }
   }, [userId, remote, reloads])
 
@@ -182,7 +212,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   useEffect(() => {
     const known = server.current
     if (!userId || !known) return
-    const fail = (e) => { if (userRef.current === userId) setSync((s) => ({ ...s, error: e.message })) }
+    const fail = (/** @type {Error} */ e) => { if (userRef.current === userId) setSync((s) => ({ ...s, error: e.message })) }
     const ids = new Set(saved.map((s) => s.id))
     for (const s of saved) {
       const fields = JSON.stringify(syncFields(s))
@@ -193,7 +223,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
         const queue = queues.current
         const run = (queue.get(id) ?? Promise.resolve()).then(() => remote.update(id, s, revs.current.get(id) ?? undefined)).then(
           (a) => { if (userRef.current === userId) revs.current.set(id, a.rev) },
-          (e) => {
+          (/** @type {import('../lib/http.js').ApiError} */ e) => {
             if (e.code !== 'conflict') return fail(e)
             // Changed on another device since this tab loaded it: take the server's version.
             if (userRef.current !== userId) return
@@ -215,7 +245,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
           // Take the server's id, keeping anything edited meanwhile.
           setSaved((list) => list.map((x) => (x.id === localId ? { ...x, id: a.id } : x)))
           setSlip((cur) => (cur.id === localId ? { ...cur, id: a.id } : cur))
-        }, (e) => {
+        }, (/** @type {Error} */ e) => {
           creating.current.delete(localId)
           if (userRef.current !== userId) return
           setSaved((list) => list.filter((x) => x.id !== localId))
@@ -226,7 +256,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     for (const id of [...known.keys()]) {
       if (ids.has(id)) continue
       known.delete(id)
-      remote.remove(id).catch((e) => { if (e.status !== 404) fail(e) })
+      remote.remove(id).catch((/** @type {import('../lib/http.js').ApiError} */ e) => { if (e.status !== 404) fail(e) })
     }
   }, [saved, userId, remote])
 
@@ -253,7 +283,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   // Another tab changed the slip or the saved list: take its version, so this tab
   // never writes an older list back over it (a bet tracked there would be lost).
   useEffect(() => {
-    const onStorage = (e) => {
+    const onStorage = (/** @type {StorageEvent} */ e) => {
       if (e.storageArea && e.storageArea !== window.localStorage) return
       if ((e.key === SAVED_KEY || e.key === null) && !userRef.current) setSaved(savedFromStorage(e.key === null ? read(SAVED_KEY) : parse(e.newValue)))
       if (e.key === SLIP_KEY || e.key === null) {
@@ -270,38 +300,38 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   }, [])
 
   /** Replace the slip, remembering the previous one for Undo. */
-  const commit = useCallback((next) => {
+  const commit = useCallback((/** @type {Slip} */ next) => {
     history.current = [...history.current.slice(-(UNDO_DEPTH - 1)), slipRef.current]
     setUndoCount(history.current.length)
     slipRef.current = next
     setSlip(next)
   }, [])
 
-  const update = useCallback((fn) => commit(fn(slipRef.current)), [commit])
+  const update = useCallback((/** @type {(s: Slip) => Slip} */ fn) => commit(fn(slipRef.current)), [commit])
 
-  const add = useCallback((option) => update((s) => (
+  const add = useCallback((/** @type {Option} */ option) => update((s) => (
     s.legs.some((l) => l.key === option.key) || s.legs.length >= MAX_LEGS ? s : { ...s, legs: [...s.legs, { ...option, userOdds: null }] }
   )), [update])
-  const remove = useCallback((key) => update((s) => ({ ...s, legs: s.legs.filter((l) => l.key !== key) })), [update])
-  const toggle = useCallback((option) => {
+  const remove = useCallback((/** @type {string} */ key) => update((s) => ({ ...s, legs: s.legs.filter((l) => l.key !== key) })), [update])
+  const toggle = useCallback((/** @type {Option} */ option) => {
     if (slipRef.current.legs.some((l) => l.key === option.key)) remove(option.key)
     else add(option)
   }, [add, remove])
   /** Swap a leg for another selection (e.g. a different market on the same match). */
-  const replace = useCallback((key, option) => update((s) => ({
+  const replace = useCallback((/** @type {string} */ key, /** @type {Option} */ option) => update((s) => ({
     ...s, legs: s.legs.map((l) => (l.key === key ? { ...option, userOdds: null } : l)),
   })), [update])
-  const setUserOdds = useCallback((key, value) => setSlip((s) => ({
+  const setUserOdds = useCallback((/** @type {string} */ key, /** @type {unknown} */ value) => setSlip((s) => ({
     ...s, legs: s.legs.map((l) => (l.key === key ? { ...l, userOdds: isValidOdds(value) ? value : null } : l)),
   })), [])
-  const setStake = useCallback((value) => setSlip((s) => ({ ...s, stake: isValidStake(value) ? value : null })), [])
-  const setCurrency = useCallback((c) => setSlip((s) => ({ ...s, currency: CURRENCIES.includes(c) ? c : '' })), [])
-  const setName = useCallback((n) => setSlip((s) => ({ ...s, name: typeof n === 'string' ? n.slice(0, 60) : '' })), [])
+  const setStake = useCallback((/** @type {unknown} */ value) => setSlip((s) => ({ ...s, stake: isValidStake(value) ? value : null })), [])
+  const setCurrency = useCallback((/** @type {string} */ c) => setSlip((s) => ({ ...s, currency: CURRENCIES.includes(c) ? c : '' })), [])
+  const setName = useCallback((/** @type {unknown} */ n) => setSlip((s) => ({ ...s, name: typeof n === 'string' ? n.slice(0, 60) : '' })), [])
   const clear = useCallback(() => commit({ ...EMPTY_SLIP }), [commit])
   /** Replace legs/stake with a slip the assistant built; keeps the edit identity. */
-  const applySlip = useCallback((next) => update((s) => ({ ...s, ...sanitizeSlip(next) })), [update])
+  const applySlip = useCallback((/** @type {unknown} */ next) => update((s) => ({ ...s, ...sanitizeSlip(next) })), [update])
   /** Load legs from elsewhere (e.g. a BetPredict accumulator) as a new, unsaved slip. */
-  const loadLegs = useCallback((legs, name = '') => commit({ ...EMPTY_SLIP, ...sanitizeSlip({ legs }), name: cleanName(name) }), [commit])
+  const loadLegs = useCallback((/** @type {unknown[]} */ legs, name = '') => commit({ ...EMPTY_SLIP, ...sanitizeSlip({ legs }), name: cleanName(name) }), [commit])
 
   const undo = useCallback(() => {
     const prev = history.current.at(-1)
@@ -313,7 +343,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   }, [])
 
   /** Save the slip: updates the saved accumulator it came from, or creates one. */
-  const save = useCallback(({ asNew = false } = {}) => {
+  const save = useCallback(/** @param {{ asNew?: boolean }} [opts] */ ({ asNew = false } = {}) => {
     const s = slipRef.current
     if (!s.legs.length) return null
     const id = !asNew && s.id && saved.some((x) => x.id === s.id) ? s.id : newId()
@@ -329,18 +359,18 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     return id
   }, [saved])
 
-  const open = useCallback((id) => {
+  const open = useCallback((/** @type {string} */ id) => {
     const s = saved.find((x) => x.id === id)
     if (s) commit({ ...sanitizeSlip(s), id: s.id, name: s.name })
   }, [saved, commit])
-  const duplicate = useCallback((id) => {
+  const duplicate = useCallback((/** @type {string} */ id) => {
     const s = saved.find((x) => x.id === id)
     if (!s) return
     const copy = { ...s, id: newId(), name: `${s.name} (copy)`.slice(0, 60), savedAt: new Date().toISOString(), placedAt: null, results: {}, cashOut: null }
     setSaved((list) => capSaved([copy, ...list], cap.current))
   }, [saved])
   /** Track a saved accumulator as a bet the user placed (or stop tracking it). */
-  const setPlaced = useCallback((id, placed) => {
+  const setPlaced = useCallback((/** @type {string} */ id, /** @type {boolean} */ placed) => {
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, placedAt: placed ? new Date().toISOString() : null } : x)))
   }, [])
   /**
@@ -349,7 +379,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
    */
   // `source: 'betpredict'` for a ticket tracked as published (live 2026-12-14: no tracked
   // bet was ever "From BetPredict", as nothing set it, so tickets were filed "Your own").
-  const track = useCallback((legs, name, { stake = null, currency = '', source = null } = {}) => {
+  const track = useCallback(/** @param {unknown[]} legs @param {string} name @param {{ stake?: number | null, currency?: string, source?: string | null }} [opts] */ (legs, name, { stake = null, currency = '', source = null } = {}) => {
     const clean = sanitizeSlip({ legs, stake, currency })
     if (!clean.legs.length) return null
     const id = newId()
@@ -359,7 +389,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     return id
   }, [])
   /** Set the stake (and currency) of a saved accumulator; false when the stake is invalid. */
-  const setSavedStake = useCallback((id, stake, currency) => {
+  const setSavedStake = useCallback((/** @type {string} */ id, /** @type {number} */ stake, /** @type {string} */ currency) => {
     const value = Math.round(stake * 100) / 100
     if (!isValidStake(value)) return false
     const cur = CURRENCIES.includes(currency) ? currency : ''
@@ -367,19 +397,19 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     return true
   }, [])
   /** Record what the bookmaker paid when a bet was cashed out (null clears it). */
-  const setCashOut = useCallback((id, amount) => {
+  const setCashOut = useCallback((/** @type {string} */ id, /** @type {number | null} */ amount) => {
     const value = amount == null ? null : Math.round(amount * 100) / 100
     if (value != null && !isValidCashOut(value)) return false
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, cashOut: value } : x)))
     return true
   }, [])
   /** Store settled leg results on saved bets: `updates` maps id → results. */
-  const recordResults = useCallback((updates) => {
+  const recordResults = useCallback((/** @type {Map<string, Record<string, string>>} */ updates) => {
     if (!updates?.size) return
     setSaved((list) => list.map((x) => (updates.has(x.id) ? { ...x, results: cleanResults(updates.get(x.id), x.legs) } : x)))
   }, [])
   /** Merge restored entries: an entry with the same id is replaced; newest first; capped. */
-  const importSaved = useCallback((entries) => {
+  const importSaved = useCallback((/** @type {Saved[]} */ entries) => {
     setSaved((list) => {
       const incoming = new Map(entries.map((e) => [e.id, e]))
       const kept = list.filter((x) => !incoming.has(x.id))
@@ -387,7 +417,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
         .sort((a, b) => String(b.savedAt ?? '').localeCompare(String(a.savedAt ?? ''))), cap.current)
     })
   }, [])
-  const removeSaved = useCallback((id) => {
+  const removeSaved = useCallback((/** @type {string} */ id) => {
     setSaved((list) => list.filter((x) => x.id !== id))
     setSlip((s) => (s.id === id ? { ...s, id: null } : s))
   }, [])
@@ -396,18 +426,27 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
     save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake,
-    has: (key) => slip.legs.some((l) => l.key === key),
+    has: (/** @type {string} */ key) => slip.legs.some((l) => l.key === key),
   }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
 }
 
-const isSlateFor = (date) => (d) => d && Array.isArray(d.sports) && d.slateDate === date
+/** @param {string} date */
+const isSlateFor = (date) =>
+  /** @param {unknown} d @returns {d is import('../../scripts/lib/slate.mjs').SlSlate} */
+  (d) => {
+    const s = /** @type {{ sports?: unknown, slateDate?: unknown } | null} */ (d)
+    return Boolean(s) && typeof s === 'object' && Array.isArray(s?.sports) && s?.slateDate === date
+  }
 
 /**
  * Slates for the given dates, for grading legs (the current slate is passed in so
  * it is never refetched). Returns a Map date → slate of the ones that loaded.
+ * @template {{ slateDate: string }} S
+ * @param {Array<string | null | undefined>} dates @param {S | null | undefined} current
+ * @returns {Map<string, S | import('../../scripts/lib/slate.mjs').SlSlate>}
  */
 export function useSlates(dates, current) {
-  const [loaded, setLoaded] = useState(() => new Map())
+  const [loaded, setLoaded] = useState(() => /** @type {Map<string, import('../../scripts/lib/slate.mjs').SlSlate>} */ (new Map()))
   const key = [...new Set(dates)].filter((d) => d && d !== current?.slateDate).sort().join(',')
 
   useEffect(() => {
@@ -423,6 +462,7 @@ export function useSlates(dates, current) {
   }, [key])
 
   return useMemo(() => {
+    /** @type {Map<string, S | import('../../scripts/lib/slate.mjs').SlSlate>} */
     const m = new Map(loaded)
     if (current) m.set(current.slateDate, current)
     return m

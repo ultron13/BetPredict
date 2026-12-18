@@ -1,3 +1,6 @@
+/** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
+/** @typedef {import('../hooks/useAppData.js').Stats} Stats */
+/** @typedef {import('../hooks/useAppData.js').DateList} DateList */
 import { ArrowUpRight } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
 import { AccuracyBars } from '../components/charts.jsx'
@@ -10,6 +13,11 @@ import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
 
+/**
+ * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], slate: import('../lib/matches.js').ViewSlate, stats: Stats | null,
+ *   dates?: DateList, sourcesMap: import('../components/predictions.jsx').SlateCtx['sources'], go: (path: string, params?: Record<string, string>) => void,
+ *   onAsk?: () => void, origins?: Record<string, string> }} props
+ */
 export default function Overview({ matches, allMatches = matches, slate, stats, dates = [], sourcesMap, go, onAsk, origins }) {
   // Games the record counts on another day are left out of the figures, as on Results (live
   // 2026-12-14: "Matches 121 · 70 more have no tip" beside a day of 116 and 66).
