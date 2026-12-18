@@ -12,6 +12,10 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   error boundary log structured events instead of free text; ESLint forbids raw `console`
   calls in application and library code.
 
+- `tsconfig.strict.json`: a strict (`strict` + `noImplicitAny`) type check, run by
+  `npm run typecheck`, for a growing list of files. The money, odds, EV, score-matrix,
+  ratings, dates and logger modules pass it with no explicit `any`.
+
 **Changed**
 - Every `/api` error is an RFC 7807 problem document (`application/problem+json`): `type`,
   `title`, `status`, `detail`, `instance` and `requestId`, with the old `error` code and

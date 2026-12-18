@@ -10,6 +10,7 @@
  * margin m. Default convention: each leg pays (1 − m) of fair, so 1 − (1 − m)^N.
  * 'overround' convention: each leg's implied probabilities sum to 1 + m, so 1 − (1 + m)^−N.
  */
+/** @param {number} m @param {number} n @param {{ convention?: 'margin' | 'overround' | string }} [options] @returns {number} */
 export function compoundedMargin(m, n, { convention = 'margin' } = {}) {
   if (!(Number.isFinite(m) && m >= 0 && m < 1)) throw new RangeError(`margin must be in [0, 1), got ${m}`)
   if (!(Number.isInteger(n) && n >= 0)) throw new RangeError(`legs must be a whole number ≥ 0, got ${n}`)
@@ -19,6 +20,7 @@ export function compoundedMargin(m, n, { convention = 'margin' } = {}) {
 }
 
 /** Product of 1 / price over the legs (the bookmaker's implied chance, margin included). */
+/** @param {number[] | null | undefined} prices @returns {number | null} */
 export function impliedChance(prices) {
   if (!Array.isArray(prices) || !prices.length) return null
   if (!prices.every((o) => Number.isFinite(o) && o > 1)) return null
@@ -29,6 +31,7 @@ export function impliedChance(prices) {
  * Poisson-binomial: d[k] = P(exactly k of the independent legs win), k = 0..n.
  * Dynamic programming, O(n²), exact up to floating point.
  */
+/** @param {Iterable<number>} probs @returns {number[]} */
 export function kOfN(probs) {
   let d = [1]
   for (const p of probs) {
@@ -64,10 +67,11 @@ export const RISK_TIERS = {
   bold: { min: 0.02, max: 0.1, label: '2–10 %' },
 }
 
+/** @param {number} p */
 export function riskBand(p) {
   if (!(Number.isFinite(p) && p >= 0 && p <= 1)) return null
   return RISK_BANDS.find((b) => p >= b.min)
 }
 
 /** "1 in N" with N = round(1 / p); null for p ≤ 0. */
-export const oneInN = (p) => (Number.isFinite(p) && p > 0 ? Math.round(1 / p) : null)
+export const oneInN = (/** @type {number} */ p) => (Number.isFinite(p) && p > 0 ? Math.round(1 / p) : null)

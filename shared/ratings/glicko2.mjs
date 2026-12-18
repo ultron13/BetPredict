@@ -3,13 +3,19 @@
 export const SCALE = 173.7178
 export const EPSILON = 1e-6
 
-const g = (phi) => 1 / Math.sqrt(1 + (3 * phi * phi) / (Math.PI * Math.PI))
-const E = (mu, muj, phij) => 1 / (1 + Math.exp(-g(phij) * (mu - muj)))
+const g = (/** @type {number} */ phi) => 1 / Math.sqrt(1 + (3 * phi * phi) / (Math.PI * Math.PI))
+const E = (/** @type {number} */ mu, /** @type {number} */ muj, /** @type {number} */ phij) => 1 / (1 + Math.exp(-g(phij) * (mu - muj)))
 
 /**
  * player { rating, rd, vol }; games [{ rating, rd, score }] against opponents' pre-period
  * ratings; tau the system constant (Glickman suggests 0.3–1.2). Returns the new
  * { rating, rd, vol } and the intermediate v and delta (on the Glicko-2 scale).
+ */
+/**
+ * @param {{ rating: number, rd: number, vol: number }} player
+ * @param {Array<{ rating: number, rd: number, score: number }>} games
+ * @param {{ tau?: number }} [options]
+ * @returns {{ rating: number, rd: number, vol: number, v: number | null, delta: number | null }}
  */
 export function glicko2Update(player, games, { tau = 0.5 } = {}) {
   const mu = (player.rating - 1500) / SCALE
@@ -25,8 +31,9 @@ export function glicko2Update(player, games, { tau = 0.5 } = {}) {
   const delta = v * sum
   // Step 5: the new volatility by the Illinois algorithm.
   const a = Math.log(sigma * sigma)
-  const f = (x) => (Math.exp(x) * (delta * delta - phi * phi - v - Math.exp(x))) / (2 * (phi * phi + v + Math.exp(x)) ** 2) - (x - a) / (tau * tau)
+  const f = (/** @type {number} */ x) => (Math.exp(x) * (delta * delta - phi * phi - v - Math.exp(x))) / (2 * (phi * phi + v + Math.exp(x)) ** 2) - (x - a) / (tau * tau)
   let A = a
+  /** @type {number} */
   let B
   if (delta * delta > phi * phi + v) B = Math.log(delta * delta - phi * phi - v)
   else {
@@ -37,6 +44,7 @@ export function glicko2Update(player, games, { tau = 0.5 } = {}) {
   let fA = f(A)
   let fB = f(B)
   while (Math.abs(B - A) > EPSILON) {
+    /** @type {number} */
     const C = A + ((A - B) * fA) / (fB - fA)
     const fC = f(C)
     if (fC * fB <= 0) { A = B; fA = fB } else fA /= 2
@@ -51,4 +59,4 @@ export function glicko2Update(player, games, { tau = 0.5 } = {}) {
 }
 
 /** Expected score of a against b, both { rating, rd }, on Glicko-2's scale. */
-export const glicko2Expected = (a, b) => E((a.rating - 1500) / SCALE, (b.rating - 1500) / SCALE, Math.hypot(a.rd, b.rd) / SCALE)
+export const glicko2Expected = (/** @type {{ rating: number, rd: number }} */ a, /** @type {{ rating: number, rd: number }} */ b) => E((a.rating - 1500) / SCALE, (b.rating - 1500) / SCALE, Math.hypot(a.rd, b.rd) / SCALE)

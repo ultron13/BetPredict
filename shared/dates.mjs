@@ -11,6 +11,11 @@ export const DEFAULT_TZ = 'Africa/Johannesburg'
  * labelled ("16:00 Africa/Johannesburg time (14:00 UTC)"), so "14:00" is never read as local
  * time (2026-12-13). A time without a UTC instant is labelled as the source's, zone unstated.
  */
+/**
+ * @param {{ kickoffUtc?: string | null, kickoff?: string | null } | null | undefined} m
+ * @param {string} [tz]
+ * @returns {string}
+ */
 export function kickoffText(m, tz = slateZone()) {
   const t = Date.parse(m?.kickoffUtc ?? '')
   if (!Number.isFinite(t)) {
@@ -41,6 +46,7 @@ export function localDate(date = new Date(), tz = DEFAULT_TZ) {
 }
 
 /** The ISO date `days` after `iso` (calendar arithmetic, no zone involved). */
+/** @param {string} iso @param {number} days @returns {string} */
 export function addDays(iso, days) {
   const d = new Date(`${iso}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
@@ -48,6 +54,7 @@ export function addDays(iso, days) {
 }
 
 /** Offset of `tz` from UTC at instant `ms`, in ms (local wall clock − UTC). */
+/** @param {number} ms @param {string} tz @returns {number} */
 function zoneOffset(ms, tz) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
@@ -59,6 +66,7 @@ function zoneOffset(ms, tz) {
  * The UTC instant (ISO) of a wall-clock date ("YYYY-MM-DD") and time ("HH:MM") in `tz`;
  * null for a date or time that does not exist on the calendar.
  */
+/** @param {string | null | undefined} date @param {string | null | undefined} time @param {string} tz @returns {string | null} */
 export function zonedToUtc(date, time, tz) {
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '')
   const t = /^(\d{1,2}):(\d{2})$/.exec(time ?? '')

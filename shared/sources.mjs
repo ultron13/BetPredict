@@ -81,11 +81,16 @@ export const DATA_SOURCES = [
 ]
 
 export const SOURCE_IDS = SOURCES.map((s) => s.id)
-export const sourceById = (id) => SOURCES.find((s) => s.id === id) ?? null
+export const sourceById = (/** @type {string} */ id) => SOURCES.find((s) => s.id === id) ?? null
 
 /**
  * Whether a source may run: `disabled` (turned off in the admin console), `not_configured`
  * (its env var is missing) or `enabled`.
+ */
+/**
+ * @param {string} id
+ * @param {{ disabled?: Set<string>, env?: Record<string, string | undefined> }} [options]
+ * @returns {'unknown' | 'disabled' | 'not_configured' | 'enabled'}
  */
 export function sourceGate(id, { disabled = new Set(), env = {} } = {}) {
   const s = sourceById(id)
@@ -96,4 +101,4 @@ export function sourceGate(id, { disabled = new Set(), env = {} } = {}) {
 }
 
 /** The host a source is fetched from (for attributing retries). */
-export const sourceHost = (s) => (s.url ? new URL(s.url).hostname.replace(/^www\./, '') : null)
+export const sourceHost = (/** @type {{ url?: string | null }} */ s) => (s.url ? new URL(s.url).hostname.replace(/^www\./, '') : null)

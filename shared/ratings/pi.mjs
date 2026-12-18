@@ -4,12 +4,20 @@
 export const PI_DEFAULTS = { lambda: 0.035, gamma: 0.7, b: 10, c: 3 }
 
 /** Expected goal difference for a rating: ĝ(R) = sign(R) · (b^(|R|/c) − 1). */
-export const piExpectedGoals = (r, { b = PI_DEFAULTS.b, c = PI_DEFAULTS.c } = {}) => Math.sign(r) * (b ** (Math.abs(r) / c) - 1)
+export const piExpectedGoals = (/** @type {number} */ r, /** @type {{ b?: number, c?: number }} */ { b = PI_DEFAULTS.b, c = PI_DEFAULTS.c } = {}) => Math.sign(r) * (b ** (Math.abs(r) / c) - 1)
 
 /**
  * One match. home and away are { home, away } rating pairs; returns the new pairs and the
  * predicted goal difference. The error is dampened as ψ(e) = c · log10(1 + e); the venue
  * played moves by λψ, the other venue by γλψ.
+ */
+/**
+ * @typedef {{ home: number, away: number }} PiRating a team's home and away ratings
+ */
+/**
+ * @param {PiRating} home @param {PiRating} away @param {number} homeGoals @param {number} awayGoals
+ * @param {Partial<typeof PI_DEFAULTS>} [opts]
+ * @returns {{ predicted: number, home: PiRating, away: PiRating }}
  */
 export function piUpdate(home, away, homeGoals, awayGoals, opts = {}) {
   const { lambda, gamma, b, c } = { ...PI_DEFAULTS, ...opts }

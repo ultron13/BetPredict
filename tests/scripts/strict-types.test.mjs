@@ -1,0 +1,51 @@
+// The strict type-check ratchet (tsconfig.strict.json, ENTERPRISE_PROGRESS.md Phase 1): files in
+// it are checked with strict + noImplicitAny by `npm run typecheck`. This test keeps the list
+// honest: every entry exists, none may be removed, and no strict file escapes with explicit any.
+import { describe, it, expect } from 'vitest'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+// tsconfig allows comments; strip them before parsing.
+const config = JSON.parse(readFileSync(join(ROOT, 'tsconfig.strict.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+
+/** The files an include entry names (a path, or a directory glob such as shared/ratings/*.mjs). */
+const expand = (entry) => {
+  if (!entry.includes('*')) return [entry]
+  const dir = dirname(entry)
+  return readdirSync(join(ROOT, dir)).filter((f) => f.endsWith('.mjs')).map((f) => `${dir}/${f}`)
+}
+const files = config.include.flatMap(expand)
+
+// The floor: the prediction, odds, EV and money core made strict in iteration 3. Add, never remove.
+const FLOOR = [
+  'shared/money.mjs', 'shared/odds.mjs', 'shared/acca-math.mjs', 'shared/dates.mjs', 'shared/sources.mjs',
+  'shared/logger.mjs', 'shared/models/dc-file.mjs', 'shared/models/evalue.mjs', 'shared/models/implied-goals.mjs',
+  'shared/models/margin.mjs', 'shared/models/score-matrix.mjs', 'shared/ratings/elo.mjs', 'shared/ratings/glicko2.mjs',
+  'shared/ratings/index.mjs', 'shared/ratings/pi.mjs',
+]
+
+describe('tsconfig.strict.json', () => {
+  it('is strict and extends the base config', () => {
+    expect(config.extends).toBe('./tsconfig.json')
+    expect(config.compilerOptions).toMatchObject({ strict: true, noImplicitAny: true })
+  })
+
+  it('keeps every file of the floor and names only files that exist', () => {
+    expect(files).toEqual(expect.arrayContaining(FLOOR))
+    for (const f of files) expect(existsSync(join(ROOT, f)), f).toBe(true)
+  })
+
+  it('has no explicit any in a strict file', () => {
+    for (const f of files) {
+      const src = readFileSync(join(ROOT, f), 'utf8')
+      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b/)
+    }
+  })
+
+  it('is run by npm run typecheck', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    expect(pkg.scripts.typecheck).toContain('tsc -p tsconfig.strict.json')
+  })
+})

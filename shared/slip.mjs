@@ -787,6 +787,7 @@ export function settleSlip(slip, grades) {
   const stake = isValidStake(slip?.stake) ? slip.stake : null
   if (stake == null || status === 'pending') return { status, returns: null, profit: null }
   if (grades.includes('lost')) return { status, returns: 0, profit: -stake }
+  /** @type {Array<[string, number]>} */
   const legs = []
   for (let i = 0; i < grades.length; i++) {
     const g = grades[i]

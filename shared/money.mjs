@@ -9,6 +9,7 @@
 const TEN = 10n
 
 /** Digits after the decimal point in the shortest decimal form of `x` (1.005 → 3, 2.5e-7 → 8). */
+/** @param {number} x @returns {number} */
 export function decimals(x) {
   const [mant, exp] = String(Math.abs(x)).toLowerCase().split('e')
   const frac = (mant.split('.')[1] ?? '').length
@@ -16,6 +17,7 @@ export function decimals(x) {
 }
 
 /** `x` × 10^dp as a BigInt, exactly; throws when `x` has more than `dp` decimals or is not finite. */
+/** @param {number} x @param {number} dp @returns {bigint} */
 export function toUnits(x, dp) {
   if (typeof x !== 'number' || !Number.isFinite(x)) throw new TypeError(`not a finite number: ${x}`)
   if (decimals(x) > dp) throw new RangeError(`${x} has more than ${dp} decimal places`)
@@ -28,6 +30,7 @@ export function toUnits(x, dp) {
 }
 
 /** num / den rounded half away from zero (BigInt, den > 0). */
+/** @param {bigint} num @param {bigint} den @returns {bigint} */
 function roundDiv(num, den) {
   const neg = num < 0n
   const a = neg ? -num : num
@@ -36,26 +39,32 @@ function roundDiv(num, den) {
 }
 
 /** An amount in whole cents, rounded half away from zero (1.005 → 101). */
+/** @param {number} x @returns {number} */
 export function toCents(x) {
   const dp = Math.max(2, decimals(x))
   return Number(roundDiv(toUnits(x, dp), TEN ** BigInt(dp - 2)))
 }
 
-export const fromCents = (c) => c / 100
+export const fromCents = (/** @type {number} */ c) => c / 100
 
 /** An amount rounded to cents (10.125 → 10.13). */
-export const normalizeMoney = (x) => fromCents(toCents(x))
+export const normalizeMoney = (/** @type {number} */ x) => fromCents(toCents(x))
 
 /** Sum of amounts, each rounded to cents first, with no drift (1000 × 0.1 = 100). */
-export const sumMoney = (xs) => fromCents(xs.reduce((t, x) => t + toCents(x), 0))
+export const sumMoney = (/** @type {number[]} */ xs) => fromCents(xs.reduce((t, x) => t + toCents(x), 0))
 
 /** a − b in cents. */
-export const subMoney = (a, b) => fromCents(toCents(a) - toCents(b))
+export const subMoney = (/** @type {number} */ a, /** @type {number} */ b) => fromCents(toCents(a) - toCents(b))
 
 /**
  * Gross return in cents of `stake` over legs [[grade, odds]] (bookmaker convention: void = 1.00,
  * half-won = half at the price and half refunded, half-lost = half refunded, lost = 0), from
  * the exact product, rounded once. Throws on a stake ≤ 0 or a price ≤ 1 where it is used.
+ */
+/**
+ * @param {number} stake
+ * @param {Iterable<[grade: string, odds: number | null | undefined]>} legs
+ * @returns {number}
  */
 export function payoutCents(stake, legs) {
   if (!(stake > 0)) throw new RangeError(`stake must be positive: ${stake}`)

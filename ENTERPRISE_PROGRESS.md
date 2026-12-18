@@ -42,9 +42,21 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
   at startup (`server/config.mjs`) and documented (README table, `.env.example`). ESLint
   `no-console: error` for `server/`, `shared/`, `api/`, `scripts/lib/` and `src/` (CLI entry
   scripts keep their human-readable output). Tests: `tests/shared/logger.test.mjs`, config.
-- [ ] Stricter static typing: turn on `strict` (or at least `noImplicitAny`) in
-  `tsconfig.json` file group by file group (start with `shared/`), and include the JSX
-  components; zero explicit `any` (`/** @type {any} */` casts exist, e.g. `server/vercel.mjs`).
+- [x] **Strict type-check ratchet, prediction math core strict** (iteration 3, 2026-12-18).
+  `tsconfig.strict.json` extends the base config with `strict` + `noImplicitAny` for a growing
+  file list, and `npm run typecheck` now runs both configs. The import-closed money / odds /
+  EV / model / ratings core is in it with zero errors and zero explicit `any`: `money`, `odds`
+  (typed `Demargined`, exhaustive `demargin`), `acca-math`, `dates`, `sources`, `logger`,
+  `models/{dc-file,evalue,implied-goals,margin,score-matrix}` (typed `ScoreMatrix`,
+  `MarketSpec`, `Settler`; the model-file validator now narrows `unknown` JSON instead of
+  reading untyped properties) and `ratings/*` (222 errors fixed, no behaviour change).
+  `tests/scripts/strict-types.test.mjs` guards the ratchet: the floor list can't shrink,
+  every entry exists, no explicit `any` in a strict file, and typecheck runs the strict config.
+- [ ] Continue the strict ratchet. Remaining errors under strict + noImplicitAny (measured
+  2026-12-18): `shared/` 746 (slip 200, accumulators 116, calibration 97, identity 76,
+  metrics 63, predictions 55, ...), `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243.
+  Next: `shared/identity.mjs` → `models/fduk-names.mjs`, then `calibration`, `metrics`; then
+  the server modules; JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

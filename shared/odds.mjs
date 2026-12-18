@@ -19,6 +19,7 @@ export const DEMARGIN_METHODS = ['proportional', 'additive', 'power', 'shin', 'o
 export const DEFAULT_METHOD = 'power'
 
 /** Raw implied probabilities 1/o. Throws RangeError unless every price is a finite decimal price > 1. */
+/** @param {unknown} odds @returns {number[]} */
 export function impliedRaw(odds) {
   if (!Array.isArray(odds) || odds.length < 2) throw new RangeError('a book needs at least two prices')
   return odds.map((o) => {
@@ -27,15 +28,16 @@ export function impliedRaw(odds) {
   })
 }
 
-const sum = (xs) => xs.reduce((a, b) => a + b, 0)
+const sum = (/** @type {number[]} */ xs) => xs.reduce((a, b) => a + b, 0)
 
 /** Σ 1/o_i: 1 for a fair book, above 1 when the book carries a margin. */
-export const booksum = (odds) => sum(impliedRaw(odds))
+export const booksum = (/** @type {number[]} */ odds) => sum(impliedRaw(odds))
 
 /**
  * Root of a function that is monotone on [lo, hi] and changes sign there.
  * 200 halvings reach the limit of double precision for any bracket used here.
  */
+/** @param {(x: number) => number} f @param {number} lo @param {number} hi @returns {number} */
 function bisect(f, lo, hi) {
   let flo = f(lo)
   if (flo === 0) return lo
@@ -50,7 +52,9 @@ function bisect(f, lo, hi) {
   return (lo + hi) / 2
 }
 
+/** @type {(pi: number[], B: number, z: number) => number[]} */
 const shinProbs = (pi, B, z) => pi.map((p) => (Math.sqrt(z * z + 4 * (1 - z) * p * p / B) - z) / (2 * (1 - z)))
+/** @type {(pi: number[], c: number) => number[]} */
 const orProbs = (pi, c) => pi.map((p) => { const o = p / (1 - p) / c; return o / (1 + o) })
 
 // Within this many units of 1, the book is treated as fair: every method returns π.
@@ -61,12 +65,16 @@ const FAIR = 1e-12
  * Returns { method, probs, param, booksum }: `param` is the method's fitted parameter
  * (additive: M/n; power: k; shin: z; oddsRatio: c; proportional: null).
  */
+/**
+ * @typedef {{ method: string, probs: number[], param: number | null, booksum: number }} Demargined
+ */
+/** @param {number[]} odds @param {string} [method] @returns {Demargined} */
 export function demargin(odds, method = DEFAULT_METHOD) {
   if (!DEMARGIN_METHODS.includes(method)) throw new RangeError(`unknown de-margining method: ${method}`)
   const pi = impliedRaw(odds)
   const B = sum(pi)
   const n = pi.length
-  const out = (probs, param) => ({ method, probs, param, booksum: B })
+  const out = (/** @type {number[]} */ probs, /** @type {number | null} */ param) => ({ method, probs, param, booksum: B })
   const fair = Math.abs(B - 1) < FAIR
 
   switch (method) {
@@ -98,12 +106,15 @@ export function demargin(odds, method = DEFAULT_METHOD) {
       return out(orProbs(pi, Math.exp(lc)), Math.exp(lc))
     }
   }
+  /* c8 ignore next */
+  throw new RangeError(`unknown de-margining method: ${method}`) // unreachable: checked above
 }
 
 /**
  * Shin's method for a two-way market, in closed form. With two outcomes Shin reduces to
  * the additive method: p_a = 1/a − (1/a + 1/b − 1)/2.
  */
+/** @param {number} a @param {number} b @returns {[number, number]} */
 export function shinTwoWay(a, b) {
   const [pa, pb] = impliedRaw([a, b])
   const half = (pa + pb - 1) / 2

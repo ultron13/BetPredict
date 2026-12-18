@@ -37,7 +37,8 @@ export const isSecretKey = (/** @type {string} */ key) => SECRET_KEY.test(key)
  */
 export function sanitize(value, { stack = false } = {}) {
   const seen = new WeakSet()
-  const walk = (/** @type {unknown} */ v, /** @type {number} */ depth) => {
+  /** @type {(v: unknown, depth: number) => unknown} */
+  const walk = (v, depth) => {
     if (v instanceof Error) {
       const code = /** @type {{ code?: unknown }} */ (v).code
       return { name: v.name, message: v.message, ...(code !== undefined ? { code } : {}), ...(stack && v.stack ? { stack: v.stack } : {}) }
@@ -54,6 +55,16 @@ export function sanitize(value, { stack = false } = {}) {
     return out
   }
   return walk(value, 0)
+}
+
+/**
+ * The line's object: the envelope first, then the fields, minus any field named like the
+ * envelope, so a field called level, msg or time cannot forge it.
+ * @param {Level} level @param {string} msg @param {string} time @param {Record<string, unknown>} fields
+ */
+const envelope = (level, msg, time, fields) => {
+  const { level: _l, msg: _m, time: _t, ...rest } = fields
+  return { level, msg, time, ...rest }
 }
 
 /** @param {unknown} v */
@@ -93,8 +104,7 @@ export function createLogger({
       const safe = /** @type {Record<string, unknown>} */ (sanitize({ ...bound, ...fields }, { stack }))
       const line = format === 'pretty'
         ? [l.toUpperCase().padEnd(5), msg, ...Object.entries(safe).map(([k, v]) => `${k}=${pretty(v)}`)].join(' ')
-        // The envelope is written last too, so a field named level, msg or time cannot forge it.
-        : JSON.stringify({ level: l, msg, time: '', ...safe, ...{ level: l, msg, time: now().toISOString() } })
+        : JSON.stringify(envelope(l, msg, now().toISOString(), safe))
       write(l, line)
     }
     return log
