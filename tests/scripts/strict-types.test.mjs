@@ -84,3 +84,12 @@ describe('tsconfig.strict.json', () => {
     expect(pkg.scripts.typecheck).toContain('tsc -p tsconfig.strict.json')
   })
 })
+
+describe('tsconfig.json (the base check)', () => {
+  const base = JSON.parse(readFileSync(join(ROOT, 'tsconfig.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+
+  it('checks the JSX pages and components (iteration 33)', () => {
+    expect(base.include).toContain('src/**/*.jsx')
+    expect(base.compilerOptions.jsx).toBe('react-jsx')
+  })
+})

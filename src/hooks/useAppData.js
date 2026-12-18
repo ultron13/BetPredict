@@ -8,7 +8,7 @@ import { addDays } from '../../shared/dates.mjs'
  * The shapes the API and the snapshots send (the pipeline's own types), as the checks below accept them.
  * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} Slate
  * @typedef {ReturnType<typeof import('../../scripts/lib/stats.mjs').computeStats>} Stats
- * @typedef {Array<ReturnType<typeof import('../../scripts/lib/stats.mjs').summariseSlate>>} DateList
+ * @typedef {ReturnType<typeof import('../../scripts/lib/stats.mjs').summariseSlates>} DateList
  */
 /** @param {unknown} d @returns {d is DateList} */
 const isArray = (d) => Array.isArray(d)

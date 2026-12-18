@@ -19,7 +19,7 @@ function usePeriodStats(days, base) {
     if (full) return undefined
     const ctrl = new AbortController()
     fetchJson(`/api/stats?days=${days}`, { signal: ctrl.signal })
-      .then((s) => { if (!ctrl.signal.aborted) setState({ days, status: s?.overall ? 'ready' : 'error', stats: s?.overall ? s : null }) })
+      .then((/** @type {{ overall?: unknown } | null} */ s) => { if (!ctrl.signal.aborted) setState({ days, status: s?.overall ? 'ready' : 'error', stats: s?.overall ? s : null }) })
       .catch((e) => { if (e.name !== 'AbortError') setState({ days, status: 'error', stats: null }) })
     return () => ctrl.abort()
   }, [days, full, base])

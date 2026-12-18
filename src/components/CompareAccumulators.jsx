@@ -24,6 +24,7 @@ function sharedLabel(m) {
 export default function CompareAccumulators({ slips, onClose }) {
   const r = compareSlips(slips)
   const name = (i) => r.items[i].name
+  /** @type {Array<[string, (s: ReturnType<typeof compareSlips>['items'][number]['summary'], i: number) => import('react').ReactNode]>} */
   const rows = [
     ['Legs', (s) => s.legs],
     ['Combined odds', (s) => fmtOdds(s.combinedOdds)],

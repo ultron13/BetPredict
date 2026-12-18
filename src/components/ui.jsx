@@ -5,7 +5,13 @@ import { ciText, nText } from '../lib/analytics.js'
 
 export const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true }
 
-/** Icon-only button with an accessible name and a visible tooltip on hover/focus. */
+/** @typedef {import('react').ReactNode} Node */
+
+/**
+ * Icon-only button with an accessible name and a visible tooltip on hover/focus.
+ * @param {{ icon: import('lucide-react').LucideIcon, label: string, onClick?: () => void, active?: boolean, className?: string }
+ *   & Omit<import('react').ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>} props
+ */
 export function IconButton({ icon: Icon, label, onClick, active, className = '', ...rest }) {
   return (
     <button
@@ -21,7 +27,10 @@ export function IconButton({ icon: Icon, label, onClick, active, className = '',
   )
 }
 
-/** External link rendered as an icon (or icon + text) that opens in a new tab. */
+/**
+ * External link rendered as an icon (or icon + text) that opens in a new tab.
+ * @param {{ href?: string | null, label?: string, children?: Node, className?: string }} props
+ */
 export function ExternalAnchor({ href, label, children, className = '' }) {
   if (!href || href === '#') return null
   return (
@@ -36,6 +45,7 @@ export function ExternalAnchor({ href, label, children, className = '' }) {
 // titled panel (whose own title is an h2).
 const HeadingLevel = createContext(2)
 
+/** @param {{ title?: Node, meta?: Node, actions?: Node, children?: Node, className?: string, id?: string }} props */
 export function Panel({ title, meta, actions, children, className = '', id }) {
   return (
     <section className={`panel ${className}`} aria-labelledby={id}>
@@ -57,11 +67,13 @@ export function Panel({ title, meta, actions, children, className = '', id }) {
  * A heading at the level of the section it is in: h2 under the page title, h3 inside a titled
  * panel (2026-12-13: a match's details used h4 and h3 under the page's h1, skipping levels).
  */
+/** @param {{ className?: string, children?: Node }} props */
 export function SectionHeading({ className, children }) {
   const H = useContext(HeadingLevel) === 3 ? 'h3' : 'h2'
   return <H className={className}>{children}</H>
 }
 
+/** @param {{ title: Node, children?: Node, action?: Node }} props */
 export function EmptyState({ title, children, action }) {
   const H = useContext(HeadingLevel) === 3 ? 'h3' : 'h2'
   return (
@@ -102,7 +114,10 @@ export function LoadingSkeleton({ rows = 6, label = 'Loading' }) {
   )
 }
 
-/** Labelled figure: value, label, optional supporting line. */
+/**
+ * Labelled figure: value, label, optional supporting line.
+ * @param {{ label: Node, value: Node, note?: Node, tone?: string | null }} props
+ */
 export function Figure({ label, value, note, tone }) {
   return (
     <div className={`figure ${tone ? `figure--${tone}` : ''}`}>
@@ -130,6 +145,7 @@ export function AccuracyText({ row }) {
  * named after its table, so the arrow keys scroll it; otherwise it is a plain box and adds no
  * Tab stop.
  */
+/** @param {{ className?: string, label?: string, children?: Node }} props */
 export function TableScroll({ className = 'table-scroll', label, children }) {
   const ref = useRef(null)
   useLayoutEffect(() => {

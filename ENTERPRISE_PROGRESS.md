@@ -276,9 +276,21 @@ final phase, not before.
     that is not a valid amount is dropped) before the tracker shows them.
   - Smaller fixes: the theme is checked with a type guard, the router's params are typed, and
     the focus trap keeps SVG links focusable while typing its elements.
-- [ ] Type-check the JSX components (`src/components/`, `src/pages/`): they are not checked at
-  all yet. Stored values that `store.mjs` reads back (slates, summaries) are still typed as
-  parsed JSON: each reader should declare what it stored.
+- [x] **JSX pages and components in the type check** (iteration 33, 2026-12-18). All 41 `.jsx`
+  files under `src/` join the base check (`tsconfig.json`: `jsx: react-jsx`, lib ES2023 for
+  `findLastIndex`); 225 errors fixed. A test keeps them in it.
+  - The shared UI primitives (`Panel`, `Figure`, `EmptyState`, `IconButton`, `TableScroll`,
+    `ResultBadge`, `RgLink`/`RgNotice`, the chart plot, the command palette) declare their props,
+    so optional props are optional; most errors were calls leaving one out.
+  - The slate context is typed (`SlateCtx`: sources, track records, dependence, consensus
+    model), `lazyPage` is generic over a page's props, and the router hands pages one typed
+    props bag. Overview and Results declare their props with the view types.
+  - Real gaps found in shared types: the dates index is `summariseSlates`' rows (with
+    `duplicateIds`, which Overview and Results read), a match result may name its `source`, and
+    the slate KPIs declare `won`/`lost`/`void`. A tip's `pick` is printed as text.
+- [ ] Move the JSX into the strict check, page by page (the props of most pages are still
+  implicitly `any`). Stored values that `store.mjs` reads back (slates, summaries) are still
+  typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity
 

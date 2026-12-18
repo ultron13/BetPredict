@@ -43,7 +43,7 @@ function useBacktest(filters) {
   useEffect(() => {
     const ctrl = new AbortController()
     fetchJson(url, { signal: ctrl.signal })
-      .then((d) => { if (!ctrl.signal.aborted) setState({ url, status: d?.overall ? 'ready' : 'error', data: d?.overall ? d : null }) })
+      .then((/** @type {{ overall?: unknown } | null} */ d) => { if (!ctrl.signal.aborted) setState({ url, status: d?.overall ? 'ready' : 'error', data: d?.overall ? d : null }) })
       .catch((e) => { if (e.name !== 'AbortError') setState({ url, status: 'error', data: null }) })
     return () => ctrl.abort()
   }, [url])

@@ -55,6 +55,10 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
 // stay a constant size at every width.
 const pctY = (v, max) => 100 - (v / max) * 100
 
+/**
+ * @param {{ ticks: Array<Array<string | number>>, xLabels: string[], label: string, onMove?: (e: import('react').MouseEvent<SVGSVGElement>) => void,
+ *   onLeave?: () => void, children?: import('react').ReactNode, overlay?: import('react').ReactNode }} props
+ */
 function Plot({ ticks, xLabels, label, onMove, onLeave, children, overlay }) {
   return (
     <div className="plot">

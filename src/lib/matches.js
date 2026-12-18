@@ -9,7 +9,7 @@ import { teamKey } from '../../shared/identity.mjs'
 /**
  * A match as a slate stores it, with the settlement and kick-off fields the views read.
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
- * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: string[], settledAt?: string | null }} MatchResult
+ * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: string[], settledAt?: string | null, source?: string | null }} MatchResult
  * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result' | 'tips'> & { id: string, tips: Tip[], result?: MatchResult | null,
  *   kickoff?: string | null, kickoffUtc?: string | null }} SlateMatch
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, name?: string, matches?: SlateMatch[] }>,
@@ -294,7 +294,7 @@ export const hasPick = (/** @type {{ tips: Tip[] }} */ m) => m.tips.some((t) => 
  * @param {Array<{ tips: Tip[], status: string, hasExpert?: boolean }>} matches
  */
 export function slateKpis(matches) {
-  /** @type {Record<string, number> & { settled?: number, pending?: number, accuracy?: number | null }} */
+  /** @type {Record<string, number> & { won: number, lost: number, void: number, settled?: number, pending?: number, accuracy?: number | null }} */
   const counts = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0, awaitingTipped: 0 }
   const k = counts
   for (const m of matches) {

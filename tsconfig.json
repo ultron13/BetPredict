@@ -3,7 +3,7 @@
   // accumulators, settlement helpers), the API server and the pipeline scripts. JavaScript
   // checked as is, no emit. Not strict: it catches wrong arities, unknown properties, misused
   // Node APIs and typos, not missing annotations. S-15: the UI's plain-JS logic (src/lib,
-  // src/hooks) is included; the JSX components are not yet.
+  // src/hooks) is included; iteration 33: the JSX pages and components too.
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -11,11 +11,12 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022", "DOM"],
+    "lib": ["ES2023", "DOM"],
     "types": ["node"],
     "skipLibCheck": true,
     "strict": false,
-    "noImplicitAny": false
+    "noImplicitAny": false,
+    "jsx": "react-jsx"
   },
-  "include": ["shared/**/*.mjs", "server/**/*.mjs", "server/**/*.d.ts", "scripts/**/*.mjs", "src/lib/**/*.js", "src/hooks/**/*.js"]
+  "include": ["shared/**/*.mjs", "server/**/*.mjs", "server/**/*.d.ts", "scripts/**/*.mjs", "src/lib/**/*.js", "src/hooks/**/*.js", "src/**/*.jsx"]
 }

@@ -41,10 +41,15 @@ export function paletteItems(commands, matches, query) {
   return items
 }
 
+/**
+ * @typedef {{ onClose: () => void, commands: Parameters<typeof paletteItems>[0], matches?: Parameters<typeof paletteItems>[1], onTeam: (team: string) => void }} PaletteProps
+ * @param {{ open: boolean } & PaletteProps} props
+ */
 export function CommandPalette({ open, ...props }) {
   return open ? <PaletteDialog {...props} /> : null
 }
 
+/** @param {PaletteProps} props */
 function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)

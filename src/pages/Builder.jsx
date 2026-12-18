@@ -40,7 +40,7 @@ function useCopy() {
       setMsg('Copy is not available here')
     }
   }
-  return [msg, copy]
+  return /** @type {[string, (text: string) => Promise<void>]} */ ([msg, copy])
 }
 
 /**

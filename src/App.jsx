@@ -175,7 +175,7 @@ export default function App() {
 
   const slate = data.slate.data
   const matches = useMemo(() => enrichSlate(slate, { todayISO: today, now: new Date() }), [slate, today])
-  const sourcesMap = useMemo(() => slate?.sources || {}, [slate])
+  const sourcesMap = useMemo(() => /** @type {import('./components/predictions.jsx').SlateCtx['sources']} */ (slate?.sources || {}), [slate])
   const trackRecord = useMemo(() => {
     const p = data.stats?.predictions?.bySource
     return p && Object.keys(p).length ? p : data.stats?.bySource || {}
@@ -204,7 +204,8 @@ export default function App() {
   }, [navigate, params])
 
   const route = ROUTES.find((r) => r.path === path)
-  const Page = route?.Page
+  // The router hands every page the same props bag; each page reads the ones it needs.
+  const Page = /** @type {(import('react').ComponentType<Record<string, unknown>> & { preload?: () => Promise<unknown> }) | undefined} */ (/** @type {unknown} */ (route?.Page))
   // Each page has its own title (WCAG 2.4.2): every page was titled "BetPredict — Sports
   // Prediction Intelligence" (2026-12-14), so tabs, history and screen readers could not tell
   // them apart. The age gate keeps the site's own title.

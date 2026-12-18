@@ -33,7 +33,7 @@ export const hasChance = (acca) => !acca.legacy && acca.combinedProb > 0
  */
 export function selectionsText(acca, slateDate = null, slates = []) {
   const mixed = acca.legs.some((l) => l.date)
-  const { legs } = legsAsShown(acca.legs, slates)
+  const { legs } = legsAsShown(/** @type {Leg[]} */ (acca.legs), slates)
   return [
     `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
     ...legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
@@ -93,12 +93,19 @@ import { DaySwitch } from '../components/filters.jsx'
 
 export { legStart } // kept here for callers of the page module
 
+/** @typedef {import('../../shared/accumulators.mjs').Leg} Leg a ticket's leg as the slate stores it */
+
 /**
  * Why a ticket's AI summary is not there yet. When the run recorded that the free daily
  * allowance is used up (live 2026-12-13: "Check back shortly" stood for five hours), say so and
  * when it comes back: the allowance resets at midnight UTC, shown in the viewer's clock. Missing
  * summaries are retried only while the slate's day lasts in the slate's zone
  * (`fillSummaries`), so when the reset comes after that day ends the summary will not come.
+ */
+/**
+ * @param {{ note?: string, retriedAt?: string, [k: string]: unknown } | null | undefined} meta the run's AI record
+ * @param {string} [timeZone] the viewer's zone
+ * @param {{ slateDate?: string, zone?: string }} [opts]
  */
 export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } = {}) {
   if (!/allowance/i.test(meta?.note ?? '')) return 'The AI summary is still being written. Check back shortly.'
@@ -119,7 +126,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
   const slip = useSlipContext()
   const hasModel = useMemo(() => hasModelOn(slates), [slates])
-  const shown = useMemo(() => legsAsShown(acca.legs, slates), [acca.legs, slates])
+  const shown = useMemo(() => legsAsShown(/** @type {Leg[]} */ (acca.legs), slates), [acca.legs, slates])
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
@@ -227,7 +234,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
                     const day = legDate(l, start)
                     return `${day && day !== slate.slateDate ? `${fmtDateShort(day)} ` : ''}${fmtKickoff({ ...l, kickoffUtc: start }) || 'TBC'}`
                   })()}</td>
-                  <td><span className="muted">{l.market}:</span> <strong>{l.pick}</strong></td>
+                  <td><span className="muted">{l.market}:</span> <strong>{String(l.pick ?? '')}</strong></td>
                   <td>
                     {(() => {
                       // A retired placeholder model's backing is not evidence; show the experts only.

@@ -16,7 +16,14 @@ import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs
 import { useSlipContext } from '../hooks/useSlip.js'
 
 /** Slate-wide context: source registry, track records, retrieval time. */
-export const SlateContext = createContext({ sources: {}, trackRecord: {}, trackRecordByMarket: {}, dependence: null, consensusModel: null, generatedAt: null, slateDate: null })
+/**
+ * @typedef {ReturnType<typeof import('../../scripts/lib/stats.mjs').computeStats>} Stats
+ * @typedef {{ name?: string, short?: string, color?: string, kind?: string, [k: string]: unknown }} SourceInfo
+ * @typedef {{ sources: Record<string, SourceInfo>, trackRecord: Record<string, unknown>, trackRecordByMarket: Record<string, unknown>,
+ *   statsLoading?: boolean, dependence: Stats['dependence'] | null, consensusModel: Stats['consensusModel'] | null,
+ *   generatedAt?: string | null, slateDate?: string | null }} SlateCtx
+ */
+export const SlateContext = createContext(/** @type {SlateCtx} */ ({ sources: {}, trackRecord: {}, trackRecordByMarket: {}, dependence: null, consensusModel: null, generatedAt: null, slateDate: null }))
 export const useSlateContext = () => useContext(SlateContext)
 
 const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
@@ -59,6 +66,7 @@ const STATUS_META = {
   'half-lost': { Icon: CircleMinus, label: 'Half lost' },
 }
 
+/** @param {{ status: string, score?: string | null, compact?: boolean, label?: string }} props */
 export function ResultBadge({ status, score, compact = false, label }) {
   const meta = STATUS_META[status] || STATUS_META.awaiting
   return (

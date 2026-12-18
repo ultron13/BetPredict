@@ -3,6 +3,7 @@
 export const RG_PATH = '/responsible-gambling'
 
 /** Link to the RG page: in-app navigation when `go` is given, a normal link otherwise. */
+/** @param {{ go?: ((path: string) => void) | null, children?: import('react').ReactNode }} props */
 export function RgLink({ go, children = 'Responsible gambling' }) {
   return (
     <a href={RG_PATH} onClick={go ? (e) => { e.preventDefault(); go(RG_PATH) } : undefined}>{children}</a>
@@ -10,6 +11,7 @@ export function RgLink({ go, children = 'Responsible gambling' }) {
 }
 
 /** A short notice: 18+, not a guarantee, where to get help. */
+/** @param {{ go?: ((path: string) => void) | null, children?: import('react').ReactNode }} props */
 export function RgNotice({ go, children }) {
   return (
     <p className="rg-notice" role="note">

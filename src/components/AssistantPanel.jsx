@@ -242,7 +242,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
               <ol className="assistant-steps" aria-label="Steps so far">
                 {steps.map((s, i) => (
                   <li key={i} className={s.ok ? 'is-ok' : 'is-failed'}>
-                    <span aria-hidden="true">{s.ok ? '✓' : '✕'}</span> {stepText(s.tool)}{s.ok ? '' : ' (not possible)'}
+                    <span aria-hidden="true">{s.ok ? '✓' : '✕'}</span> {stepText(String(s.tool))}{s.ok ? '' : ' (not possible)'}
                   </li>
                 ))}
               </ol>
