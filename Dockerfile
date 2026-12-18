@@ -11,6 +11,8 @@ COPY index.html vite.config.js ./
 COPY src ./src
 COPY shared ./shared
 COPY public ./public
+# vite.config.js imports the build step that preloads each page's code (iteration 11).
+COPY scripts/lib/route-preload.mjs ./scripts/lib/
 RUN npm run build
 
 # Runtime: production dependencies only, not root.
