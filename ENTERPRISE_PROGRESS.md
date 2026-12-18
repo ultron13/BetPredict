@@ -196,17 +196,25 @@ final phase, not before.
   `FootballModel` (the validated model file), `ModelDivision`, `ModelVerdict`,
   `MonitorEntry`, `MonSlate`. No behaviour change: a missing log-loss skill already compared
   as "not above 0", which the code now says explicitly.
+- [x] **Strict ratchet: the tip sources and two results readers** (iteration 25, 2026-12-18).
+  `scripts/lib/providers.mjs` (the bettingexpert fixtures and the SportsMole, Statarea,
+  SoccerVital and Sportskeeda scrapers), `scripts/lib/statarea-results.mjs` and
+  `scripts/lib/soccervital-results.mjs` joined the strict check: 125 errors fixed. Typedefs
+  `ProviderEntry` (one source's verdict on a match), `ScrapedTip`, `ProviderReport`,
+  `Fixture`, `SportDef`, `ArticleLink`, and for the readers `SrSlate`, `SrMatch`,
+  `Postponement`, `SrFinal`, `StatareaFinal`. Every scraper's map is now
+  `Map<string, ProviderEntry>`. One defensive change: when a date cannot be converted to the
+  Statarea page's zone, no page is requested for it, instead of a request for `/date/null`.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 24): `server/` 146 (`app` 81,
+  noImplicitAny (measured 2026-12-18, after iteration 25): `server/` 146 (`app` 81,
   `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the `scripts/` files the server
-  imports add ~410 more (`fetch-predictions` 98, `providers` 87, `slate` 82, `results` 48,
-  `statarea-results` 25, `settlement` 22, `acca-ai` 20, `soccervital-results` 13, `settle`
-  12). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back (slates, summaries)
-  are still typed as parsed JSON: each reader should declare what it stored. Next:
-  `providers.mjs` (its model import is now strict) with `statarea-results` and
-  `soccervital-results`, then `results.mjs`, which unblocks `app.mjs`. `build.mjs` waits for
-  `app.mjs`; `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic
-  imports of pipeline scripts. JSX components are not type-checked at all yet.
+  imports add ~280 more (`fetch-predictions` 100, `slate` 82, `results` 48, `settlement` 22,
+  `acca-ai` 20, `settle` 10). `src/` lib+hooks ~405. Stored values that `store.mjs` reads
+  back (slates, summaries) are still typed as parsed JSON: each reader should declare what it
+  stored. Next: `results.mjs` (all its imports are now strict), which unblocks `app.mjs`;
+  then `settlement`, `acca-ai` and `slate`. `build.mjs` waits for `app.mjs`; `refresh.mjs`,
+  `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of pipeline
+  scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

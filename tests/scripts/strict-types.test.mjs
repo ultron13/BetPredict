@@ -39,6 +39,7 @@ const FLOOR = [
   'scripts/lib/odds-api.mjs', 'scripts/lib/match-stats.mjs', 'scripts/lib/openligadb.mjs',
   'scripts/lib/backtest.mjs', 'scripts/lib/models/dixon-coles.mjs', 'scripts/lib/models/dc-walkforward.mjs',
   'scripts/lib/models/dc-dynamic.mjs', 'scripts/lib/models/football-model.mjs', 'scripts/lib/models/model-monitor.mjs',
+  'scripts/lib/providers.mjs', 'scripts/lib/statarea-results.mjs', 'scripts/lib/soccervital-results.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

@@ -8,6 +8,16 @@
 
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 
+/**
+ * The stored-slate fields the results readers use and set.
+ * @typedef {{ source?: string, competition?: string | null, abandoned?: boolean, rescheduledTo?: string | null,
+ *   checkedAt?: string }} Postponement
+ * @typedef {{ home?: string | null, away?: string | null, kickoffUtc?: string | null, result?: unknown,
+ *   postponed?: Postponement | null, tips?: Array<{ source?: string, sourceUrl?: string }> }} SrMatch
+ * @typedef {{ slateDate?: string, sports?: Array<{ key: string, matches?: SrMatch[] }> }} SrSlate
+ * @typedef {{ home?: string | null, away?: string | null, hg: number, ag: number, date?: string }} SrFinal
+ */
+
 export const SV_PAGE = /^https:\/\/www\.soccervital\.com\/[^/?#]+\.html$/
 export const SV_SETTLE_AFTER_MS = 135 * 60_000 // 90 min + half time + stoppage, with margin
 export const SV_PAGES_PER_RUN = 40
@@ -18,13 +28,14 @@ export const SV_PAGES_PER_RUN = 40
 export const SV_NO_KICKOFF_DAYS = 3
 
 /** True from the end of the slate's local day until SV_NO_KICKOFF_DAYS days later. */
+/** @param {string | undefined} slateDate @param {Date} now */
 function slateDayOver(slateDate, now) {
   if (!slateDate) return false
   const today = localDate(now, slateZone())
-  return today > slateDate && today <= addDays(slateDate, SV_NO_KICKOFF_DAYS)
+  return today != null && today > slateDate && today <= addDays(slateDate, SV_NO_KICKOFF_DAYS)
 }
 
-/** { hg, ag } from a finished match page, else null. */
+/** { hg, ag } from a finished match page, else null. @param {unknown} html */
 export function parseSoccerVitalFinal(html) {
   const m = /<div class="resultitle">\s*(\d{1,2})\s*-\s*(\d{1,2})\s*<\/div>\s*<div class="timeresult">\s*FT\s*<\/div>/.exec(String(html))
   return m ? { hg: Number(m[1]), ag: Number(m[2]) } : null
@@ -37,6 +48,8 @@ const SV_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july
  * December 2026 - Poland Ekstraklasa"), as YYYY-MM-DD, else null. A page keeps its address when
  * the match is moved, and the title then names the new date (live 2026-12-13: Piast Gliwice v
  * Zaglebie Lubin, listed for 12 Dec, now "Monday 14th December 2026").
+ * @param {unknown} html
+ * @returns {string | null}
  */
 export function parseSoccerVitalDate(html) {
   const title = /<title>([^<]*)<\/title>/i.exec(String(html))?.[1] ?? ''
@@ -55,8 +68,13 @@ export function parseSoccerVitalDate(html) {
  * without a final score whose title dates the match after the day it was due marks the match
  * postponed (`m.postponed`, with the new date); `moved` collects those matches. The page is
  * still read on later runs, so the match settles once it is played.
+ * @param {SrSlate | null | undefined} slate
+ * @param {{ fetchHtml?: (url: string) => Promise<string>, now?: Date, budget?: { left: number },
+ *   log?: (msg: string) => void, moved?: SrMatch[] }} [opts]
+ * @returns {Promise<SrFinal[]>}
  */
-export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = new Date(), budget = { left: SV_PAGES_PER_RUN }, log = (..._args) => {}, moved = [] } = {}) {
+export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = new Date(), budget = { left: SV_PAGES_PER_RUN }, log = () => {}, moved = [] } = {}) {
+  /** @type {SrFinal[]} */
   const out = []
   for (const sport of slate?.sports ?? []) {
     if (sport.key !== 'football') continue
@@ -77,11 +95,12 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
       if (!page) continue
       budget.left--
       try {
+        if (!fetchHtml) throw new Error('no fetchHtml given')
         const html = await fetchHtml(page)
         const final = parseSoccerVitalFinal(html)
-        if (final) out.push({ home: m.home, away: m.away, ...final, date: slate.slateDate })
+        if (final) out.push({ home: m.home, away: m.away, ...final, date: slate?.slateDate })
         else {
-          const due = m.kickoffUtc ? m.kickoffUtc.slice(0, 10) : slate.slateDate
+          const due = m.kickoffUtc ? m.kickoffUtc.slice(0, 10) : slate?.slateDate
           // Near midnight UTC the title's day may be the next one in another zone: only a
           // move of two days or more counts then.
           const hour = m.kickoffUtc ? Number(m.kickoffUtc.slice(11, 13)) : 12
@@ -93,7 +112,7 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
           }
         }
       } catch (e) {
-        log(`[settle] SoccerVital ${page}: ${e.message}`)
+        log(`[settle] SoccerVital ${page}: ${/** @type {Error} */ (e).message}`)
       }
     }
   }

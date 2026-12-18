@@ -14,9 +14,21 @@ import { demargin } from '../../shared/odds.mjs'
 import { ratingMethod } from '../../shared/ratings/index.mjs'
 import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mjs'
 
+/**
+ * @typedef {{ market: string, pick: string, odds: number | null, oddsKind: string | null, confidence: number | null }} ScrapedTip
+ * @typedef {{ source: string, hg: number | null, ag: number | null, extra: ScrapedTip[], home: string, away: string,
+ *   link: string, league?: string | null, kickoffUtc?: string, kickoff?: string, matchDate?: string }} ProviderEntry
+ *   one source's verdict on a match, keyed by `normName(home)|normName(away)`
+ * @typedef {{ status: 'ok' | 'empty' | 'error' | 'partial', count: number, error?: string, at: string }} ProviderReport
+ * @typedef {{ slug: string, home: string, away: string, kickoff: string, kickoffUtc?: string, league?: string, link: string }} Fixture
+ * @typedef {{ key: string, name: string, icon: string, draws: boolean }} SportDef
+ * @typedef {{ path: string, home: string, away: string }} ArticleLink
+ */
+
 export const BASE = 'https://www.bettingexpert.com'
 export const MAX_PER_SPORT = 30
 
+/** @type {SportDef[]} */
 export const SPORTS = [
   { key: 'football',          name: 'Football',          icon: '⚽', draws: true },
   { key: 'basketball',        name: 'Basketball',        icon: '🏀', draws: false },
@@ -29,15 +41,16 @@ export const SPORTS = [
   { key: 'volleyball',        name: 'Volleyball',        icon: '🏐', draws: false },
 ]
 
-export const round2 = (n) => Math.round(n * 100) / 100
+export const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100
 
 // Numeric entities in any form (SportsMole: "Women&#039;s Champions League", 2026-12-15).
-const fromCode = (n) => (Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '')
-export const decode = (s) =>
-  s.replace(/&#(\d+);/g, (_, d) => fromCode(Number(d))).replace(/&#x([0-9a-f]+);/gi, (_, h) => fromCode(parseInt(h, 16)))
+const fromCode = (/** @type {number} */ n) => (Number.isInteger(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '')
+export const decode = (/** @type {string} */ s) =>
+  s.replace(/&#(\d+);/g, (_, /** @type {string} */ d) => fromCode(Number(d))).replace(/&#x([0-9a-f]+);/gi, (_, /** @type {string} */ h) => fromCode(parseInt(h, 16)))
     .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim()
 
-const report = (count, error) => ({
+/** @returns {ProviderReport} */
+const report = (/** @type {number} */ count, /** @type {unknown} */ error = undefined) => ({
   status: error ? 'error' : count ? 'ok' : 'empty',
   count,
   ...(error ? { error: String(error).slice(0, 200) } : {}),
@@ -53,19 +66,22 @@ const report = (count, error) => ({
  * Bournemouth "15:00", official 14:00 UTC). Read both in this zone.
  */
 export const BETTINGEXPERT_TZ = 'Europe/Copenhagen'
-const beClock = (date, clock) => zonedToUtc(date, clock, BETTINGEXPERT_TZ)
+const beClock = (/** @type {string} */ date, /** @type {string} */ clock) => zonedToUtc(date, clock, BETTINGEXPERT_TZ)
+/** @param {unknown} startDate */
 function beStart(startDate) {
   const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z)?$/.exec(String(startDate ?? ''))
   if (m) return beClock(m[1], m[2]) // a bare or "Z" clock: Danish time
-  const t = Date.parse(startDate) // an explicit offset is taken as written
+  const t = Date.parse(String(startDate)) // an explicit offset is taken as written
   return Number.isFinite(t) ? new Date(t).toISOString() : null
 }
 
 /**
  * schema.org SportsEvent blocks on a bettingexpert page, by match path: the UTC start time
  * and the competition. Only some fixtures carry one; the rest keep a bare local time.
+ * @param {string} html
  */
 export function parseEventSchemas(html) {
+  /** @type {Map<string, { kickoffUtc: string | null, league: string | null, home: string | null, away: string | null }>} */
   const out = new Map()
   for (const m of html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
     let j
@@ -73,7 +89,7 @@ export function parseEventSchemas(html) {
     if (j?.['@type'] !== 'SportsEvent' || typeof j.url !== 'string') continue
     let path
     try { path = new URL(j.url).pathname } catch { continue }
-    const team = (t) => (typeof t?.name === 'string' ? decode(t.name).trim().slice(0, 80) : null)
+    const team = (/** @type {{ name?: unknown } | undefined} */ t) => (typeof t?.name === 'string' ? decode(t.name).trim().slice(0, 80) : null)
     out.set(path, {
       kickoffUtc: beStart(j.startDate),
       league: typeof j.organizer?.name === 'string' ? decode(j.organizer.name).slice(0, 80) : null,
@@ -84,13 +100,17 @@ export function parseEventSchemas(html) {
   return out
 }
 
-/** Date headings of a bettingexpert fixture list: [{ at, date: 'YYYY-MM-DD' }] in page order. */
+/**
+ * Date headings of a bettingexpert fixture list: [{ at, date: 'YYYY-MM-DD' }] in page order.
+ * @param {string} html
+ */
 export function dateHeadings(html) {
+  /** @type {Array<{ at: number, date: string }>} */
   const out = []
   for (const h of html.matchAll(/<h4[^>]*>\s*(?:[A-Za-z]+,\s*)?(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\s*<\/h4>/g)) {
-    const month = (MONTHS[h[2].slice(0, 3).toLowerCase()] ?? 0) - 1
+    const month = (MONTHS[/** @type {keyof typeof MONTHS} */ (h[2].slice(0, 3).toLowerCase())] ?? 0) - 1
     if (month < 0) continue
-    out.push({ at: h.index, date: `${h[3]}-${String(month + 1).padStart(2, '0')}-${h[1].padStart(2, '0')}` })
+    out.push({ at: h.index ?? 0, date: `${h[3]}-${String(month + 1).padStart(2, '0')}-${h[1].padStart(2, '0')}` })
   }
   return out
 }
@@ -102,14 +122,20 @@ export function dateHeadings(html) {
  * such games, "Sassuolo v Lazio" beside the men's derby). Put it back on each name.
  */
 const SIDE_MARK = /\b(women|womens|ladies|w|u\d{2})\b|\(w\)|femen|femin|frauen/i
+/** @param {string} slug @param {string} name */
 export function withSquad(slug, name) {
   const q = /^.+-(women|u\d{2})-vs-.+-(women|u\d{2})$/.exec(slug)
   if (!q || q[1] !== q[2] || !name || SIDE_MARK.test(name)) return name
   return `${name} ${q[1] === 'women' ? 'Women' : q[1].toUpperCase()}`
 }
 
-/** Parse a bettingexpert sport landing page into a list of fixtures. */
+/**
+ * Parse a bettingexpert sport landing page into a list of fixtures.
+ * @param {string} html @param {string} sport
+ * @returns {Fixture[]}
+ */
 export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
+  /** @type {Fixture[]} */
   const out = []
   const seen = new Set()
   const events = parseEventSchemas(html)
@@ -119,7 +145,7 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   // The list groups games under date headings ("Wednesday, 9 December 2026"); its clock
   // times equal the schema.org startDate of the same games (I-22), both in Danish time.
   const headings = dateHeadings(html)
-  const dayAt = (i) => { let d = null; for (const h of headings) { if (h.at > i) break; d = h.date } return d }
+  const dayAt = (/** @type {number} */ i) => { /** @type {string | null} */ let d = null; for (const h of headings) { if (h.at > i) break; d = h.date } return d }
   let m
   while ((m = anchorRe.exec(html)) !== null) {
     const slug = m[1]
@@ -132,7 +158,8 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
     seen.add(slug)
     const ev = events.get(`/${sport}/${slug}`)
     const clock = /^\d{1,2}:\d{2}$/.test(rawTime) ? rawTime : null
-    const listed = clock && dayAt(m.index) ? beClock(dayAt(m.index), clock.padStart(5, '0')) : null
+    const day = dayAt(m.index)
+    const listed = clock && day ? beClock(day, clock.padStart(5, '0')) : null
     out.push({
       slug,
       home: withSquad(slug, teams[0]),
@@ -140,7 +167,7 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
       kickoff: listed ? listed.slice(11, 16) : clock ?? 'TBD',
       // The heading the page shows the game under wins over its schema block (seen 2026-12-09:
       // a game listed under 9 Dec whose schema said 3 Mar 2027).
-      ...(listed ?? ev?.kickoffUtc ? { kickoffUtc: listed ?? ev.kickoffUtc } : {}),
+      ...(listed ?? ev?.kickoffUtc ? { kickoffUtc: /** @type {string} */ (listed ?? ev?.kickoffUtc) } : {}),
       ...(ev?.league ? { league: ev.league } : {}),
       link: `${BASE}/${sport}/${slug}`,
     })
@@ -149,6 +176,7 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
   // Featured matches use other card markup; their schema.org block names both teams and
   // the UTC start (the page shows the same clock time). They lead the list: they are the
   // day's main games, the ones expert sources preview.
+  /** @type {Fixture[]} */
   const featured = []
   for (const [path, ev] of events) {
     const slug = path.split(`/${sport}/`)[1]
@@ -179,6 +207,11 @@ export const MODEL_UNAVAILABLE_REASON = 'No fitted model yet: BetPredict publish
  * closing market, with a fresh fit and both teams matched. Everything else gets no
  * probabilities and the reason: for football the gate's, for other sports what the sport still
  * lacks (a verified rating method not yet fitted, A11, or none at all).
+ * @param {{ league?: unknown, home?: unknown, away?: unknown }} fix
+ * @param {{ key: string } | null | undefined} sport
+ * @param {string} dateISO
+ * @param {import('./models/football-model.mjs').FootballModel | null} [model]
+ * @param {{ home: number, draw: number, away: number } | null} [marketProbs]
  */
 export function modelPredict(fix, sport, dateISO, model = null, marketProbs = null) {
   if (sport?.key === 'football' && model) {
@@ -186,7 +219,7 @@ export function modelPredict(fix, sport, dateISO, model = null, marketProbs = nu
     if (f.probs) return { probs: f.probs, tips: [], status: 'ok', meta: f.meta }
     return { probs: null, tips: [], status: 'unavailable', reason: f.reason }
   }
-  const r = ratingMethod(sport?.key)
+  const r = ratingMethod(String(sport?.key))
   return { probs: null, tips: [], status: 'unavailable', reason: `${MODEL_UNAVAILABLE_REASON} ${r.reason}` }
 }
 
@@ -197,8 +230,9 @@ const UPPER_WORDS = new Set([
   'fc', 'sc', 'cf', 'afc', 'ac', 'usc', 'ucla', 'okc', 'lsu', 'smu', 'byu', 'tcu', 'vcu', 'unlv', 'uconn', 'lafc', 'psg', 'rb', 'tnt', 'uae', 'usa',
   'fk', 'kf', 'nk', 'sk', 'sv', 'bk', 'ik', 'if', 'as', 'ad', 'cd', 'ud', 'sd', 'sad', 'mk', 'az', 'psv', 'nec', 'agf', 'aik', 'hjk', 'ofi', 'aek', 'paok', 'cska', 'lask', 'ado', 'nac', 'vvv', 'rkc', 'pec', 'tsv', 'fsv', 'ssv', 'tsg', 'qpr', 'mtk', 'dac', 'fcsb', 'ii', 'iii',
 ])
+/** @type {Record<string, string>} */
 const MIXED_WORDS = { vfb: 'VfB', vfl: 'VfL', vfr: 'VfR' }
-export const titleCase = (slug) =>
+export const titleCase = (/** @type {string} */ slug) =>
   slug.split('-').filter(Boolean)
     .map((w) => {
       const k = w.toLowerCase()
@@ -206,7 +240,11 @@ export const titleCase = (slug) =>
     })
     .join(' ')
 
-/** Tips derived from a published scoreline ("Home X-Y Away"). No invented prices. */
+/**
+ * Tips derived from a published scoreline ("Home X-Y Away"). No invented prices.
+ * @param {number} hg @param {number} ag @param {string} home @param {string} away
+ * @returns {ScrapedTip[]}
+ */
 export function scorelineTips(hg, ag, home, away) {
   const result = hg > ag ? `${home} to win` : ag > hg ? `${away} to win` : 'Draw'
   const base = { odds: null, oddsKind: null, confidence: null }
@@ -219,15 +257,17 @@ export function scorelineTips(hg, ag, home, away) {
 }
 
 /** Convert American odds (e.g. -188, +155) to decimal, unrounded. */
-export const exactDecimal = (a) => (a < 0 ? 1 + 100 / Math.abs(a) : 1 + a / 100)
+export const exactDecimal = (/** @type {number} */ a) => (a < 0 ? 1 + 100 / Math.abs(a) : 1 + a / 100)
 /** American odds as a displayed decimal price (2 dp). */
-export const americanToDecimal = (a) => round2(exactDecimal(a))
+export const americanToDecimal = (/** @type {number} */ a) => round2(exactDecimal(a))
 
 /**
  * Stated tips in a Sportskeeda article, at most three. Two formats: "Tip 1: Match Result -
  * Arsenal to win" (older) and "Tip 1 - Result: Barcelona to win" / "Tip 2 - Goals -
  * Over/Under 2.5 - Over 2.5 goals" (from late 2026, I-17). Scripts (the JSON-LD copy of the
  * article) are ignored; inline tags are dropped, block tags end a line.
+ * @param {unknown} html
+ * @returns {ScrapedTip[]}
  */
 export function extractTipLines(html) {
   const text = String(html)
@@ -255,28 +295,34 @@ export function extractTipLines(html) {
       if (ou && /goals|over\/under/i.test(market)) [market, pick] = ['Total Goals', `${ou[1][0].toUpperCase()}${ou[1].slice(1).toLowerCase()} ${ou[2]}`]
       // "Over 2.5 goals: Yes" / "Both sides to score: Yes" → Total Goals Over 2.5 / BTTS Yes (2026-12-13)
       ;({ market, pick } = questionTip({ market, pick }))
-      return { market, pick: pick.slice(0, 60), odds: null, oddsKind: null, confidence: null }
+      return /** @type {ScrapedTip} */ ({ market, pick: pick.slice(0, 60), odds: null, oddsKind: null, confidence: null })
     })
-    .filter(Boolean)
+    .filter((t) => t != null)
     .slice(0, 3)
 }
 
 const SLUG_STOP = /^(prediction|preview|betting|starting|probable|dream11|odds|game|tonight|watch|who|tips|fantasy|playing|live|stream|date|time|squad|head|match|mar|jan|feb|apr|may|jun|jul|aug|sep|oct|nov|dec|today)$/i
 /** Pull home/away team names out of a Sportskeeda slug, stopping at metadata words. */
+/** @param {string} slug */
 export function parseTeamsFromSlug(slug) {
   const [homeRaw, restRaw = ''] = slug.split('-vs-')
+  /** @type {string[]} */
   const awaySegs = []
   for (const s of restRaw.split('-')) { if (SLUG_STOP.test(s)) break; awaySegs.push(s) }
   return { home: titleCase(homeRaw), away: titleCase(awaySegs.join('-')), awaySlug: awaySegs.join('-') }
 }
 
-/** Build display tips for a fixture from a scraped provider entry. */
+/**
+ * Build display tips for a fixture from a scraped provider entry.
+ * @param {{ source: string, hg?: number | null, ag?: number | null, extra?: ScrapedTip[] }} entry
+ * @param {string} home @param {string} away
+ */
 export function tipsFromProvider(entry, home, away) {
   // Explicitly stated tips lead (they are the source's own headline calls).
   const explicit = entry.extra || []
   const tips = explicit.map((t) => ({ source: entry.source, ...t }))
   if (entry.hg != null && entry.ag != null) {
-    let derived = scorelineTips(entry.hg, entry.ag, home, away)
+    let derived = scorelineTips(Number(entry.hg), Number(entry.ag), home, away)
     // If the source stated its own tips, keep only the unique Correct Score from
     // the scoreline to avoid duplicating Match Result / Totals / BTTS.
     if (explicit.length) derived = derived.filter((t) => t.market === 'Correct Score')
@@ -294,6 +340,8 @@ export const SPORTSMOLE_TZ = 'Europe/London'
  * The kick-off and competition a Sports Mole preview states in its event header
  * ("Championship" … "Dec 8, 2026 7.45pm", UK time): the kick-off as an ISO UTC time, null
  * when no time is stated (I-02); the competition as written, or null (I-03).
+ * @param {string} html
+ * @returns {{ kickoffUtc: string | null, league: string | null }}
  */
 export function parseSportsMoleEvent(html) {
   const ev = /class="eventBlock[^"]*"([\s\S]*?)<div class="date">\s*([^<]+?)\s*<\/div>/.exec(html)
@@ -301,16 +349,16 @@ export function parseSportsMoleEvent(html) {
   const lg = /<div class="header">\s*<span>\s*([^<]+?)\s*<\/span>/.exec(ev[1])
   const league = lg ? decode(lg[1]).slice(0, 80) || null : null
   const m = /^([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4}) (\d{1,2})(?:[.:](\d{2}))? ?(am|pm)$/i.exec(ev[2])
-  const month = m && MONTHS[m[1].toLowerCase()]
-  if (!month) return { kickoffUtc: null, league }
+  const month = m && MONTHS[/** @type {keyof typeof MONTHS} */ (m[1].toLowerCase())]
+  if (!m || !month) return { kickoffUtc: null, league }
   let h = Number(m[4]) % 12
   if (m[6].toLowerCase() === 'pm') h += 12
-  const pad = (n) => String(n).padStart(2, '0')
+  const pad = (/** @type {string | number} */ n) => String(n).padStart(2, '0')
   return { kickoffUtc: zonedToUtc(`${m[3]}-${pad(month)}-${pad(m[2])}`, `${pad(h)}:${m[5] ?? '00'}`, SPORTSMOLE_TZ), league }
 }
 
 /** The kick-off a Sports Mole preview states, as an ISO UTC time; null when none (I-02). */
-export const parseSportsMoleKickoff = (html) => parseSportsMoleEvent(html).kickoffUtc
+export const parseSportsMoleKickoff = (/** @type {string} */ html) => parseSportsMoleEvent(html).kickoffUtc
 
 export const SPORTSMOLE_MAX_ARTICLES = 60
 
@@ -318,9 +366,12 @@ export const SPORTSMOLE_MAX_ARTICLES = 60
  * Preview links on Sports Mole's index, once per fixture: /football/<club>/preview/… and, for
  * cup and European games, /football/<club>/<competition>/preview/… (I-18: on 8 Dec 24 of 42
  * previews, every Champions League one, used the second form and were skipped).
+ * @param {unknown} html
+ * @returns {ArticleLink[]}
  */
 export function sportsMoleLinks(html, cap = SPORTSMOLE_MAX_ARTICLES) {
   const seen = new Set()
+  /** @type {ArticleLink[]} */
   const out = []
   for (const m of String(html).matchAll(/href="(\/football\/[a-z0-9-]+\/(?:[a-z0-9-]+\/)?preview\/([a-z0-9-]+?)-vs-([a-z0-9-]+?)-prediction[^"]*\.html)"/g)) {
     const key = `${m[2]}|${m[3]}`
@@ -337,11 +388,12 @@ export function sportsMoleLinks(html, cap = SPORTSMOLE_MAX_ARTICLES) {
  * club path ("/football/inter-milano-w/…") says it is a women's game. Those get "Women", as the
  * other sources write them, so the game is one match and not a second one beside Sportskeeda's
  * "Inter Milan Women v Arsenal Women" (2026-12-15: seven provisional tickets had it twice).
+ * @param {ArticleLink} l @param {string | null | undefined} league
  */
 export function sportsMoleTeams(l, league) {
   const club = String(l.path).split('/')[2] ?? ''
   const women = /\bwomen\b|\bwsl\b|feminin|femenin|frauen/i.test(`${league ?? ''} ${l.path}`) || /-w$/.test(club)
-  const name = (slug) => {
+  const name = (/** @type {string} */ slug) => {
     const n = titleCase(slug)
     if (!women) return n
     const base = n.replace(/\s+(W|Women|Ladies|Wfc)$/i, '')
@@ -351,6 +403,7 @@ export function sportsMoleTeams(l, league) {
 }
 
 export async function scrapeSportsMole() {
+  /** @type {Map<string, ProviderEntry>} */
   const map = new Map()
   try {
     const links = sportsMoleLinks(await getHtml('https://www.sportsmole.co.uk/football/preview/'))
@@ -372,8 +425,8 @@ export async function scrapeSportsMole() {
     logger('info', 'source_fetched', { source: 'sportsmole', verdicts: map.size, previews: links.length })
     return { map, report: report(map.size) }
   } catch (e) {
-    logger('warn', 'source_failed', { source: 'sportsmole', error: e.message })
-    return { map, report: report(map.size, e.message) }
+    logger('warn', 'source_failed', { source: 'sportsmole', error: /** @type {Error} */ (e).message })
+    return { map, report: report(map.size, /** @type {Error} */ (e).message) }
   }
 }
 
@@ -388,12 +441,16 @@ export async function scrapeSportsMole() {
 // An earlier check that found 13 of 43 an hour out compared against bettingexpert's times,
 // which were themselves an hour late until they were read as Danish time.
 /** Statarea adds "(w)" even to a name that already says so ("Granada Femenino (w)"): keep one. */
-export const oneWomenMark = (name) => (/\b(women|ladies|femenino|feminino|femminile|frauen)\b/i.test(name) ? name.replace(/\s*\(w\)\s*$/i, '') : name)
+export const oneWomenMark = (/** @type {string} */ name) => (/\b(women|ladies|femenino|feminino|femminile|frauen)\b/i.test(name) ? name.replace(/\s*\(w\)\s*$/i, '') : name)
 
 export const STATAREA_URL = 'https://www.statarea.com/predictions'
 const STATAREA_TIPS = new Set(['1', 'X', '2'])
 
-/** The IANA zone a Statarea page names for its clock times, or null when absent or unknown. */
+/**
+ * The IANA zone a Statarea page names for its clock times, or null when absent or unknown.
+ * @param {unknown} html
+ * @returns {string | null}
+ */
 export function statareaZone(html) {
   const z = /<div class='zoneastext'>([A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2})<\/div>/.exec(String(html))?.[1]
   if (!z) return null
@@ -405,8 +462,12 @@ export function statareaZone(html) {
   }
 }
 
-/** Upcoming matches with a 1 / X / 2 tip on a Statarea predictions page. */
+/**
+ * Upcoming matches with a 1 / X / 2 tip on a Statarea predictions page.
+ * @param {unknown} html
+ */
 export function parseStatarea(html) {
+  /** @type {Array<{ home: string, away: string, date: string, kickoffUtc?: string, league: string | null, tip: string, pick: string }>} */
   const out = []
   const zone = statareaZone(html)
   const blocks = String(html).split("<div class='competition").slice(1)
@@ -416,10 +477,10 @@ export function parseStatarea(html) {
       const tip = /<div class='tip'><div class='ownheader'>TIP<\/div><div class='value[^']*'><div class='type\w*'>([^<]*)<\/div>/.exec(chunk)?.[1]?.trim()
       const when = /<div class='marker'>&nbsp;<\/div>(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})<\/div>/.exec(chunk)
       const date = when?.[1]
-      const side = (cls) => new RegExp(`<div class='${cls}'>([\\s\\S]*?)<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)
+      const side = (/** @type {string} */ cls) => new RegExp(`<div class='${cls}'>([\\s\\S]*?)<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)
       const host = side('hostteam')
       const guest = side('guestteam')
-      if (!tip || !STATAREA_TIPS.has(tip) || !date || !host || !guest) continue
+      if (!tip || !STATAREA_TIPS.has(tip) || !when || !date || !host || !guest) continue
       // A played match shows its score as a link; an upcoming one shows "-".
       if (!/<div class='goals'>-<\/div>/.test(host[1])) continue
       const home = oneWomenMark(decode(host[2]).slice(0, 80))
@@ -437,8 +498,11 @@ export function parseStatarea(html) {
  * result cell then holds "post" and the score "-:-" (live 2026-12-13: FC Gutersloh v FC Koln II
  * and Stranraer v Forfar Athletic on 12 Dec, whose tips otherwise stay pending for good). Any
  * competition: a postponement does not depend on extra time.
+ * @param {unknown} html
+ * @returns {Array<{ home: string, away: string, competition: string, abandoned?: boolean, time?: string | null }>}
  */
 export function parseStatareaPostponed(html, { withTime = false } = {}) {
+  /** @type {Array<{ home: string, away: string, competition: string, abandoned?: boolean, time?: string | null }>} */
   const out = []
   for (const block of String(html).split("<div class='competition").slice(1)) {
     const competition = decode(/<div class='name'>([^<]+)<\/div>/.exec(block)?.[1] ?? '').trim()
@@ -459,19 +523,21 @@ export function parseStatareaPostponed(html, { withTime = false } = {}) {
  * ([{ home, away, date, kickoffUtc }]): a played match keeps its time on the page, but no tip
  * is read from it, so its start was lost once the match began (live 2026-12-13: 82 games of
  * the day, Fenerbahce v Trabzonspor among them, read "TBD" by the evening).
+ * @param {unknown} html
  */
 export function parseStatareaStarts(html) {
+  /** @type {Array<{ home: string, away: string, date: string, kickoffUtc: string }>} */
   const out = []
   const zone = statareaZone(html)
   if (!zone) return out
   for (const block of String(html).split("<div class='competition").slice(1)) {
     for (const chunk of block.split("<div class='match' id='").slice(1)) {
       const when = /<div class='marker'>&nbsp;<\/div>(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})<\/div>/.exec(chunk)
-      const side = (cls) => new RegExp(`<div class='${cls}'>[\\s\\S]*?<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)?.[1]
+      const side = (/** @type {string} */ cls) => new RegExp(`<div class='${cls}'>[\\s\\S]*?<div class='name'><a [^>]*>([^<]+)<\\/a>`).exec(chunk)?.[1]
       const home = side('hostteam')
       const away = side('guestteam')
       const kickoffUtc = when && zonedToUtc(when[1], when[2], zone)
-      if (home && away && kickoffUtc) out.push({ home: oneWomenMark(decode(home).slice(0, 80)), away: oneWomenMark(decode(away).slice(0, 80)), date: when[1], kickoffUtc })
+      if (when && home && away && kickoffUtc) out.push({ home: oneWomenMark(decode(home).slice(0, 80)), away: oneWomenMark(decode(away).slice(0, 80)), date: when[1], kickoffUtc })
     }
   }
   return out
@@ -481,12 +547,15 @@ export function parseStatareaStarts(html) {
  * The dates of Statarea pages, in the page's zone, that cover the slate's day in the slate's
  * zone: one, or two when the zones differ (live 2026-12-13: production is served New York
  * time, where a 01:00 UTC game of the Johannesburg day is listed under the day before).
+ * @param {string} dateISO @param {string | null | undefined} pageZone
+ * @returns {string[]}
  */
 export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
   const from = zonedToUtc(dateISO, '00:00', tz)
   if (!pageZone || !from) return [dateISO]
   const to = new Date(Date.parse(from) + 86_400_000 - 60_000).toISOString()
-  return [...new Set([dateISO, localDate(new Date(from), pageZone), localDate(new Date(to), pageZone)])]
+  const days = [dateISO, localDate(new Date(from), pageZone), localDate(new Date(to), pageZone)].filter((d) => d != null)
+  return [...new Set(days)]
 }
 
 /**
@@ -494,8 +563,10 @@ export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
  * A row belongs to the slate when its start falls on the slate's day in the slate's zone (the
  * page's own dates are in the visitor's zone); a row with no stated instant, by the page's date.
  * `postponed` lists the day page's postponed matches; `starts` every listed match's start.
+ * @param {string} dateISO
  */
 export async function scrapeStatarea(dateISO) {
+  /** @type {Map<string, ProviderEntry>} */
   const map = new Map()
   const link = `${STATAREA_URL}/date/${dateISO}`
   try {
@@ -505,9 +576,10 @@ export async function scrapeStatarea(dateISO) {
     for (const d of statareaPageDates(dateISO, zone)) {
       if (d === dateISO) continue
       const other = `${STATAREA_URL}/date/${d}`
-      try { pages.push({ html: await getHtml(other), link: other }) } catch (e) { logger('warn', 'source_page_failed', { source: 'statarea', url: other, error: e.message }) }
+      try { pages.push({ html: await getHtml(other), link: other }) } catch (e) { logger('warn', 'source_page_failed', { source: 'statarea', url: other, error: /** @type {Error} */ (e).message }) }
     }
-    const onSlate = (r) => (r.kickoffUtc ? localDate(r.kickoffUtc, slateZone()) === dateISO : r.date === dateISO)
+    const onSlate = (/** @type {{ kickoffUtc?: string, date: string }} */ r) => (r.kickoffUtc ? localDate(r.kickoffUtc, slateZone()) === dateISO : r.date === dateISO)
+    /** @type {Array<{ home: string, away: string, date: string, kickoffUtc: string }>} */
     const starts = []
     for (const p of pages) {
       for (const r of parseStatarea(p.html).filter(onSlate)) {
@@ -525,8 +597,8 @@ export async function scrapeStatarea(dateISO) {
     logger('info', 'source_fetched', { source: 'statarea', tips: map.size, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length })
     return { map, report: report(map.size), postponed, starts }
   } catch (e) {
-    logger('warn', 'source_failed', { source: 'statarea', error: e.message })
-    return { map, report: report(map.size, e.message), postponed: [], starts: [] }
+    logger('warn', 'source_failed', { source: 'statarea', error: /** @type {Error} */ (e).message })
+    return { map, report: report(map.size, /** @type {Error} */ (e).message), postponed: [], starts: [] }
   }
 }
 
@@ -539,16 +611,22 @@ export async function scrapeStatarea(dateISO) {
 // over means more than two goals) and a predicted score. Double Chance tips (1X, X2) are not
 // taken: settlement does not grade that market.
 export const SOCCERVITAL_URL = 'https://www.soccervital.com'
+/** @type {Record<string, 'home' | 'draw' | 'away'>} */
 const SV_RESULT = { 1: 'home', X: 'draw', 2: 'away' }
 
 /** The day page for an ISO date. */
-export const soccerVitalUrl = (dateISO) => `${SOCCERVITAL_URL}/soccer-games/?date=${dateISO.slice(8, 10)}-${dateISO.slice(5, 7)}-${dateISO.slice(0, 4)}`
+export const soccerVitalUrl = (/** @type {string} */ dateISO) => `${SOCCERVITAL_URL}/soccer-games/?date=${dateISO.slice(8, 10)}-${dateISO.slice(5, 7)}-${dateISO.slice(0, 4)}`
 
-/** { date: the page's own date (ISO) or null, rows: [{ home, away, league, kickoffUtc, tip, goals, hg, ag, link }] }. */
+/**
+ * { date: the page's own date (ISO) or null, rows: [{ home, away, league, kickoffUtc, tip, goals, hg, ag, link }] }.
+ * @param {unknown} html
+ */
 export function parseSoccerVital(html) {
   const s = String(html)
   const d = /datepicker\('setDate', '(\d{2})-(\d{2})-(\d{4})'\)/.exec(s)
   const date = d ? `${d[3]}-${d[2]}-${d[1]}` : null
+  /** @type {Array<{ home: string, away: string, league: string | null, kickoffUtc: string | null, tip: string | undefined,
+   *   goals: string | undefined, hg: number | null, ag: number | null, link: string | null }>} */
   const rows = []
   if (!date) return { date, rows }
   for (const group of s.split('<tr class="headupe">').slice(1)) {
@@ -576,8 +654,10 @@ export function parseSoccerVital(html) {
  * SoccerVital's tips for the local slate date, as football extras ({ map, report }): both UTC
  * days that overlap it are read, and only matches that have not kicked off by `now` are kept
  * (a tip first seen after kick-off is not a prediction).
+ * @param {string} dateISO
  */
 export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZone() } = {}) {
+  /** @type {Map<string, ProviderEntry>} */
   const map = new Map()
   // Rows the pages list for the slate date, kicked off or not: late in the day every one has
   // started and none is kept, which is not a page that failed to parse (live 2026-12-13, 23:06:
@@ -591,14 +671,16 @@ export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZ
         if (!r.kickoffUtc || localDate(r.kickoffUtc, tz) !== dateISO) continue
         listed++
         if (Date.parse(r.kickoffUtc) <= now.getTime()) continue
-        const side = SV_RESULT[r.tip]
+        const kickoffUtc = r.kickoffUtc
+        const side = SV_RESULT[r.tip ?? '']
+        /** @type {ScrapedTip[]} */
         const extra = []
         if (side) extra.push({ market: 'Match Result', pick: side === 'home' ? `${r.home} to win` : side === 'away' ? `${r.away} to win` : 'Draw', odds: null, oddsKind: null, confidence: null })
         if (r.goals === 'O' || r.goals === 'U') extra.push({ market: 'Total Goals', pick: r.goals === 'O' ? 'Over 2.5' : 'Under 2.5', odds: null, oddsKind: null, confidence: null })
         if (!extra.length && r.hg == null) continue
         map.set(`${norm(r.home)}|${norm(r.away)}`, {
           source: 'sv', hg: r.hg, ag: r.ag, home: r.home, away: r.away, link: r.link ?? soccerVitalUrl(d), league: r.league,
-          kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16), extra,
+          kickoffUtc, kickoff: kickoffUtc.slice(11, 16), extra,
         })
       }
     }
@@ -606,8 +688,8 @@ export async function scrapeSoccerVital(dateISO, { now = new Date(), tz = slateZ
     const started = !map.size && listed ? { listed, note: `All ${listed} of the day's listed matches have kicked off` } : { listed }
     return { map, report: { ...report(map.size), ...started } }
   } catch (e) {
-    logger('warn', 'source_failed', { source: 'soccervital', error: e.message })
-    return { map, report: report(map.size, e.message) }
+    logger('warn', 'source_failed', { source: 'soccervital', error: /** @type {Error} */ (e).message })
+    return { map, report: report(map.size, /** @type {Error} */ (e).message) }
   }
 }
 
@@ -622,9 +704,14 @@ export const SPORTSKEEDA_FOOTBALL_LISTINGS = [
 ]
 export const SPORTSKEEDA_MAX_ARTICLES = 60
 
-/** Football prediction articles linked from listing pages, once per fixture, in listing order. */
+/**
+ * Football prediction articles linked from listing pages, once per fixture, in listing order.
+ * @param {unknown[]} htmls
+ * @returns {ArticleLink[]}
+ */
 export function sportskeedaFootballLinks(htmls, cap = SPORTSKEEDA_MAX_ARTICLES) {
   const seen = new Set()
+  /** @type {ArticleLink[]} */
   const out = []
   for (const html of htmls) {
     for (const m of String(html).matchAll(/(?:https:\/\/www\.sportskeeda\.com)?(\/football\/([a-z0-9-]+?)-vs-([a-z0-9-]+?)-prediction-betting-tips[a-z0-9-]*)/g)) {
@@ -640,7 +727,7 @@ export function sportskeedaFootballLinks(htmls, cap = SPORTSKEEDA_MAX_ARTICLES) 
 const SK_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 // Full names first, so "march" is not read as "mar" + "ch"; "sept" before "sep".
 const SK_MONTH_RE = [...SK_MONTHS, 'sept', ...SK_MONTHS.map((m) => m.slice(0, 3))].join('|')
-const skMonth = (name) => SK_MONTHS.findIndex((m) => m.startsWith(name.slice(0, 3))) + 1
+const skMonth = (/** @type {string} */ name) => SK_MONTHS.findIndex((m) => m.startsWith(name.slice(0, 3))) + 1
 /**
  * The match date a Sportskeeda article slug states ("…-december-10th-2026",
  * "…-8th-december-2026", or a season form, "…-mar-18-2025-26-nba-season"), as YYYY-MM-DD;
@@ -648,6 +735,8 @@ const skMonth = (name) => SK_MONTHS.findIndex((m) => m.startsWith(name.slice(0, 
  * in the first year, earlier months in the second. A date only: the slug states no time, so
  * no kick-off is made from it (2026-12-12; season form 2026-12-13: a March NBA preview sat
  * on every slate because none was read).
+ * @param {unknown} path
+ * @returns {string | null}
  */
 export function sportskeedaSlugDate(path) {
   const mon = SK_MONTH_RE
@@ -675,6 +764,7 @@ export function sportskeedaSlugDate(path) {
 }
 
 export async function scrapeSportskeeda() {
+  /** @type {Map<string, ProviderEntry>} */
   const map = new Map()
   try {
     const listings = await Promise.allSettled(SPORTSKEEDA_FOOTBALL_LISTINGS.map((u) => getHtml(u)))
@@ -687,26 +777,32 @@ export async function scrapeSportskeeda() {
       const m = text.match(/Prediction:\s*[A-Za-z .'()&-]+?\s+(\d{1,2})-(\d{1,2})\s+[A-Za-z]/)
       const extra = extractTipLines(html)
       if (!m && !extra.length) return
+      const matchDate = sportskeedaSlugDate(l.path)
       map.set(`${norm(l.home)}|${norm(l.away)}`, {
         source: 'sk', hg: m ? +m[1] : null, ag: m ? +m[2] : null, extra,
         home: titleCase(l.home), away: titleCase(l.away),
         link: `https://www.sportskeeda.com${l.path}`,
-        ...(sportskeedaSlugDate(l.path) ? { matchDate: sportskeedaSlugDate(l.path) } : {}),
+        ...(matchDate ? { matchDate } : {}),
       })
     })
     logger('info', 'source_fetched', { source: 'sportskeeda', verdicts: map.size, articles: links.length })
     return { map, report: report(map.size) }
   } catch (e) {
-    logger('warn', 'source_failed', { source: 'sportskeeda', error: e.message })
-    return { map, report: report(map.size, e.message) }
+    logger('warn', 'source_failed', { source: 'sportskeeda', error: /** @type {Error} */ (e).message })
+    return { map, report: report(map.size, /** @type {Error} */ (e).message) }
   }
 }
 
-/** Parse one Sportskeeda non-football article into { tips, probs }. */
+/**
+ * Parse one Sportskeeda non-football article into { tips, probs }.
+ * @param {string} html @param {string} home @param {string} away
+ */
 export function parseSportskeedaArticle(html, home, away) {
   const text = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+  /** @type {Array<ScrapedTip & { source: string }>} */
   const tips = []
+  /** @type {{ home: number, draw: number, away: number } | undefined} */
   let probs
   const ml = text.match(/Moneyline:\s*([^()]+?)\s*\(([+-]?\d{2,4})\)\s*,?\s*([^()]+?)\s*\(([+-]?\d{2,4})\)/i)
   if (ml) {
@@ -715,16 +811,18 @@ export function parseSportskeedaArticle(html, home, away) {
     tips.push({ source: 'sk', market: 'Moneyline', pick: `${favName} to win`, odds: Math.min(oA, oB), oddsKind: 'quoted', confidence: null })
     // Implied win probabilities with the margin removed by the power method (A1), from the
     // exact decimal prices (the displayed odds are rounded), oriented home/away.
+    /** @type {number | null} */
     let pA = null
+    /** @type {number | null} */
     let pB = null
     try {
       ;[pA, pB] = demargin([exactDecimal(+ml[2]), exactDecimal(+ml[4])]).probs
     } catch { /* a quoted price that is not a valid decimal price above 1: no probabilities */ }
     // Orient A/B to home/away by name; only fall back to "A is home" when neither
     // team name can be matched at all.
-    const same = (x, name) => { const a = norm(x); const b = norm(name); return Boolean(a && b) && (a.includes(b) || b.includes(a)) }
+    const same = (/** @type {string} */ x, /** @type {string} */ name) => { const a = norm(x); const b = norm(name); return Boolean(a && b) && (a.includes(b) || b.includes(a)) }
     const aIsHome = same(ml[1], home) || same(ml[3], away) || !(same(ml[1], away) || same(ml[3], home))
-    if (pA != null) probs = aIsHome ? { home: pA, draw: 0, away: pB } : { home: pB, draw: 0, away: pA }
+    if (pA != null && pB != null) probs = aIsHome ? { home: pA, draw: 0, away: pB } : { home: pB, draw: 0, away: pA }
   }
   for (const t of extractTipLines(html)) tips.push({ source: 'sk', ...t })
   if (!tips.length) {
@@ -735,10 +833,14 @@ export function parseSportskeedaArticle(html, home, away) {
 }
 
 // ---------- Sportskeeda basketball / cricket ----------
+/** @param {string} route @param {string[]} sectionUrls */
 export async function scrapeSportskeedaSport(route, sectionUrls) {
+  /** @type {Map<string, { home: string, away: string, link: string, tips: Array<ScrapedTip & { source: string }>,
+   *   probs: { home: number, draw: number, away: number } | undefined, matchDate?: string }>} */
   const map = new Map()
   try {
     const seen = new Set()
+    /** @type {string[]} */
     const links = []
     let reachable = 0
     for (const url of sectionUrls) {
@@ -766,8 +868,8 @@ export async function scrapeSportskeedaSport(route, sectionUrls) {
     logger('info', 'source_fetched', { source: 'sportskeeda', route, verdicts: map.size })
     return { map, report: report(map.size) }
   } catch (e) {
-    logger('warn', 'source_failed', { source: 'sportskeeda', route, error: e.message })
-    return { map, report: report(map.size, e.message) }
+    logger('warn', 'source_failed', { source: 'sportskeeda', route, error: /** @type {Error} */ (e).message })
+    return { map, report: report(map.size, /** @type {Error} */ (e).message) }
   }
 }
 
