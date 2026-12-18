@@ -36,6 +36,7 @@ const FLOOR = [
   'scripts/lib/openrouter.mjs', 'scripts/lib/stats.mjs', 'server/assistant.mjs',
   'server/config.mjs', 'server/backup.mjs', 'scripts/redis-dump.mjs',
   'scripts/lib/http.mjs', 'scripts/lib/exclusions.mjs', 'scripts/lib/track-record.mjs',
+  'scripts/lib/odds-api.mjs', 'scripts/lib/match-stats.mjs', 'scripts/lib/openligadb.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

@@ -212,10 +212,11 @@ export function validateList(source, list, options = {}) {
 /**
  * Validate one raw The Odds API event before it is turned into an entry. Bookmaker outcomes
  * with an impossible price are removed (so they cannot skew the consensus average); the event
- * is rejected when its teams or start time are unusable.
+ * is rejected when its teams or start time are unusable. A returned event has usable team names
+ * and start time and only well-formed outcomes, so it is typed as the client's `OddsEvent`.
  * @param {unknown} event
  * @param {{ now?: Date }} [options]
- * @returns {{ event: Obj | null, problems: string[], pruned: number }}
+ * @returns {{ event: import('./odds-api.mjs').OddsEvent | null, problems: string[], pruned: number }}
  */
 export function validateOddsEvent(event, { now = new Date() } = {}) {
   if (!isObj(event)) return { event: null, problems: ['event is not an object'], pruned: 0 }
@@ -232,7 +233,8 @@ export function validateOddsEvent(event, { now = new Date() } = {}) {
       return ok
     }),
   }))
-  return { event: { ...event, bookmakers }, problems: [], pruned }
+  const checked = /** @type {import('./odds-api.mjs').OddsEvent} */ (/** @type {unknown} */ ({ ...event, bookmakers }))
+  return { event: checked, problems: [], pruned }
 }
 
 /**

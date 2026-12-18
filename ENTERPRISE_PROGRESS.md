@@ -171,16 +171,30 @@ final phase, not before.
   `TrSlate`, `LedgerRow`, `BacktestFilters`, `Acc`. `localDate` in `shared/dates.mjs` now
   declares that it takes a Date, ISO string or ms (its default had narrowed it to Date). No
   behaviour change.
+- [x] **Strict ratchet: the odds, statistics and OpenLigaDB clients** (iteration 23,
+  2026-12-18). `scripts/lib/odds-api.mjs` (The Odds API client and its consensus, per-book
+  spread and EV inputs), `scripts/lib/match-stats.mjs` (football-data.org statistics and
+  official kick-off times) and `scripts/lib/openligadb.mjs` (the UEFA results source) joined
+  the strict check: 116 errors fixed, and the explicit `any` in `openLigaResults`' report
+  parameter is gone. Typedefs for the external answers as far as they are read: `OddsEvent`,
+  `OddsBookmaker`, `OddsMarket`, `OddsOutcome`; `FdMatch`, `FdTeam`, `FdStandings`,
+  `FdTableRow`, `FdBody`; `OlMatch`, `OlFinal`, `OlFixture`. `validateOddsEvent`
+  (feed-validation) now returns an `OddsEvent`, since it has checked the teams, start time
+  and every outcome. `StatsError` declares `status`; the stats client's cache and fetch are
+  typed as interfaces (`StatsCache`, `StatsFetch`), so the database cache and test fakes fit.
+  One defensive change: a finished head-to-head meeting without a score no longer throws
+  (it would have dropped the statistics for every match in the run).
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 22): `server/` 146 (`app` 81,
+  noImplicitAny (measured 2026-12-18, after iteration 23): `server/` 146 (`app` 81,
   `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the `scripts/` files the server
-  imports add ~650 more (`fetch-predictions` 97, `providers` 87, `slate` 82, `match-stats`
-  64, `results` 49, `odds-api` 46, `statarea-results` 25, …). `src/` lib+hooks ~405. Stored
-  values that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each
-  reader should declare what it stored. Next: `odds-api.mjs`, then `match-stats.mjs` and the
-  results sources (`results.mjs` imports both), which unblock `app.mjs`. `build.mjs` waits
-  for `app.mjs`; `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their
-  dynamic imports of pipeline scripts. JSX components are not type-checked at all yet.
+  imports add ~530 more (`fetch-predictions` 96, `providers` 87, `slate` 82, `results` 48,
+  `dc-walkforward` 48, `dixon-coles` 41, `statarea-results` 25, `settlement` 22, `acca-ai`
+  20, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back (slates,
+  summaries) are still typed as parsed JSON: each reader should declare what it stored.
+  Next: the results sources (`statarea-results`, `soccervital-results`, then `results.mjs`),
+  which unblock `app.mjs`. `build.mjs` waits for `app.mjs`; `refresh.mjs`,
+  `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic imports of pipeline
+  scripts. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 
