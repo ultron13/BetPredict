@@ -71,7 +71,38 @@ const brotli = promisify(brotliCb)
 // the same time (28 ms against 22 ms); 11 is 62 kB but takes 2.9 s (2026-12-15).
 const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
 
-/** A response body built once (B-37): the JSON text, its Brotli and gzip forms and a strong ETag. */
+/**
+ * @typedef {import('express').Request} Request
+ * @typedef {import('express').Response} Response
+ * @typedef {Awaited<ReturnType<typeof jsonBody>>} Body
+ * @typedef {typeof import('../scripts/lib/store.mjs')} StoreModule
+ * @typedef {Pick<StoreModule, 'listDates' | 'getSlate' | 'ping' | 'acquireLock' | 'releaseLock'>
+ *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary'>>} AppStore
+ *   the slate store: the Redis module, or a fake with the same calls (slates come back as parsed JSON)
+ * @typedef {Awaited<ReturnType<typeof defaultGetDb>>} Db
+ * @typedef {{ secret: string | null, runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
+ *   tasks?: string[], minutes?: number }} CronOptions
+ * @typedef {{
+ *   store?: AppStore, trustProxy?: boolean | number | string[], distDir?: string, dataDir?: string,
+ *   corsOrigin?: boolean | string | string[], cacheTtlMs?: number, rateLimitPerMin?: number,
+ *   botGuardMode?: 'block' | 'log' | 'off', burstLimit?: number,
+ *   rateLimitStore?: ((name: string) => import('express-rate-limit').Store) | null,
+ *   idempotencyStore?: import('./idempotency.mjs').IdemStore, mfaKey?: Buffer | null, adminRequireMfa?: boolean,
+ *   healthTimeoutMs?: number, sloCacheMs?: number,
+ *   loadModel?: (opts: { warn: (detail: string) => void }) => ReturnType<typeof loadFootballModel>,
+ *   backupScheduled?: boolean, assistant?: ReturnType<typeof createAssistant>, assistantRatePerMin?: number,
+ *   db?: Db, secureCookie?: boolean, loginLimitPerWindow?: number, registerLimitPerWindow?: number,
+ *   refresher?: import('./refresh.mjs').Refresher | null,
+ *   autoUpdater?: ReturnType<typeof import('./auto-update.mjs').createAutoUpdater> | null,
+ *   refreshLimitPerWindow?: number, accessLog?: boolean, metricsToken?: string | null,
+ *   metrics?: ReturnType<typeof createMetrics>, cron?: CronOptions | null, log?: import('../shared/logger.mjs').LogFn,
+ * }} AppOptions
+ */
+
+/**
+ * A response body built once (B-37): the JSON text, its Brotli and gzip forms and a strong ETag.
+ * @param {unknown} value
+ */
 export async function jsonBody(value) {
   const text = JSON.stringify(value)
   const [br, gz] = await Promise.all([brotli(text, BROTLI), gzip(text)])
@@ -84,6 +115,7 @@ export async function jsonBody(value) {
 // every request reached the function, 0.4-5 s). Only 200s set it; errors are never cached.
 export const PUBLIC_CACHE = { 'Cache-Control': 'public, max-age=30', 'CDN-Cache-Control': 'max-age=60, stale-while-revalidate=300' }
 
+/** @param {Request} req @param {Response} res @param {Body} body */
 export function sendBody(req, res, body) {
   res.set('ETag', body.etag).vary('Accept-Encoding').type('application/json; charset=utf-8')
   if (req.fresh) return res.status(304).end()
@@ -95,7 +127,11 @@ export function sendBody(req, res, body) {
   return res.send(body.text)
 }
 
-/** Validate an optional ?date= query value. Returns { date } or { error }. */
+/**
+ * Validate an optional ?date= query value. Returns { date } or { error }.
+ * @param {unknown} raw
+ * @returns {{ date: string | undefined, error?: undefined } | { error: string, date?: undefined }}
+ */
 export function parseDateParam(raw) {
   if (raw === undefined) return { date: undefined }
   if (typeof raw !== 'string' || !DATE_RE.test(raw)) return { error: 'invalid_date' }
@@ -109,12 +145,18 @@ const STORE_DOWN_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EN
 const STORE_DOWN_NAMES = new Set(['ClientClosedError', 'ClientOfflineError', 'ConnectionTimeoutError', 'SocketClosedUnexpectedlyError'])
 
 /** True for errors that mean Redis could not be reached (store.mjs and node-redis), not a bug (V-17). */
-export function storeUnavailable(err) {
-  return Boolean(err) && (String(err.message ?? '').startsWith('redis:') || STORE_DOWN_CODES.has(err.code) || STORE_DOWN_NAMES.has(err.name))
+export function storeUnavailable(/** @type {unknown} */ err) {
+  const e = /** @type {{ message?: unknown, code?: unknown, name?: unknown }} */ (err)
+  return Boolean(err) && (String(e.message ?? '').startsWith('redis:') || STORE_DOWN_CODES.has(String(e.code)) || STORE_DOWN_NAMES.has(String(e.name)))
 }
 
+/**
+ * @template T
+ * @param {Promise<T>} p @param {number} ms @param {string} [label]
+ * @returns {Promise<T>}
+ */
 export const withTimeout = (p, ms, label = 'timeout') =>
-  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(label)), ms).unref?.())])
+  Promise.race([p, new Promise((/** @type {(v: never) => void} */ _, rej) => setTimeout(() => rej(new Error(label)), ms).unref?.())])
 
 // Lives in server/config.mjs with the other settings parsers (so the config module imports no
 // part of the app); re-exported here for existing callers.
@@ -123,8 +165,9 @@ export { parseTrustProxy } from './config.mjs'
 export const CACHE_SWEEP_AT = 100
 export const CACHE_MAX = 500
 
+/** @param {AppOptions} [options] */
 export function createApp({
-  store = defaultStore,
+  store = /** @type {AppStore} */ (defaultStore),
   trustProxy = /** @type {boolean | number | string[]} */ (false),
   distDir = undefined,
   // Where fetch/settle write the static fallback snapshots (public/data). Served at /data ahead
@@ -139,7 +182,7 @@ export function createApp({
   burstLimit = DEFAULT_BURST_LIMIT,
   // (name) => an express-rate-limit store shared by every API process (B-29); omitted, each
   // limiter counts in this process's memory.
-  rateLimitStore = /** @type {((name: string) => any) | null} */ (null),
+  rateLimitStore = null,
   // Idempotency-Key records (server/idempotency.mjs): Redis in production, memory by default.
   idempotencyStore = memoryIdempotencyStore(),
   // 32-byte key that encrypts second-factor secrets (MFA_KEY, B-31-b-1); null: no enrolment.
@@ -176,17 +219,22 @@ export function createApp({
   // Bounded (B-38): any valid date makes a key, and on Vercel an instance that never runs a
   // refresh never clears its map. Past CACHE_SWEEP_AT entries an insert drops the expired ones;
   // the map never holds more than CACHE_MAX (oldest dropped first).
+  /** @type {Map<string, { v: Promise<unknown>, t: number }>} */
   const cache = new Map()
+  /**
+   * @template T
+   * @param {string} key @param {() => T | Promise<T>} fn
+   * @returns {Promise<T>}
+   */
   function cached(key, fn) {
     const now = Date.now()
     const hit = cache.get(key)
-    if (hit && now - hit.t < cacheTtlMs) return hit.v
+    if (hit && now - hit.t < cacheTtlMs) return /** @type {Promise<T>} */ (hit.v)
     if (cache.size >= CACHE_SWEEP_AT) {
       for (const [k, e] of cache) if (now - e.t >= cacheTtlMs) cache.delete(k)
-      while (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value)
+      while (cache.size >= CACHE_MAX) cache.delete(/** @type {string} */ (cache.keys().next().value))
     }
-    const entry = { v: null, t: now }
-    entry.v = Promise.resolve().then(fn)
+    const entry = { v: Promise.resolve().then(fn), t: now }
     entry.v.catch(() => { if (cache.get(key) === entry) cache.delete(key) })
     cache.delete(key) // re-inserted last, so the oldest entry is the first one dropped
     cache.set(key, entry)
@@ -199,6 +247,11 @@ export function createApp({
   // 2026-12-14/15). The default stats and the dates index are also stored in Redis, reused while
   // no slate was written since (`slate:rev`) and for at most SUMMARY_MAX_AGE_MS, as the stats
   // depend on the clock too (the 48 h no-result-source mark).
+  /**
+   * @template T
+   * @param {string} name @param {() => T | Promise<T>} compute @param {{ fresh?: boolean }} [opts]
+   * @returns {Promise<T>}
+   */
   const summarised = async (name, compute, { fresh = false } = {}) => {
     if (!store.getRev || !store.getSummary || !store.saveSummary) return compute()
     let rev
@@ -214,14 +267,14 @@ export function createApp({
     if (fresh) await saved
     return value
   }
-  const statsFor = async (days, opts) => cached(`stats:${days}`, () => {
+  const statsFor = async (/** @type {number} */ days, /** @type {{ fresh?: boolean }} */ opts = {}) => cached(`stats:${days}`, () => {
     const compute = async () => computeStats((await loadRetained()).slates, new Date(), { days })
     return days === RETAIN_DAYS ? summarised('stats', compute, opts) : compute()
   })
-  const datesIndex = (opts) => cached('dates:summary', () => summarised('dates', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)), opts))
+  const datesIndex = (/** @type {{ fresh?: boolean }} */ opts = {}) => cached('dates:summary', () => summarised('dates', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)), opts))
   // After a scheduled run: drop this instance's copies and store freshly computed summaries, so
   // readers on cold instances find them instead of waiting 2-3 s to compute them.
-  const warmSummaries = async (task) => {
+  const warmSummaries = async (/** @type {string} */ task) => {
     if (task === 'backup') return
     cache.clear()
     await Promise.all([statsFor(RETAIN_DAYS, { fresh: true }), datesIndex({ fresh: true })])
@@ -236,13 +289,13 @@ export function createApp({
     })
   // The next two days' slates, saved ahead outside the dated index (I-20): the app shows them
   // as Tomorrow and the day after, so the assistant's tools can reach them too.
-  const loadAhead = (latest) =>
+  const loadAhead = (/** @type {string | undefined} */ latest) =>
     cached(`ahead:${latest}`, async () => {
       if (!latest) return []
       const raw = await Promise.all([1, 2].map((n) => store.getSlate(addDays(latest, n)).catch(() => null)))
       return raw.filter(Boolean).map(normalizeSlate)
     })
-  const resolveDate = async (req, res) => {
+  const resolveDate = async (/** @type {Request} */ req, /** @type {Response} */ res) => {
     const { date, error } = parseDateParam(req.query.date)
     if (error) { res.status(400).json({ error, message: 'date must be YYYY-MM-DD' }); return null }
     if (date) return date
@@ -310,19 +363,22 @@ export function createApp({
   const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics'])
   app.use('/api', (req, res, next) => {
     const until = activeExclusion(req.user)
-    if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user.role === 'admin' && req.path.startsWith('/admin'))) return next()
+    if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user?.role === 'admin' && req.path.startsWith('/admin'))) return next()
     res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account until then.` })
   })
 
+  /** @type {(fn: (req: Request, res: Response) => unknown) => import('express').RequestHandler} */
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
   // M-34: the pipeline's objectives, from the latest slate's build time, the recent job records
   // and the model file. Cached for a minute: a health check must stay cheap.
+  /** @type {{ at: number, value: ReturnType<typeof pipelineSlo> | null }} */
   let sloCache = { at: 0, value: null }
   const readSlo = async () => {
     if (sloCache.value && Date.now() - sloCache.at < sloCacheMs) return sloCache.value
     const dates = await store.listDates()
     const latest = dates[0] ? await store.getSlate(dates[0]) : null
+    /** @type {import('./slo.mjs').JobRecord[] | null} */
     let jobs = null
     try {
       // S-10: the last success of each type (kept however many jobs follow), plus the recent
@@ -404,7 +460,7 @@ export function createApp({
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
     const body = ticketCount
-      ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, ticketCount: (slate.accumulators || []).filter((a) => a.status === 'built').length }))
+      ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, ticketCount: (slate.accumulators || []).filter((/** @type {{ status?: string }} */ a) => a.status === 'built').length }))
       : packed
         ? await cached(`slate-body-packed:${date}`, () => jsonBody(packLegs(slate)))
         : await cached(`slate-body:${date}`, () => jsonBody(slate))
@@ -417,7 +473,7 @@ export function createApp({
     const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     res.set(PUBLIC_CACHE)
-      .json(slate.sports.map((s) => ({ key: s.key, name: s.name, icon: s.icon, count: s.count })))
+      .json(slate.sports.map((/** @type {{ key: string, name?: string, icon?: string, count?: number }} */ s) => ({ key: s.key, name: s.name, icon: s.icon, count: s.count })))
   }))
 
   app.get('/api/stats', route(async (req, res) => {
@@ -433,10 +489,11 @@ export function createApp({
   app.get('/api/backtest', route(async (req, res) => {
     const q = parseBacktestQuery(req.query)
     if (q.error) return res.status(400).json({ error: q.error, message: q.message })
-    const key = `backtest:${JSON.stringify(Object.entries(q.filters).sort())}`
+    const filters = /** @type {import('../scripts/lib/track-record.mjs').BacktestFilters} */ (q.filters)
+    const key = `backtest:${JSON.stringify(Object.entries(filters).sort())}`
     const body = await cached(key, async () => {
       const rows = await cached('backtest:ledger', async () => trackRecordLedger((await loadRetained()).slates))
-      return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, ...backtestReport(rows, q.filters) })
+      return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, ...backtestReport(rows, filters) })
     })
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
@@ -444,8 +501,9 @@ export function createApp({
   const HISTORY_STATUS = new Set(['won', 'lost', 'void', 'pending'])
   app.get('/api/accumulators/history', route(async (req, res) => {
     const status = req.query.status
-    if (status !== undefined && !HISTORY_STATUS.has(status)) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
-    const body = await cached(`history:${status ?? 'all'}`, async () => jsonBody(accumulatorHistory((await loadRetained()).slates, { status })))
+    if (status !== undefined && (typeof status !== 'string' || !HISTORY_STATUS.has(status))) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
+    const wanted = /** @type {string | undefined} */ (status)
+    const body = await cached(`history:${wanted ?? 'all'}`, async () => jsonBody(accumulatorHistory((await loadRetained()).slates, { status: wanted })))
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 
@@ -458,11 +516,12 @@ export function createApp({
 
   // Assistant settings an admin can change (ADM-07), read per request (cached briefly).
   // Without the database the server's own configuration applies.
+  /** @type {() => Promise<Partial<import('../scripts/lib/db.mjs').Settings>>} */
   const aiSettings = () => cached('ai-settings', async () => {
     try {
       return await (await getDb()).getSettings()
     } catch (e) {
-      log('warn', 'settings_unavailable', { error: e.message })
+      log('warn', 'settings_unavailable', { error: /** @type {Error} */ (e).message })
       return {}
     }
   })
@@ -491,7 +550,7 @@ export function createApp({
     const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
     try {
       await (await getDb()).cacheSet(QUOTA_KEY, { until: until.toISOString() }, Math.max(60, Math.ceil((until.getTime() - now.getTime()) / 1000)))
-    } catch (e) { log('warn', 'assistant_quota_not_recorded', { error: e.message }) }
+    } catch (e) { log('warn', 'assistant_quota_not_recorded', { error: /** @type {Error} */ (e).message }) }
   }
 
   app.get('/api/assistant', route(async (_req, res) => {
@@ -508,8 +567,10 @@ export function createApp({
   })
   app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
     res.set('Cache-Control', 'no-store')
-    const { messages: sent, error } = validateConversation(req.body?.messages)
-    if (error) return res.status(400).json({ error: 'invalid_request', message: error })
+    const checked = validateConversation(req.body?.messages)
+    if (checked.error) return res.status(400).json({ error: 'invalid_request', message: checked.error })
+    const sent = /** @type {import('./assistant.mjs').Turn[]} */ (checked.messages)
+    const question = /** @type {import('./assistant.mjs').Turn} */ (sent.at(-1))
     const convId = req.body?.conversationId
     if (convId != null && (typeof convId !== 'string' || convId.length > 64)) return res.status(400).json({ error: 'invalid_request', message: 'conversationId must be a string' })
     const { date, error: dateError } = parseDateParam(req.body?.date ?? undefined)
@@ -529,17 +590,17 @@ export function createApp({
       conv = await (await getDb()).getConversation(req.user.id, convId)
       if (!conv) return res.status(404).json({ error: 'conversation_not_found' })
     }
-    const messages = conv ? contextMessages(conv.messages, sent.at(-1)) : sent
+    const messages = conv ? contextMessages(conv.messages, question) : sent
     /** Store the question and answer (and the slip as it now stands). Never fails the reply. */
-    const persist = async (out) => {
+    const persist = async (/** @type {{ reply: string, slip?: unknown }} */ out) => {
       if (!req.user) return null
       try {
         const db = await getDb()
-        const c = conv ?? await db.createConversation(req.user.id, { title: titleFrom(sent.at(-1).content) })
-        await db.appendMessages(req.user.id, c.id, [sent.at(-1), { role: 'assistant', content: out.reply }], { slip: out.slip ?? req.body?.slip ?? null })
+        const c = conv ?? await db.createConversation(req.user.id, { title: titleFrom(question.content) })
+        await db.appendMessages(req.user.id, c.id, [question, { role: 'assistant', content: out.reply }], { slip: out.slip ?? req.body?.slip ?? null })
         return c.id
       } catch (e) {
-        log('error', 'conversation_not_saved', { error: e.message })
+        log('error', 'conversation_not_saved', { error: /** @type {Error} */ (e).message })
         return conv?.id ?? null
       }
     }
@@ -560,12 +621,12 @@ export function createApp({
     if (req.query.stream === '1' || String(req.get('accept') ?? '').includes('text/event-stream')) {
       res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' })
       res.flushHeaders()
-      const send = (event, data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
+      const send = (/** @type {string} */ event, /** @type {unknown} */ data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
       try {
         const out = await assistant.reply({ ...args, onStep: (step) => send('step', step), onText: (delta) => send('delta', delta) })
         send('done', { ...out, slateDate: slate?.slateDate ?? null, conversationId: await persist(out) })
       } catch (e) {
-        if (!(e instanceof AssistantError)) log('error', 'request_failed', { path: req.path, error: e.message })
+        if (!(e instanceof AssistantError)) log('error', 'request_failed', { path: req.path, error: /** @type {Error} */ (e).message })
         if (e instanceof AssistantError && e.code === 'assistant_quota') await noteQuota()
         send('error', { error: e instanceof AssistantError ? e.code : 'assistant_unavailable' })
       }
@@ -615,14 +676,14 @@ export function createApp({
   }
 
   // Central error handler: log the detail, return a stable shape.
-  app.use((err, req, res, _next) => {
+  app.use(/** @type {import('express').ErrorRequestHandler} */ ((err, req, res, _next) => {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_request', message: 'body must be valid JSON' })
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' })
     log('error', 'request_failed', { path: req.path, error: err.message, requestId: req.id })
     // V-17: the database being out of reach is temporary, not a bug: 503 tells clients to retry.
     if (storeUnavailable(err)) return res.set({ 'Retry-After': '30', 'Cache-Control': 'no-store' }).status(503).json({ error: 'service_unavailable', requestId: req.id })
     res.status(500).json({ error: 'internal_error', requestId: req.id })
-  })
+  }))
 
   app.locals.clearCache = () => cache.clear()
   app.locals.cacheSize = () => cache.size

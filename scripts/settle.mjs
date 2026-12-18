@@ -61,7 +61,7 @@ const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-export async function run({ dataDir = DATA, store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
+export async function run({ dataDir = /** @type {string | null} */ (DATA), store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
   await store.getClient()
   try {
     const dates = await store.listDates()

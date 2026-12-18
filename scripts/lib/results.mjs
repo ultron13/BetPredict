@@ -160,7 +160,7 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
 /**
  * Final scores from every source, in order of trust (see addResult), with a report per source.
  * @param {string[]} dates
- * @param {{ dataDir?: string, log?: { log(...args: unknown[]): void, warn(...args: unknown[]): void },
+ * @param {{ dataDir?: string | null, log?: { log(...args: unknown[]): void, warn(...args: unknown[]): void },
  *   env?: Record<string, string | undefined>, fetchImpl?: import('./match-stats.mjs').StatsFetch,
  *   sleep?: (ms: number) => Promise<unknown>, now?: Date }} [opts]
  */

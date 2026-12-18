@@ -43,18 +43,37 @@ export const IN_PROCESS_STEPS = {
   },
 }
 
+/**
+ * @typedef {string[] | (() => Promise<void>)} Step a child process's arguments, or a function run in this process
+ * @typedef {{ exitCode: number, error?: string }} StepOutcome
+ * @typedef {{ startedAt: string, endedAt: string, by: string | null, exitCode: number,
+ *   steps: Array<{ name: string } & StepOutcome>, error?: string }} LastRun
+ * @typedef {{ startedAt: string, by: string | null, pid: number | null, steps: string[], step?: string,
+ *   done?: Promise<LastRun> }} CurrentRun
+ * @typedef {{ pid?: number, on(event: string, listener: (value: unknown) => void): unknown }} Child
+ * @typedef {(command: string, args: string[], options: { stdio: 'ignore', env: NodeJS.ProcessEnv }) => Child} SpawnFn
+ * @typedef {ReturnType<typeof createRefresher>} Refresher
+ */
+
+/**
+ * @param {{ spawn?: SpawnFn, command?: string, args?: string[] | null, steps?: Record<string, Step>,
+ *   log?: import('../shared/logger.mjs').LogFn, now?: () => Date, onDone?: (last: LastRun) => void }} [options]
+ */
 export function createRefresher({
   spawn = nodeSpawn, command = process.execPath, args = null,
-  steps = /** @type {Record<string, string[] | (() => Promise<void>)>} */ (STEPS),
-  log = (..._args) => {}, now = () => new Date(), onDone = (..._args) => {},
+  steps = /** @type {Record<string, Step>} */ (STEPS),
+  log = () => {}, now = () => new Date(), onDone = () => {},
 } = {}) {
-  /** @type {null | { startedAt: string, by: string | null, pid: number | null, steps: string[], step?: string }} */
+  /** @type {CurrentRun | null} */
   let current = null
+  /** @type {LastRun | null} */
   let last = null
 
   // One step: a function runs in this process (IN_PROCESS_STEPS), anything else is the
   // arguments of a child process. Resolves to { exitCode, error? }; never rejects.
+  /** @type {(step: Step) => Promise<StepOutcome>} */
   const runStep = (step) => typeof step === 'function' ? runInProcess(step) : spawnStep(step)
+  /** @type {(fn: () => Promise<void>) => Promise<StepOutcome>} */
   const runInProcess = async (fn) => {
     try {
       await fn()
@@ -63,19 +82,21 @@ export function createRefresher({
       return { exitCode: 1, error: e instanceof Error ? e.message : String(e) }
     }
   }
+  /** @type {(stepArgs: string[]) => Promise<StepOutcome>} */
   const spawnStep = (stepArgs) => new Promise((resolve) => {
+    /** @type {Child} */
     let child
     try {
       child = spawn(command, stepArgs, { stdio: 'ignore', env: process.env })
     } catch (e) {
-      resolve({ exitCode: -1, error: e.message })
+      resolve({ exitCode: -1, error: /** @type {Error} */ (e).message })
       return
     }
     if (current) current.pid = child.pid ?? null
     let settled = false
-    const done = (exitCode, error) => { if (!settled) { settled = true; resolve({ exitCode, ...(error ? { error } : {}) }) } }
-    child.on('exit', (code) => done(code ?? -1))
-    child.on('error', (e) => done(-1, e.message))
+    const done = (/** @type {number} */ exitCode, /** @type {string} */ error = '') => { if (!settled) { settled = true; resolve({ exitCode, ...(error ? { error } : {}) }) } }
+    child.on('exit', (code) => done(/** @type {number | null} */ (code) ?? -1))
+    child.on('error', (e) => done(-1, /** @type {Error} */ (e).message))
   })
 
   return {
@@ -87,16 +108,22 @@ export function createRefresher({
      * Starts a run of `names` (default fetch then settle, or the single `args` command when
      * one was configured). Returns the run, or null when one is already running. The run
      * stops at the first failed step. `done` (on the returned run) resolves with `last`.
+     * @param {string | null | undefined} by
+     * @param {string[]} [names]
+     * @returns {CurrentRun | null}
      */
     start(by, names = FULL_RUN) {
       if (current) return null
+      /** @type {Array<[string, Step]>} */
       const plan = args ? [['custom', args]] : names.filter((n) => steps[n]).map((n) => [n, steps[n]])
       const startedAt = now().toISOString()
       current = { startedAt, by: by ?? null, pid: null, steps: plan.map(([n]) => n) }
       const run = current
       log('info', 'refresh_started', { by, steps: run.steps })
       const finished = (async () => {
+        /** @type {LastRun['steps']} */
         const results = []
+        /** @type {StepOutcome} */
         let outcome = { exitCode: 0 }
         for (const [name, stepArgs] of plan) {
           run.step = name
@@ -107,8 +134,9 @@ export function createRefresher({
         last = { startedAt, endedAt: now().toISOString(), by: by ?? null, exitCode: outcome.exitCode, steps: results, ...(outcome.error ? { error: outcome.error } : {}) }
         current = null
         log(outcome.exitCode === 0 ? 'info' : 'error', 'refresh_finished', { exitCode: outcome.exitCode, error: outcome.error, steps: results.map((r) => `${r.name}:${r.exitCode}`).join(' ') })
-        try { onDone(last) } catch { /* a listener must not break the refresher */ }
-        return last
+        const ended = last
+        try { onDone(ended) } catch { /* a listener must not break the refresher */ }
+        return ended
       })()
       Object.defineProperty(run, 'done', { value: finished, enumerable: false })
       return run

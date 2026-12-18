@@ -6,16 +6,18 @@
 // retired placeholder picks never. `backtestReport(rows, filters)` filters those rows by sport,
 // league, market group, source and slate date range and reports:
 //
-//   - hit rate = won ÷ (won + lost), with its 95 % Wilson interval (voids excluded);
+//   - hit rate = won ÷ (won + lost), with its 95 % Wilson interval (voids excluded; a quarter
+//     line's half win counts as won and its half loss as lost);
 //   - a flat-stake backtest: one unit on every graded pick that carries a real price (a
 //     bookmaker's or one quoted by the source; never the model's own fair price). A win
-//     returns odds − 1, a loss −1, a void 0 and is not staked. Yield = profit ÷ staked, with a
+//     returns odds − 1, a loss −1, a half win (odds − 1) ÷ 2, a half loss −0.5, a void 0 and
+//     is not staked. Yield = profit ÷ staked, with a
 //     95 % Student-t interval over the per-pick returns (it says whether the yield can be told
 //     from zero, like the Wilson interval does for a hit rate);
 //   - the same figures by source, market, league and sport, and the cumulative profit per day.
 //
 // Past results only: a positive backtest yield does not predict future returns.
-import { marketGroup } from '../../shared/predictions.mjs'
+import { marketGroup, TIP_GRADES } from '../../shared/predictions.mjs'
 import { dedupeSlates } from '../../shared/identity.mjs'
 import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 import { tCritical95 } from '../../shared/value.mjs'
@@ -27,7 +29,7 @@ import { isValidOdds } from '../../shared/slip.mjs'
  * @typedef {{ id: string, home?: string | null, away?: string | null, league?: unknown, tips?: Tip[],
  *   result?: { tipResults?: unknown } | null }} TrMatch
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
- * @typedef {'won' | 'lost' | 'void'} Grade
+ * @typedef {import('../../shared/predictions.mjs').TipGrade} Grade
  * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
  *   odds: number | null }} LedgerRow
  * @typedef {{ sport?: string, league?: string, market?: string, source?: string, from?: string, to?: string }} BacktestFilters
@@ -35,8 +37,6 @@ import { isValidOdds } from '../../shared/slip.mjs'
  *   sum: number, sumSq: number }} Acc
  */
 
-/** @type {Set<unknown>} */
-const GRADES = new Set(['won', 'lost', 'void'])
 /** Prices a bettor could actually have taken. */
 const REAL_PRICE = new Set(/** @type {Array<string | null | undefined>} */ (['bookmaker', 'quoted']))
 export const UNKNOWN_LEAGUE = 'Unknown league'
@@ -67,7 +67,7 @@ export function trackRecordLedger(allSlates) {
         const seenTips = new Set()
         ;(m.tips ?? []).forEach((t, i) => {
           const grade = /** @type {Grade} */ (grades[i])
-          if (!GRADES.has(grade) || t.retired) return
+          if (!TIP_GRADES.has(grade) || t.retired) return
           const tk = `${t.source}|${t.market}|${t.pick}`.toLowerCase()
           if (seenTips.has(tk)) return
           seenTips.add(tk)
@@ -113,11 +113,12 @@ const blank = () => ({ won: 0, lost: 0, void: 0, priced: 0, staked: 0, profit: 0
 
 /** @param {Acc} acc @param {LedgerRow} row */
 function add(acc, row) {
-  acc[row.grade]++
+  const g = row.grade
+  acc[g === 'half-won' ? 'won' : g === 'half-lost' ? 'lost' : g]++
   if (row.odds == null) return
   acc.priced++
-  if (row.grade === 'void') return
-  const ret = row.grade === 'won' ? row.odds - 1 : -1
+  if (g === 'void') return
+  const ret = g === 'won' ? row.odds - 1 : g === 'half-won' ? (row.odds - 1) / 2 : g === 'half-lost' ? -0.5 : -1
   acc.staked++
   acc.profit += ret
   acc.sum += ret

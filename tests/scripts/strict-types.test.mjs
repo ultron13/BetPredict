@@ -41,7 +41,9 @@ const FLOOR = [
   'scripts/lib/models/dc-dynamic.mjs', 'scripts/lib/models/football-model.mjs', 'scripts/lib/models/model-monitor.mjs',
   'scripts/lib/providers.mjs', 'scripts/lib/statarea-results.mjs', 'scripts/lib/soccervital-results.mjs',
   'scripts/lib/results.mjs', 'scripts/lib/settlement.mjs', 'scripts/lib/acca-ai.mjs',
-  'scripts/lib/slate.mjs', 'scripts/settle.mjs',
+  'scripts/lib/slate.mjs', 'scripts/settle.mjs', 'scripts/fetch-predictions.mjs',
+  'server/refresh.mjs', 'server/cron.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
+  'scripts/lib/bettingexpert-tips.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

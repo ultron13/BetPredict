@@ -36,6 +36,12 @@ export const PROVIDERS = [
     reportKey: 'bettingexpert', tipSources: [],
   },
   {
+    id: 'bet', name: 'bettingexpert tipsters', url: 'https://www.bettingexpert.com', kind: 'expert',
+    method: 'Scraped (HTML)', sports: 'All nine sports',
+    supplies: 'Community tipsters\' picks in every market (result, totals, BTTS, Asian and European handicap, draw no bet, double chance and more) with their quoted prices',
+    reportKey: 'bet', tipSources: ['bet'],
+  },
+  {
     id: 'sm', name: 'SportsMole', url: 'https://www.sportsmole.co.uk', kind: 'expert',
     method: 'Scraped (HTML)', sports: 'Football', supplies: 'Scoreline verdicts → result, score, goals, BTTS',
     reportKey: 'sm', tipSources: ['sm'],

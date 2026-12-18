@@ -35,7 +35,7 @@ return 0`
 /** @typedef {{ totalHits: number, resetTime: Date | undefined }} Hits */
 
 /**
- * @param {{ getClient: () => Promise<RateRedis>, prefix: string, log?: (level: string, msg: string, meta?: object) => void }} opts
+ * @param {{ getClient: () => Promise<RateRedis>, prefix: string, log?: import('../shared/logger.mjs').LogFn }} opts
  */
 export function redisRateStore({ getClient, prefix, log = () => {} }) {
   let windowMs = 60_000

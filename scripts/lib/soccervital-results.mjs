@@ -13,7 +13,7 @@ import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
  * @typedef {{ source?: string, competition?: string | null, abandoned?: boolean, rescheduledTo?: string | null,
  *   checkedAt?: string }} Postponement
  * @typedef {{ home?: string | null, away?: string | null, kickoffUtc?: string | null, result?: unknown,
- *   postponed?: Postponement | null, tips?: Array<{ source?: string, sourceUrl?: string }> }} SrMatch
+ *   postponed?: Postponement | null, tips?: Array<{ source?: string, sourceUrl?: string | null }> }} SrMatch
  * @typedef {{ slateDate?: string, sports?: Array<{ key: string, matches?: SrMatch[] }> }} SrSlate
  * @typedef {{ home?: string | null, away?: string | null, hg: number, ag: number, date?: string }} SrFinal
  */

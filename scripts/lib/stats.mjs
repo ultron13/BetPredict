@@ -391,7 +391,9 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         if (!Array.isArray(grades)) continue
         const seenTips = new Set()
         ;(m.tips ?? []).forEach((t, i) => {
-          const g = grades[i]
+          // A quarter line's half win counts as won and its half loss as lost (the side was right
+          // or wrong); the backtest prices them exactly (scripts/lib/track-record.mjs).
+          const g = grades[i] === 'half-won' ? 'won' : grades[i] === 'half-lost' ? 'lost' : grades[i]
           if (g !== 'won' && g !== 'lost' && g !== 'void') return
           const source = t.source ?? 'unknown'
           const tk = `${t.source}|${t.market}|${t.pick}`.toLowerCase()

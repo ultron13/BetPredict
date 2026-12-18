@@ -30,23 +30,32 @@ export const CRON_LOCK = 'refresh'
 // a call cut off at the limit frees it well before the next hourly run.
 export const CRON_LOCK_TTL_MS = 6 * 60_000
 
-const digest = (s) => createHash('sha256').update(String(s)).digest()
+const digest = (/** @type {unknown} */ s) => createHash('sha256').update(String(s)).digest()
 
-/** True when `header` is exactly `Bearer <secret>`. Equal-length digests: no timing leak. */
+/**
+ * True when `header` is exactly `Bearer <secret>`. Equal-length digests: no timing leak.
+ * @param {unknown} header @param {string | null | undefined} secret
+ */
 export function bearerMatches(header, secret) {
   if (!secret || typeof header !== 'string' || !header.startsWith('Bearer ')) return false
   return timingSafeEqual(digest(header.slice('Bearer '.length)), digest(secret))
 }
 
 /**
+ * The job record calls a run makes (scripts/lib/db.mjs).
+ * @typedef {{ createJob(type: string, meta?: object): Promise<{ id: string | number }>,
+ *   finishJob(id: string | number, patch: { status: string, error: string | null }): Promise<unknown> }} CronDb
+ */
+
+/**
  * @param {{
  *   secret: string | null,
- *   store: { acquireLock: Function, releaseLock: Function, listDates: Function, getSlate: Function },
- *   getDb: () => Promise<any>,
+ *   store: import('./auto-update.mjs').SlateStore & { acquireLock(name: string, owner: string, ttlMs: number): Promise<boolean> },
+ *   getDb: () => Promise<CronDb>,
  *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
  *   tasks?: string[],
  *   now?: () => Date, minutes?: number, lockTtlMs?: number,
- *   log?: (level: string, msg: string, extra?: object) => void,
+ *   log?: import('../shared/logger.mjs').LogFn,
  *   afterRun?: ((task: string) => unknown) | null,
  * }} options
  */
@@ -64,7 +73,9 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
 
     const owner = randomUUID()
     let locked = false
+    /** @type {CronDb | null} */
     let db = null
+    /** @type {{ id: string | number } | null} */
     let job = null
     const startedAt = Date.now()
     try {
@@ -75,7 +86,7 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
       }
       if (task === 'fetch') {
         const dates = await store.listDates()
-        const latest = dates[0] ? await store.getSlate(dates[0]) : null
+        const latest = /** @type {import('./auto-update.mjs').LatestSlate | null} */ (dates[0] ? await store.getSlate(dates[0]) : null)
         if (!decideSteps(latest, now(), minutes).includes('fetch')) {
           log('info', 'cron_skipped', { task, reason: 'fresh', slateDate: latest?.slateDate })
           return res.json({ task, status: 'skipped', reason: 'fresh', slateDate: latest?.slateDate ?? null })
@@ -85,16 +96,16 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
         db = await getDb()
         job = await db.createJob(`cron:${task}`, { by: 'schedule' })
       } catch (e) {
-        log('warn', 'cron_job_record_failed', { task, error: e.message })
+        log('warn', 'cron_job_record_failed', { task, error: /** @type {Error} */ (e).message })
       }
       log('info', 'cron_started', { task, jobId: job?.id ?? null })
       const out = await runStep(task)
       const status = out.exitCode === 0 ? 'ok' : 'error'
       // Rebuild what the run changed (the stored stats and dates) before answering, so the first
       // reader after a run is not the one who waits for them (2026-12-15). Never fails the run.
-      if (status === 'ok' && afterRun) await Promise.resolve().then(() => afterRun(task)).catch((e) => log('warn', 'cron_after_run_failed', { task, error: e.message }))
+      if (status === 'ok' && afterRun) await Promise.resolve().then(() => afterRun(task)).catch((/** @type {Error} */ e) => log('warn', 'cron_after_run_failed', { task, error: e.message }))
       const durationMs = Date.now() - startedAt
-      if (job) await db.finishJob(job.id, { status, error: out.error ?? null }).catch((e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
+      if (job && db) await db.finishJob(job.id, { status, error: out.error ?? null }).catch((/** @type {Error} */ e) => log('warn', 'cron_job_record_failed', { task, error: e.message }))
       log(status === 'ok' ? 'info' : 'error', 'cron_finished', { task, status, durationMs, jobId: job?.id ?? null, ...(out.error ? { error: out.error } : {}) })
       // A failed run is a problem document (server/problem.mjs): its numeric status replaces the
       // run's 'error'; the job id, duration and the step's error stay as extension members.
@@ -102,20 +113,25 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
         ? res.json({ task, status, durationMs, jobId: job?.id ?? null })
         : res.status(500).json({ error: 'cron_step_failed', message: out.error ?? 'The step failed.', task, durationMs, jobId: job?.id ?? null })
     } catch (e) {
-      log('error', 'cron_failed', { task, error: e.message })
-      if (job) await db.finishJob(job.id, { status: 'error', error: e.message }).catch(() => {})
+      const err = /** @type {Error} */ (e)
+      log('error', 'cron_failed', { task, error: err.message })
+      if (job && db) await db.finishJob(job.id, { status: 'error', error: err.message }).catch(() => {})
       return res.status(500).json({ task, status: 'error', error: 'cron_failed' })
     } finally {
-      if (locked) await store.releaseLock(CRON_LOCK, owner).catch((e) => log('warn', 'cron_unlock_failed', { task, error: e.message }))
+      if (locked) await store.releaseLock(CRON_LOCK, owner).catch((/** @type {Error} */ e) => log('warn', 'cron_unlock_failed', { task, error: e.message }))
     }
   })
   return r
 }
 
-/** runStep for cronRouter from a refresher: one named step, waited for. Never rejects. */
+/**
+ * runStep for cronRouter from a refresher: one named step, waited for. Never rejects.
+ * @param {import('./refresh.mjs').Refresher} refresher
+ * @returns {(task: string) => Promise<{ exitCode: number, error?: string }>}
+ */
 export const stepRunner = (refresher) => async (task) => {
   const run = refresher.start('cron', [task])
   if (!run) return { exitCode: -1, error: 'refresh_running' }
-  const last = await run.done
+  const last = /** @type {import('./refresh.mjs').LastRun} */ (await run.done)
   return { exitCode: last.exitCode, ...(last.error ? { error: last.error } : {}) }
 }

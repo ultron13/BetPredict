@@ -221,14 +221,44 @@ final phase, not before.
   `resultSource` reuse the accumulator and coverage types so the two cannot drift.
   `settle.mjs`'s competition-naming step is typed. `exclusions.mjs` accepts tips without a
   source (they were never counted). No behaviour change.
-- [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 27): `server/` 146 (`app` 81,
-  `auto-update` 29, `refresh` 20, `cron` 10, `build` 6); the main fetch script
-  `fetch-predictions.mjs` adds 94. `src/` lib+hooks ~405. `app.mjs` is blocked only
-  through `cron.mjs`, whose scheduled steps import `fetch-predictions.mjs`. Stored values
-  that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON: each
-  reader should declare what it stored. Next: `fetch-predictions.mjs`, then `refresh`,
-  `auto-update`, `cron`, `app` and `build`. JSX components are not type-checked at all yet.
+- [x] **Docker image build fixed** (2026-12-18). Since iteration 11 `vite.config.js` imports
+  `scripts/lib/route-preload.mjs`, which the Dockerfile's build stage did not copy, so CI's
+  `image` job failed. The stage now copies it, and `tests/server/dockerfile.test.mjs` follows
+  every local import of `vite.config.js` and fails if the build stage misses one.
+- [x] **Strict ratchet: the main fetch script** (iteration 28, 2026-12-18).
+  `scripts/fetch-predictions.mjs` joins `tsconfig.strict.json` and the ratchet floor. It
+  declares the run's integration report (`SourceReport`), the published tickets and their
+  metadata (`Ticket`, `AccMeta`) and the slate it saves (`FetchSlate`); each scraper's result
+  is checked by a typed `checked()` call instead of an index into a list of ids. `todayISO`
+  now promises a string (the current time always has a local date). Two shared types were
+  widened to match the data: a SoccerVital tip's `sourceUrl` may be `null`, and a stored
+  mixed batch's `id` is optional. No behaviour change.
+- [x] **Strict ratchet: the scheduled-update modules** (iteration 29, 2026-12-18).
+  `server/refresh.mjs`, `server/cron.mjs` and `server/auto-update.mjs` join
+  `tsconfig.strict.json` and the ratchet floor. The refresher declares its steps, a step's
+  outcome, the run in progress and the last run (`Step`, `StepOutcome`, `CurrentRun`,
+  `LastRun`) and the small part of a child process it uses, so test fakes still fit. The
+  scheduled-job router's store and job record are declared shapes instead of `Function` and
+  `Promise<any>` (its last explicit `any`). `createAutoUpdater` now requires its refresher and
+  store in its type, as every caller already passed them. The fetch script's `out` and the
+  settle script's `dataDir` accept `null` in their types, which Vercel already passes. No
+  behaviour change.
+- [x] **Strict ratchet: the main app and its wiring** (iteration 30, 2026-12-18).
+  `server/app.mjs` and `server/build.mjs` join `tsconfig.strict.json` and the ratchet floor,
+  so every file in `server/` and `api/` now passes strict + noImplicitAny. `createApp` has a
+  declared options type (`AppOptions`); its store is a subset of the Redis store module, so
+  slates still come back as parsed JSON (see below). The in-process cache, the stored-summary
+  helper and `withTimeout` are generic, and route handlers get Express's request and response
+  types through a typed `route()` wrapper. The last explicit `any` (the rate-limit store) is
+  now `express-rate-limit`'s `Store`; `@types/cors` and `@types/compression` were added as dev
+  dependencies. Every module that takes a logger now uses the shared `LogFn` type. Two shared
+  types were widened to match the data: a job record's `finishedAt` may be `null`, and the
+  favourite's hit rate in the stats may be `null` before any match settles (the consensus
+  estimate already returned nothing then; its guard now says so). No behaviour change.
+- [ ] Continue the strict ratchet into the frontend: `src/` lib+hooks ~405 strict errors.
+  Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed
+  JSON: each reader should declare what it stored. JSX components are not type-checked at
+  all yet.
 
 ## Phase 2: Database, caching and data integrity
 
@@ -337,6 +367,28 @@ final phase, not before.
   User-Agent only meets the burst limit. A proof-of-work or managed challenge (e.g. Vercel
   BotID / Turnstile) on the public reads, if `bp_bot_refusals_total` and traffic show the need.
 
+- [x] **bettingexpert tipsters as an expert source (`bet`), user request 2026-12-18.**
+  `scripts/lib/bettingexpert-tips.mjs` (strict-typed): the fixture lists already read give each
+  match's tip count; the match pages of listed fixtures with tips (up to 40 a run, busiest
+  first, 4 at a time) give the community tips. Each tip's market is written in the app's
+  vocabulary (result, totals by sport unit, BTTS, Asian handicap "<team> <line>", European
+  handicap, draw no bet, double chance), any other market is kept as "Other (<code>)"; one pick
+  per market (majority, a tie keeps none) at the median quoted price, the note naming the
+  tipsters and their yield. Entries pass feed validation and join their fixture's extras beside
+  the other sources. Registered in `shared/sources.mjs`, the slate's source list and the Data
+  Sources page; reported per run as `bet`. Live check 2026-12-18: 9 of 10 pages gave picks
+  across 7 markets.
+
+- [x] **Grading handicap, draw-no-bet and double-chance tips (user request 2026-12-18).**
+  `gradeTip` (`shared/predictions.mjs`) grades every tip for the ledger: `settleTip`'s markets,
+  plus Asian handicap (any line up to ±100, split notation, loose team names; quarter lines via
+  the score-matrix settler give `half-won` / `half-lost`), European handicap (three-way), draw no
+  bet, double chance (names or 1X/X2/12) and quarter-line totals. `gradeTips` uses it, so new
+  settlements store half grades in `tipResults`. The backtest prices half grades exactly
+  (± half the stake) and counts them by side in the hit rate; the prediction statistics count
+  them as won / lost; a ticket leg on a quarter line is still graded whole from the score.
+  Handicaps are their own market groups. Matches settled earlier keep their grades.
+
 ## Phase 4: Security, auth and compliance
 
 - [~] Sessions with secure cookies, CSRF header guard, admin role, optional/required admin MFA.
@@ -432,3 +484,7 @@ running fully in production. Not out of scope; not to be started early.
   the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.
+- `bet` totals marked "in ordinary time" (basketball, ice hockey) are graded against final
+  scores, which may include overtime; ice-hockey "to win" tips may be three-way regulation time.
+- bettingexpert's terms of use have not been reviewed for the tipster pages (`bet`), as for its
+  fixture lists; review before relying on it in production.
