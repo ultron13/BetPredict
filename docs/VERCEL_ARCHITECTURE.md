@@ -15,8 +15,8 @@ browser ──► Vercel CDN ──► dist/ (Vite build: index.html, /assets/*)
                                      the same Express 5 app as the server (server/app.mjs)
                                            │
                                            ▼
-                                  Upstash Redis (rediss://, iad1): slates, accounts,
-                                  sessions, rate limits, locks, jobs
+                                  Redis Cloud (rediss://, iad1; Upstash until 2026-12-17):
+                                  slates, accounts, sessions, rate limits, locks, jobs
 Vercel Schedules ──POST + Bearer CRON_SECRET──► /api/cron/fetch | settle | summaries
 ```
 

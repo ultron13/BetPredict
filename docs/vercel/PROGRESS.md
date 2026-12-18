@@ -906,3 +906,22 @@ The owner accepted the Redis Cloud terms (OA-10) and said "continue".
 - **Report fixed:** the Scheduled jobs row counted 4 schedules (now 5, with
   `summaries-daytime`), and item 4 still named the old `vercel/deploy` branch.
 - **Acceptance:** all 16 rows of 20.19 still met.
+
+## 2026-12-17: production down (Upstash quota), moved to Redis Cloud, Redis usage cut
+
+- **Symptom:** `/` 200, but `/api/health` 503 `redis:false`, `/api/slate` 503, every schedule
+  failing. Logs: `[redis] ERR This database has reached current Fixed plan limits`. Even
+  `PING` was refused, so it was the monthly command/bandwidth quota, not the 256 MB size
+  (which blocks only writes). Backups of 2026-12-16 and 2026-12-17 had failed.
+- **Owner's choice:** move to another Redis (not pay for Upstash), reusing the free Redis
+  Cloud database (previews lose theirs).
+- **Done:** backup of 2026-12-15 02:15 UTC (checksum OK, 231 keys, 9.4 MB in memory)
+  restored into `betpredict-redis-preview`; storage connections moved; production redeployed
+  (`betpredict-i1m4xqwz4`). Health 200 `redis:true`; `/api/slate`, `/api/stats`,
+  `/api/dates` 200; `cron:summaries` ok 17:57 UTC, `cron:fetch` ok 18:06 UTC (2026-12-17
+  slate, 52 matches). Steps in `docs/VERCEL_DATABASE.md`.
+- **Usage cut (PR):** slates and summaries Brotli-packed; job lists by one `MGET`; health
+  reads no job list when the last-success copies exist; `npm run repack-slates`. Measured
+  before/after in `docs/VERCEL_DATABASE.md` (health 210 → 9 commands; stats 7.7 MB → 46 KB;
+  database 9.4 → 1.7 MB).
+- **Open:** OA-11 (a persistent production database, and previews' own again).

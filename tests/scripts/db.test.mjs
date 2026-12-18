@@ -10,6 +10,7 @@ function fakeRedisClient() {
   const m = memoryKv()
   return {
     get: (k) => m.get(k),
+    mGet: (keys) => m.mGet(keys),
     set: async (k, v, o = {}) => (o.NX ? ((await m.setNX(k, v, { ttlSec: o.EX })) ? 'OK' : null) : (await m.set(k, v, { ttlSec: o.EX }), 'OK')),
     del: (k) => m.del(k),
     zAdd: (k, [{ score, value }]) => m.zAdd(k, score, value),
@@ -224,6 +225,18 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       expect(await small.getJob(bad.id)).toMatchObject({ status: 'error' })
       expect((await small.listJobs(10, { failures: true })).map((x) => x.id)).toEqual([bad.id])
     })
+    it('lists jobs with one multi-key read, skipping corrupt records (2026-12-17)', async () => {
+      const spy = vi.spyOn(kv, 'get')
+      const quiet = createDb(kv, { log: { warn: () => {} } })
+      const a = await quiet.createJob('settle')
+      vi.advanceTimersByTime(1000)
+      const b = await quiet.createJob('fetch')
+      await kv.set(`job:${a.id}`, '{not json')
+      spy.mockClear()
+      expect((await quiet.listJobs(10)).map((x) => x.id)).toEqual([b.id])
+      expect(spy).not.toHaveBeenCalled()
+    })
+
     it('S10-2 keeps the last successful job of each type however many newer jobs follow', async () => {
       const small = createDb(kv, { log: { warn }, jobKeep: 5 })
       expect(await small.lastSuccessfulJob('cron:backup')).toBeNull()

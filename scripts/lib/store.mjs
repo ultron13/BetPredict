@@ -2,7 +2,31 @@
 // Retention: each slate is kept for ~31 days (TTL); a sorted index lets us list
 // and prune the rolling one-month window. Redis is the source of truth.
 
+import { promisify } from 'node:util'
+import { brotliCompress, brotliDecompress, constants as zlib } from 'node:zlib'
 import { createClient } from 'redis'
+
+const brotli = promisify(brotliCompress)
+const unbrotli = promisify(brotliDecompress)
+
+// Slates and summaries are stored Brotli-compressed (2026-12-17): a day's slate was ~1.5 MB of
+// JSON in Redis, a month of them more than the 30 MB database holds, and every cold instance
+// read all of it. Compressed it is ~35 KB. Kept as text (base64 after a tag) so the backup dump,
+// restore and redis-cli stay plain-text; values written before are still read as JSON.
+export const PACKED = 'br1:'
+
+/** A value as stored: PACKED + base64(Brotli(JSON)). */
+export async function pack(value) {
+  const bytes = await brotli(Buffer.from(JSON.stringify(value)), { params: { [zlib.BROTLI_PARAM_QUALITY]: 9 } })
+  return PACKED + bytes.toString('base64')
+}
+
+/** A stored value back, packed or plain JSON; null stays null. */
+export async function unpack(raw) {
+  if (raw == null) return null
+  if (!raw.startsWith(PACKED)) return JSON.parse(raw)
+  return JSON.parse((await unbrotli(Buffer.from(raw.slice(PACKED.length), 'base64'))).toString())
+}
 
 export const RETAIN_DAYS = 31
 export const TTL_SECONDS = RETAIN_DAYS * 24 * 60 * 60
@@ -79,17 +103,36 @@ export async function getClient() {
  */
 export async function saveSlate(date, payload, { index = true } = {}) {
   const c = await getClient()
-  await c.set(KEY(date), JSON.stringify(payload), { EX: TTL_SECONDS })
+  await c.set(KEY(date), await pack(payload), { EX: TTL_SECONDS })
   await c.incr(REV)
   if (!index) return
   await c.zAdd(INDEX, [{ score: epochDay(date), value: date }])
   await pruneOld()
 }
 
+/**
+ * One-off (2026-12-17): rewrite slates stored as plain JSON in packed form, keeping each one's
+ * expiry. Returns how many were rewritten. Run it outside the :01 fetch and :31 settle runs: a
+ * slate saved between its read and its rewrite here would be overwritten with the older copy.
+ */
+export async function repackSlates() {
+  const c = await getClient()
+  let n = 0
+  for await (const batch of c.scanIterator({ MATCH: 'slate:2*', COUNT: 100 })) {
+    // node-redis 4 yields single keys; 5 yields batches.
+    for (const k of Array.isArray(batch) ? batch : [batch]) {
+      const raw = await c.get(k)
+      if (raw == null || raw.startsWith(PACKED)) continue
+      await c.set(k, await pack(JSON.parse(raw)), { KEEPTTL: true })
+      n++
+    }
+  }
+  return n
+}
+
 export async function getSlate(date) {
   const c = await getClient()
-  const raw = await c.get(KEY(date))
-  return raw ? JSON.parse(raw) : null
+  return unpack(await c.get(KEY(date)))
 }
 
 /** Fetch several slates in one round-trip; missing (expired) ones are skipped. */
@@ -97,7 +140,7 @@ export async function getSlates(dates) {
   if (!dates.length) return []
   const c = await getClient()
   const raws = await c.mGet(dates.map(KEY))
-  return raws.filter(Boolean).map((r) => JSON.parse(r))
+  return Promise.all(raws.filter(Boolean).map(unpack))
 }
 
 // Most-recent dates first, limited to the retention window.
@@ -123,14 +166,13 @@ export async function getRev() {
 /** A stored summary ({ rev, at, value }) or null. */
 export async function getSummary(name) {
   const c = await getClient()
-  const raw = await c.get(SUMMARY(name))
-  return raw ? JSON.parse(raw) : null
+  return unpack(await c.get(SUMMARY(name)))
 }
 
 /** Store a summary for an hour at most; readers also check its revision and age. */
 export async function saveSummary(name, summary) {
   const c = await getClient()
-  await c.set(SUMMARY(name), JSON.stringify(summary), { EX: 3600 })
+  await c.set(SUMMARY(name), await pack(summary), { EX: 3600 })
 }
 
 /**

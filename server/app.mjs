@@ -310,7 +310,9 @@ export function createApp({
       // jobs for records written before those copies existed.
       const db = await getDb()
       const last = db.lastSuccessfulJob ? await Promise.all(['cron:settle', 'cron:backup'].map((t) => db.lastSuccessfulJob(t))) : []
-      jobs = [...last.filter(Boolean), ...(await db.listJobs(200))]
+      // The recent-jobs list only when a copy is missing (2026-12-17): it cost the health check,
+      // called on every page load, 200 reads.
+      jobs = last.length && last.every(Boolean) ? last : [...last.filter(Boolean), ...(await db.listJobs(200))]
     } catch { /* unknown */ }
     const value = pipelineSlo({ slateGeneratedAt: latest?.generatedAt ?? null, jobs, model: await loadModel({ warn: () => {} }), backups: backupScheduled, now: Date.now() })
     sloCache = { at: Date.now(), value }

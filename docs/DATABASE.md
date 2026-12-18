@@ -34,7 +34,7 @@ through `scripts/lib/store.mjs`.
 
 | Data | Kept | How |
 |---|---|---|
-| Slates and results | 31 days | key TTL + `slate:index` trimmed |
+| Slates and results | 31 days | key TTL + `slate:index` trimmed; stored Brotli-packed (`br1:` + base64) since 2026-12-17 |
 | Admin audit trail | newest 1000 entries | trimmed on write |
 | Rate-limit counters | one window (1 minute to 1 hour) | key TTL |
 | Sessions | 30 days | key TTL; revoked on sign-out, password change, disable or delete |
