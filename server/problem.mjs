@@ -64,7 +64,7 @@ export function problemDetails(req, res, next) {
     if (res.statusCode >= 400 && isPlainObject(body) && typeof body.error === 'string' && body.type === undefined) {
       res.type(PROBLEM_TYPE)
       // `req.id` is the correlation id set by the request-id middleware (server/app.mjs).
-      const requestId = /** @type {{ id?: string }} */ (req).id
+      const requestId = req.id
       return json(toProblem(res.statusCode, body, { instance: req.originalUrl.split('?')[0], requestId }))
     }
     return json(body)

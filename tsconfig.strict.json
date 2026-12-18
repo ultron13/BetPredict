@@ -2,15 +2,23 @@
   // Strict type check (strict + noImplicitAny) for the files listed here: the ratchet toward a
   // fully strict codebase (ENTERPRISE_PROGRESS.md, Phase 1). A file joins once it and every
   // file it imports pass; never remove one. All of shared/ is strict (iteration 14): a new
-  // shared module is strict from its first commit. Run by `npm run typecheck`.
+  // shared module is strict from its first commit. The first server modules joined in iteration 15. Run by `npm run typecheck`.
   "extends": "./tsconfig.json",
   "compilerOptions": { "strict": true, "noImplicitAny": true },
   "include": [
+    "server/express-request.d.ts",
     "shared/*.mjs",
     "shared/models/*.mjs",
     "shared/ratings/*.mjs",
     "scripts/lib/feed-validation.mjs",
     "server/idempotency.mjs",
-    "server/bot-guard.mjs"
+    "server/bot-guard.mjs",
+    "server/problem.mjs",
+    "server/security-headers.mjs",
+    "server/mfa.mjs",
+    "server/rate-store.mjs",
+    "server/slo.mjs",
+    "server/metrics.mjs",
+    "server/conversations.mjs"
   ]
 }

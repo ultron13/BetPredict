@@ -29,6 +29,8 @@ const FLOOR = [
   'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
   'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/compare.mjs',
   'shared/mixed.mjs',
+  'server/problem.mjs', 'server/security-headers.mjs', 'server/mfa.mjs', 'server/rate-store.mjs',
+  'server/slo.mjs', 'server/metrics.mjs', 'server/conversations.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

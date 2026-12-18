@@ -91,10 +91,24 @@ final phase, not before.
   parameters in `predictions` and `accumulators` now accept `null`, which they already
   handled. Behaviour unchanged, apart from one edge case that threw before and now doesn't:
   settling a slip with fewer legs than grades (the missing leg counts as unpriced).
+- [x] **Strict ratchet: typed Express requests and the first server modules** (iteration 15,
+  2026-12-18). Added `@types/express` (dev only) and `server/express-request.d.ts`, which
+  declares the two fields the app adds to a request: `req.id` (correlation id) and `req.user`
+  (the signed-in `AppUser`, or null). Both type checks now see Express's real types, which
+  turned up 14 untyped uses of `req.id` and `req.user` in the base check. Seven server modules
+  joined the strict check: `problem` (RFC 7807 bodies), `security-headers`, `mfa` (TOTP and
+  recovery codes), `rate-store` (Redis rate-limit counts), `slo` (pipeline objectives),
+  `metrics` (Prometheus text) and `conversations` (the conversations router). The rate store's
+  explicit `any` types are gone: the Redis client it needs is a small typed interface
+  (`RateRedis`). Typedefs `Conversation`, `ConversationDb`, `Gauge`, `JobRecord`. No behaviour
+  change.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18): `server/` 623, `src/` lib+hooks 405, `scripts/` 1,243.
-  Next: the server modules (smallest first, then `app.mjs`); JSX components are not
-  type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 15): `server/` 512 (plus 1,076 in the
+  `scripts/` files the server imports), `src/` lib+hooks ~405, `scripts/` ~1,243. Blocked
+  for now: `refresh.mjs`, `auto-update.mjs` and `cron.mjs` import pipeline scripts
+  dynamically, and most other server modules import `scripts/lib/db.mjs` or the store, so
+  those `scripts/lib` modules must go strict first. Next: `scripts/lib/db.mjs` and the store,
+  then `server/auth.mjs` and `app.mjs`. JSX components are not type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 

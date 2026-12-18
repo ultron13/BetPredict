@@ -370,6 +370,7 @@ export function createApp({
       if (!timingSafeEqual(createHash('sha256').update(got).digest(), want)) {
         return res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'unauthenticated' })
       }
+      /** @type {import('./metrics.mjs').Gauge[]} */
       const gauges = []
       try {
         const { slates } = await loadRetained()

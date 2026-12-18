@@ -103,7 +103,7 @@ export function redisIdempotencyStore({ getClient, log = () => {}, prefix = 'ide
 /**
  * The parts of Express's request and response this middleware uses (the project has no Express
  * type declarations; these keep the module strictly typed without them).
- * @typedef {{ method: string, baseUrl: string, path: string, ip?: string, body?: unknown, id?: string, user?: { id: string }, get: (name: string) => string | undefined }} Req
+ * @typedef {{ method: string, baseUrl: string, path: string, ip?: string, body?: unknown, id?: string, user?: { id: string } | null, get: (name: string) => string | undefined }} Req
  * @typedef {{
  *   statusCode: number, writableFinished: boolean,
  *   status: (code: number) => Res, set: (name: string, value: string) => Res,
