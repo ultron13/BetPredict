@@ -1,6 +1,6 @@
 // Phase 3: expected value with confidence intervals (shared/value.mjs).
 import { describe, it, expect } from 'vitest'
-import { tCritical95, impliedProbability, fairOdds, expectedValue, edge, meanInterval, valueAt, tipValue, evText } from '../../shared/value.mjs'
+import { tCritical95, impliedProbability, fairOdds, expectedValue, edge, meanInterval, valueAt, tipValue, evText, bestValue } from '../../shared/value.mjs'
 
 describe('price arithmetic', () => {
   it('implied probability, fair odds, EV and edge', () => {
@@ -90,4 +90,28 @@ it('evText signs the percentage', () => {
   expect(evText(0.031)).toBe('+3.1 %')
   expect(evText(-0.02)).toBe('−2.0 %')
   expect(evText(0)).toBe('+0.0 %')
+})
+
+describe('bestValue (the match list\'s +EV marker)', () => {
+  const market = (best, intervals) => ({ probs: { home: 0.5, draw: 0.3, away: 0.2 }, probsSource: 'market', market: { best, intervals } })
+  const iv = { home: [0.47, 0.53], draw: [0.28, 0.32], away: [0.18, 0.22] }
+
+  it('picks the highest-EV outcome positive across its whole interval', () => {
+    // home: 0.47 × 2.3 − 1 = +8.1 % at the low end; draw: 0.28 × 3.8 − 1 = +6.4 %; away negative.
+    const v = bestValue(market({ home: { price: 2.3, book: 'Book A' }, draw: { price: 3.8, book: 'Book B' }, away: { price: 4.5, book: 'Book C' } }, iv))
+    expect(v).toMatchObject({ outcome: 'home', book: 'Book A', verdict: 'positive', odds: 2.3 })
+    expect(v.ev).toBeCloseTo(0.15)
+  })
+  it('is null when no outcome is positive across its interval, or nothing has an interval', () => {
+    // home 0.53 × 2.0 − 1 = +6 % but 0.47 × 2.0 − 1 = −6 %: the range spans zero.
+    expect(bestValue(market({ home: { price: 2.0, book: 'A' } }, iv))).toBeNull()
+    expect(bestValue(market({ home: { price: 2.3, book: 'A' } }, null))).toBeNull()
+  })
+  it('rates only market probabilities, and ignores missing or malformed prices', () => {
+    expect(bestValue({ ...market({ home: { price: 2.3 } }, iv), probsSource: 'model' })).toBeNull()
+    expect(bestValue(market({ home: { price: '2.3' }, draw: null }, iv))).toBeNull()
+    expect(bestValue(market({ home: { price: 2.3 } }, iv))).toMatchObject({ outcome: 'home', book: null })
+    expect(bestValue(null)).toBeNull()
+    expect(bestValue({ probs: null })).toBeNull()
+  })
 })

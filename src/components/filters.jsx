@@ -4,7 +4,7 @@ import { ICON, IconButton } from './ui.jsx'
 import { fmtDateShort, slateToday } from '../lib/format.js'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import {
-  STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, activeFilterCount,
+  STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, VALUE_OPTIONS, activeFilterCount,
 } from '../lib/matches.js'
 
 /**
@@ -164,6 +164,7 @@ export function FilterPanel({ filters, facets, sourceNames, onChange, onReset })
         <Select label="Top pick outcome" value={filters.outcome} options={OUTCOME_OPTIONS} onChange={(v) => onChange({ outcome: v })} />
         <Select label="Source agreement" value={filters.agreement} options={AGREEMENT_OPTIONS} onChange={(v) => onChange({ agreement: v })} />
         <Select label="Odds availability" value={filters.odds} options={ODDS_OPTIONS} onChange={(v) => onChange({ odds: v })} />
+        <Select label="Expected value" value={filters.value} options={VALUE_OPTIONS} onChange={(v) => onChange({ value: v })} />
         {n > 0 && (
           <button type="button" className="btn btn--ghost" onClick={onReset}>
             <RotateCcw {...ICON} size={14} /> Reset filters

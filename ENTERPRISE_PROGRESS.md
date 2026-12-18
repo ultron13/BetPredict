@@ -366,8 +366,17 @@ final phase, not before.
 - [ ] Confidence intervals on **model** probabilities (parameter uncertainty of the fitted
   Dixon–Coles model, e.g. a bootstrap at fit time stored in the model file). Until then model
   EV is shown without an interval ("No interval").
-- [ ] EV on the match list (a +EV marker on the row) and an EV filter, once the intervals have
-  been seen on live slates.
+- [x] **+EV on the match list and an EV filter** (iteration 35, 2026-12-18). `bestValue`
+  (`shared/value.mjs`) gives a match's highest-EV outcome that is +EV across its whole 95 %
+  interval at the best bookmaker price, against the margin-free market consensus; a model
+  probability or a range spanning zero gives none. `enrichSlate` stores it as `match.value`;
+  the row shows a +EV badge naming the outcome, price, bookmaker and EV (in words for screen
+  readers), and the filter `value=positive` ("Expected value: +EV at the best price") keeps only
+  those matches, from the address too. The main JS gzip budget went 117,000 -> 118,500 B for it
+  (BUILD_STATUS.md). Tests: `tests/shared/value.test.mjs`, `tests/ui/lib.test.js`,
+  `tests/ui/components.test.jsx`.
+- [ ] Watch the +EV marker on live slates: how many matches it marks a day, and whether marked
+  prices beat the closing line (needs the closing-line item below).
 - [x] **Backtesting dashboard (iteration 8).** Audit: the Analytics page had 7/14/31-day
   periods and hit rates by provider, sport and market, but no league, market, provider or
   date-range filter and no yield. `scripts/lib/track-record.mjs` flattens the retained slates

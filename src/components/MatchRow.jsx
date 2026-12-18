@@ -8,6 +8,23 @@ import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
+import { evText } from '../../shared/value.mjs'
+
+const OUTCOME_WORD = { home: 'home win', draw: 'draw', away: 'away win' }
+
+/** The row's +EV marker: the strongest outcome positive across its whole 95 % interval. */
+function ValueMark({ match: m }) {
+  const v = m.value
+  if (!v) return null
+  const who = v.outcome === 'home' ? m.home : v.outcome === 'away' ? m.away : 'Draw'
+  const text = `+EV: ${who} (${OUTCOME_WORD[v.outcome]}) at ${v.odds.toFixed(2)}${v.book ? ` with ${v.book}` : ''}, ${evText(v.ev)} per unit staked, positive across the 95 % range of the bookmakers' estimates. An estimate, not a guarantee.`
+  return (
+    <span className="ev-badge is-pos" title={text}>
+      <span aria-hidden="true">+EV</span>
+      <span className="sr-only">{text}</span>
+    </span>
+  )
+}
 
 /**
  * One match in the ledger: kick-off/status, teams, probability strip, top pick,
@@ -69,6 +86,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
 
         <div className="match-signals">
           <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
+          <ValueMark match={m} />
           {m.sources.length > 0 && (
             <span className="src-list" role="group" aria-label={m.sources.length === 1 ? '1 source' : `${m.sources.length} sources`}>
               {m.sources.map((s) => <SourceBadge key={s} id={s} />)}
