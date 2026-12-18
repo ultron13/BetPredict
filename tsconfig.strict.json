@@ -24,6 +24,7 @@
     "server/conversations.mjs",
     "server/auth.mjs",
     "server/accumulators.mjs",
-    "server/admin.mjs"
+    "server/admin.mjs",
+    "server/slip-tools.mjs"
   ]
 }
