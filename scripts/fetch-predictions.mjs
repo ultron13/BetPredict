@@ -43,6 +43,7 @@ import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './li
 import { localDate, slateZone, addDays } from '../shared/dates.mjs'
 import { logger } from '../shared/logger.mjs'
 import { validateEntries, validateList, validateOddsEvent, withCheck, LIMITS } from './lib/feed-validation.mjs'
+import { parseTipCounts, scrapeBettingexpertTips } from './lib/bettingexpert-tips.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -82,9 +83,13 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
   // Feed validation (scripts/lib/feed-validation.mjs): malformed fixtures never reach a slate.
   /** @type {FeedCheck} */
   const check = { accepted: 0, rejected: 0, pruned: 0, reasons: [] }
+  // The tip count the list shows for each listed fixture: the tipster pages worth reading (`bet`).
+  /** @type {Record<string, Map<string, number>>} */
+  const tipCounts = {}
   for (const sport of SPORTS) {
     try {
-      const parsed = validateList('bettingexpert', parseFixtures(await getHtml(`${BASE}/${sport.key}`), sport.key), { host: 'bettingexpert.com', now })
+      const html = await getHtml(`${BASE}/${sport.key}`)
+      const parsed = validateList('bettingexpert', parseFixtures(html, sport.key), { host: 'bettingexpert.com', now })
       const fixtures = parsed.list
       check.accepted += parsed.check.accepted
       check.rejected += parsed.check.rejected
@@ -92,6 +97,8 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
       check.reasons.push(...parsed.check.reasons.slice(0, LIMITS.reasonsKept - check.reasons.length))
       console.log(`[fetch] ${sport.name}: ${fixtures.length} fixtures`)
       fixturesBySport[sport.key] = fixtures
+      const counts = parseTipCounts(html, sport.key)
+      tipCounts[sport.key] = new Map(fixtures.flatMap((f) => (counts.get(f.slug) ? [[f.slug, /** @type {number} */ (counts.get(f.slug))]] : [])))
       count += fixtures.length
     } catch (e) {
       const err = /** @type {Error} */ (e)
@@ -102,7 +109,7 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
   }
   const rep = providerReport(count, errors.length === SPORTS.length ? errors.join('; ') : null)
   if (errors.length && errors.length < SPORTS.length) { rep.status = 'partial'; rep.error = errors.join('; ').slice(0, 200) }
-  return { fixturesBySport, report: withCheck(rep, check) }
+  return { fixturesBySport, tipCounts, report: withCheck(rep, check) }
 }
 
 /**
@@ -298,9 +305,18 @@ export async function run({
     cricket: skCricket.map,
   }
   const oddsReport = gate('oddsapi') === 'enabled' ? await timed('oddsapi', () => addOddsApi(extras, { now: slateNoon })) : off('oddsapi')
-  const { fixturesBySport, report: beReport } = gate('bettingexpert') === 'enabled'
+  const { fixturesBySport, tipCounts, report: beReport } = gate('bettingexpert') === 'enabled'
     ? await timed('bettingexpert', () => fetchAllFixtures({ now: slateNoon }))
-    : { fixturesBySport: {}, report: off('bettingexpert') }
+    : { fixturesBySport: {}, tipCounts: {}, report: off('bettingexpert') }
+  // bettingexpert's tipsters (`bet`): the match pages of listed fixtures that have tips, every
+  // market; each entry joins its sport's extras beside the other sources' entries for the match.
+  const bet = checked('bet', gate('bet') === 'enabled' ? await timed('bet', () => scrapeBettingexpertTips(tipCounts)) : none('bet'))
+  /** @type {Record<string, Map<string, Extra>>} */
+  const allExtras = extras
+  for (const [key, entry] of bet.map) {
+    const sportExtras = allExtras[entry.sport] ?? (allExtras[entry.sport] = new Map())
+    sportExtras.set(`bet|${key}`, { home: entry.home, away: entry.away, link: entry.link, tips: entry.tips })
+  }
 
   const sumReports = (/** @type {SourceReport[]} */ ...rs) => ({
     status: rs.some((r) => r.status === 'ok') ? (rs.some((r) => r.status === 'error') ? 'partial' : 'ok') : rs.find((r) => r.status === 'error') ? 'error' : 'empty',
@@ -313,6 +329,7 @@ export async function run({
   const hostRetries = (/** @type {string} */ id) => { const h = sourceHost(/** @type {{ url?: string }} */ (REGISTRY.find((s) => s.id === id))); return h ? retries[h] ?? 0 : 0 }
   const reports = markDrift({
     bettingexpert: beReport,
+    bet: bet.report,
     sm: sm.report,
     sa: sa.report,
     sv: sv.report,

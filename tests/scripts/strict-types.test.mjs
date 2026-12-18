@@ -43,6 +43,7 @@ const FLOOR = [
   'scripts/lib/results.mjs', 'scripts/lib/settlement.mjs', 'scripts/lib/acca-ai.mjs',
   'scripts/lib/slate.mjs', 'scripts/settle.mjs', 'scripts/fetch-predictions.mjs',
   'server/refresh.mjs', 'server/cron.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
+  'scripts/lib/bettingexpert-tips.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

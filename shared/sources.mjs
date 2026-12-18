@@ -45,6 +45,14 @@ export const SOURCES = [
     envVar: null, tipSources: ['sv'],
   },
   {
+    id: 'bet', name: 'bettingexpert tipsters', role: 'expert', kind: 'scrape',
+    sports: ['football', 'basketball', 'tennis', 'ice-hockey', 'baseball', 'american-football', 'cricket', 'handball', 'volleyball'],
+    url: 'https://www.bettingexpert.com', paths: ['/{sport}/{match}'],
+    robots: 'Checked 2026-12-18: match pages are allowed for all user agents (only /goto/, /go/, /ajax-connector/ and some locale paths are disallowed; AmazonBot, RogerBot and SemrushBot are blocked).',
+    terms: NOT_REVIEWED,
+    envVar: null, tipSources: ['bet'],
+  },
+  {
     id: 'oddsapi', name: 'The Odds API', role: 'market', kind: 'api', sports: ['football', 'basketball', 'cricket'],
     url: 'https://the-odds-api.com', paths: ['/v4/sports', '/v4/sports/{key}/odds', '/v4/sports/{key}/scores'],
     robots: 'Not applicable: a keyed REST API used within its request quota.',

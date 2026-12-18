@@ -76,6 +76,7 @@ export const SCHEMA_VERSION = 2
 /** @type {Record<string, { name: string, short: string, color: string, url: string }>} */
 export const SOURCES = {
   bettingexpert: { name: 'bettingexpert', short: 'BE', color: '#00c389', url: BASE },
+  bet: { name: 'bettingexpert tipsters', short: 'BT', color: '#008f65', url: BASE },
   oddsapi: { name: 'The Odds API', short: 'OA', color: '#0aa6ff', url: 'https://the-odds-api.com' },
   sm: { name: 'SportsMole', short: 'SM', color: '#e8462a', url: 'https://www.sportsmole.co.uk' },
   sk: { name: 'Sportskeeda', short: 'SK', color: '#13a05a', url: 'https://www.sportskeeda.com' },

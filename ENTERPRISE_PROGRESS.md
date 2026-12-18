@@ -367,6 +367,18 @@ final phase, not before.
   User-Agent only meets the burst limit. A proof-of-work or managed challenge (e.g. Vercel
   BotID / Turnstile) on the public reads, if `bp_bot_refusals_total` and traffic show the need.
 
+- [x] **bettingexpert tipsters as an expert source (`bet`), user request 2026-12-18.**
+  `scripts/lib/bettingexpert-tips.mjs` (strict-typed): the fixture lists already read give each
+  match's tip count; the match pages of listed fixtures with tips (up to 40 a run, busiest
+  first, 4 at a time) give the community tips. Each tip's market is written in the app's
+  vocabulary (result, totals by sport unit, BTTS, Asian handicap "<team> <line>", European
+  handicap, draw no bet, double chance), any other market is kept as "Other (<code>)"; one pick
+  per market (majority, a tie keeps none) at the median quoted price, the note naming the
+  tipsters and their yield. Entries pass feed validation and join their fixture's extras beside
+  the other sources. Registered in `shared/sources.mjs`, the slate's source list and the Data
+  Sources page; reported per run as `bet`. Live check 2026-12-18: 9 of 10 pages gave picks
+  across 7 markets.
+
 ## Phase 4: Security, auth and compliance
 
 - [~] Sessions with secure cookies, CSRF header guard, admin role, optional/required admin MFA.
@@ -462,3 +474,11 @@ running fully in production. Not out of scope; not to be started early.
   the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.
+- Tip-level settlement (`settleTip`) grades only won/lost/void, so Asian handicap, European
+  handicap, draw-no-bet and double-chance tips (now published by `bet`) are graded void in the
+  track record; slips already grade AH/DNB/DC with half grades. Grading them needs half
+  results in the ledger and its statistics.
+- `bet` totals marked "in ordinary time" (basketball, ice hockey) are graded against final
+  scores, which may include overtime; ice-hockey "to win" tips may be three-way regulation time.
+- bettingexpert's terms of use have not been reviewed for the tipster pages (`bet`), as for its
+  fixture lists; review before relying on it in production.

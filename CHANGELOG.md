@@ -12,6 +12,11 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- bettingexpert tipsters (`bet`) as an expert source: the community tips on the match pages of
+  listed fixtures (up to 40 a run, busiest first), in every market, including Asian and European
+  handicap, draw no bet and double chance; markets the app has no name for are kept under
+  "Other". One pick per market (the majority) at the median quoted price
+  (`scripts/lib/bettingexpert-tips.mjs`).
 - Self-exclusion ("Take a break" in account settings): a signed-in user closes predictions,
   statistics, accumulators and the assistant to their account for 24 hours to a year. The API
   enforces it (403 `self_excluded`, `POST /api/auth/self-exclusion`); the app shows a break

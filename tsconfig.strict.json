@@ -57,6 +57,7 @@
     "server/cron.mjs",
     "server/auto-update.mjs",
     "server/app.mjs",
-    "server/build.mjs"
+    "server/build.mjs",
+    "scripts/lib/bettingexpert-tips.mjs"
   ]
 }

@@ -614,6 +614,7 @@ the env var it needs (The Odds API: `THE_ODDS_API_KEY`; football-data.org:
 | `sm` | SportsMole | expert previews and predicted scores | scrape | football | — |
 | `sk` | Sportskeeda | expert predictions | scrape | football, basketball, cricket | — (see the robots note below) |
 | `sa` | Statarea | published 1 / X / 2 tips from its free predictions page | scrape | football | — |
+| `bet` | bettingexpert tipsters | Community tipsters' picks from the match pages of listed fixtures with tips (up to 40 a run, busiest first), in every market: result, totals, BTTS, Asian and European handicap, draw no bet, double chance, and others under "Other"; one pick per market (the majority; a tie keeps none) at the median quoted price; handicap, draw-no-bet and double-chance tips are shown but graded void in the track record; terms not reviewed | scrape | 9 sports | — |
 | `sv` | SoccerVital | 1 / X / 2 tips, Over/Under 2.5 tips and predicted scores from its day pages; terms forbid reproduction, enabled by the user's decision (2026-12-08) | scrape | football | — |
 | `oddsapi` | The Odds API | bookmaker odds and scores | api | football, basketball, cricket | `THE_ODDS_API_KEY` |
 | `footballdata` | football-data.org | match statistics (table, form, head-to-head) | api | football | `FOOTBALL_DATA_API_KEY` |
