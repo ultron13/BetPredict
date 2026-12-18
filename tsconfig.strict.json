@@ -22,6 +22,8 @@
     "server/slo.mjs",
     "server/metrics.mjs",
     "server/conversations.mjs",
-    "server/auth.mjs"
+    "server/auth.mjs",
+    "server/accumulators.mjs",
+    "server/admin.mjs"
   ]
 }

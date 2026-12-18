@@ -547,7 +547,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (attempt >= 4) throw new DbError('conflict', 'too many concurrent edits; try again')
     }
   })
-  /** @param {Record<string, unknown>} a @param {Record<string, unknown>} patch @param {number} rev */
+  /**
+   * @param {{ id: string, ownerId: string, createdAt: string, [k: string]: unknown }} a
+   * @param {Record<string, unknown>} patch @param {number} rev
+   */
   function nextAccumulator(a, patch, rev) {
     const t = now()
     const fields = accaFields({ ...a, ...patch })

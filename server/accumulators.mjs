@@ -16,13 +16,27 @@ import { noIdempotency } from './idempotency.mjs'
 import { slipSummary, gradeWithStored, slipStatus, settleTracked, accaCategories } from '../shared/slip.mjs'
 import { DbError, MAX_SAVED_PER_USER } from '../scripts/lib/db.mjs'
 
+/**
+ * A saved accumulator as stored (scripts/lib/db.mjs, `acca:<id>`).
+ * @typedef {import('../shared/slip.mjs').Slip & { id: string, ownerId?: string, ver?: number, name?: string, clientId?: string | null, source?: string, [k: string]: unknown }} StoredAcca
+ * @typedef {import('../shared/slip.mjs').SlatesByDate} SlatesByDate
+ * @typedef {import('../scripts/lib/db.mjs').Db} Db
+ * @typedef {import('express').Request} Req
+ * @typedef {import('express').Response} Res
+ * @typedef {import('express').RequestHandler} Handler
+ */
+
+/** @type {unknown[]} */
 export const CATEGORIES = ['low-leg', 'medium', 'high-variance', 'daily', 'weekend', 'custom', 'betpredict']
 export const MAX_IMPORT = 50
 
 // Categories now live in shared/slip.mjs (the Tracker uses them too); re-exported here.
 export { sizeCategory, accaCategories as categories } from '../shared/slip.mjs'
 
-/** The API view: stored fields plus server-computed summary, grades and status. */
+/**
+ * The API view: stored fields plus server-computed summary, grades and status.
+ * @param {StoredAcca} acca @param {SlatesByDate} slatesByDate
+ */
 export function view(acca, slatesByDate) {
   const { grades } = gradeWithStored(acca, slatesByDate)
   const settled = settleTracked(acca, grades)
@@ -30,25 +44,36 @@ export function view(acca, slatesByDate) {
   return { ...rest, summary: slipSummary(acca), grades, status: settled.status ?? slipStatus(grades), returns: settled.returns ?? null, profit: settled.profit ?? null, categories: accaCategories(acca) }
 }
 
-/** Express router. `getDb` resolves the database; `loadSlates` → Map date → slate. */
+/**
+ * Express router. `getDb` resolves the database; `loadSlates` → Map date → slate.
+ * @param {{ getDb: () => Promise<Db>, requireUser: Handler, loadSlates: () => Promise<SlatesByDate>, idempotent?: Handler }} deps
+ */
 export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent = noIdempotency }) {
   const r = express.Router()
+  // requireUser runs first, so every handler below has a signed-in user.
+  const uid = (/** @type {Req} */ req) => String(req.user?.id)
+  const param = (/** @type {Req} */ req) => String(req.params.id)
+  /** @param {(req: Req, res: Res) => unknown} fn @returns {Handler} */
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
   // Idempotency-Key (server/idempotency.mjs) after the body parser: the body is fingerprinted.
   r.use(requireUser, express.json({ limit: '64kb' }), idempotent)
   r.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next() })
 
-  const notFound = (res) => res.status(404).json({ error: 'not_found' })
+  const notFound = (/** @type {Res} */ res) => res.status(404).json({ error: 'not_found' })
+  /** @param {Req} req @param {Res} res @returns {Record<string, unknown> | null} */
   const bodyObject = (req, res) => {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) { res.status(400).json({ error: 'invalid_request', message: 'body must be a JSON object' }); return null }
     return req.body
   }
   /** Grade, and store any newly final leg results so they outlive the 31-day slates. */
+  /** @param {Db} db @param {string} userId @param {StoredAcca} acca @param {SlatesByDate} slates */
   async function present(db, userId, acca, slates) {
     const { results } = gradeWithStored(acca, slates)
-    const stored = results ? await db.updateAccumulator(userId, acca.id, { results }) : acca
+    // Deleted meanwhile (the update finds nothing): shown as read, instead of failing the request.
+    const stored = (results ? await db.updateAccumulator(userId, acca.id, { results }) : acca) ?? acca
     return view(stored, slates)
   }
+  /** @param {unknown} e @param {Res} res */
   const limitError = (e, res) => {
     if (e instanceof DbError && e.code === 'limit') { res.status(409).json({ error: 'limit', message: `You can keep at most ${MAX_SAVED_PER_USER} saved accumulators. Delete some first.` }); return true }
     return false
@@ -60,8 +85,8 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
     const db = await getDb()
     const slates = await loadSlates()
     const items = []
-    for (const a of await db.listAccumulators(req.user.id, MAX_SAVED_PER_USER)) items.push(await present(db, req.user.id, a, slates))
-    res.json(cat ? items.filter((a) => a.categories.includes(cat)) : items)
+    for (const a of await db.listAccumulators(uid(req), MAX_SAVED_PER_USER)) items.push(await present(db, uid(req), a, slates))
+    res.json(cat ? items.filter((a) => /** @type {unknown[]} */ (a.categories).includes(cat)) : items)
   }))
 
   r.post('/', route(async (req, res) => {
@@ -69,7 +94,7 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
     if (!body) return
     const db = await getDb()
     try {
-      const a = await db.saveAccumulator(req.user.id, { ...body, results: {} })
+      const a = await db.saveAccumulator(uid(req), { ...body, results: {} })
       res.status(201).json(view(a, await loadSlates()))
     } catch (e) {
       if (!limitError(e, res)) throw e
@@ -80,7 +105,8 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
     const items = req.body?.items
     if (!Array.isArray(items) || items.length > MAX_IMPORT) return res.status(400).json({ error: 'invalid_request', message: `items must be an array of at most ${MAX_IMPORT}` })
     const db = await getDb()
-    const existing = new Set((await db.listAccumulators(req.user.id, MAX_SAVED_PER_USER)).map((a) => a.clientId).filter(Boolean))
+    /** @type {Set<unknown>} */
+    const existing = new Set((await db.listAccumulators(uid(req), MAX_SAVED_PER_USER)).map((/** @type {StoredAcca} */ a) => a.clientId).filter(Boolean))
     let imported = 0
     let skipped = 0
     for (const it of items) {
@@ -88,7 +114,7 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
       // Each browser item comes over once: a repeat import (another tab, a retry) is skipped.
       if (!it || typeof it !== 'object' || !clientId || existing.has(clientId) || !Array.isArray(it.legs) || !it.legs.length) { skipped++; continue }
       try {
-        await db.saveAccumulator(req.user.id, { ...it, clientId })
+        await db.saveAccumulator(uid(req), { ...it, clientId })
       } catch (e) {
         if (e instanceof DbError && e.code === 'limit') { skipped += items.length - imported - skipped; break }
         throw e
@@ -101,9 +127,9 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
 
   r.get('/:id', route(async (req, res) => {
     const db = await getDb()
-    const a = await db.getAccumulator(req.user.id, req.params.id)
+    const a = await db.getAccumulator(uid(req), param(req))
     if (!a) return notFound(res)
-    res.json(await present(db, req.user.id, a, await loadSlates()))
+    res.json(await present(db, uid(req), a, await loadSlates()))
   }))
 
   r.put('/:id', route(async (req, res) => {
@@ -114,30 +140,30 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
     const { results: _r, source: _s, clientId: _c, ifRev, ...patch } = body
     // Optional precondition (B-04): the revision the client last saw. Without it the edit
     // applies as before (last write wins).
-    if (ifRev !== undefined && !(Number.isInteger(ifRev) && ifRev >= 0)) return res.status(400).json({ error: 'invalid_request', message: 'ifRev must be a whole number' })
+    if (ifRev !== undefined && !(typeof ifRev === 'number' && Number.isInteger(ifRev) && ifRev >= 0)) return res.status(400).json({ error: 'invalid_request', message: 'ifRev must be a whole number' })
     let a
     try {
-      a = await db.updateAccumulator(req.user.id, req.params.id, patch, { ifRev })
+      a = await db.updateAccumulator(uid(req), param(req), patch, { ifRev: /** @type {number | undefined} */ (ifRev) })
     } catch (e) {
       if (!(e instanceof DbError && e.code === 'conflict')) throw e
-      return res.status(409).json({ error: 'conflict', message: 'This accumulator was changed somewhere else. The latest version is shown.', current: view(/** @type {DbError & { current?: object }} */ (e).current, await loadSlates()) })
+      return res.status(409).json({ error: 'conflict', message: 'This accumulator was changed somewhere else. The latest version is shown.', current: view(/** @type {StoredAcca} */ (e.current), await loadSlates()) })
     }
     if (!a) return notFound(res)
-    res.json(await present(db, req.user.id, a, await loadSlates()))
+    res.json(await present(db, uid(req), a, await loadSlates()))
   }))
 
   r.delete('/:id', route(async (req, res) => {
-    const ok = await (await getDb()).deleteAccumulator(req.user.id, req.params.id)
+    const ok = await (await getDb()).deleteAccumulator(uid(req), param(req))
     if (!ok) return notFound(res)
     res.status(204).end()
   }))
 
   r.post('/:id/duplicate', route(async (req, res) => {
     const db = await getDb()
-    const a = await db.getAccumulator(req.user.id, req.params.id)
+    const a = await db.getAccumulator(uid(req), param(req))
     if (!a) return notFound(res)
     try {
-      const copy = await db.saveAccumulator(req.user.id, { ...a, name: `${a.name || 'Accumulator'} (copy)`.slice(0, 60), placedAt: null, results: {}, cashOut: null, clientId: null })
+      const copy = await db.saveAccumulator(uid(req), { ...a, name: `${a.name || 'Accumulator'} (copy)`.slice(0, 60), placedAt: null, results: {}, cashOut: null, clientId: null })
       res.status(201).json(view(copy, await loadSlates()))
     } catch (e) {
       if (!limitError(e, res)) throw e

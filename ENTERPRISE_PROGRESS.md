@@ -121,16 +121,25 @@ final phase, not before.
   typed, including the shared rate-limit store. One edge case no longer crashes: if an account
   is deleted while its break is being set, the log line is written without the end date
   instead of throwing.
+- [x] **Strict ratchet: accumulator and admin routes** (iteration 18, 2026-12-18).
+  `server/accumulators.mjs` (saved accumulators: list, save, import, edit with a revision
+  check, duplicate, delete) and `server/admin.mjs` (sources, jobs, refresh, data quality,
+  users, settings, audit trail, tool usage) joined the strict check: 96 errors fixed. Typedefs
+  `StoredAcca`, `QualitySlate`, `Refresher`; both routers' options are typed. The admin
+  settings check now treats a missing bound as open instead of comparing with `undefined`
+  (every setting has its bounds, so nothing changes in practice). One latent crash fixed: if
+  an accumulator was deleted while it was being graded, the request failed with a 500; it is
+  now shown as read. That race isn't covered by a test.
 - [ ] Continue the strict ratchet outside `shared/`. Remaining errors under strict +
-  noImplicitAny (measured 2026-12-18, after iteration 17): `server/` 439 (`slip-tools` 96,
-  `app` 85, `assistant` 81, `admin` 63, `accumulators` 33, `auto-update` 29, `refresh` 20,
-  `cron` 10, `config` 10, `build` 6, `backup` 6); the `scripts/` files the server imports add
-  ~970 more (`fetch-predictions` 95, `providers` 90, `slate` 82, `stats` 80, `match-stats`
-  64, …). `src/` lib+hooks ~405. Stored values that `store.mjs` reads back (slates,
-  summaries) are still typed as parsed JSON: each reader should declare what it stored.
-  Next: `server/accumulators.mjs` and `server/admin.mjs`, whose own imports are closest to
-  strict. `refresh.mjs`, `auto-update.mjs` and `cron.mjs` stay blocked by their dynamic
-  imports of pipeline scripts. JSX components are not type-checked at all yet.
+  noImplicitAny (measured 2026-12-18, after iteration 18): `server/` 343 (`slip-tools` 96,
+  `app` 85, `assistant` 81, `auto-update` 29, `refresh` 20, `cron` 10, `config` 10, `build`
+  6, `backup` 6); the `scripts/` files the server imports add ~970 more (`fetch-predictions`
+  95, `providers` 90, `slate` 82, `stats` 80, `match-stats` 64, …). `src/` lib+hooks ~405.
+  Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed
+  JSON: each reader should declare what it stored. Next: `server/slip-tools.mjs` (the
+  assistant's tools), then `assistant.mjs`. `refresh.mjs`, `auto-update.mjs` and `cron.mjs`
+  stay blocked by their dynamic imports of pipeline scripts. JSX components are not
+  type-checked at all yet.
 
 ## Phase 2: Database, caching and data integrity
 
