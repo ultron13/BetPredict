@@ -12,6 +12,9 @@ import { hashPassword, MIN_PASSWORD } from '../server/auth.mjs'
 /**
  * Returns { action: 'created' | 'promoted' | 'unchanged', user, password? } (`password`
  * only when one was generated). Throws on an invalid email or a short ADMIN_PASSWORD.
+ * @param {Pick<import('./lib/db.mjs').Db, 'getUserByEmail' | 'updateUser' | 'createUser'>} db
+ * @param {string} email @param {{ password?: string }} [opts]
+ * @returns {Promise<{ action: 'created' | 'promoted' | 'unchanged', user: import('./lib/db.mjs').DbUser | null, password?: string }>}
  */
 export async function createAdmin(db, email, { password = undefined } = {}) {
   const existing = await db.getUserByEmail(email)
@@ -36,10 +39,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { close } = await import('./lib/store.mjs')
   try {
     const r = await createAdmin(await getDb(), email, { password: process.env.ADMIN_PASSWORD || undefined })
-    console.log(`[create-admin] ${r.action}: ${r.user.email} (role ${r.user.role})`)
+    console.log(`[create-admin] ${r.action}: ${r.user?.email ?? email} (role ${r.user?.role ?? 'unknown'})`)
     if (r.password) console.log(`[create-admin] generated password (shown once, store it safely): ${r.password}`)
   } catch (e) {
-    console.error(`[create-admin] ${e.message}`)
+    console.error(`[create-admin] ${e instanceof Error ? e.message : String(e)}`)
     process.exitCode = 1
   } finally {
     await close()

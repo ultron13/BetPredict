@@ -90,6 +90,7 @@ function removeMatches(slate, drop) {
  * Remove the hand-excluded matches (`loadExcludedMatches`) from `slate`, in place.
  * @param {ExSlate} slate
  * @param {Excluded[] | null | undefined} list
+ * @returns {{ removed: string[], sizesHit: number[] }}
  */
 export function dropExcludedMatches(slate, list) {
   if (!list?.length) return { removed: [], sizesHit: [] }

@@ -9,6 +9,10 @@
 import { fileURLToPath } from 'node:url'
 import { defaultSettings } from './lib/db.mjs'
 
+/** The key-value calls a migration needs (a Redis client has them). @typedef {{ get: (key: string) => Promise<string | null>, set: (key: string, value: string) => Promise<unknown> }} Kv */
+/** @typedef {{ version: number, name: string, up: (kv: Kv) => Promise<void> }} Migration */
+
+/** @type {Migration[]} */
 export const MIGRATIONS = [
   {
     version: 1,
@@ -19,9 +23,11 @@ export const MIGRATIONS = [
   },
 ]
 
+/** @param {Kv} kv @param {{ migrations?: Migration[], log?: Pick<Console, 'info'> }} [opts] */
 export async function migrate(kv, { migrations = MIGRATIONS, log = console } = {}) {
   const v = Number(await kv.get('schema:version'))
   const from = Number.isInteger(v) && v > 0 ? v : 0
+  /** @type {number[]} */
   const applied = []
   let to = from
   for (const m of migrations) {

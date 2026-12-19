@@ -8,6 +8,7 @@ import { rm } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+/** @param {string} distDir */
 export async function dropStaticData(distDir) {
   await rm(join(distDir, 'data'), { recursive: true, force: true })
 }

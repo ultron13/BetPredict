@@ -14,7 +14,9 @@ import { BACKUP_PREFIX } from '../server/backup.mjs'
 export async function fetchLatestBackup({ blob = null, dir = 'backups/cloud', env = process.env }) {
   if (!env.BLOB_READ_WRITE_TOKEN) throw new Error('BLOB_READ_WRITE_TOKEN is not set: run `vercel env pull .env.local --environment development --yes` and load it')
   const store = blob ?? (await import('@vercel/blob'))
+  /** @type {string[]} */
   const paths = []
+  /** @type {string | undefined} */
   let cursor
   do {
     const page = await store.list({ prefix: BACKUP_PREFIX, cursor, limit: 1000 })

@@ -23,8 +23,9 @@ import { MODEL_FILE_VERSION, validateModelFile } from '../shared/models/dc-file.
 
 export const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'config', 'models', 'football-dc.json')
 
+/** @param {string[]} argv */
 export function parseArgs(argv) {
-  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, sparse: 'prior', dir: FDUK_DIR, out: DEFAULT_OUT }
+  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, sparse: /** @type {'prior' | 'abstain'} */ ('prior'), dir: FDUK_DIR, out: DEFAULT_OUT }
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]
     if (!['--div', '--xi', '--dir', '--out', '--sparse'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
@@ -33,7 +34,7 @@ export function parseArgs(argv) {
     if (flag === '--div') out.divs = val.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
     else if (flag === '--dir') out.dir = val
     else if (flag === '--sparse') {
-      if (!['prior', 'abstain'].includes(val)) throw new RangeError(`--sparse wants prior or abstain, not "${val}"`)
+      if (val !== 'prior' && val !== 'abstain') throw new RangeError(`--sparse wants prior or abstain, not "${val}"`)
       out.sparse = val
     }
     else if (flag === '--out') out.out = val
@@ -47,11 +48,11 @@ export function parseArgs(argv) {
 }
 
 /** Six decimals: plenty for a rate on the log scale, and small, readable diffs. */
-const r6 = (x) => (Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null)
-const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]))
+const r6 = (/** @type {number | null | undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 1e6) / 1e6 : null)
+const mapValues = (/** @type {Record<string, number>} */ o, /** @type {(v: number) => number | null} */ f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]))
 
 /** The 50/50 model–market pool's verdict against the market (M-31), in the same terms. */
-const poolVerdict = (p) => ({
+const poolVerdict = (/** @type {import('./lib/models/dc-walkforward.mjs').BacktestResult} */ p) => ({
   kind: verdictKind(p), text: verdict(p).replace(/^model beats/, 'the 50/50 model–market blend beats'), n: p.n,
   logLossPool: r6(p.model.logLoss), logLossMarket: r6(p.market.logLoss), skill: r6(p.skill.logLoss), dmStat: r6(p.dm?.stat), dmP: r6(p.dm?.p),
 })
@@ -61,6 +62,9 @@ const poolVerdict = (p) => ({
  * static fit uses the tuned ξ; the dynamic challenger (M-32) replaces it only when it beat the
  * tuned static model significantly on the test season, and then its own test against the
  * market gives the verdict.
+ * @param {import('./lib/models/dc-walkforward.mjs').WfGame[]} games
+ * @param {ReturnType<typeof backtestDivision>} bt
+ * @param {{ dynamic?: boolean, compare?: typeof compareDynamic, sparse?: 'prior' | 'abstain' }} [opts]
  */
 export function divisionEntry(games, bt, { dynamic = true, compare = compareDynamic, sparse = 'prior' } = {}) {
   const last = games.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), games[0].kickoff)
@@ -100,11 +104,13 @@ export function divisionEntry(games, bt, { dynamic = true, compare = compareDyna
   }
 }
 
+/** @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
 export async function run({ argv = process.argv.slice(2), now = new Date(), log = console } = {}) {
   let args
   try { args = parseArgs(argv) } catch (e) {
-    log.error(`[model:fit] ${e.message}`)
-    return { error: e.message }
+    const msg = e instanceof Error ? e.message : String(e)
+    log.error(`[model:fit] ${msg}`)
+    return { error: msg }
   }
   const files = await listFiles(args.dir)
   const divs = (args.divs ?? Object.keys(files)).filter((d) => files[d])
@@ -113,10 +119,13 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
     log.error(`[model:fit] ${error}`)
     return { error }
   }
+  /** @type {Record<string, ReturnType<typeof divisionEntry>>} */
   const divisions = {}
+  /** @type {Record<string, string>} */
   const skipped = {}
   for (const div of divs) {
     try {
+      /** @type {import('./lib/data/football-data-uk.mjs').FdukRow[]} */
       const rows = []
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
       const games = toGames(rows)
@@ -124,8 +133,9 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       divisions[div] = e
       log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}; against ${e.verdict.benchmark.pinnacle} Pinnacle and ${e.verdict.benchmark.average} market-average closing prices); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
     } catch (err) {
-      skipped[div] = err.message
-      log.warn(`[model:fit] ${div}: skipped: ${err.message}`)
+      const msg = err instanceof Error ? err.message : String(err)
+      skipped[div] = msg
+      log.warn(`[model:fit] ${div}: skipped: ${msg}`)
     }
   }
   if (!Object.keys(divisions).length) {
@@ -148,6 +158,6 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
 
 /* v8 ignore start -- CLI entry */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  run().then((r) => { if (r.error) process.exitCode = 1 })
+  run().then((r) => { if ('error' in r) process.exitCode = 1 })
 }
 /* v8 ignore stop */

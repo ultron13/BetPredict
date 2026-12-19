@@ -21,29 +21,29 @@ export const REQUIRED_CHECKS = ['secrets', 'verify', 'e2e', 'image']
 /**
  * The state of the required checks on a pull request's head commit. A check can appear more
  * than once (push and pull_request runs); every run must succeed.
- * @param {Array<any>} rollup gh's statusCheckRollup
+ * @param {Array<{ name?: string, status?: string, conclusion?: string | null }>} rollup gh's statusCheckRollup
  * @returns {'passed' | 'failed' | 'pending'}
  */
 export function checksState(rollup) {
-  const runs = rollup.filter((r) => REQUIRED_CHECKS.includes(r.name))
+  const runs = rollup.filter((r) => REQUIRED_CHECKS.includes(r.name ?? ''))
   if (runs.some((r) => r.status === 'COMPLETED' && r.conclusion !== 'SUCCESS')) return 'failed'
-  const done = (name) => {
+  const done = (/** @type {string} */ name) => {
     const own = runs.filter((r) => r.name === name)
     return own.length > 0 && own.every((r) => r.status === 'COMPLETED' && r.conclusion === 'SUCCESS')
   }
   return REQUIRED_CHECKS.every(done) ? 'passed' : 'pending'
 }
 
-const defaultSh = async (cmd, args) => (await promisify(execFile)(cmd, args, { maxBuffer: 16 * 1024 * 1024 })).stdout
+const defaultSh = async (/** @type {string} */ cmd, /** @type {string[]} */ args) => (await promisify(execFile)(cmd, args, { maxBuffer: 16 * 1024 * 1024 })).stdout
 
 /**
  * @param {{ sh?: (cmd: string, args: string[]) => Promise<string>, fetch?: typeof globalThis.fetch,
  *   sleep?: (ms: number) => Promise<void>, log?: (msg: string) => void, tries?: number }} deps
  */
 export async function shipLoopBranch({ sh = defaultSh, fetch = globalThis.fetch, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = (m) => console.error(m), tries = 120 } = {}) {
-  const git = (...a) => sh('git', a)
-  const gh = (...a) => sh('gh', a)
-  const json = async (p) => JSON.parse(await p)
+  const git = (/** @type {string[]} */ ...a) => sh('git', a)
+  const gh = (/** @type {string[]} */ ...a) => sh('gh', a)
+  const json = async (/** @type {Promise<string>} */ p) => JSON.parse(await p)
 
   const branch = (await git('branch', '--show-current')).trim()
   if (!branch || branch === 'main') throw new Error('loop:ship ships a loop branch, not from main')
@@ -90,6 +90,7 @@ export async function shipLoopBranch({ sh = defaultSh, fetch = globalThis.fetch,
   }
   throw new Error(`PR #${pr}: could not be brought up to date with main`)
 
+  /** @param {string} sha */
   async function production(sha) {
     for (let i = 0; i < tries; i++) {
       const d = await json(sh('vercel', ['api', `/v13/deployments/${DOMAIN}`, '--scope', SCOPE]))

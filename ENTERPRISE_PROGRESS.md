@@ -369,12 +369,31 @@ final phase, not before.
   - `@types/react-dom` (dev) added for the entry file, which now says why if `#root` is missing.
   - `server/index.mjs`, `server/vercel.mjs`, `api/index.mjs` and `scripts/repack-slates.mjs` join
     too; the Vercel handler's two explicit `any`s became Node's request and response types.
-- [ ] Move the remaining command-line scripts into the strict check (about 210 strict errors:
-  `scripts/lib/data/football-data-uk.mjs` 39, `rebuild-accas` 23, `model-fit` 22,
-  `check-budgets` 21, `backtest` 21, `unsettle` 17, `model-names` 15, `load-history` 14,
-  `route-preload` 10, `rollback-drill` 9, and 6 smaller ones). The app, server and pipeline are
-  all strict. Stored values that `store.mjs` reads back (slates, summaries) are still
-  typed as parsed JSON: each reader should declare what it stored.
+- [x] **The historical-data and model scripts in the strict check** (iteration 46, 2026-12-19).
+  The football-data.co.uk loader and the `history:load`, `backtest`, `model:names` and `model:fit`
+  scripts join the strict check and the floor (111 errors fixed).
+  - The loader declares a parsed row (`FdukRow`) and the fetch it uses; `listFiles` returns its
+    files by division; the name report and the model file's division entry have declared types.
+  - Each script reads a thrown value safely, and `--sparse` is checked as `prior | abstain`.
+  - A backtest log line prints "—" for a missing season or score instead of `undefined` or a
+    crash (only possible for a test season with no scored match, which those lines skip).
+- [x] **Every remaining script in the strict check: all application code is strict** (iteration
+  47, 2026-12-19). `rebuild-accas`, `check-budgets`, `unsettle`, `route-preload`, `rollback-drill`,
+  `loop-ship`, `create-admin`, `loop-branch`, `migrate`, `backup-fetch` and `drop-static-data` join
+  the strict check and the floor (about 100 errors fixed). A new ratchet test fails if any module
+  under `server/`, `scripts/` or `api/` is left out; with the `shared/` and `src/` tests, every
+  file the app, API and pipeline run is strict with no explicit `any`.
+  - `check-budgets` declares `config/budgets.json`; `route-preload` is typed as a Vite plugin;
+    `migrate` declares the key-value calls a migration needs; `unsettle` and `rebuild-accas`
+    declare the stored-slate parts they read and change.
+  - `rebuild-accas` hands the stored slate to the ticket builder and `materialise` through one
+    named cast each (stored JSON: see the item below).
+  - Thrown values are read safely everywhere; `create-admin` prints the email it was given if
+    the database returns no user.
+- [ ] Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON,
+  and scripts that pass them on cast at the boundary (`rebuild-accas`): each reader should check
+  or declare what it stored. Config files (`vite.config.js`, `eslint.config.js`, Playwright
+  configs) and the tests are outside the strict check.
 
 ## Phase 2: Database, caching and data integrity
 

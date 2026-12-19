@@ -81,6 +81,13 @@ const FLOOR = [
   'src/pages/Admin.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
   // The server entry points and the slate repack script, already strict-clean (iteration 45).
   'server/index.mjs', 'server/vercel.mjs', 'api/index.mjs', 'scripts/repack-slates.mjs',
+  // The football-data.co.uk loader and the history, backtest and model scripts (iteration 46).
+  'scripts/lib/data/football-data-uk.mjs', 'scripts/load-history.mjs', 'scripts/backtest.mjs',
+  'scripts/model-names.mjs', 'scripts/model-fit.mjs',
+  // Every other command-line script (iteration 47): all of scripts/ is strict.
+  'scripts/rebuild-accas.mjs', 'scripts/check-budgets.mjs', 'scripts/unsettle.mjs', 'scripts/lib/route-preload.mjs',
+  'scripts/rollback-drill.mjs', 'scripts/loop-ship.mjs', 'scripts/create-admin.mjs', 'scripts/loop-branch.mjs',
+  'scripts/migrate.mjs', 'scripts/backup-fetch.mjs', 'scripts/drop-static-data.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {
@@ -110,6 +117,13 @@ describe('tsconfig.strict.json', () => {
     const src = walk('src')
     expect(src.length).toBeGreaterThan(0)
     expect(files).toEqual(expect.arrayContaining(src))
+  })
+
+  it('covers every module in server/, scripts/ and api/ (all of it is strict since iteration 47)', () => {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.mjs') ? [`${dir}/${e.name}`] : []))
+    const all = ['server', 'scripts', 'api'].flatMap(walk)
+    expect(all.length).toBeGreaterThan(0)
+    expect(files).toEqual(expect.arrayContaining(all))
   })
 
   it('has no explicit any in a strict file', () => {
