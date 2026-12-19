@@ -12,7 +12,10 @@ import { AgeGated } from './components/AgeGate.jsx'
 
 applyTheme(storedTheme())
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const root = document.getElementById('root')
+// index.html always has it; createRoot would throw on null anyway, this says why.
+if (!root) throw new Error('index.html has no #root element')
+ReactDOM.createRoot(root).render(
   <React.StrictMode>
     <AgeGated>
       <App />

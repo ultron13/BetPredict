@@ -359,8 +359,21 @@ final phase, not before.
     a date.
   - Swapping a leg's selection replaces it only when the chosen option is found, and the compare
     list skips a saved slip that is gone, instead of passing `undefined` on.
-- [ ] Move the Admin page into the strict check (about 106 strict errors), then App.jsx and
-  main.jsx (`@types/react-dom` needed). Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **All of `src/` in the strict check** (iteration 45, 2026-12-19). The Admin page (106 errors
+  fixed), the App shell, the entry file and the Responsible gambling page join the strict check
+  and the floor; a new ratchet test fails if any file under `src/` is left out.
+  - `src/lib/admin.js` declares what each admin endpoint answers (sources, runs, refresh state,
+    data quality and objectives, users, assistant settings, tool usage, audit entries), and
+    `useLoad` is generic over it.
+  - Admin reads errors safely; a source or run with no status shows as unreported, as before.
+  - `@types/react-dom` (dev) added for the entry file, which now says why if `#root` is missing.
+  - `server/index.mjs`, `server/vercel.mjs`, `api/index.mjs` and `scripts/repack-slates.mjs` join
+    too; the Vercel handler's two explicit `any`s became Node's request and response types.
+- [ ] Move the remaining command-line scripts into the strict check (about 210 strict errors:
+  `scripts/lib/data/football-data-uk.mjs` 39, `rebuild-accas` 23, `model-fit` 22,
+  `check-budgets` 21, `backtest` 21, `unsettle` 17, `model-names` 15, `load-history` 14,
+  `route-preload` 10, `rollback-drill` 9, and 6 smaller ones). The app, server and pipeline are
+  all strict. Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity
