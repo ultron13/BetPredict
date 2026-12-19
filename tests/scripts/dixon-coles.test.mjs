@@ -134,6 +134,7 @@ describe('ALG-BT backtest harness', () => {
     expect(() => walkForwardBacktest(games, { model: late, market: marketOf })).toThrow(LeakageError)
     expect(() => walkForwardBacktest(games, { model: marketOf, market: late })).toThrow(/after kick-off/)
     // an input without a timestamp cannot be checked, so it is refused too
+    // @ts-expect-error: a forecast without its as-of time, on purpose
     expect(() => walkForwardBacktest(games, { model: (g) => ({ probs: marketOf(g).probs }), market: marketOf })).toThrow(LeakageError)
     // the model only ever sees results from before the match
     const seen = []

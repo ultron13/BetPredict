@@ -16,7 +16,7 @@ afterEach(() => {
 /** A localhost port with nothing listening on it. */
 async function closedPort() {
   const srv = createServer()
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r))
+  await new Promise((r) => srv.listen(0, '127.0.0.1', () => r(undefined)))
   const { port } = /** @type {import('node:net').AddressInfo} */ (srv.address())
   await new Promise((r) => srv.close(r))
   return port

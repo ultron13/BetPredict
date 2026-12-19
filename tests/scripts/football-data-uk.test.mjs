@@ -52,7 +52,7 @@ describe('parseFootballDataCsv (ALG-DATA-01 ★)', () => {
   it('turns rows into fitDC matches with kick-off timestamps', () => {
     const m = toFitMatches(parseFootballDataCsv(CSV))
     expect(m[0]).toEqual({ date: '2024-08-16T20:00', home: 'Man United', away: 'Fulham', hg: 1, ag: 0 })
-    expect(toFitMatches([{ date: '2004-08-14', time: null, home: 'A', away: 'B', hg: 1, ag: 0 }])[0].date).toBe('2004-08-14')
+    expect(toFitMatches([/** @type {import('../../scripts/lib/data/football-data-uk.mjs').FdukRow} */ ({ date: '2004-08-14', time: null, home: 'A', away: 'B', hg: 1, ag: 0 })])[0].date).toBe('2004-08-14')
   })
 })
 
@@ -103,7 +103,7 @@ describe('loadSeason (ALG-DATA-02)', () => {
     const urls = net.mock.calls.map(([u]) => String(u))
     expect(urls).toEqual([`${FDUK_URL}/robots.txt`, `${FDUK_URL}/mmz4281/2425/E0.csv`])
     for (const [, init] of net.mock.calls) {
-      const ua = init.headers['User-Agent']
+      const ua = init?.headers?.['User-Agent']
       expect(ua).toBe(FDUK_UA)
       expect(ua).toMatch(/^BetPredict\/1\.0 /)
       expect(ua).not.toMatch(/Mozilla|Chrome|Safari|GPTBot|Claude|anthropic/i)

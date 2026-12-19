@@ -428,12 +428,21 @@ final phase, not before.
     get complete React context values from `tests/ui/contexts.js`.
   - The base config adds `DOM.Iterable` (browsers can spread a `NodeList`); the budget type names
     `api.samples`; deliberate bad-input tests say so with `@ts-expect-error`.
-- [ ] 87 test files are still excluded from the type check (725 errors, 2026-12-19). The
-  largest: `tests/shared/accumulators.test.mjs`, the UI page tests (builder, tracker, app,
-  dashboard, accumulators), `tests/server/app.test.mjs` and the assistant tests. Typical causes:
-  stand-in providers and stores typed narrower than the real ones, and fixtures passed where a
-  different slate type is expected. One finding to check: `tests/shared/tracker.test.mjs` gives
-  a result the status `'settled'`, which is not a grade the app uses.
+- [x] **21 more test files type-checked** (iteration 57, 2026-12-19): 140 of 206 now, 66
+  excluded (`MAX_EXCLUDED`), 686 errors left in those. Two app types were incomplete and are
+  fixed: `nextDaySlate` (`scripts/lib/exclusions.mjs`) now says it returns today's other fields
+  too, and the UI's `Paired` scores type (`src/components/scores.jsx`) has the paired `model` and
+  `market` means that `scripts/lib/stats.mjs` sends. Test-side: typed stand-in `fetch` mocks
+  (`tests/scripts/net.mjs` and the UI tests), test data in the real shapes (a result with a
+  grade and score, tickets with a size, matches with an id; `tests/shared/tracker.test.mjs` no
+  longer uses the status `'settled'`, which is not a grade), and `@ts-expect-error` on
+  deliberate bad input.
+- [ ] 66 test files are still excluded from the type check (686 errors, 2026-12-19). The
+  largest: `tests/shared/accumulators.test.mjs` (64), `tests/scripts/settle-fresh.test.mjs`,
+  `tests/server/auto-update.test.mjs`, the assistant tests and the UI page tests (dashboard,
+  builder, tracker, accumulators, components). Typical causes: stand-in providers and stores
+  typed narrower than the real ones, `vi.stubGlobal('fetch', ...)` mocks read through the global
+  `fetch` type, and fixtures passed where a different slate type is expected.
 
 ## Phase 2: Database, caching and data integrity
 

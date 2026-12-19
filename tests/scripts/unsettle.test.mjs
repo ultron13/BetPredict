@@ -15,7 +15,7 @@ describe('I-24 slice 5: un-settle a wrongly graded match', () => {
   it('IMP-24-10 removes the result of the named fixture only, keeps an audit record, and clears mixed-ticket legs that copied it', () => {
     const other = match({ id: 'a-vs-b', home: 'Napoli', away: 'Juventus', result: { status: 'lost', score: '0-0', tipResults: ['lost', 'lost'] } })
     const s = slate('2026-12-10', [{ key: 'football', matches: [graded(), other] }])
-    s.mixed = { batches: [{ tickets: [{ legs: [
+    s.mixed = { batches: [{ tickets: [{ size: 2, legs: [
       { sport: 'football', matchId: 'radnicki-vs-partizan', date: '2026-12-10', home: 'Radnički 1923', away: 'FK Partizan', result: 'won' },
       { sport: 'football', matchId: 'a-vs-b', date: '2026-12-10', result: 'lost' },
     ] }] }] }

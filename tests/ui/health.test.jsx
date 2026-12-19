@@ -71,7 +71,7 @@ describe('the Health page before its first check returns', () => {
 describe('an API that answers with an error', () => {
   // Live 2026-12-15: "Responding (HTTP 503)" was marked fine beside "Unknown — API not reachable".
   it('is a warning, and Redis is "not reported" rather than "API not reachable"', () => {
-    render(<Health {...base} health={{ reachable: true, httpStatus: 503, error: 'down', checkedAt: '2026-12-15T03:00:00.000Z' }} />)
+    render(<Health {...base} health={{ reachable: true, httpStatus: 503, checkedAt: '2026-12-15T03:00:00.000Z' }} />)
     expect(row('API server')).toHaveClass('check--warn')
     expect(row('API server')).toHaveTextContent('Responding with an error (HTTP 503)')
     expect(row('Redis store')).toHaveTextContent('Not reported by the API')

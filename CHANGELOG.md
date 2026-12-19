@@ -12,6 +12,8 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on
+  the way (iteration 57).
 - The tests are type-checked (`tsconfig.tests.json`, run by `npm run typecheck`): 119 of 206
   files now, the rest listed and allowed only to shrink. The cron routes refuse to start with a
   store that has no lock calls (iteration 56).

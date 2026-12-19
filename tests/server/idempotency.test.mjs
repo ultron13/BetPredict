@@ -76,8 +76,10 @@ describe('Idempotency-Key on the accumulators API', () => {
   })
 
   it('client errors are remembered too (the same request gets the same answer)', async () => {
+    // @ts-expect-error: a body that is not an accumulator, on purpose
     const bad = await create(ann, 'key-bad-body', [1, 2])
     expect(bad.status).toBe(400)
+    // @ts-expect-error: the same bad body again
     const again = await create(ann, 'key-bad-body', [1, 2])
     expect(again.status).toBe(400)
     expect(again.headers[REPLAYED_HEADER.toLowerCase()]).toBe('true')
@@ -104,7 +106,8 @@ describe('idempotency middleware', () => {
   })
 
   it('a request still in flight makes a duplicate wait (409 with Retry-After)', async () => {
-    let release
+    /** @type {(v?: unknown) => void} */
+    let release = () => {}
     const gate = new Promise((r) => { release = r })
     const { app } = build(async (_req, res) => { await gate; res.json({ ok: true }) })
     const first = request(app).post('/x').set(HEADER, 'in-flight-1').send({}).then((r) => r)

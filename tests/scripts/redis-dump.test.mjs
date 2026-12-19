@@ -61,7 +61,7 @@ describe('V-12 dumpRedis', () => {
     expect(by['slate:2026-12-10']).toEqual({ k: 'slate:2026-12-10', t: 'string', ttl: 86_400_000, v: '{"slateDate":"2026-12-10"}' })
     expect(by['slate:index']).toEqual({ k: 'slate:index', t: 'zset', ttl: -1, v: [['2026-12-09', 20796], ['2026-12-10', 20797]] })
     expect(by.h.v).toEqual({ a: '1', b: '2' })
-    expect(by.s.v.sort()).toEqual(['x', 'y'])
+    expect([.../** @type {string[]} */ (by.s.v)].sort()).toEqual(['x', 'y'])
     expect(by.l.v).toEqual(['1', '2', '1'])
   })
 

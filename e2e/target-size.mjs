@@ -29,7 +29,7 @@ export function targetSizeFailures(page) {
       const b = block(e)
       return Boolean(b) && b.textContent.replace(/\s+/g, ' ').trim().length > e.textContent.replace(/\s+/g, ' ').trim().length + 3
     }
-    const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2]
+    const centre = (/** @type {DOMRect} */ r) => /** @type {[number, number]} */ ([r.left + r.width / 2, r.top + r.height / 2])
     // Distance from a point to a rectangle (0 inside it).
     const dist = ([x, y], r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
     const failures = []

@@ -8,6 +8,7 @@ import { linkLabel } from '../../src/lib/catalog.js'
 
 afterEach(() => vi.restoreAllMocks())
 
+/** @returns {import('react').ReactNode} */
 function Boom() { throw new Error('bad data') }
 
 describe('linkLabel', () => {
@@ -61,6 +62,7 @@ describe('ErrorBoundary after a deploy', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const reload = vi.fn()
     vi.stubGlobal('location', { ...window.location, reload })
+    /** @returns {import('react').ReactNode} */
     function Stale() { throw new TypeError('Failed to fetch dynamically imported module: https://x/assets/Results-old.js') }
     render(<ErrorBoundary onHome={vi.fn()}><Stale /></ErrorBoundary>)
     expect(screen.getByRole('alert')).toHaveTextContent('BetPredict has been updated')

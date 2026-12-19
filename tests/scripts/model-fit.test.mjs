@@ -94,7 +94,8 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     const games = toGames(rows)
     const bt = backtestDivision(games, { grid: [0.002] })
     const fake = () => ({ adopt: true, kappa: 0.02, test: { n: 10, model: { logLoss: 1 }, market: { logLoss: 1.1 }, dm: { p: 0.01 } } })
-    const dyn = divisionEntry(games, bt, { compare: fake })
+    // A stand-in for the dynamic comparison: only the fields divisionEntry reads.
+    const dyn = divisionEntry(games, bt, { compare: /** @type {NonNullable<Parameters<typeof divisionEntry>[2]>['compare']} */ (/** @type {unknown} */ (fake)) })
     expect(dyn.dynamic).toMatchObject({ adopted: true, kappa: 0.02 })
     expect(dyn.xi).toBe(0)
     expect(dyn.attack).not.toEqual(e0.attack)

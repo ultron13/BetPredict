@@ -92,6 +92,6 @@ describe('I-02 kick-off times', () => {
     expect(fio).toMatchObject({ kickoffUtc: '2026-12-07T19:45:00.000Z', kickoff: '19:45' })
     expect(kas.kickoffUtc).toBeUndefined()
     expect(kas.kickoff).toBe('18:00')
-    expect(report.kickoffs).toBe(1)
+    expect(report).toMatchObject({ kickoffs: 1 })
   })
 })

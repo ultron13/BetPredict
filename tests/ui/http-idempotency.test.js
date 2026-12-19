@@ -50,7 +50,7 @@ describe('apiCall with an idempotency key', () => {
 
 describe('creating a saved accumulator', () => {
   it('is keyed by its local id, so a lost answer cannot save it twice', async () => {
-    const fetch = vi.fn(async () => ok({ id: 'srv', name: 'X', legs: [], createdAt: 'c' }, 201))
+    const fetch = vi.fn(async (/** @type {string} */ _url, /** @type {{ headers: Record<string, string> }} */ _init) => ok({ id: 'srv', name: 'X', legs: [], createdAt: 'c' }, 201))
     vi.stubGlobal('fetch', fetch)
     await remoteAccumulators.create({ id: 'm3x9k2abc', name: 'X', legs: [] })
     expect(fetch.mock.calls[0][1].headers['Idempotency-Key']).toBe('acca-create:m3x9k2abc')

@@ -22,15 +22,18 @@ function rows({ seed = 3, seasons = 3, noise = 0 } = {}) {
   })
 }
 
+// The stand-in forecasters below ignore the game, so an empty one stands for any.
+const GAME = /** @type {import('../../scripts/lib/models/dc-walkforward.mjs').WfGame} */ ({})
+
 describe('the pool forecaster (M31-1)', () => {
   it('is the equal-weight average, needs both forecasts, and is known when the later one is', () => {
     expect(POOL_WEIGHT).toBe(0.5)
     expect(poolProbs([0.6, 0.2, 0.2], [0.4, 0.4, 0.2])).toEqual([0.5, 0.30000000000000004, 0.2])
     const a = () => ({ probs: [0.6, 0.2, 0.2], asOf: '2026-01-01T00:00:00Z' })
     const b = () => ({ probs: [0.2, 0.2, 0.6], asOf: '2026-01-02T00:00:00Z' })
-    expect(poolForecaster(a, b)({}, [])).toEqual({ probs: [0.4, 0.2, 0.4], asOf: '2026-01-02T00:00:00Z' })
-    expect(poolForecaster(() => null, b)({}, [])).toBeNull()
-    expect(poolForecaster(a, () => null)({}, [])).toBeNull()
+    expect(poolForecaster(a, b)(GAME, [])).toEqual({ probs: [0.4, 0.2, 0.4], asOf: '2026-01-02T00:00:00Z' })
+    expect(poolForecaster(() => null, b)(GAME, [])).toBeNull()
+    expect(poolForecaster(a, () => null)(GAME, [])).toBeNull()
   })
 })
 

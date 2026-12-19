@@ -386,6 +386,7 @@ describe('FRESH-05 a refresh shows at once, without a restart', () => {
 
 describe('V-17 an unreachable store answers 503, not 500', () => {
   const failing = (err) => fakeStore(data, { listDates: vi.fn(async () => { throw err }) })
+  /** @type {Array<[string, Error]>} */
   const cases = [
     ['the store client giving up', new Error('redis: unreachable')],
     ['a refused connection', Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:6379'), { code: 'ECONNREFUSED' })],
