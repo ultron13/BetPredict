@@ -110,7 +110,7 @@ describe('I-01 each fixture counts once', () => {
 
   it('reads the kick-off date only from a full UTC time', () => {
     expect(kickoffDate({ kickoffUtc: '2026-12-05T17:30:00.000Z' })).toBe('2026-12-05')
-    expect(kickoffDate({ kickoffUtc: null, kickoff: '15:00' })).toBeNull()
+    expect(kickoffDate(/** @type {object} */ ({ kickoffUtc: null, kickoff: '15:00' }))).toBeNull()
     expect(kickoffDate({ kickoffUtc: 'TBD' })).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import App from '../../src/App.jsx'
 import { computeStats, summariseSlate } from '../../scripts/lib/stats.mjs'
 import { slate, match, tip } from '../fixtures.mjs'

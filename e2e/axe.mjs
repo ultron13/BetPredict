@@ -1,5 +1,5 @@
 // Shared axe-core check for the e2e specs (a11y.spec.mjs, mobile.spec.mjs).
-import AxeBuilder from '@axe-core/playwright'
+import { AxeBuilder } from '@axe-core/playwright'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
 

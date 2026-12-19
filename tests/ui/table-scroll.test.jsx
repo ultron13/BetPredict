@@ -9,8 +9,9 @@ const sizes = (scrollWidth, clientWidth) => {
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => clientWidth })
 }
 afterEach(() => {
-  delete HTMLElement.prototype.scrollWidth
-  delete HTMLElement.prototype.clientWidth
+  // Drop the test's getters so jsdom's own apply again.
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth')
+  Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth')
 })
 
 describe('TableScroll', () => {

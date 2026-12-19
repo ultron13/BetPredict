@@ -2,7 +2,7 @@
 // turning it off in account settings (fetch is stubbed; the server side is tested in mfa.test.mjs).
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import AccountMenu from '../../src/components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from '../../src/hooks/useAuth.js'
 

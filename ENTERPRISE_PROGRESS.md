@@ -414,14 +414,26 @@ final phase, not before.
   `tsconfig.strict.json`. The Vite config's 404-page plugin is typed as a Vite `Plugin`, and a
   type-only reference to `vitest/config` lets `defineConfig` accept the `test` block (no runtime
   change). The ratchet test fails if a root `*.config.js|mjs` file is left out.
-- [ ] The tests (`tests/`, `e2e/`, about 206 files) are outside the type check. Measured
-  2026-12-19 under the loose base config: about 1,260 errors. About 290 come from one cause:
-  `@testing-library/user-event`'s default import resolves without its methods under
-  `moduleResolution: NodeNext` (`userEvent.click`, `.type`, `.setup`). Most of the rest are
-  partial fixtures and mock stores that the app's types (rightly) call incomplete, e.g. a mock
-  store missing `getClient`, or a fixture slate missing `schemaVersion` fields. Suggested order:
-  fix the user-event import once, add a loose `tsconfig.tests.json` to `npm run typecheck` with
-  a per-file ratchet, then type the shared test helpers (mock stores, slate fixtures).
+- [x] **The tests are type-checked** (iteration 56, 2026-12-19). `tsconfig.tests.json` (the
+  loose base settings) checks every file in `tests/` and `e2e/` except an `exclude` list of files
+  that still have errors, and `npm run typecheck` runs it. A new test file is checked from its
+  first commit; the ratchet test fails if the list grows past `MAX_EXCLUDED` (now 87 of 206
+  files) or names a file that no longer exists. Fixes on the way, from about 1,260 errors to 725:
+  - `@testing-library/user-event` is imported by name (`{ userEvent }`): its default import
+    resolved without methods under NodeNext (about 290 errors).
+  - `AppStore` (`server/app.mjs`) no longer requires the lock calls: only the cron routes use
+    them, and `createApp` now refuses at start-up to mount cron with a store that lacks them.
+  - The fixtures (`tests/fixtures.mjs`) declare the fields code adds later (a match's `result`
+    and `closing`, a slate's tickets, `mixed` and `ingest`) with the app's own types; UI tests
+    get complete React context values from `tests/ui/contexts.js`.
+  - The base config adds `DOM.Iterable` (browsers can spread a `NodeList`); the budget type names
+    `api.samples`; deliberate bad-input tests say so with `@ts-expect-error`.
+- [ ] 87 test files are still excluded from the type check (725 errors, 2026-12-19). The
+  largest: `tests/shared/accumulators.test.mjs`, the UI page tests (builder, tracker, app,
+  dashboard, accumulators), `tests/server/app.test.mjs` and the assistant tests. Typical causes:
+  stand-in providers and stores typed narrower than the real ones, and fixtures passed where a
+  different slate type is expected. One finding to check: `tests/shared/tracker.test.mjs` gives
+  a result the status `'settled'`, which is not a grade the app uses.
 
 ## Phase 2: Database, caching and data integrity
 

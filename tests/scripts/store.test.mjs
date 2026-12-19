@@ -261,6 +261,7 @@ describe('slate revision and stored summaries (2026-12-15)', () => {
     expect(state.kv.get('summary:stats').v.startsWith(store.PACKED)).toBe(true)
   })
   it('reads a stored summary that is not { rev, at, value } as none', async () => {
+    // @ts-expect-error: a revision that is not a number, on purpose
     await store.saveSummary('stats', { rev: 'x', at: 1, value: 1 })
     expect(await store.getSummary('stats')).toBeNull()
     state.kv.set('summary:stats', { v: JSON.stringify([1, 2]) })

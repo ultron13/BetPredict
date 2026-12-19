@@ -34,7 +34,7 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json && tsc -p tsconfig.tests.json",
     "verify": "npm run lint && npm run typecheck && npm run coverage && npm run build && npm run budget",
     "budget": "node scripts/check-budgets.mjs",
     "migrate": "node scripts/migrate.mjs",

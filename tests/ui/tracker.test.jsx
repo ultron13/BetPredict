@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Tracker, { sortBets } from '../../src/pages/Tracker.jsx'
 import Builder from '../../src/pages/Builder.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'

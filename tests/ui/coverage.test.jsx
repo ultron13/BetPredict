@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { SettlementCoverage } from '../../src/pages/Sources.jsx'
 import { ResultBadge } from '../../src/components/predictions.jsx'
+import { slateCtx } from './contexts.js'
 
 const COVERAGE = {
   totals: { tipped: 60, settled: 36, listed: 9, noSource: 15, noSourceFinal: 12, unchecked: 0 },
@@ -59,7 +60,7 @@ describe('the Sources page while the statistics load', () => {
     const { slate, match } = await import('../fixtures.mjs')
     const s = slate('2026-12-15', [{ key: 'football', name: 'Football', matches: [match({ id: 'a' })] }])
     const page = (origins, stats = null) => (
-      <SlateContext.Provider value={{ sources: s.sources, trackRecord: {} }}>
+      <SlateContext.Provider value={slateCtx({ sources: s.sources })}>
         <Sources slate={s} matches={[]} origin="live" stats={stats} origins={origins} />
       </SlateContext.Provider>
     )

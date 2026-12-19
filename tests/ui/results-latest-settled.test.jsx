@@ -2,7 +2,7 @@
 // page said "No settled matches for this day" while 12 Dec had 211 graded picks one chip away.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Results from '../../src/pages/Results.jsx'
 
 const pending = { id: 'p', sportKey: 'football', home: 'Home p', away: 'Away p', status: 'pending', tips: [{ source: 'sm', market: 'Match Result', pick: 'Home p to win' }] }

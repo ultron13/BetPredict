@@ -4,7 +4,7 @@
 // tests pin that down on every place such text appears.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import AssistantPanel, { Reply } from '../../src/components/AssistantPanel.jsx'
 import ConversationHistory from '../../src/components/ConversationHistory.jsx'
 import Builder from '../../src/pages/Builder.jsx'

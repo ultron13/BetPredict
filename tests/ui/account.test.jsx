@@ -1,7 +1,7 @@
 // B2 UI: sign in, create an account, the account menu and sign out (fetch is stubbed).
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import AccountMenu from '../../src/components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from '../../src/hooks/useAuth.js'
 import { fetchMe, login, logout, AuthError } from '../../src/lib/auth.js'

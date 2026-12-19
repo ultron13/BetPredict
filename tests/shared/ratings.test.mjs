@@ -119,6 +119,7 @@ describe('margin model', () => {
     expect(normalCdf(-1)).toBeCloseTo(0.158655, 5)
     expect(marginProb(0, 12)).toBeCloseTo(0.5, 7)
     expect(marginProb(5, 10, 0)).toBeCloseTo(normalCdf(0.5), 7)
+    // @ts-expect-error: no σ given, on purpose
     expect(() => marginProb(5)).toThrow(/measured σ/)
     expect(marginSigma([10, -2, 4])).toBeCloseTo(6, 10) // mean 4, squares 36 + 36 + 0, / 2 = 36
     expect(marginSigma([3])).toBeNull()

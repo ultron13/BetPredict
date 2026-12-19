@@ -32,7 +32,7 @@ describe('B-31-b-1 TOTP checks', () => {
     const c = codeFor(RFC, now)
     const first = checkCode(RFC, c, { now })
     expect(first.ok).toBe(true)
-    expect(checkCode(RFC, c, { now, lastStep: first.step })).toEqual({ ok: false, reason: 'replayed' })
+    expect(checkCode(RFC, c, { now, lastStep: 'step' in first ? first.step : undefined })).toEqual({ ok: false, reason: 'replayed' })
     for (const bad of ['', '12345', '1234567', 'abcdef', null, 123456]) expect(checkCode(RFC, bad, { now }).ok).toBe(false)
   })
   it('encrypts the secret with AES-256-GCM: round trip, and a wrong key or a changed byte fails', () => {

@@ -1,12 +1,13 @@
 // B5 UI: compare saved accumulators in the builder (ACC-CMP-01, ACC-CMP-02).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Builder from '../../src/pages/Builder.jsx'
 import { fmtChance } from '../../src/components/CompareAccumulators.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY, SLIP_KEY } from '../../src/hooks/useSlip.js'
 import { slate, match } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
 const D = '2026-12-05'
 const leg = (m, pick, prob) => ({ key: `${D}|football|${m}|Match Result|${pick}`, date: D, sport: 'football', matchId: m, home: `${m}H`, away: `${m}A`, market: 'Match Result', pick, odds: 2, oddsKind: 'bookmaker', prob })
@@ -15,7 +16,7 @@ const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: '
 function Providers({ children }) {
   const value = useSlipState()
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )

@@ -16,7 +16,7 @@ const over = (/** @type {string} */ what, /** @type {number} */ size, /** @type 
  * config/budgets.json.
  * @typedef {{ rawBytes: number, gzipBytes: number }} SizeBudget
  * @typedef {{ mainJs: SizeBudget, mainCss: SizeBudget, slate: SizeBudget & { rawBytesPerMatch?: number, gzipBytesPerMatch?: number },
- *   api?: { p95Ms?: Record<string, number> } }} Budgets
+ *   api?: { p95Ms?: Record<string, number>, samples?: number } }} Budgets
  */
 
 /** @returns {Promise<Budgets>} */

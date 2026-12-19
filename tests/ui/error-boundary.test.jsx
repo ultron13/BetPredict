@@ -2,7 +2,7 @@
 // parameter does not cover null), and with no error boundary the whole app went blank.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import ErrorBoundary, { isChunkLoadError } from '../../src/components/ErrorBoundary.jsx'
 import { linkLabel } from '../../src/lib/catalog.js'
 

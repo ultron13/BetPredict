@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { useRef, useState } from 'react'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { useFocusTrap, focusables } from '../../src/hooks/useFocusTrap.js'
 
+/** @param {{ onEscape?: () => void, children: import('react').ReactNode }} props */
 function Trap({ onEscape, children }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)

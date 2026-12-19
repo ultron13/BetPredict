@@ -81,7 +81,7 @@ describe('ensureLoopBranch', () => {
   })
 
   it('fails clearly when no loop is running', async () => {
-    const missing = async () => { const e = new Error('ENOENT'); e.code = 'ENOENT'; throw e }
+    const missing = async () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }) }
     await expect(ensureLoopBranch({ git: fakeGit().git, readState: missing })).rejects.toThrow('no active Ralph loop')
   })
 

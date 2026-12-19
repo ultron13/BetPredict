@@ -2,7 +2,7 @@
 // ("No prediction · No external verdict"). One tap hides them.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Predictions from '../../src/pages/Predictions.jsx'
 import { enrichSlate, FILTER_DEFAULTS } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'

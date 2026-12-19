@@ -72,11 +72,9 @@ function e2eSlate() {
     { key: 'football', name: 'Football', icon: '⚽', count: FOOTBALL.length, matches: FOOTBALL.map(fixture).map(withModel) },
     { key: 'basketball', name: 'Basketball', icon: '🏀', count: 1, matches: [nba] },
   ])
-  s.generatedAt = new Date().toISOString()
-  s.ingest = { finishedAt: s.generatedAt, providers: { model: { status: 'ok', count: 12, at: s.generatedAt }, sm: { status: 'ok', count: 2, at: s.generatedAt } } }
-  s.accumulators = buildAccumulators(s)
-  s.accumulatorsMeta = { builtAt: s.generatedAt, ai: { status: 'skipped', count: 0 } }
-  return s
+  const at = new Date().toISOString()
+  const base = { ...s, generatedAt: at, ingest: { finishedAt: at, providers: { model: { status: 'ok', count: 12, at }, sm: { status: 'ok', count: 2, at } } } }
+  return { ...base, accumulators: buildAccumulators(base), accumulatorsMeta: { builtAt: at, ai: { status: 'skipped', count: 0 } } }
 }
 
 // Yesterday: three settled matches (won, lost, void) and one still pending.
@@ -102,6 +100,7 @@ function yesterdaySlate() {
 // B-36: with only two retained days and no next-day slates, the 320 px check (UI-RESP-01) could
 // not see the overflow live data caused (B-33). Distinct teams per day: the same teams on
 // adjacent slates would be one fixture (I-01).
+/** @type {Array<[string, string]>} */
 const OLDER = [['Barnsley', 'Wrexham'], ['Ipswich', 'Norwich'], ['Wigan', 'Bolton'], ['Exeter', 'Plymouth']]
 export const OLDER_DAYS = OLDER.map((_, i) => localDay(-(i + 2)))
 function olderSlate([home, away], i) {
@@ -179,7 +178,8 @@ export async function scriptedModel(_url, opts) {
 export async function startE2eServer({ port = PORT } = {}) {
   const s = e2eSlate()
   const y = yesterdaySlate()
-  const byDate = new Map([[TODAY, s], [YESTERDAY, y], ...OLDER.map((pair, i) => [OLDER_DAYS[i], olderSlate(pair, i)])])
+  /** @type {Map<string, object>} */
+  const byDate = new Map([[TODAY, s], [YESTERDAY, y], ...OLDER.map((pair, i) => /** @type {[string, object]} */ ([OLDER_DAYS[i], olderSlate(pair, i)]))])
   const retained = [...byDate.keys()]
   AHEAD_DAYS.forEach((d, i) => { if (!byDate.has(d)) byDate.set(d, aheadSlate(d, AHEAD[i])) })
   const db = createDb(memoryKv(), { log: { warn: () => {} } })

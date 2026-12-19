@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Builder, { money } from '../../src/pages/Builder.jsx'
 import { AccumulatorCard, accaToSlipLegs } from '../../src/pages/Accumulators.jsx'
 import AssistantPanel, { SlipCard } from '../../src/components/AssistantPanel.jsx'

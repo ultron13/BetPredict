@@ -64,6 +64,7 @@ describe('impliedGoals', () => {
   })
 
   it('rejects targets that are not probabilities', () => {
+    // @ts-expect-error: no away probability, on purpose
     expect(() => impliedGoals({ home: 0.5, draw: 0.5 })).toThrow(RangeError)
     expect(() => impliedGoals({ home: 0.6, draw: 0.3, away: 0.3 })).toThrow(RangeError) // sums to 1.2
     expect(() => impliedGoals({ ...T, over25: 1.2 })).toThrow(RangeError)

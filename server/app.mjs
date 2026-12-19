@@ -76,9 +76,10 @@ const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
  * @typedef {import('express').Response} Response
  * @typedef {Awaited<ReturnType<typeof jsonBody>>} Body
  * @typedef {typeof import('../scripts/lib/store.mjs')} StoreModule
- * @typedef {Pick<StoreModule, 'listDates' | 'getSlate' | 'ping' | 'acquireLock' | 'releaseLock'>
- *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive'>>} AppStore
- *   the slate store: the Redis module, or a fake with the same calls
+ * @typedef {Pick<StoreModule, 'listDates' | 'getSlate' | 'ping'>
+ *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive' | 'acquireLock' | 'releaseLock'>>} AppStore
+ *   the slate store: the Redis module, or a fake with the same calls (the lock calls are needed
+ *   only with `cron`, and checked when it is given)
  * @typedef {Awaited<ReturnType<typeof defaultGetDb>>} Db
  * @typedef {{ secret: string | null, runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
  *   tasks?: string[], minutes?: number }} CronOptions
@@ -351,7 +352,9 @@ export function createApp({
   for (const mw of botGuard({ mode: botGuardMode, burstLimit, ...sharedStore('burst'), log, onRefuse: (reason) => metrics.botRefusal(reason) })) app.use(mw)
   // Before the CSRF guard: a scheduler has no browser or cookies, only its bearer token (V-4).
   if (cron) {
-    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))
+    const { acquireLock, releaseLock } = store
+    if (!acquireLock || !releaseLock) throw new Error('createApp: the cron routes need a store with acquireLock and releaseLock')
+    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store: { ...store, acquireLock, releaseLock }, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))
   }
   app.use('/api', csrfGuard)
 

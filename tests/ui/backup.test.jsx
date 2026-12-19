@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { SlipContext, useSlipState, SAVED_KEY, backupJson, parseBackup, MAX_SAVED } from '../../src/hooks/useSlip.js'
 import { BackupControls } from '../../src/pages/Tracker.jsx'
 

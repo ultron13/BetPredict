@@ -1,7 +1,7 @@
 // B12 UI: the statistics block in an opened match (TEST.md STAT-02, UI half).
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { MatchStats, unavailableReason } from '../../src/components/MatchStats.jsx'
 import { enrichSlate, slateKpis, filterFacets } from '../../src/lib/matches.js'
 import { SlateContext, PredictionBreakdown } from '../../src/components/predictions.jsx'

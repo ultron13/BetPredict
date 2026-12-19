@@ -1,7 +1,7 @@
 // B7 UI: stored assistant conversations (TEST.md AI-CONV-01, AI-CONV-02).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, renderHook, screen, waitFor, within, act } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { useAssistant, activeConversationKey } from '../../src/hooks/useAssistant.js'
 import ConversationHistory from '../../src/components/ConversationHistory.jsx'
 import AssistantPanel from '../../src/components/AssistantPanel.jsx'
