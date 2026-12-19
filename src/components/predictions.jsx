@@ -31,7 +31,8 @@ export const useSlateContext = () => useContext(SlateContext)
  * @typedef {ViewMatch['consensus']} Consensus
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
  * @typedef {{ home?: number, draw?: number, away?: number }} Probs
- * @typedef {{ div: string, fitDate?: string | null, testSeason?: number | null, blend?: number | null, skill?: number | null, n?: number | null }} ModelInfo
+ * @typedef {{ div: string, fitDate?: string | null, testSeason?: number | null, blend?: number | null, skill?: number | null, n?: number | null,
+ *   intervals?: Record<string, [number, number]> | null, draws?: number | null }} ModelInfo
  * @typedef {{ settled?: number, accuracy?: number | null }} Record_
  */
 
@@ -294,6 +295,7 @@ export function ModelProvenance({ info }) {
         ? <>A {Math.round(info.blend * 100)}/{Math.round((1 - info.blend) * 100)} blend of the market and a Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>
         : <>Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>}
       {typeof info.skill === 'number' && Number.isFinite(info.skill) && season && <> {info.blend ? 'The blend' : 'It'} beat the closing market in a {season} backtest ({info.n} matches; log-loss skill {(info.skill * 100).toFixed(1)}%).</>}
+      {info.intervals && typeof info.draws === 'number' && <> Its 95% ranges come from {info.draws} refits on resampled matches: how far the fit could move with other matches like these, not with changes to the teams since.</>}
       {' '}Data: <a href="https://www.football-data.co.uk" target="_blank" rel="noreferrer">football-data.co.uk</a>.
     </p>
   )

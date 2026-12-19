@@ -68,6 +68,7 @@
     "scripts/backtest.mjs",
     "scripts/model-names.mjs",
     "scripts/model-fit.mjs",
+    "scripts/lib/models/dc-bootstrap.mjs",
     "scripts/rebuild-accas.mjs",
     "scripts/check-budgets.mjs",
     "scripts/unsettle.mjs",

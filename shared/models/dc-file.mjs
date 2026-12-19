@@ -45,6 +45,20 @@ export function validateModelFile(file) {
       for (const t of names) if (!fin(r[t])) at(`${k} has no finite value for ${t}`)
       for (const t of Object.keys(r)) if (!names.includes(t)) at(`${k} rates ${t}, which is not in teams`)
     }
+    // Phase 3: bootstrap refits for the model's probability ranges, optional. Each refit gives
+    // intercept (i), home advantage (h), ρ (r), and attack (a) and defence (d) in `teams` order.
+    const boot = d.bootstrap
+    if (boot !== undefined) {
+      const params = isObj(boot) && Array.isArray(boot.params) && Number.isInteger(boot.draws) && Number.isInteger(boot.seed)
+        ? /** @type {unknown[]} */ (boot.params) : null
+      if (!params) at('bootstrap must give draws, seed and a list of params')
+      else {
+        const bad = params.findIndex((p) => !isObj(p) || !fin(p.i) || !fin(p.h) || !fin(p.r)
+          || !Array.isArray(p.a) || !Array.isArray(p.d) || p.a.length !== names.length || p.d.length !== names.length
+          || !p.a.every(fin) || !p.d.every(fin))
+        if (bad >= 0) at(`bootstrap params[${bad}] needs finite i, h, r and one attack and defence value per team`)
+      }
+    }
     // M-32: the dynamic-strength challenger's result, optional.
     const dyn = d.dynamic
     if (dyn !== undefined && (!isObj(dyn) || typeof dyn.adopted !== 'boolean' || !fin(dyn.kappa) || dyn.kappa <= 0)) at('dynamic must say whether it was adopted, with a positive kappa')

@@ -843,7 +843,9 @@ npm run backtest -- [--div E0] [--xi 0.002] [--sparse prior|abstain]
                                # earlier seasons, last season held out; verdict + private report
 npm run model:fit -- [--div E0] [--xi 0.002] [--sparse prior|abstain]
                                # backtest + final fit per division (M-11) → config/models/football-dc.json
-                               # (parameters and verdicts only, no raw data); ship it in a pull request
+                               # (parameters and verdicts only, no raw data); ship it in a pull request.
+                               # Also stores 100 refits on resampled matches (`bootstrap`), which give
+                               # model probabilities their 95% ranges and model EV its verdict
 npm run model:names -- [--days 7] [--json]
                                # share of the slates' covered fixtures whose teams match the model (M-14),
                                # and every unmatched name (candidates for FDUK_ALIASES); reads only
