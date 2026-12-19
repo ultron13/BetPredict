@@ -1,6 +1,6 @@
 // Phase 3: the closing line and closing-line value (shared/closing.mjs, iteration 51).
 import { describe, it, expect } from 'vitest'
-import { closingOf, laterClosing, stampClosing, closingValue } from '../../shared/closing.mjs'
+import { closingOf, laterClosing, stampClosing, closingValue, totalsPick } from '../../shared/closing.mjs'
 import { carryForward } from '../../scripts/lib/slate.mjs'
 import { match, tip, slate } from '../fixtures.mjs'
 
@@ -82,5 +82,35 @@ describe('carryForward keeps the closing line across runs', () => {
     expect(inPlay.sports[0].matches[0].closing).toMatchObject({ snapshotAt: '2026-12-05T14:50:00.000Z', probs: { home: 0.55 } })
     const gone = carryForward(inPlay, slate('2026-12-05', [{ key: 'football', matches: [match()] }])) // odds no longer listed
     expect(gone.sports[0].matches[0].closing.snapshotAt).toBe('2026-12-05T14:50:00.000Z')
+  })
+})
+
+describe('the closing totals line (iteration 52)', () => {
+  const withTotals = (totals) => priced('2026-12-05T14:00:00Z', undefined, { totals })
+  const t25 = { line: 2.5, over: 1.9, under: 1.95, probs: { over: 0.52, under: 0.48 }, method: 'power', bookmakers: 12 }
+
+  it('keeps the totals line and its margin-free probabilities with the close', () => {
+    expect(closingOf(withTotals(t25)).totals).toEqual({ line: 2.5, probs: { over: 0.52, under: 0.48 } })
+    for (const bad of [null, { line: 2.5 }, { line: 'x', probs: { over: 0.5, under: 0.5 } }, { line: 2.5, probs: { over: 1.2, under: 0.5 } }, { line: 0, probs: { over: 0.5, under: 0.5 } }]) {
+      expect(closingOf(withTotals(bad)).totals, JSON.stringify(bad)).toBeUndefined()
+    }
+  })
+
+  it('reads over/under picks as settlement does', () => {
+    expect(totalsPick(tip('sm', 'Total Goals', 'Over 2.5'))).toEqual({ side: 'over', line: 2.5 })
+    expect(totalsPick(tip('sk', 'Over/Under', 'Under 3.5 goals'))).toEqual({ side: 'under', line: 3.5 })
+    for (const [market, pick] of [['Team Goals', 'Arsenal Over 1.5'], ['Both Teams To Score', 'Yes'], ['Total Goals', 'Overs'], ['Match Result', 'Arsenal to win']]) {
+      expect(totalsPick(tip('sm', market, pick)), `${market} ${pick}`).toBeNull()
+    }
+  })
+
+  it('prices an over/under pick on the closing line only', () => {
+    const m = withTotals(t25)
+    m.closing = closingOf(m)
+    expect(closingValue(tip('sm', 'Total Goals', 'Over 2.5', { odds: 2.1, oddsKind: 'quoted' }), m)).toBe(0.092)
+    expect(closingValue(tip('oddsapi', 'Total Goals', 'Under 2.5', { odds: 1.95, oddsKind: 'bookmaker' }), m)).toBe(-0.064)
+    expect(closingValue(tip('sm', 'Total Goals', 'Over 3.5', { odds: 3, oddsKind: 'quoted' }), m)).toBeNull() // another line
+    expect(closingValue(tip('sm', 'Total Goals', 'Over 2.5', { odds: 1.9, oddsKind: 'model-fair' }), m)).toBeNull()
+    expect(closingValue(tip('sm', 'Total Goals', 'Over 2.5', { odds: 2.1, oddsKind: 'quoted' }), priced('2026-12-05T14:00:00Z', undefined, { closing: closingOf(priced('2026-12-05T14:00:00Z')) }))).toBeNull() // no totals at the close
   })
 })

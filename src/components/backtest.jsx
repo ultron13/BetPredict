@@ -218,7 +218,8 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
             Yield = profit ÷ priced bets, at the price published with each pick (a bookmaker&rsquo;s or one quoted by the source; the
             model&rsquo;s own fair price is never staked). Voids return the stake and are not counted. The ranges are 95% intervals: a yield
             range that includes 0% cannot tell an edge from luck. Closing line = the price taken against the margin-free bookmaker
-            consensus just before kick-off, for result picks with a real price: above 0% the pick beat the price the market closed at.
+            consensus just before kick-off, for result picks and over/under picks on the closing totals line that had a real price: above 0%
+            the pick beat the price the market closed at.
             Past results do not predict future returns.
           </p>
         </>
