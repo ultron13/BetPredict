@@ -62,6 +62,7 @@
     "server/vercel.mjs",
     "api/index.mjs",
     "scripts/repack-slates.mjs",
+    "scripts/lib/stored-slate.mjs",
     "scripts/lib/data/football-data-uk.mjs",
     "scripts/load-history.mjs",
     "scripts/backtest.mjs",

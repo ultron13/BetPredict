@@ -390,10 +390,19 @@ final phase, not before.
     named cast each (stored JSON: see the item below).
   - Thrown values are read safely everywhere; `create-admin` prints the email it was given if
     the database returns no user.
-- [ ] Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON,
-  and scripts that pass them on cast at the boundary (`rebuild-accas`): each reader should check
-  or declare what it stored. Config files (`vite.config.js`, `eslint.config.js`, Playwright
-  configs) and the tests are outside the strict check.
+- [x] **Stored slates are read as the slate model** (iteration 49, 2026-12-19). `getSlate` and
+  `getSlates` return the checked slate as `SlSlate` (`scripts/lib/slate.mjs`) instead of parsed
+  JSON, so settle, the app, the fetch and the model scripts type-check what they read. The model
+  was widened to what the pipeline stores: a match result is the settlement `MatchResult`
+  (quarter-line grades, `null` for an ungraded tip), tickets carry `size` and typed legs, mixed
+  batches carry their tickets, `modelInfo` has its division and fit date. Matching consumer types
+  (`AccMatch`, `StatsResult`, the frontend `MatchResult`, coverage tips, mixed `Batch`) accept
+  those values. `server/app.mjs` filters slates with a typed guard. Ratchet test added.
+  No behaviour change.
+- [ ] `rebuild-accas` still casts the stored slate to its own `RSlate`: its ticket type wants AI
+  leg fields (`backers`) that placeholder tickets lack; summaries (`getSummary`) are still
+  parsed JSON. Config files (`vite.config.js`, `eslint.config.js`, Playwright configs) and the
+  tests are outside the strict check.
 
 ## Phase 2: Database, caching and data integrity
 
@@ -401,6 +410,18 @@ final phase, not before.
   (`PUBLIC_CACHE`, `server/app.mjs`); Redis store with packed slates.
 - [~] Idempotent accumulator import (each item id imported once); optimistic concurrency
   (`ifRev`, 409 `conflict`) on saved accumulators.
+- [x] **Stored-slate integrity check on save and read** (iteration 48, 2026-12-19).
+  `scripts/lib/stored-slate.mjs` (strictly typed) checks the shape every reader relies on: a
+  `slateDate` matching the date it is stored under, a `sports` array whose sports have a key and
+  a `matches` array, matches with non-empty `id`, `home` and `away`, and array-valued `tips`,
+  `accumulators` and `mixed.batches` where present (at most five problems reported).
+  - `saveSlate` refuses a slate that fails the check, before anything is written, so a bad
+    build can no longer replace a good day.
+  - `getSlate` and `getSlates` treat a stored slate that can't be unpacked or fails the check as
+    missing, and log `stored_slate_unreadable` or `stored_slate_invalid` with the date and the
+    problems, so one corrupt day no longer breaks the window-wide pages.
+  - Tests: `tests/scripts/stored-slate.test.mjs` (including every snapshot in `public/data`)
+    and new cases in `tests/scripts/store.test.mjs`.
 - [x] **Redis key layout and index audit** (iteration 36, 2026-12-19). Every key family the
   code writes (25) is in a registry in `docs/DATABASE.md` with its type, lifetime and writer;
   the README's table now points to it. `tests/scripts/redis-keys.test.mjs` scans the writers

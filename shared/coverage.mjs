@@ -12,7 +12,7 @@ import { pickHeadline, normalizeMatch } from './predictions.mjs'
 
 /**
  * @typedef {{ provider: string | null, competition: string | null, checkedAt?: string }} ResultSource
- * @typedef {Omit<import('./predictions.mjs').PredMatch, 'tips'> & { id?: string, kickoffUtc?: string | null, stats?: unknown, result?: unknown, resultSource?: ResultSource, tips?: Array<import('./predictions.mjs').Tip & { sourceUrl?: string }> }} CovMatch
+ * @typedef {Omit<import('./predictions.mjs').PredMatch, 'tips'> & { id?: string, kickoffUtc?: string | null, stats?: unknown, result?: unknown, resultSource?: ResultSource, tips?: Array<import('./predictions.mjs').Tip & { sourceUrl?: string | null }> }} CovMatch
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: CovMatch[] }> }} CovSlate
  * @typedef {{ home?: string, away?: string, utcDate?: string, competition?: string | null }} ProviderFixture
  */

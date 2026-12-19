@@ -279,10 +279,13 @@ export function createApp({
     cache.clear()
     await Promise.all([statsFor(RETAIN_DAYS, { fresh: true }), datesIndex({ fresh: true })])
   }
+  /** @typedef {import('../scripts/lib/slate.mjs').SlSlate} Slate a stored slate (store.mjs reads it checked) */
+  /** @param {Slate | null | undefined} s @returns {s is Slate} */
+  const isSlate = (s) => s != null
   const loadRetained = () =>
     cached('retained', async () => {
       const dates = await store.listDates()
-      const raw = store.getSlates ? await store.getSlates(dates) : (await Promise.all(dates.map((d) => store.getSlate(d)))).filter(Boolean)
+      const raw = store.getSlates ? await store.getSlates(dates) : (await Promise.all(dates.map((d) => store.getSlate(d)))).filter(isSlate)
       // Normalised on read: the assistant, its tools and the stats never see the retired
       // placeholder model's seeded numbers (shared/predictions.mjs).
       return { dates, slates: raw.map(normalizeSlate) }
@@ -293,7 +296,7 @@ export function createApp({
     cached(`ahead:${latest}`, async () => {
       if (!latest) return []
       const raw = await Promise.all([1, 2].map((n) => store.getSlate(addDays(latest, n)).catch(() => null)))
-      return raw.filter(Boolean).map(normalizeSlate)
+      return raw.filter(isSlate).map(normalizeSlate)
     })
   const resolveDate = async (/** @type {Request} */ req, /** @type {Response} */ res) => {
     const { date, error } = parseDateParam(req.query.date)
@@ -420,7 +423,7 @@ export function createApp({
       const gauges = []
       try {
         const { slates } = await loadRetained()
-        const newest = slates.filter(Boolean).map((s) => Date.parse(s.generatedAt)).filter(Number.isFinite).sort((a, b) => b - a)[0]
+        const newest = slates.map((s) => Date.parse(s.generatedAt ?? '')).filter(Number.isFinite).sort((a, b) => b - a)[0]
         gauges.push(['bp_slate_age_seconds', 'Seconds since the newest retained slate was generated.', newest ? (Date.now() - newest) / 1000 : null])
         gauges.push(['bp_slates_retained', 'Slates in the retained window.', slates.length])
         gauges.push(['bp_store_up', '1 when the slate store answered this scrape.', 1])
@@ -509,7 +512,7 @@ export function createApp({
 
   // The signed-in user's saved accumulators (server/accumulators.mjs), graded from the
   // retained slates.
-  const loadSlates = async () => new Map((await loadRetained()).slates.filter(Boolean).map((s) => [s.slateDate, s]))
+  const loadSlates = async () => new Map((await loadRetained()).slates.map((s) => [s.slateDate, s]))
   const idempotent = idempotency({ store: idempotencyStore, log })
   app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates, idempotent }))
   app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser, idempotent }))

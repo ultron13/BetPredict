@@ -22,7 +22,7 @@ export const MAX_BATCHES = 6
  * @typedef {import('./accumulators.mjs').AccMatch} AccMatch
  * @typedef {import('./accumulators.mjs').LegRef} LegRef
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, name?: string, matches?: AccMatch[] }> }} DaySlate
- * @typedef {{ id?: string, matchKeys?: string[], days?: string[], matches?: number, tickets?: Array<{ legs?: LegRef[] }> }} Batch
+ * @typedef {{ id?: string, matchKeys?: string[], days?: string[], matches?: number, tickets?: Array<{ size: number, legs: LegRef[], [k: string]: unknown }> }} Batch
  */
 
 /** @type {Set<unknown>} */

@@ -86,6 +86,7 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     let svFinals = 0
     let settled = 0
     let backfilled = 0
+    /** @type {Array<[string, import('./lib/slate.mjs').SlSlate]>} */
     const loaded = []
     for (const d of dates) {
       const slate = await store.getSlate(d)

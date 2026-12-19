@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, brotliDecompress, constants as zlib } from 'node:zlib'
 import { createClient } from 'redis'
 import { logger } from '../../shared/logger.mjs'
+import { checkStoredSlate } from './stored-slate.mjs'
 
 const brotli = promisify(brotliCompress)
 const unbrotli = promisify(brotliDecompress)
@@ -111,9 +112,12 @@ export async function getClient() {
  * `index: false` (I-20): tomorrow's slate, saved a day ahead, is readable by date but not listed
  * (the newest listed date stays today for stats, settlement and the midnight build); the
  * day's own run saves it again, listed.
+ * A slate without the shape readers rely on (stored-slate.mjs) is refused: nothing is written.
  * @param {string} date @param {unknown} payload @param {{ index?: boolean }} [opts]
  */
 export async function saveSlate(date, payload, { index = true } = {}) {
+  const check = checkStoredSlate(payload, date)
+  if ('problems' in check) throw new Error(`refusing to save the ${date} slate: ${check.problems.join('; ')}`)
   const c = await getClient()
   await c.set(KEY(date), await pack(payload), { EX: TTL_SECONDS })
   await c.incr(REV)
@@ -142,19 +146,47 @@ export async function repackSlates() {
   return n
 }
 
+/**
+ * A stored value as the slate for `date`, or null: missing, unreadable (not JSON, a broken
+ * Brotli stream) or without the shape readers rely on. The last two are logged, so a corrupt
+ * day shows up in the logs instead of as an error in every reader. It is typed as the slate model
+ * (slate.mjs SlSlate) that the pipeline writes; the check covers the part every reader relies
+ * on, and the model's other fields are optional, so readers still test before they use them.
+ * @param {string} date @param {string | null | undefined} raw
+ * @returns {Promise<import('./slate.mjs').SlSlate | null>}
+ */
+async function readSlate(date, raw) {
+  if (raw == null || raw === '') return null
+  let value
+  try {
+    value = await unpack(raw)
+  } catch (e) {
+    logger('error', 'stored_slate_unreadable', { date, error: e instanceof Error ? e.message : String(e) })
+    return null
+  }
+  const check = checkStoredSlate(value, date)
+  if ('slate' in check) return /** @type {import('./slate.mjs').SlSlate} */ (value)
+  logger('error', 'stored_slate_invalid', { date, problems: check.problems })
+  return null
+}
+
 /** @param {string} date */
 export async function getSlate(date) {
   const c = await getClient()
-  return unpack(await c.get(KEY(date)))
+  return readSlate(date, await c.get(KEY(date)))
 }
 
-/** Fetch several slates in one round-trip; missing (expired) ones are skipped. */
-/** @param {string[]} dates */
+/**
+ * Fetch several slates in one round-trip; missing (expired), unreadable and malformed ones are
+ * skipped (the last two logged, as in getSlate).
+ * @param {string[]} dates
+ */
 export async function getSlates(dates) {
   if (!dates.length) return []
   const c = await getClient()
   const raws = await c.mGet(dates.map(KEY))
-  return Promise.all(raws.filter((r) => r != null && r !== '').map((r) => unpack(r)))
+  const slates = await Promise.all(raws.map((r, i) => readSlate(dates[i], r)))
+  return slates.filter(/** @returns {s is import('./slate.mjs').SlSlate} */ (s) => s != null)
 }
 
 // Most-recent dates first, limited to the retention window.

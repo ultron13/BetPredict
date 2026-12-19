@@ -20,15 +20,18 @@ import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kic
  * @typedef {import('./providers.mjs').SportDef} SportDef
  * @typedef {{ id: string, sport?: string, league?: string | null, home: string, away: string, kickoff?: string,
  *   kickoffUtc?: string | null, matchDate?: string | null, link?: string | null, probs?: SlProbs | null, probsSource?: string,
- *   market?: SlMarket, modelInfo?: unknown, forecasts?: import('../../shared/forecasts.mjs').Forecasts | null,
+ *   market?: SlMarket, modelInfo?: { div: string, fitDate: string, [k: string]: unknown } | null, forecasts?: import('../../shared/forecasts.mjs').Forecasts | null,
  *   hasExpert?: boolean, tips: SlTip[], tipHistory?: SlTip[], formerIds?: string[],
- *   result?: import('../../shared/accumulators.mjs').AccMatch['result'],
+ *   result?: import('./settlement.mjs').MatchResult | null,
  *   resultSource?: import('../../shared/coverage.mjs').ResultSource, [k: string]: unknown }} SlMatch
  * @typedef {{ key: string, name?: string, icon?: string, count?: number, matches: SlMatch[] }} SlSport
- * @typedef {{ status?: string, legs?: Array<{ sport: string, matchId: string }>, [k: string]: unknown }} SlTicket
+ * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null,
+ *   fairOdds?: number | null, legs: Array<import('../../shared/accumulators.mjs').LegRef & { prob?: number | null }>,
+ *   [k: string]: unknown }} SlTicket a stored accumulator ticket (built ones and 'insufficient' placeholders)
  * @typedef {{ slateDate: string, generatedAt?: string, sports: SlSport[], totals?: { sports: number, matches: number, tips: number },
  *   accumulators?: SlTicket[], accumulatorsMeta?: { provisional?: boolean, [k: string]: unknown },
- *   mixed?: { batches?: Array<{ id?: string }>, [k: string]: unknown }, [k: string]: unknown }} SlSlate
+ *   mixed?: { batches?: Array<{ id?: string, tickets?: SlTicket[], [k: string]: unknown }>, [k: string]: unknown },
+ *   [k: string]: unknown }} SlSlate
  */
 
 /**

@@ -49,6 +49,9 @@ vi.mock('redis', () => ({
 
 const store = await import('../../scripts/lib/store.mjs')
 
+/** A minimal slate with the shape stored-slate.mjs checks, for `date`. */
+const slateFor = (date, extra = {}) => ({ slateDate: date, sports: [], ...extra })
+
 beforeEach(async () => {
   await store.close()
   state.kv.clear()
@@ -85,9 +88,9 @@ describe('store', () => {
 
   it('saves slates with the 31-day TTL and indexes them by day', async () => {
     const today = new Date().toISOString().slice(0, 10)
-    await store.saveSlate(today, { slateDate: today })
+    await store.saveSlate(today, slateFor(today))
     expect(state.kv.get(`slate:${today}`).ex).toBe(31 * 86400)
-    expect(await store.getSlate(today)).toEqual({ slateDate: today })
+    expect(await store.getSlate(today)).toEqual(slateFor(today))
     expect(await store.getSlate('2000-01-01')).toBeNull()
     expect(await store.listDates()).toEqual([today])
   })
@@ -102,35 +105,63 @@ describe('store', () => {
   })
 
   it('stores slates Brotli-packed and still reads slates written as plain JSON (2026-12-17)', async () => {
-    const big = { slateDate: '2026-12-17', matches: Array.from({ length: 500 }, (_, i) => ({ id: i, home: 'Arsenal', away: 'Chelsea', tips: ['1', 'X'] })) }
+    const big = slateFor('2026-12-17', { sports: [{ key: 'football', matches: Array.from({ length: 500 }, (_, i) => ({ id: `m${i}`, home: 'Arsenal', away: 'Chelsea', tips: ['1', 'X'] })) }] })
     await store.saveSlate('2026-12-17', big)
     const raw = state.kv.get('slate:2026-12-17').v
     expect(raw.startsWith(store.PACKED)).toBe(true)
     expect(raw.length).toBeLessThan(JSON.stringify(big).length / 10)
     expect(await store.getSlate('2026-12-17')).toEqual(big)
-    await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }))
-    expect(await store.getSlate('2026-12-01')).toEqual({ d: 1 })
-    expect(await store.getSlates(['2026-12-17', '2026-12-01'])).toEqual([big, { d: 1 }])
+    await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify(slateFor('2026-12-01')))
+    expect(await store.getSlate('2026-12-01')).toEqual(slateFor('2026-12-01'))
+    expect(await store.getSlates(['2026-12-17', '2026-12-01'])).toEqual([big, slateFor('2026-12-01')])
     expect(await store.unpack(null)).toBeNull()
     expect(await store.unpack(await store.pack([1, 'a']))).toEqual([1, 'a'])
   })
 
   it('repacks slates stored as plain JSON, keeping their expiry and skipping packed ones', async () => {
     const c = await store.getClient()
-    await c.set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }), { EX: 99 })
-    await store.saveSlate('2026-12-02', { d: 2 }, { index: false })
+    await c.set(store.KEY('2026-12-01'), JSON.stringify(slateFor('2026-12-01')), { EX: 99 })
+    await store.saveSlate('2026-12-02', slateFor('2026-12-02'), { index: false })
     await c.set('slate:rev', '5')
     expect(await store.repackSlates()).toBe(1)
     expect(state.kv.get('slate:2026-12-01')).toMatchObject({ ex: 99 })
     expect(state.kv.get('slate:2026-12-01').v.startsWith(store.PACKED)).toBe(true)
-    expect(await store.getSlates(['2026-12-01', '2026-12-02'])).toEqual([{ d: 1 }, { d: 2 }])
+    expect(await store.getSlates(['2026-12-01', '2026-12-02'])).toEqual([slateFor('2026-12-01'), slateFor('2026-12-02')])
     expect(await store.repackSlates()).toBe(0)
   })
 
   it('fetches several slates in one call, skipping expired ones', async () => {
-    await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify({ d: 1 }))
-    expect(await store.getSlates(['2026-12-01', '2026-11-01'])).toEqual([{ d: 1 }])
+    await (await store.getClient()).set(store.KEY('2026-12-01'), JSON.stringify(slateFor('2026-12-01')))
+    expect(await store.getSlates(['2026-12-01', '2026-11-01'])).toEqual([slateFor('2026-12-01')])
     expect(await store.getSlates([])).toEqual([])
+  })
+
+  it('refuses to save a slate without the shape readers rely on (Phase 2)', async () => {
+    await expect(store.saveSlate('2026-12-02', { d: 2 })).rejects.toThrow(/refusing to save the 2026-12-02 slate: slateDate is not a YYYY-MM-DD date; sports is not a list/)
+    await expect(store.saveSlate('2026-12-02', slateFor('2026-12-03'))).rejects.toThrow(/not the date it is stored under/)
+    expect(state.kv.has('slate:2026-12-02')).toBe(false)
+    expect(await store.listDates()).toEqual([])
+  })
+
+  it('reads a malformed or unreadable stored slate as missing, and logs it (Phase 2)', async () => {
+    const lines = []
+    // shared/logger.mjs writes errors with console.error.
+    const spy = vi.spyOn(console, 'error').mockImplementation((l) => { lines.push(String(l)) })
+    try {
+      const c = await store.getClient()
+      await c.set(store.KEY('2026-12-01'), JSON.stringify({ slateDate: '2026-12-01', sports: [{ key: 'football' }] }))
+      await c.set(store.KEY('2026-12-02'), `${store.PACKED}not-brotli`)
+      await c.set(store.KEY('2026-12-03'), JSON.stringify(slateFor('2026-12-03')))
+      expect(await store.getSlate('2026-12-01')).toBeNull()
+      expect(await store.getSlate('2026-12-02')).toBeNull()
+      expect(await store.getSlates(['2026-12-01', '2026-12-02', '2026-12-03'])).toEqual([slateFor('2026-12-03')])
+    } finally {
+      spy.mockRestore()
+    }
+    const log = lines.join('')
+    expect(log).toContain('stored_slate_invalid')
+    expect(log).toContain('football: matches is not a list')
+    expect(log).toContain('stored_slate_unreadable')
   })
 
   it('pings and closes cleanly', async () => {
@@ -176,12 +207,12 @@ describe('FRESH-03 refresh lock', () => {
 describe('slate revision and stored summaries (2026-12-15)', () => {
   it('every slate write bumps the revision; a prune that drops a day does too', async () => {
     expect(await store.getRev()).toBe(0)
-    await store.saveSlate('2026-12-14', { slateDate: '2026-12-14' })
-    await store.saveSlate('2026-12-16', { slateDate: '2026-12-16' }, { index: false })
+    await store.saveSlate('2026-12-14', slateFor('2026-12-14'))
+    await store.saveSlate('2026-12-16', slateFor('2026-12-16'), { index: false })
     expect(await store.getRev()).toBe(2)
     await store.pruneOld('2026-12-15') // nothing old enough
     expect(await store.getRev()).toBe(2)
-    await store.saveSlate('2026-10-01', { slateDate: '2026-10-01' }) // indexed, then pruned by its own save
+    await store.saveSlate('2026-10-01', slateFor('2026-10-01')) // indexed, then pruned by its own save
     expect(await store.getRev()).toBe(4)
   })
   it('stores and reads a summary for an hour at most', async () => {
