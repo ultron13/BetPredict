@@ -74,3 +74,12 @@ function slateShape(date) {
 
 /** A deep copy so tests can mutate freely. */
 export const clone = (v) => JSON.parse(JSON.stringify(v))
+
+/**
+ * Test data with only the fields the code under test reads, typed as whatever the call it is
+ * passed to expects. For deliberately partial inputs; complete data needs no wrapper.
+ * @template T
+ * @param {unknown} value
+ * @returns {T}
+ */
+export const partial = (value) => /** @type {T} */ (value)

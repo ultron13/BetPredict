@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { toCsv, downloadText } from '../../src/lib/csv.js'
 import { betsCsv, historyCsv } from '../../src/pages/Tracker.jsx'
+import { partial } from '../fixtures.mjs'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -18,7 +19,7 @@ describe('toCsv', () => {
 describe('downloadText', () => {
   it('saves a UTF-8 file with a BOM and the given name', () => {
     vi.useFakeTimers()
-    const created = vi.fn(() => 'blob:x'); const revoked = vi.fn()
+    const created = vi.fn((/** @type {Blob} */ _blob) => 'blob:x'); const revoked = vi.fn()
     URL.createObjectURL = created; URL.revokeObjectURL = revoked
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { expect(this.download).toBe('a.csv') })
     downloadText('a.csv', 'x')
@@ -34,7 +35,7 @@ describe('downloadText', () => {
 describe('tracker exports', () => {
   const leg = { home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win' }
   it('exports tracked bets with money, status and selections', () => {
-    const csv = betsCsv([{ name: 'Sat', placedAt: '2026-12-04T09:00:00Z', legs: [{ ...leg, date: '2026-12-04' }, { ...leg, date: '2026-12-05' }], grades: ['won', 'lost'], summary: { combinedOdds: 3.456 }, currency: 'R', stake: 50, status: 'lost', returns: 0, profit: -50 }])
+    const csv = betsCsv([partial({ name: 'Sat', placedAt: '2026-12-04T09:00:00Z', legs: [{ ...leg, date: '2026-12-04' }, { ...leg, date: '2026-12-05' }], grades: ['won', 'lost'], summary: { combinedOdds: 3.456 }, currency: 'R', stake: 50, status: 'lost', returns: 0, profit: -50 })])
     const [head, row] = csv.trim().split('\r\n')
     expect(head).toBe('Accumulator,Placed,Legs,Legs won,Combined odds,Currency,Stake,Status,Return,Profit / loss,Selections')
     expect(row).toBe('Sat,2026-12-04T09:00:00Z,2,1,3.46,R,50,lost,0,-50,2026-12-04 Arsenal v Chelsea: Match Result Arsenal to win (won) | 2026-12-05 Arsenal v Chelsea: Match Result Arsenal to win (lost)')

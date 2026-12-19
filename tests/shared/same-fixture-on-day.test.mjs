@@ -7,6 +7,7 @@ import { sameMatch, buildSportMatches } from '../../scripts/lib/slate.mjs'
 import { SPORTS, tipsFromProvider } from '../../scripts/lib/providers.mjs'
 import { summariseSlates } from '../../scripts/lib/stats.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
+import { partial } from '../fixtures.mjs'
 
 const fx = (home, away, kickoffUtc) => ({ home, away, ...(kickoffUtc ? { kickoffUtc } : {}) })
 
@@ -61,8 +62,8 @@ describe('the fetch merges a second spelling into the fixture', () => {
   })
   it('gives a Sports Mole entry spelt its own way to the bettingexpert fixture, not a row of its own', () => {
     const fixtures = [{ id: 'leicester-vs-sheffield-wednesday', home: 'Leicester', away: 'Sheffield Wednesday', kickoffUtc: '2026-12-10T21:00:00.000Z', kickoff: '21:00', link: 'https://www.bettingexpert.com/x', tips: [] }]
-    const extras = new Map([['leicester|sheff weds', { source: 'sm', home: 'Leicester', away: 'Sheff Weds', hg: 2, ag: 0, extra: [], link: 'https://www.sportsmole.co.uk/x', kickoffUtc: '2026-12-10T20:00:00.000Z', tips: tipsFromProvider({ source: 'sm', home: 'Leicester', away: 'Sheff Weds', hg: 2, ag: 0, extra: [] }) }]])
-    const out = buildSportMatches(SPORTS[0], fixtures, extras, '2026-12-10')
+    const extras = new Map(/** @type {Array<[string, object]>} */ ([['leicester|sheff weds', { source: 'sm', home: 'Leicester', away: 'Sheff Weds', hg: 2, ag: 0, extra: [], link: 'https://www.sportsmole.co.uk/x', kickoffUtc: '2026-12-10T20:00:00.000Z', tips: tipsFromProvider({ source: 'sm', hg: 2, ag: 0, extra: [] }, 'Leicester', 'Sheff Weds') }]]))
+    const out = buildSportMatches(SPORTS[0], partial(fixtures), partial(extras), '2026-12-10')
     expect(out).toHaveLength(1)
     expect(out[0].tips.length).toBeGreaterThan(0)
     expect(out[0].tips.every((t) => t.source === 'sm')).toBe(true)

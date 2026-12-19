@@ -437,12 +437,21 @@ final phase, not before.
   grade and score, tickets with a size, matches with an id; `tests/shared/tracker.test.mjs` no
   longer uses the status `'settled'`, which is not a grade), and `@ts-expect-error` on
   deliberate bad input.
-- [ ] 66 test files are still excluded from the type check (686 errors, 2026-12-19). The
-  largest: `tests/shared/accumulators.test.mjs` (64), `tests/scripts/settle-fresh.test.mjs`,
-  `tests/server/auto-update.test.mjs`, the assistant tests and the UI page tests (dashboard,
-  builder, tracker, accumulators, components). Typical causes: stand-in providers and stores
-  typed narrower than the real ones, `vi.stubGlobal('fetch', ...)` mocks read through the global
-  `fetch` type, and fixtures passed where a different slate type is expected.
+- [x] **26 more test files type-checked** (iteration 58, 2026-12-19): 166 of 206 now, 40
+  excluded (`MAX_EXCLUDED`), 585 errors left in those. App types completed on the way (no
+  behaviour change): `ProviderReport` (`scripts/lib/providers.mjs`) names the `listed` count and
+  `note` that SoccerVital reports, and football-data.org's `FdMatch`
+  (`scripts/lib/match-stats.mjs`) has its `id`. Test-side: `partial()` in `tests/fixtures.mjs`
+  types deliberately partial test data as whatever the call expects; typed `fetch`, clipboard
+  and blob stand-ins; results in the real shape (a grade and a score, not home/away goals). Two
+  test-data bugs the check found: a Sports Mole entry was built with `tipsFromProvider` missing
+  the team names (its pick would have read "undefined to win"), and a settle test's store had no
+  `saveLedgerDay`, so its archive write failed quietly; both fixed.
+- [ ] 40 test files are still excluded from the type check (585 errors, 2026-12-19). The
+  largest: `tests/shared/accumulators.test.mjs` (64), `tests/scripts/settle-fresh.test.mjs`
+  (32), `tests/server/auto-update.test.mjs` (27), `tests/server/assistant.test.mjs`, the UI page
+  tests (dashboard, builder, tracker, accumulators, components, lib) and
+  `tests/scripts/pipeline.test.mjs`. `partial()` covers most of what is left.
 
 ## Phase 2: Database, caching and data integrity
 

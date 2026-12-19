@@ -6,6 +6,7 @@ import { DaySwitch } from '../../src/components/filters.jsx'
 import TicketsPosted from '../../src/components/TicketsPosted.jsx'
 import { slateUrls } from '../../src/lib/api.js'
 import { upcomingSummary, daysAhead } from '../../src/hooks/useAppData.js'
+import { partial } from '../fixtures.mjs'
 
 describe('IMP-20 Today / Tomorrow', () => {
   it('IMP-20-4 DaySwitch picks today, tomorrow or the day after; a day is off until its slate exists', async () => {
@@ -50,11 +51,11 @@ describe('IMP-20 Today / Tomorrow', () => {
 
   it('IMP-20-6 a dated slate falls back to upcoming.json; the summary counts matches and built tickets', () => {
     expect(slateUrls('2026-12-09').statics).toContain('/data/upcoming/2026-12-09.json')
-    expect(upcomingSummary({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [{ status: 'built' }, { status: 'insufficient' }] }))
+    expect(upcomingSummary(partial({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [{ status: 'built' }, { status: 'insufficient' }] })))
       .toEqual({ date: '2026-12-09', matches: 5, tickets: 1 })
     expect(upcomingSummary(null)).toBeNull()
     // S14-4: the next days come without their tickets, with the count the server made
-    expect(upcomingSummary({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [], ticketCount: 66 })).toEqual({ date: '2026-12-09', matches: 5, tickets: 66 })
+    expect(upcomingSummary(partial({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [], ticketCount: 66 }))).toEqual({ date: '2026-12-09', matches: 5, tickets: 66 })
     expect(slateUrls('2026-12-09', { ticketCount: true }).api).toBe('/api/slate?date=2026-12-09&tickets=count')
     expect(slateUrls('2026-12-09', { ticketCount: true }).statics).toEqual(slateUrls('2026-12-09').statics) // static files stay whole
     expect(daysAhead(2, new Date(2026, 11, 31, 12))).toEqual(['2027-01-01', '2027-01-02'])

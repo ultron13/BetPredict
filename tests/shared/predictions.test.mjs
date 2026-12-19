@@ -180,8 +180,8 @@ describe('normalizeSlate', () => {
   it('normalises every match and passes through null', () => {
     expect(normalizeSlate(null)).toBeNull()
     const s = normalizeSlate(slate())
-    expect(s.sports[0].matches[0].tips[0].kind).toBe('model')
-    expect(normalizeSlate({ slateDate: 'x' }).sports).toEqual([])
+    expect(s.sports[0].matches[0].tips[0]).toMatchObject({ kind: 'model' })
+    expect(normalizeSlate(/** @type {{ slateDate: string, sports?: unknown[] }} */ ({ slateDate: 'x' })).sports).toEqual([])
   })
 })
 

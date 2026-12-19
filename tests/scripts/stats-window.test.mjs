@@ -169,7 +169,7 @@ describe('official kick-off times correct a source that is an hour out', () => {
     const routes = { [fdWindowPath(D)]: { matches: list }, [fdSeasonPath('ELC')]: { matches: [] }, '/competitions/ELC/standings': { standings: [] } }
     const ok = match({ id: 'bla-nor', home: 'Blackburn', away: 'Norwich', kickoff: '14:00', kickoffUtc: '2026-12-07T14:00:00.000Z', hasExpert: true })
     const report = await addMatchStats(slate(D, [{ key: 'football', name: 'Football', matches: [ok] }]), { client: createStatsClient({ apiKey: 'key', fetchImpl: api(routes) }), dateISO: D })
-    expect(report.kickoffsCorrected).toBeUndefined()
+    expect(/** @type {{ kickoffsCorrected?: number }} */ (report).kickoffsCorrected).toBeUndefined()
     expect(ok.kickoffUtc).toBe('2026-12-07T14:00:00.000Z')
   })
 })

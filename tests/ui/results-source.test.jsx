@@ -2,15 +2,16 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import Results from '../../src/pages/Results.jsx'
+import { partial } from '../fixtures.mjs'
 
-const row = (id, source) => ({
+const row = (id, source) => partial({
   id, sportKey: 'football', home: `Home ${id}`, away: `Away ${id}`, status: 'won', tips: [],
   result: { status: 'won', score: '2-1', tip: { source: 'sm', market: 'Match Result', pick: `Home ${id} to win` }, settledAt: '2026-12-10T22:00:00.000Z', ...(source ? { source } : {}) },
 })
 
 describe('I-24 score source on the Results page', () => {
   it('IMP-24-24 shows the score source per settled match, and "Not recorded" for results settled before sources were recorded', () => {
-    render(<Results matches={[row('a', 'OpenLigaDB'), row('b')]} slate={{ slateDate: '2026-12-10' }} stats={null} dates={[]} date="2026-12-10" setDate={() => {}} />)
+    render(<Results matches={[row('a', 'OpenLigaDB'), row('b')]} slate={partial({ slateDate: '2026-12-10' })} stats={null} dates={[]} date="2026-12-10" setDate={() => {}} />)
     const table = screen.getByRole('table')
     expect(within(table).getByRole('columnheader', { name: 'Score from' })).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /Home a/ })).getByText('OpenLigaDB')).toBeInTheDocument()
@@ -21,7 +22,7 @@ describe('I-24 score source on the Results page', () => {
 describe('the day\'s figures agree with its record (live 2026-12-14: 11 Dec read 58–44 under a bar of 39–29)', () => {
   const lost = (id) => ({ ...row(id), status: 'lost', result: { ...row(id).result, status: 'lost' } })
   const matches = [row('a'), row('b'), lost('c'), lost('d')]
-  const render4 = (dates) => render(<Results matches={matches} slate={{ slateDate: '2026-12-11' }} stats={null} dates={dates} date="2026-12-11" setDate={() => {}} />)
+  const render4 = (dates) => render(<Results matches={matches} slate={partial({ slateDate: '2026-12-11' })} stats={null} dates={dates} date="2026-12-11" setDate={() => {}} />)
   const fig = (label) => screen.getByText(label, { selector: 'dt' }).nextElementSibling.textContent
   it('leaves out the matches counted on another day, and marks them in the table', () => {
     render4([{ date: '2026-12-11', won: 1, lost: 1, duplicates: 2, duplicateIds: ['football|b', 'football|d'] }])
@@ -48,7 +49,7 @@ describe('the window chart\'s note keeps its place while the statistics load (Co
     expect(container.querySelector('.note.is-placeholder')).toHaveAttribute('aria-hidden', 'true')
   })
   it('then says how many days are graded', () => {
-    const { container } = render(<Results {...props} stats={{ settledDays: 31, windowDays: 31, days: [], kpis: {} }} />)
+    const { container } = render(<Results {...props} stats={partial({ settledDays: 31, windowDays: 31, days: [], kpis: {} })} />)
     expect(screen.getByText('Graded picks on every day of the window.')).toBeInTheDocument()
     expect(container.querySelector('.is-placeholder')).toBeNull()
   })

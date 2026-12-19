@@ -8,6 +8,7 @@ import { SlipContext, useSlipState } from '../../src/hooks/useSlip.js'
 const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
 const html = (status = 200) => ({ ok: status < 400, status, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html') } })
 const brokenJson = (status) => ({ ok: false, status, headers: { get: () => 'application/json' }, json: async () => { throw new Error('bad') } })
+/** @param {(url: string, init: RequestInit & { headers: Record<string, string> }) => unknown} impl */
 const stubFetch = (impl) => { const fn = vi.fn(impl); vi.stubGlobal('fetch', fn); return fn }
 const bodyOf = (fn, i = 0) => JSON.parse(fn.mock.calls[i][1].body)
 
@@ -176,7 +177,8 @@ describe('streamed answers', () => {
   })
   it('AI-STREAM-02 an error mid-stream shows Try again and leaves the slip as it was', async () => {
     window.localStorage.clear()
-    let api
+    /** @type {ReturnType<typeof useSlipState>} */
+    let api = /** @type {ReturnType<typeof useSlipState>} */ ({})
     function WithSlip() {
       api = useSlipState()
       return <SlipContext.Provider value={api}><AssistantPanel open onClose={() => {}} date="2026-12-04" /></SlipContext.Provider>
@@ -293,7 +295,8 @@ describe('AssistantPanel', () => {
   })
 
   it('shows a pending state, explains errors and retries the same question', async () => {
-    let answer
+    /** @type {(v: unknown) => void} */
+    let answer = () => {}
     const fn = stubFetch(() => new Promise((r) => { answer = r }))
     renderPanel()
     await userEvent.type(input(), 'Who wins?{Enter}')

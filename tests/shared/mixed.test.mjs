@@ -21,11 +21,11 @@ describe('IMP-21 mixed accumulators over three days', () => {
     expect(built.length).toBeGreaterThan(0)
     for (const t of built) {
       expect(t.legs.every((l) => ['2026-12-08', '2026-12-09', '2026-12-10'].includes(l.date))).toBe(true)
-      if (t.size >= 4) expect(Object.keys(t.days).length).toBeGreaterThanOrEqual(2)
+      if (t.size >= 4) expect(Object.keys(/** @type {{ days: Record<string, number> }} */ (t).days).length).toBeGreaterThanOrEqual(2)
     }
     // Today is the strongest, yet the day cap (two-thirds) leaves room for the other days.
     const six = built.find((t) => t.size === 6)
-    expect(six.days['2026-12-08']).toBeLessThanOrEqual(4)
+    expect(/** @type {{ days: Record<string, number> }} */ (six).days['2026-12-08']).toBeLessThanOrEqual(4)
     expect(new Set(added.tickets.map((t) => t.id)).size).toBe(added.tickets.length)
   })
 
@@ -64,9 +64,10 @@ describe('IMP-21 mixed accumulators over three days', () => {
     expect(gradeAccumulator(t, today).pending).toBe(4)
     // Tomorrow's game is played: every tip of it lost.
     const g = tomorrow.sports[0].matches.find((x) => x.id === away.matchId)
-    g.result = { home: 0, away: 1, tipResults: g.tips.map(() => 'lost') }
+    g.result = { status: 'lost', score: '0-1', tipResults: g.tips.map(() => 'lost') }
     expect(stampMixedResults(today, new Map([['2026-12-09', tomorrow]]))).toBeGreaterThan(0)
-    expect(away.result).toBe('lost')
+    // Settlement writes the grade onto the stored leg.
+    expect(/** @type {{ result?: string }} */ (away).result).toBe('lost')
     expect(gradeAccumulator(t, today).status).toBe('lost')
     expect(stampMixedResults(today, new Map([['2026-12-09', tomorrow]]))).toBe(0) // already stamped
   })
@@ -81,7 +82,7 @@ describe('IMP-23 mixed tickets have their own track record', () => {
     today.mixed = { batches: [added] }
     const two = added.tickets.find((t) => t.status === 'built' && t.size === 2)
     // Settle every game of both days as won.
-    for (const s of [today, tomorrow]) for (const g of s.sports[0].matches) g.result = { home: 1, away: 0, tipResults: g.tips.map(() => 'won') }
+    for (const s of [today, tomorrow]) for (const g of s.sports[0].matches) g.result = { status: 'won', score: '1-0', tipResults: g.tips.map(() => 'won') }
     stampMixedResults(today, new Map([['2026-12-09', tomorrow]]))
     const mixed = accumulatorStats([today], undefined, { tickets: mixedTickets })
     expect(mixed[2]).toMatchObject({ built: added.tickets.filter((t) => t.status === 'built' && t.size === 2).length, won: 3, lost: 0, pending: 0 })

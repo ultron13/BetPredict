@@ -20,7 +20,7 @@ import { addDays } from '../../shared/dates.mjs'
 /**
  * The parts of football-data.org's v4 answers this module reads.
  * @typedef {{ id: number, name: string, shortName?: string | null }} FdTeam
- * @typedef {{ utcDate: string, status?: string, homeTeam: FdTeam, awayTeam: FdTeam,
+ * @typedef {{ id?: number, utcDate: string, status?: string, homeTeam: FdTeam, awayTeam: FdTeam,
  *   score?: { fullTime?: { home: number | null, away: number | null } },
  *   competition?: { code: string, name?: string } }} FdMatch
  * @typedef {{ position: number, playedGames: number, won: number, draw: number, lost: number, points: number,

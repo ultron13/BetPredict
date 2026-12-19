@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import { legMatch, gradeLeg } from '../../shared/accumulators.mjs'
 import { stampMixedResults } from '../../shared/mixed.mjs'
+import { partial } from '../fixtures.mjs'
 
 const D = '2026-12-14'
 const merged = (result) => ({
@@ -30,8 +31,9 @@ describe('a ticket leg whose match was merged into another row', () => {
   it('is stamped on a mixed ticket from its own day, though the game is also listed on another day', () => {
     const today = { slateDate: D, sports: [{ key: 'football', matches: [merged({ status: 'won', score: '2-1', tipResults: ['won'] })] }], mixed: { batches: [{ tickets: [{ legs: [{ ...leg }] }] }] } }
     const yesterday = { slateDate: '2026-12-13', sports: [{ key: 'football', matches: [{ ...merged(), id: 'al-ahly-cairo-vs-asyut-petroleum', formerIds: undefined }] }] }
-    expect(stampMixedResults(today, new Map([[D, today], ['2026-12-13', yesterday]]))).toBe(1)
-    expect(today.mixed.batches[0].tickets[0].legs[0].result).toBe('won')
+    expect(stampMixedResults(partial(today), new Map([[D, partial(today)], ['2026-12-13', partial(yesterday)]]))).toBe(1)
+    // stampMixedResults writes the grade onto the stored leg.
+    expect(/** @type {{ result?: string }} */ (today.mixed.batches[0].tickets[0].legs[0]).result).toBe('won')
   })
 })
 

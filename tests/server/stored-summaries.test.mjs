@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import request from 'supertest'
 import { createApp, SUMMARY_MAX_AGE_MS } from '../../server/app.mjs'
-import { slate, match } from '../fixtures.mjs'
+import { slate, match, partial } from '../fixtures.mjs'
 
 const D = '2026-12-02'
 const day = slate(D, [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({ id: 'a' })] }])
@@ -74,7 +74,8 @@ describe('scheduled runs store fresh summaries before answering', () => {
   const SECRET = 'cron-secret-0123456789abcdef'
   const cronApp = (s, { exitCode = 0, log = () => {} } = {}) => {
     const runStep = vi.fn(async () => ({ exitCode }))
-    const db = { createJob: vi.fn(async () => ({ id: 'j' })), finishJob: vi.fn(async () => {}) }
+    // The cron routes record a job; nothing else of the database is used here.
+    const db = partial({ createJob: vi.fn(async () => ({ id: 'j' })), finishJob: vi.fn(async () => {}) })
     return { runStep, app: createApp({ store: { ...s, acquireLock: async () => true, releaseLock: async () => true }, db, log, cron: { secret: SECRET, runStep, tasks: ['fetch', 'settle', 'summaries', 'backup'] } }) }
   }
   const post = (a, task) => request(a).post(`/api/cron/${task}`).set('Authorization', `Bearer ${SECRET}`)

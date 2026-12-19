@@ -12,6 +12,7 @@ import Tracker from '../../src/pages/Tracker.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { slate, match, tip } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
 // Markup an attacker might type: a script, an image whose error handler runs code, a link.
 const SCRIPT = '<script>window.__sec06 = "script"</script>'
@@ -27,7 +28,7 @@ function inert(root) {
   expect(root.querySelector('img')).toBeNull()
   expect(root.querySelector('a[href^="javascript:"]')).toBeNull()
   expect(root.querySelector('[onerror]')).toBeNull()
-  expect(window.__sec06).toBeUndefined()
+  expect(Reflect.get(window, '__sec06')).toBeUndefined()
 }
 
 function testSlate() {
@@ -42,7 +43,7 @@ const savedSlip = (id, name) => ({ id, name, legs: [leg('w', 'Arsenal', 'Chelsea
 function Providers({ s, children }) {
   const value = useSlipState()
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )
@@ -50,7 +51,7 @@ function Providers({ s, children }) {
 
 beforeEach(() => {
   window.localStorage.clear()
-  delete window.__sec06
+  Reflect.deleteProperty(window, '__sec06')
   vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).startsWith('/api/accumulators/history') ? json([]) : json({ error: 'not_found' }, 404))))
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -59,7 +60,7 @@ describe('SEC-06 chat text with markup renders as text', () => {
   it('a question and an answer containing <script>, <img onerror> and a javascript: link show the characters typed', async () => {
     const reply = `Here: ${SCRIPT} and ${IMG} and **bold ${LINK}**`
     vi.stubGlobal('ReadableStream', undefined) // the JSON path; the stream path ends in the same renderer
-    const f = vi.fn(async () => json({ reply }))
+    const f = vi.fn(async (/** @type {string} */ _url, /** @type {RequestInit} */ _init) => json({ reply }))
     vi.stubGlobal('fetch', f)
     const { container } = render(<AssistantPanel open onClose={() => {}} date={D} model="m" />)
     const question = `What about ${SCRIPT}${IMG}?`
@@ -72,7 +73,7 @@ describe('SEC-06 chat text with markup renders as text', () => {
     expect(container.querySelector('strong')).toHaveTextContent(`bold ${LINK}`)
     inert(container)
     // what was sent is the text as typed, not escaped or stripped
-    expect(JSON.parse(f.mock.calls[0][1].body).messages.at(-1).content).toBe(question)
+    expect(JSON.parse(String(f.mock.calls[0][1]?.body)).messages.at(-1).content).toBe(question)
   })
 
   it('the reply renderer keeps markup as text in lists, citations and line breaks', () => {

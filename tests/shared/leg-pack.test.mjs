@@ -13,9 +13,9 @@ function day() {
   const s = slate('2026-12-14', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({ id: 'a' })] }])
   s.accumulators = [ticket([leg('a'), leg('b')]), { id: 'x', size: 3, status: 'not_enough_legs', legs: [] }]
   s.mixed = { batches: [
-    { id: 1, batch: 1, days: ['2026-12-14'], tickets: [ticket([leg('a'), leg('c', { result: 'won' })]), ticket([leg('b'), leg('c')])] },
+    { id: '1', batch: 1, days: ['2026-12-14'], tickets: [ticket([leg('a'), leg('c', { result: 'won' })]), ticket([leg('b'), leg('c')])] },
     // Posted earlier, never rebuilt: its copy of c kept the old kick-off and has no link.
-    { id: 1, batch: 2, days: ['2026-12-14'], tickets: [ticket([leg('c', { kickoff: '19:00', link: undefined })].map((l) => { delete l.link; return l }))] },
+    { id: '1', batch: 2, days: ['2026-12-14'], tickets: [ticket([leg('c', { kickoff: '19:00', link: undefined })].map((l) => { delete l.link; return l }))] },
   ] }
   return s
 }
@@ -36,7 +36,7 @@ describe('packLegs / unpackLegs', () => {
 
   it('is much smaller when tickets repeat matches', () => {
     const s = day()
-    s.mixed.batches = Array.from({ length: 6 }, (_, i) => ({ id: 1, batch: i + 1, tickets: Array.from({ length: 30 }, () => ticket([leg('a'), leg('b'), leg('c')])) }))
+    s.mixed.batches = Array.from({ length: 6 }, (_, i) => ({ id: '1', batch: i + 1, tickets: Array.from({ length: 30 }, () => ticket([leg('a'), leg('b'), leg('c')])) }))
     expect(JSON.stringify(packLegs(s)).length).toBeLessThan(JSON.stringify(s).length * 0.6)
   })
 

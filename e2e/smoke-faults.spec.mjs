@@ -30,12 +30,13 @@ test.beforeAll(async () => {
     res.end(body)
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  base = `http://127.0.0.1:${server.address().port}`
+  base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
 })
 test.afterAll(() => new Promise((resolve) => server.close(resolve)))
 
 test('S02-2 the smoke checks pass a clean page and catch each page fault', async ({ page }) => {
   expect(await pageProblems(page, base, '/clean', { width: 375 })).toEqual([])
+  /** @type {Array<[string, number, RegExp]>} */
   const cases = [
     ['/console', 1280, /^console error: boom/],
     ['/uncaught', 1280, /^uncaught: kaboom/],
