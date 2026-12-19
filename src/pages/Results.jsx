@@ -10,10 +10,13 @@ import { fmtDateLong, fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js
 import { ciText, nText, windowText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
 
-/** The Pending figure's note: what is not yet graded, and the postponed matches it leaves out. */
+/**
+ * The Pending figure's note: what is not yet graded, and the postponed matches it leaves out.
+ * @param {{ pending?: number | null, untipped?: number | null, postponed?: number | null }} k
+ */
 export function pendingNote(k) {
   // Nothing tipped (live 2026-12-15, Thu 17 Dec: "Pending 0 · No final score yet; 4 more have no tip").
-  const tipped = k.pending == null ? null : k.pending - k.untipped
+  const tipped = k.pending == null ? null : k.pending - (k.untipped ?? 0)
   const u = k.untipped
   const parts = [!u ? 'No final score yet'
     : tipped === 0 ? `Nothing tipped; ${u} ${u === 1 ? 'match has' : 'matches have'} no tip to grade`
@@ -27,6 +30,7 @@ export function pendingNote(k) {
  * day (I-01), so a day's panel can show more matches than its bar (live 2026-12-13: the bar
  * read 101-115, the panel 104-115): say how many are counted on another day.
  */
+/** @param {number | null | undefined} duplicates @param {boolean} [leftOut] */
 export function dayMeta(duplicates, leftOut = false) {
   const base = "Match-level grading of each match's headline pick."
   if (!duplicates) return base
@@ -46,7 +50,7 @@ export { countedMatches } // kept here for callers of the page module
 export default function Results({ matches, slate, stats, dates, date, setDate, origins }) {
   const row = dates.find((d) => d.date === slate.slateDate)
   const counted = countedMatches(matches, row)
-  const elsewhere = counted.length !== matches.length ? new Set(row.duplicateIds) : null
+  const elsewhere = counted.length !== matches.length ? new Set(row?.duplicateIds) : null
   const k = slateKpis(counted)
   const settled = matches.filter((m) => SETTLED.has(m.status))
   // Daily series oldest → newest. stats.daily is preferred; the dates index is the fallback.
@@ -104,12 +108,12 @@ export default function Results({ matches, slate, stats, dates, date, setDate, o
                       {elsewhere?.has(`${m.sportKey}|${m.id}`) && <span className="muted results-elsewhere"> · counted on another day</span>}
                     </th>
                     <td>{sportMeta(m.sportKey).name}</td>
-                    <td><span className="muted">{m.result.tip.market}:</span> {String(m.result.tip.pick ?? '')}</td>
-                    <td><SourceBadge id={m.result.tip.source} withName /></td>
-                    <td className="ta-r num">{m.result.score}</td>
-                    <td>{m.result.source ?? <span className="muted">Not recorded</span>}</td>
+                    <td><span className="muted">{m.result?.tip?.market}:</span> {String(m.result?.tip?.pick ?? '')}</td>
+                    <td><SourceBadge id={m.result?.tip?.source} withName /></td>
+                    <td className="ta-r num">{m.result?.score}</td>
+                    <td>{m.result?.source ?? <span className="muted">Not recorded</span>}</td>
                     <td><ResultBadge status={m.status} /></td>
-                    <td className="num">{fmtDateTime(m.result.settledAt)}</td>
+                    <td className="num">{fmtDateTime(m.result?.settledAt)}</td>
                   </tr>
                 ))}
               </tbody>

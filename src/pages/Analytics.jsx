@@ -11,24 +11,39 @@ import { fetchJson } from '../lib/api.js'
 
 export const PERIODS = [7, 14, 31]
 
-/** Stats for a shorter period come from the API; the full window is what the app already loaded. */
+/** @typedef {import('../hooks/useAppData.js').Stats} Stats */
+/** @typedef {{ days?: number | null, status: 'idle' | 'loading' | 'ready' | 'error', stats: Stats | null }} PeriodState */
+
+/**
+ * Stats for a shorter period come from the API; the full window is what the app already loaded.
+ * @param {number} days @param {Stats | null | undefined} base
+ * @returns {PeriodState}
+ */
 function usePeriodStats(days, base) {
-  const [state, setState] = useState({ days: null, status: 'idle', stats: null })
+  const [state, setState] = useState(/** @type {PeriodState} */ ({ days: null, status: 'idle', stats: null }))
   const full = !base || days >= (base.windowDays ?? 31)
   useEffect(() => {
     if (full) return undefined
     const ctrl = new AbortController()
     fetchJson(`/api/stats?days=${days}`, { signal: ctrl.signal })
-      .then((/** @type {{ overall?: unknown } | null} */ s) => { if (!ctrl.signal.aborted) setState({ days, status: s?.overall ? 'ready' : 'error', stats: s?.overall ? s : null }) })
-      .catch((e) => { if (e.name !== 'AbortError') setState({ days, status: 'error', stats: null }) })
+      .then((raw) => {
+        // The API's statistics (computeStats); one without `overall` is an error.
+        const s = /** @type {Stats | null} */ (raw)
+        if (!ctrl.signal.aborted) setState({ days, status: s?.overall ? 'ready' : 'error', stats: s?.overall ? s : null })
+      })
+      .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setState({ days, status: 'error', stats: null }) })
     return () => ctrl.abort()
   }, [days, full, base])
-  if (full) return { status: 'ready', stats: base }
+  if (full) return { status: 'ready', stats: base ?? null }
   return state.days === days ? state : { status: 'loading', stats: null }
 }
 
 const ROLL = 7
 
+/**
+ * @param {{ stats?: Stats | null, sourcesMap: import('../components/predictions.jsx').SlateCtx['sources'], params: URLSearchParams,
+ *   setParams: (patch: Record<string, string | null>) => void, origins?: Record<string, string> }} props
+ */
 export default function Analytics({ stats: base, sourcesMap, params, setParams, origins }) {
   const level = params.get('level') === 'prediction' ? 'prediction' : 'match'
   const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 31
@@ -71,11 +86,14 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
   // Each provider's match-result record (2026-12-13), when at least two providers have one.
   const resultBySource = (() => {
     const rows = Object.fromEntries(Object.entries(stats.predictions?.bySourceMarket ?? {})
-      .map(([id, byM]) => [id, byM['Match Result'] ?? byM.Moneyline])
-      .filter(([, r]) => r?.settled > 0))
+      .map(([id, byM]) => /** @type {const} */ ([id, byM['Match Result'] ?? byM.Moneyline]))
+      .filter(([, r]) => (r?.settled ?? 0) > 0))
     return Object.keys(rows).length > 1 ? rows : null
   })()
-  const srcName = (k) => sourcesMap[k]?.name || k
+  const srcName = (/** @type {string} */ k) => sourcesMap[k]?.name || k
+  // Each forecaster's calibrationReport (stats.scores is built by computeScores).
+  const calibration = /** @type {Record<string, import('../components/charts.jsx').CalibrationReport | undefined> | undefined} */ (
+    /** @type {{ calibration?: unknown } | undefined} */ (stats.scores)?.calibration)
 
   return (
     <div className="page page--analytics">
@@ -133,8 +151,8 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
           {level === 'match' && (
             <Panel title="Calibration" meta="When a forecaster says 70%, does it happen about 70% of the time? Closer to the diagonal is better." id="calibration">
               <div className="calib-grid">
-                <ReliabilityChart report={stats.scores?.calibration?.market} name="Market" />
-                <ReliabilityChart report={stats.scores?.calibration?.model} name="BetPredict Model" />
+                <ReliabilityChart report={calibration?.market} name="Market" />
+                <ReliabilityChart report={calibration?.model} name="BetPredict Model" />
               </div>
             </Panel>
           )}

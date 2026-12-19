@@ -9,6 +9,10 @@ import { Split } from 'lucide-react'
  * Matches where at least one external expert gave a match-result verdict, compared
  * against the bookmaker market and the model. Disagreements sort first.
  */
+/**
+ * @param {{ matches: import('../lib/matches.js').ViewMatch[], dates: import('../hooks/useAppData.js').DateList, date?: string | null,
+ *   setDate: (date: string) => void, params: URLSearchParams, setParams: (patch: Record<string, string | null>) => void }} props
+ */
 export default function Insights({ matches, dates, date, setDate, params, setParams }) {
   const only = params.get('only') === 'disagree'
   const covered = useMemo(() => matches.filter((m) => m.consensus.n > 0), [matches])

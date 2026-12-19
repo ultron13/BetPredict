@@ -67,6 +67,9 @@ const FLOOR = [
   'src/components/ConversationHistory.jsx',
   // Charts, the Backtest panel and the dashboard panels (iteration 40).
   'src/components/backtest.jsx', 'src/components/charts.jsx', 'src/components/dashboard.jsx',
+  // The smaller pages (iteration 41).
+  'src/pages/Analytics.jsx', 'src/pages/Health.jsx', 'src/pages/Insights.jsx', 'src/pages/Overview.jsx',
+  'src/pages/Predictions.jsx', 'src/pages/Results.jsx', 'src/pages/Sources.jsx', 'src/pages/Sports.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {

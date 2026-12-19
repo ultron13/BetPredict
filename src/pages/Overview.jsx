@@ -123,9 +123,9 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
                 <li key={`${m.sportKey}:${m.id}`}>
                   <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
                   <span className="compact-meta">
-                    <SourceBadge id={m.result.tip.source} />
-                    <ResultBadge status={m.status} score={m.result.score} />
-                    <span className="muted">{fmtDateTime(m.result.settledAt)}</span>
+                    <SourceBadge id={m.result?.tip?.source} />
+                    <ResultBadge status={m.status} score={m.result?.score} />
+                    <span className="muted">{fmtDateTime(m.result?.settledAt)}</span>
                   </span>
                 </li>
               ))}

@@ -301,10 +301,13 @@ export const hasPick = (/** @type {{ tips: Tip[] }} */ m) => m.tips.some((t) => 
 
 /**
  * Overview KPIs, all derived from the slate in view.
+ * @typedef {{ matches: number, predictions: number, external: number, upcoming: number, awaiting: number, won: number, lost: number,
+ *   void: number, expertMatches: number, untipped: number, noSource: number, postponed: number, awaitingTipped: number }} KpiCounts
  * @param {Array<{ tips: Tip[], status: string, hasExpert?: boolean }>} matches
+ * @returns {KpiCounts & Record<string, number | null> & { settled: number, pending: number, accuracy: number | null }}
  */
 export function slateKpis(matches) {
-  /** @type {Record<string, number> & { won: number, lost: number, void: number, settled?: number, pending?: number, accuracy?: number | null }} */
+  /** @type {KpiCounts & Record<string, number>} */
   const counts = { matches: matches.length, predictions: 0, external: 0, upcoming: 0, awaiting: 0, won: 0, lost: 0, void: 0, expertMatches: 0, untipped: 0, noSource: 0, postponed: 0, awaitingTipped: 0 }
   const k = counts
   for (const m of matches) {
@@ -322,10 +325,12 @@ export function slateKpis(matches) {
     else if (m.status === 'no_source') k.noSource++
     else k[m.status] = (k[m.status] ?? 0) + 1
   }
-  k.settled = k.won + k.lost + k.void
-  k.pending = k.upcoming + k.awaiting
-  k.accuracy = k.won + k.lost ? Math.round((k.won / (k.won + k.lost)) * 1000) / 10 : null
-  return k
+  return {
+    ...k,
+    settled: k.won + k.lost + k.void,
+    pending: k.upcoming + k.awaiting,
+    accuracy: k.won + k.lost ? Math.round((k.won / (k.won + k.lost)) * 1000) / 10 : null,
+  }
 }
 
 /**
