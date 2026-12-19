@@ -1,7 +1,7 @@
 // Phase 3: the backtesting dashboard on the Analytics page (src/components/backtest.jsx).
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
-import { BacktestDashboard, backtestFilters, backtestUrl, yieldText, historyText } from '../../src/components/backtest.jsx'
+import { BacktestDashboard, backtestFilters, backtestUrl, yieldText, historyText, clvNote } from '../../src/components/backtest.jsx'
 import { trackRecordLedger, backtestReport } from '../../scripts/lib/track-record.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -82,5 +82,27 @@ describe('BacktestDashboard', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))))
     render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
     expect(await screen.findByText('The backtest needs the live API')).toBeInTheDocument()
+  })
+})
+
+describe('closing line on the dashboard (iteration 51)', () => {
+  it('shows the mean closing-line value and the share that beat the close, per group too', async () => {
+    const report = backtestReport(rows)
+    report.overall = { ...report.overall, clvN: 3, clv: 0.0667, beatClose: 0.6667 }
+    report.bySource = report.bySource.map((r) => ({ ...r, clvN: 3, clv: 0.0667, beatClose: 0.6667 }))
+    vi.stubGlobal('fetch', vi.fn(() => json(report)))
+    render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
+    const fig = (await screen.findByText('Closing line', { selector: 'dt' })).parentElement
+    expect(fig).toHaveTextContent('+6.7%')
+    expect(fig).toHaveTextContent('3 picks · 66.7% beat the close')
+    expect(screen.getAllByRole('columnheader', { name: 'Closing line' }).length).toBeGreaterThan(0)
+    expect(clvNote({ clvN: 1, beatClose: 0 })).toBe('1 pick · 0.0% beat the close')
+  })
+
+  it('says when there are no closing prices yet', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => json(backtestReport(rows))))
+    render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
+    const fig = (await screen.findByText('Closing line', { selector: 'dt' })).parentElement
+    expect(fig).toHaveTextContent('No closing prices yet')
   })
 })

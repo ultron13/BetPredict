@@ -3,6 +3,7 @@
 import { normName as norm } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
+import { laterClosing, stampClosing } from '../../shared/closing.mjs'
 import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kickoffDate } from '../../shared/identity.mjs'
 
 /**
@@ -22,7 +23,7 @@ import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kic
  *   kickoffUtc?: string | null, matchDate?: string | null, link?: string | null, probs?: SlProbs | null, probsSource?: string,
  *   market?: SlMarket, modelInfo?: { div: string, fitDate: string, [k: string]: unknown } | null, forecasts?: import('../../shared/forecasts.mjs').Forecasts | null,
  *   hasExpert?: boolean, tips: SlTip[], tipHistory?: SlTip[], formerIds?: string[],
- *   result?: import('./settlement.mjs').MatchResult | null,
+ *   result?: import('./settlement.mjs').MatchResult | null, closing?: import('../../shared/closing.mjs').Closing | null,
  *   resultSource?: import('../../shared/coverage.mjs').ResultSource, [k: string]: unknown }} SlMatch
  * @typedef {{ key: string, name?: string, icon?: string, count?: number, matches: SlMatch[] }} SlSport
  * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null,
@@ -498,7 +499,10 @@ export function asWomen(m) {
  * @returns {SlSlate}
  */
 export function carryForward(prev, next) {
-  if (!prev?.sports?.length) return next
+  if (!prev?.sports?.length) {
+    stampClosing(next)
+    return next
+  }
   const nextSports = new Map(next.sports.map((s) => [s.key, s]))
   for (const ps of prev.sports) {
     let ns = nextSports.get(ps.key)
@@ -538,6 +542,10 @@ export function carryForward(prev, next) {
       if (!nm.league && pm.league) nm.league = pm.league
       const f = mergeForecasts(pm.forecasts, nm.forecasts)
       if (f && Object.keys(f).length) nm.forecasts = f
+      // The closing line (shared/closing.mjs): the latest pre-kick-off snapshot outlives a run
+      // that has none (odds gone, or taken after the start); stampClosing below adds this run's.
+      const closing = laterClosing(pm.closing, nm.closing)
+      if (closing) nm.closing = closing
       // Settlement's record of which source lists the match (I-03); the next settle updates it.
       if (pm.resultSource && !nm.resultSource) nm.resultSource = pm.resultSource
       if (pm.result) {
@@ -569,6 +577,7 @@ export function carryForward(prev, next) {
     next.accumulators = prev.accumulators
     if (prev.accumulatorsMeta) next.accumulatorsMeta = prev.accumulatorsMeta
   }
+  stampClosing(next)
   return next
 }
 

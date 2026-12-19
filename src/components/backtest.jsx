@@ -70,6 +70,9 @@ export function historyText(data) {
   return `${span}${window}, and ${fmtInt(h.archivedDays)} earlier ${h.archivedDays === 1 ? 'day' : 'days'} from the archive, kept as they were last graded.`
 }
 
+/** "120 picks · 54.0% beat the close" @param {{ clvN: number, beatClose: number | null }} r */
+export const clvNote = (r) => `${fmtInt(r.clvN)} ${r.clvN === 1 ? 'pick' : 'picks'} · ${rateText(r.beatClose)} beat the close`
+
 /** @typedef {{ url?: string | null, status: 'loading' | 'ready' | 'error', data: BacktestReport | null }} BacktestState */
 
 /** @param {BacktestFilters} filters @returns {BacktestState} */
@@ -143,6 +146,7 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
             <th scope="col" className="ta-r">Priced bets</th>
             <th scope="col" className="ta-r">Profit</th>
             <th scope="col" className="ta-r">Yield (95%)</th>
+            <th scope="col" className="ta-r">Closing line</th>
           </tr>
         </thead>
         <tbody>
@@ -154,6 +158,7 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
               <td className="num ta-r">{fmtInt(r.staked)}</td>
               <td className="num ta-r">{r.staked ? unitsText(r.profit) : '—'}</td>
               <td className="num ta-r">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>
+              <td className="num ta-r">{yieldText(r.clv)}{r.clvN > 0 && <span className="value-range">{clvNote(r)}</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -198,6 +203,7 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
             <Figure label="Hit rate" value={rateText(o.hitRate)} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${rangeText(o.ci, rateText)}` : ''}`} tone="lead" />
             <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? ((o.yieldCi[0] ?? 0) > 0 ? 'won' : (o.yieldCi[1] ?? 0) < 0 ? 'lost' : undefined) : undefined} />
             <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
+            <Figure label="Closing line" value={yieldText(o.clv)} note={o.clvN ? clvNote(o) : 'No closing prices yet'} tone={o.clvN && !o.small ? ((o.clv ?? 0) > 0 ? 'won' : (o.clv ?? 0) < 0 ? 'lost' : undefined) : undefined} />
             <Figure label="Won · lost · void" value={`${fmtInt(o.won)} · ${fmtInt(o.lost)} · ${fmtInt(o.void)}`} />
           </dl>
           <ProfitLine daily={data.daily} />
@@ -211,7 +217,9 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
           <p className="note">
             Yield = profit ÷ priced bets, at the price published with each pick (a bookmaker&rsquo;s or one quoted by the source; the
             model&rsquo;s own fair price is never staked). Voids return the stake and are not counted. The ranges are 95% intervals: a yield
-            range that includes 0% cannot tell an edge from luck. Past results do not predict future returns.
+            range that includes 0% cannot tell an edge from luck. Closing line = the price taken against the margin-free bookmaker
+            consensus just before kick-off, for result picks with a real price: above 0% the pick beat the price the market closed at.
+            Past results do not predict future returns.
           </p>
         </>
       )}

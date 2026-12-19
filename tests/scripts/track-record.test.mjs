@@ -149,3 +149,41 @@ describe('the graded-prediction archive (iteration 50)', () => {
     expect(withArchive([{ date: '2026-12-05', rows: [row({ date: '2026-12-05' })] }], [], null).rows).toHaveLength(1)
   })
 })
+
+describe('closing-line value in the backtest (iteration 51)', () => {
+  const closing = { probs: { home: 0.5, draw: 0.3, away: 0.2 }, snapshotAt: '2026-12-01T14:00:00Z', commenceAt: '2026-12-01T15:00:00Z' }
+  const day = slate('2026-12-01', [football([
+    graded('x', 'Arsenal', 'Chelsea', [
+      tip('oddsapi', 'Match Result', 'Arsenal to win', { odds: 2.2, oddsKind: 'bookmaker' }), // +10 %
+      tip('sm', 'Match Result', 'Draw', { odds: 3, oddsKind: 'quoted' }), // −10 %
+      tip('sk', 'Match Result', 'Arsenal to win', { odds: 2.4, oddsKind: 'quoted' }), // +20 %
+      tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair' }), // no real price
+      tip('sm', 'Total Goals', 'Over 2.5', { odds: 1.9, oddsKind: 'quoted' }), // not a result pick
+    ], ['won', 'lost', 'void', 'won', 'won'], { closing }),
+    graded('y', 'Lyon', 'Nice', [tip('oddsapi', 'Match Result', 'Lyon to win', { odds: 2, oddsKind: 'bookmaker' })], ['won']), // no close
+  ])])
+  const rows = trackRecordLedger([day])
+
+  it('gives each priced result pick its closing-line value', () => {
+    expect(rows.map((r) => [r.source, r.market, r.clv])).toEqual([
+      ['oddsapi', 'Match Result', 0.1], ['sm', 'Match Result', -0.1], ['sk', 'Match Result', 0.2],
+      ['model', 'Match Result', null], ['sm', 'Total Goals', null], ['oddsapi', 'Match Result', null],
+    ])
+  })
+
+  it('reports the mean and the share that beat the close, voids included', () => {
+    const r = backtestReport(rows)
+    expect(r.overall).toMatchObject({ clvN: 3, clv: 0.0667, beatClose: 0.6667 })
+    expect(r.bySource.find((s) => s.key === 'sk')).toMatchObject({ clvN: 1, clv: 0.2, beatClose: 1 })
+    expect(r.bySource.find((s) => s.key === 'model')).toMatchObject({ clvN: 0, clv: null, beatClose: null })
+  })
+
+  it('accepts archived rows from before it existed, and refuses a malformed value', () => {
+    const { clv, ...old } = rows[0]
+    expect(clv).toBe(0.1)
+    expect(isLedgerRow(old)).toBe(true)
+    expect(isLedgerRow({ ...old, clv: null })).toBe(true)
+    expect(isLedgerRow({ ...old, clv: '0.1' })).toBe(false)
+    expect(isLedgerRow({ ...old, clv: Infinity })).toBe(false)
+  })
+})
