@@ -182,6 +182,20 @@ describe('filters', () => {
     expect(f({ odds: 'with' })).toEqual(['d'])
     expect(f({ odds: 'without' })).toEqual(['a', 'b', 'c', 'e'])
   })
+  it('filters to matches with a +EV price (Phase 3)', () => {
+    const priced = enrichSlate(normalizeSlate(slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [
+      match({ id: 'v', probs: { home: 0.5, draw: 0.3, away: 0.2 }, probsSource: 'market', market: { best: { home: { price: 2.3, book: 'Book A' } }, intervals: { home: [0.47, 0.53] } } }),
+      match({ id: 'n', probs: { home: 0.5, draw: 0.3, away: 0.2 }, probsSource: 'market', market: { best: { home: { price: 1.9, book: 'Book A' } }, intervals: { home: [0.47, 0.53] } } }),
+      match({ id: 'm' }),
+    ] }])), { todayISO: '2026-12-04', now: new Date('2026-12-04T09:00:00Z') })
+    expect(priced.find((m) => m.id === 'v').value).toMatchObject({ outcome: 'home', verdict: 'positive' })
+    expect(priced.find((m) => m.id === 'n').value).toBeNull()
+    expect(filterMatches(priced, { ...FILTER_DEFAULTS, value: 'positive' }).map((m) => m.id)).toEqual(['v'])
+    expect(filterMatches(priced, FILTER_DEFAULTS)).toHaveLength(3)
+    expect(filtersFromParams(new URLSearchParams('value=positive')).value).toBe('positive')
+    expect(filtersFromParams(new URLSearchParams('value=great')).value).toBe('all')
+    expect(activeFilterCount({ ...FILTER_DEFAULTS, value: 'positive' })).toBe(1)
+  })
   it('reads filters from the URL and counts active ones', () => {
     const fl = filtersFromParams(new URLSearchParams('sport=tennis&status=won&q=&odds=with'))
     expect(fl).toMatchObject({ sport: 'tennis', status: 'won', q: '', odds: 'with' })

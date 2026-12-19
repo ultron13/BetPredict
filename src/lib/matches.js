@@ -5,6 +5,7 @@ import { sportMeta, SPORT_ORDER } from './catalog.js'
 import { fmtDayMonth, fmtKickoff, localDateOf } from './format.js'
 import { isNoResultSource } from '../../shared/coverage.mjs'
 import { teamKey } from '../../shared/identity.mjs'
+import { bestValue } from '../../shared/value.mjs'
 
 /**
  * A match as a slate stores it, with the settlement and kick-off fields the views read.
@@ -146,6 +147,8 @@ export function enrichSlate(slate, { now = new Date(), todayISO, timeZone } = {}
         hasExpert: m.tips.some((t) => sourceKind(t.source) === 'expert'),
         hasMarket: m.tips.some((t) => sourceKind(t.source) === 'market') || m.probsSource === 'market',
         hasOdds: m.tips.some((t) => typeof t.odds === 'number' && Number.isFinite(t.odds) && t.oddsKind !== 'model-fair'),
+        // The strongest +EV outcome at the best price (Phase 3), or null: the row's +EV marker and filter.
+        value: bestValue(/** @type {Parameters<typeof bestValue>[0]} */ (m)),
         status: matchStatus(m, slate.slateDate, now, todayISO),
         kickoffDay: kickoffDay(m, slate.slateDate, timeZone),
         time: fmtKickoff(m, timeZone),
@@ -175,6 +178,7 @@ export const FILTER_DEFAULTS = {
   market: 'all',
   agreement: 'all',
   odds: 'all',
+  value: 'all',
 }
 
 export const STATUS_OPTIONS = [
@@ -212,6 +216,10 @@ export const ODDS_OPTIONS = [
   ['with', 'Has published odds'],
   ['without', 'No published odds'],
 ]
+export const VALUE_OPTIONS = [
+  ['all', 'Value: any'],
+  ['positive', '+EV at the best price'],
+]
 
 export const disagrees = (/** @type {{ status?: string, modelDisagrees?: unknown, marketDisagrees?: unknown }} */ c) => Boolean(c.status === 'split' || c.status === 'majority' || c.modelDisagrees || c.marketDisagrees)
 
@@ -226,6 +234,7 @@ const CHOICES = () => ({
   outcome: OUTCOME_OPTIONS.map(([v]) => v),
   agreement: AGREEMENT_OPTIONS.map(([v]) => v),
   odds: ODDS_OPTIONS.map(([v]) => v),
+  value: VALUE_OPTIONS.map(([v]) => v),
 })
 
 /** @param {URLSearchParams} params @returns {Filters} */
@@ -265,6 +274,7 @@ export function filterMatches(matches, f) {
     if (f.agreement === 'none' && m.consensus.n > 0) return false
     if (f.odds === 'with' && !m.hasOdds) return false
     if (f.odds === 'without' && m.hasOdds) return false
+    if (f.value === 'positive' && !m.value) return false
     return true
   })
 }

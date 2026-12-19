@@ -43,6 +43,7 @@ import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mj
  *   del(k: string): Promise<number>,
  *   zAdd(k: string, score: number, member: string): Promise<unknown>,
  *   zRem(k: string, member: string): Promise<number>,
+ *   zRemByScore(k: string, min: number, max: number): Promise<number>,
  *   zRangeRev(k: string, start: number, stop: number): Promise<string[]>,
  *   zCard(k: string): Promise<number>,
  *   zIncrBy(k: string, by: number, member: string): Promise<number>,
@@ -191,6 +192,13 @@ export function memoryKv() {
     async zAdd(k, score, member) { zset(k).set(member, score) },
     /** @param {string} k @param {string} member */
     async zRem(k, member) { return zsets.get(k)?.delete(member) ? 1 : 0 },
+    /** @param {string} k @param {number} min @param {number} max */
+    async zRemByScore(k, min, max) {
+      const z = zsets.get(k)
+      let n = 0
+      for (const [m, s] of z ?? []) if (s >= min && s <= max) { z?.delete(m); n++ }
+      return n
+    },
     /** @param {string} k @param {number} start @param {number} stop */
     async zRangeRev(k, start, stop) { const z = zsets.get(k); return z ? range(desc(z), start, stop).map(([m]) => m) : [] },
     /** @param {string} k */
@@ -237,6 +245,7 @@ export function redisKv(c) {
     del: (k) => c.del(k),
     zAdd: (k, score, member) => c.zAdd(k, [{ score, value: member }]),
     zRem: (k, member) => c.zRem(k, member),
+    zRemByScore: (k, min, max) => c.zRemRangeByScore(k, min, max),
     zRangeRev: (k, start, stop) => c.zRange(k, start, stop, { REV: true }),
     zCard: (k) => c.zCard(k),
     zIncrBy: (k, by, member) => c.zIncrBy(k, by, member),
@@ -442,6 +451,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const h = hashToken(token)
     const expiresAt = new Date(Date.now() + ttlSec * 1000).toISOString()
     await writeJson(`session:${h}`, { userId, createdAt: now(), expiresAt }, { ttlSec })
+    // The index scores each session by its expiry. A session key ends with its Redis TTL, but its
+    // index entry stayed until sign-out (iteration 36 audit): an account that never signs out
+    // grew the set forever. Each new session drops the expired entries.
+    await kv.zRemByScore(`user:${userId}:sessions`, 0, Date.now())
     await kv.zAdd(`user:${userId}:sessions`, Date.parse(expiresAt), h)
     return { token, expiresAt }
   }

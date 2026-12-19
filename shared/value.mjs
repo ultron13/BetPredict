@@ -121,3 +121,27 @@ export function tipValue(tip, match, outcome) {
 
 /** "+3.1 %" / "−2.0 %": EV as a signed percentage, one decimal. @param {number} ev */
 export const evText = (ev) => `${ev >= 0 ? '+' : '−'}${Math.abs(ev * 100).toFixed(1)} %`
+
+/**
+ * The match's strongest +EV outcome at the best bookmaker price: the outcome whose EV is highest
+ * among those positive across the whole 95 % interval (the "+EV" verdict of the match details'
+ * best-price table), or null when none is. Only market prices against the margin-free
+ * consensus count: with no interval (too few bookmakers, or a model probability) nothing is
+ * rated, so the match list never marks a value it cannot back with a range.
+ * @param {{ probs?: Record<string, number> | null, probsSource?: string | null, market?: unknown } | null | undefined} match
+ * @returns {(Value & { outcome: string, book: string | null }) | null}
+ */
+export function bestValue(match) {
+  if (!match?.probs || match.probsSource !== 'market') return null
+  const market = /** @type {{ best?: Record<string, { price?: unknown, book?: unknown } | null>, intervals?: Record<string, Interval | null> } | null | undefined} */ (match.market)
+  /** @type {(Value & { outcome: string, book: string | null }) | null} */
+  let top = null
+  for (const outcome of ['home', 'draw', 'away']) {
+    const best = market?.best?.[outcome]
+    const p = match.probs[outcome]
+    if (!best || typeof best.price !== 'number' || typeof p !== 'number') continue
+    const v = valueAt({ p, odds: best.price, interval: market?.intervals?.[outcome] ?? null })
+    if (v?.verdict === 'positive' && (!top || v.ev > top.ev)) top = { ...v, outcome, book: typeof best.book === 'string' ? best.book : null }
+  }
+  return top
+}

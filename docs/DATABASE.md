@@ -1,8 +1,60 @@
 # Database (Redis)
 
-Redis 7 is the only store. The key layout is listed in the README under "Application data
-(Redis key schema)"; this page covers integrity, retention, migrations and access patterns.
+Redis 7 is the only store. This page lists every key the code writes (the key registry below;
+`tests/scripts/redis-keys.test.mjs` fails when code writes a key family it does not list), then
+covers integrity, retention, migrations and access patterns.
 Backups and restore are in [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
+
+## Key registry
+
+Audited 2026-12-19 (enterprise iteration 36). `{…}` is a variable part. Every key with a
+variable part either expires or sits in a set that bounds it, except users' own records, kept
+until they are deleted.
+
+| Key | Type | Lifetime | Written by | Holds |
+|---|---|---|---|---|
+| `schema:version` | string | permanent | `scripts/migrate.mjs` | last applied migration |
+| `settings` | string (JSON) | permanent | `db.mjs` | validated settings; defaults fill gaps |
+| `user:{id}` | string (JSON) | until deleted | `db.mjs` | account: lower-case email, password hash, role, MFA, self-exclusion end |
+| `user:email:{email}` | string | until deleted | `db.mjs` | user id; uniqueness claimed with `SET NX` |
+| `users:index` | sorted set | permanent | `db.mjs` | user ids by creation time |
+| `session:{sha256(token)}` | string (JSON) | key TTL, 30 days | `db.mjs` | session; only the token's hash is stored |
+| `user:{id}:sessions` | sorted set | until deleted; expired entries dropped on each new session | `db.mjs` | session hashes by expiry |
+| `acca:{id}` | string (JSON) | until deleted | `db.mjs` | saved accumulator with `rev` and `audit` |
+| `user:{id}:accas` | sorted set | until deleted; at most 200 | `db.mjs` | accumulator ids by last update |
+| `conv:{id}` | string (JSON) | until deleted; last 100 messages | `db.mjs` | assistant conversation and its slip |
+| `user:{id}:convs` | sorted set | until deleted | `db.mjs` | conversation ids by last update |
+| `job:{id}` | string (JSON) | while indexed | `db.mjs` | a job run (fetch, settle, cron steps, backup) |
+| `jobs:index`, `jobs:failures` | sorted sets | latest 200 / up to 500 failures, trimmed on write | `db.mjs` | job ids by start time |
+| `jobs:lastok:{type}` | string (JSON) | permanent, one per job type | `db.mjs` | the last successful job of that type (S-10) |
+| `admin_audit:{id}` | string (JSON) | while indexed | `db.mjs` | an admin action: ids, before and after |
+| `admin_audit:index` | sorted set | newest 1000 | `db.mjs` | audit ids by time |
+| `usage:tools:calls`, `usage:tools:errors` | sorted sets | permanent; one member per tool name | `db.mjs` | assistant tool call and error counts |
+| `cache:{key}` | string (JSON) | key TTL | `db.mjs` (`cacheSet`) | `cache:assistant-quota` (until the OpenRouter allowance resets), `cache:stats:fd:{path}` (football-data.org answers) |
+| `slate:{date}` | string (Brotli-packed JSON) | key TTL, 31 days | `store.mjs` | a day's slate: matches, tips, odds, probabilities, results, tickets |
+| `slate:index` | sorted set | trimmed to 31 days | `store.mjs` | retained dates by day number; the next days' slates are stored without an entry (I-20) |
+| `slate:rev` | string (counter) | permanent | `store.mjs` | bumped on every slate write or trim; stored summaries are valid for one value |
+| `summary:{name}` | string (packed JSON) | key TTL, 1 hour | `store.mjs` | `summary:stats` and `summary:dates`, computed from the retained slates |
+| `lock:{name}` | string | `PX` TTL, 30 minutes | `store.mjs` | `lock:refresh`: one fetch or settle at a time across replicas |
+| `rl:{limiter}:{client}` | string (counter) | the limiter's window | `server/rate-store.mjs` (prefix set in `server/build.mjs`) | rate-limit hits; limiters `api`, `burst`, `login`, `register`, `account`, `assistant`, `refresh` |
+| `idem:{sha256}` | string (JSON) | `PX` TTL, 24 hours | `server/idempotency.mjs` | an `Idempotency-Key` record: hash of scope (user or IP), method, path and key |
+
+## Lookups and indexes
+
+Matches, odds and predictions are not separate keys: they are fields of the day's slate
+document, and every read finds them through the date.
+
+| Lookup | How | Cost |
+|---|---|---|
+| A day's matches, tips and odds (`/api/slate?date=`) | one `GET slate:{date}`, cached in the process | one key |
+| An accumulator leg's match (settlement, the tracker, mixed tickets) | the leg stores its `date`, sport and match id: `GET slate:{date}`, then the id within it | one key |
+| Statistics, dates index, backtest, accumulator history | all retained slates in one `MGET`, computed in the process (cached 15 s) and stored as `summary:{name}` for cold instances | 31 keys, about once per scheduled run |
+| A user's accumulators, conversations, sessions | the user's sorted set, then one pipelined `MGET` (B-28) | one set + its records |
+| A user by email | `GET user:email:{email}` | one key |
+
+No lookup scans keys (`SCAN` is used only by the backup dump), and none reads a slate it does
+not need, so no secondary index is missing. An index by team or match id across dates would
+only pay off with history beyond the 31 retained days or a per-team page; neither exists.
 
 ## Access layer
 
@@ -37,7 +89,7 @@ through `scripts/lib/store.mjs`.
 | Slates and results | 31 days | key TTL + `slate:index` trimmed; stored Brotli-packed (`br1:` + base64) since 2026-12-17 |
 | Admin audit trail | newest 1000 entries | trimmed on write |
 | Rate-limit counters | one window (1 minute to 1 hour) | key TTL |
-| Sessions | 30 days | key TTL; revoked on sign-out, password change, disable or delete |
+| Sessions | 30 days | key TTL; revoked on sign-out, password change, disable or delete; expired entries leave the user's session index when a new session starts (before 2026-12-19 they stayed until sign-out) |
 | Jobs | latest 200, failures up to 500 | trimmed on write |
 | Conversations | last 100 messages each | trimmed on append |
 | Users, saved accumulators | until the user deletes them (self-service, B-22) or an admin does | — |

@@ -747,7 +747,10 @@ Provenance rules (slate schema v2):
   "Unclear" when it spans zero and "No interval" with fewer than two complete books or a model
   probability (model parameter uncertainty is not published yet). The match details show EV for
   every bookmaker or quoted result pick, never for the model's own fair price, and a best-price
-  table in the market panel. EV is an estimate, never a promise of profit.
+  table in the market panel. On the match list, a row is marked **+EV** when one of its outcomes
+  is +EV at the best price (the one with the highest EV is named), and the Predictions filter
+  "Expected value" can show only those matches. A model probability is never marked: it has no
+  interval yet. EV is an estimate, never a promise of profit.
 - **Expert consensus** counts one vote per provider on the match-result market; tips that cannot
   be mapped to an outcome are ignored, never guessed. The market and the model are shown beside
   the vote, not inside it. Agreement is shown as a count ("3 of 3 sources"), never as a
@@ -812,6 +815,8 @@ same semantics (TTL included), in tests. One contract suite runs against both.
 | `slate:{date}`, `slate:index` | a day's slate (31-day TTL) and the sorted index of retained days; the next two days' slates are stored without an index entry (I-20) |
 | `settings` | validated settings (`assistant.enabled`, `assistant.model`, `sources.disabled`, `accumulators.minLegProb`); defaults fill gaps |
 
+Slates, summaries, locks, rate limits and idempotency records share the same Redis; the full key
+registry, with each key's type and lifetime, is in [docs/DATABASE.md](docs/DATABASE.md#key-registry).
 Corrupt JSON is logged and skipped, never fatal. Deleting a user removes their sessions,
 accumulators and conversations. Migrations are numbered and idempotent: running
 `npm run migrate` twice changes nothing the second time.

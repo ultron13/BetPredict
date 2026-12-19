@@ -5,6 +5,11 @@ Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `READ
 scientific, mathematical and engineering rigour. Work the `PROMPT.md` §5 backlog top-down, one
 task per iteration, tests first.
 
+## 2026-12-18 — Main JS gzip budget raised for the +EV marker (enterprise iteration 35)
+
+- **Change:** the match list marks a match with a +EV price and the Predictions filters gain "Expected value". `enrichSlate` computes each match's best +EV outcome (`bestValue` in shared/value.mjs), so the EV arithmetic now ships in the main chunk instead of only in the lazy match-details chunk.
+- **Budget:** that put the main JS at 117,714 B gzip, 714 B over its 117,000 B budget (about 1.1 kB added). Earlier overruns were met by moving code that only some pages use into its own chunk (#244, the account dialogs); this code runs where the list is filtered, on the pages that load first, so there is nothing to defer. `config/budgets.json` mainJs gzip: 117,000 -> 118,500 B (raw 358,000 B unchanged; 354,390 B now).
+
 ## 2026-12-15 — Icons no longer squeezed beside long text
 
 - **Problem (live, 375 px):** an icon in a flex row next to text that wraps shrank: Data sources' external-link icon drawn 6.1 of 14 px wide, System health's ticks 13 of 18 px (beside two-line details), the Builder's add-pick icons, a Sports label and a provider status icon; at 320 px the Builder's down to 5.5 of 14 px.

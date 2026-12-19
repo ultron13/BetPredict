@@ -2,8 +2,8 @@
   "$comment": "S-13 performance budgets (B-39). Checked by `npm run budget` after the build (verify and CI) and, for the live slate, by `npm run smoke:prod`. Raise one only with a reason in BUILD_STATUS.md.",
   "mainJs": {
     "rawBytes": 358000,
-    "gzipBytes": 117000,
-    "reason": "the main chunk every page loads first: 325,403 B (106,034 B gzip) on 2026-12-11, plus 10 %"
+    "gzipBytes": 118500,
+    "reason": "the main chunk every page loads first: 325,403 B (106,034 B gzip) on 2026-12-11, plus 10 %. Gzip raised 117,000 -> 118,500 B on 2026-12-18 (iteration 35): the match list's +EV marker and filter need the EV maths where the list is filtered (117,714 B with it); see BUILD_STATUS.md"
   },
   "mainCss": {
     "rawBytes": 70600,

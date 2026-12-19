@@ -199,6 +199,14 @@ describe('comparison and breakdown', () => {
 })
 
 describe('MatchRow', () => {
+  it('marks a +EV price on the row, with what it is in words (Phase 3)', () => {
+    const value = { outcome: 'home', odds: 2.3, book: 'Book A', ev: 0.15, verdict: 'positive' }
+    const { rerender } = withCtx(<MatchRow match={{ ...viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] }), value }} />)
+    const row = screen.getByRole('article', { name: 'Arsenal vs Chelsea' })
+    expect(within(row).getByText(/^\+EV: Arsenal \(home win\) at 2\.30 with Book A, \+15\.0 % per unit staked/)).toBeInTheDocument()
+    rerender(<SlateContext.Provider value={ctx}><MatchRow match={{ ...viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] }), value: null }} /></SlateContext.Provider>)
+    expect(within(screen.getByRole('article', { name: 'Arsenal vs Chelsea' })).queryByText(/\+EV/)).toBeNull()
+  })
   it('shows the essentials and expands into the breakdown', async () => {
     const m = viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair' })] })
     withCtx(<MatchRow match={m} />)

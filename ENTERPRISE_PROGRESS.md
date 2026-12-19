@@ -298,8 +298,20 @@ final phase, not before.
   (`PUBLIC_CACHE`, `server/app.mjs`); Redis store with packed slates.
 - [~] Idempotent accumulator import (each item id imported once); optimistic concurrency
   (`ifRev`, 409 `conflict`) on saved accumulators.
-- [ ] Audit Redis key layout and secondary indexes for match / odds / prediction lookups;
-  document them and add any missing index sets.
+- [x] **Redis key layout and index audit** (iteration 36, 2026-12-19). Every key family the
+  code writes (25) is in a registry in `docs/DATABASE.md` with its type, lifetime and writer;
+  the README's table now points to it. `tests/scripts/redis-keys.test.mjs` scans the writers
+  (`db.mjs`, `store.mjs`, `migrate.mjs`, the rate-limit prefix, idempotency) and fails on a key
+  family the registry lacks or a listed one no code uses.
+  - Lookups: matches, odds and predictions are fields of the day's slate document; every read
+    goes through the date (legs store theirs), and window-wide figures come from one `MGET` of
+    the 31 retained slates, cached in the process and as `summary:*`. No lookup scans keys, so
+    no secondary index is missing; one by team or match id across dates would need history
+    beyond 31 days or a per-team page first.
+  - Defect fixed: `user:{id}:sessions` kept every expired session's hash until sign-out, so an
+    account that never signed out grew the set forever. Each new session now drops the expired
+    entries (`zRemByScore`, `ZREMRANGEBYSCORE` on Redis). Tests: `db.test.mjs` and the real-Redis
+    integration test (run here against Redis 7: 20/20).
 - [x] **`Idempotency-Key` for state-changing requests** (iteration 5, 2026-12-18).
   `server/idempotency.mjs` (strictly typed, no Express types needed), after the IETF draft:
   optional header on POST/PATCH under `/api/accumulators`, `/api/conversations` and
@@ -366,8 +378,17 @@ final phase, not before.
 - [ ] Confidence intervals on **model** probabilities (parameter uncertainty of the fitted
   Dixon–Coles model, e.g. a bootstrap at fit time stored in the model file). Until then model
   EV is shown without an interval ("No interval").
-- [ ] EV on the match list (a +EV marker on the row) and an EV filter, once the intervals have
-  been seen on live slates.
+- [x] **+EV on the match list and an EV filter** (iteration 35, 2026-12-18). `bestValue`
+  (`shared/value.mjs`) gives a match's highest-EV outcome that is +EV across its whole 95 %
+  interval at the best bookmaker price, against the margin-free market consensus; a model
+  probability or a range spanning zero gives none. `enrichSlate` stores it as `match.value`;
+  the row shows a +EV badge naming the outcome, price, bookmaker and EV (in words for screen
+  readers), and the filter `value=positive` ("Expected value: +EV at the best price") keeps only
+  those matches, from the address too. The main JS gzip budget went 117,000 -> 118,500 B for it
+  (BUILD_STATUS.md). Tests: `tests/shared/value.test.mjs`, `tests/ui/lib.test.js`,
+  `tests/ui/components.test.jsx`.
+- [ ] Watch the +EV marker on live slates: how many matches it marks a day, and whether marked
+  prices beat the closing line (needs the closing-line item below).
 - [x] **Backtesting dashboard (iteration 8).** Audit: the Analytics page had 7/14/31-day
   periods and hit rates by provider, sport and market, but no league, market, provider or
   date-range filter and no yield. `scripts/lib/track-record.mjs` flattens the retained slates
@@ -447,7 +468,12 @@ final phase, not before.
 - [ ] Self-exclusion only binds the signed-in account: signed out, the public site is open as
   to any visitor. Stronger options (a device cookie that persists after sign-out, refusing
   sign-up from the same email) need a product decision.
-- [ ] Admin console view of excluded accounts (count and end dates, no lifting), for support.
+- [x] **Admin view of self-excluded accounts** (iteration 34, 2026-12-18). The admin user list
+  (`GET /api/admin/users`) gives each account's `excludedUntil`: the end of its running break,
+  else `null` (an ended break reads as none; when and why it was set are not sent). The Users
+  panel shows "On a break until …" in the status column and counts the accounts on a break.
+  Nothing lifts a break: `PATCH /api/admin/users/:id` ignores `excludedUntil`, and a patch
+  naming only it is refused. Tests: `tests/server/admin.test.mjs` (ADM-06b) and the admin UI test.
 
 ## Phase 5: Performance, testing and observability
 
