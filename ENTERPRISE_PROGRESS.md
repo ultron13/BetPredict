@@ -409,8 +409,19 @@ final phase, not before.
   `getSummary` returns a typed `StoredSummary` (`{ rev, at, value }`) and reads anything else as
   none, logged as `stored_summary_invalid`, so the server computes it afresh. Tests in
   `rebuild-accas.test.mjs` and `store.test.mjs`.
-- [ ] Config files (`vite.config.js`, `eslint.config.js`, Playwright configs) and the tests are
-  outside the strict check.
+- [x] **Config files in the strict check** (iteration 55, 2026-12-19). `vite.config.js`,
+  `eslint.config.js`, `playwright.config.mjs` and `playwright.smoke.config.mjs` join
+  `tsconfig.strict.json`. The Vite config's 404-page plugin is typed as a Vite `Plugin`, and a
+  type-only reference to `vitest/config` lets `defineConfig` accept the `test` block (no runtime
+  change). The ratchet test fails if a root `*.config.js|mjs` file is left out.
+- [ ] The tests (`tests/`, `e2e/`, about 206 files) are outside the type check. Measured
+  2026-12-19 under the loose base config: about 1,260 errors. About 290 come from one cause:
+  `@testing-library/user-event`'s default import resolves without its methods under
+  `moduleResolution: NodeNext` (`userEvent.click`, `.type`, `.setup`). Most of the rest are
+  partial fixtures and mock stores that the app's types (rightly) call incomplete, e.g. a mock
+  store missing `getClient`, or a fixture slate missing `schemaVersion` fields. Suggested order:
+  fix the user-event import once, add a loose `tsconfig.tests.json` to `npm run typecheck` with
+  a per-file ratchet, then type the shared test helpers (mock stores, slate fixtures).
 
 ## Phase 2: Database, caching and data integrity
 

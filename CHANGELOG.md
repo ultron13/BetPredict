@@ -12,6 +12,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- The Vite, ESLint and Playwright config files are type-checked strictly (iteration 55).
 - `rebuild-accas` refuses an unusable snapshot file with its problems, and a stored summary that
   is not `{ rev, at, value }` is recomputed instead of served (iteration 54).
 - Model probabilities now have 95% ranges: `model:fit` stores 100 refits on resampled matches,

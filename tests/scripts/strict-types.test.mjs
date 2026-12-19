@@ -126,6 +126,12 @@ describe('tsconfig.strict.json', () => {
     expect(files).toEqual(expect.arrayContaining(all))
   })
 
+  it('covers every config file at the root (iteration 55)', () => {
+    const configs = readdirSync(ROOT).filter((f) => /\.config\.(js|mjs)$/.test(f))
+    expect(configs).toEqual(expect.arrayContaining(['vite.config.js', 'eslint.config.js', 'playwright.config.mjs']))
+    expect(files).toEqual(expect.arrayContaining(configs))
+  })
+
   it('has no explicit any in a strict file', () => {
     for (const f of files) {
       // Quoted text is left out: a label such as 'Settled (any)' is not a type.
