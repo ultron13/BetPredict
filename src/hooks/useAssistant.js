@@ -109,14 +109,14 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
     }
   }, [])
 
-  const send = useCallback((/** @type {string} */ text, /** @type {AskOptions} [opts] */ opts) => {
+  const send = useCallback((/** @type {string} */ text, /** @type {AskOptions} */ opts = {}) => {
     const question = text.trim()
     if (!question) return
     run([...messages, { role: 'user', content: question }], opts)
   }, [messages, run])
 
   /** Ask the unanswered last question again. */
-  const retry = useCallback((/** @type {AskOptions} [opts] */ opts) => {
+  const retry = useCallback((/** @type {AskOptions} */ opts = {}) => {
     if (messages.at(-1)?.role === 'user') run(messages, opts)
   }, [messages, run])
 

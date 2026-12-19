@@ -7,14 +7,16 @@ import { enrichSlate, slateKpis, filterFacets } from '../../src/lib/matches.js'
 import { SlateContext, PredictionBreakdown } from '../../src/components/predictions.jsx'
 import { MatchRow } from '../../src/components/MatchRow.jsx'
 import { normalizeSlate } from '../../shared/predictions.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
-const STATS = {
+/** @type {import('../../src/components/MatchStats.jsx').MatchStatsData} */
+const STATS = partial({
   provider: 'football-data.org', retrievedAt: '2026-12-05T06:00:00.000Z', competition: { code: 'PL', name: 'Premier League' },
   home: { team: 'Arsenal FC', table: { position: 1, tableSize: 20, played: 14, points: 33, goalsFor: 30, goalsAgainst: 9, goalDifference: 21, group: null }, form: { games: [{ date: '2026-11-29', venue: 'H', opponent: 'Liverpool', goalsFor: 2, goalsAgainst: 1, result: 'W' }, { date: '2026-11-22', venue: 'A', opponent: 'Man City', goalsFor: 1, goalsAgainst: 1, result: 'D' }], won: 1, drawn: 1, lost: 0, goalsFor: 3, goalsAgainst: 2 } },
   away: { team: 'Chelsea FC', table: null, form: null },
   h2h: { matches: [{ date: '2026-10-25', home: 'Arsenal', away: 'Chelsea', score: '1-0' }], homeWins: 1, draws: 0, awayWins: 0 },
-}
+})
 
 describe('STAT-02 match statistics in the UI', () => {
   it('without a provider every field says "Not available" and shows no numbers', () => {
@@ -76,7 +78,7 @@ describe('retired placeholder picks are never shown or counted as predictions', 
     expect(m).toMatchObject({ predictionCount: 1, retiredTips: 2, sources: ['sm'] })
     expect(slateKpis([m])).toMatchObject({ predictions: 1, external: 1 })
     expect(filterFacets([m])).toEqual({ markets: ['Match Result'], sources: ['sm'] })
-    const ctx = { sources: raw.sources, trackRecord: {}, generatedAt: raw.generatedAt, slateDate: raw.slateDate }
+    const ctx = slateCtx({ sources: raw.sources, generatedAt: raw.generatedAt, slateDate: raw.slateDate })
     render(<SlateContext.Provider value={ctx}><PredictionBreakdown match={m} /></SlateContext.Provider>)
     const table = screen.getByRole('table', { name: /All predictions/ })
     expect(within(table).getAllByRole('row')).toHaveLength(2) // header + SportsMole
@@ -87,14 +89,14 @@ describe('retired placeholder picks are never shown or counted as predictions', 
   it('the row offers the real count', () => {
     const raw = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [tip('sm', 'Match Result', 'Arsenal to win'), placeholder('Total Goals', 'Over 2.5')] })] }])
     const [m] = enrichSlate(normalizeSlate(raw))
-    render(<SlateContext.Provider value={{ sources: raw.sources, trackRecord: {}, slateDate: raw.slateDate }}><MatchRow match={m} /></SlateContext.Provider>)
+    render(<SlateContext.Provider value={slateCtx({ sources: raw.sources, slateDate: raw.slateDate })}><MatchRow match={m} /></SlateContext.Provider>)
     expect(screen.getByRole('button', { name: 'Show all 1 predictions' })).toBeInTheDocument()
   })
 
   it('a match with only placeholder picks offers its details, and says it has no prediction', async () => {
     const raw = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [placeholder('Total Goals', 'Over 2.5')] })] }])
     const [m] = enrichSlate(normalizeSlate(raw))
-    render(<SlateContext.Provider value={{ sources: raw.sources, trackRecord: {}, slateDate: raw.slateDate }}><MatchRow match={m} /></SlateContext.Provider>)
+    render(<SlateContext.Provider value={slateCtx({ sources: raw.sources, slateDate: raw.slateDate })}><MatchRow match={m} /></SlateContext.Provider>)
     await userEvent.click(screen.getByRole('button', { name: 'Show match details' }))
     expect(screen.getByText('No source has a prediction for this match.')).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: /All predictions/ })).toBeNull()
@@ -108,7 +110,7 @@ describe('retired placeholder picks are never shown or counted as predictions', 
 describe('the source list on a match row', () => {
   const row = (sources) => {
     const [m] = enrichSlate(slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 's', tips: sources.map((source) => tip(source, 'Result', 'home')) })] }]))
-    return render(<SlateContext.Provider value={{ sources: {}, trackRecord: {}, slateDate: '2026-12-05' }}><MatchRow match={m} /></SlateContext.Provider>)
+    return render(<SlateContext.Provider value={slateCtx({ slateDate: '2026-12-05' })}><MatchRow match={m} /></SlateContext.Provider>)
   }
   it('is a labelled group, so its count is announced', () => {
     row(['forebet', 'statarea'])

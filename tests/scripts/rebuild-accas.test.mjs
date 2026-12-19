@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, readFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { run, rebuild, parseSizes } from '../../scripts/rebuild-accas.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
 
 /** A slate whose legs are expert picks (no estimate), plus one retired-model tip per match. */
 function stored(date = '2026-12-04', n = 12) {
@@ -76,9 +76,9 @@ describe('rebuild-accas (ACCA-T-10)', () => {
     const store = memoryStore([stored('2026-12-03'), stored('2026-12-04')])
     const dir = await mkdtemp(join(tmpdir(), 'bp-rebuild-'))
     const summarise = vi.fn(async () => ({ status: 'ok', count: 1 }))
-    await run({ date: '2026-12-03', dataDir: dir, store, summarise, log: () => {} })
+    await run({ date: '2026-12-03', dataDir: dir, store, summarise: partial(summarise), log: () => {} })
     expect(summarise).not.toHaveBeenCalled()
-    await run({ date: '2026-12-03', ai: true, aiKey: 'k', dataDir: dir, store, summarise, log: () => {} })
+    await run({ date: '2026-12-03', ai: true, aiKey: 'k', dataDir: dir, store, summarise: partial(summarise), log: () => {} })
     expect(summarise).toHaveBeenCalledTimes(1)
     expect(store.db.get('2026-12-03').accumulatorsMeta.ai).toEqual({ status: 'ok', count: 1 })
   })
@@ -112,7 +112,7 @@ describe('rebuild-accas (ACCA-T-10)', () => {
   it('keeps the raw tips while building from the normalised slate', () => {
     const s = rebuild(stored(), { now: new Date('2026-12-05T00:00:00Z') })
     expect(s.sports[0].matches[0].tips[1]).toMatchObject({ source: 'model', prob: 0.9 })
-    expect(s.accumulators.some((a) => a.legs.some((l) => l.backers.includes('model')))).toBe(false)
+    expect(s.accumulators.some((a) => a.legs.some((l) => /** @type {{ backers: string[] }} */ (/** @type {unknown} */ (l)).backers.includes('model')))).toBe(false)
   })
 })
 
@@ -141,11 +141,11 @@ describe('rebuild-accas --sizes (2-, 4- and 5-leg tickets added to a published s
   it('with --ai summarises only the new sizes\' tickets', async () => {
     const store = memoryStore([stored('2026-12-04')])
     const dir = await mkdtemp(join(tmpdir(), 'bp-rebuild-'))
-    const summarise = vi.fn(async (list) => ({ status: 'ok', count: list.length }))
-    await run({ sizes: [2], ai: true, aiKey: 'k', dataDir: dir, store, summarise, log: () => {} })
+    const summarise = vi.fn(async (/** @type {{ size: number }[]} */ list, /** @type {{ max?: number }} */ _opts = {}) => ({ status: 'ok', count: list.length }))
+    await run({ sizes: [2], ai: true, aiKey: 'k', dataDir: dir, store, summarise: partial(summarise), log: () => {} })
     const [list, opts] = summarise.mock.calls[0]
     expect(list.every((a) => a.size === 2)).toBe(true)
-    expect(opts.max).toBe(1)
+    expect(opts?.max).toBe(1)
     expect(store.db.get('2026-12-04').accumulatorsMeta.aiRebuiltSizes).toEqual({ status: 'ok', count: list.length })
   })
 
@@ -163,7 +163,7 @@ describe('rebuild-accas --sizes (2-, 4- and 5-leg tickets added to a published s
     rebuild(s, { sizes: [2], excluded: [{ id: 'm0', sport: 'football' }], now: new Date('2026-12-07T12:00:00Z') })
     expect(s.accumulators.some((a) => a.legs.some((l) => l.matchId === 'm0'))).toBe(false)
     expect(s.accumulatorsMeta.rebuiltSizes).toContain(2)
-    expect(s.accumulatorsMeta.rebuiltSizes.length).toBeGreaterThan(1)
+    expect(/** @type {number[]} */ (s.accumulatorsMeta.rebuiltSizes).length).toBeGreaterThan(1)
   })
 
   it('EXCL-04c run() applies the list it is given to the stored slate and saves it', async () => {

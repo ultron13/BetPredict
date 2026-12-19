@@ -4,8 +4,10 @@ import { describe, it, expect } from 'vitest'
 import { syntheticLeague } from '../../scripts/lib/models/dixon-coles.mjs'
 import { filterStrengths, dynamicForecaster, compareDynamic, adoptDynamic, dynamicFit, KAPPA_GRID } from '../../scripts/lib/models/dc-dynamic.mjs'
 import { clampRho, rhoBounds } from '../../shared/models/score-matrix.mjs'
+import { partial } from '../fixtures.mjs'
 
-const games = (opts) => syntheticLeague(opts).matches.map((m) => ({ id: `${m.date} ${m.home} ${m.away}`, kickoff: `${m.date}T15:00:00Z`, ...m }))
+/** @type {(opts: Parameters<typeof syntheticLeague>[0]) => import('../../scripts/lib/models/dc-walkforward.mjs').WfGame[]} */
+const games = (opts) => syntheticLeague(opts).matches.map((m) => ({ id: `${m.date} ${m.home} ${m.away}`, kickoff: `${m.date}T15:00:00Z`, closing: null, closingSource: null, ...m }))
 
 describe('the filter (M32-1)', () => {
   it('moves strengths by κ times the goal surprise, in the right direction', () => {
@@ -60,10 +62,10 @@ describe('the challenger against tuned ξ (M32-2)', { timeout: 300_000 }, () => 
     expect(change.adopt).toBe(false)
     expect(stable.adopt).toBe(false)
     expect(stable.test.model.logLoss).toBeGreaterThan(stable.test.market.logLoss) // nothing to track: static is better
-    expect(adoptDynamic({ dm: { p: 0.01 }, skill: { logLoss: 0.01 } })).toBe(true)
-    expect(adoptDynamic({ dm: { p: 0.01 }, skill: { logLoss: -0.01 } })).toBe(false)
-    expect(adoptDynamic({ dm: { p: 0.2 }, skill: { logLoss: 0.01 } })).toBe(false)
-    expect(adoptDynamic({ dm: null, skill: { logLoss: 0.01 } })).toBe(false)
+    expect(adoptDynamic(partial({ dm: { p: 0.01 }, skill: { logLoss: 0.01 } }))).toBe(true)
+    expect(adoptDynamic(partial({ dm: { p: 0.01 }, skill: { logLoss: -0.01 } }))).toBe(false)
+    expect(adoptDynamic(partial({ dm: { p: 0.2 }, skill: { logLoss: 0.01 } }))).toBe(false)
+    expect(adoptDynamic(partial({ dm: null, skill: { logLoss: 0.01 } }))).toBe(false)
   })
 
   it('needs two seasons', () => {

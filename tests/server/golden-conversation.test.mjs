@@ -9,7 +9,7 @@ import { createAssistant } from '../../server/assistant.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { slipSummary, legOdds } from '../../shared/slip.mjs'
 import { buildConsensus } from '../../shared/predictions.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
 
 const D = '2026-12-04'
 const H = { 'X-Requested-With': 'BetPredict' }
@@ -70,7 +70,7 @@ function setup(turns) {
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   const model = scriptedModel(turns)
   const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
-  const app = createApp({ store, db, log: () => {}, assistant: createAssistant({ apiKey: 'k', fetchImpl: model.fetchImpl }) })
+  const app = createApp({ store, db, log: () => {}, assistant: createAssistant({ apiKey: 'k', fetchImpl: partial(model.fetchImpl) }) })
   return { app, slate: s, model }
 }
 
@@ -147,6 +147,7 @@ const matchOf = (l) => l.matchId
 
 function conversation(signedIn) {
   const memory = {}
+  /** @type {ReturnType<typeof setup> & { slip: { legs: any[], stake: number | null, currency: string }, memory: Record<string, any>, cookie?: string, savedView?: unknown, conversationId?: string }} */
   const ctx = { ...setup(turns(memory)), slip: { legs: [], stake: null, currency: '' }, memory }
   beforeAll(async () => {
     if (signedIn) {

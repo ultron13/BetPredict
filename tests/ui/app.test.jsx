@@ -39,7 +39,7 @@ function mockServer(mode = 'live', { stats = true } = {}) {
     if (u.pathname.startsWith('/api/')) {
       if (mode !== 'live') return html()
       if (u.pathname === '/api/health') return json({ status: 'ok', redis: true })
-      if (u.pathname === '/api/dates') return json(Object.values(SLATES).map(summariseSlate))
+      if (u.pathname === '/api/dates') return json(Object.values(SLATES).map((s) => summariseSlate(s)))
       if (u.pathname === '/api/stats') return stats ? json(computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'), { days: Number(u.searchParams.get('days')) || 31 })) : json({ error: 'x' }, 500)
       if (u.pathname === '/api/slate') {
         const d = u.searchParams.get('date') || '2026-12-04'
@@ -508,7 +508,7 @@ describe('FRESH-06 freshness and settled results', () => {
     const { unmount } = renderAt('/')
     const notice = await screen.findByText(/Today's slate is not published yet/)
     expect(notice.closest('[role="status"]')).toHaveTextContent(/You are looking at .*4 December 2026/)
-    const fn = globalThis.fetch
+    const fn = vi.mocked(globalThis.fetch)
     const before = fn.mock.calls.length
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
     await waitFor(() => expect(fn.mock.calls.length).toBeGreaterThan(before))
@@ -528,7 +528,7 @@ describe('FRESH-06 freshness and settled results', () => {
       renderAt('/')
       await screen.findByText(/^Hit rate, \d+ days?$/)
       expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
-      const fn = globalThis.fetch
+      const fn = vi.mocked(globalThis.fetch)
       const before = fn.mock.calls.length
       // Live 2026-12-14: past midnight nothing changed until something re-rendered the page.
       await act(async () => { vi.advanceTimersByTime(2 * 60 * 1000) })
@@ -547,7 +547,7 @@ describe('FRESH-06 freshness and settled results', () => {
       mockServer()
       renderAt('/')
       await screen.findByText(/^Hit rate, \d+ days?$/)
-      const fn = globalThis.fetch
+      const fn = vi.mocked(globalThis.fetch)
       const before = fn.mock.calls.filter(([u]) => String(u).startsWith('/api/dates')).length
       await act(async () => { vi.advanceTimersByTime(15 * 60 * 1000) })
       await waitFor(() => expect(fn.mock.calls.filter(([u]) => String(u).startsWith('/api/dates')).length).toBeGreaterThan(before))

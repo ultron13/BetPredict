@@ -8,6 +8,7 @@ import {
 } from '../../scripts/lib/providers.mjs'
 import { fetchWithRetry, getHtml, getJson, pool, retryable, takeRetries } from '../../scripts/lib/http.mjs'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle, sportskeedaIndex } from './net.mjs'
+import { partial } from '../fixtures.mjs'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 const quiet = () => { vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}) }
@@ -30,17 +31,17 @@ describe('http helpers', () => {
     const fn = stubNetwork([['https://www.a.test/5', { status: 503, body: 'x' }], ['https://b.test/404', { status: 404, body: 'x' }], ['https://c.test/429', { status: 429, body: 'x' }]])
     const err = await fetchWithRetry('https://www.a.test/5', { retries: 3, backoffMs: 1 }).catch((e) => e)
     expect(err).toMatchObject({ message: 'HTTP 503', status: 503 })
-    expect(fn.mock.calls.filter(([u]) => u.includes('a.test'))).toHaveLength(4) // 1 + 3 retries
+    expect(fn.mock.calls.filter(([u]) => String(u).includes('a.test'))).toHaveLength(4) // 1 + 3 retries
     await expect(fetchWithRetry('https://b.test/404', { retries: 3, backoffMs: 1 })).rejects.toMatchObject({ status: 404 })
-    expect(fn.mock.calls.filter(([u]) => u.includes('b.test'))).toHaveLength(1) // not retried
+    expect(fn.mock.calls.filter(([u]) => String(u).includes('b.test'))).toHaveLength(1) // not retried
     await expect(fetchWithRetry('https://c.test/429', { retries: 1, backoffMs: 1 })).rejects.toMatchObject({ status: 429 })
     expect(takeRetries()).toEqual({ 'a.test': 3, 'c.test': 1 })
     expect(takeRetries()).toEqual({})
-    expect([retryable(new Error('reset')), retryable({ status: 500 }), retryable({ status: 408 }), retryable({ status: 403 }), retryable({ status: 410 })]).toEqual([true, true, true, false, false])
+    expect([retryable(partial(new Error('reset'))), retryable({ status: 500 }), retryable({ status: 408 }), retryable({ status: 403 }), retryable({ status: 410 })]).toEqual([true, true, true, false, false])
   })
   it('waits longer before each retry', async () => {
     const waits = []
-    vi.spyOn(globalThis, 'setTimeout').mockImplementation((f, ms) => { if (ms !== 20000) waits.push(ms); f(); return 0 })
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(partial((f, ms) => { if (ms !== 20000) waits.push(ms); f(); return 0 }))
     stubNetwork([['https://d.test', { status: 500, body: 'x' }]])
     await expect(fetchWithRetry('https://d.test', { retries: 3, backoffMs: 100 })).rejects.toThrow('HTTP 500')
     expect(waits).toEqual([100, 200, 300])
@@ -88,15 +89,15 @@ describe('bettingexpert fixtures', () => {
 describe('model (A3: the seeded placeholder is retired)', () => {
   it('ALG-INT-01: without a fitted model it reports unavailable and invents nothing', () => {
     for (const sport of SPORTS) {
-      const r = modelPredict({ slug: 'a-vs-b', home: 'A', away: 'B' }, sport, '2026-12-04')
+      const r = modelPredict(partial({ slug: 'a-vs-b', home: 'A', away: 'B' }), sport, '2026-12-04')
       expect(r).toEqual({ probs: null, tips: [], status: 'unavailable', reason: expect.stringMatching(/no fitted model/i) })
     }
   })
   it('ALG-INT-02: the output does not depend on the date or a hash seed', () => {
     const fix = { slug: 'a-vs-b', home: 'A', away: 'B' }
     expect(modelPredict(fix, SPORTS[0], '2026-12-04')).toEqual(modelPredict(fix, SPORTS[0], '2027-03-01'))
-    expect(providers.hashSeed).toBeUndefined()
-    expect(providers.fairOdds).toBeUndefined() // the 7 % margin baked into model prices is gone
+    expect(/** @type {Record<string, unknown>} */ (providers).hashSeed).toBeUndefined()
+    expect(/** @type {Record<string, unknown>} */ (providers).fairOdds).toBeUndefined() // the 7 % margin baked into model prices is gone
   })
 })
 
@@ -142,7 +143,7 @@ describe('scraped verdict helpers', () => {
     expect(parseTeamsFromSlug('solo')).toMatchObject({ home: 'Solo', away: '' })
   })
   it('orders explicit tips before scoreline-derived ones', () => {
-    const tips = tipsFromProvider({ source: 'sk', hg: 2, ag: 0, extra: [{ market: 'Total Goals', pick: 'Under 2.5' }] }, 'A', 'B')
+    const tips = tipsFromProvider({ source: 'sk', hg: 2, ag: 0, extra: [partial({ market: 'Total Goals', pick: 'Under 2.5' })] }, 'A', 'B')
     expect(tips.map((t) => t.market)).toEqual(['Total Goals', 'Correct Score'])
     expect(tipsFromProvider({ source: 'sm', hg: 1, ag: 1 }, 'A', 'B')).toHaveLength(4)
     expect(tipsFromProvider({ source: 'sk', hg: null, ag: null, extra: [] }, 'A', 'B')).toEqual([])

@@ -7,7 +7,8 @@ import { SlipContext } from '../../src/hooks/useSlip.js'
 import { buildAccumulators, oneIn } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { accumulatorStats } from '../../scripts/lib/stats.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
 // The default ticket: 6 selections, ticket 1 (2-, 4- and 5-leg tickets come before it in the list).
 const six = (s) => s.accumulators.find((a) => a.size === 6 && (a.ticket ?? 1) === 1)
@@ -24,13 +25,17 @@ function testSlate() {
   return s
 }
 
+/**
+ * @param {ReturnType<typeof slate>} s
+ * @param {{ size?: number, ticket?: number, stats?: object, slip?: object | null, go?: (path: string) => void, extra?: object, query?: Record<string, string> }} [opts]
+ */
 function renderPage(s, { size, ticket, stats, slip = null, go, extra = {}, query = {} } = {}) {
   const params = new URLSearchParams({ ...(size ? { size: String(size) } : {}), ...(ticket ? { ticket: String(ticket) } : {}), ...query })
   const setParams = vi.fn()
-  const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
+  const ctx = slateCtx({ sources: s.sources, generatedAt: s.generatedAt })
   render(
-    <SlipContext.Provider value={slip}>
-      <SlateContext.Provider value={ctx}><Accumulators slate={s} stats={stats} params={params} setParams={setParams} go={go} {...extra} /></SlateContext.Provider>
+    <SlipContext.Provider value={partial(slip)}>
+      <SlateContext.Provider value={ctx}><Accumulators slate={s} stats={partial(stats)} params={params} setParams={setParams} go={go} {...extra} /></SlateContext.Provider>
     </SlipContext.Provider>,
   )
   return setParams
@@ -102,7 +107,7 @@ describe('Accumulators page', () => {
   it('on a day still to come with nothing that qualifies, says so in the present (live Thu 17 Dec: "Only 0 matches had …")', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     const s = testSlate()
     for (const a of s.accumulators) if (a.size === 13) a.qualifying = 0
     renderPage(s, { size: 13 })
@@ -188,7 +193,7 @@ describe('Accumulators page', () => {
     const s = testSlate()
     const sixes = s.accumulators.filter((a) => a.size === 6 && a.status === 'built')
     expect(sixes.length).toBeGreaterThan(2)
-    const second = sixes[1]
+    const second = partial(sixes[1])
     second.aiSkipped = true
     const slip = { saved: [], loadLegs: vi.fn(), track: vi.fn() }
     const go = vi.fn()
@@ -296,9 +301,9 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     const track = vi.fn()
     const slip = { saved: [], loadLegs: vi.fn(), track }
     const { rerender } = render(<></>)
-    const ctx = { sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt }
+    const ctx = slateCtx({ sources: s.sources, generatedAt: s.generatedAt })
     const view = (sl, ahead = new Map([['2026-12-05', tomorrow]])) => (
-      <SlipContext.Provider value={sl}>
+      <SlipContext.Provider value={partial(sl)}>
         <SlateContext.Provider value={ctx}>
           <Accumulators slate={s} params={new URLSearchParams({ view: 'mixed', size: String(acca.size), ticket: String(acca.ticket) })} setParams={vi.fn()} today="2026-12-04" days={['2026-12-05']} upcoming={[]} setDate={vi.fn()} aheadSlates={ahead} />
         </SlateContext.Provider>
@@ -317,7 +322,7 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     await userEvent.click(within(card).getByRole('button', { name: /Track as placed/ }))
     // Live 2026-12-14: the legs on the next day were dropped, so a shorter bet was tracked under the ticket's name.
     // Copied, a mixed ticket names each leg's day (the text had no date at all).
-    const text = selectionsText(acca, '2026-12-04').split('\n')
+    const text = selectionsText(partial(acca), '2026-12-04').split('\n')
     expect(text[0]).toContain('· Fri 4 Dec')
     acca.legs.forEach((l, i) => expect(text[i + 1]).toBe(`${i + 1}. ${l.date === '2026-12-05' ? 'Sat 5 Dec' : 'Fri 4 Dec'}: ${l.home} v ${l.away}: ${l.market} — ${l.pick}`))
     await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))

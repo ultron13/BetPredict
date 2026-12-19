@@ -11,7 +11,7 @@ import { createRefresher } from '../../server/refresh.mjs'
 import { dataQuality, ADMIN_SETTINGS } from '../../server/admin.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { SOURCE_IDS } from '../../shared/sources.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle } from '../scripts/net.mjs'
 
 const H = { 'X-Requested-With': 'BetPredict' }
@@ -25,13 +25,14 @@ function fakeSpawn() {
   return { spawn, children, finish: (code = 0) => children.at(-1).emit('exit', code) }
 }
 
+/** @param {{ refresher?: object, autoUpdater?: object, fetchImpl?: Function, refreshLimitPerWindow?: number }} [opts] */
 async function setup({ refresher, autoUpdater, fetchImpl, refreshLimitPerWindow } = {}) {
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a' }), match({ id: 'b', tips: [] })] }])
   const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
   const app = createApp({
-    store, db, log: () => {}, refresher, autoUpdater, refreshLimitPerWindow, cacheTtlMs: 0,
-    assistant: createAssistant({ apiKey: 'k', model: 'env/model', fetchImpl: fetchImpl ?? vi.fn() }),
+    store, db, log: () => {}, refresher: partial(refresher), autoUpdater: partial(autoUpdater), refreshLimitPerWindow, cacheTtlMs: 0,
+    assistant: createAssistant({ apiKey: 'k', model: 'env/model', fetchImpl: partial(fetchImpl ?? vi.fn()) }),
   })
   const signUp = async (email, role) => {
     const res = await request(app).post('/api/auth/register').set(H).send({ email, password: PW })
@@ -152,7 +153,7 @@ describe('ADM-04 manual refresh', () => {
     expect(r.last()).toMatchObject({ exitCode: -1, error: 'ENOENT', steps: [{ name: 'fetch', exitCode: -1 }] })
     expect(sp.spawn).toHaveBeenCalledTimes(1) // a failed fetch does not go on to settle
     expect(log).toHaveBeenCalledWith('error', 'refresh_finished', { exitCode: -1, error: 'ENOENT', steps: 'fetch:-1' })
-    const again = r.start()
+    const again = r.start(null)
     sp.finish(null)
     await again.done
     expect(r.last().exitCode).toBe(-1)
@@ -206,7 +207,7 @@ describe('ADM-05 data quality', () => {
     const yesterday = slate('2026-12-03', [{ key: 'football', name: 'Football', matches: [
       match({ id: 'settled', result: { status: 'won', score: '1-0' } }), match({ id: 'open' }),
     ] }])
-    expect(dataQuality({ dates: [D, '2026-12-03'], slates: [today, yesterday] }, now)).toEqual({
+    expect(dataQuality({ dates: [D, '2026-12-03'], slates: [partial(today), partial(yesterday)] }, now)).toEqual({
       slateDate: D, generatedAt: '2026-12-04T09:30:00.000Z', slateAgeMinutes: 150,
       matches: 4, unpriced: 3, withoutProbabilities: 3, withoutPredictions: 2, unlisted: 1,
       unsettledPast: 1, pastMatches: 2, retainedDays: 2, noResultSource: 0, coverageGaps: [],
@@ -219,7 +220,7 @@ describe('ADM-05 data quality', () => {
       match({ id: 'hib', home: 'Hibernian', away: 'Rangers', tips: [tip('sm', 'Match Result', 'Draw')], resultSource: { provider: null, competition: 'Scottish Premiership' } }),
       match({ id: 'bla', home: 'Blackburn', away: 'Norwich', tips: [tip('sm', 'Match Result', 'Draw')], resultSource: { provider: 'football-data.org', competition: 'Championship' } }),
     ] }])
-    const q = dataQuality({ dates: ['2026-12-01'], slates: [old] }, new Date('2026-12-07T00:00:00Z'))
+    const q = dataQuality({ dates: ['2026-12-01'], slates: [partial(old)] }, new Date('2026-12-07T00:00:00Z'))
     expect(q.noResultSource).toBe(1)
     expect(q.coverageGaps).toEqual([expect.objectContaining({ sport: 'football', competition: 'Scottish Premiership', tipped: 1, noSource: 1, noSourceFinal: 1 })])
   })
@@ -281,11 +282,13 @@ describe('ADM-06b self-exclusion in the user list (Phase 4)', () => {
 })
 
 describe('ADM-07 assistant settings and usage', () => {
-  const reply = (content) => ({ ok: true, status: 200, json: async () => ({ model: 'm', usage: { total_tokens: 1 }, choices: [{ message: { content }, finish_reason: 'stop' }] }) })
-  const loop = () => ({ ok: true, status: 200, json: async () => ({ model: 'm', usage: {}, choices: [{ message: { content: null, tool_calls: [{ id: 'c', type: 'function', function: { name: 'get_accumulator', arguments: '{}' } }] }, finish_reason: 'tool_calls' }] }) })
+  /** @type {(content: string | null) => Response} */
+  const reply = (content) => partial({ ok: true, status: 200, json: async () => ({ model: 'm', usage: { total_tokens: 1 }, choices: [{ message: { content }, finish_reason: 'stop' }] }) })
+  /** @type {() => Response} */
+  const loop = () => partial({ ok: true, status: 200, json: async () => ({ model: 'm', usage: {}, choices: [{ message: { content: null, tool_calls: [{ id: 'c', type: 'function', function: { name: 'get_accumulator', arguments: '{}' } }] }, finish_reason: 'tool_calls' }] }) })
 
   it('validates and stores settings, and the assistant uses them on its next request', async () => {
-    const fetchImpl = vi.fn(async () => reply('Hi.'))
+    const fetchImpl = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit} */ _o) => reply('Hi.'))
     const { app, as, admin } = await setup({ fetchImpl })
     expect((await as(admin).get('/api/admin/settings')).body).toEqual({ 'assistant.enabled': true, 'assistant.model': '', 'assistant.ratePerMin': null, 'assistant.maxToolRounds': null })
     expect(Object.keys((await as(admin).get('/api/admin/settings')).body)).toEqual(ADMIN_SETTINGS)
@@ -299,7 +302,7 @@ describe('ADM-07 assistant settings and usage', () => {
     const ask = () => request(app).post('/api/assistant').set(H).send({ messages: [{ role: 'user', content: 'hi' }] })
     expect((await as(admin).put('/api/admin/settings', { 'assistant.model': 'other/model' })).body['assistant.model']).toBe('other/model')
     await ask()
-    expect(JSON.parse(fetchImpl.mock.calls.at(-1)[1].body).model).toBe('other/model')
+    expect(JSON.parse(String(fetchImpl.mock.calls[fetchImpl.mock.calls.length - 1][1].body)).model).toBe('other/model')
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: true, model: 'other/model' })
 
     await as(admin).put('/api/admin/settings', { 'assistant.enabled': false })
@@ -307,11 +310,11 @@ describe('ADM-07 assistant settings and usage', () => {
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: false, model: null })
     await as(admin).put('/api/admin/settings', { 'assistant.enabled': true, 'assistant.model': '' })
     await ask()
-    expect(JSON.parse(fetchImpl.mock.calls.at(-1)[1].body).model).toBe('env/model')
+    expect(JSON.parse(String(fetchImpl.mock.calls[fetchImpl.mock.calls.length - 1][1].body)).model).toBe('env/model')
 
     // The round cap: 1 round of tools, then the model must answer.
     fetchImpl.mockReset()
-    fetchImpl.mockImplementation(async (_u, o) => (JSON.parse(o.body).tool_choice === 'none' ? reply('Done.') : loop()))
+    fetchImpl.mockImplementation(async (_u, o) => (JSON.parse(String(o.body)).tool_choice === 'none' ? reply('Done.') : loop()))
     await as(admin).put('/api/admin/settings', { 'assistant.maxToolRounds': 1 })
     await ask()
     expect(fetchImpl).toHaveBeenCalledTimes(2)
@@ -335,11 +338,11 @@ describe('ADM-07 assistant settings and usage', () => {
   })
 
   it('without the database the server configuration applies', async () => {
-    const fetchImpl = vi.fn(async () => reply('Hi.'))
+    const fetchImpl = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit} */ _o) => reply('Hi.'))
     const s = slate(D, [])
     const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
     const log = vi.fn()
-    const app = createApp({ store, db: { getSettings: async () => { throw new Error('redis down') } }, log, cacheTtlMs: 0, assistant: createAssistant({ apiKey: 'k', model: 'env/model', fetchImpl }) })
+    const app = createApp({ store, db: partial({ getSettings: async () => { throw new Error('redis down') } }), log, cacheTtlMs: 0, assistant: createAssistant({ apiKey: 'k', model: 'env/model', fetchImpl }) })
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: true, model: 'env/model' })
     expect(log).toHaveBeenCalledWith('warn', 'settings_unavailable', { error: 'redis down' })
   })

@@ -9,7 +9,7 @@ import { lookup, settleSlate } from '../../scripts/lib/settlement.mjs'
 import { collectResults, createResultsMap, dateWindows, footballDataResults } from '../../scripts/lib/results.mjs'
 import { run, archiveLedger } from '../../scripts/settle.mjs'
 import { stubNetwork } from './net.mjs'
-import { tip, match, slate, clone } from '../fixtures.mjs'
+import { tip, match, slate, clone, partial } from '../fixtures.mjs'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -153,7 +153,7 @@ describe('FRESH-02 settle grades earlier slates and rewrites their history', () 
       report: { oddsapi: 0, overrides: 0, footballdata: 1, thesportsdb: 0, errors: ['thesportsdb 2026-12-07: HTTP 429'] },
     })
     const warn = vi.fn()
-    const out = await run({ dataDir, store, collect, log: { log: () => {}, warn } })
+    const out = await run({ dataDir, store: partial(store), collect: partial(collect), log: partial({ log: () => {}, warn }) })
     expect(out).toMatchObject({ settled: 1, backfilled: 0, days: 2 })
     expect(saved).toEqual(['2026-12-05'])
     const hist = JSON.parse(await readFile(join(dataDir, 'history', '2026-12-05.json'), 'utf8'))
@@ -180,13 +180,13 @@ describe('FRESH-02 settle grades earlier slates and rewrites their history', () 
       fixtures: [{ home: 'Blackburn Rovers FC', away: 'Norwich City FC', utcDate: '2026-12-08T19:45:00Z', competition: 'Championship', status: 'TIMED' }],
       report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, oddsApiChecked: false },
     })
-    await run({ dataDir, store, collect, log: { log: () => {}, warn: () => {} } })
+    await run({ dataDir, store: partial(store), collect: partial(collect), log: partial({ log: () => {}, warn: () => {} }) })
     expect(saved).toEqual(['2026-12-07'])
     const [hib, bla] = slates['2026-12-07'].sports[0].matches
     expect(hib.resultSource).toMatchObject({ provider: null })
     expect(bla.resultSource).toMatchObject({ provider: 'football-data.org', competition: 'Championship' })
     saved.length = 0
-    await run({ dataDir, store, collect, log: { log: () => {}, warn: () => {} } })
+    await run({ dataDir, store: partial(store), collect: partial(collect), log: partial({ log: () => {}, warn: () => {} }) })
     expect(saved).toEqual([]) // nothing changed on the second run
   })
 
@@ -203,19 +203,19 @@ describe('FRESH-02 settle grades earlier slates and rewrites their history', () 
     }
     const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-08' } })
     const fetchHtml = vi.fn(async () => '<div class="eventBlock"><div class="header"><span>Scottish Premiership</span></div><div class="info"><div class="date">Dec 5, 2026 3pm</div></div></div>')
-    await run({ dataDir, store, collect, fetchHtml, log: { log: () => {}, warn: () => {} } })
+    await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, log: partial({ log: () => {}, warn: () => {} }) })
     const [h, o] = slates['2026-12-05'].sports[0].matches
     expect(h.resultSource).toMatchObject({ provider: null, competition: 'Scottish Premiership' })
     expect(h.league).toBe('Scottish Premiership')
     expect(o.resultSource).toMatchObject({ provider: null, competition: null }) // not a Sports Mole page: not fetched
     expect(fetchHtml).toHaveBeenCalledTimes(1)
-    await run({ dataDir, store, collect, fetchHtml, log: { log: () => {}, warn: () => {} } })
+    await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, log: partial({ log: () => {}, warn: () => {} }) })
     expect(fetchHtml).toHaveBeenCalledTimes(1) // already named
   })
 
   it('says so when no slate exists yet', async () => {
     const store = { getClient: async () => {}, closeStore: async () => {}, listDates: async () => [], getSlate: async () => null, saveSlate: async () => {} }
-    expect(await run({ store, log: silent })).toEqual({ settled: 0, backfilled: 0, days: 0 })
+    expect(await run({ store: partial(store), log: partial(silent) })).toEqual({ settled: 0, backfilled: 0, days: 0 })
   })
 })
 
@@ -233,7 +233,7 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     }
     const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] } })
     const fetchHtml = vi.fn(async () => '<td id="loadresult" class="score"><div class="resultitle">6 - 1</div><div class="timeresult">FT</div></td>')
-    const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-08T06:00:00Z'), log: silent })
+    const out = await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, now: () => new Date('2026-12-08T06:00:00Z'), log: partial(silent) })
     expect(out.settled).toBe(1)
     expect(fetchHtml).toHaveBeenCalledWith(page)
     expect(slates['2026-12-07'].sports[0].matches[0].result).toMatchObject({ status: 'won', score: '6-1', source: 'SoccerVital' })
@@ -258,7 +258,7 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] } })
     const FT = '<div class="resultitle">2 - 0</div><div class="timeresult">FT</div>'
     const fetchHtml = vi.fn(async (u) => (u.includes('2026-12-08') ? FT : '<div class="timeresult">21:00</div>'))
-    const out = await run({ dataDir, store, collect, fetchHtml, now: () => new Date('2026-12-11T06:00:00Z'), log: silent })
+    const out = await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, now: () => new Date('2026-12-11T06:00:00Z'), log: partial(silent) })
     expect(out.settled).toBe(2)
     expect(slates['2026-12-08'].sports[0].matches.every((m) => m.result?.score === '2-0')).toBe(true)
     // the SoccerVital page budget still holds (Statarea date pages, I-24, are counted apart)
@@ -282,10 +282,10 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     }
     const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-10' } })
     const fetchHtml = vi.fn(async (u) => (u === 'https://www.statarea.com/predictions/date/2026-12-08' ? PAGE : ''))
-    const off = await run({ dataDir, store, collect, fetchHtml, env: {}, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
+    const off = await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, env: {}, now: () => new Date('2026-12-09T09:00:00Z'), log: partial(silent) })
     expect(off.settled).toBe(0) // off by default: Statarea states no match status (I-24 rule)
     expect(fetchHtml.mock.calls.some(([u]) => u.includes('statarea'))).toBe(false)
-    const out = await run({ dataDir, store, collect, fetchHtml, env: { STATAREA_RESULTS: '1' }, now: () => new Date('2026-12-09T09:00:00Z'), log: silent })
+    const out = await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, env: { STATAREA_RESULTS: '1' }, now: () => new Date('2026-12-09T09:00:00Z'), log: partial(silent) })
     expect(out.settled).toBe(1)
     const [aek, kol] = slates['2026-12-08'].sports[0].matches
     expect(aek.result).toMatchObject({ status: 'lost', score: '3-3', source: 'Statarea' }) // "Aek Athens" matches Statarea's "AEK Athens"
@@ -315,7 +315,7 @@ describe('settle archives the graded predictions (Phase 3, iteration 50)', () =>
       report: { oddsapi: 0, overrides: 0, footballdata: 1, thesportsdb: 0, errors: [] },
     })
     const lines = []
-    await run({ dataDir: null, store, collect, log: { log: (m) => lines.push(m), warn: () => {} } })
+    await run({ dataDir: null, store: partial(store), collect: partial(collect), log: partial({ log: (m) => lines.push(m), warn: () => {} }) })
     expect([...archive.keys()].sort()).toEqual(['2026-12-05', '2026-12-07'])
     expect(archive.get('2026-12-07')).toEqual([])
     expect(archive.get('2026-12-05')).toEqual([expect.objectContaining({ date: '2026-12-05', source: 'sm', grade: 'won', odds: null, fixture: expect.any(String) })])

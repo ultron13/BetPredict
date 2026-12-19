@@ -10,6 +10,7 @@ import { loadServerConfig } from '../../server/config.mjs'
 import { buildApp } from '../../server/build.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
+import { partial } from '../fixtures.mjs'
 
 const SECRET = 'cron-secret-0123456789abcdef'
 const auth = { Authorization: `Bearer ${SECRET}` }
@@ -124,7 +125,8 @@ describe('V-4 /api/cron/fetch is idempotent', () => {
   })
 
   it('two overlapping deliveries: one runs, the other is skipped as locked', async () => {
-    let finish
+    /** @type {() => void} */
+    let finish = () => {}
     const runStep = vi.fn(() => new Promise((resolve) => { finish = () => resolve({ exitCode: 0 }) }))
     const { app, store } = setup({ runStep })
     const first = request(app).post('/api/cron/fetch').set(auth).then((r) => r)
@@ -171,7 +173,7 @@ describe('V-4 /api/cron failures are reported', () => {
     const runStep = vi.fn(async () => ({ exitCode: 0 }))
     const logs = []
     const db = { createJob: async () => { throw new Error('db down') }, finishJob: vi.fn() }
-    const app = createApp({ store, db, log: (level, msg) => logs.push(msg), cron: { secret: SECRET, runStep } })
+    const app = createApp({ store, db: partial(db), log: (level, msg) => logs.push(msg), cron: { secret: SECRET, runStep } })
     const res = await request(app).post('/api/cron/settle').set(auth)
     expect(res.body).toMatchObject({ status: 'ok', jobId: null })
     expect(logs).toContain('cron_job_record_failed')
@@ -186,7 +188,7 @@ describe('V-4 stepRunner', () => {
     expect(steps.settle).not.toHaveBeenCalled()
     expect(await stepRunner(refresher)('settle')).toEqual({ exitCode: 1, error: 'no results' })
     const busy = { start: () => null }
-    expect(await stepRunner(busy)('fetch')).toEqual({ exitCode: -1, error: 'refresh_running' })
+    expect(await stepRunner(partial(busy))('fetch')).toEqual({ exitCode: -1, error: 'refresh_running' })
   })
 })
 
@@ -203,8 +205,8 @@ describe('V-4 CRON_SECRET setting', () => {
 
   it('V-5 only Vercel has the summaries task; the container writes them during the fetch', async () => {
     const env = { CRON_SECRET: SECRET }
-    const vercel = buildApp({ env, root: '/nonexistent', runtime: 'vercel', log: () => {} })
-    const server = buildApp({ env, root: '/nonexistent', runtime: 'server', log: () => {} })
+    const vercel = buildApp({ env, root: '/nonexistent', runtime: 'vercel', log: partial(() => {}) })
+    const server = buildApp({ env, root: '/nonexistent', runtime: 'server', log: partial(() => {}) })
     // Without a token: 401 means the task exists; 404 means it does not.
     expect((await request(vercel.app).post('/api/cron/summaries')).status).toBe(401)
     expect((await request(server.app).post('/api/cron/summaries')).status).toBe(404)
@@ -219,8 +221,8 @@ describe('V-4 CRON_SECRET setting', () => {
   })
 
   it('both runtimes mount /api/cron: 503 until the secret is set', async () => {
-    for (const runtime of ['vercel', 'server']) {
-      const { app } = buildApp({ env: {}, root: '/nonexistent', runtime, log: () => {} })
+    for (const runtime of /** @type {const} */ (['vercel', 'server'])) {
+      const { app } = buildApp({ env: {}, root: '/nonexistent', runtime, log: partial(() => {}) })
       const res = await request(app).post('/api/cron/settle').set(auth)
       expect(res.status).toBe(503)
     }

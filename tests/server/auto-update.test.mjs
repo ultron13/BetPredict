@@ -1,13 +1,20 @@
 // FRESH-03 / FRESH-04: the API keeps its data fresh without cron.
 import { describe, it, expect, vi } from 'vitest'
 import { createAutoUpdater, decideSteps, autoUpdateMinutes, nextDailyBuild, DAILY_BUILD_TIME, RETRY_MS } from '../../server/auto-update.mjs'
+import { partial } from '../fixtures.mjs'
 
 const NOW = new Date('2026-12-07T10:00:00Z') // 12:00 in Johannesburg
 
+/**
+ * @param {{ exitCode?: number, error?: string }} [opts]
+ * @returns {import('../../server/refresh.mjs').Refresher & { start: import('vitest').Mock }}
+ */
 function fakeRefresher({ exitCode = 0, error } = {}) {
+  /** @type {{ by: string, steps: string[], done?: Promise<unknown> } | null} */
   let current = null
+  /** @type {unknown} */
   let last = null
-  const start = vi.fn((by, names) => {
+  const start = vi.fn((/** @type {string} */ by, /** @type {string[]} */ names) => {
     if (current) return null
     current = { by, steps: names }
     const run = current
@@ -18,13 +25,13 @@ function fakeRefresher({ exitCode = 0, error } = {}) {
     })
     return run
   })
-  return { start, running: () => current, last: () => last }
+  return partial({ start, running: () => current, last: () => last })
 }
 
 const storeWith = (latest, generatedAt, lock = true) => ({
   listDates: vi.fn(async () => (latest ? [latest] : [])),
   getSlate: vi.fn(async (d) => ({ slateDate: d, generatedAt })),
-  acquireLock: vi.fn(async () => lock),
+  acquireLock: vi.fn(async (/** @type {string} */ _name, /** @type {string} */ _owner, /** @type {number} */ _ttl) => lock),
   releaseLock: vi.fn(async () => true),
 })
 
@@ -103,7 +110,8 @@ describe('FRESH-03 the updater', () => {
   })
 
   it('ticks soon after start, then once per interval, and stops cleanly', async () => {
-    const timers = { set: vi.fn((fn) => { timers.fns.push(fn); return timers.fns.length }), clear: vi.fn(), fns: [] }
+    /** @type {{ set: import('vitest').Mock<(fn: () => void, ms: number) => number>, clear: import('vitest').Mock, fns: Array<() => void> }} */
+    const timers = { set: vi.fn((fn, _ms) => { timers.fns.push(fn); return timers.fns.length }), clear: vi.fn(), fns: [] }
     const u = createAutoUpdater({ refresher: fakeRefresher(), store: storeWith(null), minutes: 30, now: () => NOW, log: () => {}, timers, firstDelayMs: 5 })
     const tick = vi.spyOn(u, 'tick').mockResolvedValue({ ran: false })
     expect(u.start()).toBe(true)
@@ -158,7 +166,8 @@ describe('FRESH-04 failures are reported, never thrown', () => {
 // also wakes at 00:01 local; the first run of a new local day fetches, which builds the tickets.
 describe('IMP-11 daily tickets at midnight', () => {
   const timersFor = () => {
-    const t = { set: vi.fn((fn) => { t.fns.push(fn); return t.fns.length }), clear: vi.fn(), fns: [] }
+    /** @type {{ set: import('vitest').Mock<(fn: () => void, ms: number) => number>, clear: import('vitest').Mock, fns: Array<() => void> }} */
+    const t = { set: vi.fn((fn, _ms) => { t.fns.push(fn); return t.fns.length }), clear: vi.fn(), fns: [] }
     return t
   }
 

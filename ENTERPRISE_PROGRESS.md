@@ -447,11 +447,23 @@ final phase, not before.
   test-data bugs the check found: a Sports Mole entry was built with `tipsFromProvider` missing
   the team names (its pick would have read "undefined to win"), and a settle test's store had no
   `saveLedgerDay`, so its archive write failed quietly; both fixed.
-- [ ] 40 test files are still excluded from the type check (585 errors, 2026-12-19). The
-  largest: `tests/shared/accumulators.test.mjs` (64), `tests/scripts/settle-fresh.test.mjs`
-  (32), `tests/server/auto-update.test.mjs` (27), `tests/server/assistant.test.mjs`, the UI page
-  tests (dashboard, builder, tracker, accumulators, components, lib) and
-  `tests/scripts/pipeline.test.mjs`. `partial()` covers most of what is left.
+- [x] **Every test file type-checked** (iteration 59, 2026-12-19): the last 40 files (585
+  errors) now pass, so `tsconfig.tests.json` has no `exclude` list and the ratchet test
+  (`tests/scripts/strict-types.test.mjs`) fails if one comes back. App types made honest on the
+  way, none changing behaviour: `selectionView`/`slipView` (`server/slip-tools.mjs`) and
+  `describeMatch` (`server/assistant.mjs`) take `sources` as optional, as their code already
+  allowed; `useAssistant`'s `send`/`retry` default their options to `{}` (as `run` already did);
+  `linkLabel` takes no link; the Builder's `UpcomingDay` has the `tickets` count `upcomingSummary`
+  sends; the auto-updater's store may lack `releaseLock` (it only releases a lock it took), while
+  the cron router's store type now names `releaseLock`, which it calls. Test-side: typed
+  stand-ins (fetch, chat models, refreshers, timers, Blob, Redis), `slateCtx()`/`authState()` for
+  context values, `partial()` for deliberately partial data, the settle tests' stores given the
+  `olFixtures` and `saveLedgerDay` the code reads.
+- [ ] Debt found on the way: `forecastScores` (`scripts/lib/stats.mjs`) returns
+  `Record<string, unknown>`, so readers (the settlement-stats tests, the UI) cast; give it a
+  real return type. Tool results (`runTool`) are untyped JSON, read in two tests through a
+  `Record<string, any>` alias. `settle.mjs`'s `run` requires `saveLedgerDay` in its store type
+  although it checks for it; mark it optional.
 
 ## Phase 2: Database, caching and data integrity
 

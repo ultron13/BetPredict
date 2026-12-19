@@ -160,9 +160,8 @@ describe('tsconfig.json (the base check)', () => {
   })
 })
 
-// Iteration 56: the tests are type-checked too (loose base settings). Every test file is checked
-// except the ones in "exclude", which still have errors; lower MAX_EXCLUDED as files are fixed.
-const MAX_EXCLUDED = 40
+// Iterations 56-59: the tests are type-checked too (loose base settings). Every test file is
+// checked; the exclusion list that let files in one at a time is gone and must stay gone.
 describe('tsconfig.tests.json (the test check)', () => {
   const tests = JSON.parse(readFileSync(join(ROOT, 'tsconfig.tests.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
 
@@ -172,18 +171,8 @@ describe('tsconfig.tests.json (the test check)', () => {
     expect(tests.include).toEqual(expect.arrayContaining(['tests/**/*.mjs', 'tests/**/*.jsx', 'e2e/**/*.mjs']))
   })
 
-  it('excludes only test files that exist, and never more than before', () => {
-    expect(tests.exclude.length).toBeLessThanOrEqual(MAX_EXCLUDED)
-    for (const f of tests.exclude) {
-      expect(f).toMatch(/^(tests|e2e)\//)
-      expect(existsSync(join(ROOT, f)), f).toBe(true)
-    }
-    expect(new Set(tests.exclude).size).toBe(tests.exclude.length)
-  })
-
-  it('checks the shared test fixtures, so every test reads them typed', () => {
-    expect(tests.exclude).not.toContain('tests/fixtures.mjs')
-    expect(tests.exclude).not.toContain('e2e/server.mjs')
+  it('excludes no test file', () => {
+    expect(tests.exclude).toBeUndefined()
   })
 
   it('is run by npm run typecheck', () => {

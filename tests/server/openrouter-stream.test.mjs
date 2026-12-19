@@ -4,22 +4,25 @@ import { chatStream, OPENROUTER_URL } from '../../scripts/lib/openrouter.mjs'
 import { createAssistant } from '../../server/assistant.mjs'
 import { createApp } from '../../server/app.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
-import { slate } from '../fixtures.mjs'
+import { slate, partial } from '../fixtures.mjs'
 
 const enc = new TextEncoder()
-/** A fetch Response-like object streaming the given raw chunks. */
+/**
+ * A fetch Response-like object streaming the given raw chunks.
+ * @param {string[]} chunks @param {{ ok?: boolean, status?: number }} [opts] @returns {Response}
+ */
 function streamed(chunks, { ok = true, status = 200 } = {}) {
   const body = new ReadableStream({
     start(c) { for (const ch of chunks) c.enqueue(enc.encode(ch)); c.close() },
   })
-  return { ok, status, body }
+  return partial({ ok, status, body })
 }
 const data = (obj) => `data: ${JSON.stringify(obj)}\n\n`
 const delta = (d, extra = {}) => data({ model: 'served', choices: [{ delta: d, ...extra }] })
 
 describe('chatStream', () => {
   it('streams text, reports usage and model, and ignores comments, CRLF and [DONE]', async () => {
-    const fetchImpl = vi.fn(async () => streamed([
+    const fetchImpl = vi.fn(async (/** @type {string} */ _url, /** @type {RequestInit} */ _init) => streamed([
       ': OPENROUTER PROCESSING\n\n',
       delta({ content: 'Hel' }),
       'data: {"choices":[{"delta":{"content":"lo"}}]}\r\n\r\n',
@@ -34,7 +37,7 @@ describe('chatStream', () => {
     expect(onText.mock.calls.map((c) => c[0])).toEqual(['Hel', 'lo'])
     const [url, init] = fetchImpl.mock.calls[0]
     expect(url).toBe(OPENROUTER_URL)
-    expect(JSON.parse(init.body)).toMatchObject({ stream: true, model: 'm' })
+    expect(JSON.parse(String(init.body))).toMatchObject({ stream: true, model: 'm' })
   })
 
   it('assembles tool calls from fragments split across chunks', async () => {

@@ -9,7 +9,12 @@ import { rollingAccuracy, toRows, recentlySettled, ciPct, ciText } from '../../s
 import { fetchJson, loadWithFallback, loadHealth, slateUrls, HttpError } from '../../src/lib/api.js'
 import { linkLabel, sportMeta } from '../../src/lib/catalog.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+
+/** @param {unknown} d @returns {d is { s: number }} */
+const hasS = (d) => typeof d === 'object' && d !== null && 's' in d
+/** @param {unknown} _d @returns {_d is never} */
+const acceptNone = (_d) => false
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -70,30 +75,31 @@ describe('catalog', () => {
 describe('matchStatus', () => {
   const now = new Date(2026, 11, 4, 15, 0)
   it('prefers the ledger result', () => {
-    expect(matchStatus({ result: { status: 'won' } }, '2026-12-04', now, '2026-12-04')).toBe('won')
+    expect(matchStatus(partial({ result: { status: 'won' } }), '2026-12-04', now, '2026-12-04')).toBe('won')
   })
   it('derives upcoming / awaiting / scheduled from the listed kick-off', () => {
-    expect(matchStatus({ kickoff: '16:00' }, '2026-12-04', now, '2026-12-04')).toBe('upcoming')
-    expect(matchStatus({ kickoff: '14:00' }, '2026-12-04', now, '2026-12-04')).toBe('awaiting')
-    expect(matchStatus({ kickoff: 'TBD' }, '2026-12-04', now, '2026-12-04')).toBe('scheduled')
-    expect(matchStatus({}, '2026-12-04', now, '2026-12-04')).toBe('scheduled')
-    expect(matchStatus({ kickoff: '16:00' }, '2026-12-03', now, '2026-12-04')).toBe('awaiting')
-    expect(matchStatus({ kickoff: '16:00' }, '2026-12-05', now, '2026-12-04')).toBe('upcoming')
-    expect(matchStatus({ kickoff: '16:00' }, '2026-12-04', now)).toBe('awaiting')
+    expect(matchStatus(partial({ kickoff: '16:00' }), '2026-12-04', now, '2026-12-04')).toBe('upcoming')
+    expect(matchStatus(partial({ kickoff: '14:00' }), '2026-12-04', now, '2026-12-04')).toBe('awaiting')
+    expect(matchStatus(partial({ kickoff: 'TBD' }), '2026-12-04', now, '2026-12-04')).toBe('scheduled')
+    expect(matchStatus(partial({}), '2026-12-04', now, '2026-12-04')).toBe('scheduled')
+    expect(matchStatus(partial({ kickoff: '16:00' }), '2026-12-03', now, '2026-12-04')).toBe('awaiting')
+    expect(matchStatus(partial({ kickoff: '16:00' }), '2026-12-05', now, '2026-12-04')).toBe('upcoming')
+    expect(matchStatus(partial({ kickoff: '16:00' }), '2026-12-04', now)).toBe('awaiting')
   })
   it('IMP-02-6 a stated UTC kick-off decides: a match tomorrow on today\'s slate is upcoming, not awaiting', () => {
     const at = new Date('2026-12-07T21:00:00Z')
-    const tomorrow = { kickoff: '19:45', kickoffUtc: '2026-12-08T19:45:00.000Z' }
+    const tomorrow = partial({ kickoff: '19:45', kickoffUtc: '2026-12-08T19:45:00.000Z' })
     expect(matchStatus(tomorrow, '2026-12-07', at, '2026-12-07')).toBe('upcoming')
     expect(matchStatus(tomorrow, '2026-12-07', at)).toBe('upcoming')
-    expect(matchStatus({ kickoff: '20:00', kickoffUtc: '2026-12-07T20:00:00.000Z' }, '2026-12-07', at, '2026-12-07')).toBe('awaiting')
-    expect(matchStatus({ ...tomorrow, result: { status: 'won' } }, '2026-12-07', at, '2026-12-07')).toBe('won')
+    expect(matchStatus(partial({ kickoff: '20:00', kickoffUtc: '2026-12-07T20:00:00.000Z' }), '2026-12-07', at, '2026-12-07')).toBe('awaiting')
+    expect(matchStatus(partial({ ...tomorrow, result: { status: 'won' } }), '2026-12-07', at, '2026-12-07')).toBe('won')
   })
 })
 
 describe('no result source', () => {
   it('IMP-03-8 a tipped match no result source lists is "no_source" 48 h after kick-off, and not pending in the KPIs', () => {
-    const m = { kickoffUtc: '2026-12-04T20:00:00.000Z', resultSource: { provider: null }, tips: [] }
+    /** @type {Parameters<typeof matchStatus>[0]} */
+    const m = partial({ kickoffUtc: '2026-12-04T20:00:00.000Z', resultSource: { provider: null }, tips: [] })
     expect(matchStatus(m, '2026-12-04', new Date('2026-12-05T20:00:00Z'), '2026-12-05')).toBe('awaiting')
     expect(matchStatus(m, '2026-12-04', new Date('2026-12-06T20:00:00Z'), '2026-12-06')).toBe('no_source')
     const k = slateKpis([{ status: 'no_source', tips: [{ source: 'sm' }] }, { status: 'awaiting', tips: [{ source: 'sm' }] }])
@@ -105,7 +111,7 @@ describe('kickoffDay', () => {
   it('IMP-02-7 names the day only when the stated kick-off is on another date than the slate', () => {
     expect(kickoffDay({ kickoffUtc: '2026-12-08T19:45:00.000Z' }, '2026-12-07')).toBe('8 Dec')
     expect(kickoffDay({ kickoffUtc: '2026-12-07T19:45:00.000Z' }, '2026-12-07')).toBeNull()
-    expect(kickoffDay({ kickoff: 'TBD' }, '2026-12-07')).toBeNull()
+    expect(kickoffDay(partial({ kickoff: 'TBD' }), '2026-12-07')).toBeNull()
   })
 })
 
@@ -268,10 +274,10 @@ describe('api', () => {
   it('loadWithFallback tries live then static and validates payloads', async () => {
     vi.stubGlobal('fetch', vi.fn(async (u) => (u === '/api/x' ? res({ ok: 1 }) : res({ s: 1 }))))
     expect(await loadWithFallback('/api/x', ['/s'])).toEqual({ data: { ok: 1 }, origin: 'live' })
-    expect(await loadWithFallback('/api/x', ['/s'], { accept: (d) => 's' in d })).toEqual({ data: { s: 1 }, origin: 'static' })
+    expect(await loadWithFallback('/api/x', ['/s'], { accept: hasS })).toEqual({ data: { s: 1 }, origin: 'static' })
     vi.stubGlobal('fetch', vi.fn(async (u) => (u === '/api/x' ? res(null, { status: 500 }) : res({ s: 1 }))))
     expect((await loadWithFallback('/api/x', ['/s'])).origin).toBe('static')
-    const err = await loadWithFallback('/api/x', ['/s'], { accept: () => false }).catch((e) => e)
+    const err = await loadWithFallback('/api/x', ['/s'], { accept: acceptNone }).catch((e) => e)
     expect(err.message).toBe('No data source responded')
     expect(err.details).toHaveLength(2)
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
@@ -296,7 +302,7 @@ describe('api', () => {
   it('says what is missing instead of an outage', async () => {
     const { missingSlateText, isMissingSlate } = await import('../../src/components/MissingSlate.jsx')
     const dates = [{ date: '2026-12-14' }, { date: '2026-12-10' }]
-    expect(missingSlateText('2026-11-01', { status: 404, code: 'not_found' }, dates, '2026-12-14')).toEqual({
+    expect(missingSlateText('2026-11-01', partial({ status: 404, code: 'not_found' }), dates, '2026-12-14')).toEqual({
       title: 'No predictions for Sunday, 1 November 2026',
       body: "BetPredict keeps each day's predictions for 31 days. It has Thu 10 Dec to Mon 14 Dec.",
     })
@@ -364,10 +370,10 @@ describe('the Market filter lists market groups, not tip wording (live 2026-12-1
       { source: 'sk', market: 'Over 10.5 corners', pick: 'No' },
       { source: 'sm', market: 'Match Result', pick: 'Spurs to win' },
     ]
-    const ms = enrichSlate({ slateDate: '2026-12-14', sources: {}, sports: [{ key: 'football', name: 'Football', matches: [
+    const ms = enrichSlate(partial({ slateDate: '2026-12-14', sources: {}, sports: [{ key: 'football', name: 'Football', matches: [
       { id: 'h', home: 'Hull City', away: 'Spurs', kickoff: '20:00', probs: null, tips },
       { id: 'x', home: 'Leeds', away: 'Hull', kickoff: '20:00', probs: null, tips: [{ source: 'sm', market: 'Match Result', pick: 'Leeds to win' }] },
-    ] }] }, { now: new Date('2026-12-14T08:00:00Z'), todayISO: '2026-12-14', timeZone: 'UTC' })
+    ] }] }), { now: new Date('2026-12-14T08:00:00Z'), todayISO: '2026-12-14', timeZone: 'UTC' })
     expect(filterFacets(ms).markets).toEqual(['Corners', 'Match Result', 'Other', 'Total Goals'])
     expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Total Goals' }).map((m) => m.id)).toEqual(['h'])
     expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Match Result' }).map((m) => m.id).sort()).toEqual(['h', 'x'])
@@ -376,9 +382,9 @@ describe('the Market filter lists market groups, not tip wording (live 2026-12-1
 
 describe('a market value from an old link still finds its tips (live 2026-12-14: 0 of 111 shown)', () => {
   it('matches the tip wording as well as the group', () => {
-    const ms = enrichSlate({ slateDate: '2026-12-14', sources: {}, sports: [{ key: 'football', name: 'Football', matches: [
+    const ms = enrichSlate(partial({ slateDate: '2026-12-14', sources: {}, sports: [{ key: 'football', name: 'Football', matches: [
       { id: 'h', home: 'Hull City', away: 'Spurs', kickoff: '20:00', probs: null, tips: [{ source: 'sk', market: 'Game feature fewer than 2.5 goals', pick: 'Yes' }] },
-    ] }] }, { now: new Date('2026-12-14T08:00:00Z'), todayISO: '2026-12-14', timeZone: 'UTC' })
+    ] }] }), { now: new Date('2026-12-14T08:00:00Z'), todayISO: '2026-12-14', timeZone: 'UTC' })
     expect(filterMatches(ms, { ...FILTER_DEFAULTS, market: 'Game feature fewer than 2.5 goals' }).map((m) => m.id)).toEqual(['h'])
   })
 })

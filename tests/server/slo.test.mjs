@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { pipelineSlo, SLO_TARGETS } from '../../server/slo.mjs'
 import { createApp } from '../../server/app.mjs'
+import { partial } from '../fixtures.mjs'
 
 const NOW = Date.parse('2026-12-11T12:00:00Z')
 const ago = (min) => new Date(NOW - min * 60_000).toISOString()
@@ -39,7 +40,7 @@ describe('/api/health carries the objectives without changing its status code (M
   const db = { listJobs: async () => [{ type: 'cron:settle', status: 'ok', finishedAt: new Date().toISOString() }] }
 
   it('a stale slate is a breach in the body; the response is still 200 while Redis is up', async () => {
-    const app = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null })
+    const app = createApp({ store, db: partial(db), distDir: '/nonexistent', log: () => {}, loadModel: async () => null })
     const res = await request(app).get('/api/health')
     expect(res.status).toBe(200)
     expect(res.body.status).toBe('ok')
@@ -49,11 +50,11 @@ describe('/api/health carries the objectives without changing its status code (M
   it('caches the objectives briefly, and reports null when they cannot be read', async () => {
     let reads = 0
     const counted = { ...store, getSlate: async () => { reads++; return slate } }
-    const app = createApp({ store: counted, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null })
+    const app = createApp({ store: counted, db: partial(db), distDir: '/nonexistent', log: () => {}, loadModel: async () => null })
     await request(app).get('/api/health')
     await request(app).get('/api/health')
     expect(reads).toBe(1)
-    const broken = createApp({ store: { ...store, listDates: async () => { throw new Error('boom') } }, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null })
+    const broken = createApp({ store: { ...store, listDates: async () => { throw new Error('boom') } }, db: partial(db), distDir: '/nonexistent', log: () => {}, loadModel: async () => null })
     const res = await request(broken).get('/api/health')
     expect(res.status).toBe(200)
     expect(res.body.slo).toBeNull()
@@ -95,11 +96,11 @@ describe('the backup objective (S10-1, S10-3)', () => {
       listJobs: async (n) => recent.slice(0, n),
       lastSuccessfulJob: async (type) => (type === 'cron:backup' ? { type, status: 'ok', finishedAt: backupAt } : type === 'cron:settle' ? { type, status: 'ok', finishedAt: new Date().toISOString() } : null),
     }
-    const app = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: true })
+    const app = createApp({ store, db: partial(db), distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: true })
     const res = await request(app).get('/api/health')
     expect(res.body.slo.objectives.backup).toMatchObject({ status: 'ok', minutes: 1200 })
     expect(res.body.slo.objectives.settlement.status).toBe('ok')
-    const off = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: false })
+    const off = createApp({ store, db: partial(db), distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: false })
     expect((await request(off).get('/api/health')).body.slo.objectives.backup.status).toBe('off')
   })
 
@@ -109,7 +110,7 @@ describe('the backup objective (S10-1, S10-3)', () => {
     const at = new Date().toISOString()
     let listed = 0
     const db = { listJobs: async () => { listed++; return [] }, lastSuccessfulJob: async (type) => ({ type, status: 'ok', finishedAt: at }) }
-    const app = createApp({ store, db, distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: true })
+    const app = createApp({ store, db: partial(db), distDir: '/nonexistent', log: () => {}, loadModel: async () => null, backupScheduled: true })
     const res = await request(app).get('/api/health')
     expect(res.body.slo.objectives.settlement.status).toBe('ok')
     expect(res.body.slo.objectives.backup.status).toBe('ok')

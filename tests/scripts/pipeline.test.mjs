@@ -11,7 +11,7 @@ import { tipsFromProvider, SPORTS } from '../../scripts/lib/providers.mjs'
 import * as odds from '../../scripts/lib/odds-api.mjs'
 import { collectResults, materialise, createResultsMap } from '../../scripts/lib/results.mjs'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle } from './net.mjs'
-import { match, slate, tip } from '../fixtures.mjs'
+import { match, slate, tip, partial } from '../fixtures.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 
 const memDb = () => { const d = createDb(memoryKv(), { log: { warn: () => {} } }); return async () => d }
@@ -47,7 +47,7 @@ describe('slate assembly', () => {
     expect(m.market.best).toEqual({ home: { price: 5.5, book: 'A' }, draw: { price: 9, book: 'D' }, away: { price: 1.5, book: 'H' } })
     expect(market.intervals.home).toEqual([0.6, 0.7]) // the source entry is not mutated
     // Frozen forecasts keep only the scoring fields.
-    expect(m.forecasts.market.intervals).toBeUndefined()
+    expect(/** @type {Record<string, unknown>} */ (m.forecasts.market).intervals).toBeUndefined()
     const [same] = buildSportMatches(football, [fix('chelsea-vs-arsenal', 'Chelsea', 'Arsenal')], extras, '2026-12-04')
     expect(same.market.intervals.home).toEqual([0.6, 0.7])
   })
@@ -99,8 +99,8 @@ describe('slate assembly', () => {
   it('applies curated tips only on their own date', () => {
     const sm = new Map([['armenia|moldova', { source: 'sm', hg: 1, ag: 1, home: 'Armenia', away: 'Moldova', link: 'l' }]])
     const sk = new Map([['armenia|moldova', { source: 'sk', hg: null, ag: null, extra: [{ market: 'Tip', pick: 'x' }], home: 'Armenia', away: 'Moldova', link: 'l2' }]])
-    const on = mergeFootballExtras([sm, sk], tipsFromProvider, CURATED_DATE)
-    const off = mergeFootballExtras([sm, sk], tipsFromProvider, '2026-12-04')
+    const on = mergeFootballExtras(partial([sm, sk]), tipsFromProvider, CURATED_DATE)
+    const off = mergeFootballExtras(partial([sm, sk]), tipsFromProvider, '2026-12-04')
     const srcs = (m) => [...new Set(m.get('armenia|moldova').tips.map((t) => t.source))]
     expect(srcs(on)).toEqual(['sm', 'sk', 'fw', 'ds'])
     expect(srcs(off)).toEqual(['sm', 'sk'])
@@ -112,7 +112,7 @@ describe('slate assembly', () => {
     addOddsEntry(target, { home: 'A', away: 'B', kickoff: '20:00', tips: [tip('oddsapi', 'Moneyline', 'B to win')], probs: { home: 0.4, draw: 0, away: 0.6 }, market: { method: 'power' } })
     expect(target.get('a|b')).toMatchObject({ kickoff: '20:00', probsSource: 'market', market: { method: 'power' } })
     expect(target.get('a|b').tips[0].source).toBe('oddsapi')
-    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '21:00', tips: [], totals: { line: 2.5 }, goals: { lambda: 1 } })
+    addOddsEntry(target, { home: 'A', away: 'B', kickoff: '21:00', tips: [], totals: { line: 2.5 }, goals: partial({ lambda: 1 }) })
     expect(target.get('a|b')).toMatchObject({ totals: { line: 2.5 }, goals: { lambda: 1 }, market: { method: 'power' } })
     expect(target.get('a|b').kickoff).toBe('20:00')
     addOddsEntry(target, { home: 'C', away: 'D', tips: [] })
@@ -139,7 +139,8 @@ describe('slate assembly', () => {
 
 describe('carryForward: a refetch never rewrites the day', () => {
   const m = (id, extra = {}) => ({ id, home: id, away: 'x', tips: [tip('model', 'Match Result', 'x to win')], ...extra })
-  const prevSlate = () => ({
+  /** @type {() => import('../../scripts/lib/slate.mjs').SlSlate} */
+  const prevSlate = () => partial({
     sports: [
       { key: 'football', name: 'Football', icon: 'f', matches: [
         m('a', { forecasts: { market: { probs: [0.5, 0.3, 0.2], createdAt: '06:00' } }, result: { status: 'won', score: '2-0' } }),
@@ -150,7 +151,8 @@ describe('carryForward: a refetch never rewrites the day', () => {
     accumulators: [{ size: 6, status: 'built', legs: [] }],
     accumulatorsMeta: { builtAt: '06:01' },
   })
-  const nextSlate = () => ({
+  /** @type {() => import('../../scripts/lib/slate.mjs').SlSlate} */
+  const nextSlate = () => partial({
     sports: [{ key: 'football', name: 'Football', icon: 'f', matches: [
       m('a', { forecasts: { market: { probs: [0.9, 0.05, 0.05], createdAt: '16:00' }, model: { probs: [0.4, 0.3, 0.3], createdAt: '16:00' } } }),
       m('new'),
@@ -185,7 +187,7 @@ describe('carryForward: a refetch never rewrites the day', () => {
       { id: 'intermilanwomen-vs-arsenalwomen', home: 'Inter Milan Women', away: 'Arsenal Women', kickoffUtc: at, league: "Women's Champions League", tips: [tip('sm', 'Match Result', 'Arsenal Women to win')] },
       { id: 'mancitywomen-vs-austriawienwomen', home: 'Man City Women', away: 'Austria Wien Women', kickoffUtc: at, league: "Women's Champions League", tips: [] },
     ] }], totals: {} }
-    const fb = carryForward(prev, next).sports[0]
+    const fb = carryForward(partial(prev), partial(next)).sports[0]
     expect(fb.matches.map((x) => x.id)).toEqual(['intermilanwomen-vs-arsenalwomen', 'mancitywomen-vs-austriawienwomen', 'intermilan-vs-arsenal-men'])
     expect(fb.matches[0].formerIds).toEqual(['intermilan-vs-arsenal']) // old ticket legs still resolve
     expect(fb.matches[1].formerIds).toEqual(['mancity-vs-austriawienw'])
@@ -200,13 +202,13 @@ describe('carryForward: a refetch never rewrites the day', () => {
     const out = carryForward(prevSlate(), nextSlate())
     expect(out.accumulators).toEqual([{ size: 6, status: 'built', legs: [] }])
     expect(out.accumulatorsMeta).toEqual({ builtAt: '06:01' })
-    const none = prevSlate(); none.accumulators = [{ size: 6, status: 'insufficient' }]
+    const none = prevSlate(); none.accumulators = [partial({ size: 6, status: 'insufficient' })]
     expect(carryForward(none, nextSlate()).accumulators).toBeUndefined() // nothing published: rebuild
   })
   it('is a no-op on the first run of the day', () => {
     const n = nextSlate()
     expect(carryForward(null, n)).toBe(n)
-    expect(carryForward({ sports: [] }, n).totals).toEqual({})
+    expect(carryForward(partial({ sports: [] }), n).totals).toEqual({})
   })
 })
 
@@ -391,7 +393,7 @@ describe('fetch-predictions run (mocked providers)', () => {
       ['https://www.bettingexpert.com/', bettingexpertHtml('x', [])],
     ])
     const { fixturesBySport, report } = await fetchAllFixtures({ now: new Date('2026-12-04T12:00:00Z') })
-    expect(fixturesBySport.football.map((f) => `${f.home} v ${f.away}`)).toEqual(['Arsenal v Chelsea'])
+    expect(/** @type {Array<{ home: string, away: string }>} */ (fixturesBySport.football).map((f) => `${f.home} v ${f.away}`)).toEqual(['Arsenal v Chelsea'])
     expect(report).toMatchObject({ status: 'ok', count: 1, rejected: 1 })
     expect(report.rejectReasons[0]).toMatch(/home and away are the same team/)
   })
@@ -519,7 +521,7 @@ describe('fetch-predictions run (mocked providers)', () => {
       ['https://api.the-odds-api.com/v4/sports/basketball_nba/odds', [{ home_team: 'A', away_team: 'B', commence_time: '2026-12-05T19:00:00Z', bookmakers: [{ markets: [{ key: 'h2h', outcomes: [{ name: 'A', price: 1.5 }, { name: 'B', price: 2.5 }] }] }] }, { home_team: 'C', away_team: 'D', commence_time: '2026-12-05T20:00:00Z' }]],
     ])
     const extras = { football: new Map(), basketball: new Map(), cricket: new Map() }
-    const fetchFn = globalThis.fetch
+    const fetchFn = vi.mocked(globalThis.fetch)
     expect(await addOddsApi(extras, { now: new Date('2026-12-05T12:00:00Z') })).toMatchObject({ status: 'ok', count: 2 })
     expect(extras.football.get('arsenal|chelsea')).toMatchObject({ totals: { line: 2.5 }, goals: { model: 'dc' } })
     expect(fetchFn.mock.calls.some(([u]) => String(u).includes('kleague'))).toBe(false)
@@ -539,6 +541,7 @@ describe('settle run', () => {
       listDates: vi.fn(async () => ['2026-12-02', '2026-12-01', '2026-11-30']),
       getSlate: vi.fn(async (d) => slates[d] ?? null),
       saveSlate: vi.fn(),
+      saveLedgerDay: vi.fn(),
       closeStore: vi.fn(),
     }
     const dir = await mkdtemp(join(tmpdir(), 'bp-'))
@@ -565,6 +568,7 @@ describe('settle run', () => {
       listDates: vi.fn(async () => ['2026-12-02']),
       getSlate: vi.fn(async () => slate('2026-12-02')),
       saveSlate: vi.fn(),
+      saveLedgerDay: vi.fn(),
       closeStore: vi.fn(),
     }
     // A path built from null would throw (join(null, …)), so resolving proves nothing was written.
@@ -576,7 +580,7 @@ describe('settle run', () => {
     quiet()
     const { run } = await import('../../scripts/settle.mjs')
     stubNetwork([[/eventsday/, { status: 403, body: 'no' }]])
-    const store = { getClient: vi.fn(), listDates: async () => ['2026-12-01'], getSlate: async () => slate('2026-12-01'), saveSlate: vi.fn(), closeStore: vi.fn() }
+    const store = { getClient: vi.fn(), listDates: async () => ['2026-12-01'], getSlate: async () => slate('2026-12-01'), saveSlate: vi.fn(), saveLedgerDay: vi.fn(), closeStore: vi.fn() }
     await run({ dataDir: await mkdtemp(join(tmpdir(), 'bp-')), store })
     expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/result-source error/))
   }, 15000)
@@ -620,10 +624,11 @@ describe('ingestion jobs and source switches (B10)', () => {
     const [job] = await db.listJobs(5)
     expect(job).toMatchObject({ id: p.ingest.jobId, type: 'fetch', status: 'partial', meta: { date: '2026-12-04', totals: p.totals } })
     expect(job.durationMs).toBeGreaterThanOrEqual(0)
-    expect(job.meta.sources.sm).toMatchObject({ status: 'ok', count: 1, retries: 0, ms: expect.any(Number) })
+    const sources = /** @type {Record<string, { retries: number }>} */ (job.meta.sources)
+    expect(sources.sm).toMatchObject({ status: 'ok', count: 1, retries: 0, ms: expect.any(Number) })
     // Sportskeeda answered 503: retried (2 retries per request), then recorded as an error.
-    expect(job.meta.sources.sk).toMatchObject({ status: 'error', count: 0 })
-    expect(job.meta.sources.sk.retries).toBeGreaterThan(0)
+    expect(sources.sk).toMatchObject({ status: 'error', count: 0 })
+    expect(sources.sk.retries).toBeGreaterThan(0)
     expect(job.error).toMatch(/^sk: /)
     // Every source has an entry, including switched-off ones.
     expect(Object.keys(job.meta.sources).sort()).toEqual(['bet', 'bettingexpert', 'curated', 'footballdata', 'oddsapi', 'sa', 'sk', 'sm', 'sv'])
