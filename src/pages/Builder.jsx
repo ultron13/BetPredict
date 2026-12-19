@@ -18,20 +18,29 @@ import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
 import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js'
 
+/**
+ * @typedef {import('../hooks/useSlip.js').SlipState} SlipApi
+ * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} Slate
+ * @typedef {Map<string, Slate>} Slates the slates by date, for grading (useSlates)
+ * @typedef {{ date?: string | null, total?: number | null } | null} RetainedDate
+ * @typedef {{ date: string, matches: number }} UpcomingDay
+ */
+
 /** What a leg's market means for the bet (B13). */
-const legNote = (market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
+const legNote = (/** @type {string | null | undefined} */ market) => (isHighUncertainty(market) ? 'High uncertainty: one exact score among many.'
   : market === DRAW_NO_BET ? 'A draw refunds this leg (it counts as 1.00).'
     : isAsianHandicap(market) ? 'Quarter lines can half win or half lose.' : null)
+/** @type {Record<string, string>} */
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', derived: 'From probability strip' }
 const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['double_chance', 'Double chance'], ['draw_no_bet', 'Draw no bet'], ['btts', 'Both teams to score'], ['totals', 'Totals'], ['correct_score', 'Correct score (high uncertainty)'], ['asian_handicap', 'Asian handicap']]
 const CHANCE_OPTIONS = [['0', 'Any chance'], ['0.5', '50%+'], ['0.6', '60%+'], ['0.7', '70%+']]
 const PAGE = 20
 
-export const money = fmtMoney // kept for the pages that import it from here
+export const money = fmtMoney // kept: the builder's tests import it from here
 
 function useCopy() {
   const [msg, setMsg] = useState('')
-  const copy = async (text) => {
+  const copy = async (/** @type {string} */ text) => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
       await navigator.clipboard.writeText(text)
@@ -46,6 +55,10 @@ function useCopy() {
 /**
  * Decimal input that keeps what the user types and reports valid numbers only. A text field,
  * not type="number": browsers drop a typed comma there, so "10,50" became a stake of 1050.
+ */
+/**
+ * @param {{ label: string, value: number | null | undefined, onCommit: (value: number | null) => void,
+ *   placeholder?: string, className?: string }} props
  */
 function NumberField({ label, value, onCommit, placeholder, className = '' }) {
   const [draft, setDraft] = useState(value ?? '')
@@ -71,14 +84,21 @@ function NumberField({ label, value, onCommit, placeholder, className = '' }) {
   )
 }
 
+/**
+ * @param {{ leg: import('../hooks/useSlip.js').SlipLeg, index: number, grade: string, slate: Slate | null,
+ *   slipApi: SlipApi }} props
+ */
 function LegRow({ leg, index, grade, slate, slipApi }) {
-  const { Icon, name } = sportMeta(leg.sport)
+  // A slip's legs always carry these (sanitizeSlip and the builder set them); '' only satisfies the types.
+  const key = leg.key ?? ''
+  const sport = leg.sport ?? ''
+  const { Icon, name } = sportMeta(sport)
   // Other selections on the same match, when that match is on the loaded slate and open.
   const alternatives = useMemo(() => {
-    if (slate?.slateDate !== leg.date) return []
-    const m = slate.sports.find((s) => s.key === leg.sport)?.matches.find((x) => x.id === leg.matchId)
-    return m && !m.result ? dedupeByOutcome(selectionOptions(m, leg.sport, leg.date), leg.key) : []
-  }, [slate, leg])
+    if (!slate || slate.slateDate !== leg.date) return []
+    const m = slate.sports.find((s) => s.key === sport)?.matches.find((x) => x.id === leg.matchId)
+    return m && !m.result ? dedupeByOutcome(selectionOptions(m, sport, slate.slateDate), key) : []
+  }, [slate, leg, key, sport])
   const own = isValidOdds(leg.userOdds)
   const start = legStart(leg, [slate])
   return (
@@ -87,22 +107,22 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
         <span className="leg-n num" aria-hidden="true">{index + 1}</span>
         <div className="leg-match">
           <p className="leg-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> {leg.home} v {leg.away}</p>
-          <p className="leg-meta">{fmtDateShort(legDate(leg, start))} · {fmtKickoff({ ...leg, kickoffUtc: start }) || 'Time TBC'} · {TIER_LABEL[leg.tier]}</p>
+          <p className="leg-meta">{fmtDateShort(legDate(leg, start))} · {fmtKickoff({ ...leg, kickoffUtc: start }) || 'Time TBC'} · {leg.tier ? TIER_LABEL[leg.tier] : ''}</p>
           {legNote(leg.market) && <p className={`leg-note ${isHighUncertainty(leg.market) ? 'tag-uncertain' : ''}`}>{legNote(leg.market)}</p>}
         </div>
         <ResultBadge status={grade} />
-        <IconButton icon={Trash2} label={`Remove ${leg.home} v ${leg.away}`} onClick={() => slipApi.remove(leg.key)} />
+        <IconButton icon={Trash2} label={`Remove ${leg.home} v ${leg.away}`} onClick={() => slipApi.remove(key)} />
       </div>
       <div className="leg-fields">
         {alternatives.length > 1 ? (
           <Select
             label={`Selection for ${leg.home} v ${leg.away}`}
-            value={leg.key}
+            value={key}
             options={alternatives.map((o) => [o.key, `${o.market}: ${o.pick}`])}
-            onChange={(k) => slipApi.replace(leg.key, alternatives.find((o) => o.key === k))}
+            onChange={(k) => { const o = alternatives.find((x) => x.key === k); if (o) slipApi.replace(key, o) }}
           />
         ) : (
-          <p className="leg-pick"><span className="muted">{leg.market}:</span> <strong>{leg.pick}</strong></p>
+          <p className="leg-pick"><span className="muted">{leg.market}:</span> <strong>{String(leg.pick ?? '')}</strong></p>
         )}
         <span className="leg-figure"><span className="muted">Slate price</span> <OddsDisplay odds={leg.odds} kind={leg.oddsKind} /></span>
         <span className="leg-figure"><span className="muted">Est. chance</span> <span className="num">{fmtProb(leg.prob)}</span></span>
@@ -111,13 +131,14 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
           className={own ? 'is-set' : ''}
           value={leg.userOdds}
           placeholder="Optional"
-          onCommit={(v) => slipApi.setUserOdds(leg.key, v)}
+          onCommit={(v) => slipApi.setUserOdds(key, v)}
         />
       </div>
     </li>
   )
 }
 
+/** @param {{ slate: Slate | null, slipApi: SlipApi, slates: Slates, go?: (path: string) => void }} props */
 function SlipPanel({ slate, slipApi, slates, go }) {
   const { slip } = slipApi
   const base = slipSummary(slip)
@@ -132,7 +153,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   const editing = slip.id && slipApi.saved.some((s) => s.id === slip.id)
   const tracked = editing && slipApi.saved.find((s) => s.id === slip.id)?.placedAt
   const [justTracked, setJustTracked] = useState(false)
-  const doSave = (asNew) => { slipApi.save({ asNew }); setSaved(true); setJustTracked(false) }
+  const doSave = (/** @type {boolean} */ asNew) => { slipApi.save({ asNew }); setSaved(true); setJustTracked(false) }
   // One step from slip to tracked bet: save it, then mark it as placed.
   const saveAndTrack = () => {
     const id = slipApi.save({})
@@ -224,6 +245,10 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   )
 }
 
+/**
+ * @param {{ slate: Slate, slipApi: SlipApi, upcoming?: UpcomingDay[], retainedDates?: RetainedDate[],
+ *   today?: string, setDate?: (date: string) => void }} props
+ */
 function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setDate }) {
   const [sport, setSport] = useState('all')
   const [market, setMarket] = useState('any')
@@ -245,8 +270,10 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
   // The next later slate with matches: on a past day that is today's (in the dated list, not
   // among `upcoming`: live 2026-12-15, the 14th offered Wed 16 Dec and skipped the 15th).
   const todays = retainedDates.find((d) => d?.date === today)
-  const next = [...(todays ? [{ date: todays.date, matches: todays.total ?? 0 }] : []), ...upcoming]
-    .filter((u) => u?.date > slate.slateDate && u.matches > 0)
+  /** @type {Array<{ date?: string | null, matches: number }>} */
+  const later = [...(todays ? [{ date: todays.date, matches: todays.total ?? 0 }] : []), ...upcoming]
+  const next = later
+    .flatMap((u) => (u?.date && u.date > slate.slateDate && u.matches > 0 ? [{ date: u.date, matches: u.matches }] : []))
     .sort((a, b) => (a.date < b.date ? -1 : 1))[0]
 
   const rows = useMemo(() => {
@@ -258,7 +285,7 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
       .filter(({ m }) => !query || matchesQuery(m, query))
       .map(({ m, sport: sk }) => ({
         m, sport: sk,
-        options: dedupeByOutcome(selectionOptions(m, sk, slate.slateDate)).filter((o) => (!group || o.group === group) && (!min || o.prob >= min)),
+        options: dedupeByOutcome(selectionOptions(m, sk, slate.slateDate)).filter((o) => (!group || o.group === group) && (!min || (o.prob ?? 0) >= min)),
       }))
       .filter((r) => r.options.length)
   }, [slate, sport, market, minProb, query, now])
@@ -329,18 +356,24 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
 
 const CURRENT = '__current__'
 
+/** @param {{ slipApi: SlipApi, slates: Slates }} props */
 function SavedList({ slipApi, slates }) {
   const { saved, slip } = slipApi
-  const [picked, setPicked] = useState([])
+  const [picked, setPicked] = useState(/** @type {string[]} */ ([]))
   const [open, setOpen] = useState(false)
   // The accumulator being built can join the comparison when it has legs and unsaved changes.
   const canCurrent = slip.legs.length > 0
   const ids = picked.filter((id) => (id === CURRENT ? canCurrent : saved.some((s) => s.id === id)))
-  const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_COMPARE ? [...p, id] : p))
-  const slips = ids.map((id) => (id === CURRENT ? { ...slip, name: slip.name || 'Being built' } : saved.find((s) => s.id === id)))
+  const toggle = (/** @type {string} */ id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < MAX_COMPARE ? [...p, id] : p))
+  // `ids` keeps only saved ones that exist, so the lookup always finds its slip.
+  const slips = ids.flatMap((id) => {
+    if (id === CURRENT) return [{ ...slip, name: slip.name || 'Being built' }]
+    const s = saved.find((x) => x.id === id)
+    return s ? [s] : []
+  })
   const showing = open && ids.length >= 2
   if (!saved.length) return <p className="muted panel-pad">Saved accumulators appear here.</p>
-  const check = (id, label) => (
+  const check = (/** @type {string} */ id, /** @type {string} */ label) => (
     <input type="checkbox" checked={ids.includes(id)} disabled={!ids.includes(id) && ids.length >= MAX_COMPARE} onChange={() => toggle(id)} aria-label={label} />
   )
   return (
@@ -396,6 +429,10 @@ function SavedList({ slipApi, slates }) {
   )
 }
 
+/**
+ * @param {{ slate: Slate, onAsk?: () => void, go?: (path: string) => void, upcoming?: UpcomingDay[],
+ *   retainedDates?: RetainedDate[], today?: string, setDate?: (date: string) => void }} props
+ */
 export default function Builder({ slate, onAsk, go, upcoming, retainedDates, today, setDate }) {
   const slipApi = useSlipContext()
   const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)

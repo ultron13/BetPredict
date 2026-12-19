@@ -74,6 +74,8 @@ const FLOOR = [
   'src/pages/Accumulators.jsx',
   // The Bet tracker page (iteration 43).
   'src/pages/Tracker.jsx',
+  // The Accumulator builder page (iteration 44).
+  'src/pages/Builder.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {

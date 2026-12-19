@@ -352,8 +352,15 @@ final phase, not before.
     so it no longer pulls Builder into the strict check.
   - Shared types: `betsInPeriod` accepts a null placed date; a profit chart point may have no id
     or name.
-- [ ] Move the remaining pages into the strict check (about 175 strict errors: Admin 106,
-  Builder 68), then App.jsx and main.jsx. Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **The Accumulator builder page in the strict check** (iteration 44, 2026-12-19). Builder
+  joins the strict check and the floor (68 errors fixed).
+  - It declares its props with the slip state (`SlipState`), the stored slate and the slates by
+    date; a leg row reads its key and sport once, and the later-slate link keeps only days with
+    a date.
+  - Swapping a leg's selection replaces it only when the chosen option is found, and the compare
+    list skips a saved slip that is gone, instead of passing `undefined` on.
+- [ ] Move the Admin page into the strict check (about 106 strict errors), then App.jsx and
+  main.jsx (`@types/react-dom` needed). Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

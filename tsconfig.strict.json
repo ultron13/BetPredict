@@ -115,6 +115,7 @@
     "src/components/dashboard.jsx",
     "src/pages/Accumulators.jsx",
     "src/pages/Analytics.jsx",
+    "src/pages/Builder.jsx",
     "src/pages/Health.jsx",
     "src/pages/Insights.jsx",
     "src/pages/Overview.jsx",
