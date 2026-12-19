@@ -62,6 +62,9 @@ const FLOOR = [
   'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',
   // The match list (iteration 38).
   'src/components/MatchRow.jsx', 'src/components/filters.jsx', 'src/components/predictions.jsx',
+  // The account and assistant components (iteration 39).
+  'src/components/AccountDialogs.jsx', 'src/components/AccountMenu.jsx', 'src/components/AssistantPanel.jsx',
+  'src/components/ConversationHistory.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {

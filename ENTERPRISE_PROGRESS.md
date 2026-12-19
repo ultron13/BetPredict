@@ -306,8 +306,18 @@ final phase, not before.
     may lack team names; `tipValue` returns null for an outcome with no probability.
   - Small fixes: a probability bar with a missing outcome draws it as 0 and a missing team
     as "Home"/"Away" instead of "undefined"; the day arrows do nothing without a day.
-- [ ] Move the rest of the JSX into the strict check, page by page (the other components and
-  all pages; their props are still implicitly `any` there, about 710 strict errors). Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **Account and assistant components in the strict check** (iteration 39, 2026-12-19).
+  `AccountDialogs.jsx` (sign-in, account settings, two-step sign-in), `AccountMenu.jsx`,
+  `AssistantPanel.jsx` and `ConversationHistory.jsx` join the strict check and the floor; 151
+  errors fixed.
+  - A failed request is read through one helper (`failure`: code, field, message) instead of
+    reading fields off an unknown value; the two-step stages and form errors have types.
+  - The lazily loaded dialogs share one props type; the panel's slip card, fixture cards and
+    the stored-conversation list declare what they read.
+  - The dialogs render nothing outside the auth provider instead of reading a null context, and
+    `signIn`'s optional code is typed as optional.
+- [ ] Move the rest of the JSX into the strict check, page by page (`charts.jsx`, `backtest.jsx`,
+  `dashboard.jsx` and all pages; about 560 strict errors). Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

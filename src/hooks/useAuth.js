@@ -20,7 +20,7 @@ export function useAuthState() {
     })
     return () => ctrl.abort()
   }, [])
-  const signIn = useCallback(async (/** @type {string} */ email, /** @type {string} */ password, /** @type {string} [code] */ code) => {
+  const signIn = useCallback(async (/** @type {string} */ email, /** @type {string} */ password, /** @type {string | undefined} */ code) => {
     const user = await login(email, password, code)
     setState((s) => ({ ...s, user }))
     return user

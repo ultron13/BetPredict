@@ -7,11 +7,16 @@ import { LogIn, LogOut, Settings, UserRound } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { IconButton, ICON } from './ui.jsx'
 
+/** @typedef {{ onClose: () => void }} DialogProps */
+/** @typedef {'AuthDialog' | 'AccountSettingsDialog'} DialogName */
+
+/** @type {Promise<typeof import('./AccountDialogs.jsx')> | null} */
 let dialogs = null
 /** The dialogs' chunk, once; a failed load (offline, or a tab older than the last deploy) is retried on the next opening. */
 const loadDialogs = () => (dialogs ??= import('./AccountDialogs.jsx').catch((e) => { dialogs = null; throw e }))
 
 /** Shown in place of a dialog whose code did not load, so the button never does nothing. */
+/** @param {DialogProps} props */
 function NotLoaded({ onClose }) {
   return (
     <div className="palette-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -24,25 +29,29 @@ function NotLoaded({ onClose }) {
 }
 
 /** A dialog loaded on its first opening; a fresh lazy() per opening, so a failed load can be retried. */
+/** @param {DialogProps & { pick: DialogName }} props */
 function Deferred({ pick, ...p }) {
-  const [C] = useState(() => lazy(() => loadDialogs().then((m) => ({ default: m[pick] ?? NotLoaded }), () => ({ default: NotLoaded }))))
+  const [C] = useState(() => lazy(() => loadDialogs().then(
+    (m) => ({ default: /** @type {import('react').ComponentType<DialogProps>} */ (m[pick] ?? NotLoaded) }),
+    () => ({ default: /** @type {import('react').ComponentType<DialogProps>} */ (NotLoaded) }),
+  )))
   return <Suspense fallback={null}><C {...p} /></Suspense>
 }
 /** Mounted only while open, so each opening starts from a clean form. */
-export const AuthDialog = (p) => <Deferred pick="AuthDialog" {...p} />
-const AccountSettingsDialog = (p) => <Deferred pick="AccountSettingsDialog" {...p} />
+export const AuthDialog = (/** @type {DialogProps} */ p) => <Deferred pick="AuthDialog" {...p} />
+const AccountSettingsDialog = (/** @type {DialogProps} */ p) => <Deferred pick="AccountSettingsDialog" {...p} />
 
 export default function AccountMenu() {
   const auth = useAuth()
   const [dialog, setDialog] = useState(false)
   const [menu, setMenu] = useState(false)
   const [settings, setSettings] = useState(false)
-  const menuRef = useRef(null)
+  const menuRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const menuId = useId()
   useEffect(() => {
     if (!menu) return undefined
-    const away = (e) => { if (!menuRef.current?.contains(e.target)) setMenu(false) }
-    const esc = (e) => { if (e.key === 'Escape') setMenu(false) }
+    const away = (/** @type {MouseEvent} */ e) => { if (!menuRef.current?.contains(/** @type {Node | null} */ (e.target))) setMenu(false) }
+    const esc = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') setMenu(false) }
     document.addEventListener('mousedown', away)
     document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }

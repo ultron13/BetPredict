@@ -6,42 +6,55 @@ import { IconButton } from './ui.jsx'
 import { remoteConversations } from '../lib/conversations.js'
 import { fmtDateTime } from '../lib/format.js'
 
+/**
+ * @typedef {{ id: string, title: string, messageCount?: number, updatedAt?: string | null }} ConvSummary
+ * @typedef {{ list: () => Promise<unknown>, rename: (id: string, title: string) => Promise<unknown>, remove: (id: string) => Promise<unknown> }} ConvClient
+ * @typedef {{ status: 'loading' | 'ready' | 'error', items: ConvSummary[], error: string | null }} HistoryState
+ */
+
+/** @param {unknown} e */
+const errText = (e) => (e instanceof Error ? e.message : String(e))
+
+/**
+ * @param {{ activeId?: string | null, onOpen: (id: string) => void, onDeleted?: (id: string) => void, conversations?: ConvClient }} props
+ */
 export default function ConversationHistory({ activeId, onOpen, onDeleted, conversations = remoteConversations }) {
-  const [state, setState] = useState({ status: 'loading', items: [], error: null })
-  const [editing, setEditing] = useState(null) // { id, title }
+  const [state, setState] = useState(/** @type {HistoryState} */ ({ status: 'loading', items: [], error: null }))
+  const [editing, setEditing] = useState(/** @type {{ id: string, title: string } | null} */ (null))
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let live = true
     conversations.list().then(
-      (items) => { if (live) setState({ status: 'ready', items, error: null }) },
-      (e) => { if (live) setState({ status: 'error', items: [], error: e.message }) },
+      (items) => { if (live) setState({ status: 'ready', items: /** @type {ConvSummary[]} */ (items), error: null }) },
+      (e) => { if (live) setState({ status: 'error', items: [], error: errText(e) }) },
     )
     return () => { live = false }
   }, [conversations])
 
-  const act = async (fn) => {
+  const act = async (/** @type {() => Promise<void>} */ fn) => {
     setBusy(true)
     try {
       await fn()
       setState((s) => ({ ...s, error: null }))
     } catch (e) {
-      setState((s) => ({ ...s, error: e.message }))
+      setState((s) => ({ ...s, error: errText(e) }))
     } finally {
       setBusy(false)
     }
   }
-  const rename = (e) => {
+  const rename = (/** @type {import('react').FormEvent<HTMLFormElement>} */ e) => {
     e.preventDefault()
+    if (!editing) return
     const { id, title } = editing
     if (!title.trim()) return
     act(async () => {
-      const c = await conversations.rename(id, title)
+      const c = /** @type {{ title: string }} */ (await conversations.rename(id, title))
       setState((s) => ({ ...s, items: s.items.map((x) => (x.id === id ? { ...x, title: c.title } : x)) }))
       setEditing(null)
     })
   }
-  const remove = (c) => act(async () => {
+  const remove = (/** @type {ConvSummary} */ c) => act(async () => {
     await conversations.remove(c.id)
     setState((s) => ({ ...s, items: s.items.filter((x) => x.id !== c.id) }))
     onDeleted?.(c.id)
@@ -60,8 +73,8 @@ export default function ConversationHistory({ activeId, onOpen, onDeleted, conve
             {editing?.id === c.id ? (
               <form className="history-rename" onSubmit={rename}>
                 <label className="sr-only" htmlFor={`rename-${c.id}`}>New title for {c.title}</label>
-                <input id={`rename-${c.id}`} value={editing.title} maxLength={80} autoFocus onChange={(e) => setEditing({ id: c.id, title: e.target.value })} />
-                <IconButton icon={Check} label="Save title" type="submit" disabled={busy || !editing.title.trim()} />
+                <input id={`rename-${c.id}`} value={editing?.title ?? ''} maxLength={80} autoFocus onChange={(e) => setEditing({ id: c.id, title: e.target.value })} />
+                <IconButton icon={Check} label="Save title" type="submit" disabled={busy || !editing?.title.trim()} />
                 <IconButton icon={X} label="Cancel renaming" onClick={() => setEditing(null)} />
               </form>
             ) : (

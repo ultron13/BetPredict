@@ -105,6 +105,10 @@
     "src/components/value.jsx",
     "src/components/MatchRow.jsx",
     "src/components/filters.jsx",
-    "src/components/predictions.jsx"
+    "src/components/predictions.jsx",
+    "src/components/AccountDialogs.jsx",
+    "src/components/AccountMenu.jsx",
+    "src/components/AssistantPanel.jsx",
+    "src/components/ConversationHistory.jsx"
   ]
 }
