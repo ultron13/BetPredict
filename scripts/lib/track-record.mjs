@@ -14,6 +14,8 @@
 //     is not staked. Yield = profit ÷ staked, with a
 //     95 % Student-t interval over the per-pick returns (it says whether the yield can be told
 //     from zero, like the Wilson interval does for a hit rate);
+//   - closing-line value (shared/closing.mjs) for priced result picks on matches with a closing
+//     snapshot: the mean, and the share of picks taken at a better price than the close;
 //   - the same figures by source, market, league and sport, and the cumulative profit per day.
 //
 // Past results only: a positive backtest yield does not predict future returns.
@@ -22,20 +24,23 @@ import { dedupeSlates, fixtureIdentities, occurrenceKey } from '../../shared/ide
 import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 import { tCritical95 } from '../../shared/value.mjs'
 import { isValidOdds } from '../../shared/slip.mjs'
+import { closingValue } from '../../shared/closing.mjs'
 
 /**
  * The slate fields the ledger reads (stored slates carry more).
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
  * @typedef {{ id: string, home?: string | null, away?: string | null, league?: unknown, tips?: Tip[],
- *   result?: { tipResults?: unknown } | null }} TrMatch
+ *   result?: { tipResults?: unknown } | null, closing?: import('../../shared/closing.mjs').Closing | null }} TrMatch
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
  * @typedef {import('../../shared/predictions.mjs').TipGrade} Grade
  * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
- *   odds: number | null, fixture: string }} LedgerRow `fixture`: the fixture's identity across slates
- *   (shared/identity.mjs), so an archived day and the retained window never count a match twice
+ *   odds: number | null, fixture: string, clv?: number | null }} LedgerRow `fixture`: the fixture's identity
+ *   across slates (shared/identity.mjs), so an archived day and the retained window never count a
+ *   match twice; `clv`: closing-line value of a priced result pick (shared/closing.mjs), null
+ *   without one (absent on rows archived before iteration 51)
  * @typedef {{ sport?: string, league?: string, market?: string, source?: string, from?: string, to?: string }} BacktestFilters
  * @typedef {{ won: number, lost: number, void: number, priced: number, staked: number, profit: number,
- *   sum: number, sumSq: number }} Acc
+ *   sum: number, sumSq: number, clvN: number, clvSum: number, clvBeat: number }} Acc
  */
 
 /** Prices a bettor could actually have taken. */
@@ -83,6 +88,7 @@ export function trackRecordLedger(allSlates) {
             grade,
             odds: REAL_PRICE.has(t.oddsKind) && isValidOdds(t.odds) ? Number(t.odds) : null,
             fixture: ids.idOf.get(mk) ?? mk,
+            clv: closingValue(t, m),
           })
         })
       }
@@ -103,6 +109,7 @@ export function isLedgerRow(r) {
     && ['sport', 'league', 'source', 'market', 'fixture'].every((k) => typeof o[k] === 'string' && o[k] !== '')
     && TIP_GRADES.has(/** @type {Grade} */ (o.grade))
     && (o.odds === null || isValidOdds(o.odds))
+    && (o.clv == null || (typeof o.clv === 'number' && Number.isFinite(o.clv)))
 }
 
 /**
@@ -167,12 +174,18 @@ export function parseBacktestQuery(query = {}) {
 }
 
 /** @returns {Acc} */
-const blank = () => ({ won: 0, lost: 0, void: 0, priced: 0, staked: 0, profit: 0, sum: 0, sumSq: 0 })
+const blank = () => ({ won: 0, lost: 0, void: 0, priced: 0, staked: 0, profit: 0, sum: 0, sumSq: 0, clvN: 0, clvSum: 0, clvBeat: 0 })
 
 /** @param {Acc} acc @param {LedgerRow} row */
 function add(acc, row) {
   const g = row.grade
   acc[g === 'half-won' ? 'won' : g === 'half-lost' ? 'lost' : g]++
+  // Closing-line value does not depend on the result: a voided pick still had a price and a close.
+  if (row.clv != null) {
+    acc.clvN++
+    acc.clvSum += row.clv
+    if (row.clv > 0) acc.clvBeat++
+  }
   if (row.odds == null) return
   acc.priced++
   if (g === 'void') return
@@ -207,6 +220,10 @@ export function summarise(acc) {
     profit: r2(acc.profit),
     yield: mean == null ? null : r4(mean),
     yieldCi,
+    // Closing-line value: mean over the picks that have one, and the share that beat the close.
+    clvN: acc.clvN,
+    clv: acc.clvN ? r4(acc.clvSum / acc.clvN) : null,
+    beatClose: acc.clvN ? r4(acc.clvBeat / acc.clvN) : null,
   }
 }
 

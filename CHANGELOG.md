@@ -12,6 +12,9 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- Closing-line value: each match keeps its last bookmaker snapshot before kick-off
+  (`closing`), and the backtest reports, overall and per provider, market, league and sport,
+  how priced result picks compare with that close (mean CLV and the share that beat it).
 - A track record longer than 31 days: each settle run archives every retained day's graded
   predictions (`archive:ledger:{date}`, no expiry), and the backtest adds the archived days
   before the window, counting each fixture once. The dashboard says how far back it goes.

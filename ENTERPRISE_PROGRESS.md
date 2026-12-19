@@ -543,8 +543,20 @@ final phase, not before.
   before then are not in Redis. The Blob backups keep 30 daily dumps (`server/backup.mjs`), so
   the oldest holds slates up to about 60 days back: seeding the archive from it once would add
   about 30 days. Not yet run against the live Redis.
-- [ ] Closing-line value (price taken vs closing price) in the backtest, once closing prices
-  are stored per pick.
+- [x] **Closing-line value in the backtest** (iteration 51, 2026-12-19). `shared/closing.mjs`
+  (strict): every fetch keeps on each match, as `closing`, the latest market snapshot whose
+  time is before the stated kick-off (margin-free probabilities and best prices; never odds
+  taken after the start, never model probabilities). `carryForward` keeps it across runs and
+  `stampClosing` moves it to a newer pre-kick-off snapshot. CLV of a priced result pick
+  (bookmaker or quoted price) = price × closing probability of its outcome − 1. Ledger rows
+  carry `clv` (rows archived before this have none and still count); the report gives `clvN`,
+  mean `clv` and `beatClose` overall and per group, and the dashboard shows a Closing line
+  figure and column. Tests: `tests/shared/closing.test.mjs`, ledger, report and dashboard.
+- [ ] Closing-line value covers result picks only (1X2 / moneyline): totals, handicaps and
+  other markets need their own closing prices. Matches settled before this deploy have no
+  closing snapshot. The cut-off is the odds API's `commence_time`: a delayed start only drops
+  some late pre-match odds, but a match that starts before its listed time could let a few
+  minutes of in-play odds count as the close.
 - [x] **Bot protection (iteration 9).** Audit: only a per-minute limit per IP (120) guarded
   the public reads, enough for a scraper to take the whole retained history in a few bursts.
   `server/bot-guard.mjs` (strict-typed) adds, on the public prediction reads only (`/api/slate`,
