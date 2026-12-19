@@ -112,6 +112,15 @@
     "src/components/ConversationHistory.jsx",
     "src/components/backtest.jsx",
     "src/components/charts.jsx",
-    "src/components/dashboard.jsx"
+    "src/components/dashboard.jsx",
+    "src/pages/Accumulators.jsx",
+    "src/pages/Analytics.jsx",
+    "src/pages/Health.jsx",
+    "src/pages/Insights.jsx",
+    "src/pages/Overview.jsx",
+    "src/pages/Predictions.jsx",
+    "src/pages/Results.jsx",
+    "src/pages/Sources.jsx",
+    "src/pages/Sports.jsx"
   ]
 }

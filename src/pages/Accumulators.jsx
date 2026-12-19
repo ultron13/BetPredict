@@ -16,30 +16,46 @@ import { legStart, legDate } from '../lib/matches.js'
 import { legsAsShown } from '../lib/legsShown.js'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
+/**
+ * A ticket as the slate stores it: built (ticketEntry) or short of legs, with the AI summary
+ * fields the run adds (scripts/lib/acca-ai.mjs) and `legacy` for the retired placeholder model.
+ * @typedef {{ id: string, size: number, ticket?: number, status: string, legs: Leg[], label?: string,
+ *   combinedProb?: number | null, fairOdds?: number | null, markets?: Record<string, number>, sports?: Record<string, number>,
+ *   expertLegs?: number, agreeLegs?: number, unestimatedLegs?: number, ticketsBuilt?: number, reason?: string, qualifying?: number,
+ *   legacy?: boolean, ai?: { summary?: string, model?: string } | null, aiSkipped?: boolean, aiPending?: boolean }} Ticket
+ * @typedef {{ id: string, batch: number, days: string[], builtAt: string, matches: number, newMatches?: number, tickets?: Ticket[] }} MixedBatch
+ * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} Slate
+ * @typedef {(path: string) => void} Go
+ */
+
+/** @type {Record<string, string>} */
 const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
 
-export const chanceText = (p) => {
+export const chanceText = (/** @type {number} */ p) => {
   const pct = p * 100
   return `${pct >= 1 ? pct.toFixed(1) : pct.toPrecision(2)}% (${oneIn(p)})`
 }
 
 /** A chance can be shown only for a current ticket whose every leg has an estimate. */
-export const hasChance = (acca) => !acca.legacy && acca.combinedProb > 0
+export const hasChance = (/** @type {Pick<Ticket, 'legacy' | 'combinedProb'>} */ acca) => !acca.legacy && (acca.combinedProb ?? 0) > 0
 
 /** Plain-text list of the selections, for pasting into a betting slip or a note. */
 /**
  * The ticket as plain text to paste into a bookmaker's search. It names the ticket's day, and
  * on a mixed ticket (legs over three days, I-21) each leg's day: pasted, the text had no date.
+ * @param {Ticket} acca @param {string | null} [slateDate]
+ * @param {Parameters<typeof legsAsShown>[1]} [slates]
  */
 export function selectionsText(acca, slateDate = null, slates = []) {
   const mixed = acca.legs.some((l) => l.date)
-  const { legs } = legsAsShown(/** @type {Leg[]} */ (acca.legs), slates)
+  const { legs } = legsAsShown(acca.legs, slates)
   return [
-    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
-    ...legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${l.pick}`),
+    `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) && acca.combinedProb != null ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
+    ...legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${String(l.pick ?? '')}`),
   ].join('\n')
 }
 
+/** @param {{ acca: Ticket, slateDate: string, slates: Parameters<typeof legsAsShown>[1] }} props */
 function CopySelections({ acca, slateDate, slates }) {
   const [msg, setMsg] = useState('')
   const copy = async () => {
@@ -63,7 +79,10 @@ function CopySelections({ acca, slateDate, slates }) {
   )
 }
 
-/** Sports in a ticket, e.g. "⚽ Football 3 · 🏒 Ice Hockey 2". */
+/**
+ * Sports in a ticket, e.g. "⚽ Football 3 · 🏒 Ice Hockey 2".
+ * @param {{ sports?: Record<string, number> }} props
+ */
 function SportMix({ sports }) {
   if (!sports) return null
   return (
@@ -76,7 +95,9 @@ function SportMix({ sports }) {
   )
 }
 
+/** @param {{ markets?: Record<string, number> }} props */
 function MarketMix({ markets }) {
+  if (!markets) return null
   return (
     <ul className="acca-mix" aria-label="Market mix">
       {Object.entries(markets).map(([g, n]) => <li key={g}>{g} <span className="num">×{n}</span></li>)}
@@ -103,13 +124,14 @@ export { legStart } // kept here for callers of the page module
  * (`fillSummaries`), so when the reset comes after that day ends the summary will not come.
  */
 /**
- * @param {{ note?: string, retriedAt?: string, [k: string]: unknown } | null | undefined} meta the run's AI record
+ * @param {unknown} meta the run's AI record ({ note, retriedAt })
  * @param {string} [timeZone] the viewer's zone
  * @param {{ slateDate?: string, zone?: string }} [opts]
  */
 export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } = {}) {
-  if (!/allowance/i.test(meta?.note ?? '')) return 'The AI summary is still being written. Check back shortly.'
-  const at = Date.parse(meta?.retriedAt ?? '')
+  const m = meta && typeof meta === 'object' ? /** @type {{ note?: unknown, retriedAt?: unknown }} */ (meta) : {}
+  if (!/allowance/i.test(typeof m.note === 'string' ? m.note : '')) return 'The AI summary is still being written. Check back shortly.'
+  const at = Date.parse(typeof m.retriedAt === 'string' ? m.retriedAt : '')
   const from = Number.isFinite(at) ? at : Date.now()
   const reset = Math.floor(from / 86_400_000) * 86_400_000 + 86_400_000
   const clock = new Date(reset).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(timeZone ? { timeZone } : {}) })
@@ -120,13 +142,14 @@ export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } 
   return `The AI summary is waiting: today's free AI allowance is used up. It resets at ${clock} (midnight UTC), and the summary is written on the next run after that.`
 }
 
+/** @param {{ acca: Ticket, slate: Slate, go?: Go, others?: Map<string, Slate> | null }} props */
 export function AccumulatorCard({ acca, slate, go, others = null }) {
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
   // `others`: the other days' slates by date (a mixed ticket's legs).
   const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
   const slip = useSlipContext()
   const hasModel = useMemo(() => hasModelOn(slates), [slates])
-  const shown = useMemo(() => legsAsShown(/** @type {Leg[]} */ (acca.legs), slates), [acca.legs, slates])
+  const shown = useMemo(() => legsAsShown(acca.legs, slates), [acca.legs, slates])
   const ticketName = acca.ticket ? ` · ticket ${acca.ticket}` : ''
   const name = `BetPredict ${acca.size}-selection${ticketName} · ${fmtDateShort(slate.slateDate)}`
   const chance = hasChance(acca)
@@ -138,7 +161,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   // seconds tracked 4 of 6 legs); a leg not found yet is never tracked as a shorter bet.
   const missing = acca.legs.length - slipLegs.length
   const openInBuilder = () => {
-    slip.loadLegs(slipLegs, `BetPredict ${acca.size}-selection${ticketName}`)
+    slip?.loadLegs(slipLegs, `BetPredict ${acca.size}-selection${ticketName}`)
     go?.('/builder')
   }
   return (
@@ -146,7 +169,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
       <header className="acca-head">
         <div>
           <h2 className="acca-title">{acca.size}-selection accumulator{acca.ticket ? <span className="acca-ticket-no"> · Ticket {acca.ticket}</span> : null}</h2>
-          <p className="acca-sub">{acca.label ? `${acca.label} · ` : ''}{chance ? `Estimated chance ${riskBand(acca.combinedProb).label}` : 'Chance band not available'} · every leg must win</p>
+          <p className="acca-sub">{acca.label ? `${acca.label} · ` : ''}{chance && acca.combinedProb != null ? `Estimated chance ${riskBand(acca.combinedProb)?.label ?? ''}` : 'Chance band not available'} · every leg must win</p>
         </div>
         <div className="acca-status">
           <ResultBadge status={grade.status} />
@@ -161,12 +184,12 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
         </p>
       )}
       <dl className="acca-figures">
-        <div><dt>Estimated chance</dt><dd className="num">{chance ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
+        <div><dt>Estimated chance</dt><dd className="num">{chance && acca.combinedProb != null ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
         <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : 'Not available'}</dd></div>
         <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
         <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : hasModel ? `${acca.agreeLegs} of ${acca.size}` : 'No model yet'}</dd></div>
       </dl>
-      {!acca.legacy && acca.unestimatedLegs > 0 && (
+      {!acca.legacy && (acca.unestimatedLegs ?? 0) > 0 && (
         <p className="acca-note-line muted">
           {acca.unestimatedLegs} of {acca.size} legs are expert picks with no probability estimate, so the ticket&apos;s chance is not shown rather than guessed.
         </p>
@@ -243,7 +266,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
                       return <><span className="acca-backers">{backers.map((b) => <SourceBadge key={b} id={b} />)}</span><span className="acca-tier">{tier}</span></>
                     })()}
                   </td>
-                  <td className="ta-r num">{acca.legacy || !Number.isFinite(l.prob) ? <span className="muted" title="No probability estimate">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{probFromLabel(l.probFrom)}</span></>}</td>
+                  <td className="ta-r num">{acca.legacy || typeof l.prob !== 'number' || !Number.isFinite(l.prob) ? <span className="muted" title="No probability estimate">—</span> : <>{Math.round(l.prob * 100)}% <span className="muted">{probFromLabel(l.probFrom)}</span></>}</td>
                   <td><ResultBadge status={grade.legResults[i]} /></td>
                 </tr>
               )
@@ -255,6 +278,7 @@ export function AccumulatorCard({ acca, slate, go, others = null }) {
   )
 }
 
+/** @param {{ rows?: import('../hooks/useAppData.js').Stats['accumulators'] | null }} props */
 function TrackRecord({ rows }) {
   const sizes = ACCA_SIZES.filter((s) => rows?.[s])
   if (!sizes.length) return <p className="muted panel-pad">No accumulators have been graded in the 31-day window yet.</p>
@@ -269,7 +293,8 @@ function TrackRecord({ rows }) {
         </thead>
         <tbody>
           {sizes.map((s) => {
-            const r = rows[s]
+            const r = rows?.[s]
+            if (!r) return null
             return (
               <tr key={s}>
                 <td className="nowrap">{s} legs</td>
@@ -286,6 +311,7 @@ function TrackRecord({ rows }) {
 }
 
 /** The mixed batches' bar (I-21): which batch, when it was posted, the days it covers. */
+/** @param {{ batches: MixedBatch[], batch: MixedBatch, setParams: (patch: Record<string, string | null>) => void }} props */
 function MixedBar({ batches, batch, setParams }) {
   return (
     <div className="toolbar acca-tickets-bar">
@@ -307,12 +333,17 @@ function MixedBar({ batches, batch, setParams }) {
   )
 }
 
+/**
+ * @param {{ slate: Slate, stats?: import('../hooks/useAppData.js').Stats | null, params: URLSearchParams,
+ *   setParams: (patch: Record<string, string | null>) => void, go?: Go, upcoming?: Array<{ date: string, matches: number, tickets: number }>,
+ *   today?: string | null, days?: string[], setDate?: (date: string) => void, aheadSlates?: Map<string, Slate> | null }} props
+ */
 export default function Accumulators({ slate, stats, params, setParams, go, upcoming, today, days, setDate, aheadSlates }) {
   // I-21: the mixed view shows today's batches of tickets over today and the next days.
-  const batches = slate.mixed?.batches || []
+  const batches = /** @type {MixedBatch[]} */ (slate.mixed?.batches || [])
   const mixedView = params.get('view') === 'mixed'
   const batch = batches.find((b) => b.batch === Number(params.get('batch'))) ?? batches.at(-1)
-  const accas = (mixedView ? batch?.tickets : slate.accumulators) || []
+  const accas = /** @type {Ticket[]} */ ((mixedView ? batch?.tickets : slate.accumulators) || [])
   const asked = Number(params.get('size'))
   const size = ACCA_SIZES.includes(asked) ? asked : ACCA_DEFAULT_SIZE
   const tickets = accas.filter((a) => a.size === size && a.status === 'built').sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1))
@@ -320,7 +351,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
   const acca = tickets.find((a) => (a.ticket ?? 1) === askedTicket) ?? tickets[0] ?? accas.find((a) => a.size === size)
   const current = acca?.ticket ?? 1
   const perSize = mixedView ? MIXED_TICKETS_PER_SIZE : TICKETS_PER_SIZE
-  const shortfall = tickets[0]?.ticketsBuilt < perSize ? tickets[0] : null
+  const shortfall = (tickets[0]?.ticketsBuilt ?? perSize) < perSize ? tickets[0] : null
 
   const reset = { size: null, ticket: null, view: null, batch: null }
   const mixedButton = (
@@ -330,7 +361,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       className={mixedView ? 'is-on' : ''}
       disabled={slate.slateDate === today && !batches.length}
       title="Tickets mixing today's, tomorrow's and the day after's games"
-      onClick={() => { setDate(today); setParams({ ...reset, view: 'mixed' }) }}
+      onClick={() => { if (today) setDate?.(today); setParams({ ...reset, view: 'mixed' }) }}
     >
       Mixed <span className="muted">3 days</span>
     </button>
@@ -360,7 +391,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
   return (
     <div className="page">
       {daySwitch}
-      {mixedView && <MixedBar batches={batches} batch={batch} setParams={setParams} />}
+      {mixedView && batch && <MixedBar batches={batches} batch={batch} setParams={setParams} />}
       <div className="toolbar">
         <div className="segmented acca-sizes" role="group" aria-label="Accumulator size">
           {ACCA_SIZES.map((s) => {

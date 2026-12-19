@@ -7,9 +7,16 @@ import { fmtInt, fmtDateShort, slateToday } from '../lib/format.js'
 // `matches` is what the other pages list (today's finished games left out, I-19); the
 // "Settled" column counts those finished games from the whole slate, as the Overview does.
 // The slate shown may be another day's (live 2026-12-15, Thu 17 Dec: "Today's slate per sport").
+/**
+ * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
+ * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], stats?: import('../hooks/useAppData.js').Stats | null,
+ *   go: (path: string, params?: Record<string, string>) => void, slate?: { slateDate?: string } | null, today?: string }} props
+ */
 export default function Sports({ matches, allMatches = matches, stats, go, slate, today = slateToday() }) {
   const day = !slate?.slateDate || slate.slateDate === today ? "Today's slate" : `The ${fmtDateShort(slate.slateDate)} slate`
+  /** @type {Record<string, ViewMatch[]>} */
   const bySport = {}
+  /** @type {Record<string, ViewMatch[]>} */
   const allBySport = {}
   for (const m of matches) (bySport[m.sportKey] ??= []).push(m)
   for (const m of allMatches) (allBySport[m.sportKey] ??= []).push(m)
@@ -36,7 +43,7 @@ export default function Sports({ matches, allMatches = matches, stats, go, slate
               {keys.map((k) => {
                 const ms = bySport[k] ?? []
                 const kp = slateKpis(ms)
-                const done = slateKpis(allBySport[k])
+                const done = slateKpis(allBySport[k] ?? [])
                 const { Icon, name } = sportMeta(k)
                 return (
                   <tr key={k}>

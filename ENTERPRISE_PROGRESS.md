@@ -326,8 +326,25 @@ final phase, not before.
     panels take the stored slate (`SlSlate`, as the app passes it; Overview's prop type corrected)
     and read the featured ticket as a built ticket.
   - Shared types: a tracked bet's `placedAt` may be null; `hasModelOn` accepts any match object.
-- [ ] Move the pages into the strict check (about 420 strict errors: Admin 106, Tracker 80,
-  Builder 68, Accumulators 41, App 27, the rest under 20 each). Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **The smaller pages in the strict check** (iteration 41, 2026-12-19). Overview, Results,
+  Predictions, Insights, Sports, Analytics, Sources and Health join the strict check and the
+  floor; 95 errors fixed.
+  - `slateKpis` declares every count it returns (`KpiCounts`) with `settled`, `pending` and
+    `accuracy` always present, instead of optional fields added after the fact.
+  - Each page declares its props with the view and stats types; Health declares the health
+    report and the SLO objectives it reads; Analytics reads the calibration reports through
+    the charts' `CalibrationReport` type.
+  - Settled rows read the result with optional chaining; a slate without `generatedAt` no longer
+    gives Health a NaN age.
+- [x] **The Accumulators page in the strict check; the App shell typed** (iteration 42,
+  2026-12-19). Accumulators joins the strict check and the floor (41 errors fixed): it declares
+  its ticket, mixed batch and slate types, and reads optional fields (riskBand, ticketsBuilt, the
+  AI note) safely. App.jsx's own 27 strict errors are fixed (assistant status and features
+  state, the focused match, router callbacks, the break screen's lazy props), but App can only
+  join the strict list once every page it imports does.
+  - `main.jsx` needs `@types/react-dom` (not installed) before it can join.
+- [ ] Move the remaining pages into the strict check (about 255 strict errors: Admin 106,
+  Tracker 80, Builder 68), then App.jsx and main.jsx. Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

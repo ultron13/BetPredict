@@ -6,6 +6,13 @@ import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS, hasPick } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
 
+/**
+ * @typedef {import('../lib/matches.js').Filters} Filters
+ * @param {{ matches: import('../lib/matches.js').ViewMatch[], filters: Filters, setFilters: (patch: Partial<Filters>) => void,
+ *   dates: import('../hooks/useAppData.js').DateList, date?: string | null, setDate: (date: string) => void,
+ *   sourcesMap: import('../components/predictions.jsx').SlateCtx['sources'], go: (path: string) => void, params?: URLSearchParams | null,
+ *   upcoming?: Array<{ date: string, matches: number, tickets: number }>, today?: string | null, days?: string[] }} props
+ */
 export default function Predictions({ matches, filters, setFilters, dates, date, setDate, sourcesMap, go, params, upcoming, today, days }) {
   // ?match=<id> (from the assistant's fixture cards): that row opens and scrolls into view.
   const target = params?.get?.('match') || null
@@ -19,7 +26,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
     return c
   }, [matches])
   const visible = useMemo(() => filterMatches(matches, deferred), [matches, deferred])
-  const reset = () => setFilters(Object.fromEntries(Object.keys(FILTER_DEFAULTS).filter((k) => k !== 'sport').map((k) => [k, FILTER_DEFAULTS[k]])))
+  const reset = () => setFilters(Object.fromEntries(Object.entries(FILTER_DEFAULTS).filter(([k]) => k !== 'sport')))
   const inSport = filters.sport === 'all' ? matches.length : counts[filters.sport] || 0
   // Live 2026-12-13: about half of a slate's matches have no tip, and the list opened on one.
   const noPick = useMemo(() => matches.filter((m) => (filters.sport === 'all' || m.sportKey === filters.sport) && !hasPick(m)).length, [matches, filters.sport])

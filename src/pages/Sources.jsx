@@ -10,6 +10,7 @@ import { ProviderStatus, providerRows, ATTEMPTED } from '../components/ProviderS
 /**
  * Which competitions' tipped matches a result source lists (I-03), over the 31-day window,
  * each fixture once. A match no source lists can never be settled.
+ * @param {{ coverage?: ReturnType<typeof import('../../shared/coverage.mjs').settlementCoverage> | null, loading?: boolean }} props
  */
 export function SettlementCoverage({ coverage, loading = false }) {
   // Still loading (live 2026-12-15: a slow /api/stats read as "not reported by this server").
@@ -76,9 +77,13 @@ export function ModelDataSources() {
   )
 }
 
+/**
+ * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, matches: import('../lib/matches.js').ViewMatch[], origin?: string | null,
+ *   stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string> }} props
+ */
 export default function Sources({ slate, matches, origin, stats, origins }) {
   // No origin for the statistics yet: they are still loading (one is set when they load or fail).
-  const statsLoading = Boolean(origins) && !origins.stats
+  const statsLoading = Boolean(origins) && !origins?.stats
   const rows = providerRows(slate, matches)
   const reported = Boolean(slate?.ingest)
   return (
@@ -86,7 +91,7 @@ export default function Sources({ slate, matches, origin, stats, origins }) {
       <Panel
         title="Providers"
         meta={reported
-          ? `Integration report from the run that built ${slate.slateDate} (finished ${fmtDateTime(slate.ingest.finishedAt)}).`
+          ? `Integration report from the run that built ${slate.slateDate} (finished ${fmtDateTime(/** @type {{ finishedAt?: string } | undefined} */ (slate.ingest)?.finishedAt)}).`
           : `This slate (${slate.slateDate}) predates integration reports, so no provider status was recorded. Counts below are taken from the slate itself.`}
       >
         <TableScroll className="table-scroll">
