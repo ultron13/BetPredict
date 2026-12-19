@@ -10,9 +10,15 @@ import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
 import { evText } from '../../shared/value.mjs'
 
+/** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
+
+/** @type {Record<string, string>} */
 const OUTCOME_WORD = { home: 'home win', draw: 'draw', away: 'away win' }
 
-/** The row's +EV marker: the strongest outcome positive across its whole 95 % interval. */
+/**
+ * The row's +EV marker: the strongest outcome positive across its whole 95 % interval.
+ * @param {{ match: ViewMatch }} props
+ */
 function ValueMark({ match: m }) {
   const v = m.value
   if (!v) return null
@@ -30,6 +36,7 @@ function ValueMark({ match: m }) {
  * One match in the ledger: kick-off/status, teams, probability strip, top pick,
  * agreement and sources. Expands in place into the full prediction breakdown.
  */
+/** @param {{ match: ViewMatch, showSport?: boolean, defaultOpen?: boolean, target?: boolean }} props */
 function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target = false }) {
   const [open, setOpen] = useState(defaultOpen || target)
   // Becoming the link target (?match=) opens the row, even if it was already shown.
@@ -38,7 +45,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
     setWasTarget(target)
     if (target) setOpen(true)
   }
-  const ref = useRef(null)
+  const ref = useRef(/** @type {HTMLElement | null} */ (null))
   useEffect(() => {
     if (target) ref.current?.scrollIntoView?.({ block: 'center' })
   }, [target])
@@ -47,13 +54,14 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
   const { Icon } = sportMeta(m.sportKey)
   const h = m.headline
   const settled = ['won', 'lost', 'void'].includes(m.status)
+  const score = settled ? m.result?.score : undefined
 
   return (
     <article ref={ref} className={`match ${open ? 'is-open' : ''} ${target ? 'is-target' : ''} match--${m.status}`} aria-label={`${m.home} vs ${m.away}`} aria-current={target ? 'true' : undefined}>
       <div className="match-main">
         <div className="match-when">
           <span className="num match-time" title={m.kickoffUtc ? 'Kick-off in your time zone' : undefined}>{m.kickoffDay && <span className="match-day">{m.kickoffDay} </span>}{m.time ?? m.kickoff}</span>
-          <ResultBadge status={m.status} score={settled ? m.result.score : undefined} label={!m.result && m.postponed?.abandoned && 'Abandoned'} />
+          <ResultBadge status={m.status} score={score} label={!m.result && m.postponed?.abandoned ? 'Abandoned' : undefined} />
         </div>
 
         <div className="match-teams">
@@ -73,7 +81,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
           {h ? (
             <>
               <span className="pick-market">{h.market}{settled && ' · graded'}</span>
-              <span className="pick-value">{h.pick}</span>
+              <span className="pick-value">{String(h.pick ?? '')}</span>
               <span className="pick-meta">
                 <SourceBadge id={h.source} />
                 <OddsDisplay odds={h.odds} kind={h.oddsKind} />
@@ -128,6 +136,7 @@ export const MatchRow = memo(MatchRowImpl)
  * took about 0.86 s to draw on a desktop after the data arrived (live, 2026-12-13). */
 export const MATCH_PAGE = 60
 
+/** @param {{ matches: ViewMatch[], showSport?: boolean, target?: string | null }} props */
 export function MatchList({ matches, showSport, target = null }) {
   // A linked match (?match=) is always drawn, however far down the list it is.
   const targetAt = target == null ? -1 : matches.findIndex((m) => m.id === target)

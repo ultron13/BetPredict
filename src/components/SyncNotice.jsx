@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { Cloud, HardDrive, Upload } from 'lucide-react'
 import { ICON } from './ui.jsx'
 
+/** @param {{ slipApi: import('../hooks/useSlip.js').SlipState }} props */
 export default function SyncNotice({ slipApi }) {
   const { sync } = slipApi
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(null)
-  const [error, setError] = useState(null)
+  const [done, setDone] = useState(/** @type {string | null} */ (null))
+  const [error, setError] = useState(/** @type {string | null} */ (null))
   if (!sync) return null
 
   const doImport = async () => {
@@ -18,7 +19,7 @@ export default function SyncNotice({ slipApi }) {
       const r = await slipApi.importLocal()
       setDone(r ? `Imported ${r.imported} accumulator${r.imported === 1 ? '' : 's'}${r.skipped ? ` (${r.skipped} already there or empty)` : ''}.` : null)
     } catch (e) {
-      setError(e.message)
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }

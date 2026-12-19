@@ -6,6 +6,7 @@ import { CalendarClock } from 'lucide-react'
 import { fmtDateLong } from '../lib/format.js'
 
 /** Whole days from `slateDate` to `today` (both YYYY-MM-DD); 0 when either is missing. */
+/** @param {string | null | undefined} slateDate @param {string | null | undefined} today */
 export function daysBehind(slateDate, today) {
   if (!slateDate || !today) return 0
   return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${slateDate}T00:00:00Z`)) / 86_400_000)
@@ -14,6 +15,7 @@ export function daysBehind(slateDate, today) {
 /** While the notice shows, the page looks for the new slate this often (if the tab is in view). */
 export const RECHECK_MS = 3 * 60 * 1000
 
+/** @param {{ slateDate?: string | null, today?: string | null, onRefresh?: () => void }} props */
 export default function StaleSlateNotice({ slateDate, today, onRefresh }) {
   const behind = daysBehind(slateDate, today)
   // The slate is published about 6 minutes after midnight: look again without a click.

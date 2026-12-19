@@ -16,6 +16,13 @@ import ConversationHistory from './ConversationHistory.jsx'
 
 export { AssistantFocusContext } from '../lib/assistantFocus.js'
 
+/**
+ * @typedef {import('../../shared/slip.mjs').SlipLeg} SlipLeg
+ * @typedef {{ legs: SlipLeg[], stake?: number | null, currency?: string }} AssistantSlip the accumulator after a reply
+ * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
+ */
+
+/** @param {{ line: string }} props */
 function Inline({ line }) {
   return toInline(line).map((tok, i) => {
     if (tok.t === 'strong') return <strong key={i}>{tok.v}</strong>
@@ -25,6 +32,7 @@ function Inline({ line }) {
   })
 }
 
+/** @param {{ text: unknown }} props */
 export function Reply({ text }) {
   return toBlocks(text).map((b, i) =>
     b.type === 'ul'
@@ -33,19 +41,25 @@ export function Reply({ text }) {
   )
 }
 
+/** @param {number} n @param {string | undefined} c */
 const money = (n, c) => `${c || ''}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-const sameLegs = (a, b) => Boolean(a && b) && a.legs.length === b.legs.length && a.legs.every((l, i) => l.key === b.legs[i].key)
+/** @param {AssistantSlip | null | undefined} a @param {AssistantSlip | null | undefined} b */
+const sameLegs = (a, b) => Boolean(a && b) && a?.legs.length === b?.legs.length && Boolean(a?.legs.every((l, i) => l.key === b?.legs[i]?.key))
 
 /**
  * The accumulator the assistant produced, as it was after that reply. Copy copies this
  * version; Save saves the builder's accumulator, so it is offered only while that is
  * still this version (same legs, in order).
  */
+/**
+ * @param {{ slip: AssistantSlip, latest?: boolean, onUndo?: () => void, onOpenBuilder?: () => void,
+ *   current?: AssistantSlip | null, onSave?: (() => unknown) | null }} props
+ */
 export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave }) {
   const sum = slipSummary(slip)
   const [note, setNote] = useState('')
-  const canSave = Boolean(onSave) && sum.legs > 0 && sameLegs(slip, current)
+  const canSave = onSave != null && sum.legs > 0 && sameLegs(slip, current)
   const copy = async () => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
@@ -63,14 +77,14 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
           <ol className="chat-slip-legs">
             {slip.legs.map((l) => (
               <li key={l.key}>
-                <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {l.pick}</span>
+                <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {String(l.pick ?? '')}</span>
                 <span className="num">{fmtOdds(legOdds(l))} · {fmtProb(l.prob)}</span>
               </li>
             ))}
           </ol>
           <p className="chat-slip-sum num">
             Odds {sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}
-            {sum.returns != null && <> · {money(sum.stake, slip.currency)} returns {money(sum.returns, slip.currency)}</>}
+            {sum.returns != null && sum.stake != null && <> · {money(sum.stake, slip.currency)} returns {money(sum.returns, slip.currency)}</>}
             {sum.chance != null && <> · {oneIn(sum.chance)} ({sum.riskBand})</>}
           </p>
           {sum.warnings.some((w) => w.code === 'estimated_prices') && <p className="chat-slip-note">Prices are model or estimated fair prices, not bookmaker odds.</p>}
@@ -81,7 +95,7 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
       <div className="chat-slip-actions">
         {onOpenBuilder && <button type="button" className="btn" onClick={onOpenBuilder}><Calculator {...ICON} size={14} /> Open builder</button>}
         {sum.legs > 0 && <button type="button" className="btn btn--ghost" onClick={copy}><Copy {...ICON} size={14} /> Copy</button>}
-        {canSave && <button type="button" className="btn btn--ghost" onClick={() => setNote(onSave() ? 'Saved to your accumulators.' : 'Nothing to save.')}><Save {...ICON} size={14} /> Save</button>}
+        {canSave && <button type="button" className="btn btn--ghost" onClick={() => setNote(onSave?.() ? 'Saved to your accumulators.' : 'Nothing to save.')}><Save {...ICON} size={14} /> Save</button>}
         {latest && onUndo && <button type="button" className="btn btn--ghost" onClick={onUndo}><Undo2 {...ICON} size={14} /> Undo this change</button>}
       </div>
       <p className="chat-slip-status" role="status">{note}</p>
@@ -90,6 +104,7 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
 }
 
 /** Fixtures a reply names, each linking to its row on the Predictions page. */
+/** @param {{ matches: ViewMatch[], onOpenMatch?: (m: ViewMatch) => void }} props */
 export function FixtureCards({ matches, onOpenMatch }) {
   if (!matches.length) return null
   return (
@@ -98,7 +113,7 @@ export function FixtureCards({ matches, onOpenMatch }) {
         <li key={`${m.sportKey}:${m.id}`} className="chat-fixture">
           <span className="chat-fixture-teams"><strong>{m.home} v {m.away}</strong></span>
           <span className="chat-fixture-meta">
-            {[m.league || m.sportName, m.time ? [m.kickoffDay, m.time].filter(Boolean).join(' ') : m.kickoff, m.headline ? `Top pick: ${m.headline.pick}` : 'No prediction'].filter(Boolean).join(' · ')}
+            {[m.league || m.sportName, m.time ? [m.kickoffDay, m.time].filter(Boolean).join(' ') : m.kickoff, m.headline ? `Top pick: ${String(m.headline.pick ?? '')}` : 'No prediction'].filter(Boolean).join(' · ')}
           </span>
           {onOpenMatch && (
             <button type="button" className="btn btn--ghost chat-fixture-open" onClick={() => onOpenMatch(m)} aria-label={`Show ${m.home} v ${m.away} in predictions`}>
@@ -111,6 +126,11 @@ export function FixtureCards({ matches, onOpenMatch }) {
   )
 }
 
+/**
+ * @param {{ open: boolean, onClose: () => void, date?: string, focus?: import('../lib/assistantFocus.js').FocusMatch | null,
+ *   onClearFocus?: () => void, model?: string | null, onOpenBuilder?: () => void, matches?: ViewMatch[],
+ *   onOpenMatch?: (m: ViewMatch) => void, quotaUntil?: string | null }} props
+ */
 export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder, matches = [], onOpenMatch, quotaUntil = null }) {
   const slipApi = useSlipContext()
   const slipRef = useRef(slipApi?.slip)
@@ -121,8 +141,8 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   }, [])
   const applySlip = slipApi?.applySlip
   const reloadSaved = slipApi?.reloadSaved
-  const onActions = useCallback((actions) => {
-    if (actions.some((a) => a.ok && a.tool === 'save_accumulator')) reloadSaved?.()
+  const onActions = useCallback((/** @type {unknown[]} */ actions) => {
+    if (actions.some((a) => Boolean(a) && typeof a === 'object' && /** @type {{ ok?: unknown }} */ (a).ok && /** @type {{ tool?: unknown }} */ (a).tool === 'save_accumulator')) reloadSaved?.()
   }, [reloadSaved])
   const user = useAuth()?.user ?? null
   const { messages, pending, error, steps, draft: answerDraft, send, retry, reset, open: openConversation, loading, conversationId } = useAssistant({ getSlip, onSlip: applySlip, onActions, user })
@@ -131,8 +151,8 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   const lastSlipAt = messages.findLastIndex((m) => m.slip)
   const [draft, setDraft] = useState('')
   const [tall, setTall] = useState(false)
-  const inputRef = useRef(null)
-  const logRef = useRef(null)
+  const inputRef = useRef(/** @type {HTMLTextAreaElement | null} */ (null))
+  const logRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const opts = { date, focusId: focus?.id }
 
   // Focus goes to the input on open, and back to what opened the panel on close (live
@@ -161,10 +181,10 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   const suggestions = [
     focus && `Summarise the predictions for ${focus.home} v ${focus.away}`,
     slipApi && 'Build a conservative 5-leg football accumulator',
-    slipApi?.slip.legs.length > 0 && 'Remove the weakest selection from my accumulator',
+    (slipApi?.slip.legs.length ?? 0) > 0 && 'Remove the weakest selection from my accumulator',
     'Where do the expert sources disagree today?',
     'Which source has the best track record, and over how many picks?',
-  ].filter(Boolean)
+  ].filter((s) => typeof s === 'string')
 
   return (
     <aside
@@ -221,18 +241,19 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
           <div key={i} className={`msg msg--${m.role}`}>
             <span className="sr-only">{m.role === 'user' ? 'You:' : 'Assistant:'}</span>
             {m.role === 'user' ? <p>{m.content}</p> : <Reply text={m.content} />}
-            {m.slip && (
+            {m.slip ? (
               <SlipCard
-                slip={m.slip}
+                // The reply's accumulator, as the server sent it (useAssistant keeps it as received).
+                slip={/** @type {AssistantSlip} */ (m.slip)}
                 latest={i === lastSlipAt && slipApi?.canUndo}
                 onUndo={slipApi?.undo}
                 onOpenBuilder={onOpenBuilder}
                 current={i === lastSlipAt ? slipApi?.slip : null}
                 onSave={slipApi?.save ? () => slipApi.save() : null}
               />
-            )}
+            ) : null}
             {m.role === 'assistant' && !m.slip && <FixtureCards matches={mentionedFixtures(m.content, matches)} onOpenMatch={onOpenMatch} />}
-            {m.truncated && <p className="msg-note">The answer was cut short. Ask a narrower question for the rest.</p>}
+            {m.truncated ? <p className="msg-note">The answer was cut short. Ask a narrower question for the rest.</p> : null}
           </div>
         ))}
         {pending && (

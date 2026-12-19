@@ -1012,7 +1012,7 @@ export const BET_PERIODS = [
 ]
 
 /**
- * @typedef {{ id?: string, name?: string, status: string, stake?: number | null, returns?: number | null, profit?: number | null, placedAt?: string, summary?: { combinedOdds?: number | null } | null, legs?: unknown[] }} TrackedBet
+ * @typedef {{ id?: string, name?: string, status: string, stake?: number | null, returns?: number | null, profit?: number | null, placedAt?: string | null, summary?: { combinedOdds?: number | null } | null, legs?: unknown[] }} TrackedBet
  */
 
 /**

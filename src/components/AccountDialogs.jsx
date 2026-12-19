@@ -9,17 +9,37 @@ import { TakeABreakSection } from './SelfExclusion.jsx'
 
 const MIN_PASSWORD = 10
 
-/** Mounted only while open, so each opening starts from a clean form. */
+/**
+ * What a failed request says: the API's error code, the field it blames and the message.
+ * @param {unknown} err
+ * @returns {{ code: string | null, field: string | null, message: string }}
+ */
+function failure(err) {
+  const e = err && typeof err === 'object' ? /** @type {{ code?: unknown, field?: unknown }} */ (err) : {}
+  return {
+    code: typeof e.code === 'string' ? e.code : null,
+    field: typeof e.field === 'string' ? e.field : null,
+    message: err instanceof Error ? err.message : String(err),
+  }
+}
+
+/** @typedef {import('react').FormEvent<HTMLFormElement>} Submit */
+/** @typedef {{ field: string | null, message: string }} FieldError */
+
+/**
+ * Mounted only while open, so each opening starts from a clean form.
+ * @param {{ onClose: () => void, initialMode?: 'signin' | 'signup' }} props
+ */
 export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const auth = useAuth()
-  const ref = useRef(null)
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null))
   const id = useId()
   const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [step, setStep] = useState('password') // 'code' once the server asks for a second step (B-31-b-2)
-  const [error, setError] = useState(null) // { field, message }
+  const [error, setError] = useState(/** @type {FieldError | null} */ (null))
   const [busy, setBusy] = useState(false)
   useFocusTrap(ref, true, onClose)
 
@@ -27,10 +47,12 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const codeStep = !signup && step === 'code'
   // B-43: focus the code field when the step appears. autoFocus is not enough: the submit button
   // is disabled while waiting, so focus falls to <body> after a mouse submit.
-  const codeRef = useRef(null)
+  const codeRef = useRef(/** @type {HTMLInputElement | null} */ (null))
   useEffect(() => { if (codeStep) codeRef.current?.focus() }, [codeStep])
+  // Opened only under the auth provider: without one there is no account to sign in to.
+  if (!auth) return null
   const restart = () => { setStep('password'); setPassword(''); setCode(''); setError(null) }
-  const submit = async (e) => {
+  const submit = async (/** @type {Submit} */ e) => {
     e.preventDefault()
     if (busy) return
     if (signup && password.length < MIN_PASSWORD) { setError({ field: 'password', message: `Use a password of at least ${MIN_PASSWORD} characters.` }); return }
@@ -40,16 +62,17 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
       await (signup ? auth.signUp(email, password) : auth.signIn(email, password, codeStep ? code.trim() : undefined))
       onClose()
     } catch (err) {
+      const f = failure(err)
       // The second step is not an error: the password was right and a code is needed.
-      if (err.code === 'mfa_required') { setStep('code'); setError(null); return }
-      setError({ field: err.field ?? (err.code === 'invalid_code' ? 'code' : null), message: err.message })
+      if (f.code === 'mfa_required') { setStep('code'); setError(null); return }
+      setError({ field: f.field ?? (f.code === 'invalid_code' ? 'code' : null), message: f.message })
     } finally {
       setBusy(false)
     }
   }
   const errId = `${id}-error`
   const hintId = `${id}-hint`
-  const described = (f) => {
+  const described = (/** @type {string} */ f) => {
     const bad = error && (error.field === f || (!error.field && f === (codeStep ? 'code' : 'password')))
     const ids = [f === 'password' && signup ? hintId : null, f === 'code' ? `${id}-code-hint` : null, bad ? errId : null].filter(Boolean).join(' ')
     return { ...(bad ? { 'aria-invalid': true } : {}), ...(ids ? { 'aria-describedby': ids } : {}) }
@@ -117,23 +140,27 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   )
 }
 
-/** Change password and delete account (B-21, B-22). Mounted only while open. */
+/**
+ * Change password and delete account (B-21, B-22). Mounted only while open.
+ * @param {{ onClose: () => void }} props
+ */
 export function AccountSettingsDialog({ onClose }) {
   const auth = useAuth()
-  const ref = useRef(null)
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null))
   const id = useId()
   useFocusTrap(ref, true, onClose)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
-  const [pwError, setPwError] = useState(null) // { field, message }
+  const [pwError, setPwError] = useState(/** @type {FieldError | null} */ (null))
   const [pwDone, setPwDone] = useState(false)
   const [pwBusy, setPwBusy] = useState(false)
   const [confirm, setConfirm] = useState('')
   const [understood, setUnderstood] = useState(false)
-  const [delError, setDelError] = useState(null)
+  const [delError, setDelError] = useState(/** @type {string | null} */ (null))
   const [delBusy, setDelBusy] = useState(false)
+  if (!auth) return null
 
-  const changePassword = async (e) => {
+  const changePassword = async (/** @type {Submit} */ e) => {
     e.preventDefault()
     if (pwBusy) return
     setPwDone(false)
@@ -146,12 +173,13 @@ export function AccountSettingsDialog({ onClose }) {
       setNext('')
       setPwDone(true)
     } catch (err) {
-      setPwError({ field: err.field ?? 'currentPassword', message: err.message })
+      const f = failure(err)
+      setPwError({ field: f.field ?? 'currentPassword', message: f.message })
     } finally {
       setPwBusy(false)
     }
   }
-  const deleteAccount = async (e) => {
+  const deleteAccount = async (/** @type {Submit} */ e) => {
     e.preventDefault()
     if (delBusy || !understood || !confirm) return
     setDelBusy(true)
@@ -160,12 +188,12 @@ export function AccountSettingsDialog({ onClose }) {
       await auth.deleteAccount(confirm)
       onClose()
     } catch (err) {
-      setDelError(err.message)
+      setDelError(failure(err).message)
       setDelBusy(false)
     }
   }
   const pwErrId = `${id}-pw-error`
-  const invalid = (f) => (pwError?.field === f ? { 'aria-invalid': true, 'aria-describedby': pwErrId } : {})
+  const invalid = (/** @type {string} */ f) => (pwError?.field === f ? { 'aria-invalid': true, 'aria-describedby': pwErrId } : {})
 
   return (
     <div className="palette-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -219,7 +247,7 @@ export function AccountSettingsDialog({ onClose }) {
 }
 
 /** "JBSWY3DP…" → "JBSW Y3DP …", easier to type into an authenticator app. */
-const groupSecret = (s) => (s.match(/.{1,4}/g) ?? []).join(' ')
+const groupSecret = (/** @type {string} */ s) => (s.match(/.{1,4}/g) ?? []).join(' ')
 
 /**
  * Two-step sign-in (B-31-b-2): set up (password → secret and first code → recovery codes, shown
@@ -228,25 +256,27 @@ const groupSecret = (s) => (s.match(/.{1,4}/g) ?? []).join(' ')
 function TwoStepSection() {
   const auth = useAuth()
   const id = useId()
-  const on = Boolean(auth.user?.mfaEnabled)
-  const [stage, setStage] = useState(null) // null | { secret, uri } while confirming | { codes, renewed? } once on
+  const on = Boolean(auth?.user?.mfaEnabled)
+  // null | { secret, uri } while confirming | { codes, renewed? } once on
+  const [stage, setStage] = useState(/** @type {{ secret?: string, uri?: string, codes?: string[], renewed?: boolean } | null} */ (null))
   const [renewing, setRenewing] = useState(false) // B-41: the new-codes form is open
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(/** @type {string | null} */ (null))
   const [busy, setBusy] = useState(false)
   const errId = `${id}-error`
   const invalid = error ? { 'aria-invalid': true, 'aria-describedby': errId } : {}
   // B-43: each step replaces the control that had focus, so move focus to the new content.
-  const headingRef = useRef(null)
-  const listRef = useRef(null)
-  const focusNext = useRef(null) // 'list' | 'heading', applied after the next render
+  const headingRef = useRef(/** @type {HTMLHeadingElement | null} */ (null))
+  const listRef = useRef(/** @type {HTMLUListElement | null} */ (null))
+  const focusNext = useRef(/** @type {'list' | 'heading' | null} */ (null)) // applied after the next render
   useEffect(() => {
     const target = focusNext.current === 'list' ? listRef.current : focusNext.current === 'heading' ? headingRef.current : null
     focusNext.current = null
     target?.focus()
   })
-  const run = async (e, fn) => {
+  if (!auth) return null
+  const run = async (/** @type {Submit} */ e, /** @type {() => Promise<void>} */ fn) => {
     e.preventDefault()
     if (busy) return
     setBusy(true)
@@ -254,23 +284,23 @@ function TwoStepSection() {
     try {
       await fn()
     } catch (err) {
-      setError(err.message)
+      setError(failure(err).message)
     } finally {
       setBusy(false)
     }
   }
-  const setUp = (e) => run(e, async () => {
+  const setUp = (/** @type {Submit} */ e) => run(e, async () => {
     const r = await auth.mfaSetup(password)
     setPassword('')
     setStage({ secret: r.secret, uri: r.uri })
   })
-  const turnOn = (e) => run(e, async () => {
+  const turnOn = (/** @type {Submit} */ e) => run(e, async () => {
     const codes = await auth.mfaEnable(code.trim())
     setCode('')
     focusNext.current = 'list'
     setStage({ codes })
   })
-  const renew = (e) => run(e, async () => {
+  const renew = (/** @type {Submit} */ e) => run(e, async () => {
     const codes = await auth.mfaRenewRecovery(password, code.trim())
     setPassword('')
     setCode('')
@@ -278,7 +308,7 @@ function TwoStepSection() {
     focusNext.current = 'list'
     setStage({ codes, renewed: true })
   })
-  const turnOff = (e) => run(e, async () => {
+  const turnOff = (/** @type {Submit} */ e) => run(e, async () => {
     await auth.mfaDisable(password, code.trim())
     setPassword('')
     setCode('')

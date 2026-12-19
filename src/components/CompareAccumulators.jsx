@@ -8,22 +8,25 @@ import { fmtOdds } from '../lib/format.js'
 import { IconButton, ICON, TableScroll } from './ui.jsx'
 
 /** A chance as a percentage with two significant figures (0.0012 → 0.12%; 1 → 100%). */
+/** @param {number | null | undefined} p */
 export function fmtChance(p) {
-  if (!Number.isFinite(p)) return '—'
+  if (typeof p !== 'number' || !Number.isFinite(p)) return '—'
   if (p === 0) return '0%'
   const v = p * 100
   return `${v >= 10 ? Math.round(v) : Number(v.toPrecision(2))}%`
 }
-const fmtPhi = (v) => (Number.isFinite(v) ? `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(2)}` : '—')
+const fmtPhi = (/** @type {number | null | undefined} */ v) => (typeof v === 'number' && Number.isFinite(v) ? `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(2)}` : '—')
 
+/** @param {{ contradiction?: boolean, sameSelections?: boolean }} m */
 function sharedLabel(m) {
   if (m.contradiction) return 'Cannot all win'
   return m.sameSelections ? 'Same selection' : 'Different selections'
 }
 
+/** @param {{ slips: Array<Parameters<typeof compareSlips>[0][number] & { currency?: string }>, onClose: () => void }} props */
 export default function CompareAccumulators({ slips, onClose }) {
   const r = compareSlips(slips)
-  const name = (i) => r.items[i].name
+  const name = (/** @type {number} */ i) => r.items[i].name
   /** @type {Array<[string, (s: ReturnType<typeof compareSlips>['items'][number]['summary'], i: number) => import('react').ReactNode]>} */
   const rows = [
     ['Legs', (s) => s.legs],

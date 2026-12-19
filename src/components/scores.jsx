@@ -5,16 +5,33 @@
 import { EmptyState, TableScroll } from './ui.jsx'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
 
-const f3 = (x) => (Number.isFinite(x) ? x.toFixed(3) : '—')
-const signedPct = (x) => (Number.isFinite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%` : '—')
+/** @param {number | null | undefined} x */
+const f3 = (x) => (typeof x === 'number' && Number.isFinite(x) ? x.toFixed(3) : '—')
+/** @param {number | null | undefined} x */
+const signedPct = (x) => (typeof x === 'number' && Number.isFinite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x * 100).toFixed(1)}%` : '—')
+/** @param {number} p */
 const fp = (p) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
 
+/** @typedef {'market' | 'model'} Forecaster */
+/** @typedef {{ n: number, logLoss: number, rps: number, brier: number }} MeanScore */
+/**
+ * The model-versus-market comparison on matches both forecast (scripts/lib/stats.mjs).
+ * @typedef {{ n: number, skill: Record<string, number | null>, dm: { stat: number, p: number } | null }} Paired
+ */
+/**
+ * @typedef {Partial<Record<Forecaster, MeanScore | null>> & { paired?: Paired | null, excluded?: Record<string, number> }} Scores
+ */
+
+/** @type {Record<Forecaster, { name: string, note: string }>} */
 const LABELS = {
   market: { name: 'Market', note: 'De-margined bookmaker consensus' },
   model: { name: 'BetPredict Model', note: 'Fitted model, when available' },
 }
 
-/** Plain-language reading of the model-versus-market comparison. */
+/**
+ * Plain-language reading of the model-versus-market comparison.
+ * @param {Paired | null | undefined} paired
+ */
 export function verdict(paired) {
   if (!paired) return 'No match has both a market and a model forecast yet, so the model cannot be compared with the market.'
   const { n, dm, skill } = paired
@@ -26,9 +43,12 @@ export function verdict(paired) {
   return `${base} (Diebold–Mariano p = ${fp(dm.p)}): no evidence of a real difference; the gap is consistent with chance.`
 }
 
+/** @param {{ scores?: Scores | null }} props */
 export function ProbabilityScores({ scores }) {
-  const rows = scores ? ['market', 'model'].filter((k) => scores[k]?.n) : []
-  if (!rows.length) {
+  /** @type {Forecaster[]} */
+  const FORECASTERS = ['market', 'model']
+  const rows = scores ? FORECASTERS.filter((k) => scores[k]?.n) : []
+  if (!scores || !rows.length) {
     return (
       <EmptyState title="No scored forecasts yet">
         Each match&apos;s market and model probabilities are frozen before kick-off and scored once the match settles.
@@ -54,6 +74,7 @@ export function ProbabilityScores({ scores }) {
           <tbody>
             {rows.map((k) => {
               const s = scores[k]
+              if (!s) return null
               return (
                 <tr key={k}>
                   <th scope="row">{LABELS[k].name} <small className="muted">{LABELS[k].note}</small></th>

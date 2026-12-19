@@ -5,12 +5,13 @@ import { RG_PATH } from './rg.jsx'
 
 export const AGE_KEY = 'bp.age18'
 /** { confirmed, confirm } for the app, so leaving the support page re-checks the gate. */
-export const AgeContext = createContext(null)
+export const AgeContext = createContext(/** @type {{ confirmed: boolean, confirm: () => void } | null} */ (null))
 
 export function ageConfirmed() {
   try { return Boolean(window.localStorage.getItem(AGE_KEY)) } catch { return false }
 }
 
+/** @param {{ onConfirm: () => void }} props */
 export function AgeGate({ onConfirm }) {
   const [under, setUnder] = useState(false)
   const confirm = () => {
@@ -45,6 +46,7 @@ export function AgeGate({ onConfirm }) {
 }
 
 /** Renders the app once the visitor has confirmed their age, the gate before that. */
+/** @param {{ children?: import('react').ReactNode }} props */
 export function AgeGated({ children }) {
   const [ok, setOk] = useState(ageConfirmed)
   const confirm = () => setOk(true)

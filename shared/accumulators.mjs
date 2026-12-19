@@ -576,5 +576,5 @@ export function oneIn(p) {
  * a model is validated, and then "expert and model agree: 0 of 6" reads as six disagreements
  * though there was no model to agree with (2026-12-14).
  */
-/** @param {Array<{ sports?: Array<{ matches?: Array<{ modelVersion?: unknown }> }> } | null | undefined> | null | undefined} slates */
-export const hasModelOn = (slates) => (slates ?? []).some((sl) => sl?.sports?.some((sp) => sp.matches?.some((m) => m.modelVersion)))
+/** @param {Array<{ sports?: Array<{ matches?: object[] }> } | null | undefined> | null | undefined} slates */
+export const hasModelOn = (slates) => (slates ?? []).some((sl) => sl?.sports?.some((sp) => sp.matches?.some((m) => 'modelVersion' in m && Boolean(m.modelVersion))))

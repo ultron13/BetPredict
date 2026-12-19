@@ -2,4 +2,6 @@
 // module so the assistant panel can load on demand (I-09).
 import { createContext } from 'react'
 
-export const AssistantFocusContext = createContext(null)
+/** @typedef {{ id: string, home?: string | null, away?: string | null }} FocusMatch */
+
+export const AssistantFocusContext = createContext(/** @type {((m: FocusMatch) => void) | null} */ (null))

@@ -288,8 +288,46 @@ final phase, not before.
   - Real gaps found in shared types: the dates index is `summariseSlates`' rows (with
     `duplicateIds`, which Overview and Results read), a match result may name its `source`, and
     the slate KPIs declare `won`/`lost`/`void`. A tip's `pick` is printed as text.
-- [ ] Move the JSX into the strict check, page by page (the props of most pages are still
-  implicitly `any`). Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **Shared components in the strict check** (iteration 37, 2026-12-19). 16 components, a
+  group closed under imports, join `tsconfig.strict.json` and the ratchet's floor: `ui`, `rg`,
+  `AgeGate`, `ErrorBoundary`, `SyncNotice`, `StaleSlateNotice`, `TicketsPosted`, `MissingSlate`,
+  `SettledBanner`, `SelfExclusion`, `MatchStats`, `ProviderStatus`, `CommandPalette`,
+  `CompareAccumulators`, `scores` and `value`; 132 errors fixed, no behaviour change.
+  - Every prop is declared; thrown values are read through `instanceof Error`, not `err.message`.
+  - Local typedefs describe what each reads: the probability scores and the model-vs-market
+    comparison (`scores.jsx`), the match statistics, a source's run report, a tracked bet.
+  - `SelfExclusion` renders nothing outside the auth provider instead of reading a null context.
+- [x] **The match list in the strict check** (iteration 38, 2026-12-19). `predictions.jsx`
+  (badges, probability bar, consensus, signal comparison, prediction breakdown), `MatchRow.jsx`
+  and `filters.jsx` join the strict check and the floor; 116 errors fixed.
+  - Props use the view types (`ViewMatch` and its consensus); the model provenance, filter
+    options and day rows have typedefs. The assistant focus context is typed (`FocusMatch`).
+  - Shared types widened to the data: a tip may carry a `note`, and an EV match (`ValueMatch`)
+    may lack team names; `tipValue` returns null for an outcome with no probability.
+  - Small fixes: a probability bar with a missing outcome draws it as 0 and a missing team
+    as "Home"/"Away" instead of "undefined"; the day arrows do nothing without a day.
+- [x] **Account and assistant components in the strict check** (iteration 39, 2026-12-19).
+  `AccountDialogs.jsx` (sign-in, account settings, two-step sign-in), `AccountMenu.jsx`,
+  `AssistantPanel.jsx` and `ConversationHistory.jsx` join the strict check and the floor; 151
+  errors fixed.
+  - A failed request is read through one helper (`failure`: code, field, message) instead of
+    reading fields off an unknown value; the two-step stages and form errors have types.
+  - The lazily loaded dialogs share one props type; the panel's slip card, fixture cards and
+    the stored-conversation list declare what they read.
+  - The dialogs render nothing outside the auth provider instead of reading a null context, and
+    `signIn`'s optional code is typed as optional.
+- [x] **Every component in the strict check** (iteration 40, 2026-12-19). `charts.jsx`,
+  `backtest.jsx` and `dashboard.jsx` join the strict check (134 errors fixed), so all of
+  `src/components/` is strict; a ratchet test now fails if a new component is left out.
+  - Charts declare their rows and points; the reliability diagram takes the stats module's
+    `calibrationReport` type and falls back to its "too few forecasts" note unless the bins, the
+    ECE and the Murphy split are all there.
+  - The Backtest panel reads the API's report as `backtestReport`'s return type; the dashboard
+    panels take the stored slate (`SlSlate`, as the app passes it; Overview's prop type corrected)
+    and read the featured ticket as a built ticket.
+  - Shared types: a tracked bet's `placedAt` may be null; `hasModelOn` accepts any match object.
+- [ ] Move the pages into the strict check (about 420 strict errors: Admin 106, Tracker 80,
+  Builder 68, Accumulators 41, App 27, the rest under 20 each). Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

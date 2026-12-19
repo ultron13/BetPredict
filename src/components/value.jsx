@@ -5,18 +5,23 @@ import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
 import { fmtOdds } from '../lib/format.js'
 
+/** @param {string} o @param {string | null | undefined} home @param {string | null | undefined} away */
 const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
 
+/** @type {Record<import('../../shared/value.mjs').Verdict, { label: string, cls: string, note: string }>} */
 const VERDICT = {
   positive: { label: '+EV', cls: 'is-pos', note: 'positive across the whole 95 % interval' },
   negative: { label: '−EV', cls: 'is-neg', note: 'negative across the whole 95 % interval' },
   uncertain: { label: 'Unclear', cls: 'is-unc', note: 'the 95 % interval spans zero' },
   unrated: { label: 'No interval', cls: 'is-unr', note: 'no interval: too few bookmakers or a model probability' },
 }
+/** @param {number} p */
 const pctText = (p) => `${(p * 100).toFixed(1)}%`
+/** @param {[number, number] | null | undefined} iv @param {(x: number) => string} fmt */
 const rangeText = (iv, fmt) => (iv ? `${fmt(iv[0])} to ${fmt(iv[1])}` : null)
 
 /** EV of one price with its interval and verdict badge; a dash without a value. */
+/** @param {{ value: import('../../shared/value.mjs').Value | null | undefined }} props */
 export function EvCell({ value }) {
   if (!value) return <span className="muted">—</span>
   const v = VERDICT[value.verdict]
@@ -35,14 +40,21 @@ export function EvCell({ value }) {
  * The best price on offer for each outcome against the market's margin-free probability:
  * implied vs estimated probability (with the 95 % interval across bookmakers), fair odds and EV.
  */
+/**
+ * @typedef {{ price: number, book: string }} BestPrice
+ * @typedef {{ home?: string | null, away?: string | null, draws?: boolean, probs?: Record<string, number | undefined> | null,
+ *   market?: { best?: Record<string, BestPrice | undefined> | null, intervals?: Record<string, [number, number] | null | undefined> | null, intervalBooks?: number | null } | null }} ValueViewMatch
+ */
+/** @param {{ match: ValueViewMatch }} props */
 export function MarketValue({ match }) {
   const { market, probs, home, away } = match
   const outcomes = match.draws ? ['home', 'draw', 'away'] : ['home', 'away']
   const rows = outcomes.map((k) => {
     const best = market?.best?.[k]
-    const v = best && probs ? valueAt({ p: probs[k], odds: best.price, interval: market?.intervals?.[k] ?? null }) : null
-    return { k, best, v }
-  }).filter((r) => r.v)
+    const p = probs?.[k]
+    const v = best && p != null ? valueAt({ p, odds: best.price, interval: market?.intervals?.[k] ?? null }) : null
+    return best && v ? { k, best, v } : null
+  }).filter((r) => r != null)
   if (!rows.length) return null
   return (
     <div className="market-value">
@@ -82,7 +94,12 @@ export function MarketValue({ match }) {
 
 
 /** EV for one tip: only for a real price (a bookmaker's or a quoted one), never the model's own fair price. */
+/**
+ * @param {{ tip: import('../../shared/predictions.mjs').Tip,
+ *   match: import('../../shared/value.mjs').ValueMatch }} props
+ */
 export function TipEv({ tip, match }) {
-  const value = ['bookmaker', 'quoted'].includes(tip.oddsKind) ? tipValue(tip, match, pickOutcome(tip, match.home, match.away)) : null
+  const real = tip.oddsKind === 'bookmaker' || tip.oddsKind === 'quoted'
+  const value = real ? tipValue(tip, match, pickOutcome(tip, match.home, match.away)) : null
   return <EvCell value={value} />
 }

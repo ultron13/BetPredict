@@ -26,14 +26,25 @@ import { useSlipContext } from '../hooks/useSlip.js'
 export const SlateContext = createContext(/** @type {SlateCtx} */ ({ sources: {}, trackRecord: {}, trackRecordByMarket: {}, dependence: null, consensusModel: null, generatedAt: null, slateDate: null }))
 export const useSlateContext = () => useContext(SlateContext)
 
+/**
+ * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
+ * @typedef {ViewMatch['consensus']} Consensus
+ * @typedef {import('../../shared/predictions.mjs').Tip} Tip
+ * @typedef {{ home?: number, draw?: number, away?: number }} Probs
+ * @typedef {{ div: string, fitDate?: string | null, testSeason?: number | null, blend?: number | null, skill?: number | null, n?: number | null }} ModelInfo
+ * @typedef {{ settled?: number, accuracy?: number | null }} Record_
+ */
+
+/** @type {Record<string, import('lucide-react').LucideIcon>} */
 const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
 
+/** @param {{ id?: string | null, withName?: boolean }} props */
 export function SourceBadge({ id, withName = false }) {
   const { sources } = useSlateContext()
-  const s = sources[id] || { short: id?.slice(0, 2).toUpperCase() || '?', name: id, color: '#8a94a6' }
-  const kind = sourceKind(id)
+  const s = (id ? sources[id] : null) || { short: id?.slice(0, 2).toUpperCase() || '?', name: id, color: '#8a94a6' }
+  const kind = sourceKind(id ?? undefined)
   return (
-    <span className={`src-badge src-badge--${kind}`} title={`${s.name} — ${KIND_LABEL[kind]}`}>
+    <span className={`src-badge src-badge--${kind}`} title={`${s.name} — ${/** @type {Record<string, string>} */ (KIND_LABEL)[kind]}`}>
       <span className="src-swatch" style={{ background: s.color }} aria-hidden="true" />
       <span className="src-short">{withName ? s.name : s.short}</span>
       {!withName && <span className="sr-only">{s.name}</span>}
@@ -41,16 +52,18 @@ export function SourceBadge({ id, withName = false }) {
   )
 }
 
+/** @param {{ kind: string }} props */
 export function KindTag({ kind }) {
   const Icon = KIND_ICON[kind] || User
   return (
     <span className={`kind-tag kind-tag--${kind}`}>
       <Icon {...ICON} size={13} />
-      {KIND_LABEL[kind] || kind}
+      {/** @type {Record<string, string>} */ (KIND_LABEL)[kind] || kind}
     </span>
   )
 }
 
+/** @type {Record<string, { Icon: import('lucide-react').LucideIcon, label: string }>} */
 const STATUS_META = {
   won: { Icon: CircleCheck, label: 'Won' },
   lost: { Icon: CircleX, label: 'Lost' },
@@ -68,7 +81,7 @@ const STATUS_META = {
 
 /** @param {{ status: string, score?: string | null, compact?: boolean, label?: string }} props */
 export function ResultBadge({ status, score, compact = false, label }) {
-  const meta = STATUS_META[status] || STATUS_META.awaiting
+  const meta = STATUS_META[status] || STATUS_META.awaiting || { Icon: Hourglass, label: 'Awaiting result' }
   return (
     <span className={`result-badge result-badge--${status}`}>
       <meta.Icon {...ICON} size={14} />
@@ -78,19 +91,26 @@ export function ResultBadge({ status, score, compact = false, label }) {
   )
 }
 
-/** Per-tip grade from the settlement ledger. */
+/**
+ * Per-tip grade from the settlement ledger.
+ * @param {{ grade?: string | null }} props
+ */
 export function GradeBadge({ grade }) {
   if (!grade) return <span className="muted">—</span>
   return <ResultBadge status={grade} />
 }
 
+/**
+ * @param {{ probs?: Probs | null, source?: string | null, draws?: boolean, home?: string | null, away?: string | null, compact?: boolean }} props
+ */
 export function ProbabilityBar({ probs, source, draws, home, away, compact = false }) {
   if (!probs) return <span className="muted prob-none"><span>Model unavailable</span> · no bookmaker prices</span>
-  const showDraw = draws && probs.draw > 0
+  const showDraw = draws && (probs.draw ?? 0) > 0
+  /** @type {Array<[string, number, string]>} */
   const segs = [
-    ['home', probs.home, home],
-    ...(showDraw ? [['draw', probs.draw, 'Draw']] : []),
-    ['away', probs.away, away],
+    ['home', probs.home ?? 0, home ?? 'Home'],
+    ...(showDraw ? /** @type {Array<[string, number, string]>} */ ([['draw', probs.draw ?? 0, 'Draw']]) : []),
+    ['away', probs.away ?? 0, away ?? 'Away'],
   ]
   const label = source === 'market' ? 'Market-implied' : 'Model estimate'
   const desc = segs.map(([, p, n]) => `${n} ${fmtProb(p)}`).join(', ')
@@ -111,25 +131,29 @@ export function ProbabilityBar({ probs, source, draws, home, away, compact = fal
   )
 }
 
+/** @param {{ odds?: number | null, kind?: string | null }} props */
 export function OddsDisplay({ odds, kind }) {
-  if (!Number.isFinite(odds)) return <span className="odds odds--none" title="No odds published by this source">—</span>
+  if (typeof odds !== 'number' || !Number.isFinite(odds)) return <span className="odds odds--none" title="No odds published by this source">—</span>
   return (
-    <span className={`odds odds--${kind}`} title={ODDS_KIND_LABEL[kind] || 'Odds'}>
+    <span className={`odds odds--${kind}`} title={(kind && /** @type {Record<string, string>} */ (ODDS_KIND_LABEL)[kind]) || 'Odds'}>
       <span className="num">{fmtOdds(odds)}</span>
       {(kind === 'model-fair' || kind === 'estimate') && <span className="odds-kind">{kind === 'estimate' ? 'est.' : 'fair'}</span>}
     </span>
   )
 }
 
+/** @param {string | null | undefined} o @param {string | null | undefined} home @param {string | null | undefined} away */
 const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
 
 /** "≈ 1.5 independent" for n agreeing sources when the sources' dependence has been measured. */
+/** @param {number} n */
 export function useIndependent(n) {
   const rho = useSlateContext().dependence?.rho ?? null
   return independentSources(n, rho)
 }
 
 /** Compact agreement indicator. Never counts the model or market as an expert vote. */
+/** @param {{ consensus: Consensus, home?: string | null, away?: string | null }} props */
 export function ConsensusIndicator({ consensus: c, home, away }) {
   const max = c.outcome ? c.counts[c.outcome] : 0
   const indep = useIndependent(max)
@@ -161,6 +185,7 @@ export function ConsensusIndicator({ consensus: c, home, away }) {
 }
 
 /** What agreement among several sources is worth: the agreement-not-probability note, and "≈ n independent". */
+/** @param {{ consensus: Consensus }} props */
 export function IndependenceNote({ consensus: c }) {
   const dep = useSlateContext().dependence
   const lead = c.outcome ? c.counts[c.outcome] : null
@@ -169,7 +194,7 @@ export function IndependenceNote({ consensus: c }) {
     <p className="note">
       Agreement is not a probability{lead ? `: ${lead} of ${c.n} sources agreeing does not mean a ${Math.round((lead / c.n) * 100)}% chance` : ''}.{' '}
       {indep != null
-        ? <>These sources pick alike (measured over {dep.matchesUsed} matches), so {lead ?? c.n} of them count as about <strong className="num">{indep}</strong> independent opinions.</>
+        ? <>These sources pick alike (measured over {dep?.matchesUsed} matches), so {lead ?? c.n} of them count as about <strong className="num">{indep}</strong> independent opinions.</>
         : <>How alike these sources pick is not measured yet (it needs {dep?.minPair ?? MIN_PAIR_MATCHES} matches that two sources both picked), so treat them as fewer than {c.n} independent opinions.</>}
     </p>
   )
@@ -179,13 +204,16 @@ export function IndependenceNote({ consensus: c }) {
  * The market price updated by the expert picks (A10): shown only when there is a market price,
  * an expert pick and a measured favourite hit rate; otherwise nothing.
  */
+/** @param {{ match: ViewMatch }} props */
 export function ConsensusProbability({ match }) {
   const { consensusModel, dependence, sources } = useSlateContext()
   const r = consensusProbability(match, match.consensus, consensusModel, dependence?.rho ?? null)
   if (!r) return null
   const keys = Object.keys(r.prob)
+  /** @param {string} k */
   const label = (k) => outcomeName(k, match.home, match.away)
-  const line = (p) => keys.map((k) => `${label(k)} ${Math.round(p[k] * 100)}%`).join(' · ')
+  /** @param {Record<string, number>} p */
+  const line = (p) => keys.map((k) => `${label(k)} ${Math.round((p[k] ?? 0) * 100)}%`).join(' · ')
   return (
     <div className="cons-prob">
       <p><strong>Market updated by the experts:</strong> <span className="num">{line(r.prob)}</span></p>
@@ -206,35 +234,42 @@ export function ConsensusProbability({ match }) {
  * Probabilities as whole counts out of `total` that add up to it (largest remainder; ties go
  * to the earlier outcome). M-35: people read "6 in 10" better than 0.58 (Wilke, ch. 16).
  */
+/** @param {number[]} values @param {number} [total] @returns {number[]} */
 export function frequencyCounts(values, total = 10) {
   const sum = values.reduce((a, b) => a + b, 0)
   if (!(sum > 0)) return values.map(() => 0)
   const exact = values.map((v) => (v / sum) * total)
   const counts = exact.map(Math.floor)
   let left = total - counts.reduce((a, b) => a + b, 0)
-  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1])
-  for (const [, i] of order) { if (left <= 0) break; counts[i]++; left-- }
+  const order = exact.map((x, i) => /** @type {[number, number]} */ ([x - Math.floor(x), i])).sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  for (const [, i] of order) { if (left <= 0) break; counts[i] = (counts[i] ?? 0) + 1; left-- }
   return counts
 }
 
 /** 1X2 (or 1-2) probabilities as ten marks and a sentence: "Out of 10 matches like this: …". */
+/** @param {{ probs?: Probs | null, draws?: boolean, home?: string | null, away?: string | null }} props */
 export function FrequencyGrid({ probs, draws, home, away }) {
   if (!probs) return null
-  const showDraw = draws && probs.draw > 0
-  const parts = [['home', probs.home, `${home} win`], ...(showDraw ? [['draw', probs.draw, 'draw']] : []), ['away', probs.away, `${away} win`]]
+  const showDraw = draws && (probs.draw ?? 0) > 0
+  /** @type {Array<[string, number, string]>} */
+  const parts = [['home', probs.home ?? 0, `${home} win`], ...(showDraw ? /** @type {Array<[string, number, string]>} */ ([['draw', probs.draw ?? 0, 'draw']]) : []), ['away', probs.away ?? 0, `${away} win`]]
   const counts = frequencyCounts(parts.map(([, p]) => p))
-  const phrase = parts.map(([, p, name], i) => `${name} ${counts[i] === 0 && p > 0 ? 'under 1' : counts[i]}`).join(', ')
+  const phrase = parts.map(([, p, name], i) => `${name} ${counts[i] === 0 && p > 0 ? 'under 1' : counts[i] ?? 0}`).join(', ')
   return (
     <div className="freq">
       <div className="freq-marks" aria-hidden="true">
-        {parts.flatMap(([k], i) => Array.from({ length: counts[i] }, (_, j) => <span key={`${k}${j}`} className={`freq-mark freq-mark--${k}`} />))}
+        {parts.flatMap(([k], i) => Array.from({ length: counts[i] ?? 0 }, (_, j) => <span key={`${k}${j}`} className={`freq-mark freq-mark--${k}`} />))}
       </div>
       <p className="freq-text">Out of 10 matches like this: {phrase}.</p>
     </div>
   )
 }
 
-/** The model's own probabilities: the headline ones when it leads, else its stored forecast. */
+/**
+ * The model's own probabilities: the headline ones when it leads, else its stored forecast.
+ * @param {import('../../shared/predictions.mjs').PredMatch} match
+ * @returns {Probs | null}
+ */
 export function modelProbs(match) {
   if (match.probsSource === 'model' && match.probs) return match.probs
   const v = match.modelInfo && match.forecasts?.model?.probs
@@ -242,21 +277,23 @@ export function modelProbs(match) {
   return v.length === 3 ? { home: v[0], draw: v[1], away: v[2] } : { home: v[0], draw: 0, away: v[1] }
 }
 
-const seasonLabel = (y) => (Number.isInteger(y) ? `${y}/${String((y + 1) % 100).padStart(2, '0')}` : null)
+/** @param {number | null | undefined} y */
+const seasonLabel = (y) => (typeof y === 'number' && Number.isInteger(y) ? `${y}/${String((y + 1) % 100).padStart(2, '0')}` : null)
 
 /**
  * Where a model forecast comes from (M-13): the fit, the backtest that let it on the site, and
  * the data credit.
  */
+/** @param {{ info: ModelInfo }} props */
 export function ModelProvenance({ info }) {
-  const league = FDUK_DIVISIONS[info.div] ?? info.div
+  const league = /** @type {Record<string, string>} */ (FDUK_DIVISIONS)[info.div] ?? info.div
   const season = seasonLabel(info.testSeason)
   return (
     <p className="note model-provenance">
       {info.blend
         ? <>A {Math.round(info.blend * 100)}/{Math.round((1 - info.blend) * 100)} blend of the market and a Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>
         : <>Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>}
-      {Number.isFinite(info.skill) && season && <> {info.blend ? 'The blend' : 'It'} beat the closing market in a {season} backtest ({info.n} matches; log-loss skill {(info.skill * 100).toFixed(1)}%).</>}
+      {typeof info.skill === 'number' && Number.isFinite(info.skill) && season && <> {info.blend ? 'The blend' : 'It'} beat the closing market in a {season} backtest ({info.n} matches; log-loss skill {(info.skill * 100).toFixed(1)}%).</>}
       {' '}Data: <a href="https://www.football-data.co.uk" target="_blank" rel="noreferrer">football-data.co.uk</a>.
     </p>
   )
@@ -267,13 +304,19 @@ export function ModelProvenance({ info }) {
 const loadValue = () => import('./value.jsx')
 const LazyTipEv = lazy(() => loadValue().then((m) => ({ default: m.TipEv })))
 const LazyMarketValue = lazy(() => loadValue().then((m) => ({ default: m.MarketValue })))
+/** @param {import('react').ComponentProps<typeof LazyTipEv>} p */
 const TipEv = (p) => <Suspense fallback={<span className="muted">…</span>}><LazyTipEv {...p} /></Suspense>
+/** @param {import('react').ComponentProps<typeof LazyMarketValue>} p */
 const MarketValue = (p) => <Suspense fallback={null}><LazyMarketValue {...p} /></Suspense>
 
 /** Side-by-side comparison of expert votes, the market and the model. */
+/** @param {{ match: ViewMatch }} props */
 export function SignalComparison({ match }) {
   const { consensus: c, home, away, probs, probsSource } = match
+  const mp = modelProbs(match)
+  /** @param {import('../../shared/predictions.mjs').Outcome} k */
   const pct = (k) => (c.n ? Math.round((c.counts[k] / c.n) * 100) : 0)
+  /** @type {import('../../shared/predictions.mjs').Outcome[]} */
   const outcomes = match.draws ? ['home', 'draw', 'away'] : ['home', 'away']
   return (
     <div className="signals">
@@ -317,9 +360,9 @@ export function SignalComparison({ match }) {
         {c.model ? (
           <>
             <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>
-            {modelProbs(match) && <ProbabilityBar probs={modelProbs(match)} source="model" draws={match.draws} home={home} away={away} compact />}
-            {modelProbs(match) && <FrequencyGrid probs={modelProbs(match)} draws={match.draws} home={home} away={away} />}
-            {match.modelInfo && <ModelProvenance info={match.modelInfo} />}
+            {mp && <ProbabilityBar probs={mp} source="model" draws={match.draws} home={home} away={away} compact />}
+            {mp && <FrequencyGrid probs={mp} draws={match.draws} home={home} away={away} />}
+            {match.modelInfo ? <ModelProvenance info={/** @type {ModelInfo} */ (match.modelInfo)} /> : null}
           </>
         ) : (
           <p className="muted">Model unavailable: no fitted model yet.</p>
@@ -329,9 +372,14 @@ export function SignalComparison({ match }) {
   )
 }
 
+/**
+ * @param {Tip} tip @param {ViewMatch} match @param {Record<string, SourceInfo & { url?: string }>} sources
+ * @returns {{ href: string, label: string } | null}
+ */
 function tipLink(tip, match, sources) {
+  /** @param {string} u */
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return null } }
-  const src = sources[tip.source]
+  const src = tip.source ? sources[tip.source] : undefined
   if (src?.url && match.link && host(match.link) === host(src.url)) return { href: match.link, label: `Open this match on ${src.name}` }
   if (src?.url) return { href: src.url, label: `Open ${src.name}` }
   return null
@@ -339,6 +387,7 @@ function tipLink(tip, match, sources) {
 
 /** Every prediction for a match, grouped by provenance. */
 /** Add / remove one prediction on the user's accumulator. Renders nothing without a slip. */
+/** @param {{ option?: import('../../shared/slip.mjs').Selection, match: ViewMatch }} props */
 function SlipToggle({ option, match }) {
   const slip = useSlipContext()
   if (!slip || !option) return null
@@ -358,10 +407,12 @@ function SlipToggle({ option, match }) {
 }
 
 /** Footnote for hidden placeholder picks (B12 browser check: they were listed as model picks). */
+/** @param {number} n */
 const retiredNote = (n) => (n === 0 ? null
   : n === 1 ? ' One pick from the retired placeholder model is hidden: it was not a real prediction.'
     : ` ${n} picks from the retired placeholder model are hidden: they were not real predictions.`)
 
+/** @param {{ match: ViewMatch }} props */
 export function PredictionBreakdown({ match }) {
   const { sources, trackRecord, trackRecordByMarket, statsLoading, generatedAt, slateDate } = useSlateContext()
   const grades = match.result?.tipResults
@@ -374,6 +425,7 @@ export function PredictionBreakdown({ match }) {
     if (match.result || started || !slateDate || !match.sportKey) return new Map()
     return new Map(selectionOptions(match, match.sportKey, slateDate).map((o) => [`${o.market}|${o.pick}`, o]))
   }, [match, slateDate, started])
+  /** @type {Record<string, number>} */
   const order = { expert: 0, market: 1, model: 2 }
   const rows = match.tips
     .map((t, i) => ({ t, i, kind: sourceKind(t.source) }))
@@ -407,16 +459,19 @@ export function PredictionBreakdown({ match }) {
               // source's all-markets rate, 39 % for a SoccerVital correct score and for its
               // match-result pick, which hit 59 %); the all-markets rate, labelled, without one.
               const group = marketGroup(t, match.home, match.away)
-              const mr = trackRecordByMarket?.[t.source]?.[group]
-              const tr = mr?.settled ? mr : trackRecord[t.source]
-              const trNote = mr?.settled ? `${sources[t.source]?.name ?? t.source} on ${group} tips` : `${sources[t.source]?.name ?? t.source}, all markets: no ${group} tips graded yet`
+              const src = t.source ?? ''
+              const byMarket = /** @type {Record<string, Record<string, Record_> | undefined>} */ (trackRecordByMarket)
+              const mr = byMarket?.[src]?.[group]
+              const tr = mr?.settled ? mr : /** @type {Record<string, Record_ | undefined>} */ (trackRecord)[src]
+              const name = sources[src]?.name ?? src
+              const trNote = mr?.settled ? `${name} on ${group} tips` : `${name}, all markets: no ${group} tips graded yet`
               const link = tipLink(t, match, sources)
               return (
                 <tr key={i}>
                   <td><SourceBadge id={t.source} withName /></td>
                   <td><KindTag kind={kind} /></td>
                   <td>{t.market}</td>
-                  <td className="strong">{t.pick}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
+                  <td className="strong">{String(t.pick ?? '')}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r"><TipEv tip={t} match={match} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>

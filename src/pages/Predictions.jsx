@@ -13,6 +13,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
   const deferred = useDeferredValue(filters)
   const facets = useMemo(() => filterFacets(matches), [matches])
   const counts = useMemo(() => {
+    /** @type {Record<string, number>} */
     const c = {}
     for (const m of matches) c[m.sportKey] = (c[m.sportKey] || 0) + 1
     return c

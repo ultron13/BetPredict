@@ -10,9 +10,10 @@ import { useAuth } from '../hooks/useAuth.js'
 import { apiCall } from '../lib/http.js'
 
 /** Start or lengthen the break (POST /api/auth/self-exclusion); resolves to the account. */
-export const selfExclude = async (period) => (await apiCall('POST', '/api/auth/self-exclusion', { period, confirm: true })).user
+export const selfExclude = async (/** @type {string} */ period) =>
+  /** @type {{ user: import('../lib/auth.js').AuthUser }} */ (await apiCall('POST', '/api/auth/self-exclusion', { period, confirm: true })).user
 
-const fmtUntil = (iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const fmtUntil = (/** @type {string} */ iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /** Account settings section: choose a period, confirm, start the break. */
 export function TakeABreakSection() {
@@ -21,9 +22,11 @@ export function TakeABreakSection() {
   const [period, setPeriod] = useState('24h')
   const [understood, setUnderstood] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(/** @type {string | null} */ (null))
+  // Rendered inside the account dialogs, under the auth provider: without one there is no account.
+  if (!auth) return null
   const running = activeExclusion(auth.user)
-  const submit = async (e) => {
+  const submit = async (/** @type {import('react').FormEvent<HTMLFormElement>} */ e) => {
     e.preventDefault()
     if (busy || !understood) return
     setBusy(true)
@@ -31,7 +34,7 @@ export function TakeABreakSection() {
     try {
       auth.setUser(await selfExclude(period))
     } catch (err) {
-      setError(err.message)
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
     }
@@ -65,6 +68,7 @@ export function TakeABreakSection() {
 }
 
 /** What an account sees on every page while its break runs. */
+/** @param {{ until: string, go?: (path: string) => void, onSignOut?: () => void }} props */
 export function BreakScreen({ until, go, onSignOut }) {
   return (
     <section className="break-screen" aria-labelledby="break-title">

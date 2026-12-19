@@ -97,7 +97,7 @@ export function valueAt({ p, odds, interval = null }) {
 }
 
 /**
- * @typedef {{ home: string, away: string, probs?: Record<string, number> | null, probsSource?: string,
+ * @typedef {{ home?: string | null, away?: string | null, probs?: Record<string, number | undefined> | null, probsSource?: string | null,
  *   market?: { intervals?: Record<string, Interval> | null } | null }} ValueMatch
  */
 
@@ -114,6 +114,7 @@ export function valueAt({ p, odds, interval = null }) {
 export function tipValue(tip, match, outcome) {
   if (!tip || !isPrice(tip.odds) || !match?.probs || !outcome) return null
   const p = match.probs[outcome]
+  if (p == null) return null
   const interval = match.probsSource === 'market' ? match.market?.intervals?.[outcome] ?? null : null
   const v = valueAt({ p, odds: tip.odds, interval })
   return v && { ...v, outcome, against: match.probsSource ?? 'unknown' }

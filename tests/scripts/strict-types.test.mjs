@@ -53,6 +53,20 @@ const FLOOR = [
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
   'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
+  // The shared components (iteration 37).
+  'src/components/AgeGate.jsx',
+  'src/components/CommandPalette.jsx', 'src/components/CompareAccumulators.jsx',
+  'src/components/ErrorBoundary.jsx', 'src/components/MatchStats.jsx', 'src/components/MissingSlate.jsx',
+  'src/components/ProviderStatus.jsx', 'src/components/SelfExclusion.jsx', 'src/components/SettledBanner.jsx',
+  'src/components/StaleSlateNotice.jsx', 'src/components/SyncNotice.jsx', 'src/components/TicketsPosted.jsx',
+  'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',
+  // The match list (iteration 38).
+  'src/components/MatchRow.jsx', 'src/components/filters.jsx', 'src/components/predictions.jsx',
+  // The account and assistant components (iteration 39).
+  'src/components/AccountDialogs.jsx', 'src/components/AccountMenu.jsx', 'src/components/AssistantPanel.jsx',
+  'src/components/ConversationHistory.jsx',
+  // Charts, the Backtest panel and the dashboard panels (iteration 40).
+  'src/components/backtest.jsx', 'src/components/charts.jsx', 'src/components/dashboard.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {
@@ -69,6 +83,12 @@ describe('tsconfig.strict.json', () => {
   it('covers every module in shared/ (all of it is strict since iteration 14)', () => {
     const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.mjs') ? [`${dir}/${e.name}`] : []))
     expect(files).toEqual(expect.arrayContaining(walk('shared')))
+  })
+
+  it('covers every component in src/components/ (all of it is strict since iteration 40)', () => {
+    const components = readdirSync(join(ROOT, 'src/components')).filter((f) => f.endsWith('.jsx')).map((f) => `src/components/${f}`)
+    expect(components.length).toBeGreaterThan(0)
+    expect(files).toEqual(expect.arrayContaining(components))
   })
 
   it('has no explicit any in a strict file', () => {

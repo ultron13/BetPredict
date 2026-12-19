@@ -13,22 +13,32 @@ export function midnightText(timeZone = Intl.DateTimeFormat().resolvedOptions().
   const at = zonedToUtc(today, '00:00', zone)
   const local = at && timeZone ? fmtKickoff({ kickoffUtc: at }, timeZone) : null
   if (!local || local === '00:00') return 'midnight'
-  return `midnight ${zone.split('/').pop().replace(/_/g, ' ')} time (${local} your time)`
+  return `midnight ${(zone.split('/').pop() ?? zone).replace(/_/g, ' ')} time (${local} your time)`
 }
 const schedule = () => `New tickets are posted every day at ${midnightText()}.`
 // Why the day's published tickets were rebuilt (accumulatorsMeta.rebuilt.reason).
+/** @type {Record<string, string>} */
 const REBUILT_REASON = {
   excluded: 'a ticket held a match taken off the slate by hand',
   invalid: 'a ticket held a match no longer on the slate, or one match twice',
 }
 
+/**
+ * The slate fields read here. `accumulatorsMeta` is checked field by field: `rebuilt` is an object
+ * from the fetch and `true` from `npm run rebuild-accas`.
+ * @typedef {{ accumulators?: Array<{ status?: unknown }>, accumulatorsMeta?: Record<string, unknown> | null } | null | undefined} PostedSlate
+ */
+const str = (/** @type {unknown} */ v) => (typeof v === 'string' ? v : null)
+
+/** @param {PostedSlate} slate */
 export function postedTickets(slate) {
   const built = (slate?.accumulators || []).filter((a) => a.status === 'built')
-  return { count: built.length, at: slate?.accumulatorsMeta?.builtAt ?? null }
+  return { count: built.length, at: str(slate?.accumulatorsMeta?.builtAt) }
 }
 
 // Each sentence is one <span>: .dash-line is a flex row, where bare text nodes become separate
 // items and the closing "." wrapped onto a line of its own (2026-12-12).
+/** @param {{ slate: PostedSlate, className?: string }} props */
 export default function TicketsPosted({ slate, className = 'dash-line' }) {
   const { count, at } = postedTickets(slate)
   // Tomorrow's tickets, built a day ahead from the previews (I-20): rebuilt until midnight.
@@ -41,13 +51,14 @@ export default function TicketsPosted({ slate, className = 'dash-line' }) {
     )
   }
   if (!count) return <p className={className}><span>No tickets posted for this date. {schedule()}</span></p>
-  const rebuilt = slate?.accumulatorsMeta?.rebuilt
+  const r = slate?.accumulatorsMeta?.rebuilt
+  const rebuilt = r && typeof r === 'object' ? { reason: str(/** @type {Record<string, unknown>} */ (r).reason), previousBuiltAt: str(/** @type {Record<string, unknown>} */ (r).previousBuiltAt) } : null
   return (
     <p className={className}><span>
       {count} ticket{count === 1 ? '' : 's'} posted{' '}
       {at ? <time dateTime={at}>{fmtDateTime(at)}</time> : 'with the daily update'}.{' '}
       {rebuilt?.previousBuiltAt && (
-        <>Rebuilt then: {REBUILT_REASON[rebuilt.reason] ?? 'a published ticket was found to be wrong'} (first posted <time dateTime={rebuilt.previousBuiltAt}>{fmtDateTime(rebuilt.previousBuiltAt)}</time>).{' '}</>
+        <>Rebuilt then: {(rebuilt.reason && REBUILT_REASON[rebuilt.reason]) || 'a published ticket was found to be wrong'} (first posted <time dateTime={rebuilt.previousBuiltAt}>{fmtDateTime(rebuilt.previousBuiltAt)}</time>).{' '}</>
       )}
       {schedule()}
     </span></p>

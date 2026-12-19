@@ -9,26 +9,31 @@ import { teamKey } from '../../shared/identity.mjs'
 
 const MAX_TEAMS = 8
 
-const norm = (s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const norm = (/** @type {unknown} */ s) => String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /**
  * Build the list for a query. Pages and actions match on label and keywords;
  * teams (only when typing ≥ 2 characters) match from the start of a word in the team's name,
  * as listed or in full ("Man City" is also "manchester city").
+ * @typedef {{ id: string, group: string, label: string, hint?: string | null, Icon?: import('lucide-react').LucideIcon,
+ *   keywords?: string, run?: () => void, team?: string }} PaletteItem
+ * @param {PaletteItem[]} commands @param {Array<{ home?: string | null, away?: string | null }>} matches @param {string} query
+ * @returns {PaletteItem[]}
  */
 export function paletteItems(commands, matches, query) {
   const q = norm(query).trim()
-  const hit = (c) => !q || norm(`${c.label} ${c.keywords ?? ''}`).includes(q)
+  const hit = (/** @type {PaletteItem} */ c) => !q || norm(`${c.label} ${c.keywords ?? ''}`).includes(q)
   const items = commands.filter(hit)
   if (q.length >= 2) {
     const seen = new Set()
     for (const m of matches) {
       for (const team of [m.home, m.away]) {
+        if (!team) continue
         const key = norm(team)
         // Match from the start of a word, so "ars" finds Arsenal, not "Stars" or "Bears"; in the
         // name as listed or the full one, so "manchester" finds Man City and "tottenham
         // hotspur" finds Tottenham (as the Predictions search does).
-        const starts = (name) => name.startsWith(q) || name.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))
+        const starts = (/** @type {string} */ name) => name.startsWith(q) || name.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))
         const wordStart = starts(key) || starts(teamKey(team))
         if (seen.has(key) || !wordStart) continue
         seen.add(key)
@@ -53,8 +58,8 @@ export function CommandPalette({ open, ...props }) {
 function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const dialogRef = useRef(null)
-  const listRef = useRef(null)
+  const dialogRef = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const listRef = useRef(/** @type {HTMLUListElement | null} */ (null))
   const items = useMemo(() => paletteItems(commands, matches, query), [commands, matches, query])
 
   // Focus starts in the search box, Tab stays in the dialog, and focus returns on close.
@@ -65,13 +70,13 @@ function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [active])
 
-  const run = (item) => {
+  const run = (/** @type {PaletteItem | undefined} */ item) => {
     if (!item) return
     onClose()
     if (item.team) onTeam(item.team)
-    else item.run()
+    else item.run?.()
   }
-  const onKeyDown = (e) => {
+  const onKeyDown = (/** @type {import('react').KeyboardEvent<HTMLInputElement>} */ e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (items.length ? (i + 1) % items.length : 0)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (items.length ? (i - 1 + items.length) % items.length : 0)) }
     else if (e.key === 'Enter') { e.preventDefault(); run(items[active]) }

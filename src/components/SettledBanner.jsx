@@ -29,8 +29,15 @@ export const MAX_SEEN = 500
  * signing out shows the browser's list, so dropping them lost every "pending" mark and
  * the notice never came (2026-12-14). The map keeps the MAX_SEEN most recently seen.
  */
+/**
+ * @template {{ id: string, status: string }} B
+ * @param {B[]} bets
+ * @param {Record<string, string>} seen
+ * @returns {{ settled: B[], next: Record<string, string> }}
+ */
 export function diffSettled(bets, seen) {
   const next = { ...seen }
+  /** @type {B[]} */
   const settled = []
   for (const b of bets) {
     const before = seen[b.id]
@@ -43,17 +50,24 @@ export function diffSettled(bets, seen) {
   return { settled, next }
 }
 
+/** @param {number} n @param {string | undefined} c */
 const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
 
+/** @typedef {ReturnType<typeof useTrackedBets>[number]} TrackedBet */
+
+/** @param {TrackedBet} b */
 function describe(b) {
   if (b.status === 'won') return <><strong>{b.name}</strong> won{b.profit != null && <> ({signed(b.profit, b.currency)})</>}</>
   if (b.status === 'lost') return <><strong>{b.name}</strong> lost</>
   return <><strong>{b.name}</strong> was void</>
 }
 
+/**
+ * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null | undefined, go: (path: string) => void }} props
+ */
 export function SettledBanner({ slate, go }) {
   const bets = useTrackedBets(slate)
-  const [news, setNews] = useState([])
+  const [news, setNews] = useState(/** @type {TrackedBet[]} */ ([]))
   useEffect(() => {
     const { settled, next } = diffSettled(bets, readSeen())
     try { window.localStorage.setItem(SEEN_KEY, JSON.stringify(next)) } catch { /* storage blocked: notices may repeat */ }
