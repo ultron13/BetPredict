@@ -1,7 +1,7 @@
 // Phase 3: the backtesting dashboard on the Analytics page (src/components/backtest.jsx).
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
-import { BacktestDashboard, backtestFilters, backtestUrl, yieldText } from '../../src/components/backtest.jsx'
+import { BacktestDashboard, backtestFilters, backtestUrl, yieldText, historyText } from '../../src/components/backtest.jsx'
 import { trackRecordLedger, backtestReport } from '../../scripts/lib/track-record.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -22,6 +22,23 @@ describe('backtest helpers', () => {
     expect(yieldText(0.0321)).toBe('+3.2%')
     expect(yieldText(-0.04)).toBe('−4.0%')
     expect(yieldText(null)).toBe('—')
+  })
+})
+
+describe('historyText (iteration 50)', () => {
+  const report = (history) => ({ ...backtestReport(rows), windowDays: 31, history })
+  it('says where the record comes from', () => {
+    expect(historyText(report(undefined))).toBeNull()
+    expect(historyText(report({ archive: 'ok', archivedDays: 40, windowFrom: '2026-12-01' })))
+      .toBe('Graded predictions from 1 Dec 2026 to 3 Dec 2026: the last 31 days of stored slates, and 40 earlier days from the archive, kept as they were last graded.')
+    expect(historyText(report({ archive: 'ok', archivedDays: 1, windowFrom: '2026-12-01' }))).toContain('and 1 earlier day from the archive')
+    expect(historyText(report({ archive: 'none', archivedDays: 0, windowFrom: '2026-12-01' }))).toMatch(/stored slates\. Earlier days join from the archive as they leave that window\.$/)
+    expect(historyText(report({ archive: 'unavailable', archivedDays: 0, windowFrom: '2026-12-01' }))).toMatch(/stored slates only\. The archive of earlier days could not be read just now\.$/)
+  })
+  it('shows it on the dashboard', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => json(report({ archive: 'ok', archivedDays: 2, windowFrom: '2026-12-01' }))))
+    render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
+    expect(await screen.findByText(/and 2 earlier days from the archive/)).toBeInTheDocument()
   })
 })
 

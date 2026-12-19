@@ -203,6 +203,54 @@ export async function pruneOld(today = new Date().toISOString().slice(0, 10)) {
   if (await c.zRemRangeByScore(INDEX, 0, cutoff)) await c.incr(REV)
 }
 
+// The graded-prediction archive (Phase 3: a track record longer than the retained window).
+// One key per slate date holds that day's ledger rows (scripts/lib/track-record.mjs), with no
+// TTL; settlement rewrites a day while it is retained, so once it leaves the window its record
+// stays as it was last graded. The index lists the archived dates by day number.
+export const ARCHIVE_KEY = (/** @type {string} */ date) => `archive:ledger:${date}`
+export const ARCHIVE_INDEX = 'archive:ledger:dates'
+
+/**
+ * Store `date`'s graded-prediction rows; no rows removes the day (an unsettled or emptied day).
+ * @param {string} date @param {unknown[]} rows
+ */
+export async function saveLedgerDay(date, rows) {
+  const c = await getClient()
+  if (!rows.length) {
+    await c.del(ARCHIVE_KEY(date))
+    await c.zRem(ARCHIVE_INDEX, date)
+    return
+  }
+  await c.set(ARCHIVE_KEY(date), await pack(rows))
+  await c.zAdd(ARCHIVE_INDEX, [{ score: epochDay(date), value: date }])
+}
+
+/**
+ * The archived days before `before` (exclusive; all when omitted), oldest first, each as the
+ * stored rows. A day that cannot be read is skipped and logged, as a corrupt slate is.
+ * @param {{ before?: string }} [opts]
+ * @returns {Promise<Array<{ date: string, rows: unknown[] }>>}
+ */
+export async function getLedgerArchive({ before } = {}) {
+  const c = await getClient()
+  const dates = (await c.zRange(ARCHIVE_INDEX, 0, -1)).filter((d) => !before || d < before)
+  if (!dates.length) return []
+  const raws = await c.mGet(dates.map(ARCHIVE_KEY))
+  /** @type {Array<{ date: string, rows: unknown[] }>} */
+  const days = []
+  for (const [i, raw] of raws.entries()) {
+    if (raw == null) continue
+    try {
+      const rows = await unpack(raw)
+      if (Array.isArray(rows)) days.push({ date: dates[i], rows })
+      else logger('error', 'ledger_archive_invalid', { date: dates[i] })
+    } catch (e) {
+      logger('error', 'ledger_archive_unreadable', { date: dates[i], error: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  return days
+}
+
 /** The slates' revision (0 before the first write). */
 export async function getRev() {
   const c = await getClient()

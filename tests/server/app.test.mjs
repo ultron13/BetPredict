@@ -146,6 +146,33 @@ describe('API', () => {
     expect(store.getSlates).toHaveBeenCalledTimes(1) // the retained slates and the ledger are cached
   })
 
+  it('GET /api/backtest adds the archived days before the window, each fixture once (iteration 50)', async () => {
+    const priced = match({ id: 'bt', home: 'Lyon', away: 'Nice', league: 'Ligue 1', tips: [{ source: 'oddsapi', market: 'Match Result', pick: 'Lyon to win', odds: 2.5, oddsKind: 'bookmaker' }], result: { status: 'won', score: '1-0', tip: { source: 'oddsapi', market: 'Match Result' }, tipResults: ['won'] } })
+    const row = (date, extra = {}) => ({ date, sport: 'football', league: 'Serie A', source: 'oddsapi', market: 'Match Result', grade: 'lost', odds: 2, fixture: `football|x|y|${date}`, ...extra })
+    const getLedgerArchive = vi.fn(async ({ before } = {}) => [
+      { date: '2026-11-20', rows: [row('2026-11-20'), { junk: true }] },
+      { date: '2026-12-03', rows: [row('2026-12-03')] }, // inside the window: ignored even if returned
+    ].filter((d) => !before || d.date < before))
+    const lines = []
+    const app = createApp({ store: fakeStore({ '2026-12-03': slate('2026-12-03', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [priced] }]) }, { getLedgerArchive }), log: (level, event, fields) => lines.push({ level, event, ...fields }) })
+    const res = await request(app).get('/api/backtest')
+    expect(res.status).toBe(200)
+    expect(getLedgerArchive).toHaveBeenCalledWith({ before: '2026-12-03' })
+    expect(res.body.history).toEqual({ archive: 'ok', archivedDays: 1, windowFrom: '2026-12-03' })
+    expect(res.body.overall).toMatchObject({ won: 1, lost: 1, n: 2, staked: 2, profit: 0.5 })
+    expect(res.body.facets).toMatchObject({ from: '2026-11-20', to: '2026-12-03', leagues: ['Ligue 1', 'Serie A'] })
+    expect(lines).toContainEqual(expect.objectContaining({ event: 'ledger_archive_rows_dropped', dropped: 1 }))
+
+    const failing = createApp({ store: fakeStore({ '2026-12-03': slate('2026-12-03', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [priced] }]) }, { getLedgerArchive: async () => { throw new Error('down') } }), log: silent })
+    const partial = await request(failing).get('/api/backtest')
+    expect(partial.status).toBe(200)
+    expect(partial.body.history).toMatchObject({ archive: 'unavailable', archivedDays: 0 })
+    expect(partial.body.overall).toMatchObject({ won: 1, n: 1 })
+
+    const plain = await request(createApp({ store: fakeStore(data) })).get('/api/backtest')
+    expect(plain.body.history).toMatchObject({ archive: 'none', archivedDays: 0, windowFrom: '2026-12-01' })
+  })
+
   it('GET /api/stats?days= limits the window and rejects other periods', async () => {
     const app = createApp({ store: fakeStore(data) })
     const week = await request(app).get('/api/stats?days=7')

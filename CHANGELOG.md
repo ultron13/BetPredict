@@ -12,6 +12,9 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- A track record longer than 31 days: each settle run archives every retained day's graded
+  predictions (`archive:ledger:{date}`, no expiry), and the backtest adds the archived days
+  before the window, counting each fixture once. The dashboard says how far back it goes.
 - The track record grades Asian and European handicap, draw no bet and double chance tips
   from the final score; quarter lines can be half won or half lost, and the backtest prices
   them exactly (`gradeTip` in `shared/predictions.mjs`).
