@@ -100,6 +100,15 @@ describe('rebuild-accas (ACCA-T-10)', () => {
     await expect(run({ dataDir: empty, store, log: () => {} })).rejects.toThrow(/no slate/)
   })
 
+  it('refuses a snapshot that is not a usable slate, and leaves the file as it was', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'bp-rebuild-'))
+    const broken = { slateDate: '2026-12-04', sports: [{ key: 'football', matches: [{ id: 'm1', home: 'A' }] }] }
+    await writeFile(join(dir, 'predictions.json'), JSON.stringify(broken))
+    const store = memoryStore([], { down: true })
+    await expect(run({ dataDir: dir, store, log: () => {} })).rejects.toThrow(/is not a usable slate: .*away/)
+    expect(JSON.parse(await readFile(join(dir, 'predictions.json'), 'utf8'))).toEqual(broken)
+  })
+
   it('keeps the raw tips while building from the normalised slate', () => {
     const s = rebuild(stored(), { now: new Date('2026-12-05T00:00:00Z') })
     expect(s.sports[0].matches[0].tips[1]).toMatchObject({ source: 'model', prob: 0.9 })

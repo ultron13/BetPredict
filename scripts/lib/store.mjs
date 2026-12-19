@@ -257,15 +257,34 @@ export async function getRev() {
   return Number((await c.get(REV)) ?? 0)
 }
 
-/** A stored summary ({ rev, at, value }) or null. */
-/** @param {string} name */
+/**
+ * A precomputed summary: the slate revision it was computed at, when (ms since the epoch), and the
+ * value. The value is whatever the reader stored under that name; the reader also checks `rev`
+ * and `at` before using it.
+ * @typedef {{ rev: number, at: number, value: unknown }} StoredSummary
+ */
+
+/** @param {unknown} v @returns {v is StoredSummary} */
+const isStoredSummary = (v) => v != null && typeof v === 'object' && 'value' in v
+  && 'rev' in v && Number.isFinite(v.rev) && 'at' in v && Number.isFinite(v.at)
+
+/**
+ * A stored summary, or null when there is none or it is not one (logged, so the reader
+ * computes it afresh instead of serving a broken value).
+ * @param {string} name
+ * @returns {Promise<StoredSummary | null>}
+ */
 export async function getSummary(name) {
   const c = await getClient()
-  return unpack(await c.get(SUMMARY(name)))
+  const value = await unpack(await c.get(SUMMARY(name)))
+  if (value == null) return null
+  if (isStoredSummary(value)) return value
+  logger('warn', 'stored_summary_invalid', { name })
+  return null
 }
 
 /** Store a summary for an hour at most; readers also check its revision and age. */
-/** @param {string} name @param {unknown} summary */
+/** @param {string} name @param {StoredSummary} summary */
 export async function saveSummary(name, summary) {
   const c = await getClient()
   await c.set(SUMMARY(name), await pack(summary), { EX: 3600 })

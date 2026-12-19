@@ -21,6 +21,7 @@ import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { summariseAccumulators } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
+import { checkStoredSlate } from './lib/stored-slate.mjs'
 import { loadExcludedMatches, dropExcludedMatches } from './lib/exclusions.mjs'
 import { localDate, slateZone } from '../shared/dates.mjs'
 
@@ -30,14 +31,11 @@ export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
 /**
- * A stored slate, as this script reads and rebuilds it (the parts the exclusions, the AI summaries
- * and the ticket builder use). Stored JSON: the builder and `materialise` see it through their own
- * slate types.
- * @typedef {import('./lib/acca-ai.mjs').AiAcca & { legs: Array<import('./lib/acca-ai.mjs').AiLeg & { matchId: string }> }} RTicket
- * @typedef {{ slateDate: string, sports?: import('./lib/exclusions.mjs').ExSport[], totals?: { sports: number, matches: number, tips: number },
- *   ingest?: { tipsBySource?: object }, accumulators?: RTicket[], accumulatorsMeta?: { rebuiltSizes?: number[], [k: string]: unknown },
- *   sources?: import('./lib/acca-ai.mjs').AiSources, [k: string]: unknown }} RSlate
- * @typedef {{ getClient: () => Promise<unknown>, getSlate: (date: string) => Promise<unknown>, listDates: () => Promise<string[]>,
+ * A stored slate, as this script reads and rebuilds it: the store's checked slate type, with the
+ * source names the AI summaries print.
+ * @typedef {import('./lib/slate.mjs').SlTicket} RTicket
+ * @typedef {import('./lib/slate.mjs').SlSlate & { sources?: import('./lib/acca-ai.mjs').AiSources }} RSlate
+ * @typedef {{ getClient: () => Promise<unknown>, getSlate: (date: string) => Promise<RSlate | null>, listDates: () => Promise<string[]>,
  *   saveSlate(date: string, slate: RSlate): Promise<unknown>, closeStore: () => Promise<unknown> }} RStore
  */
 
@@ -58,19 +56,17 @@ export function rebuild(slate, { now = new Date(), sizes = null, excluded = [] }
   const cutoff = slate.slateDate && today != null && slate.slateDate >= today ? { now } : {}
   if (sizes?.length) {
     const only = ACCA_SIZES.filter((n) => sizes.includes(n) || sizesHit.includes(n))
-    const fresh = /** @type {RTicket[]} */ (buildAccumulators(normalizeSlate(asAccSlate(slate)), { sizes: only, ...cutoff }))
+    const fresh = buildAccumulators(normalizeSlate(slate), { sizes: only, ...cutoff })
     const kept = (slate.accumulators || []).filter((a) => !only.includes(a.size))
     slate.accumulators = [...kept, ...fresh].sort((a, b) => a.size - b.size || (a.ticket ?? 1) - (b.ticket ?? 1))
     slate.accumulatorsMeta = { ...(slate.accumulatorsMeta || {}), rebuiltSizes: only, rebuiltAt: now.toISOString(), ...note }
     return slate
   }
-  slate.accumulators = /** @type {RTicket[]} */ (buildAccumulators(normalizeSlate(asAccSlate(slate)), cutoff))
+  slate.accumulators = buildAccumulators(normalizeSlate(slate), cutoff)
   slate.accumulatorsMeta = { builtAt: now.toISOString(), rebuilt: true, ai: { status: 'skipped', count: 0, note: 'rebuilt without AI summaries' }, ...note }
   return slate
 }
 
-/** The slate as the ticket builder reads it. @param {RSlate} slate */
-const asAccSlate = (slate) => /** @type {import('../shared/accumulators.mjs').AccSlate} */ (/** @type {unknown} */ (slate))
 
 /** `--sizes 2,4,5` (or `--sizes=2,4,5`) → [2, 4, 5]; null when absent. Unknown sizes are an error. @param {string[]} args */
 export function parseSizes(args) {
@@ -101,7 +97,7 @@ export async function run({
     if (sizes) {
       // Only the new tickets: summarise them and add the count to the kept report.
       const meta = slate.accumulatorsMeta ?? (slate.accumulatorsMeta = {})
-      const rebuilt = meta.rebuiltSizes ?? sizes
+      const rebuilt = Array.isArray(meta.rebuiltSizes) ? meta.rebuiltSizes.filter((n) => typeof n === 'number') : sizes
       const fresh = (slate.accumulators ?? []).filter((a) => rebuilt.includes(a.size))
       const max = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
       const r = await summarise(fresh, { apiKey: aiKey, model: aiModel, sources: slate.sources, log, max: Number.isInteger(max) ? max : rebuilt.length })
@@ -125,13 +121,13 @@ export async function run({
   try {
     const target = date ?? dates[0]
     if (target && dates.includes(target)) {
-      const slate = /** @type {RSlate | null} */ (await store.getSlate(target))
+      const slate = await store.getSlate(target)
       if (slate) {
         rebuild(slate, { now, sizes, excluded: list })
         await addAi(slate)
         await store.saveSlate(target, slate)
-        const slates = (await Promise.all(dates.map((d) => (d === target ? slate : store.getSlate(d))))).filter(Boolean)
-        await materialise(/** @type {import('./lib/stats.mjs').StatsSlate[]} */ (slates), dates, dataDir)
+        const slates = (await Promise.all(dates.map((d) => (d === target ? slate : store.getSlate(d))))).filter(/** @returns {s is RSlate} */ (s) => s != null)
+        await materialise(slates, dates, dataDir)
         log(`[rebuild-accas] ${target} (Redis): tickets per size ${perSize(slate.accumulators)}`)
         return { date: target, from: 'redis', accumulators: slate.accumulators }
       }
@@ -140,7 +136,11 @@ export async function run({
     // Fallback: the snapshot of the latest slate.
     const file = join(dataDir, 'predictions.json')
     if (!existsSync(file)) throw new Error(`no slate for ${target ?? 'the latest date'} in Redis and no ${file}`)
-    const slate = /** @type {RSlate} */ (JSON.parse(await readFile(file, 'utf8')))
+    // Checked as a stored slate is (store.mjs readSlate): the slate model, as the pipeline wrote it.
+    const raw = JSON.parse(await readFile(file, 'utf8'))
+    const checked = checkStoredSlate(raw)
+    if ('problems' in checked) throw new Error(`${file} is not a usable slate: ${checked.problems.join('; ')}`)
+    const slate = /** @type {RSlate} */ (raw)
     if (date && slate.slateDate !== date) throw new Error(`the snapshot holds ${slate.slateDate}, not ${date}; start Redis to rebuild other dates`)
     rebuild(slate, { now, sizes, excluded: list })
     await addAi(slate)
