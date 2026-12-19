@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { parseOpenLigaMatches, openLigaResults, englishName, OPENLIGADB_LEAGUES, OPENLIGADB_UA } from '../../scripts/lib/openligadb.mjs'
 import { lookup } from '../../scripts/lib/settlement.mjs'
 import { markResultSources } from '../../shared/coverage.mjs'
-import { match, tip, slate, clone } from '../fixtures.mjs'
+import { match, tip, slate, clone, partial } from '../fixtures.mjs'
 import { collectResults } from '../../scripts/lib/results.mjs'
 import { run } from '../../scripts/settle.mjs'
 import { stubNetwork } from './net.mjs'
@@ -77,13 +77,13 @@ describe('I-24 OpenLigaDB as a result source', () => {
   })
 
   it('IMP-24-18 fetches each league once with an identifying user agent, and records a failure without stopping', async () => {
-    const fetchJson = vi.fn(async (url) => { if (url.includes('uecl')) throw Object.assign(new Error('HTTP 503'), { status: 503 }); return url.includes('/uel2026/') ? UEL : [] })
+    const fetchJson = vi.fn(async (/** @type {string} */ url, /** @type {{ headers: Record<string, string> }} */ _opts) => { if (url.includes('uecl')) throw Object.assign(new Error('HTTP 503'), { status: 503 }); return url.includes('/uel2026/') ? UEL : [] })
     const report = { errors: [] }
     const out = await openLigaResults({ fetchJson, now: NOW, tz: TZ, report })
     expect(fetchJson).toHaveBeenCalledTimes(OPENLIGADB_LEAGUES.length)
     for (const [url, opts] of fetchJson.mock.calls) {
       expect(url).toMatch(/^https:\/\/api\.openligadb\.de\/getmatchdata\/[a-z0-9]+\/\d{4}$/)
-      expect(opts.headers['User-Agent']).toBe(OPENLIGADB_UA)
+      expect(opts?.headers['User-Agent']).toBe(OPENLIGADB_UA)
     }
     expect(OPENLIGADB_UA).toMatch(/^BetPredict\/\S+ \(\+https:\/\//)
     expect(out.finals).toHaveLength(7)
@@ -111,9 +111,9 @@ describe('I-24 OpenLigaDB as a result source', () => {
     expect(collected.olFixtures).toHaveLength(8)
     const ben = match({ id: 'ben', home: 'Benfica', away: 'OFI Crete', league: 'Europa League', kickoffUtc: '2026-12-10T20:00:00.000Z', tips: [tip('sk', 'Match Result', 'Benfica to win')] })
     const slates = { '2026-12-10': slate('2026-12-10', [{ key: 'football', matches: [ben] }]) }
-    const store = { getClient: async () => {}, closeStore: async () => {}, listDates: async () => ['2026-12-10'], getSlate: async (d) => clone(slates[d]), saveSlate: async (d, x) => { slates[d] = x } }
+    const store = partial({ getClient: async () => {}, closeStore: async () => {}, listDates: async () => ['2026-12-10'], getSlate: async (d) => clone(slates[d]), saveSlate: async (d, x) => { slates[d] = x }, saveLedgerDay: async () => {} })
     const dataDir = await mkdtemp(join(tmpdir(), 'bp-ol-'))
-    const out = await run({ dataDir, store, collect: async () => ({ ...collected, report: { ...collected.report, fdChecked: true, fdTo: '2026-12-12' } }), fetchHtml: async () => '', env: {}, now: () => NOW, log: { log: () => {}, warn: () => {} } })
+    const out = await run({ dataDir, store, collect: async () => ({ ...collected, report: { ...collected.report, fdChecked: true, fdTo: '2026-12-12' } }), fetchHtml: async () => '', env: {}, now: () => NOW, log: partial({ log: () => {}, warn: () => {} }) })
     expect(out.settled).toBe(1)
     const m = slates['2026-12-10'].sports[0].matches[0]
     expect(m.result).toMatchObject({ status: 'won', score: '6-1', source: 'OpenLigaDB' }) // IMP-24-23

@@ -4,6 +4,7 @@ import {
   pav, fitPlatt, fitBeta, fitIsotonic, powerMap, fitPowerMap, reliabilityBins, ece, murphy,
   walkForward, calibrationMethodFor, oneVsRest, logisticFit, MIN_ISOTONIC, MIN_CALIBRATION,
 } from '../../shared/calibration.mjs'
+import { partial } from '../fixtures.mjs'
 
 // "Perfectly calibrated" data without randomness: at each forecast p, weight p on y = 1 and
 // 1 − p on y = 0, i.e. the outcome frequency equals the forecast exactly.
@@ -153,8 +154,7 @@ describe('stats: calibration report of the frozen forecasts', () => {
   it('forecastScores reports calibration per forecaster', async () => {
     const { forecastScores } = await import('../../scripts/lib/stats.mjs')
     const m = (score, probs) => ({ result: { score }, forecasts: { market: { probs, commenceAt: '2026-12-04T15:00:00Z', createdAt: '2026-12-04T10:00:00Z' } } })
-    const out = forecastScores([m('2-0', [0.5, 0.3, 0.2]), m('1-1', [0.5, 0.3, 0.2])])
-    expect(out.calibration.market).toMatchObject({ forecasts: 2, points: 6, bins: null })
-    expect(out.calibration.model).toMatchObject({ forecasts: 0, points: 0 })
+    const out = forecastScores([m('2-0', [0.5, 0.3, 0.2]), m('1-1', [0.5, 0.3, 0.2])].map((x) => partial(x)))
+    expect(out).toMatchObject({ calibration: { market: { forecasts: 2, points: 6, bins: null }, model: { forecasts: 0, points: 0 } } })
   })
 })

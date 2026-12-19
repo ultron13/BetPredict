@@ -162,7 +162,7 @@ describe('tsconfig.json (the base check)', () => {
 
 // Iteration 56: the tests are type-checked too (loose base settings). Every test file is checked
 // except the ones in "exclude", which still have errors; lower MAX_EXCLUDED as files are fixed.
-const MAX_EXCLUDED = 66
+const MAX_EXCLUDED = 40
 describe('tsconfig.tests.json (the test check)', () => {
   const tests = JSON.parse(readFileSync(join(ROOT, 'tsconfig.tests.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
 

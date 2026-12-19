@@ -19,7 +19,8 @@ import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mj
  * @typedef {{ source: string, hg: number | null, ag: number | null, extra: ScrapedTip[], home: string, away: string,
  *   link: string, league?: string | null, kickoffUtc?: string, kickoff?: string, matchDate?: string }} ProviderEntry
  *   one source's verdict on a match, keyed by `normName(home)|normName(away)`
- * @typedef {{ status: 'ok' | 'empty' | 'error' | 'partial', count: number, error?: string, at: string }} ProviderReport
+ * @typedef {{ status: 'ok' | 'empty' | 'error' | 'partial', count: number, error?: string, at: string,
+ *   listed?: number, note?: string }} ProviderReport (listed and note: what a dated list held, e.g. SoccerVital)
  * @typedef {{ slug: string, home: string, away: string, kickoff: string, kickoffUtc?: string, league?: string, link: string }} Fixture
  * @typedef {{ key: string, name: string, icon: string, draws: boolean }} SportDef
  * @typedef {{ path: string, home: string, away: string }} ArticleLink

@@ -7,6 +7,7 @@ import { scoreMatrix } from '../../shared/models/score-matrix.mjs'
 import { dcForecaster, marketForecaster, seasonOf, newcomerPrior, SPARSE_RIDGE } from '../../scripts/lib/models/dc-walkforward.mjs'
 import { walkForwardBacktest } from '../../scripts/lib/backtest.mjs'
 
+/** @returns {import('../../scripts/lib/models/dc-walkforward.mjs').WfGame[]} */
 function promotionLeague({ seed = 8, seasons = 4 } = {}) {
   const { matches, truth } = syntheticLeague({ seed, seasons })
   const weak = Object.keys(truth.attack).sort((a, b) => (truth.attack[a] - truth.defence[a]) - (truth.attack[b] - truth.defence[b])).slice(0, 3)
@@ -16,7 +17,7 @@ function promotionLeague({ seed = 8, seasons = 4 } = {}) {
     const s = seasonOf(`${m.date}T15:00:00Z`) - s0
     const { lambda, mu, rho } = dcRates(truth, m.home, m.away)
     const [h, d, a] = outcomeProbs(scoreMatrix(lambda, mu, rho)).map((p) => 1 / (p * 1.04))
-    return { id: `${m.date} ${m.home} ${m.away}`, kickoff: `${m.date}T15:00:00Z`, home: name(m.home, s), away: name(m.away, s), hg: m.hg, ag: m.ag, closing: { home: h, draw: d, away: a } }
+    return { id: `${m.date} ${m.home} ${m.away}`, kickoff: `${m.date}T15:00:00Z`, home: name(m.home, s), away: name(m.away, s), hg: m.hg, ag: m.ag, closing: { home: h, draw: d, away: a }, closingSource: /** @type {const} */ ('pinnacle') }
   })
 }
 
@@ -33,7 +34,8 @@ describe('the newcomer prior (M33-1)', () => {
 
   it('a team with no match gets the prior instead of no forecast; abstain mode still abstains', () => {
     const games = promotionLeague({ seasons: 2 })
-    const g = { id: 'x', kickoff: '2025-08-20T15:00:00Z', home: 'Brand New FC', away: games[0].home }
+    /** @type {import('../../scripts/lib/models/dc-walkforward.mjs').WfGame} */
+    const g = { id: 'x', kickoff: '2025-08-20T15:00:00Z', home: 'Brand New FC', away: games[0].home, hg: 0, ag: 0, closing: null, closingSource: null }
     expect(dcForecaster({ sparse: 'prior' })(g, games).probs.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9)
     expect(dcForecaster()(g, games)).toBeNull()
   })

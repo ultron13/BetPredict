@@ -7,7 +7,7 @@ import request from 'supertest'
 import { slate, match } from '../fixtures.mjs'
 
 vi.mock('../../scripts/lib/stats.mjs', async (importOriginal) => {
-  const real = await importOriginal()
+  const real = /** @type {typeof import('../../scripts/lib/stats.mjs')} */ (await importOriginal())
   return {
     ...real,
     computeStats: vi.fn(real.computeStats),

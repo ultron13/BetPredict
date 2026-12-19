@@ -42,10 +42,12 @@ describe('route preload', () => {
   })
 
   describe('the Vite plugin', () => {
+    /** The hooks as routePreload defines them: an object hook with a handler, and a plain generateBundle. */
+    /** @type {{ apply?: unknown, transformIndexHtml: { handler: () => unknown }, generateBundle: (this: object, ...args: unknown[]) => void } | undefined} */
     let plugin
     afterEach(() => { plugin = undefined })
     it('emits the script and loads it from the page head, only in builds', () => {
-      plugin = routePreload(['/analytics'])
+      plugin = /** @type {NonNullable<typeof plugin>} */ (/** @type {unknown} */ (routePreload(['/analytics'])))
       expect(plugin.apply).toBe('build')
       expect(plugin.transformIndexHtml.handler()).toEqual([])
       const emitted = []

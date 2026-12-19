@@ -120,7 +120,7 @@ test('S-12 pages and the API send Permissions-Policy', async ({ page, request })
   expect(doc.headers()['permissions-policy']).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()')
   expect((await request.get('/api/health')).headers()['permissions-policy']).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()')
   // The browser applies it: geolocation is refused without a prompt.
-  expect(await page.evaluate(() => document.featurePolicy?.allowsFeature?.('geolocation') ?? 'unsupported')).toBe(false)
+  expect(await page.evaluate(() => /** @type {Document & { featurePolicy?: { allowsFeature?: (f: string) => boolean } }} */ (document).featurePolicy?.allowsFeature?.('geolocation') ?? 'unsupported')).toBe(false)
 })
 
 test('S-14 the next days load without their tickets; the day switch still has their counts', async ({ page }) => {
@@ -148,7 +148,7 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   await expect(page.locator('.match').first()).toBeVisible()
   await page.waitForTimeout(3500) // Chrome warns about an unused preload a few seconds after load
   expect(undated).toHaveLength(1) // the preload, reused by the app's fetch
-  expect(await page.evaluate(() => document.querySelector('link[rel="preload"][href="/api/slate?legs=packed"]')?.as)).toBe('fetch')
+  expect(await page.evaluate(() => /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel="preload"][href="/api/slate?legs=packed"]'))?.as)).toBe('fetch')
 
   undated.length = 0
   await page.goto(`/results?date=${YESTERDAY}`)
@@ -213,7 +213,7 @@ test('in Tokyo the Builder lists a 19:45 UTC kick-off at 04:45 the next day, not
   await expect.poll(() => teams).not.toBeNull()
   const [y, mo, d] = TODAY.split('-').map(Number)
   const next = new Date(Date.UTC(y, mo - 1, d + 1, 12)).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
-  await page.getByRole('searchbox').first().fill(teams.split(' v ')[0])
+  await page.getByRole('searchbox').first().fill(String(teams).split(' v ')[0])
   await expect(page.locator('.pick-teams').filter({ hasText: teams }).first()).toHaveText(new RegExp(`${teams} ${next} 04:45$`))
   await ctx.close()
 })

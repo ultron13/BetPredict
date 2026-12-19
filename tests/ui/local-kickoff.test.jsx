@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { fmtKickoff, localDateOf } from '../../src/lib/format.js'
 import { enrichSlate, kickoffDay } from '../../src/lib/matches.js'
 import { slate, match } from '../fixtures.mjs'
+import { partial } from '../fixtures.mjs'
 
 describe('kick-offs in the viewer\'s time zone', () => {
   it('formats the UTC instant in the given zone, and a bare time as stated', () => {
@@ -39,15 +40,17 @@ describe('kick-offs in the viewer\'s time zone', () => {
 describe('ticket legs take their start from the match', async () => {
   const { legStart } = await import('../../src/pages/Accumulators.jsx')
   const day = (date, matches) => ({ slateDate: date, sports: [{ key: 'football', matches }] })
+  // A leg saved before 13 Dec: a local clock and no instant (a field legStart no longer reads).
+  const oldLeg = /** @type {object} */ ({ sport: 'football', matchId: 'ars', kickoff: '15:00' })
   it('uses the match on the leg\'s day, the leg\'s own instant, or nothing', () => {
     const today = day('2026-12-13', [{ id: 'ars', kickoffUtc: '2026-12-13T14:00:00.000Z' }])
     const tomorrow = day('2026-12-14', [{ id: 'ars', kickoffUtc: '2026-12-14T19:00:00.000Z' }])
     // A leg built at midnight with the old, hour-late UTC clock and no instant.
-    expect(legStart({ sport: 'football', matchId: 'ars', kickoff: '15:00' }, [today])).toBe('2026-12-13T14:00:00.000Z')
+    expect(legStart(oldLeg, [today])).toBe('2026-12-13T14:00:00.000Z')
     expect(legStart({ sport: 'football', matchId: 'ars', date: '2026-12-14' }, [today, tomorrow])).toBe('2026-12-14T19:00:00.000Z')
     expect(legStart({ sport: 'basketball', matchId: 'ars', kickoffUtc: '2026-12-13T01:00:00.000Z' }, [today])).toBe('2026-12-13T01:00:00.000Z')
     expect(legStart({ sport: 'football', matchId: 'nope' }, [today, null])).toBeNull()
-    expect(fmtKickoff({ kickoff: '15:00', kickoffUtc: legStart({ sport: 'football', matchId: 'ars', kickoff: '15:00' }, [today]) }, 'Africa/Johannesburg')).toBe('16:00')
+    expect(fmtKickoff({ kickoff: '15:00', kickoffUtc: legStart(oldLeg, [today]) }, 'Africa/Johannesburg')).toBe('16:00')
   })
 })
 
@@ -55,7 +58,7 @@ describe('saved slip legs also take their start from the match', async () => {
   const { legStart } = await import('../../src/lib/matches.js')
   it('finds the match by an earlier id', () => {
     const today = { slateDate: '2026-12-13', sports: [{ key: 'football', matches: [{ id: 'psv-eindhoven-vs-telstar', formerIds: ['psv-vs-telstar'], kickoffUtc: '2026-12-13T11:15:00.000Z' }] }] }
-    expect(legStart({ sport: 'football', matchId: 'psv-vs-telstar', date: '2026-12-13', kickoff: '11:15' }, [today])).toBe('2026-12-13T11:15:00.000Z')
+    expect(legStart(/** @type {object} */ ({ sport: 'football', matchId: 'psv-vs-telstar', date: '2026-12-13', kickoff: '11:15' }), [today])).toBe('2026-12-13T11:15:00.000Z')
     expect(legStart({ sport: 'football', matchId: 'psv-vs-telstar', date: '2026-12-14' }, [today])).toBeNull() // another day's slate
   })
 })
@@ -199,7 +202,7 @@ describe('a start as the viewer reads it, with its day when that differs from th
     expect(legDate({}, null)).toBeNull()
   })
   it('gives the assistant\'s fixture cards the day too', () => {
-    render(<FixtureCards matches={[{ id: 'j', sportKey: 'football', home: 'Juventus', away: 'Monza', league: 'Serie A', time: '04:45', kickoffDay: '15 Dec' }]} />)
+    render(<FixtureCards matches={[partial({ id: 'j', sportKey: 'football', home: 'Juventus', away: 'Monza', league: 'Serie A', time: '04:45', kickoffDay: '15 Dec' })]} />)
     expect(screen.getByText(/Serie A · 15 Dec 04:45 · No prediction/)).toBeInTheDocument()
   })
 })

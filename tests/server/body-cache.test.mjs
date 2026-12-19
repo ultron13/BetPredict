@@ -7,6 +7,7 @@ import { gunzipSync, brotliDecompressSync } from 'node:zlib'
 import { get } from 'node:http'
 import { createApp } from '../../server/app.mjs'
 import { slate, match } from '../fixtures.mjs'
+import { partial } from '../fixtures.mjs'
 
 const D = '2026-12-02'
 const day = slate(D, [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({ id: 'a' })] }])
@@ -107,7 +108,7 @@ describe('S-14 /api/slate?tickets=count: the slate without its tickets, for the 
   const s = () => ({ ...store(), getSlate: vi.fn(async (d) => (d === D ? withTickets : null)) })
 
   it('S14-1 drops the tickets, keeps the matches and says how many tickets were built', async () => {
-    const app = createApp({ store: s(), distDir: '/nonexistent', log: () => {} })
+    const app = createApp({ store: partial(s()), distDir: '/nonexistent', log: () => {} })
     const lean = await request(app).get(`/api/slate?date=${D}&tickets=count`)
     expect(lean.status).toBe(200)
     expect(lean.body).toMatchObject({ slateDate: D, accumulators: [], ticketCount: 2, accumulatorsMeta: { builtAt: '2026-12-02T00:01:00Z' } })
@@ -121,10 +122,10 @@ describe('S-14 /api/slate?tickets=count: the slate without its tickets, for the 
   })
 
   it('S14-2 is cached and revalidated like the full slate: gzip on the wire, 304 for its own ETag', async () => {
-    const app = createApp({ store: s(), distDir: '/nonexistent', log: () => {} })
+    const app = createApp({ store: partial(s()), distDir: '/nonexistent', log: () => {} })
     const first = await raw(app, `/api/slate?date=${D}&tickets=count`, { 'Accept-Encoding': 'gzip' })
     expect(first.headers['content-encoding']).toBe('gzip')
-    expect(JSON.parse(gunzipSync(first.body)).ticketCount).toBe(2)
+    expect(JSON.parse(gunzipSync(first.body).toString()).ticketCount).toBe(2)
     const again = await request(app).get(`/api/slate?date=${D}&tickets=count`).set('If-None-Match', first.headers.etag)
     expect(again.status).toBe(304)
     const { n } = await stringifiesDuring(() => request(app).get(`/api/slate?date=${D}&tickets=count`))
@@ -132,7 +133,7 @@ describe('S-14 /api/slate?tickets=count: the slate without its tickets, for the 
   })
 
   it('S14-3 refuses any other tickets= value', async () => {
-    const app = createApp({ store: s(), distDir: '/nonexistent', log: () => {} })
+    const app = createApp({ store: partial(s()), distDir: '/nonexistent', log: () => {} })
     const res = await request(app).get(`/api/slate?date=${D}&tickets=none`)
     expect(res.status).toBe(400)
     expect(res.body.error).toBe('invalid_tickets')

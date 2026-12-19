@@ -11,6 +11,8 @@ import { mentionedFixtures } from '../../src/lib/assistant.js'
 import { findSelection } from '../../shared/slip.mjs'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { slate, match, tip } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
+import { partial } from '../fixtures.mjs'
 
 const D = '2026-12-04'
 function testSlate() {
@@ -27,7 +29,7 @@ function Providers({ s, children }) {
   const value = useSlipState()
   useLayoutEffect(() => { api = value })
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )
@@ -55,7 +57,7 @@ describe('UI-AI-03 accumulator card', () => {
     const s = testSlate()
     const legs = [sel(s, 'ars-che', 'Match Result', 'Arsenal to win'), sel(s, 'ars-che', 'Total Goals', 'Over 2.5')]
     const slip = { legs, stake: 10, currency: 'R' }
-    const writeText = vi.fn(async () => {})
+    const writeText = vi.fn(async (/** @type {string} */ _text) => {})
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     const onSave = vi.fn(() => 'id1')
     const { rerender } = render(<SlipCard slip={slip} current={{ ...slip }} onSave={onSave} />)
@@ -123,7 +125,7 @@ describe('UI-AI-04 fixture cards', () => {
   })
 
   it('without a handler the card has no button; with no fixtures nothing renders', () => {
-    const { container, rerender } = render(<FixtureCards matches={[{ id: 'x', sportKey: 'f', home: 'A', away: 'B', kickoff: '15:00' }]} />)
+    const { container, rerender } = render(<FixtureCards matches={[partial({ id: 'x', sportKey: 'f', home: 'A', away: 'B', kickoff: '15:00' })]} />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(container).toHaveTextContent('No prediction')
     rerender(<FixtureCards matches={[]} />)
@@ -135,7 +137,7 @@ describe('UI-AI-04 fixture cards', () => {
     const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
     const scroll = vi.fn()
     Element.prototype.scrollIntoView = scroll
-    const wrap = (ui) => <SlateContext.Provider value={{ sources: s.sources, trackRecord: {} }}>{ui}</SlateContext.Provider>
+    const wrap = (ui) => <SlateContext.Provider value={slateCtx({ sources: s.sources })}>{ui}</SlateContext.Provider>
     const { rerender } = render(wrap(<MatchList matches={matches} />))
     expect(screen.queryByRole('button', { name: 'Hide details' })).toBeNull()
     rerender(wrap(<MatchList matches={matches} target="atl-rma" />))

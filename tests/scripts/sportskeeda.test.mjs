@@ -108,7 +108,7 @@ describe('Sportskeeda match date from the article slug (2026-12-12)', () => {
   })
 
   it('a dated basketball preview from another day leaves the slate (2026-12-13)', () => {
-    const bball = { key: 'basketball', name: 'Basketball', draws: false }
+    const bball = { key: 'basketball', name: 'Basketball', icon: '🏀', draws: false }
     const tip = { source: 'sk', market: 'Moneyline', pick: 'OKC Thunder to win', odds: 1.11, oddsKind: 'quoted', confidence: null }
     const extras = new Map([
       ['okcthunder|brooklynnets', { home: 'OKC Thunder', away: 'Brooklyn Nets', link: 'https://x/okc', tips: [tip], probs: { home: 0.9, draw: 0, away: 0.1 }, matchDate: '2026-03-18' }],
@@ -130,7 +130,7 @@ describe('Sportskeeda match date from the article slug (2026-12-12)', () => {
 
   const sk = (key, home, away, matchDate, extra = {}) => [key, { source: 'sk', hg: 1, ag: 0, extra: [], home, away, link: `https://x/${key}`, ...(matchDate ? { matchDate } : {}), ...extra }]
   const merge = (entries, date = '2026-12-12', more = []) => mergeFootballExtras([new Map(entries), ...more], tipsFromProvider, date)
-  const sport = { key: 'football', name: 'Football', draws: true }
+  const sport = { key: 'football', name: 'Football', icon: '⚽', draws: true }
 
   it('the date reaches the match; past ones leave the slate, tomorrow\'s move to tomorrow\'s slate, undated stay', () => {
     const extras = merge([

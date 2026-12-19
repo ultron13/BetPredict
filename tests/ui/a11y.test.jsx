@@ -35,14 +35,16 @@ const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get
 const html = () => ({ ok: true, status: 200, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html') } })
 
 function mockServer(mode = 'live', { stats = true } = {}) {
-  const fn = vi.fn(async (url) => {
+  // Answers like fetch would for the calls the app makes: JSON, HTML or a network error.
+  const fn = vi.fn(async (/** @type {string} */ url, /** @type {RequestInit} */ _init = {}) => /** @type {Response} */ (/** @type {unknown} */ (await answer(url))))
+  const answer = async (/** @type {string} */ url) => {
     const u = new URL(url, 'http://localhost')
     if (mode === 'down') throw new Error('offline')
     if (u.pathname.startsWith('/api/')) {
       if (mode !== 'live') return html()
       if (u.pathname === '/api/health') return json({ status: 'ok', redis: true })
       if (u.pathname === '/api/assistant') return json({ configured: true, model: 'test/model' }) // so the assistant can be opened
-      if (u.pathname === '/api/dates') return json(Object.values(SLATES).map(summariseSlate))
+      if (u.pathname === '/api/dates') return json(Object.values(SLATES).map((s) => summariseSlate(s)))
       if (u.pathname === '/api/stats') return stats ? json(computeStats(Object.values(SLATES), new Date('2026-12-04T23:00:00Z'), { days: Number(u.searchParams.get('days')) || 31 })) : json({ error: 'x' }, 500)
       if (u.pathname === '/api/slate') {
         const d = u.searchParams.get('date') || '2026-12-04'
@@ -52,7 +54,7 @@ function mockServer(mode = 'live', { stats = true } = {}) {
     if (u.pathname === '/data/predictions.json') return json(latest)
     if (u.pathname === '/data/history/2026-12-03.json') return json(older)
     return json({ error: 'missing' }, 404)
-  })
+  }
   vi.stubGlobal('fetch', fn)
   return fn
 }
