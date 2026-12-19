@@ -134,6 +134,11 @@ describe('tsconfig.strict.json', () => {
     }
   })
 
+  it('reads stored slates as the slate model, not as untyped JSON (iteration 49)', () => {
+    const src = readFileSync(join(ROOT, 'scripts/lib/store.mjs'), 'utf8')
+    expect(src).toMatch(/@returns \{Promise<import\('\.\/slate\.mjs'\)\.SlSlate \| null>\}\s*\*\/\s*async function readSlate/)
+  })
+
   it('is run by npm run typecheck', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
     expect(pkg.scripts.typecheck).toContain('tsc -p tsconfig.strict.json')

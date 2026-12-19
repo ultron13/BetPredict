@@ -149,9 +149,11 @@ export async function repackSlates() {
 /**
  * A stored value as the slate for `date`, or null: missing, unreadable (not JSON, a broken
  * Brotli stream) or without the shape readers rely on. The last two are logged, so a corrupt
- * day shows up in the logs instead of as an error in every reader. It is returned as parsed, as
- * before: each reader still declares the slate type it reads (StoredSlate is what the check covers).
+ * day shows up in the logs instead of as an error in every reader. It is typed as the slate model
+ * (slate.mjs SlSlate) that the pipeline writes; the check covers the part every reader relies
+ * on, and the model's other fields are optional, so readers still test before they use them.
  * @param {string} date @param {string | null | undefined} raw
+ * @returns {Promise<import('./slate.mjs').SlSlate | null>}
  */
 async function readSlate(date, raw) {
   if (raw == null || raw === '') return null
@@ -163,7 +165,7 @@ async function readSlate(date, raw) {
     return null
   }
   const check = checkStoredSlate(value, date)
-  if ('slate' in check) return value
+  if ('slate' in check) return /** @type {import('./slate.mjs').SlSlate} */ (value)
   logger('error', 'stored_slate_invalid', { date, problems: check.problems })
   return null
 }
@@ -184,7 +186,7 @@ export async function getSlates(dates) {
   const c = await getClient()
   const raws = await c.mGet(dates.map(KEY))
   const slates = await Promise.all(raws.map((r, i) => readSlate(dates[i], r)))
-  return slates.filter((s) => s != null)
+  return slates.filter(/** @returns {s is import('./slate.mjs').SlSlate} */ (s) => s != null)
 }
 
 // Most-recent dates first, limited to the retention window.

@@ -25,7 +25,7 @@ import { isNoResultSource, settlementCoverage } from '../../shared/coverage.mjs'
 /**
  * @typedef {{ won: number, lost: number, void: number }} Tally
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
- * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: string[], twinOf?: string | null }} StatsResult
+ * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: Array<string | null>, twinOf?: string | null }} StatsResult
  * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result'> & { result?: StatsResult | null, forecasts?: Partial<Record<'market' | 'model', Partial<import('../../shared/forecasts.mjs').FrozenForecast>>> | null }} StatsMatch
  * @typedef {import('../../shared/accumulators.mjs').LegRef & { prob?: number | null }} TicketLeg
  * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null, fairOdds?: number | null, legs: TicketLeg[] }} Ticket

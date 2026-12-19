@@ -10,7 +10,7 @@ import { bestValue } from '../../shared/value.mjs'
 /**
  * A match as a slate stores it, with the settlement and kick-off fields the views read.
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
- * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: string[], settledAt?: string | null, source?: string | null }} MatchResult
+ * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: Array<string | null>, settledAt?: string | null, source?: string | null }} MatchResult
  * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result' | 'tips'> & { id: string, tips: Tip[], result?: MatchResult | null,
  *   kickoff?: string | null, kickoffUtc?: string | null }} SlateMatch
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, name?: string, matches?: SlateMatch[] }>,
