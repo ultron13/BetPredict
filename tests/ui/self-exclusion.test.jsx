@@ -54,7 +54,7 @@ describe('TakeABreakSection', () => {
   const withAuth = (auth) => render(<AuthContext.Provider value={auth}><TakeABreakSection /></AuthContext.Provider>)
 
   it('needs a confirmation, then starts the chosen break', async () => {
-    const fetchMock = vi.fn(() => json({ user: { ...USER, excludedUntil: UNTIL } }))
+    const fetchMock = vi.fn((/** @type {string} */ _url, /** @type {RequestInit} */ _init) => json({ user: { ...USER, excludedUntil: UNTIL } }))
     vi.stubGlobal('fetch', fetchMock)
     const setUser = vi.fn()
     withAuth({ user: USER, setUser })
@@ -68,7 +68,7 @@ describe('TakeABreakSection', () => {
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/self-exclusion')
     expect(init).toMatchObject({ method: 'POST', headers: expect.objectContaining({ 'X-Requested-With': 'BetPredict' }) })
-    expect(JSON.parse(init.body)).toEqual({ period: '30d', confirm: true })
+    expect(JSON.parse(String(init?.body))).toEqual({ period: '30d', confirm: true })
   })
 
   it('says when a break already runs and shows server errors', async () => {

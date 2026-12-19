@@ -39,7 +39,10 @@ function fakeRedisClient() {
   }
 }
 
-const ADAPTERS = [['memory', () => memoryKv()], ['redis adapter', () => redisKv(fakeRedisClient())]]
+// The fake has only the calls redisKv makes, so it stands in for the client there.
+const asClient = (c) => /** @type {import('../../scripts/lib/store.mjs').RedisClient} */ (/** @type {unknown} */ (c))
+/** @type {Array<[string, () => ReturnType<typeof redisKv>]>} */
+const ADAPTERS = [['memory', () => memoryKv()], ['redis adapter', () => redisKv(asClient(fakeRedisClient()))]]
 
 describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
   let kv

@@ -136,6 +136,7 @@ export function gamesOnNoSlate(taken, aheadDays, tz = slateZone()) {
  * @param {ExSlate} today
  * @param {Taken[]} taken
  * @param {string} nextISO
+ * @returns {ExSlate | null} today's other fields carried over, with the new date and sports
  */
 export function nextDaySlate(today, taken, nextISO, tz = slateZone()) {
   /** @type {Map<string, ExSport>} */

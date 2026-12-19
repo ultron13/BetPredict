@@ -48,6 +48,7 @@ describe('trackerSummary', () => {
 })
 
 describe('accumulatorHistory', () => {
+  /** @param {string} date @param {'won' | 'lost'} [settle] */
   function day(date, settle) {
     const ms = Array.from({ length: 6 }, (_, i) => match({
       id: `m${i}`, home: `H${i}`, away: `A${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
@@ -55,7 +56,7 @@ describe('accumulatorHistory', () => {
     }))
     const s = slate(date, [{ key: 'football', name: 'Football', matches: ms }])
     s.accumulators = [...buildAccumulators(s, { sizes: [6] }), { id: 'acca-8', size: 8, status: 'insufficient', legs: [] }]
-    if (settle) ms.forEach((m) => { m.result = { status: 'settled', score: '3-0', tipResults: [settle, settle] } })
+    if (settle) ms.forEach((m) => { m.result = { status: settle, score: '3-0', tipResults: [settle, settle] } })
     return s
   }
   it('lists built accumulators newest first with leg results, filtered by status', () => {

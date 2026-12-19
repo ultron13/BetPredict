@@ -68,9 +68,10 @@ describe('IMP-22 mixed batches stay on their own day', () => {
     const moved = today.sports[0].matches.find((x) => x.id === leg.matchId)
     today.sports[0].matches = today.sports[0].matches.filter((x) => x !== moved)
     const tenth = day('2026-12-10', [])
-    tenth.sports[0].matches.push({ ...moved, result: { home: 1, away: 0, tipResults: moved.tips.map(() => 'won') } })
+    tenth.sports[0].matches.push({ ...moved, result: { status: 'won', score: '1-0', tipResults: moved.tips.map(() => 'won') } })
     stampMixedResults(today, new Map([['2026-12-09', today], ['2026-12-10', tenth]]))
-    expect(leg.result).toBe('won')
+    // stampMixedResults writes the grade onto the stored leg.
+    expect(/** @type {{ result?: string }} */ (leg).result).toBe('won')
   })
 })
 

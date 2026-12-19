@@ -16,7 +16,8 @@ const fp = (p) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
 /** @typedef {{ n: number, logLoss: number, rps: number, brier: number }} MeanScore */
 /**
  * The model-versus-market comparison on matches both forecast (scripts/lib/stats.mjs).
- * @typedef {{ n: number, skill: Record<string, number | null>, dm: { stat: number, p: number } | null }} Paired
+ * @typedef {{ n: number, model?: MeanScore, market?: MeanScore, skill: Record<string, number | null>,
+ *   dm: { stat: number, p: number, n?: number } | null }} Paired
  */
 /**
  * @typedef {Partial<Record<Forecaster, MeanScore | null>> & { paired?: Paired | null, excluded?: Record<string, number> }} Scores

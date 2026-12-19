@@ -76,7 +76,7 @@ describe('backtestReport', () => {
     expect(none.daily).toEqual([])
   })
   it('summarise: a t-interval over per-bet returns', () => {
-    const s = summarise({ won: 2, lost: 2, void: 0, priced: 4, staked: 4, profit: 0, sum: 0, sumSq: 4 })
+    const s = summarise({ won: 2, lost: 2, void: 0, priced: 4, staked: 4, profit: 0, sum: 0, sumSq: 4, clvN: 0, clvSum: 0, clvBeat: 0 })
     // returns +1, +1, −1, −1: sd = √(4/3), se = 0.577, t(3) = 3.182 → ±1.837
     expect(s.yieldCi[0]).toBeCloseTo(-1.8374, 3)
     expect(s.yieldCi[1]).toBeCloseTo(1.8374, 3)

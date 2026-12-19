@@ -14,7 +14,7 @@ const respond = (body, status = 200, headers = {}) => ({
  * Unmatched URLs return 404. Returns the vi.fn so tests can inspect calls.
  */
 export function stubNetwork(routes) {
-  const fn = vi.fn(async (url) => {
+  const fn = vi.fn(async (/** @type {string | URL} */ url, /** @type {{ headers?: Record<string, string> } & Record<string, unknown>} */ _init = {}) => {
     const u = String(url)
     for (const [m, h] of routes) {
       if (typeof m === 'string' ? u.startsWith(m) : m.test(u)) {
