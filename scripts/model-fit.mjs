@@ -20,6 +20,7 @@ import { walkForwardBacktest } from './lib/backtest.mjs'
 import { fitDC } from './lib/models/dixon-coles.mjs'
 import { listFiles } from './backtest.mjs'
 import { MODEL_FILE_VERSION, validateModelFile } from '../shared/models/dc-file.mjs'
+import { bootstrapFits, BOOTSTRAP_DRAWS } from './lib/models/dc-bootstrap.mjs'
 
 export const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'config', 'models', 'football-dc.json')
 
@@ -61,32 +62,44 @@ const poolVerdict = (/** @type {import('./lib/models/dc-walkforward.mjs').Backte
  * One division's entry: the final fit on the last WINDOW_DAYS of `games` and the verdict. The
  * static fit uses the tuned ξ; the dynamic challenger (M-32) replaces it only when it beat the
  * tuned static model significantly on the test season, and then its own test against the
- * market gives the verdict.
+ * market gives the verdict. `draws` bootstrap refits of the same fit on resampled matches give
+ * the model's 95 % probability ranges (scripts/lib/models/dc-bootstrap.mjs); 0 stores none.
  * @param {import('./lib/models/dc-walkforward.mjs').WfGame[]} games
  * @param {ReturnType<typeof backtestDivision>} bt
- * @param {{ dynamic?: boolean, compare?: typeof compareDynamic, sparse?: 'prior' | 'abstain' }} [opts]
+ * @param {{ dynamic?: boolean, compare?: typeof compareDynamic, sparse?: 'prior' | 'abstain', draws?: number }} [opts]
  */
-export function divisionEntry(games, bt, { dynamic = true, compare = compareDynamic, sparse = 'prior' } = {}) {
+export function divisionEntry(games, bt, { dynamic = true, compare = compareDynamic, sparse = 'prior', draws = BOOTSTRAP_DRAWS } = {}) {
   const last = games.reduce((m, g) => (g.kickoff > m ? g.kickoff : m), games[0].kickoff)
   const from = new Date(Date.parse(last) - WINDOW_DAYS * 86_400_000).toISOString()
   const recent = games.filter((g) => g.kickoff >= from)
   const cmp = dynamic ? compare(games, { xi: bt.xi }) : null
   let fit
+  /** @type {(sample: typeof recent) => import('./lib/models/dc-bootstrap.mjs').Fit} */
+  let refit
   let t = bt.test
   let pool = bt.pool
   if (cmp?.adopt) {
-    fit = dynamicFit(recent, cmp.kappa)
+    const kappa = cmp.kappa
+    fit = dynamicFit(recent, kappa)
+    refit = (sample) => dynamicFit(sample, kappa)
     const dyn = dynamicForecaster({ kappa: cmp.kappa })
     t = walkForwardBacktest(games, { model: dyn, market: marketForecaster(), from: bt.testFrom })
     pool = walkForwardBacktest(games, { model: poolForecaster(dynamicForecaster({ kappa: cmp.kappa }), marketForecaster()), market: marketForecaster(), from: bt.testFrom })
   } else {
     // M-33: with sparse 'prior', a ridge toward the league average shrinks teams with few matches.
-    fit = fitDC(recent.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag })), { xi: bt.xi, ridge: sparse === 'prior' ? SPARSE_RIDGE : 0 })
+    const toFit = (/** @type {typeof recent} */ gs) => gs.map((g) => ({ date: g.kickoff, home: g.home, away: g.away, hg: g.hg, ag: g.ag }))
+    const opts = { xi: bt.xi, ridge: sparse === 'prior' ? SPARSE_RIDGE : 0 }
+    fit = fitDC(toFit(recent), opts)
+    // Same fit date and team list for every refit: the time weights stay those of the point fit.
+    const asOf = fit.asOf, teams = fit.teams
+    refit = (sample) => fitDC(toFit(sample), { ...opts, asOf, teams })
   }
+  const boot = draws > 0 ? bootstrapFits(recent, refit, fit, { draws }) : null
   return {
     fitDate: fit.asOf, xi: cmp?.adopt ? 0 : bt.xi, sparse, matches: recent.length, teams: fit.teams,
     intercept: r6(fit.intercept), home: r6(fit.home), rho: r6(fit.rho),
     attack: mapValues(fit.attack, r6), defence: mapValues(fit.defence, r6),
+    ...(boot ? { bootstrap: boot } : {}),
     ...(cmp ? {
       dynamic: {
         adopted: cmp.adopt, kappa: cmp.kappa, n: cmp.test.n,
@@ -102,6 +115,16 @@ export function divisionEntry(games, bt, { dynamic = true, compare = compareDyna
       ...(pool ? { pool: poolVerdict(pool) } : {}),
     },
   }
+}
+
+/**
+ * The model file as written: indented JSON, except that each bootstrap refit sits on one line
+ * (100 refits a division, one number a line, would make the file about three times larger).
+ * @param {unknown} file
+ */
+export function formatModelFile(file) {
+  const text = JSON.stringify(file, (k, v) => (k === 'params' && Array.isArray(v) ? v.map((p) => `@@${JSON.stringify(p)}@@`) : v), 2)
+  return `${text.replace(/"@@((?:[^"\\]|\\.)*)@@"/g, (_, s) => JSON.parse(`"${s}"`))}\n`
 }
 
 /** @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
@@ -151,7 +174,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
     return { error, skipped }
   }
   await mkdir(dirname(args.out), { recursive: true })
-  await writeFile(args.out, `${JSON.stringify(file, null, 2)}\n`)
+  await writeFile(args.out, formatModelFile(file))
   log.log(`[model:fit] wrote ${args.out}: ${Object.keys(divisions).length} division(s); ship it in a pull request`)
   return { file, skipped }
 }

@@ -499,9 +499,26 @@ final phase, not before.
   price) and a best-price table in the market panel: implied vs estimated probability with
   its range, fair odds and EV with a verdict badge. Tests: `tests/shared/value.test.mjs`,
   odds-api and slate-orientation cases, and a breakdown UI test.
-- [ ] Confidence intervals on **model** probabilities (parameter uncertainty of the fitted
-  Dixon–Coles model, e.g. a bootstrap at fit time stored in the model file). Until then model
-  EV is shown without an interval ("No interval").
+- [x] **Confidence intervals on model probabilities** (iteration 53, 2026-12-19). `model:fit`
+  now refits each division 100 times on matches resampled with replacement (case resampling,
+  seed 1, so a refit is reproducible) and stores each refit's parameters in the model file as
+  `bootstrap` (`scripts/lib/models/dc-bootstrap.mjs`; the dynamic challenger is refitted the same
+  way when it is adopted). `shared/models/dc-file.mjs` validates it. A forecast's 95 % range per
+  outcome is the 2.5th–97.5th percentile over the refits (blended with the market like the point
+  value when the model is pooled); fewer than 20 usable refits, or a team missing from them,
+  gives no range. `tipValue` uses it for model probabilities, so model EV now gets a range and a
+  verdict like market EV, and the match details say how many refits it came from and that it
+  measures sampling uncertainty only, not team changes since. `formatModelFile` writes one refit
+  per line. Real-data check (E0, 1,290 matches, 2026-12-19): 8.6 s to fit, model file 49.6 KB
+  (141 KB without the one-line format), e.g. Arsenal v Chelsea home 0.629 with range
+  0.548–0.710; E0's verdict there was `too_few` (150 scored matches of 200 needed), so it would
+  not publish yet. Tests: `tests/scripts/dc-bootstrap.test.mjs`, `model-fit.test.mjs`.
+  - Debt: no model file is committed, so production publishes no model probabilities and these
+    ranges are not live. Committing one (and refitting within `MAX_FIT_AGE_DAYS` = 14) is a
+    product and data-licensing decision for the owner.
+  - Debt: for the dynamic challenger the bootstrap resamples matches that a sequential filter
+    reads in order, so its ranges are a rougher guide than the static fit's.
+  - Debt: `model:fit` tests take about 12 s (was 6.6 s) because of the refits.
 - [x] **+EV on the match list and an EV filter** (iteration 35, 2026-12-18). `bestValue`
   (`shared/value.mjs`) gives a match's highest-EV outcome that is +EV across its whole 95 %
   interval at the best bookmaker price, against the margin-free market consensus; a model

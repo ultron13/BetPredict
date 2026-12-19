@@ -13,7 +13,7 @@ const VERDICT = {
   positive: { label: '+EV', cls: 'is-pos', note: 'positive across the whole 95 % interval' },
   negative: { label: '−EV', cls: 'is-neg', note: 'negative across the whole 95 % interval' },
   uncertain: { label: 'Unclear', cls: 'is-unc', note: 'the 95 % interval spans zero' },
-  unrated: { label: 'No interval', cls: 'is-unr', note: 'no interval: too few bookmakers or a model probability' },
+  unrated: { label: 'No interval', cls: 'is-unr', note: 'no interval: too few bookmakers, or a model fit without bootstrap refits' },
 }
 /** @param {number} p */
 const pctText = (p) => `${(p * 100).toFixed(1)}%`

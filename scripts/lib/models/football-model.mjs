@@ -18,6 +18,7 @@ import { resolveFixture } from '../../../shared/models/fduk-names.mjs'
 import { scoreMatrix, clampRho } from '../../../shared/models/score-matrix.mjs'
 import { dcRates, outcomeProbs } from './dixon-coles.mjs'
 import { poolProbs, POOL_WEIGHT } from './dc-walkforward.mjs'
+import { outcomeIntervals } from './dc-bootstrap.mjs'
 import { logger } from '../../../shared/logger.mjs'
 
 /**
@@ -27,7 +28,7 @@ import { logger } from '../../../shared/logger.mjs'
  *   pool?: { kind: string, skill?: unknown, n?: number } }} ModelVerdict
  * @typedef {{ fitDate: string, xi: number, matches: number, intercept: number, home: number, rho: number,
  *   attack: Record<string, number>, defence: Record<string, number>, teams: string[], verdict: ModelVerdict,
- *   dynamic?: { adopted: boolean, kappa: number } }} ModelDivision
+ *   dynamic?: { adopted: boolean, kappa: number }, bootstrap?: import('./dc-bootstrap.mjs').Bootstrap }} ModelDivision
  * @typedef {{ n?: number, max?: number, tripped?: boolean, unavailable?: boolean }} MonitorEntry
  * @typedef {{ version: number, model: string, createdAt: string, source?: unknown,
  *   divisions: Record<string, ModelDivision>, monitor?: Record<string, MonitorEntry> }} FootballModel
@@ -96,12 +97,15 @@ export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FI
   // `blend` is only reached with a usable market vector (checked above).
   const [home, draw, away] = blend && mk ? poolProbs(dc, mk) : dc
   const v = (blend ? d.verdict.pool : d.verdict) ?? d.verdict
+  // 95 % ranges from the stored bootstrap refits, blended like the forecast; none without them.
+  const intervals = outcomeIntervals(d.bootstrap, d.teams, where.home, where.away, { market: blend ? mk : null })
   return {
     probs: { home, draw, away },
     meta: {
       model: 'dixon-coles', div: where.div, fitDate: d.fitDate, xi: d.xi,
       lambda, mu, skill: v.skill, testSeason: d.verdict.testSeason, n: v.n,
       ...(blend ? { blend: POOL_WEIGHT } : {}),
+      ...(intervals ? { intervals, draws: d.bootstrap?.params.length } : {}),
       source: model.source,
     },
   }

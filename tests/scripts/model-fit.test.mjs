@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { syntheticLeague, dcRates, outcomeProbs } from '../../scripts/lib/models/dixon-coles.mjs'
 import { scoreMatrix } from '../../shared/models/score-matrix.mjs'
-import { run, parseArgs, DEFAULT_OUT, divisionEntry } from '../../scripts/model-fit.mjs'
+import { run, parseArgs, DEFAULT_OUT, divisionEntry, formatModelFile } from '../../scripts/model-fit.mjs'
 import { toGames, backtestDivision } from '../../scripts/lib/models/dc-walkforward.mjs'
 import { parseFootballDataCsv } from '../../scripts/lib/data/football-data-uk.mjs'
 import { validateModelFile } from '../../shared/models/dc-file.mjs'
@@ -32,6 +32,16 @@ async function writeLeague(dir, div, { seasons = 3, seed = 5 } = {}) {
 describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
   let dir
   afterEach(async () => { if (dir) await rm(dir, { recursive: true, force: true }) })
+
+  it('writes each bootstrap refit on one line, and reads back as the same file', () => {
+    const file = { version: 1, divisions: { E0: { teams: ['A', 'B'], note: 'a "quoted" @@ word', bootstrap: { draws: 2, seed: 1, params: [{ i: 0.1, h: 0.2, r: 0, a: [0.1, -0.1], d: [0, 0] }, { i: 0.2, h: 0.1, r: 0, a: [0, 0], d: [0.1, -0.1] }] } } } }
+    const text = formatModelFile(file)
+    expect(JSON.parse(text)).toEqual(file)
+    expect(text.endsWith('\n')).toBe(true)
+    const lines = text.split('\n')
+    expect(lines.filter((l) => l.trim().startsWith('{"i":'))).toHaveLength(2)
+    expect(lines).toContain('        "A",')
+  })
 
   it('parses its options', () => {
     expect(parseArgs([])).toMatchObject({ divs: null, out: DEFAULT_OUT })
@@ -108,7 +118,12 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     const noPs = rows.map((r) => (toGames([r])[0].kickoff >= bt.testFrom ? { ...r, avgClosing: r.avgClosing ?? r.closing, closing: null } : r))
     const g2 = toGames(noPs)
     const bt2 = backtestDivision(g2, { grid: [0.002] })
-    const e2 = divisionEntry(g2, bt2, { dynamic: false })
+    // Phase 3 (iteration 53): the bootstrap refits for the probability ranges, in the point fit's team order.
+    expect(e.bootstrap).toMatchObject({ draws: 100, seed: 1 })
+    expect(e.bootstrap.params).toHaveLength(100)
+    expect(e.bootstrap.params[0].a).toHaveLength(e.teams.length)
+    expect(divisionEntry(games, bt, { dynamic: false, draws: 0 }).bootstrap).toBeUndefined()
+    const e2 = divisionEntry(g2, bt2, { dynamic: false, draws: 0 })
     expect(e2.verdict.benchmark.pinnacle).toBe(0)
     expect(e2.verdict.benchmark.average).toBeGreaterThan(0)
     expect(e2.verdict.n).toBe(bt.test.n)

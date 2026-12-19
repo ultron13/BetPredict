@@ -12,6 +12,8 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- Model probabilities now have 95% ranges: `model:fit` stores 100 refits on resampled matches,
+  and model EV gets a range and verdict like market EV (iteration 53).
 - Closing-line value: each match keeps its last bookmaker snapshot before kick-off
   (`closing`), and the backtest reports, overall and per provider, market, league and sport,
   how priced result picks compare with that close (mean CLV and the share that beat it).

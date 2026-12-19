@@ -98,12 +98,24 @@ export function valueAt({ p, odds, interval = null }) {
 
 /**
  * @typedef {{ home?: string | null, away?: string | null, probs?: Record<string, number | undefined> | null, probsSource?: string | null,
- *   market?: { intervals?: Record<string, Interval> | null } | null }} ValueMatch
+ *   market?: { intervals?: Record<string, Interval> | null } | null,
+ *   modelInfo?: unknown }} ValueMatch `modelInfo.intervals`: the model's bootstrap ranges (football-model.mjs)
  */
 
 /**
+ * The model's bootstrap range for an outcome from `modelInfo.intervals`, if it is a usable pair.
+ * @param {unknown} info @param {string} outcome
+ * @returns {Interval | null}
+ */
+function modelInterval(info, outcome) {
+  const iv = info && typeof info === 'object' ? /** @type {{ intervals?: Record<string, unknown> }} */ (info).intervals?.[outcome] : null
+  return Array.isArray(iv) && iv.length === 2 && iv.every((x) => isProb(x)) && iv[0] <= iv[1] ? /** @type {Interval} */ (iv) : null
+}
+
+/**
  * The value of a priced tip against the match's probability for the outcome it picks (the
- * market consensus, with its interval, or the model's). `outcome` is the tip's outcome
+ * market consensus, with its interval across bookmakers, or the model's, with its bootstrap
+ * interval when the model file carries refits). `outcome` is the tip's outcome
  * ('home' | 'draw' | 'away', from pickOutcome), null for a tip that is not a result pick.
  * Null for a tip without a price, without an outcome, or on a match without probabilities.
  * @param {{ odds?: number | null }} tip
@@ -115,7 +127,8 @@ export function tipValue(tip, match, outcome) {
   if (!tip || !isPrice(tip.odds) || !match?.probs || !outcome) return null
   const p = match.probs[outcome]
   if (p == null) return null
-  const interval = match.probsSource === 'market' ? match.market?.intervals?.[outcome] ?? null : null
+  const interval = match.probsSource === 'market' ? match.market?.intervals?.[outcome] ?? null
+    : match.probsSource === 'model' ? modelInterval(match.modelInfo, outcome) : null
   const v = valueAt({ p, odds: tip.odds, interval })
   return v && { ...v, outcome, against: match.probsSource ?? 'unknown' }
 }
