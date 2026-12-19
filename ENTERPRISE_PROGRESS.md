@@ -298,8 +298,20 @@ final phase, not before.
   (`PUBLIC_CACHE`, `server/app.mjs`); Redis store with packed slates.
 - [~] Idempotent accumulator import (each item id imported once); optimistic concurrency
   (`ifRev`, 409 `conflict`) on saved accumulators.
-- [ ] Audit Redis key layout and secondary indexes for match / odds / prediction lookups;
-  document them and add any missing index sets.
+- [x] **Redis key layout and index audit** (iteration 36, 2026-12-19). Every key family the
+  code writes (25) is in a registry in `docs/DATABASE.md` with its type, lifetime and writer;
+  the README's table now points to it. `tests/scripts/redis-keys.test.mjs` scans the writers
+  (`db.mjs`, `store.mjs`, `migrate.mjs`, the rate-limit prefix, idempotency) and fails on a key
+  family the registry lacks or a listed one no code uses.
+  - Lookups: matches, odds and predictions are fields of the day's slate document; every read
+    goes through the date (legs store theirs), and window-wide figures come from one `MGET` of
+    the 31 retained slates, cached in the process and as `summary:*`. No lookup scans keys, so
+    no secondary index is missing; one by team or match id across dates would need history
+    beyond 31 days or a per-team page first.
+  - Defect fixed: `user:{id}:sessions` kept every expired session's hash until sign-out, so an
+    account that never signed out grew the set forever. Each new session now drops the expired
+    entries (`zRemByScore`, `ZREMRANGEBYSCORE` on Redis). Tests: `db.test.mjs` and the real-Redis
+    integration test (run here against Redis 7: 20/20).
 - [x] **`Idempotency-Key` for state-changing requests** (iteration 5, 2026-12-18).
   `server/idempotency.mjs` (strictly typed, no Express types needed), after the IETF draft:
   optional header on POST/PATCH under `/api/accumulators`, `/api/conversations` and

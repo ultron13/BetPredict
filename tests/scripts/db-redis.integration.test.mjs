@@ -84,4 +84,13 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
     expect(await A.getAccumulator(u.id, acca.id)).toBeNull()
     expect(await A.listAccumulators(u.id)).toEqual([])
   })
+
+  it('a new session drops the expired entries of the user\'s session index (ZREMRANGEBYSCORE)', async () => {
+    const u = await A.createUser({ email: `s${Math.random()}@example.com`, passwordHash: 'h' })
+    const key = `user:${u.id}:sessions`
+    await clients[0].zAdd(key, [{ score: Date.now() - 60_000, value: 'old-1' }, { score: Date.now() - 1000, value: 'old-2' }])
+    const s = await A.createSession(u.id, { ttlSec: 60 })
+    expect(await clients[0].zRange(key, 0, -1)).toHaveLength(1)
+    expect(await A.getSession(s.token)).toMatchObject({ userId: u.id })
+  })
 })

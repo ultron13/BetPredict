@@ -15,6 +15,7 @@ function fakeRedisClient() {
     del: (k) => m.del(k),
     zAdd: (k, [{ score, value }]) => m.zAdd(k, score, value),
     zRem: (k, v) => m.zRem(k, v),
+    zRemRangeByScore: (k, a, b) => m.zRemByScore(k, a, b),
     zRange: (k, a, b, o) => { if (!o?.REV) throw new Error('only REV is used'); return m.zRangeRev(k, a, b) },
     zCard: (k) => m.zCard(k),
     // EVAL of SET_IF_VER_LUA, emulated (the real script runs in the Redis integration test).
@@ -125,6 +126,16 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       await db.deleteUser(u.id)
       expect(await db.getSession(c.token)).toBeNull()
       await expect(db.createSession('ghost')).rejects.toMatchObject({ code: 'not_found' })
+    })
+    it('drops expired sessions from the user\'s index when a new one starts (iteration 36 audit)', async () => {
+      const u = await db.createUser({ email: 'a@b.co', passwordHash: 'h' })
+      for (let i = 0; i < 3; i++) await db.createSession(u.id, { ttlSec: 60 })
+      expect(await kv.zCard(`user:${u.id}:sessions`)).toBe(3)
+      vi.setSystemTime(new Date('2026-12-05T10:02:00Z')) // all three expired, never signed out
+      const live = await db.createSession(u.id, { ttlSec: 60 })
+      expect(await kv.zRangeRev(`user:${u.id}:sessions`, 0, -1)).toEqual([hashToken(live.token)])
+      expect(await db.getSession(live.token)).toMatchObject({ userId: u.id })
+      expect(await kv.zRemByScore('none', 0, Date.now())).toBe(0)
     })
   })
 

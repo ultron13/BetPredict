@@ -815,6 +815,8 @@ same semantics (TTL included), in tests. One contract suite runs against both.
 | `slate:{date}`, `slate:index` | a day's slate (31-day TTL) and the sorted index of retained days; the next two days' slates are stored without an index entry (I-20) |
 | `settings` | validated settings (`assistant.enabled`, `assistant.model`, `sources.disabled`, `accumulators.minLegProb`); defaults fill gaps |
 
+Slates, summaries, locks, rate limits and idempotency records share the same Redis; the full key
+registry, with each key's type and lifetime, is in [docs/DATABASE.md](docs/DATABASE.md#key-registry).
 Corrupt JSON is logged and skipped, never fatal. Deleting a user removes their sessions,
 accumulators and conversations. Migrations are numbered and idempotent: running
 `npm run migrate` twice changes nothing the second time.
