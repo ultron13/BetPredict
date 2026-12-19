@@ -35,6 +35,8 @@ until they are deleted.
 | `slate:index` | sorted set | trimmed to 31 days | `store.mjs` | retained dates by day number; the next days' slates are stored without an entry (I-20) |
 | `slate:rev` | string (counter) | permanent | `store.mjs` | bumped on every slate write or trim; stored summaries are valid for one value |
 | `summary:{name}` | string (packed JSON) | key TTL, 1 hour | `store.mjs` | `summary:stats` and `summary:dates`, computed from the retained slates |
+| `archive:ledger:{date}` | string (Brotli-packed JSON) | permanent | `store.mjs` (`saveLedgerDay`, from `settle.mjs`) | a slate date's graded predictions, one row each (`track-record.mjs` ledger rows with a fixture id); rewritten while the date is retained, kept as last graded after |
+| `archive:ledger:dates` | sorted set | permanent | `store.mjs` | archived dates by day number |
 | `lock:{name}` | string | `PX` TTL, 30 minutes | `store.mjs` | `lock:refresh`: one fetch or settle at a time across replicas |
 | `rl:{limiter}:{client}` | string (counter) | the limiter's window | `server/rate-store.mjs` (prefix set in `server/build.mjs`) | rate-limit hits; limiters `api`, `burst`, `login`, `register`, `account`, `assistant`, `refresh` |
 | `idem:{sha256}` | string (JSON) | `PX` TTL, 24 hours | `server/idempotency.mjs` | an `Idempotency-Key` record: hash of scope (user or IP), method, path and key |
@@ -87,6 +89,7 @@ through `scripts/lib/store.mjs`.
 | Data | Kept | How |
 |---|---|---|
 | Slates and results | 31 days | key TTL + `slate:index` trimmed; stored Brotli-packed (`br1:` + base64) since 2026-12-17 |
+| Graded-prediction archive | permanent | one packed key per slate date, written at settlement (about 4.5 KB packed for the 421 graded predictions of 10 Dec 2026, so roughly 2 MB a year); read by `/api/backtest` for the days before the retained window |
 | Admin audit trail | newest 1000 entries | trimmed on write |
 | Rate-limit counters | one window (1 minute to 1 hour) | key TTL |
 | Sessions | 30 days | key TTL; revoked on sign-out, password change, disable or delete; expired entries leave the user's session index when a new session starts (before 2026-12-19 they stayed until sign-out) |

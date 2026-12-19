@@ -42,7 +42,7 @@ import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
-import { trackRecordLedger, backtestReport, parseBacktestQuery } from '../scripts/lib/track-record.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery, withArchive } from '../scripts/lib/track-record.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
@@ -77,8 +77,8 @@ const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
  * @typedef {Awaited<ReturnType<typeof jsonBody>>} Body
  * @typedef {typeof import('../scripts/lib/store.mjs')} StoreModule
  * @typedef {Pick<StoreModule, 'listDates' | 'getSlate' | 'ping' | 'acquireLock' | 'releaseLock'>
- *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary'>>} AppStore
- *   the slate store: the Redis module, or a fake with the same calls (slates come back as parsed JSON)
+ *   & Partial<Pick<StoreModule, 'getSlates' | 'getRev' | 'getSummary' | 'saveSummary' | 'getLedgerArchive'>>} AppStore
+ *   the slate store: the Redis module, or a fake with the same calls
  * @typedef {Awaited<ReturnType<typeof defaultGetDb>>} Db
  * @typedef {{ secret: string | null, runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
  *   tasks?: string[], minutes?: number }} CronOptions
@@ -485,18 +485,39 @@ export function createApp({
     res.set(PUBLIC_CACHE).json(await statsFor(days))
   }))
 
-  // The backtesting dashboard (Phase 3): every graded prediction over the retained history,
-  // filtered by sport, league, market, source and slate dates, with hit rate and flat-stake
-  // yield (scripts/lib/track-record.mjs). The ledger is built once per cache period; each
-  // filter combination is a cheap pass over it, cached in the same bounded map.
+  // The backtesting dashboard (Phase 3): every graded prediction over the retained history and
+  // the archived days before it (written at settlement), filtered by sport, league, market,
+  // source and slate dates, with hit rate and flat-stake yield (scripts/lib/track-record.mjs).
+  // The ledger is built once per cache period; each filter combination is a cheap pass over it,
+  // cached in the same bounded map. An unreadable archive leaves the retained window alone.
   app.get('/api/backtest', route(async (req, res) => {
     const q = parseBacktestQuery(req.query)
     if (q.error) return res.status(400).json({ error: q.error, message: q.message })
     const filters = /** @type {import('../scripts/lib/track-record.mjs').BacktestFilters} */ (q.filters)
     const key = `backtest:${JSON.stringify(Object.entries(filters).sort())}`
     const body = await cached(key, async () => {
-      const rows = await cached('backtest:ledger', async () => trackRecordLedger((await loadRetained()).slates))
-      return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, ...backtestReport(rows, filters) })
+      const { rows, history } = await cached('backtest:ledger', async () => {
+        const { dates, slates } = await loadRetained()
+        const live = trackRecordLedger(slates)
+        const windowFrom = dates.length ? [...dates].sort()[0] : null
+        /** @type {'ok' | 'none' | 'unavailable'} */
+        let archive = 'none'
+        /** @type {Array<{ date: string, rows: unknown[] }>} */
+        let archived = []
+        if (store.getLedgerArchive) {
+          try {
+            archived = await store.getLedgerArchive(windowFrom ? { before: windowFrom } : {})
+            archive = 'ok'
+          } catch (e) {
+            archive = 'unavailable'
+            log('warn', 'ledger_archive_failed', { error: e instanceof Error ? e.message : String(e) })
+          }
+        }
+        const merged = withArchive(archived, live, windowFrom)
+        if (merged.dropped) log('warn', 'ledger_archive_rows_dropped', { dropped: merged.dropped })
+        return { rows: merged.rows, history: { archive, archivedDays: merged.archivedDays, windowFrom } }
+      })
+      return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, history, ...backtestReport(rows, filters) })
     })
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))

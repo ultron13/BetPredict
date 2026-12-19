@@ -1,6 +1,6 @@
 // Phase 3: the backtesting ledger and report (scripts/lib/track-record.mjs).
 import { describe, it, expect } from 'vitest'
-import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE } from '../../scripts/lib/track-record.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate } from '../../scripts/lib/track-record.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
 const football = (matches) => ({ key: 'football', name: 'Football', icon: '⚽', count: matches.length, matches })
@@ -96,5 +96,56 @@ describe('parseBacktestQuery', () => {
     [{ source: 'x'.repeat(121) }, 'invalid_filter'],
   ])('%j → %s', (q, error) => {
     expect(parseBacktestQuery(q).error).toBe(error)
+  })
+})
+
+describe('the graded-prediction archive (iteration 50)', () => {
+  const rows = trackRecordLedger(slates)
+  const row = (extra = {}) => ({ date: '2026-11-01', sport: 'football', league: 'Premier League', source: 'oddsapi', market: 'Match Result', grade: 'won', odds: 2, fixture: 'football|x|y|2026-11-01', ...extra })
+
+  it('gives every row its fixture identity, shared by the picks on one match', () => {
+    expect(rows.every((r) => typeof r.fixture === 'string' && r.fixture)).toBe(true)
+    const onA = new Set(rows.filter((r) => r.date === '2026-12-01').map((r) => r.fixture))
+    expect(onA.size).toBe(1)
+    expect(new Set(rows.map((r) => r.fixture)).size).toBe(3) // a, b, c
+  })
+
+  it('checks a stored row before it counts', () => {
+    for (const r of rows) expect(isLedgerRow(r)).toBe(true)
+    expect(isLedgerRow(row({ odds: null, grade: 'half-won' }))).toBe(true)
+    for (const bad of [null, 'row', row({ date: '1 Nov' }), row({ grade: 'maybe' }), row({ odds: 0.5 }), row({ fixture: '' }), row({ source: 3 })]) {
+      expect(isLedgerRow(bad), JSON.stringify(bad)).toBe(false)
+    }
+  })
+
+  it('lists every slate date for the archive, with no rows when nothing on it is graded', () => {
+    const by = rowsByDate(rows, ['2026-12-01', '2026-12-02', '2026-12-05'])
+    expect([...by.keys()]).toEqual(['2026-12-01', '2026-12-02', '2026-12-05'])
+    expect(by.get('2026-12-01')).toHaveLength(4)
+    expect(by.get('2026-12-02')).toHaveLength(3)
+    expect(by.get('2026-12-05')).toEqual([])
+  })
+
+  it('adds archived days before the window and counts each fixture once', () => {
+    const shared = rows.find((r) => r.date === '2026-12-01').fixture
+    const archived = [
+      { date: '2026-11-01', rows: [row(), row({ source: 'sm', odds: null }), { broken: true }] },
+      { date: '2026-11-30', rows: [row({ date: '2026-11-30', fixture: shared })] }, // also listed in the window
+      { date: '2026-12-01', rows: [row({ date: '2026-12-01' })] }, // inside the window: graded afresh
+      { date: '2026-11-15', rows: [row({ date: '2026-11-16' })] }, // a row filed under the wrong day
+    ]
+    const out = withArchive(archived, rows, '2026-12-01')
+    expect(out.archivedDays).toBe(2)
+    expect(out.dropped).toBe(2)
+    expect(out.rows.filter((r) => r.fixture === shared)).toEqual([archived[1].rows[0]])
+    expect(out.rows).toHaveLength(3 + rows.length - 4)
+    const report = backtestReport(out.rows)
+    expect(report.facets.from).toBe('2026-11-01')
+    expect(report.daily[0]).toMatchObject({ date: '2026-11-01', won: 2 })
+  })
+
+  it('is the window alone without an archive, and the archive alone without a window', () => {
+    expect(withArchive([], rows, '2026-12-01')).toEqual({ rows, archivedDays: 0, dropped: 0 })
+    expect(withArchive([{ date: '2026-12-05', rows: [row({ date: '2026-12-05' })] }], [], null).rows).toHaveLength(1)
   })
 })

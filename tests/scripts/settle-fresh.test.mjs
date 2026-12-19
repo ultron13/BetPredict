@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lookup, settleSlate } from '../../scripts/lib/settlement.mjs'
 import { collectResults, createResultsMap, dateWindows, footballDataResults } from '../../scripts/lib/results.mjs'
-import { run } from '../../scripts/settle.mjs'
+import { run, archiveLedger } from '../../scripts/settle.mjs'
 import { stubNetwork } from './net.mjs'
 import { tip, match, slate, clone } from '../fixtures.mjs'
 
@@ -291,5 +291,42 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     expect(aek.result).toMatchObject({ status: 'lost', score: '3-3', source: 'Statarea' }) // "Aek Athens" matches Statarea's "AEK Athens"
     expect(kol.result).toBeFalsy() // extra time possible: its score is not used
     expect(kol.resultSource).toMatchObject({ provider: null })
+  })
+})
+
+describe('settle archives the graded predictions (Phase 3, iteration 50)', () => {
+  it('writes each loaded day\'s ledger rows, an empty list for a day with none graded', async () => {
+    const slates = {
+      '2026-12-05': slate('2026-12-05', [{ key: 'football', matches: [sm('Nottm Forest', 'Brighton', 'Brighton to win')] }]),
+      '2026-12-07': slate('2026-12-07', [{ key: 'football', matches: [sm('Arsenal', 'Chelsea', 'Arsenal to win')] }]),
+    }
+    const archive = new Map()
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      // 2026-12-01 is listed but its slate has expired: its archived rows are left alone.
+      listDates: async () => ['2026-12-07', '2026-12-05', '2026-12-01'],
+      getSlate: async (d) => (slates[d] ? clone(slates[d]) : null),
+      saveSlate: async (d, s) => { slates[d] = s },
+      saveLedgerDay: async (d, rows) => { archive.set(d, rows) },
+    }
+    const collect = async () => ({
+      results: new Map(),
+      list: [{ home: 'Nottingham Forest FC', away: 'Brighton & Hove Albion FC', hg: 0, ag: 1, date: '2026-12-05' }],
+      report: { oddsapi: 0, overrides: 0, footballdata: 1, thesportsdb: 0, errors: [] },
+    })
+    const lines = []
+    await run({ dataDir: null, store, collect, log: { log: (m) => lines.push(m), warn: () => {} } })
+    expect([...archive.keys()].sort()).toEqual(['2026-12-05', '2026-12-07'])
+    expect(archive.get('2026-12-07')).toEqual([])
+    expect(archive.get('2026-12-05')).toEqual([expect.objectContaining({ date: '2026-12-05', source: 'sm', grade: 'won', odds: null, fixture: expect.any(String) })])
+    expect(lines.some((m) => /archived the graded predictions of 2 day/.test(m))).toBe(true)
+  })
+
+  it('never fails the run over the archive, and skips a store without one', async () => {
+    const day = slate('2026-12-05', [{ key: 'football', matches: [sm('Arsenal', 'Chelsea', 'Arsenal to win')] }])
+    const warn = vi.fn()
+    expect(await archiveLedger({ saveLedgerDay: async () => { throw new Error('READONLY') } }, [day], { warn })).toBeNull()
+    expect(warn.mock.calls[0][0]).toMatch(/could not archive the graded predictions \(READONLY\)/)
+    expect(await archiveLedger({}, [day], { warn })).toBeNull()
   })
 })

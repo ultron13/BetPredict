@@ -39,7 +39,7 @@ export const IN_PROCESS_STEPS = {
   },
   settle: async () => {
     const [{ run }, store] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs')])
-    await run({ dataDir: null, store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, closeStore: keepOpen } })
+    await run({ dataDir: null, store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, saveLedgerDay: store.saveLedgerDay, closeStore: keepOpen } })
   },
 }
 

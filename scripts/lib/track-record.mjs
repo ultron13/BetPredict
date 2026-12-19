@@ -18,7 +18,7 @@
 //
 // Past results only: a positive backtest yield does not predict future returns.
 import { marketGroup, TIP_GRADES } from '../../shared/predictions.mjs'
-import { dedupeSlates } from '../../shared/identity.mjs'
+import { dedupeSlates, fixtureIdentities, occurrenceKey } from '../../shared/identity.mjs'
 import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 import { tCritical95 } from '../../shared/value.mjs'
 import { isValidOdds } from '../../shared/slip.mjs'
@@ -31,7 +31,8 @@ import { isValidOdds } from '../../shared/slip.mjs'
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
  * @typedef {import('../../shared/predictions.mjs').TipGrade} Grade
  * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
- *   odds: number | null }} LedgerRow
+ *   odds: number | null, fixture: string }} LedgerRow `fixture`: the fixture's identity across slates
+ *   (shared/identity.mjs), so an archived day and the retained window never count a match twice
  * @typedef {{ sport?: string, league?: string, market?: string, source?: string, from?: string, to?: string }} BacktestFilters
  * @typedef {{ won: number, lost: number, void: number, priced: number, staked: number, profit: number,
  *   sum: number, sumSq: number }} Acc
@@ -46,20 +47,22 @@ const r4 = (/** @type {number} */ x) => Math.round(x * 1e4) / 1e4
 const r2 = (/** @type {number} */ x) => Math.round(x * 100) / 100
 
 /**
- * One row per graded prediction: { date, sport, league, source, market, grade, odds }, `odds`
- * null when the pick has no real price.
+ * One row per graded prediction: { date, sport, league, source, market, grade, odds, fixture },
+ * `odds` null when the pick has no real price.
  * @param {Array<TrSlate | null | undefined>} allSlates
  * @returns {LedgerRow[]}
  */
 export function trackRecordLedger(allSlates) {
-  const slates = dedupeSlates(allSlates.filter(/** @returns {s is TrSlate} */ (s) => Boolean(s)))
+  const present = allSlates.filter(/** @returns {s is TrSlate} */ (s) => Boolean(s))
+  const ids = fixtureIdentities(/** @type {import('../../shared/identity.mjs').Slate[]} */ (/** @type {unknown} */ (present)))
+  const slates = dedupeSlates(present, ids)
   /** @type {LedgerRow[]} */
   const rows = []
   const seenMatches = new Set()
   for (const slate of slates) {
     for (const sport of slate.sports ?? []) {
       for (const m of sport.matches ?? []) {
-        const mk = `${slate.slateDate}|${sport.key}|${m.id}`
+        const mk = occurrenceKey(slate.slateDate, sport.key, m.id)
         if (seenMatches.has(mk)) continue
         seenMatches.add(mk)
         const grades = m.result?.tipResults
@@ -79,12 +82,67 @@ export function trackRecordLedger(allSlates) {
             market: marketGroup(t, m.home, m.away),
             grade,
             odds: REAL_PRICE.has(t.oddsKind) && isValidOdds(t.odds) ? Number(t.odds) : null,
+            fixture: ids.idOf.get(mk) ?? mk,
           })
         })
       }
     }
   }
   return rows
+}
+
+/**
+ * A stored ledger row as written by trackRecordLedger (the archive is read back as JSON).
+ * @param {unknown} r
+ * @returns {r is LedgerRow}
+ */
+export function isLedgerRow(r) {
+  if (!r || typeof r !== 'object') return false
+  const o = /** @type {Record<string, unknown>} */ (r)
+  return typeof o.date === 'string' && DATE_RE.test(o.date)
+    && ['sport', 'league', 'source', 'market', 'fixture'].every((k) => typeof o[k] === 'string' && o[k] !== '')
+    && TIP_GRADES.has(/** @type {Grade} */ (o.grade))
+    && (o.odds === null || isValidOdds(o.odds))
+}
+
+/**
+ * The full track record: archived days before the retained window, then the window's own rows.
+ * An archived day inside the window is ignored (the window is graded afresh), and a fixture
+ * already counted on an archived day is not counted again from the window (a match listed on
+ * the last archived day and the first retained one). Rows that fail `isLedgerRow` are dropped.
+ * @param {Array<{ date: string, rows: unknown[] }>} archived
+ * @param {LedgerRow[]} live
+ * @param {string | null} windowFrom the oldest retained slate date (null: no retained slates)
+ * @returns {{ rows: LedgerRow[], archivedDays: number, dropped: number }}
+ */
+export function withArchive(archived, live, windowFrom) {
+  /** @type {LedgerRow[]} */
+  const old = []
+  let dropped = 0
+  let archivedDays = 0
+  for (const day of archived) {
+    if (windowFrom && day.date >= windowFrom) continue
+    let kept = false
+    for (const r of day.rows) {
+      if (isLedgerRow(r) && r.date === day.date) { old.push(r); kept = true } else dropped++
+    }
+    if (kept) archivedDays++
+  }
+  const counted = new Set(old.map((r) => r.fixture))
+  return { rows: [...old, ...live.filter((r) => !counted.has(r.fixture))], archivedDays, dropped }
+}
+
+/**
+ * Each slate date's ledger rows, for the archive: every date in `dates` appears, with no rows
+ * when nothing on it is graded (so settlement can clear a day that lost its grades).
+ * @param {LedgerRow[]} rows @param {string[]} dates
+ * @returns {Map<string, LedgerRow[]>}
+ */
+export function rowsByDate(rows, dates) {
+  /** @type {Map<string, LedgerRow[]>} */
+  const out = new Map(dates.map((d) => [d, []]))
+  for (const r of rows) out.get(r.date)?.push(r)
+  return out
 }
 
 /**

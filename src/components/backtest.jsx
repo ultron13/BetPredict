@@ -12,7 +12,9 @@ import { nText } from '../lib/analytics.js'
 
 /**
  * @typedef {import('../../scripts/lib/track-record.mjs').BacktestFilters} BacktestFilters
- * @typedef {ReturnType<typeof import('../../scripts/lib/track-record.mjs').backtestReport>} BacktestReport
+ * @typedef {{ archive: 'ok' | 'none' | 'unavailable', archivedDays: number, windowFrom: string | null }} BacktestHistory
+ * @typedef {ReturnType<typeof import('../../scripts/lib/track-record.mjs').backtestReport>
+ *   & { windowDays?: number, history?: BacktestHistory }} BacktestReport what /api/backtest returns
  * @typedef {BacktestReport['bySource'][number]} BreakdownRow
  * @typedef {keyof typeof BT_PARAMS} FilterKey
  */
@@ -49,6 +51,24 @@ const unitsText = (/** @type {number | null | undefined} */ u) => (typeof u === 
 const rateText = (/** @type {number | null | undefined} */ r) => (typeof r === 'number' && Number.isFinite(r) ? `${(r * 100).toFixed(1)}%` : '—')
 /** @param {number[] | null | undefined} ci @param {(x: number) => string} f */
 const rangeText = (ci, f) => (ci && ci.length === 2 ? `${f(ci[0] ?? 0)} to ${f(ci[1] ?? 0)}` : null)
+
+/** "3 Dec 2026" for a slate date (the archive can span years). @param {string} iso */
+const dayText = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+/**
+ * Where the record comes from, in words: the retained slates, plus the archived days before
+ * them when there are any. Null when the API did not say (an older response).
+ * @param {BacktestReport} data
+ */
+export function historyText(data) {
+  const h = data.history
+  if (!h) return null
+  const span = data.facets.from && data.facets.to ? `Graded predictions from ${dayText(data.facets.from)} to ${dayText(data.facets.to)}: ` : ''
+  const window = `the last ${data.windowDays ?? 31} days of stored slates`
+  if (h.archive === 'unavailable') return `${span}${window} only. The archive of earlier days could not be read just now.`
+  if (!h.archivedDays) return `${span}${window}. Earlier days join from the archive as they leave that window.`
+  return `${span}${window}, and ${fmtInt(h.archivedDays)} earlier ${h.archivedDays === 1 ? 'day' : 'days'} from the archive, kept as they were last graded.`
+}
 
 /** @typedef {{ url?: string | null, status: 'loading' | 'ready' | 'error', data: BacktestReport | null }} BacktestState */
 
@@ -187,6 +207,7 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
             <BreakdownTable title="By league" rows={data.byLeague} />
             {!filters.sport && <BreakdownTable title="By sport" rows={data.bySport} labelOf={(k) => sportMeta(k).name} />}
           </div>
+          {historyText(data) && <p className="note bt-history">{historyText(data)}</p>}
           <p className="note">
             Yield = profit ÷ priced bets, at the price published with each pick (a bookmaker&rsquo;s or one quoted by the source; the
             model&rsquo;s own fair price is never staked). Voids return the stake and are not counted. The ranges are 95% intervals: a yield

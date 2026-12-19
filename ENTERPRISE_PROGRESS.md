@@ -526,8 +526,23 @@ final phase, not before.
   from/to filters kept in the URL (`bt_*`), headline figures, a running-profit line with an
   accessible data table, and breakdown tables. Tests: ledger and report, query validation,
   the route, and the dashboard.
-- [ ] Backtest history is the retained window (31 days). A longer verifiable record needs an
-  append-only archive of graded predictions (one row per pick, written at settlement).
+- [x] **Graded-prediction archive: a track record beyond 31 days** (iteration 50, 2026-12-19).
+  Each settle run (`scripts/settle.mjs` `archiveLedger`, also in the in-process refresh) writes
+  every loaded day's ledger rows to `archive:ledger:{date}` (Brotli-packed, no TTL) with an
+  index `archive:ledger:dates` (`store.mjs` `saveLedgerDay` / `getLedgerArchive`); a day with no
+  graded rows is cleared, a listed day whose slate has expired is left alone, and a failure is
+  logged without failing settlement. While a day is retained it is rewritten; after, it stays
+  as last graded. Ledger rows now carry the fixture's identity (`shared/identity.mjs`), and
+  `withArchive` adds archived days before the oldest retained date to the window's rows,
+  skipping a fixture already counted on an archived day and any row that fails `isLedgerRow`.
+  `/api/backtest` reports `history` (`archive` ok / none / unavailable, `archivedDays`,
+  `windowFrom`); an unreadable archive leaves the window alone. The dashboard states the span.
+  Size: 421 graded predictions (10 Dec 2026 snapshot) pack to about 4.5 KB, roughly 2 MB a
+  year. Key registry in `docs/DATABASE.md`. Tests: ledger, store, settle, route and dashboard.
+- [ ] The archive starts with the first settle run after deploy: days that left the window
+  before then are not in Redis. The Blob backups keep 30 daily dumps (`server/backup.mjs`), so
+  the oldest holds slates up to about 60 days back: seeding the archive from it once would add
+  about 30 days. Not yet run against the live Redis.
 - [ ] Closing-line value (price taken vs closing price) in the backtest, once closing prices
   are stored per pick.
 - [x] **Bot protection (iteration 9).** Audit: only a per-minute limit per IP (120) guarded

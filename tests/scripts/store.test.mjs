@@ -40,6 +40,7 @@ vi.mock('redis', () => ({
         const entries = [...(state.zset.get(k) || new Map())].sort((x, y) => x[1] - y[1]).map(([v]) => v)
         return o?.REV ? entries.reverse() : entries
       },
+      async zRem(k, member) { return state.zset.get(k)?.delete(member) ? 1 : 0 },
       async zRemRangeByScore(k, min, max) { let n = 0; const z = state.zset.get(k); if (z) for (const [v, s] of z) if (s >= min && s <= max) { z.delete(v); n++ } return n },
       async incr(k) { const n = Number(state.kv.get(k)?.v ?? 0) + 1; state.kv.set(k, { v: String(n) }); return n },
     }
@@ -162,6 +163,43 @@ describe('store', () => {
     expect(log).toContain('stored_slate_invalid')
     expect(log).toContain('football: matches is not a list')
     expect(log).toContain('stored_slate_unreadable')
+  })
+
+  it('archives a day of graded predictions with no expiry, and clears an emptied day (Phase 3)', async () => {
+    const rows = [{ date: '2026-11-02', sport: 'football', league: 'L', source: 's', market: 'Match Result', grade: 'won', odds: 2, fixture: 'f' }]
+    await store.saveLedgerDay('2026-11-02', rows)
+    await store.saveLedgerDay('2026-11-01', [{ ...rows[0], date: '2026-11-01' }])
+    await store.saveLedgerDay('2026-12-01', [{ ...rows[0], date: '2026-12-01' }])
+    expect(state.kv.get(store.ARCHIVE_KEY('2026-11-02')).v.startsWith(store.PACKED)).toBe(true)
+    expect(state.kv.get(store.ARCHIVE_KEY('2026-11-02')).ex).toBeUndefined()
+    expect((await store.getLedgerArchive()).map((d) => d.date)).toEqual(['2026-11-01', '2026-11-02', '2026-12-01'])
+    expect(await store.getLedgerArchive({ before: '2026-12-01' })).toEqual([
+      { date: '2026-11-01', rows: [{ ...rows[0], date: '2026-11-01' }] },
+      { date: '2026-11-02', rows },
+    ])
+    await store.saveLedgerDay('2026-11-02', [])
+    expect(state.kv.has(store.ARCHIVE_KEY('2026-11-02'))).toBe(false)
+    expect((await store.getLedgerArchive()).map((d) => d.date)).toEqual(['2026-11-01', '2026-12-01'])
+    expect(await store.getLedgerArchive({ before: '2026-10-01' })).toEqual([])
+  })
+
+  it('skips an archived day that cannot be read, and logs it', async () => {
+    const lines = []
+    const spy = vi.spyOn(console, 'error').mockImplementation((l) => { lines.push(String(l)) })
+    try {
+      const c = await store.getClient()
+      for (const [d, v] of [['2026-11-01', `${store.PACKED}not-brotli`], ['2026-11-02', JSON.stringify({ rows: 1 })], ['2026-11-03', JSON.stringify([])]]) {
+        await c.set(store.ARCHIVE_KEY(d), v)
+        await c.zAdd(store.ARCHIVE_INDEX, [{ score: store.epochDay(d), value: d }])
+      }
+      await c.zAdd(store.ARCHIVE_INDEX, [{ score: store.epochDay('2026-11-04'), value: '2026-11-04' }]) // listed, key gone
+      expect(await store.getLedgerArchive()).toEqual([{ date: '2026-11-03', rows: [] }])
+    } finally {
+      spy.mockRestore()
+    }
+    const log = lines.join('')
+    expect(log).toContain('ledger_archive_unreadable')
+    expect(log).toContain('ledger_archive_invalid')
   })
 
   it('pings and closes cleanly', async () => {

@@ -13,12 +13,14 @@ import { stampMixedResults } from '../shared/mixed.mjs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
-import { getClient, getSlate, listDates, saveSlate, close as closeStore } from './lib/store.mjs'
+import { getClient, getSlate, listDates, saveSlate, saveLedgerDay, close as closeStore } from './lib/store.mjs'
+import { trackRecordLedger, rowsByDate } from './lib/track-record.mjs'
 import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
 import { statareaPages, statareaEnabled, markPostponed } from './lib/statarea-results.mjs'
 import { markResultSources } from '../shared/coverage.mjs'
+import { normalizeSlate } from '../shared/predictions.mjs'
 import { getHtml } from './lib/http.mjs'
 import { parseSportsMoleEvent } from './lib/providers.mjs'
 
@@ -61,7 +63,7 @@ const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
-export async function run({ dataDir = /** @type {string | null} */ (DATA), store = { getClient, getSlate, listDates, saveSlate, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
+export async function run({ dataDir = /** @type {string | null} */ (DATA), store = { getClient, getSlate, listDates, saveSlate, saveLedgerDay, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
   await store.getClient()
   try {
     const dates = await store.listDates()
@@ -143,6 +145,12 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
       log.warn(`[settle] results validation: ${validation.rejected} score(s) refused, ${validation.conflicts} disagreement(s) between sources (${validation.reasons.slice(0, 3).join('; ')})`)
     }
 
+    // The graded-prediction archive (Phase 3): each retained day's ledger rows, counted as the
+    // backtest counts them (normalised, each fixture once). A day keeps the rows it last had
+    // here once it leaves the window. A failure is logged, never fatal: the slates are saved.
+    const archived = await archiveLedger(store, slates, log)
+    if (archived != null) log.log(`[settle] archived the graded predictions of ${archived} day(s)`)
+
     // `dataDir: null` (V-7, Vercel): no snapshot files on a read-only filesystem; the API
     // serves the same data from Redis.
     if (dataDir) {
@@ -152,6 +160,26 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     return { settled, backfilled, days: slates.length, validation }
   } finally {
     await store.closeStore()
+  }
+}
+
+/**
+ * Write each loaded slate's ledger rows to the archive; null when the store has no archive
+ * (a test store) or the write failed (logged). Only dates whose slate was read are written: a
+ * listed date whose slate already expired keeps its archived rows.
+ * @param {{ saveLedgerDay?: (date: string, rows: import('./lib/track-record.mjs').LedgerRow[]) => Promise<unknown> }} store
+ * @param {import('./lib/slate.mjs').SlSlate[]} slates
+ * @param {{ warn: (msg: string) => void }} log
+ */
+export async function archiveLedger(store, slates, log) {
+  if (typeof store.saveLedgerDay !== 'function') return null
+  try {
+    const byDate = rowsByDate(trackRecordLedger(slates.map(normalizeSlate)), slates.map((s) => s.slateDate))
+    for (const [date, rows] of byDate) await store.saveLedgerDay(date, rows)
+    return byDate.size
+  } catch (e) {
+    log.warn(`[settle] could not archive the graded predictions (${e instanceof Error ? e.message : String(e)}); the slates are saved`)
+    return null
   }
 }
 
