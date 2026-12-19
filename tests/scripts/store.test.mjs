@@ -260,4 +260,10 @@ describe('slate revision and stored summaries (2026-12-15)', () => {
     expect(state.kv.get('summary:stats').ex).toBe(3600)
     expect(state.kv.get('summary:stats').v.startsWith(store.PACKED)).toBe(true)
   })
+  it('reads a stored summary that is not { rev, at, value } as none', async () => {
+    await store.saveSummary('stats', { rev: 'x', at: 1, value: 1 })
+    expect(await store.getSummary('stats')).toBeNull()
+    state.kv.set('summary:stats', { v: JSON.stringify([1, 2]) })
+    expect(await store.getSummary('stats')).toBeNull()
+  })
 })

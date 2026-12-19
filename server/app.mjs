@@ -258,7 +258,8 @@ export function createApp({
     try {
       rev = await store.getRev()
       const s = fresh ? null : await store.getSummary(name)
-      if (s && s.rev === rev && Date.now() - s.at < SUMMARY_MAX_AGE_MS) return s.value
+      // Stored by this function under the same name, so it is compute's result.
+      if (s && s.rev === rev && Date.now() - s.at < SUMMARY_MAX_AGE_MS) return /** @type {T} */ (s.value)
     } catch {
       return compute()
     }

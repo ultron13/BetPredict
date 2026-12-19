@@ -399,10 +399,18 @@ final phase, not before.
   (`AccMatch`, `StatsResult`, the frontend `MatchResult`, coverage tips, mixed `Batch`) accept
   those values. `server/app.mjs` filters slates with a typed guard. Ratchet test added.
   No behaviour change.
-- [ ] `rebuild-accas` still casts the stored slate to its own `RSlate`: its ticket type wants AI
-  leg fields (`backers`) that placeholder tickets lack; summaries (`getSummary`) are still
-  parsed JSON. Config files (`vite.config.js`, `eslint.config.js`, Playwright configs) and the
-  tests are outside the strict check.
+- [x] **Typed `rebuild-accas` and stored summaries** (iteration 54, 2026-12-19).
+  `rebuild-accas` now reads the store's checked slate type (`SlSlate`, plus the source names the
+  AI summaries print) instead of its own `RSlate`, and its casts to the ticket builder's and the
+  stats' slate types are gone: both accept it as it is. The AI summary's leg type makes `backers`
+  optional (placeholder tickets have none; only built tickets, which always have them, are
+  summarised). The fallback snapshot (`public/data/predictions.json`) is now checked like a
+  stored slate, and an unusable one is refused with its problems before anything is written.
+  `getSummary` returns a typed `StoredSummary` (`{ rev, at, value }`) and reads anything else as
+  none, logged as `stored_summary_invalid`, so the server computes it afresh. Tests in
+  `rebuild-accas.test.mjs` and `store.test.mjs`.
+- [ ] Config files (`vite.config.js`, `eslint.config.js`, Playwright configs) and the tests are
+  outside the strict check.
 
 ## Phase 2: Database, caching and data integrity
 
