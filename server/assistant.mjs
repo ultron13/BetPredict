@@ -61,7 +61,7 @@ function priceText(t) {
 
 /**
  * One match as compact, source-labelled text lines.
- * @param {AssistantMatch & { sportName?: string }} m @param {Sources | undefined} sources
+ * @param {AssistantMatch & { sportName?: string }} m @param {Sources} [sources]
  */
 export function describeMatch(m, sources) {
   const lines = [`[${m.id}] ${m.sportName} · ${m.home} v ${m.away} · kick-off ${kickoffText(m)}`]

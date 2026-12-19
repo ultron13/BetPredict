@@ -5,6 +5,7 @@ import { syntheticLeague, dcRates, outcomeProbs } from '../../scripts/lib/models
 import { scoreMatrix } from '../../shared/models/score-matrix.mjs'
 import { walkForwardBacktest } from '../../scripts/lib/backtest.mjs'
 import { toGames, dcForecaster, marketForecaster, tuneXi, backtestDivision, verdict, verdictKind } from '../../scripts/lib/models/dc-walkforward.mjs'
+import { partial } from '../fixtures.mjs'
 
 /** Rows as parseFootballDataCsv gives them, with closing odds from the true model plus a 4 % margin. */
 function syntheticRows({ seed = 3, seasons = 3, noise = 0 } = {}) {
@@ -23,7 +24,7 @@ function syntheticRows({ seed = 3, seasons = 3, noise = 0 } = {}) {
 
 describe('toGames', () => {
   it('gives each row an id and a kick-off, 15:00 when the file has no time', () => {
-    const g = toGames([{ div: 'E0', date: '2024-08-16', time: '20:00', home: 'A', away: 'B', hg: 1, ag: 0, closing: null }, { div: 'E0', date: '2004-08-14', time: null, home: 'C', away: 'D', hg: 0, ag: 0, closing: null }])
+    const g = toGames([partial({ div: 'E0', date: '2024-08-16', time: '20:00', home: 'A', away: 'B', hg: 1, ag: 0, closing: null }), partial({ div: 'E0', date: '2004-08-14', time: null, home: 'C', away: 'D', hg: 0, ag: 0, closing: null })])
     expect(g[0]).toMatchObject({ id: '2024-08-16 A v B', kickoff: '2024-08-16T20:00:00Z', home: 'A', away: 'B', hg: 1, ag: 0 })
     expect(g[1].kickoff).toBe('2004-08-14T15:00:00Z')
   })
@@ -37,7 +38,7 @@ describe('toGames', () => {
     expect([both.closing, both.closingSource]).toEqual([ps, 'pinnacle'])
     expect([onlyAvg.closing, onlyAvg.closingSource]).toEqual([avg, 'average'])
     expect([none.closing, none.closingSource]).toEqual([null, null])
-    expect(marketForecaster()(onlyAvg).probs.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12)
+    expect(marketForecaster()(onlyAvg, []).probs.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12)
   })
 })
 
@@ -45,10 +46,10 @@ describe('forecasters (ALG-BT-03)', { timeout: 60_000 }, () => {
   const games = toGames(syntheticRows({ seasons: 2 }))
   it('the market de-margins the closing odds, timestamped just before kick-off, and abstains without them', () => {
     const f = marketForecaster()
-    const out = f(games[0])
+    const out = f(games[0], [])
     expect(out.probs.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12)
     expect(Date.parse(out.asOf)).toBeLessThan(Date.parse(games[0].kickoff))
-    expect(f({ ...games[0], closing: null })).toBeNull()
+    expect(f({ ...games[0], closing: null }, [])).toBeNull()
   })
   it('the model uses only results from before the match day, refits weekly, and abstains with too little history', () => {
     let fits = 0
@@ -88,13 +89,13 @@ describe('tuneXi and backtestDivision (ALG-FIT-04, ALG-BT-04)', { timeout: 120_0
     const r = backtestDivision(games, { grid: [0.002] })
     expect(r.test.skill.logLoss).toBeGreaterThan(0)
     expect(verdict(r.test)).toMatch(/^model beats the market/)
-    expect(verdict({ ...r.test, dm: { stat: -1, p: 0.2 } })).toMatch(/^no significant difference/)
-    expect(verdict({ n: 10, skill: { logLoss: 0.1 }, dm: { stat: -3, p: 0.001 } })).toMatch(/^too few matches/)
+    expect(verdict(partial({ ...r.test, dm: { stat: -1, p: 0.2 } }))).toMatch(/^no significant difference/)
+    expect(verdict(partial({ n: 10, skill: { logLoss: 0.1 }, dm: { stat: -3, p: 0.001 } }))).toMatch(/^too few matches/)
     expect(verdictKind(r.test)).toBe('model')
-    expect(verdictKind({ ...r.test, dm: { stat: -1, p: 0.2 } })).toBe('none')
-    expect(verdictKind({ ...r.test, skill: { logLoss: -0.02 }, dm: { stat: 3, p: 0.01 } })).toBe('market')
-    expect(verdictKind({ n: 10, skill: { logLoss: 0.1 }, dm: { stat: -3, p: 0.001 } })).toBe('too_few')
-    expect(verdictKind({ n: 500, skill: { logLoss: 0.1 }, dm: null })).toBe('too_few')
+    expect(verdictKind(partial({ ...r.test, dm: { stat: -1, p: 0.2 } }))).toBe('none')
+    expect(verdictKind(partial({ ...r.test, skill: { logLoss: -0.02 }, dm: { stat: 3, p: 0.01 } }))).toBe('market')
+    expect(verdictKind(partial({ n: 10, skill: { logLoss: 0.1 }, dm: { stat: -3, p: 0.001 } }))).toBe('too_few')
+    expect(verdictKind(partial({ n: 500, skill: { logLoss: 0.1 }, dm: null }))).toBe('too_few')
   })
   it('refuses a division with under two seasons', () => {
     const one = toGames(syntheticRows({ seasons: 1 }))

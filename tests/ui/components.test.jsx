@@ -12,10 +12,11 @@ import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../../src/
 import { AccuracyBars, DailyRecordChart, RollingLine } from '../../src/components/charts.jsx'
 import { enrichSlate, FILTER_DEFAULTS } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
 const sources = slate().sources
-const ctx = { sources, trackRecord: { sm: { settled: 12, accuracy: 58.3 } }, generatedAt: '2026-12-04T06:00:00Z' }
+const ctx = slateCtx({ sources, trackRecord: { sm: { settled: 12, accuracy: 58.3 } }, generatedAt: '2026-12-04T06:00:00Z' })
 const withCtx = (ui) => render(<SlateContext.Provider value={ctx}>{ui}</SlateContext.Provider>)
 
 function viewMatch(over = {}) {
@@ -112,19 +113,19 @@ describe('prediction badges', () => {
   })
   it('ConsensusIndicator covers none, split, agreement and disagreement flags', () => {
     const base = { counts: { home: 0, draw: 0, away: 0 }, n: 0 }
-    const { rerender } = render(<ConsensusIndicator consensus={{ ...base, status: 'none' }} home="A" away="B" />)
+    const { rerender } = render(<ConsensusIndicator consensus={partial({ ...base, status: 'none' })} home="A" away="B" />)
     expect(screen.getByText('No external verdict')).toBeInTheDocument()
-    rerender(<ConsensusIndicator consensus={{ status: 'split', counts: { home: 1, draw: 1, away: 1 }, n: 3 }} home="A" away="B" />)
+    rerender(<ConsensusIndicator consensus={partial({ status: 'split', counts: { home: 1, draw: 1, away: 1 }, n: 3 })} home="A" away="B" />)
     expect(screen.getByText(/Experts split 1–1–1/)).toBeInTheDocument()
-    rerender(<ConsensusIndicator consensus={{ status: 'split', counts: { home: 1, draw: 0, away: 1 }, n: 2 }} home="A" away="B" />)
+    rerender(<ConsensusIndicator consensus={partial({ status: 'split', counts: { home: 1, draw: 0, away: 1 }, n: 2 })} home="A" away="B" />)
     expect(screen.getByText(/Experts split 1–1$/)).toBeInTheDocument()
-    rerender(<ConsensusIndicator consensus={{ status: 'majority', outcome: 'away', counts: { home: 1, draw: 0, away: 2 }, n: 3, marketDisagrees: true, modelDisagrees: true }} home="A" away="B" />)
+    rerender(<ConsensusIndicator consensus={partial({ status: 'majority', outcome: 'away', counts: { home: 1, draw: 0, away: 2 }, n: 3, marketDisagrees: true, modelDisagrees: true })} home="A" away="B" />)
     expect(screen.getByText('2/3')).toBeInTheDocument()
     expect(screen.getByText('Market differs')).toBeInTheDocument()
     expect(screen.getByText('Model differs')).toBeInTheDocument()
-    rerender(<ConsensusIndicator consensus={{ status: 'single', outcome: 'draw', counts: { home: 0, draw: 1, away: 0 }, n: 1 }} home="A" away="B" />)
+    rerender(<ConsensusIndicator consensus={partial({ status: 'single', outcome: 'draw', counts: { home: 0, draw: 1, away: 0 }, n: 1 })} home="A" away="B" />)
     expect(screen.getByText(/Draw/)).toBeInTheDocument()
-    rerender(<ConsensusIndicator consensus={{ status: 'single', outcome: 'home', counts: { home: 1, draw: 0, away: 0 }, n: 1 }} home="A" away="B" />)
+    rerender(<ConsensusIndicator consensus={partial({ status: 'single', outcome: 'home', counts: { home: 1, draw: 0, away: 0 }, n: 1 })} home="A" away="B" />)
     expect(screen.getByText(/A$/)).toBeInTheDocument()
   })
 })
@@ -155,7 +156,7 @@ describe('comparison and breakdown', () => {
     })
     withCtx(<PredictionBreakdown match={m} />)
     const rows = within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row').slice(1)
-    expect(rows.map((r) => r.cells[0].textContent)).toEqual(['SportsMole', 'The Odds API', 'BetPredict Model', 'bettingexpert'])
+    expect(rows.map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['SportsMole', 'The Odds API', 'BetPredict Model', 'bettingexpert'])
     expect(rows[0]).toHaveTextContent('58.3% (n = 12 · small sample) all markets') // no per-market record in this context
     expect(rows[0]).toHaveTextContent('Strong home form')
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', 'https://www.sportsmole.co.uk/football/x.html')
@@ -177,7 +178,7 @@ describe('comparison and breakdown', () => {
     const table = screen.getByRole('table', { name: /All predictions/ })
     const ev = within(table).getAllByRole('columnheader').findIndex((h) => h.textContent === 'EV')
     const rows = within(table).getAllByRole('row').slice(1)
-    const byProvider = Object.fromEntries(rows.map((r) => [r.cells[0].textContent, r.cells[ev]]))
+    const byProvider = Object.fromEntries(rows.map((r) => [/** @type {HTMLTableRowElement} */ (r).cells[0].textContent, /** @type {HTMLTableRowElement} */ (r).cells[ev]]))
     expect(byProvider['The Odds API']).toHaveTextContent('+10.0 %+EV')
     expect(byProvider['The Odds API']).toHaveTextContent('95 % interval +3.4 % to +16.6 %')
     expect(byProvider['BetPredict Model'].textContent).toBe('—') // the model's own fair price is no bet
@@ -200,7 +201,7 @@ describe('comparison and breakdown', () => {
 
 describe('MatchRow', () => {
   it('marks a +EV price on the row, with what it is in words (Phase 3)', () => {
-    const value = { outcome: 'home', odds: 2.3, book: 'Book A', ev: 0.15, verdict: 'positive' }
+    const value = partial({ outcome: 'home', odds: 2.3, book: 'Book A', ev: 0.15, verdict: 'positive' })
     const { rerender } = withCtx(<MatchRow match={{ ...viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] }), value }} />)
     const row = screen.getByRole('article', { name: 'Arsenal vs Chelsea' })
     expect(within(row).getByText(/^\+EV: Arsenal \(home win\) at 2\.30 with Book A, \+15\.0 % per unit staked/)).toBeInTheDocument()
@@ -335,7 +336,7 @@ describe('charts', () => {
       { key: 'a', label: 'Alpha', won: 3, lost: 1, void: 0, settled: 4, accuracy: 75, ci: [0.1, 0.9] },
     ]} />)
     expect(screen.getByRole('row', { name: /Alpha/ })).toHaveTextContent('10–90%')
-    const w = container.querySelector('.accbars-ci')
+    const w = /** @type {HTMLElement} */ (container.querySelector('.accbars-ci'))
     expect(w.style.left).toBe('10%')
     expect(w.style.width).toBe('80%')
   })
@@ -373,7 +374,7 @@ describe('charts', () => {
     const { container } = render(<RollingLine points={points} window={7} />)
     const svg = screen.getByRole('img', { name: '7-day rolling hit rate' })
     expect(container.querySelector('path').getAttribute('d').match(/M/g)).toHaveLength(2)
-    svg.getBoundingClientRect = () => ({ left: 0, width: 640 })
+    svg.getBoundingClientRect = () => partial({ left: 0, width: 640 })
     fireEvent.mouseMove(svg, { clientX: 632 })
     expect(screen.getByRole('status')).toHaveTextContent('4 Dec 70% over 10 settled')
     fireEvent.mouseMove(svg, { clientX: 230 })
@@ -383,7 +384,7 @@ describe('charts', () => {
     expect(within(container.querySelector('details')).getAllByRole('row')).toHaveLength(5)
   })
   it('RollingLine needs two points', () => {
-    render(<RollingLine points={[{ date: 'x', accuracy: 50 }]} window={7} />)
+    render(<RollingLine points={[partial({ date: 'x', accuracy: 50 })]} window={7} />)
     expect(screen.getByText(/At least two days/)).toBeInTheDocument()
   })
 })
@@ -453,7 +454,7 @@ describe('PredictionBreakdown track record per market', () => {
       </SlateContext.Provider>,
     )
     const rows = within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row').slice(1)
-    const byPick = Object.fromEntries(rows.map((r) => [r.cells[3].textContent.split('High')[0], r]))
+    const byPick = Object.fromEntries(rows.map((r) => [/** @type {HTMLTableRowElement} */ (r).cells[3].textContent.split('High')[0], r]))
     expect(byPick['Arsenal to win']).toHaveTextContent('59.4% (n = 106)')
     expect(byPick['Arsenal to win']).not.toHaveTextContent('all markets')
     expect(byPick['2-1']).toHaveTextContent('7.8% (n = 90)')

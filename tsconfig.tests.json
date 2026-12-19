@@ -1,50 +1,8 @@
 {
-  // Type check of the tests (iteration 56), with the loose base settings: wrong arities, unknown
-  // properties and misused APIs in test code. Every test file is checked except those listed in
-  // "exclude", which still have errors; that list only shrinks (tests/scripts/strict-types.test.mjs).
-  // A new test file is checked from its first commit. Run by `npm run typecheck`.
+  // Type check of the tests (iterations 56-59), with the loose base settings: wrong arities, unknown
+  // properties and misused APIs in test code. Every test file is checked, with no exclusions
+  // (tests/scripts/strict-types.test.mjs keeps it so). A new test file is checked from its first
+  // commit. Run by `npm run typecheck`.
   "extends": "./tsconfig.json",
-  "include": ["server/express-request.d.ts", "tests/**/*.mjs", "tests/**/*.js", "tests/**/*.jsx", "e2e/**/*.mjs", "e2e/**/*.js"],
-  "exclude": [
-    "e2e/mobile.spec.mjs",
-    "tests/scripts/dc-dynamic.test.mjs",
-    "tests/scripts/dc-walkforward.test.mjs",
-    "tests/scripts/fill-summaries.test.mjs",
-    "tests/scripts/loop-ship.test.mjs",
-    "tests/scripts/pipeline.test.mjs",
-    "tests/scripts/providers.test.mjs",
-    "tests/scripts/rebuild-accas.test.mjs",
-    "tests/scripts/settle-fresh.test.mjs",
-    "tests/scripts/settlement-stats.test.mjs",
-    "tests/scripts/statarea-postponed.test.mjs",
-    "tests/scripts/stats-provider.test.mjs",
-    "tests/server/admin.test.mjs",
-    "tests/server/assistant-tools.test.mjs",
-    "tests/server/assistant.test.mjs",
-    "tests/server/auto-update.test.mjs",
-    "tests/server/backup.test.mjs",
-    "tests/server/cron.test.mjs",
-    "tests/server/golden-conversation.test.mjs",
-    "tests/server/openrouter-stream.test.mjs",
-    "tests/server/refresh-in-process.test.mjs",
-    "tests/server/slip-tools.test.mjs",
-    "tests/server/slo.test.mjs",
-    "tests/server/vercel-entry.test.mjs",
-    "tests/shared/accumulators.test.mjs",
-    "tests/shared/coverage.test.mjs",
-    "tests/shared/slip-dedupe.test.mjs",
-    "tests/shared/slip.test.mjs",
-    "tests/shared/value.test.mjs",
-    "tests/ui/accumulators.test.jsx",
-    "tests/ui/app.test.jsx",
-    "tests/ui/backup.test.jsx",
-    "tests/ui/builder.test.jsx",
-    "tests/ui/components.test.jsx",
-    "tests/ui/conversations.test.jsx",
-    "tests/ui/dashboard.test.jsx",
-    "tests/ui/lib.test.js",
-    "tests/ui/match-stats.test.jsx",
-    "tests/ui/sync.test.jsx",
-    "tests/ui/tracker.test.jsx"
-  ]
+  "include": ["server/express-request.d.ts", "tests/**/*.mjs", "tests/**/*.js", "tests/**/*.jsx", "e2e/**/*.mjs", "e2e/**/*.js"]
 }

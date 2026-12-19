@@ -90,7 +90,7 @@ test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at lea
   await page.goto('/')
   await settled(page)
   await expect(page.getByRole('banner').getByRole('button', { name: 'Ask the assistant' })).toBeVisible() // shown once the server says it is configured
-  const sizes = await page.locator('.topbar .icon-btn:visible').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect().width, e.getBoundingClientRect().height]))
+  const sizes = await page.locator('.topbar .icon-btn:visible').evaluateAll((els) => els.map((e) => /** @type {[string | null, number, number]} */ ([e.getAttribute('aria-label'), e.getBoundingClientRect().width, e.getBoundingClientRect().height])))
   for (const [name, w, h] of sizes) expect(Math.min(w, h), `${name} is ${w}×${h}`).toBeGreaterThanOrEqual(44)
   await page.getByRole('button', { name: 'Open menu' }).click()
   await expect(page.getByRole('complementary', { name: 'Main navigation' }).getByRole('link', { name: 'Overview' })).toBeVisible()
@@ -211,8 +211,8 @@ test('at 375 px with the menu drawer open there are no accessibility violations 
 test('at 375 px the page does not jump when its data arrives (CLS under 0.1)', async ({ page }) => {
   await adult(page)
   await page.addInitScript(() => {
-    window.__cls = 0
-    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+    /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls = 0
+    new PerformanceObserver((l) => { for (const e of /** @type {Array<PerformanceEntry & { hadRecentInput: boolean, value: number }>} */ (l.getEntries())) if (!e.hadRecentInput) /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
   })
   // Hold the slate back so the loading state is what paints first, as on a slow connection.
   await page.route(/\/api\/slate/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
@@ -220,7 +220,7 @@ test('at 375 px the page does not jump when its data arrives (CLS under 0.1)', a
     await page.goto(path)
     await settled(page)
     await page.waitForTimeout(500)
-    expect(await page.evaluate(() => window.__cls), path).toBeLessThan(0.1)
+    expect(await page.evaluate(() => /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls), path).toBeLessThan(0.1)
   }
 })
 
@@ -229,8 +229,8 @@ test('at 375 px the page does not jump when its data arrives (CLS under 0.1)', a
 test('at 375 px the day switch does not grow when the next days\' counts arrive (CLS under 0.1)', async ({ page }) => {
   await adult(page)
   await page.addInitScript(() => {
-    window.__cls = 0
-    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+    /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls = 0
+    new PerformanceObserver((l) => { for (const e of /** @type {Array<PerformanceEntry & { hadRecentInput: boolean, value: number }>} */ (l.getEntries())) if (!e.hadRecentInput) /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
   })
   await page.route(/tickets=count/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
   await page.goto('/predictions')
@@ -240,7 +240,7 @@ test('at 375 px the day switch does not grow when the next days\' counts arrive 
   await expect(sw.locator('.sporttab-count:not(.is-placeholder)').first()).toBeVisible()
   await page.waitForTimeout(300)
   expect((await sw.boundingBox()).height).toBe(before.height)
-  expect(await page.evaluate(() => window.__cls)).toBeLessThan(0.1)
+  expect(await page.evaluate(() => /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls)).toBeLessThan(0.1)
 })
 
 // Live 2026-12-14: CLS 0.09 on the Overview at 375 px. The hit-rate tile's note grew a line
@@ -248,8 +248,8 @@ test('at 375 px the day switch does not grow when the next days\' counts arrive 
 test('at 375 px the Overview\'s figures keep their size while the statistics load (CLS under 0.1)', async ({ page }) => {
   await adult(page)
   await page.addInitScript(() => {
-    window.__cls = 0
-    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
+    /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls = 0
+    new PerformanceObserver((l) => { for (const e of /** @type {Array<PerformanceEntry & { hadRecentInput: boolean, value: number }>} */ (l.getEntries())) if (!e.hadRecentInput) /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls += e.value }).observe({ type: 'layout-shift', buffered: true })
   })
   await page.route(/\/api\/stats/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
   await page.goto('/')
@@ -261,7 +261,7 @@ test('at 375 px the Overview\'s figures keep their size while the statistics loa
   await expect(hit).toContainText('graded headline picks')
   await page.waitForTimeout(300)
   expect((await figures.boundingBox()).height).toBe(before.height)
-  expect(await page.evaluate(() => window.__cls)).toBeLessThan(0.1)
+  expect(await page.evaluate(() => /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls)).toBeLessThan(0.1)
 })
 
 // Live 2026-12-15: a flex row with long text squeezed its icon (Data sources' link icon drawn 6 of

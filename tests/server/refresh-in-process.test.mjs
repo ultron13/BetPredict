@@ -3,9 +3,9 @@
 // with its message, and the container route keeps spawning.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const fetchRun = vi.fn(async () => ({}))
+const fetchRun = vi.fn(async (/** @type {{ requireSave?: boolean, out?: string | null, deferSummaries?: boolean, close: () => Promise<void> }} */ _opts) => ({}))
 const fillSummaries = vi.fn(async () => ({ status: 'nothing' }))
-const settleRun = vi.fn(async () => ({}))
+const settleRun = vi.fn(async (/** @type {{ store: { closeStore: () => Promise<void> }, dataDir: string }} */ _opts) => ({}))
 vi.mock('../../scripts/fetch-predictions.mjs', () => ({ run: fetchRun, fillSummaries }))
 vi.mock('../../scripts/settle.mjs', () => ({ run: settleRun }))
 const runBackup = vi.fn(async () => ({ status: 'ok' }))
@@ -37,7 +37,8 @@ describe('V-3 in-process refresh steps', () => {
   })
 
   it('a non-Error throw is still reported, and one run at a time', async () => {
-    let release
+    /** @type {() => void} */
+    let release = () => {}
     const r = createRefresher({ steps: { fetch: () => new Promise((_, rej) => { release = () => rej('plain string') }), settle: async () => {} } })
     const run = r.start(null)
     expect(r.start(null)).toBeNull()

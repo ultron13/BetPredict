@@ -6,7 +6,8 @@ import Tracker, { sortBets } from '../../src/pages/Tracker.jsx'
 import Builder from '../../src/pages/Builder.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
 const D = '2026-12-04'
 function testSlate() {
@@ -26,7 +27,7 @@ function Providers({ s, children }) {
   const value = useSlipState()
   useLayoutEffect(() => { api = value })
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )
@@ -123,7 +124,7 @@ describe('Bet tracker', () => {
     expect(figures.map((f) => f.textContent)).toEqual(expect.arrayContaining(['3', '50%', 'R200.00', '+R50.00', '25%']))
     const table = within(mine).getByRole('table', { name: 'Tracked bets' })
     const rows = within(table).getAllByRole('row').slice(1)
-    expect(rows.map((r) => r.cells[0].textContent)).toEqual(['Loser', 'Winner', 'Open'])
+    expect(rows.map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['Loser', 'Winner', 'Open'])
     expect(rows[1]).toHaveTextContent('R250.00')
     expect(rows[1]).toHaveTextContent('+R150.00')
     expect(rows[0]).toHaveTextContent('−R100.00')
@@ -139,13 +140,13 @@ describe('Bet tracker', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await userEvent.click(within(mine).getByRole('button', { name: 'Export CSV' }))
     expect(click).toHaveBeenCalledTimes(1)
-    const blob = URL.createObjectURL.mock.calls[0][0]
+    const blob = /** @type {Blob} */ (vi.mocked(URL.createObjectURL).mock.calls[0][0])
     const text = await blob.text()
     expect(text).toContain('Loser')
     expect(text).not.toContain('Not placed')
     click.mockRestore()
     await userEvent.click(within(mine).getByRole('button', { name: /^Won/ }))
-    expect(within(table).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)).toEqual(['Winner'])
+    expect(within(table).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['Winner'])
     await userEvent.click(within(mine).getByRole('button', { name: /^Void/ }))
     expect(within(mine).getByText('No void bets.')).toBeInTheDocument()
 
@@ -153,13 +154,13 @@ describe('Bet tracker', () => {
     await userEvent.click(within(within(mine).getByRole('group', { name: 'Filter tracked bets' })).getByRole('button', { name: /^All/ }))
     const chart = within(mine).getByRole('img', { name: 'Running profit / loss over 2 settled bets, ending at +R50.00' })
     const svg = chart
-    svg.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 100 })
+    svg.getBoundingClientRect = () => partial({ left: 0, width: 200, top: 0, height: 100 })
     fireEvent.mouseMove(svg, { clientX: 100 })
     expect(within(mine).getByRole('status')).toHaveTextContent('Winner won +R150.00 · total +R150.00')
     fireEvent.mouseLeave(svg)
     expect(within(mine).queryByRole('status')).toBeNull()
     const plRows = within(within(mine).getByText('View as table').closest('details')).getAllByRole('row').slice(1)
-    expect(plRows.map((r) => r.cells[4].textContent)).toEqual(['+R150.00', '+R50.00'])
+    expect(plRows.map((r) => /** @type {HTMLTableRowElement} */ (r).cells[4].textContent)).toEqual(['+R150.00', '+R50.00'])
   })
 
   it('keeps a bet graded after its slate ages out, by storing leg results', async () => {
@@ -225,7 +226,7 @@ describe('Bet tracker', () => {
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const mine = screen.getByRole('region', { name: 'My bets' })
     const periods = within(mine).getByRole('group', { name: 'Reporting period' })
-    const names = () => within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)
+    const names = () => within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)
     expect(names()).toEqual(['Recent win', 'Old loss'])
     const pl = () => within(mine).getByText('Profit / loss', { selector: 'dt' }).nextElementSibling.textContent
     expect(pl()).toBe('+R50.00') // +150 − 100
@@ -274,7 +275,7 @@ describe('Bet tracker', () => {
     const s = testSlate()
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const table = within(screen.getByRole('region', { name: 'My bets' })).getByRole('table', { name: 'Tracked bets' })
-    const names = () => within(table).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent)
+    const names = () => within(table).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)
     const header = (name) => within(table).getByRole('button', { name }).closest('th')
     expect(header('Placed')).toHaveAttribute('aria-sort', 'descending')
     expect(names()).toEqual(['Loser', 'Winner', 'Open'])
@@ -295,10 +296,11 @@ describe('Bet tracker', () => {
   })
 
   it('sortBets falls back to the placed time for an unknown column', () => {
-    const bets = [{ placedAt: '1', legs: [] }, { placedAt: '3', legs: [] }, { placedAt: '2', legs: [] }]
+    /** @type {Parameters<typeof sortBets>[0]} */
+    const bets = partial([{ placedAt: '1', legs: [] }, { placedAt: '3', legs: [] }, { placedAt: '2', legs: [] }])
     expect(sortBets(bets, 'nope', 'desc').map((b) => b.placedAt)).toEqual(['3', '2', '1'])
     expect(sortBets(bets, 'placed', 'asc').map((b) => b.placedAt)).toEqual(['1', '2', '3'])
-    expect(sortBets([{ placedAt: null, legs: [] }, { placedAt: null, legs: [] }], 'placed', 'asc')).toHaveLength(2)
+    expect(sortBets(partial([{ placedAt: null, legs: [] }, { placedAt: null, legs: [] }]), 'placed', 'asc')).toHaveLength(2)
   })
 
   it('adds a stake to a bet tracked without one', async () => {
@@ -444,14 +446,14 @@ describe('TRK-03 saved accumulator outcomes panel', () => {
     const { slate, match } = await import('../fixtures.mjs')
     const s = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [match({ id: 'a', result: { status: 'won', score: '2-0', tipResults: [] } }), match({ id: 'b' })] }])
     const leg = (id) => ({ key: `2026-12-04|football|${id}|Match Result|Arsenal to win`, date: '2026-12-04', sport: 'football', matchId: id, market: 'Match Result', pick: 'Arsenal to win', home: 'Arsenal', away: 'Chelsea', odds: 2 })
-    const { unmount } = render(<SlipContext.Provider value={{ saved: [] }}><SavedOutcomes slate={s} /></SlipContext.Provider>)
+    const { unmount } = render(<SlipContext.Provider value={partial({ saved: [] })}><SavedOutcomes slate={s} /></SlipContext.Provider>)
     expect(screen.getByText('No saved accumulators yet')).toBeInTheDocument()
     unmount()
     const saved = [
       { id: '1', name: 'Won single', legs: [leg('a')], savedAt: 'x' },
       { id: '2', name: 'Open double', legs: [leg('a'), leg('b')], savedAt: 'x', placedAt: '2026-12-04T09:00:00Z' },
     ]
-    render(<SlipContext.Provider value={{ saved }}><SavedOutcomes slate={s} /></SlipContext.Provider>)
+    render(<SlipContext.Provider value={partial({ saved })}><SavedOutcomes slate={s} /></SlipContext.Provider>)
     const table = screen.getByRole('table', { name: 'Saved accumulator outcomes by category' })
     const rows = within(table).getAllByRole('row').slice(1).map((r) => r.textContent)
     expect(rows[0]).toBe('Low-leg (1–3)21–001100% n = 1 · small sample')

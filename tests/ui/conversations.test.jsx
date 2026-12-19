@@ -8,6 +8,7 @@ import AssistantPanel from '../../src/components/AssistantPanel.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
 import { remoteConversations } from '../../src/lib/conversations.js'
 import { ApiError } from '../../src/lib/http.js'
+import { authState } from './contexts.js'
 
 const ANN = { id: 'u-ann', email: 'ann@example.com', role: 'user' }
 const BOB = { id: 'u-bob', email: 'bob@example.com', role: 'user' }
@@ -173,7 +174,7 @@ describe('ConversationHistory (AI-CONV-02)', () => {
 })
 
 describe('in the assistant panel', () => {
-  const withAuth = (user, ui) => <AuthContext.Provider value={{ status: 'ready', available: true, user }}>{ui}</AuthContext.Provider>
+  const withAuth = (user, ui) => <AuthContext.Provider value={authState({ status: 'ready', user })}>{ui}</AuthContext.Provider>
 
   it('signed out there is no history; signed in, opening one shows its messages and deleting the open one starts afresh', async () => {
     const user = userEvent.setup()
@@ -205,7 +206,7 @@ describe('in the assistant panel', () => {
 
 describe('conversations client', () => {
   it('calls the API with the CSRF header on changes', async () => {
-    const fn = vi.fn(async () => json({ id: 'a', title: 'T' }))
+    const fn = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit & { headers: Record<string, string> }} */ _o) => json({ id: 'a', title: 'T' }))
     vi.stubGlobal('fetch', fn)
     await remoteConversations.list()
     await remoteConversations.get('a/b')
@@ -214,7 +215,7 @@ describe('conversations client', () => {
     expect(await remoteConversations.remove('a')).toBeNull()
     expect(fn.mock.calls.map(([u, o]) => `${o.method} ${u}`)).toEqual(['GET /api/conversations', 'GET /api/conversations/a%2Fb', 'PATCH /api/conversations/a', 'DELETE /api/conversations/a'])
     expect(fn.mock.calls[2][1].headers['X-Requested-With']).toBe('BetPredict')
-    expect(JSON.parse(fn.mock.calls[2][1].body)).toEqual({ title: 'T' })
+    expect(JSON.parse(String(fn.mock.calls[2][1].body))).toEqual({ title: 'T' })
     fn.mockResolvedValueOnce(json({ error: 'not_found' }, 404))
     await expect(remoteConversations.get('x')).rejects.toMatchObject({ status: 404, code: 'not_found' })
   })

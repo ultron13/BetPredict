@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { TOOL_DEFS, runTool, selectionView, slipView } from '../../server/slip-tools.mjs'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../../server/assistant.mjs'
 import { findSelection, DOUBLE_CHANCE } from '../../shared/slip.mjs'
-import { tip, match, slate } from '../fixtures.mjs'
+import { tip, match, slate, partial } from '../fixtures.mjs'
+
+/** A tool's result, read as the JSON the model gets. @type {(...a: Parameters<typeof runTool>) => Promise<Record<string, any>>} */
+const tool = runTool
 
 const D = '2026-12-04'
 function testSlate() {
@@ -63,26 +66,26 @@ describe('views', () => {
 describe('runTool', async () => {
   it('finds selections with filters and a limit', async () => {
     const st = fresh()
-    const out = (await runTool('find_selections', { market: 'totals', limit: 2 }, st))
+    const out = (await tool('find_selections', { market: 'totals', limit: 2 }, st))
     expect(out.total).toBe(6)
     expect(out.selections).toHaveLength(2)
     expect(out.selections[0].pick).toBe('Over 2.5')
-    expect((await runTool('find_selections', { agreement: 'agree', sport: 'football', team: 'teama', min_prob: 0.5, market: 'any' }, st)).selections.map((s) => s.match)).toEqual(['TeamA v RivalA'])
-    expect((await runTool('find_selections', { limit: 25 }, st)).selections).toHaveLength(25)
+    expect((await tool('find_selections', { agreement: 'agree', sport: 'football', team: 'teama', min_prob: 0.5, market: 'any' }, st)).selections.map((s) => s.match)).toEqual(['TeamA v RivalA'])
+    expect((await tool('find_selections', { limit: 25 }, st)).selections).toHaveLength(25)
     expect(st.changed).toBe(false)
   })
   it('lists a team’s options, or says why it cannot', async () => {
     const st = fresh()
-    const out = (await runTool('get_match_options', { team: 'RivalC' }, st))
+    const out = (await tool('get_match_options', { team: 'RivalC' }, st))
     expect(out.matches[0]).toMatchObject({ match: 'TeamC v RivalC', settled: false })
     expect(out.matches[0].options.map((o) => o.market)).toContain(DOUBLE_CHANCE)
-    expect((await runTool('get_match_options', { team: 'oldtown' }, st)).matches[0]).toMatchObject({ settled: true, options: [] })
-    expect((await runTool('get_match_options', { team: 'Nowhere' }, st)).error).toMatch(/No match on the 2026-12-04 slate/)
-    expect((await runTool('get_match_options', { team: '  ' }, st)).error).toBe('Give a team name.')
+    expect((await tool('get_match_options', { team: 'oldtown' }, st)).matches[0]).toMatchObject({ settled: true, options: [] })
+    expect((await tool('get_match_options', { team: 'Nowhere' }, st)).error).toMatch(/No match on the 2026-12-04 slate/)
+    expect((await tool('get_match_options', { team: '  ' }, st)).error).toBe('Give a team name.')
   })
   it('builds an accumulator, replacing the slip', async () => {
     const st = fresh({ legs: [{ key: 'old' }], stake: 10, currency: 'R' })
-    const out = (await runTool('build_accumulator', { legs: 3, risk: 'balanced', market: 'totals', min_total_odds: 1, max_total_odds: 10 }, st))
+    const out = (await tool('build_accumulator', { legs: 3, risk: 'balanced', market: 'totals', min_total_odds: 1, max_total_odds: 10 }, st))
     expect(out.ok).toBe(true)
     expect(st.changed).toBe(true)
     expect(st.slip.legs).toHaveLength(3)
@@ -93,7 +96,7 @@ describe('runTool', async () => {
   })
   it('explains an accumulator it cannot build and leaves the slip alone', async () => {
     const st = fresh()
-    const out = (await runTool('build_accumulator', { legs: 10, risk: 'conservative' }, st))
+    const out = (await tool('build_accumulator', { legs: 10, risk: 'conservative' }, st))
     expect(out).toMatchObject({ accumulator_unchanged: true, matches_available: expect.any(Number) })
     expect(out.error).toMatch(/^Only/)
     expect(st.changed).toBe(false)
@@ -101,49 +104,50 @@ describe('runTool', async () => {
   it('adds, refuses duplicates, notes same-match legs and enforces the limit', async () => {
     const st = fresh()
     const k = key('m1', 'Total Goals', 'Over 2.5')
-    expect((await runTool('add_selection', { selection_id: k }, st)).ok).toBe(true)
-    expect((await runTool('add_selection', { selection_id: k }, st)).error).toMatch(/already/)
-    expect((await runTool('add_selection', { selection_id: key('m1', 'Match Result', 'TeamB to win') }, st)).note).toMatch(/same-match/)
-    expect((await runTool('add_selection', { selection_id: 'made-up' }, st)).error).toMatch(/Unknown selection id/)
+    expect((await tool('add_selection', { selection_id: k }, st)).ok).toBe(true)
+    expect((await tool('add_selection', { selection_id: k }, st)).error).toMatch(/already/)
+    expect((await tool('add_selection', { selection_id: key('m1', 'Match Result', 'TeamB to win') }, st)).note).toMatch(/same-match/)
+    expect((await tool('add_selection', { selection_id: 'made-up' }, st)).error).toMatch(/Unknown selection id/)
     const full = fresh({ legs: Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` })), stake: null, currency: '' })
-    expect((await runTool('add_selection', { selection_id: k }, full)).error).toMatch(/at most 30/)
+    expect((await tool('add_selection', { selection_id: k }, full)).error).toMatch(/at most 30/)
   })
   it('removes by position or the weakest leg, and replaces a leg', async () => {
     const st = fresh()
-    await runTool('build_accumulator', { legs: 4, market: 'totals' }, st)
+    await tool('build_accumulator', { legs: 4, market: 'totals' }, st)
     const weakest = st.slip.legs.reduce((w, l) => (l.prob < w.prob ? l : w))
-    const out = (await runTool('remove_selection', { weakest: true }, st))
+    const out = (await tool('remove_selection', { weakest: true }, st))
     expect(out.removed).toBe(`${weakest.home} v ${weakest.away}: Total Goals Over 2.5`)
     expect(st.slip.legs).toHaveLength(3)
-    expect((await runTool('remove_selection', { position: 1 }, st)).accumulator.legs).toHaveLength(2)
-    expect((await runTool('remove_selection', { position: 9 }, st)).error).toBe('Position must be between 1 and 2.')
+    expect((await tool('remove_selection', { position: 1 }, st)).accumulator.legs).toHaveLength(2)
+    expect((await tool('remove_selection', { position: 9 }, st)).error).toBe('Position must be between 1 and 2.')
     const dc = key('m5', DOUBLE_CHANCE, 'TeamF or Draw')
-    expect((await runTool('replace_selection', { position: 2, selection_id: dc }, st)).accumulator.legs[1].market).toBe(DOUBLE_CHANCE)
-    expect((await runTool('replace_selection', { position: 7, selection_id: dc }, st)).error).toMatch(/Position/)
-    expect((await runTool('replace_selection', { position: 1, selection_id: 'bad' }, st)).error).toMatch(/Unknown/)
-    expect((await runTool('remove_selection', {}, fresh())).error).toBe('The accumulator is empty.')
+    expect((await tool('replace_selection', { position: 2, selection_id: dc }, st)).accumulator.legs[1].market).toBe(DOUBLE_CHANCE)
+    expect((await tool('replace_selection', { position: 7, selection_id: dc }, st)).error).toMatch(/Position/)
+    expect((await tool('replace_selection', { position: 1, selection_id: 'bad' }, st)).error).toMatch(/Unknown/)
+    expect((await tool('remove_selection', {}, fresh())).error).toBe('The accumulator is empty.')
   })
   it('sets a stake with an optional currency, and validates it', async () => {
     const st = fresh()
-    await runTool('add_selection', { selection_id: key('m0', 'Match Result', 'TeamA to win') }, st)
-    expect((await runTool('set_stake', { stake: 500, currency: 'R' }, st)).accumulator).toMatchObject({ stake: 'R500', potential_return: 'R800.00' })
-    expect((await runTool('set_stake', { stake: -5 }, st)).error).toMatch(/positive/)
+    await tool('add_selection', { selection_id: key('m0', 'Match Result', 'TeamA to win') }, st)
+    expect((await tool('set_stake', { stake: 500, currency: 'R' }, st)).accumulator).toMatchObject({ stake: 'R500', potential_return: 'R800.00' })
+    expect((await tool('set_stake', { stake: -5 }, st)).error).toMatch(/positive/)
   })
   it('reads and clears the slip, rejects unknown tools, and needs a slate', async () => {
     const st = fresh()
-    await runTool('add_selection', { selection_id: key('m0', 'Match Result', 'TeamA to win') }, st)
-    expect((await runTool('get_accumulator', {}, st)).accumulator.legs).toHaveLength(1)
-    expect((await runTool('clear_accumulator', {}, st)).accumulator.legs).toEqual([])
-    expect((await runTool('place_bet', {}, st)).error).toBe('Unknown tool place_bet.')
+    await tool('add_selection', { selection_id: key('m0', 'Match Result', 'TeamA to win') }, st)
+    expect((await tool('get_accumulator', {}, st)).accumulator.legs).toHaveLength(1)
+    expect((await tool('clear_accumulator', {}, st)).accumulator.legs).toEqual([])
+    expect((await tool('place_bet', {}, st)).error).toBe('Unknown tool place_bet.')
     const none = { slate: null, slip: { legs: [] }, changed: false }
-    for (const [t, args] of [['find_selections', {}], ['get_match_options', { team: 'x' }], ['build_accumulator', { legs: 2 }], ['get_match_predictions', { match: 'x' }], ['get_match_statistics', { match: 'x' }], ['get_fixtures', {}], ['calculate_accumulator', { selection_ids: ['x'] }]]) {
-      expect([t, (await runTool(t, args, none)).error]).toEqual([t, 'No prediction slate is available.'])
+    for (const [t, args] of /** @type {Array<[string, Record<string, unknown>]>} */ ([['find_selections', {}], ['get_match_options', { team: 'x' }], ['build_accumulator', { legs: 2 }], ['get_match_predictions', { match: 'x' }], ['get_match_statistics', { match: 'x' }], ['get_fixtures', {}], ['calculate_accumulator', { selection_ids: ['x'] }]])) {
+      expect([t, (await tool(t, args, none)).error]).toEqual([t, 'No prediction slate is available.'])
     }
   })
 })
 
 // ---------- the assistant's tool loop ----------
-const reply = (message, finish = 'stop') => ({ ok: true, status: 200, json: async () => ({ model: 'm', usage: { total_tokens: 10 }, choices: [{ message, finish_reason: finish }] }) })
+/** @type {(message: object, finish?: string) => Response} */
+const reply = (message, finish = 'stop') => partial({ ok: true, status: 200, json: async () => ({ model: 'm', usage: { total_tokens: 10 }, choices: [{ message, finish_reason: finish }] }) })
 const call = (id, name, args) => ({ id, type: 'function', function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args) } })
 
 describe('assistant tool loop', () => {
@@ -182,10 +186,10 @@ describe('assistant tool loop', () => {
   })
   it('stops calling tools after the round limit and forces a text answer', async () => {
     const loop = reply({ content: '', tool_calls: [call('c', 'clear_accumulator', {})] })
-    const fetchImpl = vi.fn(async (_u, init) => (JSON.parse(init.body).tool_choice === 'none' ? reply({ content: '', tool_calls: [call('c', 'clear_accumulator', {})] }) : loop))
+    const fetchImpl = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit} */ init) => (JSON.parse(String(init.body)).tool_choice === 'none' ? reply({ content: '', tool_calls: [call('c', 'clear_accumulator', {})] }) : loop))
     const out = await createAssistant({ apiKey: 'k', fetchImpl }).reply({ messages: [{ role: 'user', content: 'q' }], slate: testSlate(), slip: { legs: [] } })
     expect(fetchImpl).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS + 1)
-    expect(JSON.parse(fetchImpl.mock.calls.at(-1)[1].body).tool_choice).toBe('none')
+    expect(JSON.parse(String(fetchImpl.mock.calls.at(-1)?.[1].body)).tool_choice).toBe('none')
     // No text came back, but the slip changed (emptied): a plain confirmation is returned.
     expect(out.reply).toBe('I have emptied your accumulator.')
     expect(out.actions).toHaveLength(MAX_TOOL_ROUNDS)

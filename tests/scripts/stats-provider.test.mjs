@@ -9,7 +9,7 @@ import {
 } from '../../scripts/lib/match-stats.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { runTool } from '../../server/slip-tools.mjs'
-import { slate, match } from '../fixtures.mjs'
+import { slate, match, partial } from '../fixtures.mjs'
 import { stubNetwork, bettingexpertHtml } from './net.mjs'
 
 const D = '2026-12-05'
@@ -30,12 +30,13 @@ const FINISHED_PL = { matches: [
   fin('2026-10-11', CHE, LIV, 0, 1), fin('2026-10-04', ARS, LIV, 4, 0),
   { ...fin('2026-12-06', ARS, LIV, 9, 9) }, // after kick-off: never counted
 ] }
+/** @type {import('../../scripts/lib/match-stats.mjs').FdStandings} */
 const STANDINGS_PL = { standings: [
   { type: 'TOTAL', group: null, table: [
     { position: 1, team: ARS, playedGames: 14, won: 10, draw: 3, lost: 1, points: 33, goalsFor: 30, goalsAgainst: 9, goalDifference: 21 },
     { position: 6, team: CHE, playedGames: 14, won: 6, draw: 4, lost: 4, points: 22, goalsFor: 20, goalsAgainst: 18, goalDifference: 2 },
   ] },
-  { type: 'HOME', table: [{ position: 9, team: ARS }] },
+  { type: 'HOME', table: [partial({ position: 9, team: ARS })] },
 ] }
 
 /** A fake API: path → body (or a function returning a Response); records what was asked. */
@@ -142,7 +143,7 @@ describe('STAT-01 the adapter parses form, H2H and standings and caches them wit
   })
 
   it('paces itself on the quota headers and retries a 429 once after the reset', async () => {
-    const sleep = vi.fn(async () => {})
+    const sleep = vi.fn(async (/** @type {number} */ _ms) => {})
     let n = 0
     const fetchImpl = vi.fn(async () => {
       n++
@@ -206,13 +207,13 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     const out = await run({ dateISO: D, out: join(dir, 'p.json'), save: vi.fn(), load: async () => null, aiKey: '', env: { FOOTBALL_DATA_API_KEY: 'key' }, db: async () => db, statsFetch: fakeApi(ROUTES) })
     expect(out.statsMeta.status).toBe('ok')
     const m = out.sports.find((sp) => sp.key === 'football').matches.find((x) => x.home === 'Arsenal')
-    expect(m.stats.home.table.position).toBe(1)
+    expect(partial(m.stats).home.table.position).toBe(1)
     const tool = await runTool('get_match_statistics', { match: 'arsenal' }, { slate: out, slip: { legs: [] }, sources: out.sources })
-    expect(tool.league_table_and_form.home).toMatchObject({ team: 'Arsenal FC', table: { position: 1, of: 2, points: 33 }, last_5: { results_newest_first: ['W v Liverpool 2-1', 'D @ Man City 1-1', 'L v Man City 0-2', 'W @ Liverpool 3-0', 'W v Chelsea 1-0'] } })
+    expect(partial(tool.league_table_and_form).home).toMatchObject({ team: 'Arsenal FC', table: { position: 1, of: 2, points: 33 }, last_5: { results_newest_first: ['W v Liverpool 2-1', 'D @ Man City 1-1', 'L v Man City 0-2', 'W @ Liverpool 3-0', 'W v Chelsea 1-0'] } })
     expect(tool.head_to_head).toMatchObject({ home_wins: 1, draws: 0, away_wins: 0 })
     expect(tool.statistics_source).toMatch(/football-data.org, Premier League, retrieved .*this season in this competition only/)
     const job = (await db.listJobs(5))[0]
-    expect(job.meta.sources.footballdata).toMatchObject({ status: 'ok', count: 1, covered: 1 })
+    expect(partial(job.meta.sources).footballdata).toMatchObject({ status: 'ok', count: 1, covered: 1 })
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
@@ -228,7 +229,7 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     const liv = testSlate()
     await addMatchStats(liv, { client: createStatsClient({ apiKey: 'key', fetchImpl: fakeApi({ ...ROUTES, [fdSeasonPath('CL')]: { matches: [] } }) }), dateISO: D })
     const cup = await runTool('get_match_statistics', { match: 'liverpool' }, { slate: liv, slip: { legs: [] }, sources: liv.sources })
-    expect(cup.league_table_and_form.home).toMatchObject({ table: 'unavailable (no league table, e.g. a cup)', last_5: 'unavailable: no results this season' })
+    expect(partial(cup.league_table_and_form).home).toMatchObject({ table: 'unavailable (no league table, e.g. a cup)', last_5: 'unavailable: no results this season' })
   })
 })
 

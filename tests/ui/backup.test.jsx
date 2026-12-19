@@ -4,9 +4,11 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { SlipContext, useSlipState, SAVED_KEY, backupJson, parseBackup, MAX_SAVED } from '../../src/hooks/useSlip.js'
 import { BackupControls } from '../../src/pages/Tracker.jsx'
+import { partial } from '../fixtures.mjs'
 
 const leg = { date: '2026-12-04', sport: 'football', matchId: 'a', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 2 }
-const entry = (id, extra = {}) => ({ id, name: `Bet ${id}`, legs: [leg], stake: 10, currency: 'R', savedAt: `2026-12-0${id.length}T08:00:00Z`, placedAt: '2026-12-04T09:00:00Z', ...extra })
+/** @type {(id: string, extra?: object) => import('../../src/hooks/useSlip.js').Saved} */
+const entry = (id, extra = {}) => partial({ id, name: `Bet ${id}`, legs: [leg], stake: 10, currency: 'R', savedAt: `2026-12-0${id.length}T08:00:00Z`, placedAt: '2026-12-04T09:00:00Z', ...extra })
 
 let api
 function Providers({ children }) {
@@ -43,11 +45,11 @@ describe('parseBackup', () => {
 describe('BackupControls', () => {
   it('backs up the saved list as JSON without a BOM', async () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([entry('a')]))
-    URL.createObjectURL = vi.fn(() => 'blob:b'); URL.revokeObjectURL = vi.fn()
+    URL.createObjectURL = vi.fn((/** @type {Blob | MediaSource} */ _b) => 'blob:b'); URL.revokeObjectURL = vi.fn()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     render(<Providers><BackupControls /></Providers>)
     await userEvent.click(screen.getByRole('button', { name: 'Back up' }))
-    const blob = URL.createObjectURL.mock.calls[0][0]
+    const blob = /** @type {Blob} */ (vi.mocked(URL.createObjectURL).mock.calls[0][0])
     expect(blob.type).toBe('application/json')
     const text = await blob.text()
     expect(text.charCodeAt(0)).toBe(123) // "{"
@@ -62,7 +64,7 @@ describe('BackupControls', () => {
     const click = vi.spyOn(input, 'click')
     await userEvent.click(screen.getByRole('button', { name: 'Restore' }))
     expect(click).toHaveBeenCalled()
-    fireEvent.change(input, { target: { files: [fileOf(backupJson([entry('a', { name: 'New A' }), entry('bb'), { bad: 1 }]))] } })
+    fireEvent.change(input, { target: { files: [fileOf(backupJson([entry('a', { name: 'New A' }), entry('bb'), partial({ bad: 1 })]))] } })
     expect(await screen.findByRole('status')).toHaveTextContent('Restored 2 saved accumulators; 1 unreadable entry skipped.')
     expect(api.saved.map((s) => s.name).sort()).toEqual(['Bet bb', 'Bet keep', 'New A'])
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))).toHaveLength(3))

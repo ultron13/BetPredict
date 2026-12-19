@@ -2,20 +2,23 @@
 // published tickets within a time budget, saves, and leaves the rest pending for the next run.
 import { describe, it, expect, vi } from 'vitest'
 import { fillSummaries, SUMMARY_BUDGET_MS } from '../../scripts/fetch-predictions.mjs'
+import { partial } from '../fixtures.mjs'
 
-const slateWith = (status, tickets) => ({
+/** @type {(status: string, tickets: object[]) => import('../../scripts/lib/slate.mjs').SlSlate} */
+const slateWith = (status, tickets) => partial({
   slateDate: '2026-12-10',
   sources: {},
   accumulators: tickets,
   accumulatorsMeta: { builtAt: '2026-12-09T22:01:00Z', ai: { status } },
 })
-const ticket = (size, ai = null) => ({ status: 'built', size, ticket: 1, legs: [], ai, ...(ai ? {} : { aiPending: true }) })
+/** @type {(size: number, ai?: object | null) => import('../../scripts/lib/slate.mjs').SlTicket & { aiTries?: number }} */
+const ticket = (size, ai = null) => partial({ status: 'built', size, ticket: 1, legs: [], ai, ...(ai ? {} : { aiPending: true }) })
 
 describe('V-5 fillSummaries', () => {
   it('does nothing when there is no slate, no tickets, or the summaries are done', async () => {
     const save = vi.fn()
     const summarise = vi.fn()
-    for (const slate of [null, { slateDate: '2026-12-10' }, slateWith('ok', [ticket(2, { summary: 's' })]), slateWith('skipped', [ticket(2)])]) {
+    for (const slate of [null, partial({ slateDate: '2026-12-10' }), slateWith('ok', [ticket(2, { summary: 's' })]), slateWith('skipped', [ticket(2)])]) {
       const out = await fillSummaries({ dateISO: '2026-12-10', load: async () => slate, save, summarise, aiKey: 'k' })
       expect(out.status).toBe('nothing')
     }
@@ -41,7 +44,7 @@ describe('V-5 fillSummaries', () => {
     // 150 s budget, 80 s per summary: starts at 0, 80 s; the third would start at 160 s.
     expect(chatImpl).toHaveBeenCalledTimes(2)
     expect(out).toEqual({ status: 'pending', date: '2026-12-10', count: 3, pending: 1 })
-    expect(slate.accumulators.map((a) => a.ai?.summary ?? null)).toEqual(['Kept.', 'New.', 'New.', null])
+    expect(slate.accumulators.map((a) => /** @type {{ summary?: string } | undefined} */ (a.ai)?.summary ?? null)).toEqual(['Kept.', 'New.', 'New.', null])
     expect(slate.accumulators[3].aiPending).toBe(true)
     expect(slate.accumulatorsMeta).toMatchObject({ builtAt: '2026-12-09T22:01:00Z', ai: { status: 'pending', count: 3, pending: 1, retriedAt: expect.any(String) } })
     expect(save).toHaveBeenCalledWith('2026-12-10', slate)
@@ -84,7 +87,7 @@ describe('failed summaries stop being retried', () => {
 })
 
 describe('fillSummaries waits for the allowance to reset (live 2026-12-14: a refused request every 15 min)', () => {
-  const quotaSlate = (retriedAt) => ({ ...slateWith('pending', [ticket(2)]), accumulatorsMeta: { builtAt: '2026-12-13T22:06:00Z', ai: { status: 'pending', note: 'free daily allowance used up', retriedAt } } })
+  const quotaSlate = (retriedAt) => partial({ ...slateWith('pending', [ticket(2)]), accumulatorsMeta: { builtAt: '2026-12-13T22:06:00Z', ai: { status: 'pending', note: 'free daily allowance used up', retriedAt } } })
   it('sends no request later the same UTC day', async () => {
     const summarise = vi.fn()
     const save = vi.fn()

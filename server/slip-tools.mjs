@@ -126,7 +126,7 @@ const PRICE = { bookmaker: 'bookmaker average', quoted: 'quoted by source', 'mod
 
 /**
  * Compact selection for a tool result.
- * @param {SlipLeg} o @param {Sources | undefined} sources
+ * @param {SlipLeg} o @param {Sources} [sources]
  */
 export function selectionView(o, sources) {
   return {
@@ -158,7 +158,7 @@ function marketNote(market) {
 
 /**
  * The slip as the model sees it.
- * @param {ToolSlip} slip @param {Sources | undefined} sources
+ * @param {ToolSlip} slip @param {Sources} [sources]
  */
 export function slipView(slip, sources) {
   const s = slipSummary(slip)

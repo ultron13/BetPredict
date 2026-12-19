@@ -27,7 +27,7 @@ const LOCK_TTL_MS = 30 * 60_000
 /**
  * @typedef {{ slateDate?: string, generatedAt?: string }} LatestSlate the fields of the newest slate a tick reads
  * @typedef {{ acquireLock?(name: string, owner: string, ttlMs: number): Promise<boolean>,
- *   releaseLock(name: string, owner: string): Promise<unknown>, listDates(): Promise<string[]>,
+ *   releaseLock?(name: string, owner: string): Promise<unknown>, listDates(): Promise<string[]>,
  *   getSlate(date: string): Promise<unknown> }} SlateStore the Redis store, or a fake; without a lock one process runs alone
  * @typedef {{ ran: boolean, reason?: string, steps?: string[], exitCode?: number, error?: string }} TickResult
  * @typedef {{ set(fn: () => unknown, ms: number): unknown, clear(timer: unknown): void }} Timers
@@ -117,7 +117,7 @@ export function createAutoUpdater({
         return record({ ran: false, reason: 'error', error: err.message })
       } finally {
         ticking = false
-        if (locked) await store.releaseLock('refresh', owner).catch(() => {})
+        if (locked && store.releaseLock) await store.releaseLock('refresh', owner).catch(() => {})
       }
     },
 

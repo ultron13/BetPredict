@@ -8,7 +8,8 @@ import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js
 import { AuthContext } from '../../src/hooks/useAuth.js'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import TicketsPosted from '../../src/components/TicketsPosted.jsx'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+import { slateCtx, authState } from './contexts.js'
 
 const D = '2026-12-04'
 let api
@@ -16,7 +17,7 @@ function Providers({ s, slip = true, ctx = {}, children }) {
   const value = useSlipState()
   useLayoutEffect(() => { api = value })
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate, ...ctx }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate, ...ctx })}>
       <SlipContext.Provider value={slip ? value : null}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )
@@ -191,12 +192,12 @@ describe('ConsensusPanel', () => {
     m('e', 'Solo', 'City', { home: 1, draw: 0, away: 0 }, 'home'),
   ]
   it('ranks by agreement then number of sources, and ignores single-source and split matches', () => {
-    expect(strongestConsensus(matches).map((x) => x.id)).toEqual(['b', 'c', 'a'])
-    expect(strongestConsensus(matches, 1).map((x) => x.id)).toEqual(['b'])
+    expect(strongestConsensus(partial(matches)).map((x) => x.id)).toEqual(['b', 'c', 'a'])
+    expect(strongestConsensus(partial(matches), 1).map((x) => x.id)).toEqual(['b'])
   })
   it('lists agreement as counts, says it is not a probability, and has an empty state', async () => {
     const go = vi.fn()
-    const { unmount } = render(<ConsensusPanel matches={matches} go={go} />)
+    const { unmount } = render(<ConsensusPanel matches={partial(matches)} go={go} />)
     const items = screen.getAllByRole('listitem').map((li) => li.textContent)
     // Counts only: a percentage beside agreement reads like a probability (A10).
     expect(items[0]).toBe('Derby v StokeStoke 3 of 3 sources')
@@ -213,8 +214,8 @@ describe('ConsensusPanel', () => {
   })
   it('leaves out matches that have kicked off (live 2026-12-13: two games in play led the panel)', () => {
     const live = matches.map((x) => (x.id === 'b' ? { ...x, status: 'awaiting' } : { ...x, status: 'upcoming' }))
-    expect(strongestConsensus(live).map((x) => x.id)).toEqual(['c', 'a'])
-    render(<ConsensusPanel matches={live.map((x) => ({ ...x, status: 'awaiting' }))} go={vi.fn()} />)
+    expect(strongestConsensus(partial(live)).map((x) => x.id)).toEqual(['c', 'a'])
+    render(<ConsensusPanel matches={partial(live.map((x) => ({ ...x, status: 'awaiting' })))} go={vi.fn()} />)
     expect(screen.getByText('No agreement left to act on')).toBeInTheDocument()
   })
 })
@@ -235,14 +236,15 @@ describe('AI-E2E-09 a saved accumulator appears on the dashboard', () => {
     const body = (await db.listAccumulators(uid, 200)).map((a) => view(a, new Map([[D, s]])))
     vi.stubGlobal('fetch', vi.fn(async (url) => json(url === '/api/accumulators' ? body : [])))
 
-    let live
+    /** @type {ReturnType<typeof useSlipState>} */
+    let live = partial(null)
     function Signed({ children }) {
-      const value = useSlipState({ user: { id: uid, email: 'a@example.com' } })
+      const value = useSlipState({ user: partial({ id: uid, email: 'a@example.com' }) })
       useLayoutEffect(() => { live = value })
       return <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     }
     const go = vi.fn()
-    render(<SlateContext.Provider value={{ sources: s.sources, trackRecord: {} }}><Signed><YourBetsPanel slate={s} go={go} /></Signed></SlateContext.Provider>)
+    render(<SlateContext.Provider value={slateCtx({ sources: s.sources })}><Signed><YourBetsPanel slate={s} go={go} /></Signed></SlateContext.Provider>)
     const list = await screen.findByRole('list', { name: 'Latest saved accumulators' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(1) // the placed one is a tracked bet, not listed here
@@ -284,7 +286,7 @@ describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when s
     }
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: 'x', name: 'Two-leg', legs, stake: null, currency: '', savedAt: '2026-12-04T10:00:00.000Z', placedAt: null }]))
     render(
-      <AuthContext.Provider value={{ status: 'ready', available, user }}>
+      <AuthContext.Provider value={authState({ status: 'ready', available, user })}>
         <Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers>
       </AuthContext.Provider>,
     )
@@ -322,7 +324,7 @@ describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when s
 
   it('signed out with nothing saved: the prompt alone', async () => {
     const s = accaSlate()
-    render(<AuthContext.Provider value={{ status: 'ready', available: true, user: null }}><Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers></AuthContext.Provider>)
+    render(<AuthContext.Provider value={authState({ status: 'ready', user: null })}><Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers></AuthContext.Provider>)
     expect(screen.getByText(/Nothing saved yet\. Sign in/)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Latest saved accumulators' })).toBeNull()
   })
@@ -362,7 +364,7 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
     const ui = (ctx, origins) => <Providers s={s} ctx={ctx}><Overview matches={matches} slate={s} stats={null} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} origins={origins} /></Providers>
     const { rerender } = render(ui({ statsLoading: true }, {}))
-    let hit = screen.getByText(/Hit rate, 31 days/).closest('.figure')
+    let hit = /** @type {HTMLElement} */ (screen.getByText(/Hit rate, 31 days/).closest('.figure'))
     expect(hit).not.toHaveTextContent('No settled sample yet')
     expect(within(hit).getByText('Loading the record')).toHaveClass('sr-only')
     expect(hit.querySelector('.is-placeholder')).toHaveAttribute('aria-hidden', 'true')
@@ -450,7 +452,7 @@ describe('the Overview leaves out games counted on another day, as Results does 
     s.sports[0].matches.push(match({ id: 'n1', home: 'Nopick', away: 'One', tips: [] }), match({ id: 'n2', home: 'Nopick', away: 'Two', tips: [] }))
     const matches = enrichSlate(s, { todayISO: D, now: new Date(`${D}T08:00:00Z`) })
     const dates = [{ date: D, duplicates: 2, duplicateIds: ['football|n2', 'football|m5'] }]
-    render(<Providers s={s}><Overview matches={matches} slate={s} stats={null} dates={dates} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
+    render(<Providers s={s}><Overview matches={matches} slate={s} stats={null} dates={partial(dates)} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
     const tile = (label) => screen.getByText(label, { selector: 'dt' }).closest('.figure')
     expect(tile('Matches').querySelector('dd')).toHaveTextContent(/^6$/)
     expect(tile('Matches')).toHaveTextContent('1 sport on this slate · 2 more counted on another day')
@@ -535,12 +537,12 @@ describe('provider rows never count retired placeholder picks', () => {
 })
 
 describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measured', () => {
-  const dependence = { rho: 0.6, matchesUsed: 140, minPair: 20 }
-  const consensus = { status: 'unanimous', counts: { home: 3, draw: 0, away: 0 }, n: 3, outcome: 'home', conflicted: [] }
-  const matches = [{ id: 'b', sportKey: 'football', home: 'Derby', away: 'Stoke', consensus: { n: 3, counts: { home: 0, draw: 0, away: 3 }, outcome: 'away', agreement: 1 } }]
+  const dependence = partial({ rho: 0.6, matchesUsed: 140, minPair: 20 })
+  const consensus = partial({ status: 'unanimous', counts: { home: 3, draw: 0, away: 0 }, n: 3, outcome: 'home', conflicted: [] })
+  const matches = partial([{ id: 'b', sportKey: 'football', home: 'Derby', away: 'Stoke', consensus: { n: 3, counts: { home: 0, draw: 0, away: 3 }, outcome: 'away', agreement: 1 } }])
   it('the dashboard, the consensus indicator and the note show it (3 sources at ρ 0.6 → 3 / 2.2 ≈ 1.4)', async () => {
     const { SlateContext, ConsensusIndicator, IndependenceNote } = await import('../../src/components/predictions.jsx')
-    const wrap = (ui, dep = dependence) => render(<SlateContext.Provider value={{ sources: {}, trackRecord: {}, dependence: dep }}>{ui}</SlateContext.Provider>)
+    const wrap = (ui, dep = dependence) => render(<SlateContext.Provider value={slateCtx({ dependence: dep })}>{ui}</SlateContext.Provider>)
     let r = wrap(<ConsensusPanel matches={matches} go={vi.fn()} />)
     expect(screen.getAllByRole('listitem')[0].textContent).toBe('Derby v StokeStoke 3 of 3 sources (≈ 1.4 independent)')
     expect(screen.getByText(/count as fewer independent opinions/)).toBeInTheDocument()
@@ -564,10 +566,10 @@ describe('the consensus probability in the expert panel (A10 slice 2)', () => {
     const { buildConsensus } = await import('../../shared/predictions.mjs')
     const { match, tip, slate } = await import('../fixtures.mjs')
     const m0 = match({ probs: { home: 0.45, draw: 0.28, away: 0.27 }, probsSource: 'market', draws: true, tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('sk', 'Match Result', 'Arsenal to win')] })
-    const m = { ...m0, consensus: buildConsensus(m0) }
-    const consensusModel = { confusion: { sm: { home: { home: 10 } } }, favourite: { n: 40, hits: 20, rate: 0.5 } }
+    const m = partial({ ...m0, consensus: buildConsensus(m0) })
+    const consensusModel = partial({ confusion: { sm: { home: { home: 10 } } }, favourite: { n: 40, hits: 20, rate: 0.5 } })
     const sources = slate().sources
-    const wrap = (ctx) => render(<SlateContext.Provider value={{ sources, trackRecord: {}, dependence: null, consensusModel, ...ctx }}><SignalComparison match={m} /></SlateContext.Provider>)
+    const wrap = (ctx) => render(<SlateContext.Provider value={slateCtx({ sources, consensusModel, ...ctx })}><SignalComparison match={m} /></SlateContext.Provider>)
     let r = wrap({})
     const text = document.body.textContent
     expect(text).toMatch(/Market updated by the experts: Arsenal \d+% · Draw \d+% · Chelsea \d+%/)
@@ -587,11 +589,12 @@ describe('the consensus probability in the expert panel (A10 slice 2)', () => {
 describe('ReliabilityChart (A9)', () => {
   it('draws bins with the diagonal and a table, or says how many forecasts it still needs', async () => {
     const { ReliabilityChart } = await import('../../src/components/charts.jsx')
-    const report = {
+    /** @type {NonNullable<Parameters<typeof import('../../src/components/charts.jsx').ReliabilityChart>[0]['report']>} */
+    const report = partial({
       forecasts: 40, points: 120, ece: 0.034, recalibration: 'none',
       murphy: { reliability: 0.0012, resolution: 0.03, uncertainty: 0.2 },
       bins: [{ n: 60, meanP: 0.2, rate: 0.25, lo: 0.16, hi: 0.37 }, { n: 60, meanP: 0.6, rate: 0.55, lo: 0.42, hi: 0.67 }],
-    }
+    })
     const r = render(<ReliabilityChart report={report} name="Market" />)
     expect(screen.getByRole('img', { name: 'Market reliability diagram: 2 bins, expected calibration error 3%' })).toBeInTheDocument()
     expect(document.body.textContent).toContain('Expected calibration error 3.4% over 40 forecasts (120 outcome probabilities)')
@@ -602,7 +605,7 @@ describe('ReliabilityChart (A9)', () => {
     const r2 = render(<ReliabilityChart report={{ ...report, recalibration: 'platt' }} name="Market" />)
     expect(document.body.textContent).toContain('Enough to fit Platt scaling walk-forward.')
     r2.unmount()
-    render(<ReliabilityChart report={{ forecasts: 1, points: 3, bins: null }} name="BetPredict Model" />)
+    render(<ReliabilityChart report={partial({ forecasts: 1, points: 3, bins: null })} name="BetPredict Model" />)
     expect(document.body.textContent).toBe('BetPredict Model: 1 scored forecast so far; the reliability diagram needs at least 10 (30 outcome probabilities).')
   })
 })

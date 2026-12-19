@@ -12,6 +12,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
   reserved space for late content, and a build plugin (`scripts/lib/route-preload.mjs`).
 
 **Added**
+- Every test file is type-checked (206 of 206, iteration 59); the exclusion list is gone.
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

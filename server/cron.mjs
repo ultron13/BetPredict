@@ -50,7 +50,7 @@ export function bearerMatches(header, secret) {
 /**
  * @param {{
  *   secret: string | null,
- *   store: import('./auto-update.mjs').SlateStore & { acquireLock(name: string, owner: string, ttlMs: number): Promise<boolean> },
+ *   store: import('./auto-update.mjs').SlateStore & { acquireLock(name: string, owner: string, ttlMs: number): Promise<boolean>, releaseLock(name: string, owner: string): Promise<unknown> },
  *   getDb: () => Promise<CronDb>,
  *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
  *   tasks?: string[],

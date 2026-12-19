@@ -9,25 +9,26 @@ import {
 import { createApp } from '../../server/app.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
 
 const okBody = (over = {}) => ({ model: 'served-model', usage: { total_tokens: 42 }, choices: [{ message: { content: '  An answer.  ' }, finish_reason: 'stop' }], ...over })
-const response = (body, { ok = true, status = 200, json = true } = {}) => ({ ok, status, json: json ? async () => body : async () => { throw new SyntaxError('html') } })
-const user = (content) => ({ role: 'user', content })
+/** @type {(body: unknown, opts?: { ok?: boolean, status?: number, json?: boolean }) => Response} */
+const response = (body, { ok = true, status = 200, json = true } = {}) => partial({ ok, status, json: json ? async () => body : async () => { throw new SyntaxError('html') } })
+const user = (/** @type {string} */ content) => /** @type {const} */ ({ role: 'user', content })
 
 describe('OpenRouter client', () => {
   it('posts the conversation with the key and returns the trimmed answer', async () => {
-    const fetchImpl = vi.fn(async () => response(okBody()))
+    const fetchImpl = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit & { headers: Record<string, string> }} */ _o) => response(okBody()))
     const out = await chat({ apiKey: 'k', messages: [user('hi')], appUrl: 'https://bp.test', fetchImpl })
     expect(out).toEqual({ text: 'An answer.', model: 'served-model', tokens: 42, truncated: false, toolCalls: [] })
     const [url, init] = fetchImpl.mock.calls[0]
     expect(url).toBe(OPENROUTER_URL)
     expect(init.headers).toMatchObject({ Authorization: 'Bearer k', 'HTTP-Referer': 'https://bp.test', 'X-Title': 'BetPredict' })
-    const body = JSON.parse(init.body)
+    const body = JSON.parse(String(init.body))
     expect(body).toMatchObject({ model: DEFAULT_MODEL, max_tokens: 2500, messages: [user('hi')], reasoning: { exclude: true } })
   })
   it('omits the referer without an app URL and flags truncated answers', async () => {
-    const fetchImpl = vi.fn(async () => response({ choices: [{ message: { content: 'cut' }, finish_reason: 'length' }] }))
+    const fetchImpl = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit} */ _o) => response({ choices: [{ message: { content: 'cut' }, finish_reason: 'length' }] }))
     const out = await chat({ apiKey: 'k', model: 'm', messages: [], fetchImpl })
     expect(out).toEqual({ text: 'cut', model: 'm', tokens: null, truncated: true, toolCalls: [] })
     expect(fetchImpl.mock.calls[0][1].headers).not.toHaveProperty('HTTP-Referer')
@@ -78,7 +79,7 @@ describe('describeMatch', () => {
       tips: [tip('model', 'Match Result', 'Stade Renard to win', { prob: 0.6, odds: 1.7, modelVersion: undefined }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.55, modelVersion: undefined })],
     })] }]))
     const m = { ...old.sports[0].matches[0], sportName: 'Football' }
-    expect(m.tips.every((t) => t.retired)).toBe(true)
+    expect(m.tips.every((t) => /** @type {{ retired?: boolean }} */ (t).retired)).toBe(true)
     const text = describeMatch(m, old.sources)
     expect(text).not.toMatch(/Stade Renard to win|Over 2\.5/)
     expect(text).toContain('No BetPredict model forecast for this match')
@@ -248,15 +249,15 @@ describe('createAssistant', () => {
   it('is unconfigured without a key', async () => {
     const a = createAssistant()
     expect(a.configured).toBe(false)
-    await expect(a.reply({ messages: [user('hi')] })).rejects.toMatchObject({ code: 'assistant_not_configured', status: 503 })
+    await expect(a.reply(partial({ messages: [user('hi')] }))).rejects.toMatchObject({ code: 'assistant_not_configured', status: 503 })
   })
   it('grounds the system prompt in the slate and logs metadata only', async () => {
-    const fetchImpl = vi.fn(async () => response(okBody()))
+    const fetchImpl = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit & { headers: Record<string, string> }} */ _o) => response(okBody()))
     const log = vi.fn()
     const a = createAssistant({ apiKey: 'secret-key', model: 'm', fetchImpl, log })
     const out = await a.reply({ messages: [user('What about Arsenal?')], slate: s, stats: {}, focusId: undefined })
     expect(out).toEqual({ reply: 'An answer.', model: 'served-model', matchIds: ['ars-che'], truncated: false, actions: [] })
-    const sent = JSON.parse(fetchImpl.mock.calls[0][1].body).messages
+    const sent = JSON.parse(String(fetchImpl.mock.calls[0][1].body)).messages
     expect(sent[0].role).toBe('system')
     expect(sent[0].content.startsWith(SYSTEM_PROMPT)).toBe(true)
     expect(sent[0].content).toContain('DATA:\nSlate date: 2026-12-04')
@@ -275,7 +276,7 @@ describe('createAssistant', () => {
   })
   it('lets programming errors through', async () => {
     const a = createAssistant({ apiKey: 'k', fetchImpl: async () => response(okBody()) })
-    await expect(a.reply({ messages: [user('q')], slate: { sports: null } })).rejects.toBeInstanceOf(TypeError)
+    await expect(a.reply({ messages: [user('q')], slate: partial({ sports: null }) })).rejects.toBeInstanceOf(TypeError)
   })
   it('reads its configuration from the environment', () => {
     expect(assistantFromEnv({})).toMatchObject({ configured: false, model: DEFAULT_MODEL })
@@ -291,7 +292,8 @@ describe('assistant API routes', () => {
     getSlates: async (ds) => ds.map((d) => slates[d]).filter(Boolean),
     ping: async () => true,
   })
-  const fake = (over = {}) => ({ configured: true, model: 'm', reply: vi.fn(async () => ({ reply: 'ok', model: 'm', matchIds: [], truncated: false })), ...over })
+  /** @type {(over?: object) => ReturnType<typeof createAssistant>} */
+  const fake = (over = {}) => partial({ configured: true, model: 'm', reply: vi.fn(async () => ({ reply: 'ok', model: 'm', matchIds: [], truncated: false })), ...over })
   // An in-memory database: without one the app opens the real Redis, which CI does not have
   // (every test here then hung), and locally these tests wrote to the developer's Redis.
   const memDb = () => createDb(memoryKv(), { log: { warn: () => {} } })

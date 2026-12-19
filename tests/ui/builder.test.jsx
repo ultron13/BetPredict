@@ -11,7 +11,8 @@ import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { findSelection, slipSummary, DOUBLE_CHANCE, accaCategories } from '../../shared/slip.mjs'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
-import { slate, match, tip } from '../fixtures.mjs'
+import { slate, match, tip, partial } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 import { visible } from './queries.js'
 
 const D = '2026-12-04'
@@ -38,7 +39,7 @@ function Providers({ s, children }) {
   const value = useSlipState()
   useLayoutEffect(() => { api = value })
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )
@@ -214,7 +215,7 @@ describe('Builder page', () => {
   it('does not offer a match that has kicked off, and says how many are hidden (live 2026-12-14)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-04T15:00:00Z'))
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     const s = testSlate()
     Object.assign(s.sports[0].matches[0], { kickoffUtc: '2026-12-04T14:00:00.000Z' }) // an hour ago
     Object.assign(s.sports[0].matches[1], { kickoffUtc: '2026-12-04T19:00:00.000Z' }) // later today
@@ -228,7 +229,7 @@ describe('Builder page', () => {
   it('does not offer a match with no kick-off time once its day is over (live 2026-12-15: Anderlecht v Charleroi of 13 Dec)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-06T01:00:00Z'))
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     const s = testSlate()
     for (const sp of s.sports) for (const m of sp.matches) { delete m.kickoffUtc; m.kickoff = 'TBD' }
     renderWith(s, <Builder slate={s} />)
@@ -241,7 +242,7 @@ describe('Builder page', () => {
     // sport, market or a lower minimum chance", which no filter could change.
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-04T22:00:00Z'))
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     const s = testSlate()
     for (const sp of s.sports) for (const m of sp.matches) m.kickoffUtc = '2026-12-04T14:00:00.000Z'
     const setDate = vi.fn()
@@ -257,7 +258,7 @@ describe('Builder page', () => {
     // The 14th's builder, just after midnight, offered "Open Wed 16 Dec" and skipped the 15th.
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-04T22:00:00Z'))
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     const s = testSlate()
     for (const sp of s.sports) for (const m of sp.matches) m.kickoffUtc = '2026-12-04T14:00:00.000Z'
     const setDate = vi.fn()
@@ -273,7 +274,7 @@ describe('Builder page', () => {
     // The clock is before that kick-off: a match that has started is not offered.
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-04T09:00:00Z'))
-    onTestFinished(() => vi.useRealTimers())
+    onTestFinished(() => { vi.useRealTimers() })
     const s = testSlate()
     Object.assign(s.sports[0].matches[0], { kickoff: '10:00', kickoffUtc: '2026-12-05T01:30:00.000Z' })
     s.accumulators = buildAccumulators(s, { sizes: [6] })
@@ -312,7 +313,7 @@ describe('Builder page', () => {
     renderWith(s, <Builder slate={s} />)
     api.add(sel(s, 'm1', 'Match Result', 'Burnley FC to win'))
     const slip = await visible().findByRole('region', { name: 'Your accumulator' })
-    const box = await waitFor(() => visible(slip).getByRole('combobox', { name: 'Selection for Burnley v Burnley Rovers' }))
+    const box = /** @type {HTMLSelectElement} */ (await waitFor(() => visible(slip).getByRole('combobox', { name: 'Selection for Burnley v Burnley Rovers' })))
     const texts = [...box.options].map((o) => o.text)
     expect(texts.filter((t) => /^Match Result: Burnley/.test(t))).toEqual(['Match Result: Burnley FC to win'])
     expect(box.value).toBe(`${D}|football|m1|Match Result|Burnley FC to win`)
@@ -417,7 +418,7 @@ describe('Builder page', () => {
     await userEvent.click(visible(slip).getByRole('button', { name: 'Save as new' }))
     expect(visible(saved).getAllByRole('row')).toHaveLength(3)
 
-    const writeText = vi.fn(async () => {})
+    const writeText = vi.fn(async (/** @type {string} */ _text) => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await userEvent.click(visible(slip).getByRole('button', { name: 'Copy selections' }))
     expect(writeText.mock.calls[0][0]).toContain('1. Arsenal v Arsenal Rovers: Match Result — Arsenal to win @ 1.60')
@@ -489,7 +490,7 @@ describe('add to accumulator from a match', () => {
   it('opens a BetPredict accumulator in the builder', async () => {
     const s = testSlate()
     const go = vi.fn()
-    renderWith(s, <AccumulatorCard acca={s.accumulators[0]} slate={s} go={go} />)
+    renderWith(s, <AccumulatorCard acca={partial(s.accumulators[0])} slate={s} go={go} />)
     expect(accaToSlipLegs(s.accumulators[0], s)).toHaveLength(6)
     expect(accaToSlipLegs({ legs: [{ ...s.accumulators[0].legs[0], matchId: 'gone' }] }, s)).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Open in builder' }))
@@ -500,7 +501,7 @@ describe('add to accumulator from a match', () => {
   it('tracks a BetPredict accumulator as placed in one click, leaving the slip alone', async () => {
     const s = testSlate()
     const go = vi.fn()
-    renderWith(s, <AccumulatorCard acca={s.accumulators[0]} slate={s} go={go} />)
+    renderWith(s, <AccumulatorCard acca={partial(s.accumulators[0])} slate={s} go={go} />)
     await waitFor(() => expect(api).toBeTruthy())
     await userEvent.click(screen.getByRole('button', { name: 'Track as placed' }))
     await waitFor(() => expect(api.saved).toHaveLength(1))
@@ -550,7 +551,7 @@ describe('assistant and the slip', () => {
   it('sends the slip, applies the returned one, and can undo it', async () => {
     const s = testSlate()
     const built = [sel(s, 'm2', 'Total Goals', 'Over 2.5'), sel(s, 'm3', 'Total Goals', 'Over 2.5')]
-    const fetchFn = vi.fn(async () => json({ reply: 'Built a 2-leg totals accumulator.', slip: { legs: built, stake: 10, currency: 'R' }, actions: [{ tool: 'build_accumulator', ok: true }] }))
+    const fetchFn = vi.fn(async (/** @type {string} */ _u, /** @type {RequestInit} */ _o) => json({ reply: 'Built a 2-leg totals accumulator.', slip: { legs: built, stake: 10, currency: 'R' }, actions: [{ tool: 'build_accumulator', ok: true }] }))
     vi.stubGlobal('fetch', fetchFn)
     const onOpenBuilder = vi.fn()
     renderWith(s, <AssistantPanel open onClose={vi.fn()} date={D} onOpenBuilder={onOpenBuilder} />)
@@ -560,7 +561,7 @@ describe('assistant and the slip', () => {
     expect(screen.getByRole('button', { name: 'Remove the weakest selection from my accumulator' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Build a conservative 5-leg football accumulator' }))
     expect(await screen.findByText('Built a 2-leg totals accumulator.')).toBeInTheDocument()
-    const body = JSON.parse(fetchFn.mock.calls[0][1].body)
+    const body = JSON.parse(String(fetchFn.mock.calls[0][1].body))
     expect(body.slip.legs.map((l) => l.matchId)).toEqual(['m0'])
     expect(Object.keys(body.slip)).toEqual(['legs', 'stake', 'currency'])
     expect(api.slip.legs.map((l) => l.matchId)).toEqual(['m2', 'm3'])
@@ -577,7 +578,7 @@ describe('assistant and the slip', () => {
     function WithSpy({ children }) {
       const value = useSlipState()
       return (
-        <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+        <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
           <SlipContext.Provider value={{ ...value, reloadSaved }}>{children}</SlipContext.Provider>
         </SlateContext.Provider>
       )
@@ -637,7 +638,7 @@ describe('CALC-07 every surface shows the same figures for the same slip', () =>
     const { default: CompareAccumulators } = await import('../../src/components/CompareAccumulators.jsx')
     const s = testSlate()
     // Legs 1.50, 2.00 and 1.80 (the user's own prices), stake 500 in rand: the CALC-01/02 vector.
-    const legs = [['m0', 'Arsenal to win', 1.5], ['m1', 'Burnley to win', 2], ['m2', 'Chelsea to win', 1.8]].map(([m, pick, userOdds]) => ({ ...sel(s, m, 'Match Result', pick), userOdds }))
+    const legs = /** @type {Array<[string, string, number]>} */ ([['m0', 'Arsenal to win', 1.5], ['m1', 'Burnley to win', 2], ['m2', 'Chelsea to win', 1.8]]).map(([m, pick, userOdds]) => ({ ...sel(s, m, 'Match Result', pick), userOdds }))
     const slip = { legs, stake: 500, currency: 'R' }
     expect(slipSummary(slip)).toMatchObject({ combinedOdds: 5.4, returns: 2700 })
     window.localStorage.setItem(SLIP_KEY, JSON.stringify(slip))

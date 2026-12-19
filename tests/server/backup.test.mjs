@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import { runBackup, BACKUP_PREFIX, BACKUP_KEEP } from '../../server/backup.mjs'
 import { parseDump } from '../../scripts/redis-dump.mjs'
+import { partial } from '../fixtures.mjs'
 
 /** A Redis with two keys, through the calls dumpRedis makes. */
 function redis() {
@@ -18,6 +19,7 @@ function redis() {
 
 /** An in-memory private Blob store with put/list/del. */
 function blobStore(initial = []) {
+  /** @type {Map<string, { body: string, uploadedAt?: Date, opts?: Record<string, unknown> }>} */
   const files = new Map(initial.map((p) => [p, { body: 'old', uploadedAt: new Date(0) }]))
   return {
     files,
@@ -42,7 +44,7 @@ const at = new Date('2026-12-10T02:15:00Z')
 describe('runBackup', () => {
   it('writes a private dump and its checksum, readable by the restore tool', async () => {
     const blob = blobStore()
-    const out = await runBackup({ getClient: async () => redis(), blob, env, now: () => at })
+    const out = await runBackup({ getClient: async () => partial(redis()), blob, env, now: () => at })
     const name = 'redis-2026-12-10T02-15-00Z.ndjson'
     expect(out).toMatchObject({ status: 'ok', file: `${BACKUP_PREFIX}${name}`, keys: 2, deleted: 0 })
     const dump = blob.files.get(`${BACKUP_PREFIX}${name}`)
@@ -61,7 +63,7 @@ describe('runBackup', () => {
       old.push(n, `${n}.sha256`)
     }
     const blob = blobStore([...old, 'other/keep-me.txt'])
-    const out = await runBackup({ getClient: async () => redis(), blob, env, now: () => at })
+    const out = await runBackup({ getClient: async () => partial(redis()), blob, env, now: () => at })
     // 32 old + 1 new = 33 backups: the 3 oldest go.
     expect(out.deleted).toBe(3)
     const left = [...blob.files.keys()].filter((p) => p.startsWith(BACKUP_PREFIX) && p.endsWith('.ndjson'))
@@ -80,6 +82,6 @@ describe('runBackup', () => {
 
   it('never overwrites an existing backup of the same second', async () => {
     const name = `${BACKUP_PREFIX}redis-2026-12-10T02-15-00Z.ndjson`
-    await expect(runBackup({ getClient: async () => redis(), blob: blobStore([name]), env, now: () => at })).rejects.toThrow('exists')
+    await expect(runBackup({ getClient: async () => partial(redis()), blob: blobStore([name]), env, now: () => at })).rejects.toThrow('exists')
   })
 })

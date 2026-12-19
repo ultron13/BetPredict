@@ -6,10 +6,12 @@ import express from 'express'
 import request from 'supertest'
 import { restoreApiPath, createHandler, PATH_PARAM } from '../../server/vercel.mjs'
 import { buildApp, defaultLog } from '../../server/build.mjs'
+import { partial } from '../fixtures.mjs'
 
 afterEach(() => { vi.restoreAllMocks() })
 
-const quiet = () => {}
+/** @type {typeof import('../../shared/logger.mjs').logger} */
+const quiet = partial(() => {})
 
 /**
  * Records every timer started while `fn` runs, with whether it keeps the process alive and
@@ -19,7 +21,7 @@ const quiet = () => {}
  */
 async function timersDuring(fn) {
   const made = []
-  for (const name of ['setTimeout', 'setInterval']) {
+  for (const name of /** @type {const} */ (['setTimeout', 'setInterval'])) {
     const real = globalThis[name]
     vi.spyOn(globalThis, name).mockImplementation((cb, ms, ...rest) => {
       const t = real(cb, ms, ...rest)
@@ -63,7 +65,7 @@ describe('V-1 createHandler', () => {
     const seen = []
     const app = express()
     app.use((req, res) => { seen.push(req.originalUrl); res.json({ path: req.path, query: req.query }) })
-    const handler = createHandler({ env: {}, log: quiet, build: () => ({ app, errors: [], warnings: [] }) })
+    const handler = createHandler({ env: {}, log: quiet, build: () => partial({ app, errors: [], warnings: [] }) })
     const res = await request(handler).get(`/api?${PATH_PARAM}=dates&x=1`)
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ path: '/api/dates', query: { x: '1' } })
@@ -73,7 +75,7 @@ describe('V-1 createHandler', () => {
   it('answers 503 config_invalid for invalid settings, logs why once, and echoes no value', async () => {
     const logs = []
     const log = (level, msg, extra) => logs.push([level, msg, extra])
-    const handler = createHandler({ env: { NODE_ENV: 'production', MFA_KEY: 'not-a-key-secret-value' }, log })
+    const handler = createHandler({ env: { NODE_ENV: 'production', MFA_KEY: 'not-a-key-secret-value' }, log: partial(log) })
     const res = await request(handler).get('/api/health')
     expect(res.status).toBe(503)
     expect(res.headers['content-type']).toBe('application/problem+json')
@@ -130,8 +132,9 @@ describe('V-1 building for Vercel starts nothing', () => {
 
 describe('V-1 buildApp wiring', () => {
   it('a finished refresh clears the API cache (server route)', () => {
-    let onDone = null
-    const makeRefresher = (opts) => { onDone = opts.onDone; return { run: () => {}, status: () => ({}) } }
+    /** @type {() => void} */
+    let onDone = () => {}
+    const makeRefresher = partial((opts) => { onDone = opts.onDone; return { run: () => {}, status: () => ({}) } })
     const built = buildApp({ env: {}, root: '/nonexistent', runtime: 'server', log: quiet, makeRefresher })
     const clear = vi.spyOn(built.app.locals, 'clearCache')
     onDone()

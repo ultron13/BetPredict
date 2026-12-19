@@ -23,7 +23,7 @@ import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js
  * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} Slate
  * @typedef {Map<string, Slate>} Slates the slates by date, for grading (useSlates)
  * @typedef {{ date?: string | null, total?: number | null } | null} RetainedDate
- * @typedef {{ date: string, matches: number }} UpcomingDay
+ * @typedef {{ date: string, matches: number, tickets?: number }} UpcomingDay
  */
 
 /** What a leg's market means for the bet (B13). */

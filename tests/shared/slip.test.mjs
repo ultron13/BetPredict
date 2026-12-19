@@ -6,10 +6,13 @@ import {
   parseDecimal, matchFitsName, teamFits,
 } from '../../shared/slip.mjs'
 import { scoreMatrix, marketOutcome } from '../../shared/models/score-matrix.mjs'
-import { tip, match, slate } from '../fixtures.mjs'
+import { tip, match, slate, partial } from '../fixtures.mjs'
 
 const D = '2026-12-04'
-/** n open football matches: model result 60%, model Over 2.5 (prob), optional expert backing. */
+/**
+ * n open football matches: model result 60%, model Over 2.5 (prob), optional expert backing.
+ * @param {number} n @param {{ overProb?: number, expertOn?: (i: number) => boolean, resultProb?: number }} [opts]
+ */
 function matches(n, { overProb = 0.7, expertOn = () => false, resultProb = 0.6 } = {}) {
   return Array.from({ length: n }, (_, i) => match({
     id: `m${i}`, home: `Home${i}`, away: `Away${i}`, kickoff: `1${i % 10}:00`,
@@ -129,7 +132,7 @@ describe('finding selections', () => {
     const a = { tier: 'model', prob: 0.5, key: 'a' }
     const b = { tier: 'model', prob: 0.5, key: 'b' }
     expect([b, a].sort(rankSelections)).toEqual([a, b])
-    expect(rankSelections({ tier: 'model', prob: null, key: 'a' }, { tier: 'model', prob: null, key: 'a' })).toBe(0)
+    expect(rankSelections(partial({ tier: 'model', prob: null, key: 'a' }), partial({ tier: 'model', prob: null, key: 'a' }))).toBe(0)
   })
 })
 
@@ -220,7 +223,8 @@ describe('slipSummary', () => {
 })
 
 describe('grading', () => {
-  const m = (score, over = {}) => ({ home: 'A', away: 'B', result: { status: 'settled', score }, ...over })
+  /** @type {(score?: string, over?: object) => import('../../shared/slip.mjs').SlipMatch} */
+  const m = (score, over = {}) => partial({ home: 'A', away: 'B', result: { status: 'settled', score }, ...over })
   it('grades result, totals, BTTS and Double Chance legs from the score', () => {
     expect(gradeSlipLeg(leg(), m('2-1'))).toBe('won')
     expect(gradeSlipLeg(leg(), m('0-1'))).toBe('lost')
@@ -233,7 +237,7 @@ describe('grading', () => {
   })
   it('is pending without a result or score, and void for a void match', () => {
     expect(gradeSlipLeg(leg(), undefined)).toBe('pending')
-    expect(gradeSlipLeg(leg(), { home: 'A', away: 'B' })).toBe('pending')
+    expect(gradeSlipLeg(leg(), partial({ home: 'A', away: 'B' }))).toBe('pending')
     expect(gradeSlipLeg(leg(), m(undefined, { result: { status: 'void' } }))).toBe('void')
     expect(gradeSlipLeg(leg(), m('postponed'))).toBe('pending')
   })
@@ -261,9 +265,9 @@ describe('autoBuild', () => {
     expect(legs).toHaveLength(4)
     expect(new Set(legs.map((l) => l.matchId)).size).toBe(4)
     expect(legs.slice(0, 2).every((l) => l.tier === 'agree')).toBe(true)
-    const groups = legs.reduce((g, l) => ({ ...g, [l.group]: (g[l.group] || 0) + 1 }), {})
+    const groups = [...legs].reduce((/** @type {Record<string, number>} */ g, l) => ({ ...g, [l.group]: (g[l.group] || 0) + 1 }), {})
     expect(Math.max(...Object.values(groups))).toBeLessThanOrEqual(2)
-    const p = legs.reduce((x, l) => x * l.prob, 1)
+    const p = [...legs].reduce((/** @type {number} */ x, l) => x * l.prob, 1)
     expect(p >= RISK_TIERS.balanced.min && p <= RISK_TIERS.balanced.max).toBe(true)
   })
   it('honours a market filter without the mixing cap, and clamps the size', () => {
@@ -349,9 +353,9 @@ describe('autoBuild', () => {
     expect(low.error).toBeUndefined()
     // Odds ≤ 2.2 imply a chance far above the bold band's 10 %: the band is reported, not ignored.
     expect(autoBuild(s, { legs: 3, risk: 'bold', maxTotalOdds: 2.2 }).error).toMatch(/^No 3-leg combination has an estimated combined chance in the bold band/)
-    expect(low.legs.reduce((p, l) => p * l.odds, 1)).toBeLessThanOrEqual(2.2)
+    expect([...low.legs].reduce((/** @type {number} */ p, l) => p * l.odds, 1)).toBeLessThanOrEqual(2.2)
     const high = autoBuild(s, { legs: 3, risk: 'bold', minTotalOdds: 4 })
-    expect(high.legs.reduce((p, l) => p * l.odds, 1)).toBeGreaterThanOrEqual(4)
+    expect([...high.legs].reduce((/** @type {number} */ p, l) => p * l.odds, 1)).toBeGreaterThanOrEqual(4)
     const impossible = autoBuild(s, { legs: 2, risk: 'bold', minTotalOdds: 100 })
     expect(impossible.error).toMatch(/^No 2-leg combination found with combined odds 100–… in the bold band; the closest was [\d.]+\.$/)
     expect(autoBuild(s, { legs: 2, maxTotalOdds: 1.01 }).error).toMatch(/…–1.01/)

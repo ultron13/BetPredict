@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 import { useSlipState, SAVED_KEY, importedKey, MAX_SAVED_ACCOUNT } from '../../src/hooks/useSlip.js'
 import { remoteAccumulators, SyncError, fromServer, syncFields } from '../../src/lib/accumulators.js'
 import SyncNotice from '../../src/components/SyncNotice.jsx'
+import { partial } from '../fixtures.mjs'
 
 const D = '2026-12-05'
 const leg = (n) => ({ key: `${D}|football|m${n}|Match Result|Team${n} to win`, date: D, sport: 'football', matchId: `m${n}`, home: `Team${n}`, away: `Other${n}`, market: 'Match Result', pick: `Team${n} to win`, odds: 2, oddsKind: 'bookmaker', prob: 0.5 })
@@ -232,23 +233,23 @@ describe('saved accumulators with an account', () => {
 describe('SyncNotice', () => {
   const base = { importLocal: vi.fn(), dismissImport: vi.fn() }
   it('says where accumulators are kept', () => {
-    const { rerender } = render(<SyncNotice slipApi={{ ...base, sync: { status: 'local', error: null, offer: 0 } }} />)
+    const { rerender } = render(<SyncNotice slipApi={partial({ ...base, sync: { status: 'local', error: null, offer: 0 } })} />)
     expect(screen.getByText(/Kept in this browser only/)).toBeInTheDocument()
-    rerender(<SyncNotice slipApi={{ ...base, sync: { status: 'loading', error: null, offer: 0 } }} />)
+    rerender(<SyncNotice slipApi={partial({ ...base, sync: { status: 'loading', error: null, offer: 0 } })} />)
     expect(screen.getByText(/Loading your account/)).toBeInTheDocument()
-    rerender(<SyncNotice slipApi={{ ...base, sync: { status: 'ready', error: 'boom', offer: 0 } }} />)
+    rerender(<SyncNotice slipApi={partial({ ...base, sync: { status: 'ready', error: 'boom', offer: 0 } })} />)
     expect(screen.getByText('Saved to your account.')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('A change was not saved to your account: boom')
-    rerender(<SyncNotice slipApi={{ ...base, sync: { status: 'error', error: 'down', offer: 0 } }} />)
+    rerender(<SyncNotice slipApi={partial({ ...base, sync: { status: 'error', error: 'down', offer: 0 } })} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load your accumulators: down')
-    rerender(<SyncNotice slipApi={{ ...base, sync: null }} />)
+    rerender(<SyncNotice slipApi={partial({ ...base, sync: null })} />)
     expect(screen.queryByText(/account/)).toBeNull()
   })
   it('imports or dismisses, and reports failures', async () => {
     const user = userEvent.setup()
     const importLocal = vi.fn().mockRejectedValueOnce(new Error('Could not reach the server.')).mockResolvedValueOnce({ imported: 2, skipped: 1 })
     const dismissImport = vi.fn()
-    render(<SyncNotice slipApi={{ importLocal, dismissImport, sync: { status: 'ready', error: null, offer: 3 } }} />)
+    render(<SyncNotice slipApi={partial({ importLocal, dismissImport, sync: { status: 'ready', error: null, offer: 3 } })} />)
     const offer = screen.getByRole('region', { name: 'Import from this browser' })
     expect(offer).toHaveTextContent('This browser has 3 saved accumulators')
     await user.click(screen.getByRole('button', { name: 'Import' }))

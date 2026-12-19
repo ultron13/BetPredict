@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { parseStatareaPostponed, markPostponed, statareaPages } from '../../scripts/lib/statarea-results.mjs'
 import { run } from '../../scripts/settle.mjs'
 import { describeMatch } from '../../server/assistant.mjs'
-import { tip, match, slate, clone } from '../fixtures.mjs'
+import { tip, match, slate, clone, partial } from '../fixtures.mjs'
 import { scrapeStatarea, STATAREA_URL } from '../../scripts/lib/providers.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { stubNetwork } from './net.mjs'
@@ -75,11 +75,12 @@ describe('postponed matches from Statarea date pages', () => {
       listDates: async () => ['2026-12-12'],
       getSlate: async (d) => clone(slates[d]),
       saveSlate: async (d, s) => { slates[d] = s },
+      saveLedgerDay: async () => {},
     }
-    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-14' } })
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], olFixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-14' } })
     const fetchHtml = vi.fn(async (u) => (u.includes('statarea.com/predictions/date/2026-12-12') ? PAGE : ''))
     const log = { log: vi.fn(), warn: () => {} }
-    const out = await run({ dataDir, store, collect, fetchHtml, env: { STATAREA_RESULTS: '1' }, now: () => new Date('2026-12-13T09:00:00Z'), log })
+    const out = await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, env: { STATAREA_RESULTS: '1' }, now: () => new Date('2026-12-13T09:00:00Z'), log: partial(log) })
     expect(out.settled).toBe(1)
     const [gut, wie] = slates['2026-12-12'].sports[0].matches
     expect(gut.postponed).toMatchObject({ source: 'Statarea' })
@@ -197,10 +198,11 @@ describe('a match SoccerVital has moved to a later date (live 2026-12-13: Piast 
       listDates: async () => ['2026-12-12'],
       getSlate: async (d) => clone(slates[d]),
       saveSlate: vi.fn(async (d, s) => { slates[d] = s }),
+      saveLedgerDay: async () => {},
     }
-    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-14' } })
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], olFixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [], fdChecked: true, fdTo: '2026-12-14' } })
     const log = { log: vi.fn(), warn: () => {} }
-    await run({ dataDir, store, collect, fetchHtml: async (u) => (u.includes('soccervital') ? page('Monday 14th December 2026') : ''), env: {}, now: () => new Date('2026-12-13T09:00:00Z'), log })
+    await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml: async (u) => (u.includes('soccervital') ? page('Monday 14th December 2026') : ''), env: {}, now: () => new Date('2026-12-13T09:00:00Z'), log: partial(log) })
     expect(store.saveSlate).toHaveBeenCalled()
     expect(slates['2026-12-12'].sports[0].matches[0].postponed).toMatchObject({ source: 'SoccerVital', rescheduledTo: '2026-12-14' })
     expect(log.log).toHaveBeenCalledWith('[settle] 2026-12-12: 1 match(es) moved to a later date per SoccerVital')

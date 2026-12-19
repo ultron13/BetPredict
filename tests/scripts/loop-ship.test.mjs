@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { checksState, shipLoopBranch, REQUIRED_CHECKS } from '../../scripts/loop-ship.mjs'
+import { partial } from '../fixtures.mjs'
 
 const run = (name, status, conclusion) => ({ __typename: 'CheckRun', name, status, conclusion })
 const all = (conclusion = 'SUCCESS', status = 'COMPLETED') => REQUIRED_CHECKS.flatMap((n) => [run(n, status, conclusion), run(n, status, conclusion)])
@@ -17,7 +18,7 @@ describe('checksState', () => {
     expect(checksState([...all().filter((r) => r.name !== 'image'), run('image', 'COMPLETED', 'CANCELLED')])).toBe('failed')
   })
   it('ignores checks that are not required (such as a Vercel status)', () => {
-    expect(checksState([...all(), { __typename: 'StatusContext', context: 'Vercel', state: 'FAILURE' }])).toBe('passed')
+    expect(checksState([...all(), partial({ __typename: 'StatusContext', context: 'Vercel', state: 'FAILURE' })])).toBe('passed')
   })
 })
 
@@ -40,7 +41,7 @@ function world({ branch = 'loop/vercel-20261211-000000', ahead = 1, openPr = nul
     if (cmd === 'vercel') return JSON.stringify({ meta: { githubCommitSha: prodServes[Math.min(p++, prodServes.length - 1)] }, readyState: 'READY' })
     throw new Error(`unexpected ${line}`)
   }
-  const fetch = async () => ({ status: healthy ? 200 : 503, json: async () => ({ redis: healthy }) })
+  const fetch = async () => /** @type {Response} */ (partial({ status: healthy ? 200 : 503, json: async () => ({ redis: healthy }) }))
   return { sh, fetch, calls, sleep: async () => {}, log: () => {} }
 }
 

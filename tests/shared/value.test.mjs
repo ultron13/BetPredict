@@ -11,7 +11,7 @@ describe('price arithmetic', () => {
     expect(expectedValue(0.4, 2.5)).toBeCloseTo(0) // a fair price breaks even
   })
   it('refuses unusable inputs', () => {
-    for (const odds of [1, 0.5, NaN, null, undefined, '2']) {
+    for (const odds of /** @type {number[]} */ (/** @type {unknown[]} */ ([1, 0.5, NaN, null, undefined, '2']))) {
       expect(impliedProbability(odds)).toBeNull()
       expect(expectedValue(0.5, odds)).toBeNull()
     }
@@ -71,7 +71,7 @@ describe('valueAt', () => {
 })
 
 describe('tipValue', () => {
-  const match = { home: 'A', away: 'B', probs: { home: 0.5, draw: 0.25, away: 0.25 }, probsSource: 'market', market: { intervals: { home: [0.47, 0.53] } } }
+  const match = { home: 'A', away: 'B', probs: { home: 0.5, draw: 0.25, away: 0.25 }, probsSource: 'market', market: { intervals: { home: /** @type {[number, number]} */ ([0.47, 0.53]) } } }
   it('values a tip against the match probability for its outcome, with the market interval', () => {
     expect(tipValue({ odds: 2.2 }, match, 'home')).toMatchObject({ outcome: 'home', against: 'market', verdict: 'positive' })
     expect(tipValue({ odds: 5 }, match, 'away')).toMatchObject({ verdict: 'unrated', ev: 0.25 })

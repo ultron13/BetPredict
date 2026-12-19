@@ -3,7 +3,7 @@
 // gaps are counted per competition.
 import { describe, it, expect } from 'vitest'
 import { markResultSources, isNoResultSource, settlementCoverage, NO_SOURCE_HOURS } from '../../shared/coverage.mjs'
-import { tip, match, slate } from '../fixtures.mjs'
+import { tip, match, slate, partial } from '../fixtures.mjs'
 
 const fx = (home, away, utcDate, competition) => ({ home, away, utcDate, competition })
 const FIXTURES = [
@@ -64,15 +64,17 @@ describe('I-03 settlement coverage', () => {
 
   it('IMP-03-3 is "no result source" only 48 h after kick-off (or after the slate day when the time is not stated)', () => {
     expect(NO_SOURCE_HOURS).toBe(48)
-    const m = { kickoffUtc: '2026-12-07T20:00:00.000Z', resultSource: { provider: null } }
+    /** @type {import('../../shared/coverage.mjs').CovMatch} */
+    const m = partial({ kickoffUtc: '2026-12-07T20:00:00.000Z', resultSource: { provider: null, competition: null } })
     expect(isNoResultSource(m, '2026-12-07', new Date('2026-12-09T19:59:00Z'))).toBe(false)
     expect(isNoResultSource(m, '2026-12-07', new Date('2026-12-09T20:00:00Z'))).toBe(true)
-    const tbd = { kickoff: 'TBD', resultSource: { provider: null } }
+    /** @type {import('../../shared/coverage.mjs').CovMatch} */
+    const tbd = partial({ kickoff: 'TBD', resultSource: { provider: null, competition: null } })
     expect(isNoResultSource(tbd, '2026-12-07', new Date('2026-12-09T23:00:00Z'))).toBe(false)
     expect(isNoResultSource(tbd, '2026-12-07', new Date('2026-12-10T00:00:00Z'))).toBe(true)
-    expect(isNoResultSource({ ...m, resultSource: { provider: 'football-data.org' } }, '2026-12-07', new Date('2027-01-01'))).toBe(false)
+    expect(isNoResultSource({ ...m, resultSource: { provider: 'football-data.org', competition: null } }, '2026-12-07', new Date('2027-01-01'))).toBe(false)
     expect(isNoResultSource({ ...m, result: { status: 'won' } }, '2026-12-07', new Date('2027-01-01'))).toBe(false)
-    expect(isNoResultSource({ kickoffUtc: m.kickoffUtc }, '2026-12-07', new Date('2027-01-01'))).toBe(false) // never checked
+    expect(isNoResultSource(partial({ kickoffUtc: m.kickoffUtc }), '2026-12-07', new Date('2027-01-01'))).toBe(false) // never checked
   })
 
   it('IMP-03-4 counts the gaps per competition, each fixture once, worst first', () => {

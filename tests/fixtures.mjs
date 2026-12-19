@@ -14,7 +14,7 @@ export const tip = (source, market, pick, extra = {}) => ({
  * @typedef {{ result?: import('../scripts/lib/settlement.mjs').MatchResult | null,
  *   closing?: import('../shared/closing.mjs').Closing | null, formerIds?: string[] }} MatchLater
  * @typedef {{ accumulators?: import('../scripts/lib/slate.mjs').SlTicket[], accumulatorsMeta?: { [k: string]: unknown },
- *   mixed?: import('../scripts/lib/slate.mjs').SlSlate['mixed'], ingest?: { tipsBySource?: Record<string, number>, [k: string]: unknown } }} SlateLater
+ *   mixed?: import('../scripts/lib/slate.mjs').SlSlate['mixed'], ingest?: { tipsBySource?: Record<string, number>, providers?: Record<string, { status?: string, error?: string, [k: string]: unknown }>, [k: string]: unknown } }} SlateLater
  */
 
 /** @param {object} [overrides] @returns {ReturnType<typeof matchShape> & MatchLater} */
