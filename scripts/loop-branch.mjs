@@ -44,7 +44,7 @@ export function branchName({ prompt, startedAt }) {
   return `loop/${task}-${stamp}`
 }
 
-const defaultGit = async (args) => (await promisify(execFile)('git', args)).stdout
+const defaultGit = async (/** @type {string[]} */ args) => (await promisify(execFile)('git', args)).stdout
 
 /**
  * @param {{ git?: (args: string[]) => Promise<string>, readState?: () => Promise<string> }} deps
@@ -55,7 +55,7 @@ export async function ensureLoopBranch({ git = defaultGit, readState = () => rea
   try {
     text = await readState()
   } catch (e) {
-    if (e?.code === 'ENOENT') throw new Error(`no active Ralph loop (${STATE_FILE} is missing)`)
+    if (e && typeof e === 'object' && 'code' in e && e.code === 'ENOENT') throw new Error(`no active Ralph loop (${STATE_FILE} is missing)`)
     throw e
   }
   const branch = branchName(parseLoopState(text))
@@ -75,7 +75,7 @@ export async function ensureLoopBranch({ git = defaultGit, readState = () => rea
     // git refuses rather than overwrite local changes; nothing is discarded.
     await git(exists ? ['switch', branch] : ['switch', '-c', branch, base])
   } catch (e) {
-    throw new Error(`could not switch to ${branch}: ${e.message}`)
+    throw new Error(`could not switch to ${branch}: ${e instanceof Error ? e.message : String(e)}`)
   }
   return exists ? { branch, action: 'switched' } : { branch, action: 'created', base }
 }

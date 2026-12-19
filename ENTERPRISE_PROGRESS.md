@@ -377,11 +377,23 @@ final phase, not before.
   - Each script reads a thrown value safely, and `--sparse` is checked as `prior | abstain`.
   - A backtest log line prints "—" for a missing season or score instead of `undefined` or a
     crash (only possible for a test season with no scored match, which those lines skip).
-- [ ] Move the remaining command-line scripts into the strict check (about 100 strict errors:
-  `rebuild-accas` 23, `check-budgets` 21, `unsettle` 17, `route-preload` 10, `rollback-drill` 9,
-  `loop-ship` 7, `create-admin` 4, `loop-branch` 3, `migrate` 2, `backup-fetch` 2,
-  `drop-static-data` 1). The app, server and pipeline are all strict. Stored values that `store.mjs` reads back (slates, summaries) are still
-  typed as parsed JSON: each reader should declare what it stored.
+- [x] **Every remaining script in the strict check: all application code is strict** (iteration
+  47, 2026-12-19). `rebuild-accas`, `check-budgets`, `unsettle`, `route-preload`, `rollback-drill`,
+  `loop-ship`, `create-admin`, `loop-branch`, `migrate`, `backup-fetch` and `drop-static-data` join
+  the strict check and the floor (about 100 errors fixed). A new ratchet test fails if any module
+  under `server/`, `scripts/` or `api/` is left out; with the `shared/` and `src/` tests, every
+  file the app, API and pipeline run is strict with no explicit `any`.
+  - `check-budgets` declares `config/budgets.json`; `route-preload` is typed as a Vite plugin;
+    `migrate` declares the key-value calls a migration needs; `unsettle` and `rebuild-accas`
+    declare the stored-slate parts they read and change.
+  - `rebuild-accas` hands the stored slate to the ticket builder and `materialise` through one
+    named cast each (stored JSON: see the item below).
+  - Thrown values are read safely everywhere; `create-admin` prints the email it was given if
+    the database returns no user.
+- [ ] Stored values that `store.mjs` reads back (slates, summaries) are still typed as parsed JSON,
+  and scripts that pass them on cast at the boundary (`rebuild-accas`): each reader should check
+  or declare what it stored. Config files (`vite.config.js`, `eslint.config.js`, Playwright
+  configs) and the tests are outside the strict check.
 
 ## Phase 2: Database, caching and data integrity
 
