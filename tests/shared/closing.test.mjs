@@ -26,6 +26,7 @@ describe('closingOf', () => {
     expect(closingOf(priced(KICK))).toBeNull()
     expect(closingOf(priced('2026-12-05T15:30:00Z'))).toBeNull()
     expect(closingOf(priced('2026-12-05T14:00:00Z', undefined, { probsSource: 'model' }))).toBeNull()
+    // @ts-expect-error: no away probability, on purpose
     expect(closingOf(priced('2026-12-05T14:00:00Z', { home: 0.5, draw: 0.5 }))).toBeNull()
     expect(closingOf(match({ probsSource: 'market', market: { snapshotAt: '2026-12-05T14:00:00Z' } }))).toBeNull() // no kick-off
     expect(closingOf(null)).toBeNull()

@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { SettledBanner, diffSettled, SEEN_KEY, MAX_SEEN } from '../../src/components/SettledBanner.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { slate, match } from '../fixtures.mjs'
 import { fromServer } from '../../src/lib/accumulators.js'
+import { slateCtx } from './contexts.js'
 
 const D = '2026-12-04'
 function testSlate() {
@@ -20,7 +21,7 @@ const saved = (id, name, legs) => ({ id, name, legs, stake: 10, currency: 'R', s
 function Providers({ s, children, user = null, remote = undefined }) {
   const value = useSlipState(user ? { user, remote } : undefined)
   return (
-    <SlateContext.Provider value={{ sources: s.sources, trackRecord: {}, generatedAt: s.generatedAt, slateDate: s.slateDate }}>
+    <SlateContext.Provider value={slateCtx({ sources: s.sources, generatedAt: s.generatedAt, slateDate: s.slateDate })}>
       <SlipContext.Provider value={value}>{children}</SlipContext.Provider>
     </SlateContext.Provider>
   )

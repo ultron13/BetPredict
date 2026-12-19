@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext } from '../../src/hooks/useSlip.js'

@@ -1,7 +1,7 @@
 // UI-RG-01: the 18+ gate appears on first visit, blocks content until confirmed, and is remembered.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { AgeGated, AGE_KEY, ageConfirmed } from '../../src/components/AgeGate.jsx'
 import App from '../../src/App.jsx'
 

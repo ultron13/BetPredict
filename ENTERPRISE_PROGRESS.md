@@ -409,8 +409,31 @@ final phase, not before.
   `getSummary` returns a typed `StoredSummary` (`{ rev, at, value }`) and reads anything else as
   none, logged as `stored_summary_invalid`, so the server computes it afresh. Tests in
   `rebuild-accas.test.mjs` and `store.test.mjs`.
-- [ ] Config files (`vite.config.js`, `eslint.config.js`, Playwright configs) and the tests are
-  outside the strict check.
+- [x] **Config files in the strict check** (iteration 55, 2026-12-19). `vite.config.js`,
+  `eslint.config.js`, `playwright.config.mjs` and `playwright.smoke.config.mjs` join
+  `tsconfig.strict.json`. The Vite config's 404-page plugin is typed as a Vite `Plugin`, and a
+  type-only reference to `vitest/config` lets `defineConfig` accept the `test` block (no runtime
+  change). The ratchet test fails if a root `*.config.js|mjs` file is left out.
+- [x] **The tests are type-checked** (iteration 56, 2026-12-19). `tsconfig.tests.json` (the
+  loose base settings) checks every file in `tests/` and `e2e/` except an `exclude` list of files
+  that still have errors, and `npm run typecheck` runs it. A new test file is checked from its
+  first commit; the ratchet test fails if the list grows past `MAX_EXCLUDED` (now 87 of 206
+  files) or names a file that no longer exists. Fixes on the way, from about 1,260 errors to 725:
+  - `@testing-library/user-event` is imported by name (`{ userEvent }`): its default import
+    resolved without methods under NodeNext (about 290 errors).
+  - `AppStore` (`server/app.mjs`) no longer requires the lock calls: only the cron routes use
+    them, and `createApp` now refuses at start-up to mount cron with a store that lacks them.
+  - The fixtures (`tests/fixtures.mjs`) declare the fields code adds later (a match's `result`
+    and `closing`, a slate's tickets, `mixed` and `ingest`) with the app's own types; UI tests
+    get complete React context values from `tests/ui/contexts.js`.
+  - The base config adds `DOM.Iterable` (browsers can spread a `NodeList`); the budget type names
+    `api.samples`; deliberate bad-input tests say so with `@ts-expect-error`.
+- [ ] 87 test files are still excluded from the type check (725 errors, 2026-12-19). The
+  largest: `tests/shared/accumulators.test.mjs`, the UI page tests (builder, tracker, app,
+  dashboard, accumulators), `tests/server/app.test.mjs` and the assistant tests. Typical causes:
+  stand-in providers and stores typed narrower than the real ones, and fixtures passed where a
+  different slate type is expected. One finding to check: `tests/shared/tracker.test.mjs` gives
+  a result the status `'settled'`, which is not a grade the app uses.
 
 ## Phase 2: Database, caching and data integrity
 

@@ -1,7 +1,7 @@
 // I-20: "Today" and "Tomorrow" sections for the predictions and the tickets.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { DaySwitch } from '../../src/components/filters.jsx'
 import TicketsPosted from '../../src/components/TicketsPosted.jsx'
 import { slateUrls } from '../../src/lib/api.js'

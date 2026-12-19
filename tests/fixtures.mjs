@@ -8,7 +8,21 @@ export const tip = (source, market, pick, extra = {}) => ({
   ...extra,
 })
 
+/**
+ * Fields the code under test adds to a match or a slate after it is built, so a test can set them
+ * and read them back with the app's own types.
+ * @typedef {{ result?: import('../scripts/lib/settlement.mjs').MatchResult | null,
+ *   closing?: import('../shared/closing.mjs').Closing | null, formerIds?: string[] }} MatchLater
+ * @typedef {{ accumulators?: import('../scripts/lib/slate.mjs').SlTicket[], accumulatorsMeta?: { [k: string]: unknown },
+ *   mixed?: import('../scripts/lib/slate.mjs').SlSlate['mixed'], ingest?: { tipsBySource?: Record<string, number>, [k: string]: unknown } }} SlateLater
+ */
+
+/** @param {object} [overrides] @returns {ReturnType<typeof matchShape> & MatchLater} */
 export function match(overrides = {}) {
+  return /** @type {ReturnType<typeof matchShape> & MatchLater} */ ({ ...matchShape(), ...overrides })
+}
+
+function matchShape() {
   return {
     id: 'arsenal-vs-chelsea',
     sport: 'football',
@@ -27,11 +41,21 @@ export function match(overrides = {}) {
       tip('model', 'Match Result', 'Arsenal to win', { odds: 1.9, oddsKind: 'model-fair', confidence: 4, modelVersion: 'test' }),
       tip('model', 'Total Goals', 'Over 2.5', { odds: 1.8, oddsKind: 'model-fair', confidence: 3, modelVersion: 'test' }),
     ],
-    ...overrides,
   }
 }
 
+/**
+ * A slate holding `sports` (by default one football match). Tests pass their own sports and extra
+ * fields; the type is the default shape plus the fields added later (SlateLater).
+ * @param {string} [date] @param {Array<object> | null} [sports] @param {object} [extra]
+ * @returns {ReturnType<typeof slateShape> & SlateLater}
+ */
 export function slate(date = '2026-12-01', sports = null, extra = {}) {
+  return /** @type {ReturnType<typeof slateShape> & SlateLater} */ ({ ...slateShape(date), ...(sports ? { sports } : {}), ...extra })
+}
+
+/** @param {string} date */
+function slateShape(date) {
   return {
     schemaVersion: 2,
     generatedAt: `${date}T06:00:00.000Z`,
@@ -44,8 +68,7 @@ export function slate(date = '2026-12-01', sports = null, extra = {}) {
       oddsapi: { name: 'The Odds API', short: 'OA', color: '#0aa6ff', url: 'https://the-odds-api.com' },
       bettingexpert: { name: 'bettingexpert', short: 'BE', color: '#00c389', url: 'https://www.bettingexpert.com' },
     },
-    sports: sports ?? [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match()] }],
-    ...extra,
+    sports: [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match()] }],
   }
 }
 

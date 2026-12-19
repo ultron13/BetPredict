@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, within, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import AssistantPanel, { SlipCard, FixtureCards } from '../../src/components/AssistantPanel.jsx'
 import { MatchList } from '../../src/components/MatchRow.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'

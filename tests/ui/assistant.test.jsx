@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { assistantStatus, askAssistant, toBlocks, toInline, errorText, ERROR_TEXT } from '../../src/lib/assistant.js'
 import AssistantPanel, { Reply } from '../../src/components/AssistantPanel.jsx'
 import { SlipContext, useSlipState } from '../../src/hooks/useSlip.js'

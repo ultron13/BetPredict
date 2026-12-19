@@ -39,6 +39,15 @@ function setup({ latest = { slateDate: today(), generatedAt: minutesAgo(90) }, s
   return { app, store, db, runStep, logs }
 }
 
+describe('cron routes and the store', () => {
+  it('refuse to start with a store that has no lock calls', () => {
+    const { acquireLock: _a, releaseLock: _r, ...noLocks } = fakeStore({ slateDate: today(), generatedAt: minutesAgo(90) })
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    expect(() => createApp({ store: noLocks, db, log: () => {}, cron: { secret: SECRET, runStep: async () => ({ exitCode: 0 }) } })).toThrow(/acquireLock and releaseLock/)
+    expect(() => createApp({ store: noLocks, db, log: () => {} })).not.toThrow()
+  })
+})
+
 describe('V-4 bearerMatches', () => {
   it('accepts exactly "Bearer <secret>" and nothing else', () => {
     expect(bearerMatches(`Bearer ${SECRET}`, SECRET)).toBe(true)

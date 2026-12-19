@@ -2,11 +2,12 @@
 // 36 B over its budget). A failed load must say so, never leave "Sign in" doing nothing.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
+import { authState } from './contexts.js'
 
 afterEach(() => { vi.doUnmock('../../src/components/AccountDialogs.jsx'); vi.resetModules() })
 
-const signedOut = { status: 'ready', available: true, user: null }
+const signedOut = authState({ status: 'ready', user: null })
 
 async function mount() {
   const { default: AccountMenu } = await import('../../src/components/AccountMenu.jsx')

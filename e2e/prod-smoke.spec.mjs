@@ -36,6 +36,7 @@ test('/api/slate is within its size budget (S-13, config/budgets.json)', async (
 
 test('the public API answers within its latency budget (B-39, config/budgets.json)', async ({ request, baseURL }) => {
   const budgets = await loadBudgets()
+  /** @type {Record<string, number[]>} */
   const samples = {}
   // Sequential, a few GETs per route: a light read of production.
   for (const route of Object.keys(budgets.api.p95Ms)) {

@@ -94,7 +94,7 @@ describe('ING-06 the same fixture from two sources', () => {
     expect(sameFixture(be, { home: 'Man Utd', away: 'Wolves', kickoffUtc: at('15:16') })).toBeNull()
     expect(sameFixture(be, { home: 'Man City', away: 'Wolves', kickoffUtc: at('15:00') })).toBeNull()
     // Bare local times in unstated zones are never compared: 15:00 and 17:00 may be the same moment.
-    expect(sameFixture({ ...be, kickoffUtc: undefined }, { home: 'Man Utd', away: 'Wolves', kickoff: '17:00' })).toBe('same')
+    expect(sameFixture({ ...be, kickoffUtc: undefined }, /** @type {object} */ ({ home: 'Man Utd', away: 'Wolves', kickoff: '17:00' }))).toBe('same')
     expect(sameFixture({ home: 'A Team', away: 'B Team', kickoffUtc: '2026-12-04T23:55:00.000Z' }, { home: 'A Team', away: 'B Team', kickoffUtc: '2026-12-05T00:05:00.000Z' })).toBe('same')
   })
   it('compares kick-off minutes across midnight; unknown times do not decide', () => {

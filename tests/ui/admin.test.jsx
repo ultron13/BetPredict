@@ -1,10 +1,11 @@
 // B11 UI: the admin console (TEST.md ADM-08). fetch is stubbed per "METHOD path".
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import Admin, { autoLine, PipelineObjectives } from '../../src/pages/Admin.jsx'
 import App from '../../src/App.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
+import { authState } from './contexts.js'
 
 const json = (body, status = 200) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const ME = { id: 'me', email: 'admin@example.com', role: 'admin', createdAt: '2026-12-01T10:00:00.000Z' }
@@ -64,8 +65,8 @@ function server(over = {}) {
   vi.stubGlobal('fetch', fn)
   return { fn, state }
 }
-const calls = (fn, method, path) => fn.mock.calls.filter(([u, o = {}]) => (o.method || 'GET') === method && u === path)
-const renderAdmin = () => render(<AuthContext.Provider value={{ status: 'ready', user: ME }}><Admin /></AuthContext.Provider>)
+const calls = (fn, method, path) => fn.mock.calls.filter(([u, o]) => (o?.method || 'GET') === method && u === path)
+const renderAdmin = () => render(<AuthContext.Provider value={authState({ status: 'ready', user: ME })}><Admin /></AuthContext.Provider>)
 const panel = (name) => screen.getByRole('region', { name })
 
 beforeEach(() => { window.scrollTo = vi.fn() })

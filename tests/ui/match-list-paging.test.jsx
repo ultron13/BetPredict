@@ -3,19 +3,20 @@
 // The list now draws MATCH_PAGE rows and a "Show more" button.
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { MatchList, MATCH_PAGE } from '../../src/components/MatchRow.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
+import { slateCtx } from './contexts.js'
 
 const N = MATCH_PAGE * 2 + 5
 const matches = enrichSlate(normalizeSlate(slate('2026-12-04', [{
   key: 'football',
   matches: Array.from({ length: N }, (_, i) => match({ id: `m${i}`, home: `Home${i}`, away: `Away${i}`, tips: [tip('sm', 'Match Result', `Home${i} to win`)] })),
 }])))
-const wrap = (ui) => <SlateContext.Provider value={{ sources: {}, trackRecord: {} }}>{ui}</SlateContext.Provider>
+const wrap = (ui) => <SlateContext.Provider value={slateCtx()}>{ui}</SlateContext.Provider>
 const rows = () => screen.getAllByRole('listitem').length
 
 describe('MatchList draws a page at a time', () => {

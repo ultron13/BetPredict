@@ -149,6 +149,10 @@
     "src/pages/Results.jsx",
     "src/pages/Sources.jsx",
     "src/pages/Sports.jsx",
-    "src/pages/Tracker.jsx"
+    "src/pages/Tracker.jsx",
+    "eslint.config.js",
+    "playwright.config.mjs",
+    "playwright.smoke.config.mjs",
+    "vite.config.js"
   ]
 }

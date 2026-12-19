@@ -1,7 +1,7 @@
 // B4 slice 2: saved accumulators follow the account when signed in (ACC-06).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, renderHook, screen, waitFor, act } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { useSlipState, SAVED_KEY, importedKey, MAX_SAVED_ACCOUNT } from '../../src/hooks/useSlip.js'
 import { remoteAccumulators, SyncError, fromServer, syncFields } from '../../src/lib/accumulators.js'
 import SyncNotice from '../../src/components/SyncNotice.jsx'

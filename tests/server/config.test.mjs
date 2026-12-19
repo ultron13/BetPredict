@@ -94,7 +94,7 @@ describe('loadServerConfig', () => {
   })
 
   it('warns about plain redis:// to a public host in production only', () => {
-    const warns = (url, env = { NODE_ENV: 'production' }) => loadServerConfig({ ...env, REDIS_URL: url }).warnings.join('\n')
+    const warns = (/** @type {string} */ url, /** @type {Record<string, string>} */ env = { NODE_ENV: 'production' }) => loadServerConfig({ ...env, REDIS_URL: url }).warnings.join('\n')
     expect(warns('redis://cache.example.com:6379')).toMatch(/rediss/)
     expect(warns('redis://8.8.8.8:6379')).toMatch(/rediss/)
     expect(warns('redis://cache.example.com:6379', {})).not.toMatch(/rediss/)

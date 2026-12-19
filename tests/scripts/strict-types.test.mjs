@@ -126,6 +126,12 @@ describe('tsconfig.strict.json', () => {
     expect(files).toEqual(expect.arrayContaining(all))
   })
 
+  it('covers every config file at the root (iteration 55)', () => {
+    const configs = readdirSync(ROOT).filter((f) => /\.config\.(js|mjs)$/.test(f))
+    expect(configs).toEqual(expect.arrayContaining(['vite.config.js', 'eslint.config.js', 'playwright.config.mjs']))
+    expect(files).toEqual(expect.arrayContaining(configs))
+  })
+
   it('has no explicit any in a strict file', () => {
     for (const f of files) {
       // Quoted text is left out: a label such as 'Settled (any)' is not a type.
@@ -151,5 +157,37 @@ describe('tsconfig.json (the base check)', () => {
   it('checks the JSX pages and components (iteration 33)', () => {
     expect(base.include).toContain('src/**/*.jsx')
     expect(base.compilerOptions.jsx).toBe('react-jsx')
+  })
+})
+
+// Iteration 56: the tests are type-checked too (loose base settings). Every test file is checked
+// except the ones in "exclude", which still have errors; lower MAX_EXCLUDED as files are fixed.
+const MAX_EXCLUDED = 87
+describe('tsconfig.tests.json (the test check)', () => {
+  const tests = JSON.parse(readFileSync(join(ROOT, 'tsconfig.tests.json'), 'utf8').replace(/^\s*\/\/.*$/gm, ''))
+
+  it('extends the base config and covers the unit and e2e tests', () => {
+    expect(tests.extends).toBe('./tsconfig.json')
+    expect(tests.compilerOptions).toBeUndefined()
+    expect(tests.include).toEqual(expect.arrayContaining(['tests/**/*.mjs', 'tests/**/*.jsx', 'e2e/**/*.mjs']))
+  })
+
+  it('excludes only test files that exist, and never more than before', () => {
+    expect(tests.exclude.length).toBeLessThanOrEqual(MAX_EXCLUDED)
+    for (const f of tests.exclude) {
+      expect(f).toMatch(/^(tests|e2e)\//)
+      expect(existsSync(join(ROOT, f)), f).toBe(true)
+    }
+    expect(new Set(tests.exclude).size).toBe(tests.exclude.length)
+  })
+
+  it('checks the shared test fixtures, so every test reads them typed', () => {
+    expect(tests.exclude).not.toContain('tests/fixtures.mjs')
+    expect(tests.exclude).not.toContain('e2e/server.mjs')
+  })
+
+  it('is run by npm run typecheck', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+    expect(pkg.scripts.typecheck).toContain('tsc -p tsconfig.tests.json')
   })
 })

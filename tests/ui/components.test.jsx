@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { userEvent } from '@testing-library/user-event'
 import { RefreshCw } from 'lucide-react'
 import { IconButton, ExternalAnchor, Panel, EmptyState, ErrorState, LoadingSkeleton, Figure, AccuracyText } from '../../src/components/ui.jsx'
 import {

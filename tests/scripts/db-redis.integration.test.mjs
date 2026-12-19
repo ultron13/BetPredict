@@ -35,7 +35,8 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
   }
   /** B reads, then A writes, then B tries to write from its old read. */
   const interleave = async (bWrite, aWrite) => {
-    let release
+    /** @type {(v?: unknown) => void} */
+    let release = () => {}
     pause = new Promise((r) => { release = r })
     const b = bWrite().then((v) => ({ ok: v }), (e) => ({ err: e }))
     await new Promise((r) => setTimeout(r, 30)) // B has read and is waiting
