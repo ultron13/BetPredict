@@ -102,6 +102,9 @@
     "src/components/rg.jsx",
     "src/components/scores.jsx",
     "src/components/ui.jsx",
-    "src/components/value.jsx"
+    "src/components/value.jsx",
+    "src/components/MatchRow.jsx",
+    "src/components/filters.jsx",
+    "src/components/predictions.jsx"
   ]
 }

@@ -5,7 +5,7 @@ import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
 import { fmtOdds } from '../lib/format.js'
 
-/** @param {string} o @param {string} home @param {string} away */
+/** @param {string} o @param {string | null | undefined} home @param {string | null | undefined} away */
 const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
 
 /** @type {Record<import('../../shared/value.mjs').Verdict, { label: string, cls: string, note: string }>} */
@@ -42,7 +42,7 @@ export function EvCell({ value }) {
  */
 /**
  * @typedef {{ price: number, book: string }} BestPrice
- * @typedef {{ home: string, away: string, draws?: boolean, probs?: Record<string, number> | null,
+ * @typedef {{ home?: string | null, away?: string | null, draws?: boolean, probs?: Record<string, number | undefined> | null,
  *   market?: { best?: Record<string, BestPrice | undefined> | null, intervals?: Record<string, [number, number] | null | undefined> | null, intervalBooks?: number | null } | null }} ValueViewMatch
  */
 /** @param {{ match: ValueViewMatch }} props */
@@ -51,7 +51,8 @@ export function MarketValue({ match }) {
   const outcomes = match.draws ? ['home', 'draw', 'away'] : ['home', 'away']
   const rows = outcomes.map((k) => {
     const best = market?.best?.[k]
-    const v = best && probs ? valueAt({ p: probs[k], odds: best.price, interval: market?.intervals?.[k] ?? null }) : null
+    const p = probs?.[k]
+    const v = best && p != null ? valueAt({ p, odds: best.price, interval: market?.intervals?.[k] ?? null }) : null
     return best && v ? { k, best, v } : null
   }).filter((r) => r != null)
   if (!rows.length) return null

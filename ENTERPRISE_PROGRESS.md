@@ -297,8 +297,17 @@ final phase, not before.
   - Local typedefs describe what each reads: the probability scores and the model-vs-market
     comparison (`scores.jsx`), the match statistics, a source's run report, a tracked bet.
   - `SelfExclusion` renders nothing outside the auth provider instead of reading a null context.
+- [x] **The match list in the strict check** (iteration 38, 2026-12-19). `predictions.jsx`
+  (badges, probability bar, consensus, signal comparison, prediction breakdown), `MatchRow.jsx`
+  and `filters.jsx` join the strict check and the floor; 116 errors fixed.
+  - Props use the view types (`ViewMatch` and its consensus); the model provenance, filter
+    options and day rows have typedefs. The assistant focus context is typed (`FocusMatch`).
+  - Shared types widened to the data: a tip may carry a `note`, and an EV match (`ValueMatch`)
+    may lack team names; `tipValue` returns null for an outcome with no probability.
+  - Small fixes: a probability bar with a missing outcome draws it as 0 and a missing team
+    as "Home"/"Away" instead of "undefined"; the day arrows do nothing without a day.
 - [ ] Move the rest of the JSX into the strict check, page by page (the other components and
-  all pages; their props are still implicitly `any` there, about 830 strict errors). Stored values that `store.mjs` reads back (slates, summaries) are still
+  all pages; their props are still implicitly `any` there, about 710 strict errors). Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

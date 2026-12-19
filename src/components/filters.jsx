@@ -13,18 +13,23 @@ import {
  */
 // Each day is named by its date, today's as "Today" (live 2026-12-14: the newest day was called
 // "Latest", beside the "Today Mon 14 Dec" switch, and read "Latest 105" with no date).
+/**
+ * @typedef {{ date: string, settled?: number | null, won?: number | null, lost?: number | null, total?: number | null }} DayRow
+ * @typedef {ReadonlyArray<ReadonlyArray<string>>} Options [value, label] pairs
+ */
+/** @param {{ dates: DayRow[], value?: string | null, onChange: (date: string) => void, today?: string }} props */
 export function DateNavigator({ dates, value, onChange, today = slateToday() }) {
   const idx = dates.findIndex((d) => d.date === value)
-  const stripRef = useRef(null)
+  const stripRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   useEffect(() => {
     stripRef.current?.querySelector('[aria-current="date"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
   }, [value])
   if (!dates.length) return null
-  const older = idx >= 0 && idx < dates.length - 1 ? dates[idx + 1].date : null
-  const newer = idx > 0 ? dates[idx - 1].date : null
+  const older = idx >= 0 && idx < dates.length - 1 ? dates[idx + 1]?.date ?? null : null
+  const newer = idx > 0 ? dates[idx - 1]?.date ?? null : null
   return (
     <nav className="datenav" aria-label="Retained days">
-      <IconButton icon={ChevronLeft} label="Previous day" disabled={!older} onClick={() => onChange(older)} />
+      <IconButton icon={ChevronLeft} label="Previous day" disabled={!older} onClick={() => { if (older) onChange(older) }} />
       <div className="datenav-strip" ref={stripRef}>
         {dates.map((d) => {
           const on = d.date === value
@@ -47,7 +52,7 @@ export function DateNavigator({ dates, value, onChange, today = slateToday() }) 
           )
         })}
       </div>
-      <IconButton icon={ChevronRight} label="Next day" disabled={!newer} onClick={() => onChange(newer)} />
+      <IconButton icon={ChevronRight} label="Next day" disabled={!newer} onClick={() => { if (newer) onChange(newer) }} />
     </nav>
   )
 }
@@ -56,6 +61,10 @@ export function DateNavigator({ dates, value, onChange, today = slateToday() }) 
  * The "Today", "Tomorrow" and day-after sections (I-20, I-21). `days` are the next dates;
  * `upcoming` their slate summaries ([{ date, matches, tickets }]): a day is offered once
  * previews have put games on it. `extra` is put after the days (the Mixed view).
+ */
+/**
+ * @param {{ today: string, value?: string | null, days?: string[], upcoming?: Array<{ date: string, matches: number, tickets: number }>,
+ *   onChange: (date: string) => void, extra?: import('react').ReactNode }} props
  */
 export function DaySwitch({ today, value, days = [], upcoming = [], onChange, extra = null }) {
   return (
@@ -89,7 +98,10 @@ export function DaySwitch({ today, value, days = [], upcoming = [], onChange, ex
   )
 }
 
-/** Sport tabs with live match counts; "All" first. */
+/**
+ * Sport tabs with live match counts; "All" first.
+ * @param {{ counts: Record<string, number>, value: string, onChange: (sport: string) => void }} props
+ */
 export function SportSelector({ counts, value, onChange }) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0)
   const keys = SPORT_ORDER.filter((k) => counts[k] != null)
@@ -111,6 +123,7 @@ export function SportSelector({ counts, value, onChange }) {
 }
 
 /** Team search. Typing is local and instant; the parent filters via deferred value. */
+/** @param {{ value: string, onChange: (q: string) => void, placeholder?: string }} props */
 export function SearchBar({ value, onChange, placeholder = 'Search teams' }) {
   return (
     <label className="search">
@@ -125,19 +138,25 @@ export function SearchBar({ value, onChange, placeholder = 'Search teams' }) {
 // A value the options do not hold (a link from another day, or one made before the Market
 // filter listed groups, live 2026-12-14) is still applied: it is shown as an option of its own,
 // so the control never reads "Any …" while hiding every match.
+/** @param {{ label: string, value: string, options: Options, onChange: (value: string) => void }} props */
 export function Select({ label, value, options, onChange }) {
-  const shown = value == null || options.some(([v]) => v === value) ? options : [...options, [value, value]]
+  /** @type {Options} */
+  const shown = value == null || options.some(([v]) => v === value) ? options : [...options, /** @type {const} */ ([value, value])]
   return (
     <label className="select">
       <span className="sr-only">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-        {shown.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        {shown.map(([v = '', l = v]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </label>
   )
 }
 
-/** Secondary filters, collapsible on small screens. */
+/**
+ * Secondary filters, collapsible on small screens.
+ * @param {{ filters: import('../lib/matches.js').Filters, facets: { sources: string[], markets: string[] },
+ *   sourceNames: Record<string, { name?: string } | undefined>, onChange: (patch: Partial<import('../lib/matches.js').Filters>) => void, onReset: () => void }} props
+ */
 export function FilterPanel({ filters, facets, sourceNames, onChange, onReset }) {
   const [open, setOpen] = useState(false)
   const n = activeFilterCount(filters)
@@ -151,14 +170,14 @@ export function FilterPanel({ filters, facets, sourceNames, onChange, onReset })
         <Select
           label="Prediction source"
           value={filters.source}
-          options={[['all', 'Any source'], ...facets.sources.map((s) => [s, sourceNames[s]?.name || s])]}
+          options={[['all', 'Any source'], ...facets.sources.map((s) => /** @type {const} */ ([s, sourceNames[s]?.name || s]))]}
           onChange={(v) => onChange({ source: v })}
         />
         <Select label="Prediction type" value={filters.type} options={TYPE_OPTIONS} onChange={(v) => onChange({ type: v })} />
         <Select
           label="Market"
           value={filters.market}
-          options={[['all', 'Any market'], ...facets.markets.map((m) => [m, m])]}
+          options={[['all', 'Any market'], ...facets.markets.map((m) => /** @type {const} */ ([m, m]))]}
           onChange={(v) => onChange({ market: v })}
         />
         <Select label="Top pick outcome" value={filters.outcome} options={OUTCOME_OPTIONS} onChange={(v) => onChange({ outcome: v })} />

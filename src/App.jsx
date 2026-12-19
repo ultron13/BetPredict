@@ -165,7 +165,7 @@ export default function App() {
     return () => cancel(id)
   }, [features.assistant])
   const [focus, setFocus] = useState(null)
-  const focusMatch = useCallback((m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
+  const focusMatch = useCallback((/** @type {import('./lib/assistantFocus.js').FocusMatch} */ m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const authApi = useAuthState()
   const slipApi = useSlipState({ user: authApi.user })
   const age = useContext(AgeContext)

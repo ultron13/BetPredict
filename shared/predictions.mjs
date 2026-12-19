@@ -12,7 +12,7 @@ import { settleScore } from './models/score-matrix.mjs'
 /**
  * The fields this module reads. Callers pass their own wider tip, match and slate objects.
  * @typedef {'home' | 'draw' | 'away'} Outcome
- * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null }} Tip
+ * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, note?: string | null, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null }} Tip
  * @typedef {{ home?: number, draw?: number, away?: number }} ResultProbs
  * @typedef {{ home?: string | null, away?: string | null, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
  * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote

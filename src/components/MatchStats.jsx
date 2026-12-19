@@ -42,7 +42,7 @@ function FormChips({ form }) {
   )
 }
 
-/** @param {{ label: string, side: StatsSide | null }} props */
+/** @param {{ label?: string | null, side: StatsSide | null }} props */
 function Side({ label, side }) {
   const t = side?.table
   const f = side?.form
@@ -57,7 +57,7 @@ function Side({ label, side }) {
   )
 }
 
-/** @param {{ match: { home: string, away: string, stats?: MatchStatsData | null, statsStatus?: string } }} props */
+/** @param {{ match: { home?: string | null, away?: string | null, stats?: MatchStatsData | null, statsStatus?: string } }} props */
 export function MatchStats({ match: m }) {
   const s = m.stats
   // Several matches can be open at once: each region needs its own name (axe landmark-unique).
