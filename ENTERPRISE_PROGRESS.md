@@ -288,8 +288,17 @@ final phase, not before.
   - Real gaps found in shared types: the dates index is `summariseSlates`' rows (with
     `duplicateIds`, which Overview and Results read), a match result may name its `source`, and
     the slate KPIs declare `won`/`lost`/`void`. A tip's `pick` is printed as text.
-- [ ] Move the JSX into the strict check, page by page (the props of most pages are still
-  implicitly `any`). Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **Shared components in the strict check** (iteration 37, 2026-12-19). 16 components, a
+  group closed under imports, join `tsconfig.strict.json` and the ratchet's floor: `ui`, `rg`,
+  `AgeGate`, `ErrorBoundary`, `SyncNotice`, `StaleSlateNotice`, `TicketsPosted`, `MissingSlate`,
+  `SettledBanner`, `SelfExclusion`, `MatchStats`, `ProviderStatus`, `CommandPalette`,
+  `CompareAccumulators`, `scores` and `value`; 132 errors fixed, no behaviour change.
+  - Every prop is declared; thrown values are read through `instanceof Error`, not `err.message`.
+  - Local typedefs describe what each reads: the probability scores and the model-vs-market
+    comparison (`scores.jsx`), the match statistics, a source's run report, a tracked bet.
+  - `SelfExclusion` renders nothing outside the auth provider instead of reading a null context.
+- [ ] Move the rest of the JSX into the strict check, page by page (the other components and
+  all pages; their props are still implicitly `any` there, about 830 strict errors). Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

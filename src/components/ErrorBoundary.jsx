@@ -9,19 +9,30 @@ import { logger } from '../../shared/logger.mjs'
  * are gone, so a tab opened before it fails to load a page it had not opened yet. Chrome,
  * Firefox and Safari word it differently; Vite's preload helper says "Unable to preload CSS".
  */
+/** @param {unknown} error */
 export const isChunkLoadError = (error) =>
-  /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError/i.test(`${error?.name ?? ''} ${error?.message ?? ''}`)
+  /dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|ChunkLoadError/i.test(`${errorText(error, 'name')} ${errorText(error, 'message')}`)
 
+/** A text field of a thrown value, or '' (anything can be thrown). @param {unknown} error @param {'name' | 'message'} field */
+const errorText = (error, field) => {
+  const v = error && typeof error === 'object' ? /** @type {Record<string, unknown>} */ (error)[field] : undefined
+  return typeof v === 'string' ? v : ''
+}
+
+/** @extends {Component<{ children?: import('react').ReactNode, onHome?: () => void }, { error: unknown }>} */
 export default class ErrorBoundary extends Component {
+  /** @param {{ children?: import('react').ReactNode, onHome?: () => void }} props */
   constructor(props) {
     super(props)
     this.state = { error: null }
   }
 
+  /** @param {unknown} error */
   static getDerivedStateFromError(error) {
     return { error }
   }
 
+  /** @param {unknown} error @param {import('react').ErrorInfo} info */
   componentDidCatch(error, info) {
     // One structured line (shared/logger.mjs), with the page, so a report can be matched to it.
     logger('error', 'page_render_failed', { error, page: typeof window !== 'undefined' ? window.location.pathname : null, componentStack: info?.componentStack ?? null })

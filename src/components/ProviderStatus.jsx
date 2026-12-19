@@ -5,6 +5,7 @@ import { CircleCheck, CircleAlert, CircleX, CircleDashed, CircleMinus, CirclePau
 import { ICON } from './ui.jsx'
 import { PROVIDERS } from '../lib/catalog.js'
 
+/** @type {Record<string, { Icon: import('lucide-react').LucideIcon, label: string }>} */
 const STATUS = {
   ok: { Icon: CircleCheck, label: 'Retrieved' },
   partial: { Icon: CircleAlert, label: 'Partial' },
@@ -24,6 +25,7 @@ const STATUS = {
 // Statuses where the provider was actually contacted on the run.
 export const ATTEMPTED = new Set(['ok', 'partial', 'empty', 'kept', 'error', 'degraded'])
 
+/** @param {{ status: string }} props */
 export function ProviderStatus({ status }) {
   const s = STATUS[status] || STATUS.unreported
   return (
@@ -36,20 +38,28 @@ export function ProviderStatus({ status }) {
 /**
  * What feed validation (scripts/lib/feed-validation.mjs) left out of the last run, in words,
  * or null when nothing was: quarantined entries and removed malformed tips/probabilities.
+ * @typedef {{ status?: string, at?: string | null, error?: string | null, note?: string | null, rejected?: number, pruned?: number }} ProviderRun
+ * @param {ProviderRun | null | undefined} rep
  */
 export function validationNote(rep) {
   const parts = []
-  if (rep?.rejected > 0) parts.push(`${rep.rejected} malformed ${rep.rejected === 1 ? 'entry' : 'entries'} left out`)
-  if (rep?.pruned > 0) parts.push(`${rep.pruned} malformed ${rep.pruned === 1 ? 'tip or price' : 'tips or prices'} removed`)
+  if (rep?.rejected && rep.rejected > 0) parts.push(`${rep.rejected} malformed ${rep.rejected === 1 ? 'entry' : 'entries'} left out`)
+  if (rep?.pruned && rep.pruned > 0) parts.push(`${rep.pruned} malformed ${rep.pruned === 1 ? 'tip or price' : 'tips or prices'} removed`)
   return parts.length ? `${parts.join('; ')} by validation` : null
 }
 
 /** Provider rows for a slate: static description + that slate's ingest record + counts. */
+/**
+ * @param {object | null | undefined} slate the slate; its ingest record (`ingest.providers`) is read as stored
+ * @param {Array<{ link?: string | null, tips: Array<{ source?: string, retired?: boolean }> }>} matches
+ */
 export function providerRows(slate, matches) {
-  const report = slate?.ingest?.providers || {}
+  const raw = slate && 'ingest' in slate ? slate.ingest : null
+  const ingest = /** @type {{ providers?: Record<string, ProviderRun> } | null} */ (raw && typeof raw === 'object' ? raw : null)
+  const report = ingest?.providers || {}
   return PROVIDERS.map((p) => {
     const rep = report[p.reportKey]
-    const mine = (m) => m.tips.filter((t) => p.tipSources.includes(t.source))
+    const mine = (/** @type {(typeof matches)[number]} */ m) => m.tips.filter((t) => t.source != null && p.tipSources.includes(t.source))
     const items = p.id === 'bettingexpert'
       ? matches.filter((m) => String(m.link || '').includes('bettingexpert')).length
       : matches.reduce((a, m) => a + mine(m).filter((t) => !t.retired).length, 0)

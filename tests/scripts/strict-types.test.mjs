@@ -53,6 +53,13 @@ const FLOOR = [
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
   'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
+  // The shared components (iteration 37).
+  'src/components/AgeGate.jsx',
+  'src/components/CommandPalette.jsx', 'src/components/CompareAccumulators.jsx',
+  'src/components/ErrorBoundary.jsx', 'src/components/MatchStats.jsx', 'src/components/MissingSlate.jsx',
+  'src/components/ProviderStatus.jsx', 'src/components/SelfExclusion.jsx', 'src/components/SettledBanner.jsx',
+  'src/components/StaleSlateNotice.jsx', 'src/components/SyncNotice.jsx', 'src/components/TicketsPosted.jsx',
+  'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {

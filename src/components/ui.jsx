@@ -86,6 +86,7 @@ export function EmptyState({ title, children, action }) {
   )
 }
 
+/** @param {{ title?: string, error?: { details?: unknown[] } | null, onRetry?: () => void }} props */
 export function ErrorState({ title = 'Data could not be loaded', error, onRetry }) {
   return (
     <div className="state state--error" role="alert">
@@ -129,6 +130,7 @@ export function Figure({ label, value, note, tone }) {
 }
 
 /** Sample-size aware accuracy text: "61.5% n = 39 · 95% CI 46–76%" or "No settled sample". */
+/** @param {{ row?: { settled?: number, accuracy?: number | null, won?: number, lost?: number, ci?: [number, number] | null } | null }} props */
 export function AccuracyText({ row }) {
   if (!row || !row.settled) return <span className="muted">No settled sample</span>
   return (
@@ -147,7 +149,7 @@ export function AccuracyText({ row }) {
  */
 /** @param {{ className?: string, label?: string, children?: Node }} props */
 export function TableScroll({ className = 'table-scroll', label, children }) {
-  const ref = useRef(null)
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null))
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return undefined

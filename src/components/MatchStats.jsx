@@ -4,6 +4,15 @@
 import { fmtDateTime, fmtDayMonth } from '../lib/format.js'
 import { TableScroll, SectionHeading } from './ui.jsx'
 
+/**
+ * The statistics the pipeline stores on a match (`m.stats`, scripts/lib/match-stats.mjs).
+ * @typedef {typeof import('../../scripts/lib/match-stats.mjs')} StatsModule
+ * @typedef {{ team: string, table: ReturnType<StatsModule['tableRow']>, form: ReturnType<StatsModule['teamForm']> }} StatsSide
+ * @typedef {{ provider: string, retrievedAt: string, competition: { code?: string | null, name?: string | null },
+ *   home: StatsSide | null, away: StatsSide | null, h2h: ReturnType<StatsModule['headToHead']> | null }} MatchStatsData
+ */
+
+/** @type {Record<string, string>} */
 const REASON = {
   not_supported: 'Statistics are collected for football only.',
   not_configured: 'No statistics provider is configured for this site.',
@@ -11,16 +20,21 @@ const REASON = {
   error: 'The statistics provider could not be reached when this slate was built.',
 }
 /** Why a match has no statistics, from the slate's provider status. */
+/** @param {string | null | undefined} status */
 export function unavailableReason(status) {
-  return REASON[status] ?? 'football-data.org does not cover this match (its free plan covers 12 competitions), or the match could not be matched to its listing.'
+  return (status && REASON[status]) || 'football-data.org does not cover this match (its free plan covers 12 competitions), or the match could not be matched to its listing.'
 }
 
 const NA = <span className="muted">Not available</span>
-const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0')
+const signed = (/** @type {number} */ n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0')
 
+/** @type {Record<string, string>} */
+const RESULT_WORD = { W: 'won', D: 'drew', L: 'lost' }
+
+/** @param {{ form: NonNullable<StatsSide['form']> }} props */
 function FormChips({ form }) {
   return (
-    <span className="form-chips" aria-label={`Last ${form.games.length}, newest first: ${form.games.map((g) => ({ W: 'won', D: 'drew', L: 'lost' })[g.result]).join(', ')}`}>
+    <span className="form-chips" aria-label={`Last ${form.games.length}, newest first: ${form.games.map((g) => RESULT_WORD[g.result]).join(', ')}`}>
       {form.games.map((g, i) => (
         <abbr key={i} className={`form-chip form-chip--${g.result}`} title={`${fmtDayMonth(g.date)} ${g.venue === 'H' ? 'v' : '@'} ${g.opponent} ${g.goalsFor}-${g.goalsAgainst}`}>{g.result}</abbr>
       ))}
@@ -28,6 +42,7 @@ function FormChips({ form }) {
   )
 }
 
+/** @param {{ label: string, side: StatsSide | null }} props */
 function Side({ label, side }) {
   const t = side?.table
   const f = side?.form
@@ -42,6 +57,7 @@ function Side({ label, side }) {
   )
 }
 
+/** @param {{ match: { home: string, away: string, stats?: MatchStatsData | null, statsStatus?: string } }} props */
 export function MatchStats({ match: m }) {
   const s = m.stats
   // Several matches can be open at once: each region needs its own name (axe landmark-unique).
