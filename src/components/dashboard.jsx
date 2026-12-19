@@ -20,6 +20,14 @@ import { noTicketText } from '../lib/ticketText.js'
 import { nText } from '../lib/analytics.js'
 import TicketsPosted from './TicketsPosted.jsx'
 
+/**
+ * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} ViewSlate the stored slate
+ * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
+ * @typedef {(path: string) => void} Go
+ * @typedef {{ size: number, date: string, legacy?: boolean, fairOdds?: number | null }} Winner a won ticket from the history endpoint
+ */
+
+/** @param {number} n @param {string | undefined} c */
 const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
 
 /**
@@ -27,6 +35,7 @@ const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n)
  * when the action's room is kept (hidden) so its arrival does not push the page down (CLS 0.02
  * on the overview, 2026-12-18).
  */
+/** @param {{ go: Go, onAsk?: (() => void) | null }} props */
 export function QuickActions({ go, onAsk }) {
   return (
     <nav className="quick-actions" aria-label="Quick actions">
@@ -53,6 +62,7 @@ export function QuickActions({ go, onAsk }) {
   )
 }
 
+/** @param {{ slate: ViewSlate, go: Go }} props */
 function YourBetsBody({ slate, go }) {
   const bets = useTrackedBets(slate)
   const sum = trackerSummary(bets)
@@ -89,7 +99,10 @@ function YourBetsBody({ slate, go }) {
   )
 }
 
-/** The user's tracked bets. Renders nothing outside a slip provider. */
+/**
+ * The user's tracked bets. Renders nothing outside a slip provider.
+ * @param {{ slate: ViewSlate, go: Go }} props
+ */
 export function YourBetsPanel({ slate, go }) {
   const slip = useSlipContext()
   if (!slip) return null
@@ -113,6 +126,7 @@ export const DASH_SAVED = 3
  * scores (in the account when signed in). Signed out, a prompt to sign in so they are kept
  * in the account; it is hidden where accounts are unavailable (a static host).
  */
+/** @param {{ slip: import('../hooks/useSlip.js').SlipState, slate: ViewSlate, go: Go }} props */
 function SavedAccumulators({ slip, slate, go }) {
   const auth = useAuth()
   const [signIn, setSignIn] = useState(false)
@@ -154,24 +168,29 @@ function SavedAccumulators({ slip, slate, go }) {
 
 /** The latest winning BetPredict accumulator in the retained window (live API only). */
 function useLatestWinner() {
-  const [win, setWin] = useState(undefined)
+  // undefined while loading, null when none has won.
+  const [win, setWin] = useState(/** @type {Winner | null | undefined} */ (undefined))
   useEffect(() => {
     const ctrl = new AbortController()
     fetchJson('/api/accumulators/history?status=won', { signal: ctrl.signal })
-      .then((rows) => { if (!ctrl.signal.aborted) setWin(Array.isArray(rows) && rows.length ? rows[0] : null) })
-      .catch((e) => { if (e.name !== 'AbortError') setWin(null) })
+      .then((rows) => { if (!ctrl.signal.aborted) setWin(Array.isArray(rows) && rows.length ? /** @type {Winner} */ (rows[0]) : null) })
+      .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setWin(null) })
     return () => ctrl.abort()
   }, [])
   return win
 }
 
+/** @param {{ slate: ViewSlate, go: Go }} props */
 export function FeaturedAccaPanel({ slate, go }) {
   const slip = useSlipContext()
   const winner = useLatestWinner()
-  const acca = (slate.accumulators || []).find((a) => a.status === 'built')
+  // A built ticket as the pipeline stored it (ticketEntry, shared/accumulators.mjs); `legacy`
+  // marks one from the retired placeholder model.
+  const acca = /** @type {(import('../../shared/accumulators.mjs').BuiltTicket & { legacy?: boolean }) | undefined} */ (
+    (slate.accumulators || []).find((a) => a.status === 'built'))
   const grade = acca ? gradeAccumulator(acca, slate) : null
   // Same wording as the Accumulators page: a ticket with an unpriced leg shows no chance.
-  const unestimated = Boolean(acca && !acca.legacy && acca.unestimatedLegs > 0 && !(acca.combinedProb > 0))
+  const unestimated = Boolean(acca && !acca.legacy && acca.unestimatedLegs > 0 && !((acca.combinedProb ?? 0) > 0))
   return (
     <Panel
       title="BetPredict accumulator"
@@ -179,7 +198,7 @@ export function FeaturedAccaPanel({ slate, go }) {
       id="dash-acca"
       actions={<button type="button" className="btn btn--ghost" onClick={() => go('/accumulators')}>All sizes <ArrowUpRight {...ICON} size={14} /></button>}
     >
-      {acca ? (
+      {acca && grade ? (
         <>
           <div className="dash-acca-head">
             <strong>{acca.size} selections</strong>
@@ -212,7 +231,7 @@ export function FeaturedAccaPanel({ slate, go }) {
         <span>
           {winner === undefined && <span className="muted">Checking for recent winners…</span>}
           {winner === null && <span className="muted">No BetPredict accumulator has won in the last 31 days yet.</span>}
-          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)}{winner.legacy || !Number.isFinite(winner.fairOdds) ? '' : ` at fair odds ${fmtOdds(winner.fairOdds)}`}{' '}
+          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)}{winner.legacy || typeof winner.fairOdds !== 'number' || !Number.isFinite(winner.fairOdds) ? '' : ` at fair odds ${fmtOdds(winner.fairOdds)}`}{' '}
             <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>See history</button></>}
         </span>
       </p>
@@ -221,24 +240,32 @@ export function FeaturedAccaPanel({ slate, go }) {
 }
 
 // A match that has kicked off (status 'awaiting'): its pre-match agreement can no longer be acted on.
+/** @param {ViewMatch} m */
 const started = (m) => m.status === 'awaiting'
-const agreed = (m) => m.consensus.n >= 2 && m.consensus.outcome
+/** @param {ViewMatch} m */
+const agreed = (m) => m.consensus.n >= 2 && m.consensus.outcome != null
 
 /**
  * Matches where the most expert sources agree on the result (≥ 2 sources), not yet kicked off
  * (live 2026-12-13, 22:58: the panel led with Real Madrid v Osasuna and Ajax v Cambuur, in play).
  */
+/** @param {ViewMatch[]} matches @param {number} [limit] */
 export function strongestConsensus(matches, limit = 6) {
   return matches
     .filter((m) => agreed(m) && !started(m))
-    .sort((a, b) => b.consensus.agreement - a.consensus.agreement || b.consensus.n - a.consensus.n || a.home.localeCompare(b.home))
+    .sort((a, b) => (b.consensus.agreement ?? 0) - (a.consensus.agreement ?? 0) || b.consensus.n - a.consensus.n || String(a.home ?? '').localeCompare(String(b.home ?? '')))
     .slice(0, limit)
 }
 
+/** @param {{ matches: ViewMatch[], go: Go }} props */
 export function ConsensusPanel({ matches, go }) {
   const rows = strongestConsensus(matches)
   const rho = useSlateContext().dependence?.rho ?? null
-  const name = (m) => ({ home: m.home, away: m.away, draw: 'Draw' })[m.consensus.outcome]
+  /** @param {ViewMatch} m */
+  const name = (m) => {
+    const o = m.consensus.outcome
+    return o === 'home' ? m.home : o === 'away' ? m.away : o === 'draw' ? 'Draw' : null
+  }
   return (
     <Panel
       title="Strongest source agreement"
@@ -250,10 +277,11 @@ export function ConsensusPanel({ matches, go }) {
         <ul className="compact-list">
           {rows.map((m) => {
             const c = m.consensus
+            const lead = c.outcome ? c.counts[c.outcome] : 0
             return (
               <li key={`${m.sportKey}:${m.id}`}>
                 <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
-                <span className="compact-meta"><strong>{name(m)}</strong> <span className="num">{c.counts[c.outcome]} of {c.n} sources{rho != null ? ` (≈ ${independentSources(c.counts[c.outcome], rho)} independent)` : ''}</span></span>
+                <span className="compact-meta"><strong>{name(m)}</strong> <span className="num">{lead} of {c.n} sources{rho != null ? ` (≈ ${independentSources(lead, rho)} independent)` : ''}</span></span>
               </li>
             )
           })}

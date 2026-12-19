@@ -10,13 +10,25 @@ import { fmtInt, fmtDayMonth } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { nText } from '../lib/analytics.js'
 
+/**
+ * @typedef {import('../../scripts/lib/track-record.mjs').BacktestFilters} BacktestFilters
+ * @typedef {ReturnType<typeof import('../../scripts/lib/track-record.mjs').backtestReport>} BacktestReport
+ * @typedef {BacktestReport['bySource'][number]} BreakdownRow
+ * @typedef {keyof typeof BT_PARAMS} FilterKey
+ */
+
 export const BT_PARAMS = { sport: 'bt_sport', league: 'bt_league', market: 'bt_market', source: 'bt_source', from: 'bt_from', to: 'bt_to' }
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-/** The backtest filters held in the URL; malformed dates are ignored. */
+/**
+ * The backtest filters held in the URL; malformed dates are ignored.
+ * @param {URLSearchParams} params
+ * @returns {BacktestFilters}
+ */
 export function backtestFilters(params) {
+  /** @type {BacktestFilters} */
   const out = {}
-  for (const [k, p] of Object.entries(BT_PARAMS)) {
+  for (const [k, p] of /** @type {Array<[FilterKey, string]>} */ (Object.entries(BT_PARAMS))) {
     const v = params.get(p)
     if (!v) continue
     if ((k === 'from' || k === 'to') && !DATE_RE.test(v)) continue
@@ -25,32 +37,43 @@ export function backtestFilters(params) {
   return out
 }
 
-export const backtestUrl = (filters) => {
-  const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v))
+export const backtestUrl = (/** @type {BacktestFilters} */ filters) => {
+  const qs = new URLSearchParams(/** @type {Array<[string, string]>} */ (Object.entries(filters).filter(([, v]) => v)))
   const s = qs.toString()
   return `/api/backtest${s ? `?${s}` : ''}`
 }
 
 /** "+3.2%" / "−4.0%" for a proportion; '—' without one. */
-export const yieldText = (y) => (Number.isFinite(y) ? `${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y * 100).toFixed(1)}%` : '—')
-const unitsText = (u) => (Number.isFinite(u) ? `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.abs(u).toFixed(2)} u` : '—')
-const rateText = (r) => (Number.isFinite(r) ? `${(r * 100).toFixed(1)}%` : '—')
-const rangeText = (ci, f) => (ci ? `${f(ci[0])} to ${f(ci[1])}` : null)
+export const yieldText = (/** @type {number | null | undefined} */ y) => (typeof y === 'number' && Number.isFinite(y) ? `${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y * 100).toFixed(1)}%` : '—')
+const unitsText = (/** @type {number | null | undefined} */ u) => (typeof u === 'number' && Number.isFinite(u) ? `${u > 0 ? '+' : u < 0 ? '−' : ''}${Math.abs(u).toFixed(2)} u` : '—')
+const rateText = (/** @type {number | null | undefined} */ r) => (typeof r === 'number' && Number.isFinite(r) ? `${(r * 100).toFixed(1)}%` : '—')
+/** @param {number[] | null | undefined} ci @param {(x: number) => string} f */
+const rangeText = (ci, f) => (ci && ci.length === 2 ? `${f(ci[0] ?? 0)} to ${f(ci[1] ?? 0)}` : null)
 
+/** @typedef {{ url?: string | null, status: 'loading' | 'ready' | 'error', data: BacktestReport | null }} BacktestState */
+
+/** @param {BacktestFilters} filters @returns {BacktestState} */
 function useBacktest(filters) {
   const url = backtestUrl(filters)
-  const [state, setState] = useState({ url: null, status: 'loading', data: null })
+  const [state, setState] = useState(/** @type {BacktestState} */ ({ url: null, status: 'loading', data: null }))
   useEffect(() => {
     const ctrl = new AbortController()
     fetchJson(url, { signal: ctrl.signal })
-      .then((/** @type {{ overall?: unknown } | null} */ d) => { if (!ctrl.signal.aborted) setState({ url, status: d?.overall ? 'ready' : 'error', data: d?.overall ? d : null }) })
-      .catch((e) => { if (e.name !== 'AbortError') setState({ url, status: 'error', data: null }) })
+      // The report as the API builds it (backtestReport); one without `overall` is an error.
+      .then((raw) => {
+        const d = /** @type {BacktestReport | null} */ (raw)
+        if (!ctrl.signal.aborted) setState({ url, status: d?.overall ? 'ready' : 'error', data: d?.overall ? d : null })
+      })
+      .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setState({ url, status: 'error', data: null }) })
     return () => ctrl.abort()
   }, [url])
   return state.url === url ? state : { status: 'loading', data: null }
 }
 
-/** Cumulative flat-stake profit per day as a small line, with its numbers for screen readers. */
+/**
+ * Cumulative flat-stake profit per day as a small line, with its numbers for screen readers.
+ * @param {{ daily: BacktestReport['daily'] }} props
+ */
 export function ProfitLine({ daily }) {
   const pts = daily.filter((d) => d.staked > 0 || d.n > 0)
   if (pts.length < 2) return <p className="muted chart-empty">Not enough priced days to draw the running profit.</p>
@@ -60,17 +83,19 @@ export function ProfitLine({ daily }) {
   const lo = Math.min(0, ...ys)
   const hi = Math.max(0, ...ys)
   const span = hi - lo || 1
-  const x = (i) => (i / (pts.length - 1)) * (W - 8) + 4
-  const y = (v) => H - 6 - ((v - lo) / span) * (H - 12)
+  const x = (/** @type {number} */ i) => (i / (pts.length - 1)) * (W - 8) + 4
+  const y = (/** @type {number} */ v) => H - 6 - ((v - lo) / span) * (H - 12)
   const path = pts.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.cumulative).toFixed(1)}`).join(' ')
+  const first = pts[0]
   const last = pts[pts.length - 1]
+  if (!first || !last) return null
   return (
     <figure className="bt-profit">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Running profit at one unit per priced pick: ${unitsText(last.cumulative)} after ${pts.length} days`} preserveAspectRatio="none">
         <line x1="0" x2={W} y1={y(0)} y2={y(0)} className="bt-zero" />
         <path d={path} className={`bt-line ${last.cumulative >= 0 ? 'is-pos' : 'is-neg'}`} fill="none" />
       </svg>
-      <figcaption className="bt-profit-axis"><span>{fmtDayMonth(pts[0].date)}</span><span>{fmtDayMonth(last.date)}</span></figcaption>
+      <figcaption className="bt-profit-axis"><span>{fmtDayMonth(first.date)}</span><span>{fmtDayMonth(last.date)}</span></figcaption>
       <table className="sr-only">
         <caption>Running profit by day</caption>
         <thead><tr><th scope="col">Day</th><th scope="col">Profit</th><th scope="col">Running total</th></tr></thead>
@@ -80,7 +105,10 @@ export function ProfitLine({ daily }) {
   )
 }
 
-/** One breakdown (by provider, market, league or sport) as a table of hit rate and yield. */
+/**
+ * One breakdown (by provider, market, league or sport) as a table of hit rate and yield.
+ * @param {{ title: string, rows?: BreakdownRow[] | null, labelOf?: (key: string) => string }} props
+ */
 export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
   if (!rows?.length) return null
   return (
@@ -114,13 +142,18 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
   )
 }
 
+/**
+ * @param {{ params: URLSearchParams, setParams: (patch: Record<string, string | null>) => void,
+ *   sourcesMap?: Record<string, { name?: string } | undefined> }} props
+ */
 export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
   const filters = backtestFilters(params)
   const { status, data } = useBacktest(filters)
-  const srcName = (k) => sourcesMap[k]?.name || k
-  const set = (k) => (v) => setParams({ [BT_PARAMS[k]]: v || null })
+  const srcName = (/** @type {string} */ k) => sourcesMap[k]?.name || k
+  const set = (/** @type {FilterKey} */ k) => (/** @type {string} */ v) => setParams({ [BT_PARAMS[k]]: v || null })
   const facets = data?.facets
-  const opts = (any, values = [], label = (v) => v) => [['', any], ...values.map((v) => [v, label(v)])]
+  /** @param {string} anyLabel @param {string[]} [values] @param {(v: string) => string} [label] */
+  const opts = (anyLabel, values = [], label = (v) => v) => [['', anyLabel], ...values.map((v) => [v, label(v)])]
   const active = Object.keys(filters).length > 0
   const o = data?.overall
 
@@ -138,12 +171,12 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
 
       {status === 'loading' && <LoadingSkeleton rows={4} label="Loading the backtest" />}
       {status === 'error' && <EmptyState title="The backtest needs the live API">It is computed by the BetPredict API over the stored history, which is not reachable right now.</EmptyState>}
-      {status === 'ready' && !o.n && !o.void && <EmptyState title="No graded predictions match these filters">Widen the date range or clear a filter.</EmptyState>}
-      {status === 'ready' && (o.n > 0 || o.void > 0) && (
+      {status === 'ready' && o && !o.n && !o.void && <EmptyState title="No graded predictions match these filters">Widen the date range or clear a filter.</EmptyState>}
+      {status === 'ready' && data && o && (o.n > 0 || o.void > 0) && (
         <>
           <dl className="figures">
             <Figure label="Hit rate" value={rateText(o.hitRate)} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${rangeText(o.ci, rateText)}` : ''}`} tone="lead" />
-            <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? (o.yieldCi[0] > 0 ? 'won' : o.yieldCi[1] < 0 ? 'lost' : undefined) : undefined} />
+            <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? ((o.yieldCi[0] ?? 0) > 0 ? 'won' : (o.yieldCi[1] ?? 0) < 0 ? 'lost' : undefined) : undefined} />
             <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
             <Figure label="Won · lost · void" value={`${fmtInt(o.won)} · ${fmtInt(o.lost)} · ${fmtInt(o.void)}`} />
           </dl>

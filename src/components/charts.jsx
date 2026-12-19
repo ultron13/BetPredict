@@ -5,10 +5,19 @@ import { fmtDayMonth, fmtInt } from '../lib/format.js'
 import { SMALL_SAMPLE, ciPct } from '../lib/analytics.js'
 
 /**
+ * @typedef {{ key: string, label: string, settled: number, won: number, lost: number, void: number, accuracy: number | null, ci?: [number, number] | null }} BarRow
+ * @typedef {{ date: string, won: number, lost: number, void?: number, pending?: number }} DayRecord
+ * @typedef {{ date: string, accuracy: number | null, settled: number, won?: number, lost?: number, ci?: [number, number] | null }} RollPoint
+ * @typedef {{ id: string, name: string, status: string, profit: number, cumulative: number }} ProfitPoint
+ * @typedef {ReturnType<typeof import('../../scripts/lib/stats.mjs').calibrationReport>} CalibrationReport
+ */
+
+/**
  * Horizontal accuracy bars on a fixed 0–100% scale with sample size per row. A thin
  * whisker marks each rate's 95% Wilson interval, so a wide range reads as weak evidence.
  * It is a real table, so it is also its own table view.
  */
+/** @param {{ rows: BarRow[], caption: string, empty?: import('react').ReactNode }} props */
 export function AccuracyBars({ rows, caption, empty = 'No settled predictions in this window yet.' }) {
   const shown = rows.filter((r) => r.settled > 0)
   if (!shown.length) return <p className="muted chart-empty">{empty}</p>
@@ -53,6 +62,7 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
 // Plot geometry in a 0–100 coordinate space. The SVG stretches to its container
 // (preserveAspectRatio="none", non-scaling strokes); text and dots are HTML so they
 // stay a constant size at every width.
+/** @param {number} v @param {number} max */
 const pctY = (v, max) => 100 - (v / max) * 100
 
 /**
@@ -77,17 +87,22 @@ function Plot({ ticks, xLabels, label, onMove, onLeave, children, overlay }) {
   )
 }
 
-/** Daily settled record: stacked won / lost columns, one per retained day. */
+/**
+ * Daily settled record: stacked won / lost columns, one per retained day.
+ * @param {{ daily: Array<DayRecord | null | undefined> }} props
+ */
 export function DailyRecordChart({ daily }) {
-  const [hover, setHover] = useState(null)
-  const days = daily.filter(Boolean)
+  const [hover, setHover] = useState(/** @type {number | null} */ (null))
+  const days = daily.filter((d) => d != null)
   if (!days.some((d) => d.won + d.lost > 0)) return <p className="muted chart-empty">No settled matches in the retained window yet.</p>
   const max = Math.max(...days.map((d) => d.won + d.lost), 1)
   const slot = 100 / days.length
   const bw = Math.min(slot * 0.6, 4)
   const mid = Math.ceil(max / 2)
   const ticks = [...new Set([0, mid, max])].map((t) => [pctY(t, max), t])
-  const hd = hover != null ? days[hover] : null
+  const hd = hover != null ? days[hover] ?? null : null
+  const first = days[0]
+  const lastDay = days[days.length - 1]
   return (
     <figure className="chart">
       <div className="chart-legend" aria-hidden="true">
@@ -95,7 +110,7 @@ export function DailyRecordChart({ daily }) {
       </div>
       <Plot
         ticks={ticks}
-        xLabels={[fmtDayMonth(days[0].date), fmtDayMonth(days[days.length - 1].date)]}
+        xLabels={[fmtDayMonth(first?.date), fmtDayMonth(lastDay?.date)]}
         label="Won and lost matches per day"
         onLeave={() => setHover(null)}
         overlay={hd && (
@@ -133,26 +148,30 @@ export function DailyRecordChart({ daily }) {
   )
 }
 
-/** Rolling hit-rate line on a fixed 0–100% axis; days without settled picks break the line. */
+/**
+ * Rolling hit-rate line on a fixed 0–100% axis; days without settled picks break the line.
+ * @param {{ points: RollPoint[], window: number }} props
+ */
 export function RollingLine({ points, window }) {
-  const [hover, setHover] = useState(null)
+  const [hover, setHover] = useState(/** @type {number | null} */ (null))
   if (points.filter((p) => p.accuracy != null).length < 2) {
     return <p className="muted chart-empty">At least two days with settled matches are needed for a trend.</p>
   }
-  const x = (i) => (i / (points.length - 1)) * 100
-  const y = (v) => pctY(v, 100)
+  const x = (/** @type {number} */ i) => (i / (points.length - 1)) * 100
+  const y = (/** @type {number} */ v) => pctY(v, 100)
   let d = ''
   points.forEach((p, i) => {
     if (p.accuracy == null) return
     const prev = points[i - 1]
     d += `${!prev || prev.accuracy == null ? 'M' : 'L'}${x(i).toFixed(2)},${y(p.accuracy).toFixed(2)} `
   })
-  const hp = hover != null ? points[hover] : null
+  const hp = hover != null ? points[hover] ?? null : null
+  const at = hover ?? 0
   return (
     <figure className="chart">
       <Plot
         ticks={[[0, '100%'], [50, '50%'], [100, '0%']]}
-        xLabels={[fmtDayMonth(points[0].date), fmtDayMonth(points[points.length - 1].date)]}
+        xLabels={[fmtDayMonth(points[0]?.date), fmtDayMonth(points[points.length - 1]?.date)]}
         label={`${window}-day rolling hit rate`}
         onMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
@@ -162,8 +181,8 @@ export function RollingLine({ points, window }) {
         onLeave={() => setHover(null)}
         overlay={hp && (
           <>
-            <span className="crosshair" style={{ left: `${x(hover)}%` }} aria-hidden="true" />
-            {hp.accuracy != null && <span className="dot" style={{ left: `${x(hover)}%`, top: `${y(hp.accuracy)}%` }} aria-hidden="true" />}
+            <span className="crosshair" style={{ left: `${x(at)}%` }} aria-hidden="true" />
+            {hp.accuracy != null && <span className="dot" style={{ left: `${x(at)}%`, top: `${y(hp.accuracy)}%` }} aria-hidden="true" />}
             <div className="chart-tip" role="status">
               <strong>{fmtDayMonth(hp.date)}</strong> {hp.accuracy != null ? `${hp.accuracy}% over ${hp.settled} settled` : 'No settled matches'}
             </div>
@@ -177,9 +196,12 @@ export function RollingLine({ points, window }) {
         <table className="data-table">
           <thead><tr><th scope="col">Date</th><th scope="col" className="ta-r">{window}-day hit rate</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">Settled</th></tr></thead>
           <tbody>
-            {points.map((p) => (
-              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ciPct(p) ? `${ciPct(p)[0]}–${ciPct(p)[1]}%` : '—'}</td><td className="ta-r num">n = {fmtInt(p.settled)}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
-            ))}
+            {points.map((p) => {
+              const ci = ciPct(p)
+              return (
+              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ci ? `${ci[0]}–${ci[1]}%` : '—'}</td><td className="ta-r num">n = {fmtInt(p.settled)}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
+              )
+            })}
           </tbody>
         </table>
       </details>
@@ -191,8 +213,9 @@ export function RollingLine({ points, window }) {
  * Cumulative profit / loss across settled bets (x = bet number, in the order placed).
  * `format` renders money; the zero line is always shown.
  */
+/** @param {{ points: ProfitPoint[], format: (n: number, signed?: boolean) => string }} props */
 export function ProfitLine({ points, format }) {
-  const [hover, setHover] = useState(null)
+  const [hover, setHover] = useState(/** @type {number | null} */ (null))
   if (points.length < 2) {
     return <p className="muted chart-empty">At least two settled bets with a stake are needed for a running profit line.</p>
   }
@@ -200,13 +223,14 @@ export function ProfitLine({ points, format }) {
   const hi = Math.max(0, ...values)
   const lo = Math.min(0, ...values)
   const span = hi - lo || 1
-  const y = (v) => ((hi - v) / span) * 100
+  const y = (/** @type {number} */ v) => ((hi - v) / span) * 100
   // Start at 0 before the first bet, so the first step is visible.
-  const xs = (i) => ((i + 1) / points.length) * 100
+  const xs = (/** @type {number} */ i) => ((i + 1) / points.length) * 100
   const d = `M0,${y(0).toFixed(2)} ${points.map((p, i) => `L${xs(i).toFixed(2)},${y(p.cumulative).toFixed(2)}`).join(' ')}`
   const ticks = [[y(hi), format(hi)], ...(hi !== 0 && lo !== 0 ? [[y(0), format(0)]] : []), [y(lo), format(lo)]]
-  const hp = hover != null ? points[hover] : null
-  const last = points[points.length - 1].cumulative
+  const hp = hover != null ? points[hover] ?? null : null
+  const at = hover ?? 0
+  const last = points[points.length - 1]?.cumulative ?? 0
   return (
     <figure className="chart chart--profit">
       <Plot
@@ -222,8 +246,8 @@ export function ProfitLine({ points, format }) {
         onLeave={() => setHover(null)}
         overlay={hp && (
           <>
-            <span className="crosshair" style={{ left: `${xs(hover)}%` }} aria-hidden="true" />
-            <span className="dot" style={{ left: `${xs(hover)}%`, top: `${y(hp.cumulative)}%` }} aria-hidden="true" />
+            <span className="crosshair" style={{ left: `${xs(at)}%` }} aria-hidden="true" />
+            <span className="dot" style={{ left: `${xs(at)}%`, top: `${y(hp.cumulative)}%` }} aria-hidden="true" />
             <div className="chart-tip" role="status">
               <strong>{hp.name}</strong> {hp.status} {format(hp.profit, true)} · total {format(hp.cumulative, true)}
             </div>
@@ -253,13 +277,15 @@ export function ProfitLine({ points, format }) {
  * the outcome happened (y), with its 95 % Wilson interval; the diagonal is perfect calibration.
  * `report` is stats.scores.calibration[forecaster].
  */
+/** @param {{ report?: CalibrationReport | null, name: string }} props */
 export function ReliabilityChart({ report, name }) {
-  if (!report?.bins) {
+  // The bins, the ECE and the Murphy split are made together (calibrationReport): all or none.
+  if (!report?.bins || report.ece == null || !report.murphy) {
     return <p className="muted chart-empty">{name}: {report?.forecasts ?? 0} scored forecast{report?.forecasts === 1 ? '' : 's'} so far; the reliability diagram needs at least 10 (30 outcome probabilities).</p>
   }
-  const X = (p) => p * 100
-  const Y = (p) => 100 - p * 100
-  const pc = (p) => `${Math.round(p * 100)}%`
+  const X = (/** @type {number} */ p) => p * 100
+  const Y = (/** @type {number} */ p) => 100 - p * 100
+  const pc = (/** @type {number} */ p) => `${Math.round(p * 100)}%`
   return (
     <figure className="chart">
       <figcaption className="chart-cap">{name}: forecast chance (across) against how often it happened (up)</figcaption>

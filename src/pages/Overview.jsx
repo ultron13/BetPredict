@@ -14,7 +14,7 @@ import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '
 import { RgNotice } from '../components/rg.jsx'
 
 /**
- * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], slate: import('../lib/matches.js').ViewSlate, stats: Stats | null,
+ * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], slate: import('../../scripts/lib/slate.mjs').SlSlate, stats: Stats | null,
  *   dates?: DateList, sourcesMap: import('../components/predictions.jsx').SlateCtx['sources'], go: (path: string, params?: Record<string, string>) => void,
  *   onAsk?: () => void, origins?: Record<string, string> }} props
  */

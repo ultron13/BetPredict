@@ -109,6 +109,9 @@
     "src/components/AccountDialogs.jsx",
     "src/components/AccountMenu.jsx",
     "src/components/AssistantPanel.jsx",
-    "src/components/ConversationHistory.jsx"
+    "src/components/ConversationHistory.jsx",
+    "src/components/backtest.jsx",
+    "src/components/charts.jsx",
+    "src/components/dashboard.jsx"
   ]
 }
