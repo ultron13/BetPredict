@@ -552,8 +552,15 @@ final phase, not before.
   carry `clv` (rows archived before this have none and still count); the report gives `clvN`,
   mean `clv` and `beatClose` overall and per group, and the dashboard shows a Closing line
   figure and column. Tests: `tests/shared/closing.test.mjs`, ledger, report and dashboard.
-- [ ] Closing-line value covers result picks only (1X2 / moneyline): totals, handicaps and
-  other markets need their own closing prices. Matches settled before this deploy have no
+- [x] **Closing-line value for over/under picks** (iteration 52, 2026-12-19). The closing
+  snapshot also keeps the match's totals line with its margin-free over/under probabilities
+  (`closing.totals`, football: the odds feed's Over/Under market). An over/under pick on the
+  match total (`totalsPick`, read as `settleTip` reads it; a team's own total and BTTS are
+  not) gets CLV when its line equals the closing line; another line gets none. Tests in
+  `tests/shared/closing.test.mjs`.
+- [ ] Closing-line value covers result picks and over/under picks on the closing totals line;
+  handicaps, other totals lines and other markets need their own closing prices, and totals
+  are read for football only. Matches settled before iteration 51 have no
   closing snapshot. The cut-off is the odds API's `commence_time`: a delayed start only drops
   some late pre-match odds, but a match that starts before its listed time could let a few
   minutes of in-play odds count as the close.

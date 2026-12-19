@@ -14,7 +14,7 @@
 //     is not staked. Yield = profit ÷ staked, with a
 //     95 % Student-t interval over the per-pick returns (it says whether the yield can be told
 //     from zero, like the Wilson interval does for a hit rate);
-//   - closing-line value (shared/closing.mjs) for priced result picks on matches with a closing
+//   - closing-line value (shared/closing.mjs) for priced result and over/under picks with a closing
 //     snapshot: the mean, and the share of picks taken at a better price than the close;
 //   - the same figures by source, market, league and sport, and the cumulative profit per day.
 //

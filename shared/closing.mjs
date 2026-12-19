@@ -5,7 +5,9 @@
 // keeps the first snapshot. `closing` keeps the latest one whose snapshot time is before the
 // stated kick-off, so odds seen once a match is under way never count as its close.
 //
-// CLV of a priced result pick = price taken × closing probability of the picked outcome − 1,
+// CLV of a priced pick = price taken × closing probability of the picked outcome − 1, for
+// result picks (home / draw / away) and for over/under picks on the closing totals line (the
+// same line only: Over 2.5 is not priced from a 3.5 line). That is
 // the expected value of that price at the margin-free closing consensus. Above zero, the pick
 // was taken at a better price than the market settled on; across many picks that is the usual
 // sign of an edge, but it is still a past figure and predicts no single result.
@@ -14,10 +16,12 @@ import { isValidOdds } from './slip.mjs'
 
 /**
  * @typedef {'home' | 'draw' | 'away'} Side
+ * @typedef {{ line: number, probs: { over: number, under: number } }} ClosingTotals
  * @typedef {{ probs: Partial<Record<Side, number>>, best?: Partial<Record<Side, { price: number, book: string }>>,
- *   snapshotAt: string, commenceAt: string }} Closing
+ *   totals?: ClosingTotals, snapshotAt: string, commenceAt: string }} Closing
  * @typedef {{ home?: string | null, away?: string | null, probs?: Record<string, unknown> | null,
- *   probsSource?: string | null, market?: Record<string, unknown> | null, closing?: Closing | null }} ClosingMatch
+ *   probsSource?: string | null, market?: Record<string, unknown> | null, totals?: unknown,
+ *   closing?: Closing | null }} ClosingMatch
  * @typedef {import('./predictions.mjs').Tip} Tip
  */
 
@@ -60,7 +64,38 @@ export function closingOf(match) {
     }
     if (Object.keys(b).length) out.best = b
   }
+  const totals = totalsOf(match.totals)
+  if (totals) out.totals = totals
   return out
+}
+
+/**
+ * The match's totals market (odds-api.mjs: { line, probs: { over, under } }) as a closing
+ * line; null when it is missing or not a usable pair of probabilities.
+ * @param {unknown} t
+ * @returns {ClosingTotals | null}
+ */
+function totalsOf(t) {
+  if (!t || typeof t !== 'object') return null
+  const { line, probs } = /** @type {{ line?: unknown, probs?: { over?: unknown, under?: unknown } | null }} */ (t)
+  if (typeof line !== 'number' || !Number.isFinite(line) || line <= 0) return null
+  const over = probs?.over, under = probs?.under
+  return isProb(over) && isProb(under) ? { line, probs: { over, under } } : null
+}
+
+/**
+ * An over/under pick on the match total: { side, line }, null for anything else (a team's own
+ * total, both teams to score, a pick without a line). As settleTip reads them.
+ * @param {Tip} tip
+ * @returns {{ side: 'over' | 'under', line: number } | null}
+ */
+export function totalsPick(tip) {
+  const m = String(tip.market ?? '').toLowerCase()
+  if (!/total|goals|points|over\/under/.test(m) || /team goals|both teams/.test(m)) return null
+  const p = String(tip.pick ?? '').toLowerCase()
+  const n = p.match(/(\d+(?:\.\d+)?)/)
+  const side = /\bover\b/.test(p) ? 'over' : /\bunder\b/.test(p) ? 'under' : null
+  return n && side ? { side, line: Number(n[1]) } : null
 }
 
 /**
@@ -92,8 +127,9 @@ export function stampClosing(slate) {
 }
 
 /**
- * Closing-line value of a priced result pick, to 4 decimals; null when it has none (not a
- * result pick, no real price, no closing snapshot, or no closing probability for its outcome).
+ * Closing-line value of a priced pick, to 4 decimals; null when it has none (not a result or
+ * over/under pick, no real price, no closing snapshot, a totals line other than the closing
+ * one, or no closing probability for its outcome).
  * @param {Tip | null | undefined} tip
  * @param {ClosingMatch | null | undefined} match
  * @returns {number | null}
@@ -101,7 +137,11 @@ export function stampClosing(slate) {
 export function closingValue(tip, match) {
   if (!tip || !match?.closing || !REAL_PRICE.has(String(tip.oddsKind)) || !isValidOdds(tip.odds)) return null
   const side = pickOutcome(tip, match.home, match.away)
-  const p = side ? match.closing.probs?.[side] : undefined
+  let p = side ? match.closing.probs?.[side] : undefined
+  if (!side) {
+    const t = totalsPick(tip), close = match.closing.totals
+    p = t && close && t.line === close.line ? close.probs[t.side] : undefined
+  }
   if (!isProb(p)) return null
   return Math.round((Number(tip.odds) * p - 1) * 1e4) / 1e4
 }
