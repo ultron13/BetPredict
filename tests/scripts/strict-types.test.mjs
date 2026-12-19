@@ -72,6 +72,8 @@ const FLOOR = [
   'src/pages/Predictions.jsx', 'src/pages/Results.jsx', 'src/pages/Sources.jsx', 'src/pages/Sports.jsx',
   // The Accumulators page (iteration 42).
   'src/pages/Accumulators.jsx',
+  // The Bet tracker page (iteration 43).
+  'src/pages/Tracker.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {

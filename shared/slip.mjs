@@ -1017,7 +1017,7 @@ export const BET_PERIODS = [
 
 /**
  * Bets placed within the last `days` days of `now` (all bets when days is null).
- * @template {{ placedAt?: string }} B
+ * @template {{ placedAt?: string | null }} B
  * @param {B[]} bets @param {number | null | undefined} days
  */
 export function betsInPeriod(bets, days, now = Date.now()) {
@@ -1082,7 +1082,7 @@ export function profitSeries(bets) {
     .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
     .map((b) => {
       total += toCents(/** @type {number} */ (b.profit))
-      return { id: b.id, name: b.name, status: b.status, profit: b.profit, cumulative: fromCents(total) }
+      return { id: b.id, name: b.name, status: b.status, profit: /** @type {number} */ (b.profit), cumulative: fromCents(total) }
     })
 }
 

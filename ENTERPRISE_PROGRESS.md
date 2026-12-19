@@ -343,8 +343,17 @@ final phase, not before.
   state, the focused match, router callbacks, the break screen's lazy props), but App can only
   join the strict list once every page it imports does.
   - `main.jsx` needs `@types/react-dom` (not installed) before it can join.
-- [ ] Move the remaining pages into the strict check (about 255 strict errors: Admin 106,
-  Tracker 80, Builder 68), then App.jsx and main.jsx. Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **The Bet tracker page in the strict check** (iteration 43, 2026-12-19). Tracker joins the
+  strict check and the floor (80 errors fixed).
+  - It declares a tracked bet as `useTrackedBets` returns it, the accumulator history API's rows,
+    the sortable columns and the filter counts; the backup, stake and cash-out forms type their
+    events, and a failed restore reads the error safely.
+  - It imports `fmtMoney` from `shared/slip.mjs` instead of re-exported from the Builder page,
+    so it no longer pulls Builder into the strict check.
+  - Shared types: `betsInPeriod` accepts a null placed date; a profit chart point may have no id
+    or name.
+- [ ] Move the remaining pages into the strict check (about 175 strict errors: Admin 106,
+  Builder 68), then App.jsx and main.jsx. Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

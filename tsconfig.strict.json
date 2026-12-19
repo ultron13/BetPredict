@@ -121,6 +121,7 @@
     "src/pages/Predictions.jsx",
     "src/pages/Results.jsx",
     "src/pages/Sources.jsx",
-    "src/pages/Sports.jsx"
+    "src/pages/Sports.jsx",
+    "src/pages/Tracker.jsx"
   ]
 }
