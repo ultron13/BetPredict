@@ -15,8 +15,9 @@ import { pathToFileURL } from 'node:url'
 import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
 import { XI_GRID, toGames, backtestDivision, verdict } from './lib/models/dc-walkforward.mjs'
 
+/** @param {string[]} argv */
 export function parseArgs(argv) {
-  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, sparse: 'prior', dir: FDUK_DIR }
+  const out = { divs: /** @type {string[] | null} */ (null), grid: XI_GRID, sparse: /** @type {'prior' | 'abstain'} */ ('prior'), dir: FDUK_DIR }
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i]
     if (!['--div', '--xi', '--dir', '--sparse'].includes(flag)) throw new RangeError(`unknown option ${flag}`)
@@ -25,7 +26,7 @@ export function parseArgs(argv) {
     if (flag === '--div') out.divs = val.split(',').map((d) => d.trim().toUpperCase()).filter(Boolean)
     else if (flag === '--dir') out.dir = val
     else if (flag === '--sparse') {
-      if (!['prior', 'abstain'].includes(val)) throw new RangeError(`--sparse wants prior or abstain, not "${val}"`)
+      if (val !== 'prior' && val !== 'abstain') throw new RangeError(`--sparse wants prior or abstain, not "${val}"`)
       out.sparse = val
     }
     else {
@@ -37,10 +38,15 @@ export function parseArgs(argv) {
   return out
 }
 
-/** The season CSVs in `dir`, by division: { E0: [[2023, 'E0-2324.csv'], …] }, oldest first. */
+/**
+ * The season CSVs in `dir`, by division: { E0: [[2023, 'E0-2324.csv'], …] }, oldest first.
+ * @param {string} dir
+ * @returns {Promise<Record<string, Array<[number, string]>>>}
+ */
 export async function listFiles(dir) {
   let names
   try { names = await readdir(dir) } catch { return {} }
+  /** @type {Record<string, Array<[number, string]>>} */
   const out = {}
   for (const n of names.sort()) {
     const m = /^([A-Z]{1,3}\d?)-(\d{2})(\d{2})\.csv$/.exec(n)
@@ -53,14 +59,17 @@ export async function listFiles(dir) {
   return out
 }
 
-const label = (s) => `${s}/${String((s + 1) % 100).padStart(2, '0')}`
-const f4 = (x) => x.toFixed(4)
+// '—' for a season or score the report does not have (none once a match is scored).
+const label = (/** @type {number | undefined} */ s) => (s == null ? '—' : `${s}/${String((s + 1) % 100).padStart(2, '0')}`)
+const f4 = (/** @type {number | null} */ x) => (x == null ? '—' : x.toFixed(4))
 
+/** @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
 export async function run({ argv = process.argv.slice(2), now = new Date(), log = console } = {}) {
   let args
   try { args = parseArgs(argv) } catch (e) {
-    log.error(`[backtest] ${e.message}`)
-    return { error: e.message }
+    const msg = e instanceof Error ? e.message : String(e)
+    log.error(`[backtest] ${msg}`)
+    return { error: msg }
   }
   const files = await listFiles(args.dir)
   const divs = args.divs ?? Object.keys(files)
@@ -70,10 +79,12 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
     log.error(`[backtest] ${error}`)
     return { error }
   }
+  /** @type {Record<string, object>} */
   const divisions = {}
   for (const div of divs) {
     if (!files[div]) { log.warn(`[backtest] ${div}: no files, skipped`); continue }
     try {
+      /** @type {import('./lib/data/football-data-uk.mjs').FdukRow[]} */
       const rows = []
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
       const r = backtestDivision(toGames(rows), { grid: args.grid, sparse: args.sparse })
@@ -86,8 +97,9 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       // M-31: the 50/50 model–market pool against the same market.
       if (r.pool?.n) log.log(`[backtest]   50/50 blend: log loss ${f4(r.pool.model.logLoss)} vs market ${f4(r.pool.market.logLoss)}; ${verdict(r.pool).replace(/^model beats/, 'the blend beats')}`)
     } catch (e) {
-      log.warn(`[backtest] ${div}: ${e.message}`)
-      divisions[div] = { error: e.message }
+      const msg = e instanceof Error ? e.message : String(e)
+      log.warn(`[backtest] ${div}: ${msg}`)
+      divisions[div] = { error: msg }
     }
   }
   const report = { source: 'Results and closing odds: football-data.co.uk', createdAt: now.toISOString(), grid: args.grid, divisions }
@@ -99,6 +111,6 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
 
 /* v8 ignore start -- CLI entry */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  run().then((r) => { if (r.error) process.exitCode = 1 })
+  run().then((r) => { if ('error' in r) process.exitCode = 1 })
 }
 /* v8 ignore stop */

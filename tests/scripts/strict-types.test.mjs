@@ -81,6 +81,9 @@ const FLOOR = [
   'src/pages/Admin.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
   // The server entry points and the slate repack script, already strict-clean (iteration 45).
   'server/index.mjs', 'server/vercel.mjs', 'api/index.mjs', 'scripts/repack-slates.mjs',
+  // The football-data.co.uk loader and the history, backtest and model scripts (iteration 46).
+  'scripts/lib/data/football-data-uk.mjs', 'scripts/load-history.mjs', 'scripts/backtest.mjs',
+  'scripts/model-names.mjs', 'scripts/model-fit.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {

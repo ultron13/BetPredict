@@ -18,6 +18,7 @@ import { listFiles } from './backtest.mjs'
 import { MODEL_FILE, loadFootballModel } from './lib/models/football-model.mjs'
 import { divisionOf, matchTeam, resolveFixture } from '../shared/models/fduk-names.mjs'
 
+/** @param {string[]} argv */
 export function parseArgs(argv) {
   const out = { days: 7, model: MODEL_FILE, dir: FDUK_DIR, json: false }
   for (let i = 0; i < argv.length; i++) {
@@ -30,17 +31,23 @@ export function parseArgs(argv) {
       const n = Number(val)
       if (!Number.isInteger(n) || n < 1 || n > 31) throw new RangeError(`--days wants a whole number from 1 to 31, not "${val}"`)
       out.days = n
-    } else out[flag.slice(2)] = val
+    } else if (flag === '--model') out.model = val
+    else out.dir = val
   }
   return out
 }
 
-/** { E0: { teams } } from the newest downloaded season of each division. */
+/** @typedef {Record<string, { teams: string[] }>} Fits teams by division */
+
+/** { E0: { teams } } from the newest downloaded season of each division. @param {string} dir @returns {Promise<Fits>} */
 export async function teamsFromFiles(dir) {
   const files = await listFiles(dir)
+  /** @type {Fits} */
   const fits = {}
   for (const [div, seasons] of Object.entries(files)) {
-    const [, name] = seasons.at(-1)
+    const last = seasons.at(-1)
+    if (!last) continue
+    const [, name] = last
     const rows = parseFootballDataCsv(await readFile(join(dir, name), 'utf8'))
     const teams = [...new Set(rows.flatMap((r) => [r.home, r.away]))].sort()
     if (teams.length) fits[div] = { teams }
@@ -48,9 +55,23 @@ export async function teamsFromFiles(dir) {
   return fits
 }
 
-/** The report from fixtures ({ home, away, league }, each once) and fits ({ E0: { teams } }). */
+/**
+ * @typedef {{ home?: string | null, away?: string | null, league?: string | null }} Fixture
+ * @typedef {{ fixtures: number, resolved: number, fitted: boolean, rate?: number | null }} DivisionCount
+ * @typedef {{ div: string, name: unknown, count: number }} Unmatched
+ * @typedef {{ fixtures: number, noLeague: number, cups: number, notCovered: number, placedByTeams: number,
+ *   divisions: Record<string, DivisionCount>, unmatched: Unmatched[], matchRate?: number | null }} NameReport
+ */
+
+/**
+ * The report from fixtures ({ home, away, league }, each once) and fits ({ E0: { teams } }).
+ * @param {Fixture[]} fixtures @param {Fits} fits
+ * @returns {NameReport}
+ */
 export function nameReport(fixtures, fits) {
+  /** @type {NameReport} */
   const r = { fixtures: fixtures.length, noLeague: 0, cups: 0, notCovered: 0, placedByTeams: 0, divisions: {}, unmatched: [] }
+  /** @type {Map<string, Unmatched>} */
   const miss = new Map()
   for (const f of fixtures) {
     const div = divisionOf(f.league)
@@ -77,12 +98,13 @@ export function nameReport(fixtures, fits) {
   const fitted = Object.values(r.divisions).filter((d) => d.fitted)
   const n = fitted.reduce((a, d) => a + d.fixtures, 0)
   r.matchRate = n ? fitted.reduce((a, d) => a + d.resolved, 0) / n : null
-  r.unmatched = [...miss.values()].sort((a, b) => b.count - a.count || a.div.localeCompare(b.div) || a.name.localeCompare(b.name))
+  r.unmatched = [...miss.values()].sort((a, b) => b.count - a.count || a.div.localeCompare(b.div) || String(a.name).localeCompare(String(b.name)))
   return r
 }
 
-const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`)
+const pct = (/** @type {number | null | undefined} */ x) => (x == null ? '—' : `${Math.round(x * 100)}%`)
 
+/** @param {NameReport} r @param {string} teamsFrom */
 export function formatReport(r, teamsFrom) {
   const lines = [
     `Football fixtures: ${r.fixtures} (each once). Teams from ${teamsFrom}.`,
@@ -99,11 +121,12 @@ export function formatReport(r, teamsFrom) {
   return lines.join('\n')
 }
 
-/** Distinct football fixtures from the stored slates of the last `days` days. */
+/** Distinct football fixtures from the stored slates of the last `days` days. @param {number} days @returns {Promise<Fixture[]>} */
 async function slateFixtures(days) {
   const { getClient, listDates, getSlate, close } = await import('./lib/store.mjs')
   await getClient()
   try {
+    /** @type {Map<string, Fixture>} */
     const seen = new Map()
     for (const date of (await listDates()).sort().slice(-days)) {
       const s = await getSlate(date)
@@ -111,7 +134,7 @@ async function slateFixtures(days) {
         if (sp.key !== 'football') continue
         for (const m of sp.matches) {
           const k = `${m.home}|${m.away}`
-          if (!seen.has(k) || (!seen.get(k).league && m.league)) seen.set(k, { home: m.home, away: m.away, league: m.league ?? null })
+          if (!seen.has(k) || (!seen.get(k)?.league && m.league)) seen.set(k, { home: m.home, away: m.away, league: m.league ?? null })
         }
       }
     }
@@ -121,11 +144,13 @@ async function slateFixtures(days) {
   }
 }
 
+/** @param {{ argv?: string[], loadFixtures?: (days: number) => Promise<Fixture[]>, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
 export async function run({ argv = process.argv.slice(2), loadFixtures = slateFixtures, log = console } = {}) {
   let args
   try { args = parseArgs(argv) } catch (e) {
-    log.error(`[model:names] ${e.message}`)
-    return { error: e.message }
+    const msg = e instanceof Error ? e.message : String(e)
+    log.error(`[model:names] ${msg}`)
+    return { error: msg }
   }
   const model = await loadFootballModel(args.model, { warn: log.warn })
   const fits = model ? model.divisions : await teamsFromFiles(args.dir)
@@ -142,6 +167,6 @@ export async function run({ argv = process.argv.slice(2), loadFixtures = slateFi
 
 /* v8 ignore start -- CLI entry */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  run().then((r) => { if (r.error) process.exitCode = 1 })
+  run().then((r) => { if ('error' in r) process.exitCode = 1 })
 }
 /* v8 ignore stop */

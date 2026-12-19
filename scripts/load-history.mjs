@@ -22,10 +22,11 @@ export const DEFAULT_PAUSE_MS = 3000
 export const MIN_PAUSE_MS = 1000
 
 /** The start year of the season under way: seasons start in August. */
-export const currentSeason = (now) => (now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1)
+export const currentSeason = (/** @type {Date} */ now) => (now.getUTCMonth() >= 7 ? now.getUTCFullYear() : now.getUTCFullYear() - 1)
 
-const label = (season) => `${season}/${String((season + 1) % 100).padStart(2, '0')}`
+const label = (/** @type {number} */ season) => `${season}/${String((season + 1) % 100).padStart(2, '0')}`
 
+/** @param {string} text @param {Date} now */
 function parseSeasons(text, now) {
   let list
   const range = /^(\d{4})-(\d{4})$/.exec(text)
@@ -43,6 +44,7 @@ function parseSeasons(text, now) {
   return list
 }
 
+/** @param {string[]} argv @param {Date} [now] */
 export function parseArgs(argv, now = new Date()) {
   const last = currentSeason(now)
   const out = { divs: DEFAULT_DIVS, seasons: [last - 3, last - 2, last - 1, last], dir: FDUK_DIR, pauseMs: DEFAULT_PAUSE_MS, dryRun: false }
@@ -70,15 +72,18 @@ export function parseArgs(argv, now = new Date()) {
  * Load every division × season in turn. Returns { files, downloaded, cached, matches, withClosing,
  * errors, stopped, dryRun }. A failed file is reported and skipped; a robots.txt refusal stops the
  * run, since every later file would be refused too.
+ * @param {{ argv?: string[], load?: typeof loadSeason, sleep?: (ms: number) => Promise<unknown>, now?: Date,
+ *   log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts]
  */
-export async function run({ argv = process.argv.slice(2), load = loadSeason, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = new Date(), log = console } = {}) {
+export async function run({ argv = process.argv.slice(2), load = loadSeason, sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)), now = new Date(), log = console } = {}) {
   const sum = { files: 0, downloaded: 0, cached: 0, matches: 0, withClosing: 0, errors: /** @type {string[]} */ ([]), stopped: /** @type {string | null} */ (null), dryRun: false }
   let args
   try {
     args = parseArgs(argv, now)
   } catch (e) {
-    log.error(`[history] ${e.message}`)
-    sum.errors.push(e.message)
+    const msg = e instanceof Error ? e.message : String(e)
+    log.error(`[history] ${msg}`)
+    sum.errors.push(msg)
     return sum
   }
   sum.dryRun = args.dryRun
@@ -101,13 +106,14 @@ export async function run({ argv = process.argv.slice(2), load = loadSeason, sle
         log.log(`[history] ${div} ${label(season)}: ${r.rows.length} matches, ${closing} with Pinnacle closing odds (${r.fromCache ? 'from cache' : 'downloaded'})`)
         if (!r.fromCache) await sleep(args.pauseMs)
       } catch (e) {
-        if (/robots\.txt disallows/.test(e.message)) {
-          log.error(`[history] stopped: ${e.message}`)
-          sum.stopped = e.message
+        const msg = e instanceof Error ? e.message : String(e)
+        if (/robots\.txt disallows/.test(msg)) {
+          log.error(`[history] stopped: ${msg}`)
+          sum.stopped = msg
           return sum
         }
-        log.warn(`[history] ${div} ${label(season)}: ${e.message}`)
-        sum.errors.push(`${div} ${label(season)}: ${e.message}`)
+        log.warn(`[history] ${div} ${label(season)}: ${msg}`)
+        sum.errors.push(`${div} ${label(season)}: ${msg}`)
       }
     }
   }

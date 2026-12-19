@@ -369,11 +369,18 @@ final phase, not before.
   - `@types/react-dom` (dev) added for the entry file, which now says why if `#root` is missing.
   - `server/index.mjs`, `server/vercel.mjs`, `api/index.mjs` and `scripts/repack-slates.mjs` join
     too; the Vercel handler's two explicit `any`s became Node's request and response types.
-- [ ] Move the remaining command-line scripts into the strict check (about 210 strict errors:
-  `scripts/lib/data/football-data-uk.mjs` 39, `rebuild-accas` 23, `model-fit` 22,
-  `check-budgets` 21, `backtest` 21, `unsettle` 17, `model-names` 15, `load-history` 14,
-  `route-preload` 10, `rollback-drill` 9, and 6 smaller ones). The app, server and pipeline are
-  all strict. Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **The historical-data and model scripts in the strict check** (iteration 46, 2026-12-19).
+  The football-data.co.uk loader and the `history:load`, `backtest`, `model:names` and `model:fit`
+  scripts join the strict check and the floor (111 errors fixed).
+  - The loader declares a parsed row (`FdukRow`) and the fetch it uses; `listFiles` returns its
+    files by division; the name report and the model file's division entry have declared types.
+  - Each script reads a thrown value safely, and `--sparse` is checked as `prior | abstain`.
+  - A backtest log line prints "—" for a missing season or score instead of `undefined` or a
+    crash (only possible for a test season with no scored match, which those lines skip).
+- [ ] Move the remaining command-line scripts into the strict check (about 100 strict errors:
+  `rebuild-accas` 23, `check-budgets` 21, `unsettle` 17, `route-preload` 10, `rollback-drill` 9,
+  `loop-ship` 7, `create-admin` 4, `loop-branch` 3, `migrate` 2, `backup-fetch` 2,
+  `drop-static-data` 1). The app, server and pipeline are all strict. Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity
