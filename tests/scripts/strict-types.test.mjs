@@ -70,6 +70,8 @@ const FLOOR = [
   // The smaller pages (iteration 41).
   'src/pages/Analytics.jsx', 'src/pages/Health.jsx', 'src/pages/Insights.jsx', 'src/pages/Overview.jsx',
   'src/pages/Predictions.jsx', 'src/pages/Results.jsx', 'src/pages/Sources.jsx', 'src/pages/Sports.jsx',
+  // The Accumulators page (iteration 42).
+  'src/pages/Accumulators.jsx',
 ]
 
 describe('tsconfig.strict.json', () => {

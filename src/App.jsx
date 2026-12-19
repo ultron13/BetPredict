@@ -44,11 +44,22 @@ import { SettledBanner } from './components/SettledBanner.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from './hooks/useAuth.js'
 // Loaded only while an account's break runs (Phase 4 self-exclusion).
+/** @typedef {Parameters<typeof import('./components/SelfExclusion.jsx').BreakScreen>[0]} BreakProps */
+/** @type {import('./lib/lazyPage.js').LazyPage<BreakProps>} */
 const BreakScreen = lazyPage(() => import('./components/SelfExclusion.jsx').then((m) => ({ default: m.BreakScreen })))
+
+/**
+ * What /api/assistant says while an assistant is configured (src/lib/assistant.js assistantStatus).
+ * @typedef {{ configured: boolean, model?: string, quotaUntil?: string | null }} AssistantStatus
+ */
+/**
+ * Optional features: `assistant` is undefined until /api/assistant answers, then the status or null.
+ * @typedef {{ assistant: AssistantStatus | null | undefined }} Features
+ */
 
 export const SITE_TITLE = 'BetPredict — Sports Prediction Intelligence'
 /** The document title for a page: "Results & history · BetPredict"; the site's title without one. */
-export const pageTitle = (label) => (label ? `${label} · BetPredict` : SITE_TITLE)
+export const pageTitle = (/** @type {string | null | undefined} */ label) => (label ? `${label} · BetPredict` : SITE_TITLE)
 
 export const ROUTES = [
   { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement" },
@@ -70,6 +81,10 @@ export const ROUTES = [
 // Query params that survive moving between sections.
 const CARRY = ['date']
 
+/**
+ * @param {{ path: string, go: (path: string) => void, open: boolean, onClose: () => void,
+ *   features: Features & { admin?: boolean } }} props
+ */
 function Sidebar({ path, go, open, onClose, features }) {
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
@@ -85,7 +100,7 @@ function Sidebar({ path, go, open, onClose, features }) {
       </div>
       <nav>
         <ul className="nav">
-          {ROUTES.filter((r) => !r.requires || features[r.requires]).map(({ path: p, label, Icon }) => (
+          {ROUTES.filter((r) => !r.requires || features[/** @type {'admin'} */ (r.requires)]).map(({ path: p, label, Icon }) => (
             <li key={p}>
               <a
                 href={p}
@@ -124,10 +139,10 @@ export default function App() {
   // Optional sections appear only when the server says they are backed by real data.
   // `assistant` is undefined until /api/assistant answers (the overview keeps the assistant's
   // quick action's room meanwhile, so its arrival does not move the page), then the status or null.
-  const [features, setFeatures] = useState({ assistant: undefined })
+  const [features, setFeatures] = useState(/** @type {Features} */ ({ assistant: undefined }))
   useEffect(() => {
     const ctrl = new AbortController()
-    assistantStatus({ signal: ctrl.signal }).then((ai) => {
+    assistantStatus({ signal: ctrl.signal }).then((/** @type {AssistantStatus} */ ai) => {
       if (!ctrl.signal.aborted) setFeatures({ assistant: ai.configured ? ai : null })
     })
     return () => ctrl.abort()
@@ -145,7 +160,7 @@ export default function App() {
   useEffect(() => {
     if (!assistantOpen) return undefined
     const ctrl = new AbortController()
-    assistantStatus({ signal: ctrl.signal }).then((ai) => {
+    assistantStatus({ signal: ctrl.signal }).then((/** @type {AssistantStatus} */ ai) => {
       if (ctrl.signal.aborted || !ai.configured) return
       setFeatures((f) => (f.assistant ? { assistant: { ...f.assistant, quotaUntil: ai.quotaUntil } } : f))
     })
@@ -164,7 +179,7 @@ export default function App() {
     const id = idle(() => { loadAssistant().catch(() => {}) })
     return () => cancel(id)
   }, [features.assistant])
-  const [focus, setFocus] = useState(null)
+  const [focus, setFocus] = useState(/** @type {import('./lib/assistantFocus.js').FocusMatch | null} */ (null))
   const focusMatch = useCallback((/** @type {import('./lib/assistantFocus.js').FocusMatch} */ m) => setFocus({ id: m.id, home: m.home, away: m.away }), [])
   const authApi = useAuthState()
   const slipApi = useSlipState({ user: authApi.user })
@@ -195,17 +210,18 @@ export default function App() {
   const currentDate = date || slate?.slateDate
 
   const filters = filtersFromParams(params)
-  const setFilters = useCallback((patch) => setParams(patch, FILTER_DEFAULTS), [setParams])
+  const setFilters = useCallback((/** @type {Record<string, string | null>} */ patch) => setParams(patch, FILTER_DEFAULTS), [setParams])
   // Today's date (the newest retained one) is the default view and leaves the URL clean.
-  const setDate = useCallback((d) => setParams({ date: d === data.dates[0]?.date || d === today ? null : d }), [setParams, data.dates, today])
-  const go = useCallback((p, extra = {}) => {
+  const setDate = useCallback((/** @type {string | null | undefined} */ d) => setParams({ date: d === data.dates[0]?.date || d === today ? null : d }), [setParams, data.dates, today])
+  const go = useCallback((/** @type {string} */ p, /** @type {Record<string, string | null | undefined>} */ extra = {}) => {
     const keep = Object.fromEntries(CARRY.map((k) => [k, params.get(k)]))
     navigate(p, { ...keep, ...extra })
   }, [navigate, params])
 
   const route = ROUTES.find((r) => r.path === path)
   // The router hands every page the same props bag; each page reads the ones it needs.
-  const Page = /** @type {(import('react').ComponentType<Record<string, unknown>> & { preload?: () => Promise<unknown> }) | undefined} */ (/** @type {unknown} */ (route?.Page))
+  // Undefined when no route matches: it is rendered only after the `!route` branch below.
+  const Page = /** @type {import('react').ComponentType<Record<string, unknown>> & { preload?: () => Promise<unknown> }} */ (/** @type {unknown} */ (route?.Page))
   // Each page has its own title (WCAG 2.4.2): every page was titled "BetPredict — Sports
   // Prediction Intelligence" (2026-12-14), so tabs, history and screen readers could not tell
   // them apart. The age gate keeps the site's own title.
@@ -214,7 +230,7 @@ export default function App() {
   // After moving to another page, focus its heading (2026-12-14: focus stayed on the sidebar
   // link and nothing announced the new page). Not on the first load, nor when only the date or
   // a filter changes. A frame later, so a closing menu's focus return cannot take it back.
-  const headingRef = useRef(null)
+  const headingRef = useRef(/** @type {HTMLHeadingElement | null} */ (null))
   const shownPath = useRef(path)
   useEffect(() => {
     if (shownPath.current === path) return undefined
@@ -230,14 +246,14 @@ export default function App() {
   useEffect(() => { Page?.preload?.().catch(() => {}) }, [Page])
 
   const commands = useMemo(() => [
-    ...ROUTES.filter((r) => !r.requires || allowed[r.requires]).map((r) => ({
+    ...ROUTES.filter((r) => !r.requires || allowed[/** @type {'admin'} */ (r.requires)]).map((r) => ({
       id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
     ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
   ], [features, allowed, path, theme, toggleTheme, data.refresh, go])
-  const openTeam = useCallback((team) => go('/predictions', { q: team }), [go])
+  const openTeam = useCallback((/** @type {string} */ team) => go('/predictions', { q: team }), [go])
 
   // Arrived on the support page without confirming age, then navigated on: gate again.
   if (age && !age.confirmed && !route?.standalone) return <AgeGate onConfirm={age.confirm} />
@@ -262,15 +278,15 @@ export default function App() {
   } else if (route.standalone || route.noSlate) {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
-  } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(data.slate.error)) {
-    body = <MissingSlate date={date} error={data.slate.error} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
+  } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error))) {
+    body = <MissingSlate date={date} error={/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error)} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
   } else if (route.slateOptional && data.slate.status === 'error' && !slate) {
     // System health is how one sees what is down, and the Bet tracker's bets are in this browser:
     // both render when the slate cannot load (live 2026-12-15: with the API down, each showed only
     // "Data could not be loaded").
     body = <Page slate={null} go={go} health={data.health} slateOrigin={data.slate.origin} origins={data.origins} retainedDates={data.dates} stats={data.stats} onRefresh={data.refresh} />
   } else if (data.slate.status === 'error' && !slate) {
-    body = <ErrorState error={data.slate.error} onRetry={data.refresh} />
+    body = <ErrorState error={/** @type {{ details?: unknown[] } | null} */ (data.slate.error)} onRetry={data.refresh} />
   } else if (!slate) {
     body = <LoadingSkeleton rows={8} label="Loading predictions" />
   } else {
