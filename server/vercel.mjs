@@ -37,14 +37,14 @@ export function createHandler({ env = process.env, log = defaultLog, build = bui
     // A function cannot exit the way the server does: log why once, then answer every request
     // with 503 so the problem shows in monitoring instead of as a crash loop.
     for (const e of errors) log('error', 'config_invalid', { detail: e })
-    return (/** @type {any} */ _req, /** @type {any} */ res) => {
+    return (/** @type {import('node:http').IncomingMessage} */ _req, /** @type {import('node:http').ServerResponse} */ res) => {
       res.statusCode = 503
       res.setHeader('Content-Type', PROBLEM_TYPE)
       res.setHeader('Cache-Control', 'no-store')
       res.end(JSON.stringify(toProblem(503, { error: 'config_invalid' })))
     }
   }
-  return (/** @type {any} */ req, /** @type {any} */ res) => {
+  return (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res) => {
     restoreApiPath(req)
     return app(req, res)
   }

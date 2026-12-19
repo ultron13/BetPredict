@@ -72,6 +72,15 @@ const FLOOR = [
   'src/pages/Predictions.jsx', 'src/pages/Results.jsx', 'src/pages/Sources.jsx', 'src/pages/Sports.jsx',
   // The Accumulators page (iteration 42).
   'src/pages/Accumulators.jsx',
+  // The Bet tracker page (iteration 43).
+  'src/pages/Tracker.jsx',
+  // The Accumulator builder page (iteration 44).
+  'src/pages/Builder.jsx',
+  // The Admin page, the Responsible gambling page, the App shell and the entry file: all of src/
+  // (iteration 45).
+  'src/pages/Admin.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
+  // The server entry points and the slate repack script, already strict-clean (iteration 45).
+  'server/index.mjs', 'server/vercel.mjs', 'api/index.mjs', 'scripts/repack-slates.mjs',
 ]
 
 describe('tsconfig.strict.json', () => {
@@ -94,6 +103,13 @@ describe('tsconfig.strict.json', () => {
     const components = readdirSync(join(ROOT, 'src/components')).filter((f) => f.endsWith('.jsx')).map((f) => `src/components/${f}`)
     expect(components.length).toBeGreaterThan(0)
     expect(files).toEqual(expect.arrayContaining(components))
+  })
+
+  it('covers every file in src/ (all of it is strict since iteration 45)', () => {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(js|jsx|mjs)$/.test(e.name) ? [`${dir}/${e.name}`] : []))
+    const src = walk('src')
+    expect(src.length).toBeGreaterThan(0)
+    expect(files).toEqual(expect.arrayContaining(src))
   })
 
   it('has no explicit any in a strict file', () => {

@@ -8,7 +8,7 @@ import { SMALL_SAMPLE, ciPct } from '../lib/analytics.js'
  * @typedef {{ key: string, label: string, settled: number, won: number, lost: number, void: number, accuracy: number | null, ci?: [number, number] | null }} BarRow
  * @typedef {{ date: string, won: number, lost: number, void?: number, pending?: number }} DayRecord
  * @typedef {{ date: string, accuracy: number | null, settled: number, won?: number, lost?: number, ci?: [number, number] | null }} RollPoint
- * @typedef {{ id: string, name: string, status: string, profit: number, cumulative: number }} ProfitPoint
+ * @typedef {{ id?: string, name?: string, status: string, profit: number, cumulative: number }} ProfitPoint
  * @typedef {ReturnType<typeof import('../../scripts/lib/stats.mjs').calibrationReport>} CalibrationReport
  */
 

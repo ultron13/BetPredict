@@ -343,8 +343,37 @@ final phase, not before.
   state, the focused match, router callbacks, the break screen's lazy props), but App can only
   join the strict list once every page it imports does.
   - `main.jsx` needs `@types/react-dom` (not installed) before it can join.
-- [ ] Move the remaining pages into the strict check (about 255 strict errors: Admin 106,
-  Tracker 80, Builder 68), then App.jsx and main.jsx. Stored values that `store.mjs` reads back (slates, summaries) are still
+- [x] **The Bet tracker page in the strict check** (iteration 43, 2026-12-19). Tracker joins the
+  strict check and the floor (80 errors fixed).
+  - It declares a tracked bet as `useTrackedBets` returns it, the accumulator history API's rows,
+    the sortable columns and the filter counts; the backup, stake and cash-out forms type their
+    events, and a failed restore reads the error safely.
+  - It imports `fmtMoney` from `shared/slip.mjs` instead of re-exported from the Builder page,
+    so it no longer pulls Builder into the strict check.
+  - Shared types: `betsInPeriod` accepts a null placed date; a profit chart point may have no id
+    or name.
+- [x] **The Accumulator builder page in the strict check** (iteration 44, 2026-12-19). Builder
+  joins the strict check and the floor (68 errors fixed).
+  - It declares its props with the slip state (`SlipState`), the stored slate and the slates by
+    date; a leg row reads its key and sport once, and the later-slate link keeps only days with
+    a date.
+  - Swapping a leg's selection replaces it only when the chosen option is found, and the compare
+    list skips a saved slip that is gone, instead of passing `undefined` on.
+- [x] **All of `src/` in the strict check** (iteration 45, 2026-12-19). The Admin page (106 errors
+  fixed), the App shell, the entry file and the Responsible gambling page join the strict check
+  and the floor; a new ratchet test fails if any file under `src/` is left out.
+  - `src/lib/admin.js` declares what each admin endpoint answers (sources, runs, refresh state,
+    data quality and objectives, users, assistant settings, tool usage, audit entries), and
+    `useLoad` is generic over it.
+  - Admin reads errors safely; a source or run with no status shows as unreported, as before.
+  - `@types/react-dom` (dev) added for the entry file, which now says why if `#root` is missing.
+  - `server/index.mjs`, `server/vercel.mjs`, `api/index.mjs` and `scripts/repack-slates.mjs` join
+    too; the Vercel handler's two explicit `any`s became Node's request and response types.
+- [ ] Move the remaining command-line scripts into the strict check (about 210 strict errors:
+  `scripts/lib/data/football-data-uk.mjs` 39, `rebuild-accas` 23, `model-fit` 22,
+  `check-budgets` 21, `backtest` 21, `unsettle` 17, `model-names` 15, `load-history` 14,
+  `route-preload` 10, `rollback-drill` 9, and 6 smaller ones). The app, server and pipeline are
+  all strict. Stored values that `store.mjs` reads back (slates, summaries) are still
   typed as parsed JSON: each reader should declare what it stored.
 
 ## Phase 2: Database, caching and data integrity

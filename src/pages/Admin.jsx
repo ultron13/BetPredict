@@ -9,15 +9,28 @@ import { admin } from '../lib/admin.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { fmtDateTime, fmtInt } from '../lib/format.js'
 
-/** Load fn() now and on reload(); { status: loading | ready | error, data, error, reload }. */
+/**
+ * A panel's load: its state, the last data (kept through a failed reload) and the error.
+ * @template T
+ * @typedef {{ status: 'loading' | 'ready' | 'error', data: T | null, error: { message?: string } | null, reload: () => void }} Load
+ */
+/**
+ * Load fn() now and on reload(); { status: loading | ready | error, data, error, reload }.
+ * @template T
+ * @param {() => Promise<T>} fn
+ * @returns {Load<T>}
+ */
 export function useLoad(fn) {
-  const [state, setState] = useState({ status: 'loading', data: null, error: null })
+  const [state, setState] = useState(/** @type {Omit<Load<T>, 'reload'>} */ ({ status: 'loading', data: null, error: null }))
   const [tick, setTick] = useState(0)
   useEffect(() => {
     let live = true
     fn().then(
       (data) => live && setState({ status: 'ready', data, error: null }),
-      (error) => live && setState((s) => ({ status: 'error', data: s.data, error })),
+      (/** @type {unknown} */ error) => live && setState((s) => ({
+        status: 'error', data: s.data,
+        error: error && typeof error === 'object' ? /** @type {{ message?: string }} */ (error) : { message: String(error) },
+      })),
     )
     return () => { live = false }
   }, [fn, tick])
@@ -26,7 +39,7 @@ export function useLoad(fn) {
 }
 
 /**
- * @param {{ load: { status: string, data: unknown, error: { message?: string } | null, reload: () => void },
+ * @param {{ load: Load<unknown>,
  *   empty?: { when: unknown, title: string, body?: import('react').ReactNode }, children?: import('react').ReactNode }} props
  */
 function PanelBody({ load, empty, children }) {
@@ -44,23 +57,27 @@ function PanelBody({ load, empty, children }) {
   return children
 }
 
+/** @typedef {{ text: string, error?: boolean }} NoticeText */
+
 /** A message from the last action in a panel (role=status, or alert for errors). */
+/** @param {{ notice: NoticeText | null }} props */
 function Notice({ notice }) {
   if (!notice) return null
   return <p className={`admin-notice ${notice.error ? 'admin-notice--error' : ''}`} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>
 }
 
+/** @param {(() => void) | undefined} after what to reload once an action succeeds */
 function useAction(after) {
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState(null)
-  const run = useCallback(async (fn, done) => {
+  const [notice, setNotice] = useState(/** @type {NoticeText | null} */ (null))
+  const run = useCallback(async (/** @type {() => Promise<unknown>} */ fn, /** @type {string | ((out: unknown) => string) | undefined} */ done) => {
     setBusy(true)
     try {
       const out = await fn()
       setNotice(done ? { text: typeof done === 'function' ? done(out) : done } : null)
       after?.()
     } catch (e) {
-      setNotice({ error: true, text: e.message })
+      setNotice({ error: true, text: e instanceof Error ? e.message : String(e) })
     } finally {
       setBusy(false)
     }
@@ -83,7 +100,7 @@ function SourcesPanel() {
                 <tr key={s.id}>
                   <th scope="row">{s.name}{!s.configured && <span className="muted"> · needs {s.envVar}</span>}</th>
                   <td>{s.kind}</td>
-                  <td>{s.lastRun ? <><ProviderStatus status={s.lastRun.status} />{s.lastRun.error && <span className="muted"> {s.lastRun.error}</span>}</> : <span className="muted">No run recorded</span>}</td>
+                  <td>{s.lastRun ? <><ProviderStatus status={s.lastRun.status ?? 'unreported'} />{s.lastRun.error && <span className="muted"> {s.lastRun.error}</span>}</> : <span className="muted">No run recorded</span>}</td>
                   <td className="num">{s.lastRun ? fmtInt(s.lastRun.count) : '—'}</td>
                   <td>
                     <button
@@ -104,18 +121,19 @@ function SourcesPanel() {
   )
 }
 
-/** One sentence on the API's automatic updater (server/auto-update.mjs). */
+/** One sentence on the API's automatic updater (server/auto-update.mjs). @param {import('../lib/admin.js').AutoState} auto */
 export function autoLine(auto) {
   if (!auto.enabled) return 'Automatic update is off (AUTO_UPDATE_MINUTES=0).'
   const t = auto.lastTick
   const last = !t ? 'no check yet'
     : t.error ? `last check failed at ${fmtDateTime(t.at)}: ${t.error}`
-      : t.ran ? `last run (${t.steps.join(' + ')}) at ${fmtDateTime(t.at)}`
+      : t.ran ? `last run (${(t.steps ?? []).join(' + ')}) at ${fmtDateTime(t.at)}`
         : `last check at ${fmtDateTime(t.at)} skipped (${t.reason})`
   const daily = auto.dailyBuildAt ? ` Next daily tickets built ${fmtDateTime(auto.dailyBuildAt)}.` : ''
   return `Automatic update every ${auto.minutes} min; ${last}${auto.nextAt ? `; next at ${fmtDateTime(auto.nextAt)}` : ''}.${daily}`
 }
 
+/** @param {{ onFinished?: () => void }} props */
 function RefreshPanel({ onFinished }) {
   const load = useLoad(admin.refreshState)
   const act = useAction(load.reload)
@@ -155,14 +173,19 @@ function RefreshPanel({ onFinished }) {
   )
 }
 
+/** @type {Record<string, string>} */
 const SLO_WORD = { ok: 'Met', warn: 'Missed (look soon)', breach: 'Missed', unknown: 'Unknown', off: 'Off' }
+/** @type {Record<string, 'won' | 'lost'>} */
 const SLO_TONE = { ok: 'won', breach: 'lost' }
-const ageText = (o) => (o.days != null ? `${o.days} d` : o.minutes == null ? null : o.minutes < 120 ? `${o.minutes} min` : `${Math.round(o.minutes / 60)} h`)
+const ageText = (/** @type {import('../lib/admin.js').SloObjective} */ o) => (o.days != null ? `${o.days} d` : o.minutes == null ? null : o.minutes < 120 ? `${o.minutes} min` : `${Math.round(o.minutes / 60)} h`)
 
 /** The pipeline's objectives (M-34): each one's status in words, its measure and its target. */
+/** @param {{ slo?: import('../lib/admin.js').SloReport | null }} props */
 export function PipelineObjectives({ slo }) {
   if (!slo) return <p className="muted">Pipeline objectives are unavailable from this server.</p>
-  const rows = [['Slate freshness', slo.objectives.slate], ['Settlement', slo.objectives.settlement], ['Backup', slo.objectives.backup], ['Model refit', slo.objectives.model]].filter(([, o]) => o)
+  /** @type {Array<[string, import('../lib/admin.js').SloObjective | null | undefined]>} */
+  const all = [['Slate freshness', slo.objectives.slate], ['Settlement', slo.objectives.settlement], ['Backup', slo.objectives.backup], ['Model refit', slo.objectives.model]]
+  const rows = all.flatMap(([label, o]) => (o ? [/** @type {[string, import('../lib/admin.js').SloObjective]} */ ([label, o])] : []))
   return (
     <dl className="figures" aria-label={`Pipeline objectives: ${SLO_WORD[slo.status] ?? slo.status}`}>
       {rows.map(([label, o]) => (
@@ -172,6 +195,7 @@ export function PipelineObjectives({ slo }) {
   )
 }
 
+/** @param {{ load: Load<import('../lib/admin.js').Quality> }} props */
 function QualityPanel({ load }) {
   const q = load.data
   return (
@@ -193,14 +217,14 @@ function QualityPanel({ load }) {
                 <Figure label="Tipped, no result source" value={fmtInt(q.noResultSource)} tone={q.noResultSource ? 'warn' : undefined} note="48 h past kick-off; no source lists them, so they never settle" />
               </dl>
             )}
-            {q.coverageGaps?.length > 0 && (
+            {(q.coverageGaps?.length ?? 0) > 0 && (
               <ul className="admin-list" aria-label="Competitions without a result source">
-                {q.coverageGaps.map((g) => <li key={`${g.sport}|${g.competition}`}>{g.competition} ({g.sport}): {g.noSource} of {g.tipped} tipped</li>)}
+                {(q.coverageGaps ?? []).map((g) => <li key={`${g.sport}|${g.competition}`}>{g.competition} ({g.sport}): {g.noSource} of {g.tipped} tipped</li>)}
               </ul>
             )}
             {q.sourcesWithProblems.length > 0 && (
               <ul className="admin-list">
-                {q.sourcesWithProblems.map((s) => <li key={s.id}><ProviderStatus status={s.status} /> {s.id}{s.error ? `: ${s.error}` : ''}</li>)}
+                {q.sourcesWithProblems.map((s) => <li key={s.id}><ProviderStatus status={s.status ?? 'unreported'} /> {s.id}{s.error ? `: ${s.error}` : ''}</li>)}
               </ul>
             )}
           </>
@@ -210,12 +234,13 @@ function QualityPanel({ load }) {
   )
 }
 
+/** @param {{ job: import('../lib/admin.js').AdminJob }} props */
 function JobRow({ job }) {
   const [open, setOpen] = useState(false)
-  const [detail, setDetail] = useState(null)
+  const [detail, setDetail] = useState(/** @type {(import('../lib/admin.js').AdminJobDetail & { loadError?: undefined }) | { loadError: string, meta?: undefined } | null} */ (null))
   const toggle = async () => {
     if (!open && !detail) {
-      try { setDetail(await admin.job(job.id)) } catch (e) { setDetail({ loadError: e.message }) }
+      try { setDetail(await admin.job(job.id)) } catch (e) { setDetail({ loadError: e instanceof Error ? e.message : String(e) }) }
     }
     setOpen(!open)
   }
@@ -240,7 +265,7 @@ function JobRow({ job }) {
               : sources.length ? (
                 <ul className="admin-list">
                   {sources.map(([id, r]) => (
-                    <li key={id}><ProviderStatus status={r.status} /> {id}: {fmtInt(r.count)} items{r.retries ? `, ${r.retries} retries` : ''}{r.ms != null ? `, ${(r.ms / 1000).toFixed(1)} s` : ''}{r.error ? ` (${r.error})` : ''}</li>
+                    <li key={id}><ProviderStatus status={r.status ?? 'unreported'} /> {id}: {fmtInt(r.count)} items{r.retries ? `, ${r.retries} retries` : ''}{r.ms != null ? `, ${(r.ms / 1000).toFixed(1)} s` : ''}{r.error ? ` (${r.error})` : ''}</li>
                   ))}
                 </ul>
               ) : <span className="muted">No per-source report on this run.</span>}
@@ -251,6 +276,7 @@ function JobRow({ job }) {
   )
 }
 
+/** @param {{ reloadKey: number }} props */
 function JobsPanel({ reloadKey }) {
   const [failures, setFailures] = useState(false)
   const fetchJobs = useCallback(() => admin.jobs({ failures }), [failures, reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -323,11 +349,14 @@ function UsersPanel() {
   )
 }
 
+/** @typedef {{ enabled: boolean, model: string, rate: string, rounds: string }} SettingsForm */
+/** @param {import('../lib/admin.js').AssistantSettings} s @returns {SettingsForm} */
 const toForm = (s) => ({
-  enabled: s['assistant.enabled'], model: s['assistant.model'],
+  enabled: Boolean(s['assistant.enabled']), model: s['assistant.model'] ?? '',
   rate: s['assistant.ratePerMin'] == null ? '' : String(s['assistant.ratePerMin']),
   rounds: s['assistant.maxToolRounds'] == null ? '' : String(s['assistant.maxToolRounds']),
 })
+/** @param {SettingsForm} f */
 const fromForm = (f) => ({
   'assistant.enabled': f.enabled, 'assistant.model': f.model.trim(),
   'assistant.ratePerMin': f.rate.trim() === '' ? null : Number(f.rate),
@@ -336,15 +365,15 @@ const fromForm = (f) => ({
 
 function SettingsPanel() {
   const load = useLoad(admin.settings)
-  const [form, setForm] = useState(null)
-  const [seen, setSeen] = useState(null)
+  const [form, setForm] = useState(/** @type {SettingsForm | null} */ (null))
+  const [seen, setSeen] = useState(/** @type {import('../lib/admin.js').AssistantSettings | null} */ (null))
   // A fresh load replaces the form (render-time switch, not an effect).
   if (load.data && load.data !== seen) {
     setSeen(load.data)
     setForm(toForm(load.data))
   }
   const act = useAction(load.reload)
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+  const set = (/** @type {keyof SettingsForm} */ k) => (/** @type {import('react').ChangeEvent<HTMLInputElement>} */ e) => setForm((f) => (f && { ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   return (
     <Panel title="Assistant settings" id="admin-settings" meta="Used from the assistant's next question. Leave a field blank for the server's default.">
       <Notice notice={act.notice} />
@@ -383,17 +412,19 @@ function UsagePanel() {
   )
 }
 
-const yesNo = (v) => (v ? 'yes' : 'no')
-const settingValue = (v) => (v === null || v === undefined || v === '' ? 'default' : String(v))
+const yesNo = (/** @type {unknown} */ v) => (v ? 'yes' : 'no')
+const settingValue = (/** @type {unknown} */ v) => (v === null || v === undefined || v === '' ? 'default' : String(v))
 
 /** One audit entry as a sentence: what changed, from what to what (B-31-a). */
+/** @param {import('../lib/admin.js').AuditEntry} e */
 export function describeAudit(e) {
-  const changes = (fmt) => Object.keys(e.after ?? {}).map((k) => `${k} ${fmt(k, e.before?.[k])} → ${fmt(k, e.after[k])}`).join(', ')
+  const after = e.after ?? {}
+  const changes = (/** @type {(key: string, value: unknown) => string} */ fmt) => Object.keys(after).map((k) => `${k} ${fmt(k, e.before?.[k])} → ${fmt(k, after[k])}`).join(', ')
   switch (e.action) {
     case 'refresh.start': return 'Started a data refresh'
     case 'source.update': return `Source ${e.target}: ${e.before?.enabled ? 'on' : 'off'} → ${e.after?.enabled ? 'on' : 'off'}`
     case 'user.update': return `${e.targetEmail ?? e.target}: ${changes((k, v) => (k === 'disabled' ? yesNo(v) : String(v)))}`
-    case 'settings.update': return Object.keys(e.after ?? {}).map((k) => `${k}: ${settingValue(e.before?.[k])} → ${settingValue(e.after[k])}`).join('; ')
+    case 'settings.update': return Object.keys(after).map((k) => `${k}: ${settingValue(e.before?.[k])} → ${settingValue(after[k])}`).join('; ')
     default: return e.action
   }
 }

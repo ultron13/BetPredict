@@ -6,18 +6,33 @@ import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upl
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
-import { CURRENCIES, MAX_STAKE, parseDecimal, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
+import { CURRENCIES, MAX_STAKE, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, BET_PERIODS, betsInPeriod, betHighlights, trackerSummary, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/slip.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
 import { nText } from '../lib/analytics.js'
-import { money } from './Builder.jsx'
 import { toCsv, downloadText } from '../lib/csv.js'
 
-const round2 = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null)
+/**
+ * A placed bet as the tracker shows it: the saved slip, graded and settled (useTrackedBets).
+ * @typedef {ReturnType<typeof useTrackedBets>[number]} Bet
+ */
+/**
+ * A leg of a daily BetPredict accumulator in /api/accumulators/history.
+ * @typedef {{ home?: string | null, away?: string | null, market?: string | null, pick?: unknown, result: string, prob?: number | null }} HistoryLeg
+ */
+/**
+ * A daily BetPredict accumulator in /api/accumulators/history, graded leg by leg.
+ * @typedef {{ date: string, size: number, ticket?: number | null, status: string, fairOdds?: number | null, combinedProb?: number | null,
+ *   won: number, lost: number, void: number, pending: number, legs: HistoryLeg[] }} HistoryAcca
+ */
+/** Filter counts: every row, then per status. @typedef {{ all: number } & Record<string, number>} Counts */
 
+const round2 = (/** @type {number | null | undefined} */ n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 100) / 100 : null)
+
+/** @param {Bet[]} bets */
 export function betsCsv(bets) {
   return toCsv(bets, [
     ['Accumulator', (b) => b.name],
@@ -35,6 +50,7 @@ export function betsCsv(bets) {
   ])
 }
 
+/** @param {HistoryAcca[]} rows */
 export function historyCsv(rows) {
   return toCsv(rows, [
     ['Date', (a) => a.date],
@@ -51,13 +67,13 @@ export function historyCsv(rows) {
 /** Back up saved accumulators (with tracked bets) to a file, and restore them. */
 export function BackupControls() {
   const { saved, importSaved, sync } = useSlipContext()
-  const fileRef = useRef(null)
-  const [msg, setMsg] = useState(null)
+  const fileRef = useRef(/** @type {HTMLInputElement | null} */ (null))
+  const [msg, setMsg] = useState(/** @type {{ ok: boolean, text: string } | null} */ (null))
   const backup = () => {
     downloadText(`betpredict-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson(saved), 'application/json')
     setMsg({ ok: true, text: `Backed up ${saved.length} saved accumulator${saved.length === 1 ? '' : 's'}.` })
   }
-  const restore = async (e) => {
+  const restore = async (/** @type {import('react').ChangeEvent<HTMLInputElement>} */ e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
@@ -75,7 +91,7 @@ export function BackupControls() {
         + (removed ? `; this browser keeps ${MAX_SAVED}, so ${removed === 1 ? 'the oldest was' : `the ${removed} oldest were`} removed (unplaced ones first, open bets last)` : '')
         + '.' })
     } catch (err) {
-      setMsg({ ok: false, text: `Nothing restored: ${err.message}` })
+      setMsg({ ok: false, text: `Nothing restored: ${err instanceof Error ? err.message : String(err)}` })
     }
   }
   return (
@@ -88,11 +104,13 @@ export function BackupControls() {
   )
 }
 
+/** @param {{ label: string, onClick: () => void }} props */
 function ExportButton({ label, onClick }) {
   return <button type="button" className="btn btn--ghost" onClick={onClick}><Download {...ICON} size={14} /> {label}</button>
 }
 
-/** Sortable columns of the My bets table: value getter and the first direction. */
+/** A sortable column: its header, its value and the first direction. @typedef {{ label: string, get: (b: Bet) => string | number | null, first: 'asc' | 'desc' }} BetSort */
+/** Sortable columns of the My bets table: value getter and the first direction. @type {Record<string, BetSort>} */
 export const BET_SORTS = {
   name: { label: 'Accumulator', get: (b) => b.name?.toLowerCase() ?? null, first: 'asc' },
   placed: { label: 'Placed', get: (b) => b.placedAt ?? null, first: 'desc' },
@@ -103,7 +121,10 @@ export const BET_SORTS = {
   profit: { label: 'Profit / loss', get: (b) => b.profit ?? null, first: 'desc' },
 }
 
-/** Sort bets by a column; missing values always go last; ties keep the newest first. */
+/**
+ * Sort bets by a column; missing values always go last; ties keep the newest first.
+ * @param {Bet[]} bets @param {string} key @param {string} dir
+ */
 export function sortBets(bets, key, dir) {
   const get = BET_SORTS[key]?.get ?? BET_SORTS.placed.get
   const sign = dir === 'asc' ? 1 : -1
@@ -133,8 +154,13 @@ function SortHeader({ col, sort, onSort, right }) {
 
 const FILTERS = [['all', 'All'], ['won', 'Won'], ['lost', 'Lost'], ['pending', 'Pending'], ['void', 'Void']]
 
+/**
+ * @param {{ label: string, value: string, onChange: (value: string) => void, counts?: Counts | null,
+ *   extra?: Array<[string, string]> }} props
+ */
 function Filter({ label, value, onChange, counts, extra = [] }) {
-  const options = [...FILTERS, ...extra]
+  /** @type {Array<[string, string]>} */
+  const options = [...FILTERS.map(([v, l]) => /** @type {[string, string]} */ ([v, l])), ...extra]
   const current = options.find(([v]) => v === value)?.[1] ?? 'All'
   const shown = counts ? (value === 'all' ? counts.all : counts[value] ?? 0) : null
   return (
@@ -155,11 +181,12 @@ function Filter({ label, value, onChange, counts, extra = [] }) {
   )
 }
 
-const signed = (n, c) => (Number.isFinite(n) ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}` : '—')
+const signed = (/** @type {number | null | undefined} */ n, /** @type {string | null | undefined} */ c) => (typeof n === 'number' && Number.isFinite(n) ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c ?? '')}` : '—')
 
 export { useTrackedBets } from '../hooks/useTrackedBets.js'
 import { useTrackedBets } from '../hooks/useTrackedBets.js'
 
+/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null, go: (path: string) => void }} props */
 function MyBets({ slate, go }) {
   const allBets = useTrackedBets(slate)
   const slipApi = useSlipContext()
@@ -175,10 +202,10 @@ function MyBets({ slate, go }) {
   // (it read "R200" for R100 and £100).
   const totalCurrency = mixed ? '' : currency
   const [sort, setSort] = useState({ key: 'placed', dir: 'desc' })
-  const onSort = (key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: BET_SORTS[key].first }))
+  const onSort = (/** @type {string} */ key) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: BET_SORTS[key].first }))
   const rows = sortBets(filter === 'all' ? bets : bets.filter((b) => b.status === filter), sort.key, sort.dir)
   const counts = { all: bets.length, won: sum.won, lost: sum.lost, pending: sum.pending, void: sum.void, cashed: sum.cashed }
-  const [editing, setEditing] = useState(null)
+  const [editing, setEditing] = useState(/** @type {string | null} */ (null))
 
   const periodPicker = (
     <div className="segmented" role="group" aria-label="Reporting period">
@@ -267,7 +294,7 @@ function MyBets({ slate, go }) {
                   </td>
                   <td><ResultBadge status={b.status} /></td>
                   <td className="ta-r num">{b.returns != null ? money(b.returns, b.currency) : '—'}</td>
-                  <td className={`ta-r num ${b.profit > 0 ? 'pos' : b.profit < 0 ? 'neg' : ''}`}>{signed(b.profit, b.currency)}</td>
+                  <td className={`ta-r num ${(b.profit ?? 0) > 0 ? 'pos' : (b.profit ?? 0) < 0 ? 'neg' : ''}`}>{signed(b.profit, b.currency)}</td>
                   <td className="ta-r nowrap">
                     <IconButton
                       icon={editing === `legs:${b.id}` ? ChevronUp : ChevronDown}
@@ -326,11 +353,11 @@ function MyBets({ slate, go }) {
 }
 
 /** Win highlights: shown once a bet in the period has won or lost. */
-/** @param {{ bets: Array<import('../../shared/slip.mjs').TrackedBet & { currency: string }>, mixed: boolean }} props */
+/** @param {{ bets: Bet[], mixed: boolean }} props */
 function Highlights({ bets, mixed }) {
   const h = betHighlights(bets)
   if (!h.current) return null
-  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+  const plural = (/** @type {number} */ n, /** @type {string} */ one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
   return (
     <section aria-labelledby="hl-title" className="tracker-chart">
       <h3 id="hl-title" className="subhead">Highlights</h3>
@@ -358,13 +385,14 @@ function Highlights({ bets, mixed }) {
 }
 
 /** Add the stake to a bet tracked without one (e.g. from the Accumulators page). */
+/** @param {{ bet: Bet, fallbackCurrency: string, onDone: () => void }} props */
 function StakeForm({ bet, fallbackCurrency, onDone }) {
   const { setSavedStake } = useSlipContext()
   const [value, setValue] = useState('')
   const [cur, setCur] = useState(bet.currency || fallbackCurrency || '')
   const [error, setError] = useState('')
   const id = `stake-${bet.id}`
-  const submit = (e) => {
+  const submit = (/** @type {import('react').FormEvent} */ e) => {
     e.preventDefault()
     const n = parseDecimal(value)
     if (n == null || !setSavedStake(bet.id, n, cur)) { setError(`Enter a stake above 0 and up to ${MAX_STAKE.toLocaleString('en-GB')}, without thousands separators (for example 1500 or 12,50).`); return }
@@ -392,12 +420,13 @@ function StakeForm({ bet, fallbackCurrency, onDone }) {
 }
 
 /** Record (or clear) what the bookmaker paid when the bet was cashed out early. */
+/** @param {{ bet: Bet, onDone: () => void }} props */
 function CashOutForm({ bet, onDone }) {
   const { setCashOut } = useSlipContext()
   const [value, setValue] = useState(bet.cashOut != null ? String(bet.cashOut) : '')
   const [error, setError] = useState('')
   const id = `cashout-${bet.id}`
-  const submit = (e) => {
+  const submit = (/** @type {import('react').FormEvent} */ e) => {
     e.preventDefault()
     const n = parseDecimal(value)
     if (n == null) { setError('Enter the amount you received, 0 or more, without thousands separators (for example 1500 or 12,50).'); return }
@@ -424,6 +453,7 @@ function CashOutForm({ bet, onDone }) {
 }
 
 /** How your bets do by size: singles vs short and long accumulators. Shown from two bands. */
+/** @param {{ bets: Bet[], currency: string | null }} props */
 function SizeBreakdown({ bets, currency }) {
   const rows = summaryBySize(bets)
   if (rows.length < 2) return null
@@ -460,6 +490,7 @@ function SizeBreakdown({ bets, currency }) {
   )
 }
 
+/** @param {{ a: HistoryAcca }} props */
 function HistoryRow({ a }) {
   const [open, setOpen] = useState(false)
   return (
@@ -481,7 +512,7 @@ function HistoryRow({ a }) {
             <ol>
               {a.legs.map((l, i) => (
                 <li key={i}>
-                  <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {l.pick} <span className="muted num">({fmtProb(l.prob)})</span></span>
+                  <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {String(l.pick ?? '')} <span className="muted num">({fmtProb(l.prob)})</span></span>
                   <ResultBadge status={l.result} />
                 </li>
               ))}
@@ -494,20 +525,21 @@ function HistoryRow({ a }) {
 }
 
 function AccaHistory() {
-  const [state, setState] = useState({ status: 'loading', rows: [] })
+  const [state, setState] = useState(/** @type {{ status: 'loading' | 'ready' | 'error', rows: HistoryAcca[] }} */ ({ status: 'loading', rows: [] }))
   // Winners first when there are any; otherwise everything.
-  const [chosen, setFilter] = useState(null)
+  const [chosen, setFilter] = useState(/** @type {string | null} */ (null))
   useEffect(() => {
     const ctrl = new AbortController()
     fetchJson('/api/accumulators/history', { signal: ctrl.signal })
-      .then((rows) => { if (!ctrl.signal.aborted) setState({ status: Array.isArray(rows) ? 'ready' : 'error', rows: Array.isArray(rows) ? rows : [] }) })
-      .catch((e) => { if (e.name !== 'AbortError') setState({ status: 'error', rows: [] }) })
+      .then((rows) => { if (!ctrl.signal.aborted) setState({ status: Array.isArray(rows) ? 'ready' : 'error', rows: Array.isArray(rows) ? /** @type {HistoryAcca[]} */ (rows) : [] }) })
+      .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setState({ status: 'error', rows: [] }) })
     return () => ctrl.abort()
   }, [])
 
   if (state.status === 'loading') return <LoadingSkeleton rows={4} label="Loading accumulator history" />
   if (state.status === 'error') return <p className="muted panel-pad">Accumulator history needs the live BetPredict API, which is not reachable right now.</p>
   const all = state.rows
+  /** @type {Counts} */
   const counts = { all: all.length, won: 0, lost: 0, pending: 0, void: 0 }
   for (const a of all) counts[a.status]++
   const settled = counts.won + counts.lost
@@ -546,6 +578,7 @@ function AccaHistory() {
  * Outcome history of every saved accumulator, placed or not (TRK-03): totals by status,
  * then a row per category. A placed bet that was cashed out counts as cashed.
  */
+/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null }} props */
 export function SavedOutcomes({ slate }) {
   const { saved } = useSlipContext()
   const slates = useSlates(saved.flatMap((s) => (s.legs || []).map((l) => l.date)), slate)
@@ -590,6 +623,7 @@ export function SavedOutcomes({ slate }) {
   )
 }
 
+/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null, go: (path: string) => void }} props */
 export default function Tracker({ slate, go }) {
   const slipApi = useSlipContext()
   const signedIn = slipApi?.sync && slipApi.sync.status !== 'local'
