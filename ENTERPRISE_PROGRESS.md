@@ -594,9 +594,20 @@ final phase, not before.
     division a `model` verdict. Rough timing: E0's held-out season adds about 10 scored
     matches a round, so about five more rounds, around mid-to-late January 2027. Loading the
     other default divisions (E1, SP1, D1, I1, F1 …) could qualify one sooner.
-  - Debt: for the dynamic challenger the bootstrap resamples matches that a sequential filter
-    reads in order, so its ranges are a rougher guide than the static fit's.
-  - Debt: `model:fit` tests take about 12 s (was 6.6 s) because of the refits.
+  - [x] Debt closed (iteration 66): the dynamic challenger's bootstrap resampled matches that a
+    sequential filter reads one by one, so repeated or missing matches became repeated or
+    missing updates. Where the dynamic fit is adopted, its refits now use a parametric
+    bootstrap (`simulateScores`, `scripts/lib/models/dc-dynamic.mjs`). Every fitted fixture is
+    kept once, in kickoff order, and its score is drawn as independent Poisson goals from the
+    fitted globals and the strengths filtered on the scores drawn so far. Then the dynamic fit
+    is refitted. The file's `bootstrap.method` names which kind it is. `bootstrapFits` takes
+    a `resample` function, with case resampling the default for the static fit.
+    - Limit: the draw leaves out the low-score correction (ρ), so simulated 0-0, 1-0, 0-1 and
+      1-1 scores follow plain Poisson; its effect on the ranges is not measured.
+  - [x] Debt closed (iteration 65): the `model:fit` tests took about 12 s (6.6 s before the
+    refits). `run` takes `draws` (default `BOOTSTRAP_DRAWS`, 100), so tests that do not check
+    the bootstrap pass 0 and the one that does uses 25, with the default asserted. Now about
+    8 s; the rest is the backtest itself.
 - [x] **+EV on the match list and an EV filter** (iteration 35, 2026-12-18). `bestValue`
   (`shared/value.mjs`) gives a match's highest-EV outcome that is +EV across its whole 95 %
   interval at the best bookmaker price, against the margin-free market consensus; a model

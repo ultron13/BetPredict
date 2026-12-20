@@ -10,6 +10,8 @@ import { run, parseArgs, DEFAULT_OUT, divisionEntry, formatModelFile } from '../
 import { toGames, backtestDivision } from '../../scripts/lib/models/dc-walkforward.mjs'
 import { parseFootballDataCsv } from '../../scripts/lib/data/football-data-uk.mjs'
 import { validateModelFile } from '../../shared/models/dc-file.mjs'
+import { BOOTSTRAP_DRAWS } from '../../scripts/lib/models/dc-bootstrap.mjs'
+import { PARAMETRIC_METHOD } from '../../scripts/lib/models/dc-dynamic.mjs'
 
 const quiet = () => ({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
 const dmy = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -60,7 +62,7 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     await writeFile(join(dir, 'SP1-2324.csv'), 'Div,Date,HomeTeam,AwayTeam,FTHG,FTAG\nSP1,19/08/2023,A,B,1,0\n')
     const out = join(dir, 'football-dc.json')
     const log = quiet()
-    const r = await run({ argv: ['--dir', dir, '--out', out, '--xi', '0.002'], now: new Date('2026-12-11T08:00:00Z'), log })
+    const r = await run({ argv: ['--dir', dir, '--out', out, '--xi', '0.002'], now: new Date('2026-12-11T08:00:00Z'), log, draws: 20 })
     const file = JSON.parse(await readFile(out, 'utf8'))
     expect(validateModelFile(file)).toEqual({ ok: true, errors: [] })
     expect(file.createdAt).toBe('2026-12-11T08:00:00.000Z')
@@ -84,7 +86,7 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     dir = await mkdtemp(join(tmpdir(), 'fit-'))
     await writeLeague(dir, 'E0')
     const out = join(dir, 'football-dc.json')
-    await run({ argv: ['--dir', dir, '--out', out, '--xi', '0.002'], log: quiet() })
+    await run({ argv: ['--dir', dir, '--out', out, '--xi', '0.002'], log: quiet(), draws: 0 }) // the bootstrap is tested below
     const e0 = JSON.parse(await readFile(out, 'utf8')).divisions.E0
     expect(e0.dynamic).toMatchObject({ adopted: false, kappa: expect.any(Number), n: expect.any(Number) })
     expect(e0.xi).toBe(0.002)
@@ -95,14 +97,18 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     const bt = backtestDivision(games, { grid: [0.002] })
     const fake = () => ({ adopt: true, kappa: 0.02, test: { n: 10, model: { logLoss: 1 }, market: { logLoss: 1.1 }, dm: { p: 0.01 } } })
     // A stand-in for the dynamic comparison: only the fields divisionEntry reads.
-    const dyn = divisionEntry(games, bt, { compare: /** @type {NonNullable<Parameters<typeof divisionEntry>[2]>['compare']} */ (/** @type {unknown} */ (fake)) })
+    const dyn = divisionEntry(games, bt, { draws: 25, compare: /** @type {NonNullable<Parameters<typeof divisionEntry>[2]>['compare']} */ (/** @type {unknown} */ (fake)) })
+    // Iteration 66: the dynamic fit's refits come from simulated seasons, not resampled matches.
+    expect(dyn.bootstrap).toMatchObject({ method: PARAMETRIC_METHOD, draws: 25 })
+    expect(dyn.bootstrap.params.length).toBeGreaterThanOrEqual(20)
+    expect(new Set(dyn.bootstrap.params.map((q) => q.a.join())).size).toBe(dyn.bootstrap.params.length) // each refit differs
     expect(dyn.dynamic).toMatchObject({ adopted: true, kappa: 0.02 })
     expect(dyn.xi).toBe(0)
     expect(dyn.attack).not.toEqual(e0.attack)
     expect(dyn.verdict.n).toBeGreaterThan(0)
     expect(dyn.verdict.pool.kind).toEqual(expect.any(String))
     expect(validateModelFile({ ...JSON.parse(await readFile(out, 'utf8')), divisions: { E0: dyn } })).toEqual({ ok: true, errors: [] })
-    expect(divisionEntry(games, bt, { dynamic: false }).dynamic).toBeUndefined()
+    expect(divisionEntry(games, bt, { dynamic: false, draws: 0 }).dynamic).toBeUndefined()
   })
 
   it('the verdict says which closing odds it was judged against (Pinnacle or the market average)', async () => {
@@ -113,15 +119,17 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     const games = toGames(rows)
     const bt = backtestDivision(games, { grid: [0.002] })
     const tested = games.filter((g) => g.kickoff >= bt.testFrom)
-    const e = divisionEntry(games, bt, { dynamic: false })
+    const e = divisionEntry(games, bt, { dynamic: false, draws: 25 })
     expect(e.verdict.benchmark).toEqual({ pinnacle: tested.filter((g) => g.closingSource === 'pinnacle').length, average: tested.filter((g) => g.closingSource === 'average').length })
     // Pinnacle gone from the test season: the market average is the benchmark, and the verdict still judges.
     const noPs = rows.map((r) => (toGames([r])[0].kickoff >= bt.testFrom ? { ...r, avgClosing: r.avgClosing ?? r.closing, closing: null } : r))
     const g2 = toGames(noPs)
     const bt2 = backtestDivision(g2, { grid: [0.002] })
     // Phase 3 (iteration 53): the bootstrap refits for the probability ranges, in the point fit's team order.
-    expect(e.bootstrap).toMatchObject({ draws: 100, seed: 1 })
-    expect(e.bootstrap.params).toHaveLength(100)
+    // 25 refits keep the test quick; the site's files carry BOOTSTRAP_DRAWS (100).
+    expect(BOOTSTRAP_DRAWS).toBe(100)
+    expect(e.bootstrap).toMatchObject({ draws: 25, seed: 1 })
+    expect(e.bootstrap.params).toHaveLength(25)
     expect(e.bootstrap.params[0].a).toHaveLength(e.teams.length)
     expect(divisionEntry(games, bt, { dynamic: false, draws: 0 }).bootstrap).toBeUndefined()
     const e2 = divisionEntry(g2, bt2, { dynamic: false, draws: 0 })

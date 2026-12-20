@@ -56,6 +56,49 @@ export function filterStrengths(games, { intercept, home }, kappa) {
 }
 
 /**
+ * A Poisson draw (Knuth's method; fine for football's small means).
+ * @param {number} mean @param {() => number} rng
+ */
+export function poissonDraw(mean, rng) {
+  const limit = Math.exp(-mean)
+  let k = 0
+  let p = rng()
+  while (p > limit) { k++; p *= rng() }
+  return k
+}
+
+/**
+ * The dynamic challenger's parametric bootstrap sample (Phase 3 debt, iteration 66): every
+ * fixture of `games` once, in kickoff order, with its score drawn from the filter's own forecast
+ * at that point (independent Poisson goals from the fitted globals and the strengths filtered on
+ * the scores drawn so far). Case resampling repeats some matches and drops others, which a
+ * filter that reads matches one by one turns into repeated or missing updates; this keeps the
+ * schedule and the order. Dixon–Coles' low-score correction (ρ) is left out of the draw.
+ * @template {{ kickoff: string, home: string, away: string, hg: number, ag: number }} G
+ * @param {G[]} games @param {{ intercept: number, home: number }} globals @param {number} kappa
+ * @param {() => number} rng
+ * @returns {G[]}
+ */
+export function simulateScores(games, { intercept, home }, kappa, rng) {
+  /** @type {Record<string, number>} */
+  const attack = {}
+  /** @type {Record<string, number>} */
+  const defence = {}
+  return [...games].sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map((g) => {
+    for (const t of [g.home, g.away]) { attack[t] ??= 0; defence[t] ??= 0 }
+    const lambda = Math.exp(intercept + home + attack[g.home] + defence[g.away])
+    const mu = Math.exp(intercept + attack[g.away] + defence[g.home])
+    const hg = poissonDraw(lambda, rng), ag = poissonDraw(mu, rng)
+    attack[g.home] += kappa * (hg - lambda)
+    defence[g.away] += kappa * (hg - lambda)
+    attack[g.away] += kappa * (ag - mu)
+    defence[g.home] += kappa * (ag - mu)
+    return { ...g, hg, ag }
+  })
+}
+export const PARAMETRIC_METHOD = 'parametric: every fitted fixture in kickoff order, scores drawn from the dynamic fit'
+
+/**
  * A walk-forward dynamic forecaster, (game, history) => { probs, asOf } | null. Globals refit
  * every `refitDays`; strengths are filtered up to the day before the game's.
  * @param {DynOptions} [opts]

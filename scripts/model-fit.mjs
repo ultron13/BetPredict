@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { FDUK_DIR, parseFootballDataCsv } from './lib/data/football-data-uk.mjs'
 import { XI_GRID, WINDOW_DAYS, toGames, benchmarkCounts, backtestDivision, verdict, verdictKind, marketForecaster, poolForecaster } from './lib/models/dc-walkforward.mjs'
 import { SPARSE_RIDGE } from './lib/models/dc-walkforward.mjs'
-import { compareDynamic, dynamicForecaster, dynamicFit } from './lib/models/dc-dynamic.mjs'
+import { compareDynamic, dynamicForecaster, dynamicFit, simulateScores, PARAMETRIC_METHOD } from './lib/models/dc-dynamic.mjs'
 import { walkForwardBacktest } from './lib/backtest.mjs'
 import { fitDC } from './lib/models/dixon-coles.mjs'
 import { listFiles } from './backtest.mjs'
@@ -78,10 +78,15 @@ export function divisionEntry(games, bt, { dynamic = true, compare = compareDyna
   let refit
   let t = bt.test
   let pool = bt.pool
+  /** @type {Parameters<typeof bootstrapFits<(typeof recent)[number]>>[3]} */
+  let bootOpts = {}
   if (cmp?.adopt) {
     const kappa = cmp.kappa
     fit = dynamicFit(recent, kappa)
     refit = (sample) => dynamicFit(sample, kappa)
+    // A filter reads matches one by one, so its refits use simulated seasons, not resampled ones.
+    const globals = { intercept: fit.intercept, home: fit.home }
+    bootOpts = { resample: (ms, rng) => simulateScores(ms, globals, kappa, rng), method: PARAMETRIC_METHOD }
     const dyn = dynamicForecaster({ kappa: cmp.kappa })
     t = walkForwardBacktest(games, { model: dyn, market: marketForecaster(), from: bt.testFrom })
     pool = walkForwardBacktest(games, { model: poolForecaster(dynamicForecaster({ kappa: cmp.kappa }), marketForecaster()), market: marketForecaster(), from: bt.testFrom })
@@ -94,7 +99,7 @@ export function divisionEntry(games, bt, { dynamic = true, compare = compareDyna
     const asOf = fit.asOf, teams = fit.teams
     refit = (sample) => fitDC(toFit(sample), { ...opts, asOf, teams })
   }
-  const boot = draws > 0 ? bootstrapFits(recent, refit, fit, { draws }) : null
+  const boot = draws > 0 ? bootstrapFits(recent, refit, fit, { ...bootOpts, draws }) : null
   return {
     fitDate: fit.asOf, xi: cmp?.adopt ? 0 : bt.xi, sparse, matches: recent.length, teams: fit.teams,
     intercept: r6(fit.intercept), home: r6(fit.home), rho: r6(fit.rho),
@@ -127,8 +132,11 @@ export function formatModelFile(file) {
   return `${text.replace(/"@@((?:[^"\\]|\\.)*)@@"/g, (_, s) => JSON.parse(`"${s}"`))}\n`
 }
 
-/** @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
-export async function run({ argv = process.argv.slice(2), now = new Date(), log = console } = {}) {
+/**
+ * @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'>, draws?: number }} [opts]
+ *   `draws`: bootstrap refits per division (tests use fewer; 0 stores none)
+ */
+export async function run({ argv = process.argv.slice(2), now = new Date(), log = console, draws = BOOTSTRAP_DRAWS } = {}) {
   let args
   try { args = parseArgs(argv) } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -152,7 +160,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       const rows = []
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
       const games = toGames(rows)
-      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid, sparse: args.sparse }), { sparse: args.sparse })
+      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid, sparse: args.sparse }), { sparse: args.sparse, draws })
       divisions[div] = e
       log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}; against ${e.verdict.benchmark.pinnacle} Pinnacle and ${e.verdict.benchmark.average} market-average closing prices); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
     } catch (err) {

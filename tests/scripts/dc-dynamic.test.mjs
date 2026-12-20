@@ -2,7 +2,8 @@
 // Synthetic leagues only (TEST.md M32-1..3).
 import { describe, it, expect } from 'vitest'
 import { syntheticLeague } from '../../scripts/lib/models/dixon-coles.mjs'
-import { filterStrengths, dynamicForecaster, compareDynamic, adoptDynamic, dynamicFit, KAPPA_GRID } from '../../scripts/lib/models/dc-dynamic.mjs'
+import { filterStrengths, dynamicForecaster, compareDynamic, adoptDynamic, dynamicFit, KAPPA_GRID, poissonDraw, simulateScores } from '../../scripts/lib/models/dc-dynamic.mjs'
+import { mulberry32 } from '../../scripts/lib/models/dixon-coles.mjs'
 import { clampRho, rhoBounds } from '../../shared/models/score-matrix.mjs'
 import { partial } from '../fixtures.mjs'
 
@@ -70,5 +71,41 @@ describe('the challenger against tuned ξ (M32-2)', { timeout: 300_000 }, () => 
 
   it('needs two seasons', () => {
     expect(() => compareDynamic(games({ seed: 2, seasons: 1 }), { xi: 0 })).toThrow(/two seasons/)
+  })
+})
+
+// Iteration 66: the dynamic challenger's bootstrap simulates seasons instead of resampling matches.
+describe('parametric bootstrap samples', () => {
+  it('poissonDraw has the asked mean', () => {
+    const rng = mulberry32(7)
+    const n = 20_000
+    let sum = 0
+    for (let i = 0; i < n; i++) sum += poissonDraw(1.4, rng)
+    expect(sum / n).toBeCloseTo(1.4, 1)
+    expect(poissonDraw(0, rng)).toBe(0)
+  })
+
+  it('keeps every fixture once, in kickoff order, with drawn scores; seeded, so reproducible', () => {
+    const games = [
+      { kickoff: '2026-01-03T15:00:00Z', home: 'B', away: 'A', hg: 0, ag: 0, extra: 1 },
+      { kickoff: '2026-01-01T15:00:00Z', home: 'A', away: 'B', hg: 9, ag: 9, extra: 2 },
+      { kickoff: '2026-01-02T15:00:00Z', home: 'C', away: 'A', hg: 0, ag: 0, extra: 3 },
+    ]
+    const g = { intercept: 0.2, home: 0.25 }
+    const sim = simulateScores(games, g, 0.04, mulberry32(1))
+    expect(sim.map((x) => [x.kickoff, x.home, x.away, x.extra])).toEqual([...games].sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map((x) => [x.kickoff, x.home, x.away, x.extra]))
+    for (const x of sim) for (const k of [x.hg, x.ag]) expect(Number.isInteger(k) && k >= 0).toBe(true)
+    expect(simulateScores(games, g, 0.04, mulberry32(1))).toEqual(sim)
+    expect(games[1].hg).toBe(9) // the input is not changed
+  })
+
+  it('a simulated league scores about as the globals say', () => {
+    const { matches } = syntheticLeague({ seed: 3 })
+    const games = matches.map((m) => ({ kickoff: m.date, home: m.home, away: m.away, hg: m.hg, ag: m.ag }))
+    const sim = simulateScores(games, { intercept: 0.1, home: 0.3 }, 0.02, mulberry32(2))
+    const meanHome = sim.reduce((a, x) => a + x.hg, 0) / sim.length
+    const meanAway = sim.reduce((a, x) => a + x.ag, 0) / sim.length
+    expect(meanHome).toBeGreaterThan(meanAway) // home advantage
+    expect(meanHome).toBeCloseTo(Math.exp(0.4), 0)
   })
 })
