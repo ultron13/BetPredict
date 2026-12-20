@@ -193,6 +193,12 @@ a market forecast feed a live e-value test. Once the market has clearly beaten t
 sources model row and the fetch log (`[model] … live monitor tripped`) say so. The league
 returns with the next `model:fit`, if the backtest still says "model".
 
+Status (2026-12-20): no model file is shipped yet. The chosen model is the static Dixon–Coles
+fit; the dynamic challenger and the 50/50 blend did not qualify. The last refit (E0 only) said
+`too_few`: 150 scored matches, 200 needed. Ship the file from the first refit that gives any
+division a `model` verdict. Loading more divisions with `history:load` may qualify one sooner
+than E0, which needs about five more rounds.
+
 To turn the model off at once, delete `config/models/football-dc.json` in a pull request. Each
 league then shows what it showed before: the market's probabilities, or none.
 

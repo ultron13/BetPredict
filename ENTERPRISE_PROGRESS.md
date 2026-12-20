@@ -583,9 +583,17 @@ final phase, not before.
   (141 KB without the one-line format), e.g. Arsenal v Chelsea home 0.629 with range
   0.548–0.710; E0's verdict there was `too_few` (150 scored matches of 200 needed), so it would
   not publish yet. Tests: `tests/scripts/dc-bootstrap.test.mjs`, `model-fit.test.mjs`.
-  - Debt: no model file is committed, so production publishes no model probabilities and these
-    ranges are not live. Committing one (and refitting within `MAX_FIT_AGE_DAYS` = 14) is a
-    product and data-licensing decision for the owner.
+  - Decided (2026-12-20, owner asked Claude to choose): the model is the static Dixon–Coles
+    fit (`football-dc.json`). In this fit the dynamic challenger was "not adopted" and the 50/50
+    blend's verdict was `too_few`. No file is committed yet. A refit on 2026-12-20 (E0 only,
+    1,130 matches to 2026-12-14) still says `too_few`: 150 scored matches against the closing
+    market, 200 needed. So a committed file would publish nothing, but it would start the
+    14-day staleness check in `/api/health` and the ops table. The gate's 200 is not lowered.
+    Ship the file when a weekly owner refit (OPERATIONS.md "Weekly model refit": owner runs
+    `history:load` on their machine; Claude does not fetch football-data.co.uk) gives any
+    division a `model` verdict. Rough timing: E0's held-out season adds about 10 scored
+    matches a round, so about five more rounds, around mid-to-late January 2027. Loading the
+    other default divisions (E1, SP1, D1, I1, F1 …) could qualify one sooner.
   - Debt: for the dynamic challenger the bootstrap resamples matches that a sequential filter
     reads in order, so its ranges are a rougher guide than the static fit's.
   - Debt: `model:fit` tests take about 12 s (was 6.6 s) because of the refits.
