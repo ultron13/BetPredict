@@ -7,7 +7,7 @@ import express from 'express'
 import { createApp } from '../../server/app.mjs'
 import { idempotency, memoryIdempotencyStore, redisIdempotencyStore, noIdempotency, HEADER, REPLAYED_HEADER, DONE_TTL_MS, PENDING_TTL_MS } from '../../server/idempotency.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
-import { slate, match } from '../fixtures.mjs'
+import { slate, match, partial } from '../fixtures.mjs'
 
 const H = { 'X-Requested-With': 'BetPredict' }
 const D = '2026-12-05'
@@ -145,7 +145,7 @@ describe('idempotency middleware', () => {
 
   it('noIdempotency passes through', () => {
     const next = vi.fn()
-    noIdempotency(/** @type {any} */ ({}), /** @type {any} */ ({}), next)
+    noIdempotency(partial({}), partial({}), next)
     expect(next).toHaveBeenCalled()
   })
 })

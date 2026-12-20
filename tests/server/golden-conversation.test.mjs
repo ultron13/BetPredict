@@ -83,7 +83,16 @@ const Q = {
   save: 'Save it as Weekend punt',
   impossible: 'Make one with odds between 500 and 1000 using 2 legs',
 }
+/**
+ * @typedef {import('../../server/slip-tools.mjs').ToolResult} ToolResult
+ * @typedef {import('../../shared/slip.mjs').SlipLeg} SlipLeg
+ * @typedef {{ fixtures?: ToolResult, built?: ToolResult, removed?: ToolResult, found?: ToolResult,
+ *   bogus?: ToolResult, picked?: NonNullable<ToolResult['selections']>[number], added?: ToolResult,
+ *   staked?: ToolResult, acc?: ToolResult, preds?: ToolResult, saved?: ToolResult, impossible?: ToolResult }} Memory
+ *   the tool results the scripted model keeps from earlier rounds (parsed from the JSON it was sent)
+ */
 // Shared across the turns of a run: what the "model" knows from earlier results.
+/** @param {Memory} memory */
 function turns(memory) {
   return {
     [Q.build]: [
@@ -146,8 +155,9 @@ const r2 = (x) => Math.round(x * 100) / 100
 const matchOf = (l) => l.matchId
 
 function conversation(signedIn) {
+  /** @type {Memory} */
   const memory = {}
-  /** @type {ReturnType<typeof setup> & { slip: { legs: any[], stake: number | null, currency: string }, memory: Record<string, any>, cookie?: string, savedView?: unknown, conversationId?: string }} */
+  /** @type {ReturnType<typeof setup> & { slip: { legs: SlipLeg[], stake: number | null, currency: string }, memory: Memory, cookie?: string, savedView?: unknown, conversationId?: string }} */
   const ctx = { ...setup(turns(memory)), slip: { legs: [], stake: null, currency: '' }, memory }
   beforeAll(async () => {
     if (signedIn) {

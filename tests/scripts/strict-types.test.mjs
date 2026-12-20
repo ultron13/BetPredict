@@ -179,4 +179,16 @@ describe('tsconfig.tests.json (the test check)', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
     expect(pkg.scripts.typecheck).toContain('tsc -p tsconfig.tests.json')
   })
+
+  // Iteration 61: no test casts to any. Bad input on purpose says so with @ts-expect-error, and
+  // deliberately partial data goes through partial() (tests/fixtures.mjs).
+  it('has no explicit any in a test file', () => {
+    const walk = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.(mjs|jsx|js)$/.test(e.name) ? [`${dir}/${e.name}`] : []))
+    const all = ['tests', 'e2e'].flatMap(walk).filter((f) => f !== 'tests/scripts/strict-types.test.mjs') // this file names the pattern
+    expect(all.length).toBeGreaterThan(200)
+    for (const f of all) {
+      const src = readFileSync(join(ROOT, f), 'utf8').replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
+      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b/)
+    }
+  })
 })
