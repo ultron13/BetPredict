@@ -459,11 +459,15 @@ final phase, not before.
   stand-ins (fetch, chat models, refreshers, timers, Blob, Redis), `slateCtx()`/`authState()` for
   context values, `partial()` for deliberately partial data, the settle tests' stores given the
   `olFixtures` and `saveLedgerDay` the code reads.
-- [ ] Debt found on the way: `forecastScores` (`scripts/lib/stats.mjs`) returns
-  `Record<string, unknown>`, so readers (the settlement-stats tests, the UI) cast; give it a
-  real return type. Tool results (`runTool`) are untyped JSON, read in two tests through a
-  `Record<string, any>` alias. `settle.mjs`'s `run` requires `saveLedgerDay` in its store type
-  although it checks for it; mark it optional.
+- [x] Loose types closed (iteration 60). `forecastScores` returns a typed `ForecastScores`
+  (per-forecaster `MeanScore`, `paired`, `excluded`, `calibration`), so the Analytics page and the
+  settlement-stats tests read it without casts; the UI's `MeanScore` now allows null scores, as the
+  stats send. `runTool` returns `ToolResult`, derived from the tool implementations (every field
+  any tool can return, each optional), so the assistant tests call it without an `any` alias.
+  `settle.mjs`'s `run` takes a typed `SettleStore` with `saveLedgerDay` optional, as the code
+  already treats it.
+- [ ] Debt: `tests/server/golden-conversation.test.mjs` still types its conversation state with
+  `any[]` legs and a `Record<string, any>` memory.
 
 ## Phase 2: Database, caching and data integrity
 

@@ -250,7 +250,6 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
   ])
 
   it('averages log loss, RPS and Brier per forecaster over scorable matches', () => {
-    /** @type {{ scores: Record<string, any> }} */
     const { scores } = computeStats([build()], new Date(NOW))
     // market: m1 (home), m2 (draw), b2 (away, two-way)
     expect(scores.market.n).toBe(3)
@@ -265,7 +264,6 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
   })
 
   it('compares the model with the market only on matches both forecast, with skill and Diebold–Mariano', () => {
-    /** @type {{ scores: Record<string, any> }} */
     const { scores } = computeStats([build()], new Date(NOW))
     const p = scores.paired
     expect(p.n).toBe(2)
@@ -277,7 +275,6 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
   })
 
   it('reports what it left out and why', () => {
-    /** @type {{ scores: Record<string, any> }} */
     const { scores } = computeStats([build()], new Date(NOW))
     expect(scores.excluded).toEqual({ inPlay: 2, unscorable: 3, unverifiedTiming: 1 })
     // unscorable: m4 (both forecasters, no score) and b1 (tie in a two-way market);
@@ -286,14 +283,12 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
 
   it('a stored vector that is not a distribution is counted as unscorable, never scored', () => {
     const s = slate('2026-12-01', [{ key: 'football', matches: [fm('bad', '1-0', [0.9, 0.9, 0.9], null)] }])
-    /** @type {{ scores: Record<string, any> }} */
     const { scores } = computeStats([s], new Date(NOW))
     expect(scores.market.n).toBe(0)
     expect(scores.excluded.unscorable).toBe(1)
   })
 
   it('is empty, not zero, without settled forecasts', () => {
-    /** @type {{ scores: Record<string, any> }} */
     const { scores } = computeStats([slate()], new Date(NOW))
     expect(scores.market).toEqual({ n: 0, logLoss: null, rps: null, brier: null })
     expect(scores.paired).toBeNull()
@@ -301,7 +296,6 @@ describe('proper scores of frozen forecasts (A2 slice 3b)', () => {
 
   it('a certain forecast that misses gets a large finite log loss, not Infinity', () => {
     const s = slate('2026-12-01', [{ key: 'football', matches: [fm('z', '0-1', [1, 0, 0], null)] }])
-    /** @type {{ scores: Record<string, any> }} */
     const { scores } = computeStats([s], new Date(NOW))
     expect(Number.isFinite(scores.market.logLoss)).toBe(true)
     expect(scores.market.logLoss).toBeGreaterThan(30)

@@ -92,8 +92,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
   })()
   const srcName = (/** @type {string} */ k) => sourcesMap[k]?.name || k
   // Each forecaster's calibrationReport (stats.scores is built by computeScores).
-  const calibration = /** @type {Record<string, import('../components/charts.jsx').CalibrationReport | undefined> | undefined} */ (
-    /** @type {{ calibration?: unknown } | undefined} */ (stats.scores)?.calibration)
+  const calibration = stats.scores?.calibration
 
   return (
     <div className="page page--analytics">

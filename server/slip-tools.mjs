@@ -294,7 +294,7 @@ function slateFor(state, date) {
  * Before 2026-12-14 only one team's listed name worked: "Espanyol v Celta Vigo", the fixture
  * as shown, and "Tottenham" for "Spurs" were "No match".
  * @param {ToolSlate} slate @param {string} text @param {ToolState | null} [state]
- * @returns {Located | { error: string, candidates?: unknown[] }}
+ * @returns {Located | { error: string, candidates?: Array<ReturnType<typeof fixtureView>> }}
  */
 function resolveMatch(slate, text, state = null) {
   const all = matchesOf(slate)
@@ -346,10 +346,24 @@ function statsView(m, sport, status) {
 }
 
 /**
+ * A tool's result, sent to the model as JSON: one of the shapes the tools return, typed as every
+ * field any of them can carry, each optional. Derived from the tools, so it cannot drift.
+ * @template U
+ * @typedef {{ [K in U extends unknown ? keyof U : never]?: U extends unknown ? (K extends keyof U ? U[K] : never) : never }} AnyOf
+ */
+/** @typedef {AnyOf<Awaited<ReturnType<typeof callTool>>>} ToolResult */
+
+/**
+ * Run one assistant tool against the slate and the slip in `state`.
  * @param {string} name @param {unknown} args @param {ToolState} state
- * @returns {Promise<Record<string, unknown>>}
+ * @returns {Promise<ToolResult>}
  */
 export async function runTool(name, args, state) {
+  return callTool(name, args, state)
+}
+
+/** @param {string} name @param {unknown} args @param {ToolState} state */
+async function callTool(name, args, state) {
   const invalid = validateArgs(name, args)
   if (invalid) return { error: invalid }
   const { slate } = state
@@ -371,7 +385,12 @@ export async function runTool(name, args, state) {
   const needDay = () => (a.date && !day ? { error: `There is no slate for ${a.date}: selections come from the current slate, the retained days, or tomorrow and the day after once published.` } : needSlate())
   // A selection id starts with its day: found on that day's slate.
   const selectionOn = (/** @type {unknown} */ id) => findSelection((typeof id === 'string' && slateFor(state, id.split('|')[0])) || slate, id)
-  /** @param {SlipLeg[]} legs @param {Partial<ToolSlip>} [extra] */
+  /**
+   * Apply a change to the slip. The result also names the remarks some tools add to it (a note,
+   * what was removed or loaded), so the tool result type keeps them.
+   * @param {SlipLeg[]} legs @param {Partial<ToolSlip>} [extra]
+   * @returns {{ ok: boolean, accumulator: ReturnType<typeof slipView>, note?: string, removed?: string, loaded?: string }}
+   */
   const change = (legs, extra = {}) => {
     state.slip = { ...state.slip, legs, ...extra }
     state.changed = true

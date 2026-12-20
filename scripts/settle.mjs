@@ -63,6 +63,14 @@ const ROOT = join(__dirname, '..')
 export const DATA = join(ROOT, 'public', 'data')
 const ENV_FILE = join(ROOT, '.env')
 
+/**
+ * The store calls `run` makes. Archiving the track record (`saveLedgerDay`) is optional: without
+ * it the run settles the slates and skips the archive.
+ * @typedef {{ getClient: typeof getClient, getSlate: typeof getSlate, listDates: typeof listDates,
+ *   saveSlate: typeof saveSlate, saveLedgerDay?: typeof saveLedgerDay, closeStore: typeof closeStore }} SettleStore
+ */
+
+/** @param {{ dataDir?: string | null, store?: SettleStore, collect?: typeof collectResults, fetchHtml?: typeof getHtml, env?: NodeJS.ProcessEnv, now?: () => Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
 export async function run({ dataDir = /** @type {string | null} */ (DATA), store = { getClient, getSlate, listDates, saveSlate, saveLedgerDay, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
   await store.getClient()
   try {
