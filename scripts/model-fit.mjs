@@ -127,8 +127,11 @@ export function formatModelFile(file) {
   return `${text.replace(/"@@((?:[^"\\]|\\.)*)@@"/g, (_, s) => JSON.parse(`"${s}"`))}\n`
 }
 
-/** @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
-export async function run({ argv = process.argv.slice(2), now = new Date(), log = console } = {}) {
+/**
+ * @param {{ argv?: string[], now?: Date, log?: Pick<Console, 'log' | 'warn' | 'error'>, draws?: number }} [opts]
+ *   `draws`: bootstrap refits per division (tests use fewer; 0 stores none)
+ */
+export async function run({ argv = process.argv.slice(2), now = new Date(), log = console, draws = BOOTSTRAP_DRAWS } = {}) {
   let args
   try { args = parseArgs(argv) } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -152,7 +155,7 @@ export async function run({ argv = process.argv.slice(2), now = new Date(), log 
       const rows = []
       for (const [, name] of files[div]) rows.push(...parseFootballDataCsv(await readFile(join(args.dir, name), 'utf8')))
       const games = toGames(rows)
-      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid, sparse: args.sparse }), { sparse: args.sparse })
+      const e = divisionEntry(games, backtestDivision(games, { grid: args.grid, sparse: args.sparse }), { sparse: args.sparse, draws })
       divisions[div] = e
       log.log(`[model:fit] ${div}: fitted ${e.teams.length} teams on ${e.matches} matches to ${e.fitDate}, ξ ${e.xi}; verdict ${e.verdict.kind} (${e.verdict.text}; against ${e.verdict.benchmark.pinnacle} Pinnacle and ${e.verdict.benchmark.average} market-average closing prices); 50/50 blend ${e.verdict.pool?.kind ?? '—'}; dynamic strengths ${e.dynamic ? (e.dynamic.adopted ? `adopted (κ ${e.dynamic.kappa})` : 'not adopted') : '—'}`)
     } catch (err) {

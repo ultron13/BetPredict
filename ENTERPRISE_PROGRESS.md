@@ -596,7 +596,10 @@ final phase, not before.
     other default divisions (E1, SP1, D1, I1, F1 …) could qualify one sooner.
   - Debt: for the dynamic challenger the bootstrap resamples matches that a sequential filter
     reads in order, so its ranges are a rougher guide than the static fit's.
-  - Debt: `model:fit` tests take about 12 s (was 6.6 s) because of the refits.
+  - [x] Debt closed (iteration 65): the `model:fit` tests took about 12 s (6.6 s before the
+    refits). `run` takes `draws` (default `BOOTSTRAP_DRAWS`, 100), so tests that do not check
+    the bootstrap pass 0 and the one that does uses 25, with the default asserted. Now about
+    8 s; the rest is the backtest itself.
 - [x] **+EV on the match list and an EV filter** (iteration 35, 2026-12-18). `bestValue`
   (`shared/value.mjs`) gives a match's highest-EV outcome that is +EV across its whole 95 %
   interval at the best bookmaker price, against the margin-free market consensus; a model
