@@ -213,7 +213,18 @@ function scoreOne(v, o) {
   return { logLoss: logLoss(floored(v), o), rps: rps(v, o), brier: brier(v, o) }
 }
 
-const meanOf = (/** @type {MatchScore[]} */ rows) => {
+/**
+ * @typedef {{ n: number, logLoss: number | null, rps: number | null, brier: number | null }} MeanScore
+ *   a forecaster's average scores (null with no scored match)
+ * @typedef {{ n: number, model: MeanScore, market: MeanScore, skill: Record<string, number | null>,
+ *   dm: ReturnType<typeof dieboldMariano> | null }} PairedScores the model against the market on matches both forecast
+ * @typedef {{ market: MeanScore, model: MeanScore, paired: PairedScores | null,
+ *   excluded: { inPlay: number, unscorable: number, unverifiedTiming: number },
+ *   calibration: Record<string, ReturnType<typeof calibrationReport>> }} ForecastScores stats.scores
+ */
+
+/** @param {MatchScore[]} rows @returns {MeanScore} */
+const meanOf = (rows) => {
   const n = rows.length
   const avg = (/** @type {Rule} */ k) => (n ? rows.reduce((s, r) => s + r[k], 0) / n : null)
   return { n, logLoss: avg('logLoss'), rps: avg('rps'), brier: avg('brier') }
@@ -222,6 +233,7 @@ const meanOf = (/** @type {MatchScore[]} */ rows) => {
 /**
  * Score the frozen forecasts of the given matches. See the block comment above.
  * @param {StatsMatch[]} matches
+ * @returns {ForecastScores}
  */
 export function forecastScores(matches) {
   /** @type {Record<string, MatchScore[]>} */
@@ -261,13 +273,12 @@ export function forecastScores(matches) {
     }
     if (row.market && row.model) pairs.push({ market: row.market, model: row.model })
   }
-  /** @type {Record<string, unknown>} */
-  const out = Object.fromEntries(FORECASTERS.map((f) => [f, meanOf(per[f] ?? [])]))
-  out.paired = null
+  /** @type {PairedScores | null} */
+  let paired = null
   if (pairs.length) {
     const model = meanOf(pairs.map((r) => r.model))
     const market = meanOf(pairs.map((r) => r.market))
-    out.paired = {
+    paired = {
       n: pairs.length,
       model,
       market,
@@ -275,9 +286,13 @@ export function forecastScores(matches) {
       dm: pairs.length >= 2 ? dieboldMariano(pairs.map((r) => r.model.logLoss), pairs.map((r) => r.market.logLoss)) : null,
     }
   }
-  out.excluded = excluded
-  out.calibration = Object.fromEntries(FORECASTERS.map((f) => [f, calibrationReport(vecs[f]?.v ?? [], vecs[f]?.o ?? [])]))
-  return out
+  return {
+    market: meanOf(per.market ?? []),
+    model: meanOf(per.model ?? []),
+    paired,
+    excluded,
+    calibration: Object.fromEntries(FORECASTERS.map((f) => [f, calibrationReport(vecs[f]?.v ?? [], vecs[f]?.o ?? [])])),
+  }
 }
 
 /** Below this many one-vs-rest points the reliability diagram is not drawn (too few per bin). */

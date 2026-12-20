@@ -13,7 +13,7 @@ const signedPct = (x) => (typeof x === 'number' && Number.isFinite(x) ? `${x > 0
 const fp = (p) => (p < 0.001 ? '< 0.001' : p.toFixed(3))
 
 /** @typedef {'market' | 'model'} Forecaster */
-/** @typedef {{ n: number, logLoss: number, rps: number, brier: number }} MeanScore */
+/** @typedef {{ n: number, logLoss: number | null, rps: number | null, brier: number | null }} MeanScore */
 /**
  * The model-versus-market comparison on matches both forecast (scripts/lib/stats.mjs).
  * @typedef {{ n: number, model?: MeanScore, market?: MeanScore, skill: Record<string, number | null>,

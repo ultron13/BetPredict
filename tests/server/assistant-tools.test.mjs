@@ -10,9 +10,6 @@ import { slipSummary, findSelection } from '../../shared/slip.mjs'
 import { tip, match, slate } from '../fixtures.mjs'
 import { STEP_TEXT } from '../../src/lib/assistant.js'
 
-/** A tool's result, read as the JSON the model gets. @type {(...a: Parameters<typeof runTool>) => Promise<Record<string, any>>} */
-const tool = runTool
-
 const D = '2026-12-04'
 const PREV = '2026-12-03'
 const key = (m, market, pick, d = D) => `${d}|football|${m}|${market}|${pick}`
@@ -97,22 +94,22 @@ describe('schemas (AI-TOOL-08, AI-TOOL-09)', () => {
 describe('get_fixtures (AI-TOOL-01)', () => {
   it('lists only the slate\'s fixtures for the date, sport and status', async () => {
     const st = state()
-    const all = await tool('get_fixtures', {}, st)
+    const all = await runTool('get_fixtures', {}, st)
     expect(all).toMatchObject({ date: D, total: 4, counts: { open: 4, settled: 0 } })
     expect(all.fixtures[0]).toEqual({ match_id: `${D}|football|ars-che`, match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', kickoff: '15:00 (as listed by the source; time zone not stated)', status: 'open', predictions: 6, expert_sources: 3, agreement: 'unanimous, 3 of 3' })
-    expect((await tool('get_fixtures', { sport: 'basketball' }, st)).fixtures.map((f) => f.match)).toEqual(['Celtics v Knicks'])
-    expect(await tool('get_fixtures', { limit: 2, sport: 'football' }, st)).toMatchObject({ total: 3, counts: { open: 3, settled: 0 }, fixtures: [{}, {}] })
-    const prev = await tool('get_fixtures', { date: PREV, status: 'settled' }, st)
+    expect((await runTool('get_fixtures', { sport: 'basketball' }, st)).fixtures.map((f) => f.match)).toEqual(['Celtics v Knicks'])
+    expect(await runTool('get_fixtures', { limit: 2, sport: 'football' }, st)).toMatchObject({ total: 3, counts: { open: 3, settled: 0 }, fixtures: [{}, {}] })
+    const prev = await runTool('get_fixtures', { date: PREV, status: 'settled' }, st)
     expect(prev.fixtures).toEqual([expect.objectContaining({ match: 'Oldtown v Newtown', status: 'settled', score: '2-0' })])
-    expect((await tool('get_fixtures', { date: PREV, status: 'open' }, st))).toEqual({ date: PREV, total: 0, counts: { open: 0, settled: 1 }, fixtures: [], reason: `No open fixtures on the ${PREV} slate.` })
-    expect((await tool('get_fixtures', { sport: 'cricket' }, st)).reason).toBe(`No fixtures for cricket on the ${D} slate.`)
+    expect((await runTool('get_fixtures', { date: PREV, status: 'open' }, st))).toEqual({ date: PREV, total: 0, counts: { open: 0, settled: 1 }, fixtures: [], reason: `No open fixtures on the ${PREV} slate.` })
+    expect((await runTool('get_fixtures', { sport: 'cricket' }, st)).reason).toBe(`No fixtures for cricket on the ${D} slate.`)
   })
   it('an empty date is an explicit empty result with the reason', async () => {
     const st = state()
-    expect(await tool('get_fixtures', { date: '2026-12-09' }, st)).toEqual({ date: '2026-12-09', total: 0, fixtures: [], reason: `There is no slate for 2026-12-09 yet: slates are published daily, the latest is ${D}.` })
-    expect((await tool('get_fixtures', { date: '2026-10-01' }, st)).reason).toBe(`There is no slate for 2026-10-01: the retained window is ${PREV} to ${D}.`)
-    expect((await tool('get_fixtures', { date: D }, { ...st, retained: undefined })).total).toBe(4) // current slate without an index
-    expect((await tool('get_fixtures', { date: PREV }, { ...st, retained: { dates: [], slates: [] } })).reason).toBe('No slates are retained.')
+    expect(await runTool('get_fixtures', { date: '2026-12-09' }, st)).toEqual({ date: '2026-12-09', total: 0, fixtures: [], reason: `There is no slate for 2026-12-09 yet: slates are published daily, the latest is ${D}.` })
+    expect((await runTool('get_fixtures', { date: '2026-10-01' }, st)).reason).toBe(`There is no slate for 2026-10-01: the retained window is ${PREV} to ${D}.`)
+    expect((await runTool('get_fixtures', { date: D }, { ...st, retained: undefined })).total).toBe(4) // current slate without an index
+    expect((await runTool('get_fixtures', { date: PREV }, { ...st, retained: { dates: [], slates: [] } })).reason).toBe('No slates are retained.')
   })
 })
 
@@ -127,16 +124,16 @@ describe('get_fixtures over the next days and by expert coverage', () => {
   it('reaches tomorrow\'s slate saved ahead, sorts by expert sources, and its ids work in the match tools', async () => {
     const st = state()
     st.retained = { ...st.retained, ahead: [tomorrow()] }
-    const out = await tool('get_fixtures', { date: NEXT, sort: 'experts' }, st)
+    const out = await runTool('get_fixtures', { date: NEXT, sort: 'experts' }, st)
     expect(out).toMatchObject({ date: NEXT, total: 2 })
     expect(out.fixtures.map((f) => [f.match, f.expert_sources, f.agreement])).toEqual([['Juventus v Monza', 3, 'unanimous, 3 of 3'], ['Onetown v Twotown', 1, 'single, 1 of 1']])
-    expect((await tool('get_fixtures', { date: NEXT }, st)).fixtures[0].match).toBe('Onetown v Twotown') // kick-off order by default
-    const preds = await tool('get_match_predictions', { match: out.fixtures[0].match_id }, st)
+    expect((await runTool('get_fixtures', { date: NEXT }, st)).fixtures[0].match).toBe('Onetown v Twotown') // kick-off order by default
+    const preds = await runTool('get_match_predictions', { match: out.fixtures[0].match_id }, st)
     expect(preds).toMatchObject({ match: 'Juventus v Monza', expert_consensus: { experts: 3, status: 'unanimous' } })
-    expect(await tool('get_match_statistics', { match: out.fixtures[0].match_id }, st)).toMatchObject({ match: 'Juventus v Monza' })
-    expect((await tool('get_match_predictions', { match: `${NEXT}|football|nope` }, st)).error).toBe(`No match with id ${NEXT}|football|nope on the ${NEXT} slate. Use get_fixtures.`)
+    expect(await runTool('get_match_statistics', { match: out.fixtures[0].match_id }, st)).toMatchObject({ match: 'Juventus v Monza' })
+    expect((await runTool('get_match_predictions', { match: `${NEXT}|football|nope` }, st)).error).toBe(`No match with id ${NEXT}|football|nope on the ${NEXT} slate. Use get_fixtures.`)
     // A retained past day's id works the same way.
-    expect(await tool('get_match_predictions', { match: `${PREV}|football|old` }, st)).toMatchObject({ match: 'Oldtown v Newtown' })
+    expect(await runTool('get_match_predictions', { match: `${PREV}|football|old` }, st)).toMatchObject({ match: 'Oldtown v Newtown' })
   })
 })
 
@@ -151,23 +148,23 @@ describe('building from another day', () => {
   const st = () => { const x = state(); x.retained = { ...x.retained, ahead: [tomorrow()] }; return x }
   it('build_accumulator, find_selections and get_match_options take a date', async () => {
     const s1 = st()
-    const built = await tool('build_accumulator', { legs: 3, date: NEXT }, s1)
+    const built = await runTool('build_accumulator', { legs: 3, date: NEXT }, s1)
     expect(built.ok).toBe(true)
     expect(s1.slip.legs).toHaveLength(3)
     expect(s1.slip.legs.every((l) => l.date === NEXT && l.home.startsWith('Next'))).toBe(true)
-    const found = await tool('find_selections', { date: NEXT, limit: 2 }, st())
+    const found = await runTool('find_selections', { date: NEXT, limit: 2 }, st())
     expect(found.total).toBeGreaterThan(0)
     expect(found.selections[0].id.startsWith(`${NEXT}|`)).toBe(true)
-    const opts = await tool('get_match_options', { team: 'Nexta', date: NEXT }, st())
+    const opts = await runTool('get_match_options', { team: 'Nexta', date: NEXT }, st())
     expect(opts.matches[0].match).toBe('Nexta v Othera')
   })
   it('a selection id from tomorrow is added and priced on tomorrow\'s slate', async () => {
     const s2 = st()
-    const { selections } = await tool('find_selections', { date: NEXT, limit: 1 }, s2)
-    const added = await tool('add_selection', { selection_id: selections[0].id }, s2)
+    const { selections } = await runTool('find_selections', { date: NEXT, limit: 1 }, s2)
+    const added = await runTool('add_selection', { selection_id: selections[0].id }, s2)
     expect(added.ok).toBe(true)
     expect(s2.slip.legs[0].date).toBe(NEXT)
-    const calc = await tool('calculate_accumulator', { selection_ids: [selections[0].id] }, s2)
+    const calc = await runTool('calculate_accumulator', { selection_ids: [selections[0].id] }, s2)
     expect(calc.error).toBeUndefined()
   })
   it('with no estimated chances, builds from expert picks and tells the model the chance is unknown', async () => {
@@ -175,14 +172,14 @@ describe('building from another day', () => {
       id, home: `Ex${id}`, away: `Opp${id}`, probs: null, tips: [tip('sm', 'Match Result', `Ex${id} to win`), tip('sk', 'Total Goals', 'Over 2.5')],
     })) }])
     const x = state(); x.retained = { ...x.retained, ahead: [day] }
-    const out = await tool('build_accumulator', { legs: 2, date: NEXT }, x)
+    const out = await runTool('build_accumulator', { legs: 2, date: NEXT }, x)
     expect(out.ok).toBe(true)
     expect(out.note).toMatch(/combined chance and odds are unknown/)
     expect(x.slip.legs.map((l) => l.matchId).sort()).toEqual(['p', 'q'])
   })
   it('a day with no slate is an error, not today\'s matches', async () => {
     const s3 = st()
-    const out = await tool('build_accumulator', { legs: 2, date: '2026-12-09' }, s3)
+    const out = await runTool('build_accumulator', { legs: 2, date: '2026-12-09' }, s3)
     expect(out.error).toMatch(/^There is no slate for 2026-12-09/)
     expect(s3.slip.legs).toEqual([])
   })
@@ -198,15 +195,15 @@ describe('matches that have kicked off', () => {
   }
   it('are not offered, added or listed with picks', async () => {
     const x = started()
-    const found = await tool('find_selections', { limit: 25 }, x)
+    const found = await runTool('find_selections', { limit: 25 }, x)
     expect(found.selections.some((o) => o.match === 'Arsenal v Chelsea')).toBe(false)
     expect(found.selections.some((o) => o.match === 'Leeds v Hull')).toBe(true)
-    const add = await tool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, x)
+    const add = await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, x)
     expect(add.error).toBe('Arsenal v Chelsea has already kicked off, so it cannot be added. Use find_selections for matches still to play.')
     expect(x.slip.legs).toEqual([])
-    const opts = await tool('get_match_options', { team: 'Chelsea' }, x)
+    const opts = await runTool('get_match_options', { team: 'Chelsea' }, x)
     expect(opts.matches[0]).toMatchObject({ match: 'Arsenal v Chelsea', started: true, options: [] })
-    const built = await tool('build_accumulator', { legs: 1, market: 'result' }, x)
+    const built = await runTool('build_accumulator', { legs: 1, market: 'result' }, x)
     expect(x.slip.legs.map((l) => l.matchId)).not.toContain('ars-che')
     expect(built.ok ?? built.error).toBeTruthy()
   })
@@ -217,15 +214,15 @@ describe('get_match_predictions (AI-TOOL-02)', () => {
     const stats = { dependence: null, consensusModel: { confusion: {}, favourite: { n: 40, hits: 20, rate: 0.5 } } }
     // Three home picks, ρ unmeasured → they count as one pick at accuracy 0.5:
     // market (0.5, 0.25, 0.25) → 0.25 : 0.0625 : 0.0625 → 66.7 %, 16.7 %, 16.7 %.
-    const out = await tool('get_match_predictions', { match: 'Chelsea' }, state({ stats }))
+    const out = await runTool('get_match_predictions', { match: 'Chelsea' }, state({ stats }))
     expect(out.consensus_probability).toMatchObject({ home_win: '66.7%', draw: '16.7%', away_win: '16.7%', market_alone: { home_win: '50%', draw: '25%', away_win: '25%' } })
-    expect(out.consensus_probability.basis).toContain('source dependence is not measured, so the picks count as one')
-    const measured = await tool('get_match_predictions', { match: 'Chelsea' }, state({ stats: { ...stats, dependence: { rho: 0.5 } } }))
+    expect(/** @type {{ basis: string }} */ (out.consensus_probability).basis).toContain('source dependence is not measured, so the picks count as one')
+    const measured = await runTool('get_match_predictions', { match: 'Chelsea' }, state({ stats: { ...stats, dependence: { rho: 0.5 } } }))
     expect(measured.expert_consensus.independent_sources).toBe(1.5) // 3 / (1 + 2 · 0.5)
-    expect(measured.consensus_probability.basis).toContain('the picks count as 1.5 independent ones')
+    expect(/** @type {{ basis: string }} */ (measured.consensus_probability).basis).toContain('the picks count as 1.5 independent ones')
   })
   it('every tip with its provider, the consensus counts, % and the agreement-not-probability note', async () => {
-    const out = await tool('get_match_predictions', { match: 'Chelsea' }, state())
+    const out = await runTool('get_match_predictions', { match: 'Chelsea' }, state())
     expect(out.match).toBe('Arsenal v Chelsea')
     expect(out.predictions).toHaveLength(6)
     expect(out.predictions[2]).toEqual({ provider: 'fw', kind: 'expert', market: 'Match Result', pick: 'Arsenal to win', odds: 2.1, odds_kind: 'quoted by source', confidence: '4/5 as stated by the provider' })
@@ -239,14 +236,14 @@ describe('get_match_predictions (AI-TOOL-02)', () => {
     // One settled priced match is far below the 30 needed to measure the favourite's hit rate.
     expect(out.consensus_probability).toMatch(/^not available: it needs a bookmaker price/)
     expect(out).toMatchObject({ bookmaker_market_favours: 'home win', model_favours: 'home win' })
-    const byId = await tool('get_match_predictions', { match: `${D}|football|lee-hul` }, state())
+    const byId = await runTool('get_match_predictions', { match: `${D}|football|lee-hul` }, state())
     expect(byId.expert_consensus).toMatchObject({ experts: 1, leading: 'draw', status: 'single' })
   })
 })
 
 describe('get_match_statistics (AI-TOOL-03)', () => {
   it('returns only data that exists; form, head-to-head and injuries are unavailable', async () => {
-    const out = await tool('get_match_statistics', { match: 'chelsea' }, state())
+    const out = await runTool('get_match_statistics', { match: 'chelsea' }, state())
     expect(out).toMatchObject({
       match: 'Arsenal v Chelsea', sport: 'football', league: 'Premier League', result: null,
       probabilities: { home_win: '50%', draw: '25%', away_win: '25%', source: 'bookmaker prices (margin removed)' },
@@ -267,7 +264,7 @@ describe('get_match_statistics (AI-TOOL-03)', () => {
       { provider: 'BetPredict Model', record: 'no settled predictions in the window' },
       { provider: 'The Odds API', record: 'no settled predictions in the window' },
     ])
-    const bare = await tool('get_match_statistics', { match: 'Leeds' }, state())
+    const bare = await runTool('get_match_statistics', { match: 'Leeds' }, state())
     expect(bare.probabilities).toBe('unavailable: no probability strip for this match')
     expect(bare.goal_model).toBe('unavailable: no bookmaker prices to fit a goal model')
   })
@@ -280,7 +277,7 @@ describe('finding a match by name (2026-12-14)', () => {
     match({ id: 'atm-get', home: 'Atlético Madrid', away: 'Getafe' }),
   ] }])
   const st = () => ({ slate: sl, slip: { legs: [] }, sources: sl.sources, now: new Date('2026-12-14T08:00:00Z') })
-  const find = async (q) => (await tool('get_match_predictions', { match: q }, st())).match ?? 'none'
+  const find = async (q) => (await runTool('get_match_predictions', { match: q }, st())).match ?? 'none'
   it('takes the fixture as shown, either order, with v, vs or -', async () => {
     expect(await find('Espanyol v Celta Vigo')).toBe('Espanyol v Celta Vigo')
     expect(await find('celta vigo vs espanyol')).toBe('Espanyol v Celta Vigo')
@@ -292,31 +289,31 @@ describe('finding a match by name (2026-12-14)', () => {
     expect(await find('Atletico')).toBe('Atlético Madrid v Getafe')
   })
   it('the team filters of get_match_options and find_selections know teams the same way', async () => {
-    expect((await tool('get_match_options', { team: 'Tottenham' }, st())).matches.map((x) => x.match)).toEqual(['Hull City v Spurs'])
-    const sel = await tool('find_selections', { team: 'Hull v Tottenham' }, st())
+    expect((await runTool('get_match_options', { team: 'Tottenham' }, st())).matches.map((x) => x.match)).toEqual(['Hull City v Spurs'])
+    const sel = await runTool('find_selections', { team: 'Hull v Tottenham' }, st())
     expect(sel.total).toBeGreaterThan(0)
     expect(new Set(sel.selections.map((x) => x.match))).toEqual(new Set(['Hull City v Spurs']))
-    expect((await tool('find_selections', { team: 'Atletico' }, st())).selections.every((x) => x.match === 'Atlético Madrid v Getafe')).toBe(true)
+    expect((await runTool('find_selections', { team: 'Atletico' }, st())).selections.every((x) => x.match === 'Atlético Madrid v Getafe')).toBe(true)
   })
   it('still finds nothing for a pair that is not a fixture', async () => {
-    expect((await tool('get_match_predictions', { match: 'Espanyol v Getafe' }, st())).error).toMatch(/^No match on the 2026-12-14 slate involves/)
+    expect((await runTool('get_match_predictions', { match: 'Espanyol v Getafe' }, st())).error).toMatch(/^No match on the 2026-12-14 slate involves/)
   })
 })
 
 describe('anti-hallucination (AI-TOOL-07)', () => {
   it('teams, match ids and selection ids not on the slate are errors and nothing changes', async () => {
     const st = state()
-    expect(await tool('get_match_predictions', { match: 'Real Madrid' }, st)).toEqual({ error: `No match on the ${D} slate involves "Real Madrid".` })
-    expect((await tool('get_match_statistics', { match: `${D}|football|nope` }, st)).error).toMatch(/^No match with id/)
+    expect(await runTool('get_match_predictions', { match: 'Real Madrid' }, st)).toEqual({ error: `No match on the ${D} slate involves "Real Madrid".` })
+    expect((await runTool('get_match_statistics', { match: `${D}|football|nope` }, st)).error).toMatch(/^No match with id/)
     // A retained day's id is found on that day's slate (2026-12-14); a day not held is not.
-    expect(await tool('get_match_statistics', { match: `${PREV}|football|old` }, st)).toMatchObject({ match: 'Oldtown v Newtown' })
-    expect((await tool('get_match_statistics', { match: '2026-11-01|football|old' }, st)).error).toMatch(/^No match with id/)
-    const amb = await tool('get_match_predictions', { match: 'Arsenal' }, st)
+    expect(await runTool('get_match_statistics', { match: `${PREV}|football|old` }, st)).toMatchObject({ match: 'Oldtown v Newtown' })
+    expect((await runTool('get_match_statistics', { match: '2026-11-01|football|old' }, st)).error).toMatch(/^No match with id/)
+    const amb = await runTool('get_match_predictions', { match: 'Arsenal' }, st)
     expect(amb.error).toBe('"Arsenal" fits 2 matches; ask the user which one, or use a match id.')
     expect(amb.candidates.map((c) => c.match)).toEqual(['Arsenal v Chelsea', 'Arsenal U21 v Spurs U21'])
-    expect((await tool('get_match_predictions', { match: '  ' }, st)).error).toBe('Give a team name or a match id.')
-    expect((await tool('calculate_accumulator', { selection_ids: [key('ars-che', 'Match Result', 'Arsenal to win'), 'made-up'] }, st)).error).toBe('Unknown selection id(s): made-up. Use find_selections or get_match_options.')
-    expect((await tool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Real Madrid to win') }, st)).error).toMatch(/Unknown selection id/)
+    expect((await runTool('get_match_predictions', { match: '  ' }, st)).error).toBe('Give a team name or a match id.')
+    expect((await runTool('calculate_accumulator', { selection_ids: [key('ars-che', 'Match Result', 'Arsenal to win'), 'made-up'] }, st)).error).toBe('Unknown selection id(s): made-up. Use find_selections or get_match_options.')
+    expect((await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Real Madrid to win') }, st)).error).toMatch(/Unknown selection id/)
     expect(st.slip.legs).toEqual([])
     expect(st.changed).toBe(false)
   })
@@ -326,7 +323,7 @@ describe('calculate_accumulator (AI-TOOL-04)', () => {
   it('equals slipSummary for the same legs and stake, and does not change the slip', async () => {
     const st = state()
     const ids = [key('ars-che', 'Match Result', 'Arsenal to win'), key('ars-che', 'Total Goals', 'Over 2.5')]
-    const out = await tool('calculate_accumulator', { selection_ids: ids, stake: 100 }, st)
+    const out = await runTool('calculate_accumulator', { selection_ids: ids, stake: 100 }, st)
     const legs = ids.map((id) => findSelection(st.slate, id))
     const want = slipSummary({ legs, stake: 100 })
     expect(out.accumulator_unchanged).toBe(true)
@@ -337,10 +334,10 @@ describe('calculate_accumulator (AI-TOOL-04)', () => {
     // The bookmaker price (1.95) is preferred to the model's fair 2.00: 1.95 × 1.82 = 3.549 → 3.55;
     // R100 × 3.549 = 354.90 (returns use the unrounded product).
     expect(out.calculation).toMatchObject({ combined_odds: 3.55, potential_return: '354.90' })
-    expect((await tool('calculate_accumulator', {}, st)).error).toMatch(/^No legs/)
-    await tool('add_selection', { selection_id: ids[0] }, st)
+    expect((await runTool('calculate_accumulator', {}, st)).error).toMatch(/^No legs/)
+    await runTool('add_selection', { selection_id: ids[0] }, st)
     st.slip.stake = 10
-    expect((await tool('calculate_accumulator', {}, st)).calculation).toMatchObject({ combined_odds: 1.95, potential_return: '19.50' })
+    expect((await runTool('calculate_accumulator', {}, st)).calculation).toMatchObject({ combined_odds: 1.95, potential_return: '19.50' })
   })
 })
 
@@ -353,28 +350,28 @@ describe('saved accumulators (AI-TOOL-05, AI-TOOL-06)', () => {
   }
   it('signed out: every account tool says sign-in is required', async () => {
     for (const [t, a] of /** @type {Array<[string, object]>} */ ([['save_accumulator', {}], ['list_saved_accumulators', {}], ['load_saved_accumulator', { id: 'x' }]])) {
-      expect((await tool(t, a, state())).error).toBe('sign_in_required')
+      expect((await runTool(t, a, state())).error).toBe('sign_in_required')
     }
   })
   it('saves, lists and loads, owner-scoped; loading replaces the slip and reports the change', async () => {
     const { db, ann, bob, getDb } = await signedIn()
     const st = state({ user: ann, getDb })
-    expect((await tool('save_accumulator', {}, st)).error).toMatch(/empty/)
-    await tool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
-    await tool('set_stake', { stake: 25, currency: 'R' }, st)
-    const saved = await tool('save_accumulator', { name: 'Saturday' }, st)
+    expect((await runTool('save_accumulator', {}, st)).error).toMatch(/empty/)
+    await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
+    await runTool('set_stake', { stake: 25, currency: 'R' }, st)
+    const saved = await runTool('save_accumulator', { name: 'Saturday' }, st)
     expect(saved).toEqual({ ok: true, id: expect.any(String), name: 'Saturday', categories: ['low-leg', 'daily', 'custom'] })
     expect(await db.getAccumulator(ann.id, saved.id)).toMatchObject({ name: 'Saturday', stake: 25, currency: 'R' })
 
-    const list = await tool('list_saved_accumulators', {}, st)
+    const list = await runTool('list_saved_accumulators', {}, st)
     expect(list).toEqual({ total: 1, accumulators: [{ id: saved.id, name: 'Saturday', legs: 1, combined_odds: 1.95, placed: false, saved_at: expect.any(String) }] })
     const bobs = state({ user: bob, getDb })
-    expect(await tool('list_saved_accumulators', {}, bobs)).toEqual({ total: 0, accumulators: [] })
-    expect(await tool('load_saved_accumulator', { id: saved.id }, bobs)).toEqual({ error: `No saved accumulator with id ${saved.id}. Use list_saved_accumulators.` })
+    expect(await runTool('list_saved_accumulators', {}, bobs)).toEqual({ total: 0, accumulators: [] })
+    expect(await runTool('load_saved_accumulator', { id: saved.id }, bobs)).toEqual({ error: `No saved accumulator with id ${saved.id}. Use list_saved_accumulators.` })
     expect(bobs.changed).toBe(false)
 
     const fresh = state({ user: ann, getDb })
-    const loaded = await tool('load_saved_accumulator', { id: saved.id }, fresh)
+    const loaded = await runTool('load_saved_accumulator', { id: saved.id }, fresh)
     expect(loaded).toMatchObject({ loaded: 'Saturday', ok: true, accumulator: { stake: 'R25', legs: [expect.objectContaining({ pick: 'Arsenal to win' })] } })
     expect(fresh.changed).toBe(true)
     expect(fresh.slip.legs).toHaveLength(1)
@@ -383,8 +380,8 @@ describe('saved accumulators (AI-TOOL-05, AI-TOOL-06)', () => {
     const { db, ann, getDb } = await signedIn()
     db.saveAccumulator = vi.fn(async () => { const { DbError } = await import('../../scripts/lib/db.mjs'); throw new DbError('limit', 'at most 200 saved accumulators') })
     const st = state({ user: ann, getDb })
-    await tool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
-    expect(await tool('save_accumulator', {}, st)).toEqual({ error: 'at most 200 saved accumulators' })
+    await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
+    expect(await runTool('save_accumulator', {}, st)).toEqual({ error: 'at most 200 saved accumulators' })
   })
 })
 
