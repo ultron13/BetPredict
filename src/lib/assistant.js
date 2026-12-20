@@ -51,20 +51,9 @@ export const STEP_TEXT = {
 }
 export const stepText = (/** @type {string} */ tool) => STEP_TEXT[tool] ?? 'Working'
 
-/**
- * Whether the server has an assistant configured. Never throws.
- * @param {{ signal?: AbortSignal }} [opts]
- */
-export async function assistantStatus({ signal } = {}) {
-  try {
-    const res = await fetch('/api/assistant', { signal, cache: 'no-store', headers: { Accept: 'application/json' } })
-    const type = res.headers.get('content-type') || ''
-    if (!res.ok || !type.includes('json')) return { configured: false }
-    return await res.json()
-  } catch {
-    return { configured: false }
-  }
-}
+// assistantStatus lives on its own so the main chunk, which asks it at start-up, does not carry
+// the rest of this module (loaded with the assistant panel).
+export { assistantStatus } from './assistantStatus.js'
 
 /**
  * Ask a question. Sends only role + text for each turn, plus the user's current slip

@@ -107,6 +107,7 @@ describe('App — live API', () => {
     renderAt('/')
     await screen.findByText(/^Hit rate, \d+ days?$/)
     await userEvent.click(screen.getByRole('button', { name: /Search pages, actions and teams/ }))
+    await screen.findByRole('dialog') // the palette's code loads on first use
     await userEvent.keyboard('tracker{Enter}')
     expect(window.location.pathname).toBe('/tracker')
     expect(screen.getByRole('heading', { level: 1, name: 'Bet tracker' })).toBeInTheDocument()

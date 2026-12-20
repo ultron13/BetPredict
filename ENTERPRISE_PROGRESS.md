@@ -735,8 +735,21 @@ final phase, not before.
     API and in the app, not on those files.
   - Not done: refusing sign-up from the same email during a break (an account deletion removes
     the record that would say so); needs a product decision.
-  - Debt: the main chunk is again within a few bytes of its 118,500 B gzip budget (this change
-    first went 18 B over and was trimmed). The next main-chunk feature needs a split first.
+  - [x] Debt closed (iteration 63): the main chunk was within a few bytes of its 118,500 B
+    gzip budget (this change first went 18 B over and was trimmed). Iteration 63 split it, see
+    below.
+- [x] **Main chunk split** (iteration 63). The main chunk went from 118,48x B to 115,48x B gzip
+  (356.4 to 347.8 kB raw), about 3 kB under the budget, which is unchanged.
+  - `assistantStatus`, the only part of `src/lib/assistant.js` the app needs at start-up, moved to
+    `src/lib/assistantStatus.js`, so the assistant client (about 2.2 kB gzip) loads with its panel.
+    `assistant.js` re-exports it for existing imports.
+  - The command palette (1.6 kB gzip) loads the first time it opens, through `lazyPage`. It is
+    preloaded when the browser is idle, so the first Ctrl/⌘ K does not wait. The shortcut hook
+    stays in the main chunk.
+  - Tests wait for the palette dialog. The e2e accessibility spec (29 tests, palette included)
+    passes against a real browser.
+  - Next candidates if room is needed again: `src/components/charts.jsx` (22.5 kB raw), drawn on
+    the overview at first paint, so splitting it needs a placeholder of the same size.
 - [x] **Admin view of self-excluded accounts** (iteration 34, 2026-12-18). The admin user list
   (`GET /api/admin/users`) gives each account's `excludedUntil`: the end of its running break,
   else `null` (an ended break reads as none; when and why it was set are not sent). The Users

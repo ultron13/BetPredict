@@ -170,7 +170,7 @@ describe('UI-BTN-01 no dead buttons or links', () => {
     await userEvent.click(await visible().findByRole('button', { name: 'Ask the assistant' }))
     expect(await visible().findByRole('textbox', { name: 'Ask the assistant' })).toBeInTheDocument() // loaded on demand (I-09)
     await userEvent.click(screen.getByRole('button', { name: /Search pages/ }))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Command palette' })).toBeInTheDocument() // loaded on demand
     expect(deadControls()).toEqual([])
   })
   it('the sweep itself flags a button without a handler and a link to "#"', () => {
