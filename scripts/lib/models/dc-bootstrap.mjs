@@ -27,21 +27,30 @@ export const MIN_DRAWS = 20
 const r4 = (/** @type {number} */ x) => Math.round(x * 1e4) / 1e4
 
 /**
+ * Case resampling: as many matches as there are, drawn with replacement.
+ * @template M @param {M[]} matches @param {() => number} rng @returns {M[]}
+ */
+export const caseResample = (matches, rng) => Array.from({ length: matches.length }, () => matches[Math.floor(rng() * matches.length)])
+export const CASE_METHOD = 'case resampling of the fitted matches'
+
+/**
  * Refit on `draws` resamples of `matches` with `refit`. A team a resample leaves out keeps the
- * point fit's value for that refit; a resample the fit rejects is skipped.
+ * point fit's value for that refit; a resample the fit rejects is skipped. `resample` makes one
+ * sample from the matches and the seeded random source (case resampling by default), and
+ * `method` names it in the file.
  * @template M
  * @param {M[]} matches
  * @param {(sample: M[]) => Fit} refit
  * @param {Fit & { teams: string[] }} point the point fit (its team order is kept)
- * @param {{ draws?: number, seed?: number }} [opts]
+ * @param {{ draws?: number, seed?: number, resample?: (matches: M[], rng: () => number) => M[], method?: string }} [opts]
  * @returns {Bootstrap}
  */
-export function bootstrapFits(matches, refit, point, { draws = BOOTSTRAP_DRAWS, seed = BOOTSTRAP_SEED } = {}) {
+export function bootstrapFits(matches, refit, point, { draws = BOOTSTRAP_DRAWS, seed = BOOTSTRAP_SEED, resample = caseResample, method = CASE_METHOD } = {}) {
   const rng = mulberry32(seed)
   /** @type {BootParams[]} */
   const params = []
   for (let b = 0; b < draws; b++) {
-    const sample = Array.from({ length: matches.length }, () => matches[Math.floor(rng() * matches.length)])
+    const sample = resample(matches, rng)
     let f
     try { f = refit(sample) } catch { continue }
     const val = (/** @type {Record<string, number>} */ o, /** @type {Record<string, number>} */ fallback, /** @type {string} */ t) => r4(Number.isFinite(o[t]) ? o[t] : fallback[t])
@@ -51,7 +60,7 @@ export function bootstrapFits(matches, refit, point, { draws = BOOTSTRAP_DRAWS, 
       d: point.teams.map((t) => val(f.defence, point.defence, t)),
     })
   }
-  return { method: 'case resampling of the fitted matches', draws, seed, params }
+  return { method, draws, seed, params }
 }
 
 /**

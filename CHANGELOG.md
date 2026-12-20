@@ -19,6 +19,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - The main chunk is about 3 kB gzip smaller (iteration 63): the assistant client and the command palette load on demand.
 - Deleting an account during a self-exclusion break no longer frees its email for a new sign-up until the break ends (iteration 64); only a hash of the address is kept.
 - The model-fit tests run in about 8 s instead of 12 s (iteration 65): `run` takes the number of bootstrap refits.
+- The dynamic model's probability ranges come from simulated seasons, not resampled matches (iteration 66).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

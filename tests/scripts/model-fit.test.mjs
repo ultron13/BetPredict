@@ -11,6 +11,7 @@ import { toGames, backtestDivision } from '../../scripts/lib/models/dc-walkforwa
 import { parseFootballDataCsv } from '../../scripts/lib/data/football-data-uk.mjs'
 import { validateModelFile } from '../../shared/models/dc-file.mjs'
 import { BOOTSTRAP_DRAWS } from '../../scripts/lib/models/dc-bootstrap.mjs'
+import { PARAMETRIC_METHOD } from '../../scripts/lib/models/dc-dynamic.mjs'
 
 const quiet = () => ({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
 const dmy = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -96,7 +97,11 @@ describe('model:fit (M11-2)', { timeout: 120_000 }, () => {
     const bt = backtestDivision(games, { grid: [0.002] })
     const fake = () => ({ adopt: true, kappa: 0.02, test: { n: 10, model: { logLoss: 1 }, market: { logLoss: 1.1 }, dm: { p: 0.01 } } })
     // A stand-in for the dynamic comparison: only the fields divisionEntry reads.
-    const dyn = divisionEntry(games, bt, { draws: 0, compare: /** @type {NonNullable<Parameters<typeof divisionEntry>[2]>['compare']} */ (/** @type {unknown} */ (fake)) })
+    const dyn = divisionEntry(games, bt, { draws: 25, compare: /** @type {NonNullable<Parameters<typeof divisionEntry>[2]>['compare']} */ (/** @type {unknown} */ (fake)) })
+    // Iteration 66: the dynamic fit's refits come from simulated seasons, not resampled matches.
+    expect(dyn.bootstrap).toMatchObject({ method: PARAMETRIC_METHOD, draws: 25 })
+    expect(dyn.bootstrap.params.length).toBeGreaterThanOrEqual(20)
+    expect(new Set(dyn.bootstrap.params.map((q) => q.a.join())).size).toBe(dyn.bootstrap.params.length) // each refit differs
     expect(dyn.dynamic).toMatchObject({ adopted: true, kappa: 0.02 })
     expect(dyn.xi).toBe(0)
     expect(dyn.attack).not.toEqual(e0.attack)
