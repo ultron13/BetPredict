@@ -29,7 +29,9 @@ afterEach(() => vi.unstubAllGlobals())
 describe('auth client', () => {
   it('reads the session, and maps failures to clear errors', async () => {
     stub({ 'GET /api/auth/session': () => json({ user: USER }) })
-    expect(await fetchMe()).toEqual({ available: true, user: USER })
+    expect(await fetchMe()).toEqual({ available: true, user: USER, breakUntil: null })
+    stub({ 'GET /api/auth/session': () => json({ user: null, breakUntil: '2027-01-01T00:00:00.000Z' }) })
+    expect(await fetchMe()).toEqual({ available: true, user: null, breakUntil: '2027-01-01T00:00:00.000Z' })
     stub({ 'GET /api/auth/session': () => json({ error: 'unauthenticated' }, 401) })
     expect(await fetchMe()).toEqual({ available: true, user: null })
     stub({ 'GET /api/auth/session': () => new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }) })

@@ -13,11 +13,12 @@ const USER = { id: 'u1', email: 'ann@example.com', role: 'user', mfaEnabled: fal
 beforeEach(() => { window.scrollTo = vi.fn(); Element.prototype.scrollIntoView = vi.fn() })
 afterEach(() => vi.unstubAllGlobals())
 
-function stubServer(user) {
+function stubServer(user, breakUntil = null) {
   const s = slate('2026-12-04')
   vi.stubGlobal('fetch', vi.fn((url) => {
     const u = new URL(url, 'http://localhost')
-    if (u.pathname === '/api/auth/session') return json({ user })
+    if (u.pathname === '/api/auth/session') return json({ user, ...(breakUntil ? { breakUntil } : {}) })
+    if (u.pathname === '/api/auth/logout') return Promise.resolve(new Response(null, { status: 204 }))
     if (u.pathname === '/api/slate') return json(s)
     if (u.pathname === '/api/health') return json({ status: 'ok', redis: true })
     if (u.pathname === '/api/dates') return json([])
@@ -39,6 +40,26 @@ describe('the break screen', () => {
     render(<App />)
     await waitFor(() => expect(screen.getAllByText(/GAMSTOP/).length).toBeGreaterThan(0))
     expect(screen.queryByRole('heading', { name: 'You are taking a break' })).toBeNull()
+  })
+
+  it('holds on this browser after sign-out (owner decision 2026-12-20)', async () => {
+    stubServer({ ...USER, excludedUntil: UNTIL })
+    window.history.replaceState(null, '', '/predictions')
+    render(<App />)
+    expect(await screen.findByText(/to this account and on this browser/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull())
+    expect(screen.getByRole('heading', { name: 'You are taking a break' })).toBeInTheDocument()
+    expect(screen.getByText(/closed on this browser until then/)).toBeInTheDocument()
+  })
+
+  it('shows for a signed-out visitor whose browser carries a break', async () => {
+    stubServer(null, UNTIL)
+    window.history.replaceState(null, '', '/')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'You are taking a break' })).toBeInTheDocument()
+    expect(screen.getByText(/closed on this browser until then/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
   })
 
   it('is not shown without a running break (the API omits excludedUntil once it ends)', async () => {

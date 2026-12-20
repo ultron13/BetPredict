@@ -47,7 +47,7 @@ import { createAssistant, validateConversation, contextMessages, AssistantError 
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
 import { addDays } from '../shared/dates.mjs'
-import { createAuth, csrfGuard } from './auth.mjs'
+import { createAuth, csrfGuard, deviceExclusion } from './auth.mjs'
 import { pipelineSlo } from './slo.mjs'
 import { loadFootballModel } from '../scripts/lib/models/football-model.mjs'
 import { adminRouter } from './admin.mjs'
@@ -364,14 +364,14 @@ export function createApp({
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
   // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every
-  // other /api route refuses it, except the service checks. Signing out shows the public site
-  // again; the break screen says so rather than pretending otherwise. Administrators keep the
-  // admin console, which runs the service, not betting.
+  // other /api route refuses it, except the service checks. The break also holds in a browser
+  // the account used, signed out or not (the bp_break cookie, server/auth.mjs; owner decision
+  // 2026-12-20). Administrators keep the admin console, which runs the service, not betting.
   const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics'])
   app.use('/api', (req, res, next) => {
-    const until = activeExclusion(req.user)
+    const until = activeExclusion(req.user) ?? deviceExclusion(req.headers.cookie)
     if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user?.role === 'admin' && req.path.startsWith('/admin'))) return next()
-    res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account until then.` })
+    res.set('Cache-Control', 'no-store').status(403).json({ error: 'self_excluded', until, message: `You chose a break from BetPredict until ${until}. Predictions, statistics, accumulators and the assistant are closed to this account and this browser until then.` })
   })
 
   /** @type {(fn: (req: Request, res: Response) => unknown) => import('express').RequestHandler} */

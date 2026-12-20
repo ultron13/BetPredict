@@ -262,10 +262,11 @@ export default function App() {
   // shows the break screen (the API refuses the account those routes anyway).
   // The API sends excludedUntil only while the break runs (server/auth.mjs publicUser); a tab
   // left open past the end shows the screen until the next reload.
-  const breakUntil = authApi.user?.excludedUntil ?? null
+  // Signed out, a break this browser carries (authApi.breakUntil) applies the same way.
+  const breakUntil = authApi.user?.excludedUntil ?? authApi.breakUntil ?? null
   let body
   if (breakUntil && route?.path !== RG_PATH) {
-    body = <BreakScreen until={breakUntil} go={go} onSignOut={authApi.signOut} />
+    body = <BreakScreen until={breakUntil} go={go} onSignOut={authApi.user ? authApi.signOut : undefined} />
   } else if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
   } else if (route.requires === 'admin' && allowed.admin && authApi.user?.adminMfaRequired) {

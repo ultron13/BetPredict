@@ -43,7 +43,7 @@ export function TakeABreakSection() {
     <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`} className="auth-break">
       <h3 id={`${id}-title`} className="auth-section">Take a break</h3>
       <p className="muted">
-        Close predictions, statistics, accumulators and the assistant to this account for a while. The break cannot be shortened or
+        Close predictions, statistics, accumulators and the assistant to this account, and on this browser even when signed out, for a while. The break cannot be shortened or
         ended early, here or by asking us. For a break from betting itself, also use your bookmakers&rsquo; tools or a national scheme (see{' '}
         <RgLink>Responsible gambling</RgLink>).
       </p>
@@ -67,14 +67,17 @@ export function TakeABreakSection() {
   )
 }
 
-/** What an account sees on every page while its break runs. */
-/** @param {{ until: string, go?: (path: string) => void, onSignOut?: () => void }} props */
+/**
+ * What an account sees on every page while its break runs, and, signed out, a browser that
+ * account used (no `onSignOut` then).
+ * @param {{ until: string, go?: (path: string) => void, onSignOut?: () => void }} props
+ */
 export function BreakScreen({ until, go, onSignOut }) {
   return (
     <section className="break-screen" aria-labelledby="break-title">
       <CirclePause {...ICON} size={32} aria-hidden="true" />
       <h2 id="break-title">You are taking a break</h2>
-      <p>You chose a break from BetPredict until <strong>{fmtUntil(until)}</strong>. Predictions, statistics, accumulators and the assistant are closed to this account until then.</p>
+      <p>You chose a break from BetPredict until <strong>{fmtUntil(until)}</strong>. Predictions, statistics, accumulators and the assistant are closed {onSignOut ? 'to this account and on this browser' : 'on this browser'} until then, signed in or not.</p>
       <p>Your saved accumulators and conversations are kept. The break cannot be ended early.</p>
       <p>
         If gambling is causing you harm, free and confidential help is available: <RgLink go={go}>Responsible gambling and support</RgLink>.

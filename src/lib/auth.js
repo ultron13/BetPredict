@@ -47,8 +47,10 @@ const post = (/** @type {string} */ path, /** @type {Record<string, unknown> | u
 /**
  * The signed-in user: { available: true, user } (user null when signed out), or
  * { available: false } when the account service cannot be reached (static hosting,
- * API down), in which case the UI hides account features.
+ * API down), in which case the UI hides account features. `breakUntil`: a self-exclusion
+ * break this browser carries while signed out (server/auth.mjs BREAK_COOKIE).
  * @param {{ signal?: AbortSignal }} [opts]
+ * @returns {Promise<{ available: boolean, user?: AuthUser | null, breakUntil?: string | null }>}
  */
 export async function fetchMe({ signal } = {}) {
   try {
@@ -58,7 +60,7 @@ export async function fetchMe({ signal } = {}) {
     const type = res.headers.get('content-type') || ''
     if (!res.ok || !type.includes('json')) return { available: false }
     const data = await res.json()
-    return { available: true, user: data.user ?? null }
+    return { available: true, user: data.user ?? null, breakUntil: typeof data.breakUntil === 'string' ? data.breakUntil : null }
   } catch {
     return { available: false }
   }

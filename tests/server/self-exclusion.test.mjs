@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
-import { SESSION_COOKIE } from '../../server/auth.mjs'
+import { SESSION_COOKIE, BREAK_COOKIE, deviceExclusion } from '../../server/auth.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { slate } from '../fixtures.mjs'
 
@@ -19,7 +19,7 @@ async function signedIn(role = 'user') {
   if (role === 'admin') await db.updateUser(res.body.user.id, { role: 'admin' })
   const cookie = res.headers['set-cookie'].find((c) => c.startsWith(`${SESSION_COOKIE}=`)).split(';')[0]
   const as = (req) => req.set(H).set('Cookie', cookie)
-  return { app, db, logs, as, id: res.body.user.id }
+  return { app, db, logs, as, cookie, id: res.body.user.id }
 }
 
 describe('POST /api/auth/self-exclusion', () => {
@@ -92,5 +92,64 @@ describe('enforcement', () => {
     const u = await db.updateUser(id, { excludedUntil: '2030-01-01T00:00:00Z' })
     expect(u).toMatchObject({ excludedUntil: '2030-01-01T00:00:00.000Z', excludedAt: expect.any(String) })
     expect((await db.updateUser(id, { excludedUntil: null })).excludedUntil).toBeUndefined()
+  })
+})
+
+// Owner decision 2026-12-20: a break also holds in the browser the account used, after sign-out.
+describe('on this browser (bp_break)', () => {
+  /** The bp_break cookie a response set, as `name=value`, or undefined. */
+  const breakCookie = (res) => (res.headers['set-cookie'] ?? []).find((c) => c.startsWith(`${BREAK_COOKIE}=`))
+
+  it('is set when a break starts, outlives sign-out and keeps the browser closed', async () => {
+    const { app, as } = await signedIn()
+    const res = await as(request(app).post('/api/auth/self-exclusion')).send({ period: '7d', confirm: true })
+    const set = breakCookie(res)
+    expect(set).toMatch(/HttpOnly/)
+    expect(set).toMatch(/SameSite=Lax/)
+    expect(set).toMatch(/Max-Age=6\d{5}/) // about 7 days, in seconds
+    const device = set.split(';')[0]
+    expect(decodeURIComponent(device.split('=')[1])).toBe(res.body.user.excludedUntil)
+    const out = await as(request(app).post('/api/auth/logout'))
+    expect(out.status).toBe(204)
+    expect(breakCookie(out) ?? '').not.toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/) // sign-out never clears it
+    const slateRes = await request(app).get('/api/slate').set('Cookie', device)
+    expect(slateRes.status).toBe(403)
+    expect(slateRes.body).toMatchObject({ error: 'self_excluded', until: res.body.user.excludedUntil })
+    expect(slateRes.body.message).toMatch(/this account and this browser/)
+    // The session says so, so the app shows the break screen signed out.
+    expect((await request(app).get('/api/auth/session').set('Cookie', device)).body).toEqual({ user: null, breakUntil: res.body.user.excludedUntil })
+    expect((await request(app).get('/api/health').set('Cookie', device)).body.error).not.toBe('self_excluded')
+    expect((await request(app).get('/api/slate')).status).toBe(200) // another browser: the public site
+  })
+
+  it('is set when an account on a break signs in, or uses a browser without the cookie', async () => {
+    const { app, as, cookie } = await signedIn()
+    await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: true })
+    const login = await request(app).post('/api/auth/login').set(H).send({ email: 'ann@example.com', password: PW })
+    expect(breakCookie(login)).toBeDefined()
+    expect(breakCookie(await as(request(app).get('/api/auth/session')))).toBeDefined()
+    // A browser that already carries this break is not sent it again.
+    const device = breakCookie(login).split(';')[0]
+    expect(breakCookie(await request(app).get('/api/auth/session').set(H).set('Cookie', `${cookie}; ${device}`))).toBeUndefined()
+  })
+
+  it('applies to any account signed in on that browser, and is not set without a break', async () => {
+    const { app, as, cookie } = await signedIn()
+    expect(breakCookie(await as(request(app).get('/api/auth/session')))).toBeUndefined()
+    const until = new Date(Date.now() + 864e5).toISOString()
+    const res = await request(app).get('/api/stats').set(H).set('Cookie', `${cookie}; ${BREAK_COOKIE}=${encodeURIComponent(until)}`)
+    expect(res.status).toBe(403)
+    expect(res.body.until).toBe(until)
+  })
+
+  it('deviceExclusion ignores an ended, unreadable or implausibly long break', () => {
+    const now = Date.parse('2026-12-20T12:00:00Z')
+    const c = (v) => `a=1; ${BREAK_COOKIE}=${encodeURIComponent(v)}`
+    expect(deviceExclusion(c('2026-12-27T12:00:00.000Z'), now)).toBe('2026-12-27T12:00:00.000Z')
+    expect(deviceExclusion(c('2026-12-20T11:00:00Z'), now)).toBeNull()
+    expect(deviceExclusion(c('soon'), now)).toBeNull()
+    expect(deviceExclusion(c('2029-01-01T00:00:00Z'), now)).toBeNull() // past the longest period
+    expect(deviceExclusion('a=1', now)).toBeNull()
+    expect(deviceExclusion(undefined, now)).toBeNull()
   })
 })
