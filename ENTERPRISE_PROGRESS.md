@@ -466,8 +466,13 @@ final phase, not before.
   any tool can return, each optional), so the assistant tests call it without an `any` alias.
   `settle.mjs`'s `run` takes a typed `SettleStore` with `saveLedgerDay` optional, as the code
   already treats it.
-- [ ] Debt: `tests/server/golden-conversation.test.mjs` still types its conversation state with
-  `any[]` legs and a `Record<string, any>` memory.
+- [x] No explicit `any` left in the tests (iteration 61). The golden-conversation test types its
+  conversation state: slip legs are `SlipLeg`s and the scripted model's memory holds `ToolResult`s.
+  The last two `any` casts became an `@ts-expect-error` (a duration the app does not offer) and
+  `partial()`. A ratchet in `strict-types.test.mjs` now fails on an explicit `any` in any test or
+  e2e file, as it already did for strict app files. Its pattern now also catches `any[]`, `any=`
+  and `name: any` (raised in review); that found `buildApp`'s return type (`server/build.mjs`)
+  still using `any`, now typed, with `server/index.mjs` checking for a missing app.
 
 ## Phase 2: Database, caching and data integrity
 

@@ -14,6 +14,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 **Added**
 - Every test file is type-checked (206 of 206, iteration 59); the exclusion list is gone.
 - Forecast scores, assistant tool results and the settle store are typed (iteration 60); no casts or `any` needed to read them.
+- No test file uses an explicit `any` (iteration 61); a ratchet test keeps it that way.
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

@@ -20,7 +20,7 @@ if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE)
 // Every setting is checked first (server/config.mjs); a bad one stops startup with exit code 1.
 const { app, config, errors, warnings, autoUpdater } = buildApp({ env: process.env, root: ROOT, runtime: 'server', log, store })
 for (const w of warnings) log('warn', 'config_warning', { detail: w })
-if (errors.length) {
+if (errors.length || !app) {
   for (const e of errors) log('error', 'config_invalid', { detail: e })
   process.exit(1)
 }
@@ -28,7 +28,7 @@ const PORT = config.port
 
 const server = app.listen(PORT, () => {
   log('info', 'server_listening', { port: PORT })
-  autoUpdater.start()
+  autoUpdater?.start() // always built for runtime 'server'
 })
 server.requestTimeout = 15_000
 server.headersTimeout = 10_000
@@ -37,7 +37,7 @@ server.headersTimeout = 10_000
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     log('info', 'server_shutdown', { signal: sig })
-    autoUpdater.stop()
+    autoUpdater?.stop()
     server.close(async () => {
       await store.close().catch(() => {})
       process.exit(0)

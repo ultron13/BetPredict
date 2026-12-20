@@ -16,7 +16,8 @@ describe('self-exclusion', () => {
     expect(exclusionEnd('24h', '2027-01-30T00:00:00.000Z', NOW)).toBe('2027-01-30T00:00:00.000Z') // keeps the longer one
     expect(exclusionEnd('30d', '2026-12-20T00:00:00.000Z', NOW)).toBe('2027-01-17T12:00:00.000Z') // extends
     expect(exclusionEnd('7d', 'garbage', NOW)).toBe('2026-12-25T12:00:00.000Z')
-    expect(() => exclusionEnd(/** @type {any} */ ('2h'), null, NOW)).toThrow(RangeError)
+    // @ts-expect-error a duration that is not offered
+    expect(() => exclusionEnd('2h', null, NOW)).toThrow(RangeError)
   })
   it('is active only before its end', () => {
     expect(activeExclusion({ excludedUntil: '2026-12-19T00:00:00.000Z' }, NOW)).toBe('2026-12-19T00:00:00.000Z')
