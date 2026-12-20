@@ -46,7 +46,7 @@ const FLOOR = [
   'scripts/lib/bettingexpert-tips.mjs',
   // iterations 31 and 32: the frontend helpers and the React hooks
   'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',
-  'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js',
+  'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantStatus.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js',
   'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/format.js', 'src/lib/http.js',
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',

@@ -37,9 +37,13 @@ import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
 import { useTheme } from './hooks/useTheme.js'
-import { assistantStatus } from './lib/assistant.js'
+import { assistantStatus } from './lib/assistantStatus.js'
 import { AssistantFocusContext } from './lib/assistantFocus.js'
-import { CommandPalette, usePaletteShortcut } from './components/CommandPalette.jsx'
+import { usePaletteShortcut } from './hooks/usePaletteShortcut.js'
+// The command palette loads the first time it opens (Ctrl/⌘ K or "/"), not with the main chunk.
+/** @typedef {Parameters<typeof import('./components/CommandPalette.jsx').CommandPalette>[0]} PaletteProps */
+/** @type {import('./lib/lazyPage.js').LazyPage<PaletteProps>} */
+const CommandPalette = lazyPage(() => import('./components/CommandPalette.jsx').then((m) => ({ default: m.CommandPalette })))
 import { SettledBanner } from './components/SettledBanner.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from './hooks/useAuth.js'
@@ -168,6 +172,16 @@ export default function App() {
   }, [assistantOpen])
   const [paletteOpen, setPaletteOpen] = useState(false)
   usePaletteShortcut(setPaletteOpen)
+  // Mounted from its first opening on, so closing it keeps its code and focus handling.
+  const [paletteUsed, setPaletteUsed] = useState(false)
+  if (paletteOpen && !paletteUsed) setPaletteUsed(true)
+  // Fetch its code once the browser is idle, so the first Ctrl/⌘ K opens it at once.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 2000))
+    const cancel = window.cancelIdleCallback ?? clearTimeout
+    const id = idle(() => { CommandPalette.preload().catch(() => {}) })
+    return () => cancel(id)
+  }, [])
   // Mounted from the first open on and kept, so a conversation survives closing the panel.
   const [assistantUsed, setAssistantUsed] = useState(false)
   if (assistantOpen && !assistantUsed) setAssistantUsed(true)
@@ -379,7 +393,11 @@ export default function App() {
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>
           </main>
-          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
+          {paletteUsed && (
+            <Suspense fallback={null}>
+              <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} matches={matches} onTeam={openTeam} />
+            </Suspense>
+          )}
           <footer className="footer">
             <p>
               Gambling involves financial risk. Predictions are aggregated opinions, not guarantees, and past accuracy does not predict future

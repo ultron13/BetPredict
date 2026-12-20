@@ -87,6 +87,7 @@
     "src/lib/analytics.js",
     "src/lib/api.js",
     "src/lib/assistant.js",
+    "src/lib/assistantStatus.js",
     "src/lib/assistantFocus.js",
     "src/lib/auth.js",
     "src/lib/catalog.js",

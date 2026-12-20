@@ -16,6 +16,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - Forecast scores, assistant tool results and the settle store are typed (iteration 60); no casts or `any` needed to read them.
 - No test file uses an explicit `any` (iteration 61); a ratchet test keeps it that way.
 - A self-exclusion break now holds on the browser after sign-out (iteration 62): a `bp_break` cookie, enforced by the API, with the break screen shown signed out.
+- The main chunk is about 3 kB gzip smaller (iteration 63): the assistant client and the command palette load on demand.
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on
