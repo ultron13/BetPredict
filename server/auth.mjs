@@ -261,6 +261,12 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
       user = await db.createUser({ email: v.email, passwordHash: await hashPassword(v.password) })
     } catch (e) {
       if (e instanceof DbError && e.code === 'email_taken') return res.status(409).json({ error: 'email_taken', field: 'email', message: 'That email is already registered. Sign in instead.' })
+      // A self-exclusion break kept after its account was deleted (scripts/lib/db.mjs
+      // exclusionKey). The answer names no break or date: anyone can type an address here.
+      if (e instanceof DbError && e.code === 'email_excluded') {
+        log('info', 'register_refused_excluded', {})
+        return res.status(409).json({ error: 'email_unavailable', field: 'email', message: 'That email cannot be used for a new account right now.' })
+      }
       throw e
     }
     setSession(res, await db.createSession(user.id))

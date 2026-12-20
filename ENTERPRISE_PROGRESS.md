@@ -733,8 +733,14 @@ final phase, not before.
     refused until the break ends. On Vercel, the static `/data/*.json` snapshots are served by
     the CDN without this check (as for the account's break), so the break is enforced on the
     API and in the app, not on those files.
-  - Not done: refusing sign-up from the same email during a break (an account deletion removes
-    the record that would say so); needs a product decision.
+  - [x] Sign-up with the same email during a break is refused (iteration 64; owner decision
+    2026-12-20). Deleting an account (or changing its email) during a break keeps
+    `exclusion:email:{sha256}` with the break's end, expiring with it (`scripts/lib/db.mjs`
+    `exclusionKey` / `emailExclusion`, written in the same transaction as the deletion).
+    `createUser` refuses the address, and `/api/auth/register` answers 409
+    `email_unavailable`, naming no break or date. Only the hash is stored; it is guessable for a
+    known address, so it is kept no longer than the break (docs/SECURITY.md). Tests: the route,
+    the hashed key and its expiry, no record without a break, and a change of email.
   - [x] Debt closed (iteration 63): the main chunk was within a few bytes of its 118,500 B
     gzip budget (this change first went 18 B over and was trimmed). Iteration 63 split it, see
     below.

@@ -26,6 +26,7 @@
 import { normalizeMoney } from '../../shared/money.mjs'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mjs'
+import { activeExclusion } from '../../shared/self-exclusion.mjs'
 
 /**
  * A write that batch() can hold: one MULTI/EXEC transaction on Redis (B-02).
@@ -111,6 +112,15 @@ const invalid = (/** @type {string} */ m) => new DbError('invalid', m)
 const notFound = (/** @type {string} */ m) => new DbError('not_found', m)
 
 export const hashToken = (/** @type {unknown} */ token) => createHash('sha256').update(String(token)).digest('hex')
+
+/**
+ * A self-exclusion break that outlives its account (owner decision, 2026-12-20): deleting an
+ * account, or moving it to another email, during a break keeps the SHA-256 of the old address
+ * with the break's end, expiring with it, so no new account can be made with that address
+ * until then. Only the hash is kept, never the address.
+ * @param {unknown} email
+ */
+export const exclusionKey = (email) => `exclusion:email:${hashToken(`bp-exclusion:${String(email ?? '').trim().toLowerCase()}`)}`
 const normEmail = (/** @type {unknown} */ e) => String(e ?? '').trim().toLowerCase()
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -351,12 +361,28 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const id = await kv.get(`user:email:${normEmail(email)}`)
     return id ? getUser(id) : null
   }
+  /**
+   * The end of a break kept for this address after its account went (ISO), or null.
+   * @param {unknown} email @returns {Promise<string | null>}
+   */
+  async function emailExclusion(email) {
+    return activeExclusion({ excludedUntil: await kv.get(exclusionKey(email)) })
+  }
+  /**
+   * The write that keeps a running break for an address its account is leaving, or none.
+   * @param {{ email: string, excludedUntil?: string | null }} user @returns {BatchOp[]}
+   */
+  const keepExclusion = (user) => {
+    const until = activeExclusion(user)
+    return until ? [['set', exclusionKey(user.email), until, { ttlSec: Math.ceil((Date.parse(until) - Date.now()) / 1000) }]] : []
+  }
   /** @param {{ email?: unknown, passwordHash?: unknown, role?: string }} [input] @returns {Promise<DbUser>} */
   async function createUser({ email = undefined, passwordHash = undefined, role = 'user' } = {}) {
     const e = normEmail(email)
     if (!EMAIL.test(e) || e.length > 254) throw invalid('a valid email address is required')
     if (typeof passwordHash !== 'string' || !passwordHash) throw invalid('a password hash is required')
     if (!ROLES.includes(role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
+    if (await emailExclusion(e)) throw new DbError('email_excluded', 'that email is on a self-exclusion break')
     const id = randomUUID()
     if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
     const t = now()
@@ -416,6 +442,8 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (!EMAIL.test(e)) throw invalid('a valid email address is required')
       if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
       await kv.del(`user:email:${user.email}`)
+      const keep = keepExclusion(user)
+      if (keep.length) await batch(keep)
       next.email = e
     }
     next.updatedAt = now()
@@ -439,7 +467,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
       `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:email:${user.email}`, `user:${id}`,
     ]
-    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id]])
+    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id], ...keepExclusion(user)])
     return true
   }
 
@@ -757,7 +785,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
 
   return {
     schemaVersion,
-    getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser,
+    getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, emailExclusion,
     createSession, getSession, revokeSession, revokeUserSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
     createConversation, getConversation, appendMessages, listConversations, deleteConversation, renameConversation,

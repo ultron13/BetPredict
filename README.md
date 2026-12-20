@@ -879,7 +879,7 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET /api/accumulators/history?status=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise) |
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |
 | `POST /api/assistant` | `{ messages, date?, focusId?, slip? }` → a reply grounded in that slate; with tool calls the assistant may return a changed `slip` and the `actions` it took (`ASSISTANT_RATE_PER_MIN`, default 10; 64 KB body limit). With `Accept: text/event-stream` the answer is Server-Sent Events: `delta` events (`{ round, text }`) as the model writes, a `step` event (`{ tool, ok }`) for each tool the assistant runs, then `done` (the same body as the JSON reply) or `error` (`{ error }`). Invalid requests still get JSON errors before any streaming |
-| `POST /api/auth/register` | `{ email, password }` (password 10–200 characters) → 201 `{ user }` and a session cookie; 400 with `field` on invalid input, 409 `email_taken`. A `role` in the body is ignored |
+| `POST /api/auth/register` | `{ email, password }` (password 10–200 characters) → 201 `{ user }` and a session cookie; 400 with `field` on invalid input, 409 `email_taken`, 409 `email_unavailable` while the address's deleted account would still be on a self-exclusion break (the answer names no break or date). A `role` in the body is ignored |
 | `POST /api/auth/login` | `{ email, password, code? }` → `{ user }` and a session cookie. With two-step sign-in on, a right password without `code` is 401 `mfa_required` (no cookie); a wrong or reused code, or a spent recovery code, is 401 `invalid_code`; 401 `invalid_credentials` (the same answer, after the same scrypt work, for a wrong password and an unknown email); 429 after 10 attempts per IP and email in 15 minutes |
 | `POST /api/auth/logout` | Revokes the session and clears the cookie (204) |
 | `GET /api/auth/me` | `{ user }` (`id`, `email`, `role`, `mfaEnabled`, `createdAt`; never the hash or a second-factor secret) or 401 |
@@ -928,8 +928,10 @@ In dev, Vite proxies `/api` → `:3001`, so the same relative paths work in dev 
   Saved accumulators and conversations are kept. The break also holds on each browser the account
   uses during it (signing in there, or starting the break), signed out too (owner decision,
   2026-12-20): an HttpOnly `bp_break` cookie that sign-out leaves and that expires with the break.
-  While it holds, that browser shows the break screen to anyone, signed in or not. Another browser
-  or cleared cookies show the public site; the screen points to bookmaker and national
+  While it holds, that browser shows the break screen to anyone, signed in or not. Deleting the
+  account during a break does not free its email: a hash of the address is kept until the break
+  ends, and sign-up with it is refused until then. Another browser or cleared cookies show the
+  public site; the screen points to bookmaker and national
   self-exclusion schemes for a break from betting itself.
 
 ### Accounts and security

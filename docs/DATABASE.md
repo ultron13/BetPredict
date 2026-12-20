@@ -17,6 +17,7 @@ until they are deleted.
 | `settings` | string (JSON) | permanent | `db.mjs` | validated settings; defaults fill gaps |
 | `user:{id}` | string (JSON) | until deleted | `db.mjs` | account: lower-case email, password hash, role, MFA, self-exclusion end |
 | `user:email:{email}` | string | until deleted | `db.mjs` | user id; uniqueness claimed with `SET NX` |
+| `exclusion:email:{sha256}` | string | until the break ends (TTL) | `db.mjs` | end of a self-exclusion break kept when its account is deleted or changes email during it; the key is the SHA-256 of the address, never the address; `createUser` refuses that address until it expires |
 | `users:index` | sorted set | permanent | `db.mjs` | user ids by creation time |
 | `session:{sha256(token)}` | string (JSON) | key TTL, 30 days | `db.mjs` | session; only the token's hash is stored |
 | `user:{id}:sessions` | sorted set | until deleted; expired entries dropped on each new session | `db.mjs` | session hashes by expiry |
