@@ -136,7 +136,7 @@ describe('tsconfig.strict.json', () => {
     for (const f of files) {
       // Quoted text is left out: a label such as 'Settled (any)' is not a type.
       const src = readFileSync(join(ROOT, f), 'utf8').replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
-      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b/)
+      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b|:\s*any\s*[[\],;}>)|=]|\bany(?:\[\]|=)/)
     }
   })
 
@@ -188,7 +188,7 @@ describe('tsconfig.tests.json (the test check)', () => {
     expect(all.length).toBeGreaterThan(200)
     for (const f of all) {
       const src = readFileSync(join(ROOT, f), 'utf8').replace(/'(?:[^'\\\n]|\\.)*'/g, "''")
-      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b/)
+      expect(src, f).not.toMatch(/\{\s*any\s*\}|[<(,|]\s*any\s*[>),|]|\bas any\b|:\s*any\s*[[\],;}>)|=]|\bany(?:\[\]|=)/)
     }
   })
 })

@@ -24,7 +24,9 @@ export const defaultLog = logger
 /**
  * @param {{ env: Record<string, string | undefined>, root: string, runtime: 'server' | 'vercel',
  *   log?: typeof defaultLog, store?: typeof defaultStore, makeRefresher?: typeof createRefresher }} options
- * @returns {{ app: any, config: any, errors: string[], warnings: string[], refresher: any, autoUpdater: any }}
+ * @returns {{ app: ReturnType<typeof createApp> | null, config: ReturnType<typeof loadServerConfig>['config'],
+ *   errors: string[], warnings: string[], refresher: ReturnType<typeof createRefresher> | null,
+ *   autoUpdater: ReturnType<typeof createAutoUpdater> | null }}
  *   `app` is null when the settings are invalid; `errors` then says why.
  */
 export function buildApp({ env, root, runtime, log = defaultLog, store = defaultStore, makeRefresher = createRefresher }) {

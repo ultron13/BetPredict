@@ -470,7 +470,9 @@ final phase, not before.
   conversation state: slip legs are `SlipLeg`s and the scripted model's memory holds `ToolResult`s.
   The last two `any` casts became an `@ts-expect-error` (a duration the app does not offer) and
   `partial()`. A ratchet in `strict-types.test.mjs` now fails on an explicit `any` in any test or
-  e2e file, as it already did for strict app files.
+  e2e file, as it already did for strict app files. Its pattern now also catches `any[]`, `any=`
+  and `name: any` (raised in review); that found `buildApp`'s return type (`server/build.mjs`)
+  still using `any`, now typed, with `server/index.mjs` checking for a missing app.
 
 ## Phase 2: Database, caching and data integrity
 
