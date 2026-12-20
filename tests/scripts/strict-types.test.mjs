@@ -24,7 +24,7 @@ const FLOOR = [
   'shared/logger.mjs', 'shared/models/dc-file.mjs', 'shared/models/evalue.mjs', 'shared/models/implied-goals.mjs',
   'shared/models/margin.mjs', 'shared/models/score-matrix.mjs', 'shared/ratings/elo.mjs', 'shared/ratings/glicko2.mjs',
   'shared/ratings/index.mjs', 'shared/ratings/pi.mjs', 'scripts/lib/feed-validation.mjs',
-  'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'shared/self-exclusion.mjs',
+  'server/idempotency.mjs', 'shared/value.mjs', 'server/bot-guard.mjs', 'server/client-errors.mjs', 'shared/self-exclusion.mjs',
   'shared/identity.mjs', 'shared/models/fduk-names.mjs', 'shared/metrics.mjs', 'shared/calibration.mjs',
   'shared/forecasts.mjs', 'shared/aggregate.mjs', 'shared/legPack.mjs', 'shared/predictions.mjs',
   'shared/coverage.mjs', 'shared/accumulators.mjs', 'shared/slip.mjs', 'shared/compare.mjs',
@@ -46,7 +46,7 @@ const FLOOR = [
   'scripts/lib/bettingexpert-tips.mjs',
   // iterations 31 and 32: the frontend helpers and the React hooks
   'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',
-  'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantStatus.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js',
+  'src/lib/api.js', 'src/lib/assistant.js', 'src/lib/assistantStatus.js', 'src/lib/assistantFocus.js', 'src/lib/auth.js', 'src/lib/clientErrors.js',
   'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/format.js', 'src/lib/http.js',
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',

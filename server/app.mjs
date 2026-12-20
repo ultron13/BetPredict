@@ -61,6 +61,7 @@ import { botGuard, DEFAULT_BURST_LIMIT } from './bot-guard.mjs'
 import { activeExclusion } from '../shared/self-exclusion.mjs'
 import { idempotency, memoryIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
+import { checkClientError } from './client-errors.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 // Longest gap between scheduled runs (:01, :31, :46) plus slack; each run rebuilds them (2026-12-15).
@@ -367,7 +368,7 @@ export function createApp({
   // other /api route refuses it, except the service checks. The break also holds in a browser
   // the account used, signed out or not (the bp_break cookie, server/auth.mjs; owner decision
   // 2026-12-20). Administrators keep the admin console, which runs the service, not betting.
-  const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics'])
+  const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics', '/api/client-errors'])
   app.use('/api', (req, res, next) => {
     const until = activeExclusion(req.user) ?? deviceExclusion(req.headers.cookie)
     if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user?.role === 'admin' && req.path.startsWith('/admin'))) return next()
@@ -587,6 +588,20 @@ export function createApp({
     const until = on ? await quotaUntil() : null
     res.set('Cache-Control', 'no-store').json({ configured: on, model: on ? ai.model : null, ...(until ? { quotaUntil: until } : {}) })
   }))
+
+  // Browser crash reports (server/client-errors.mjs): one `client_error` log line each, 10 a
+  // minute per client, 16 kB at most. Open to everyone, a break included: it serves no data.
+  const clientErrorLimit = rateLimit({
+    windowMs: 60_000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('client-errors'),
+    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many error reports.' }),
+  })
+  app.post('/api/client-errors', clientErrorLimit, express.json({ limit: '16kb' }), (req, res) => {
+    const checked = checkClientError(req.body)
+    if ('error' in checked) return res.status(400).json({ error: 'invalid_request', message: checked.error })
+    metrics.clientError(checked.report.kind)
+    log(checked.report.kind === 'chunk' ? 'warn' : 'error', 'client_error', { ...checked.report, requestId: req.id, ...(req.user ? { userId: req.user.id } : {}) })
+    res.status(204).end()
+  })
 
   // Model calls are slow and metered: a tighter per-IP limit and a small JSON body.
   const assistantLimit = rateLimit({
