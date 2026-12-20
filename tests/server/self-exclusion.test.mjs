@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
 import { SESSION_COOKIE, BREAK_COOKIE, deviceExclusion } from '../../server/auth.mjs'
-import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
+import { createDb, memoryKv, exclusionKey } from '../../scripts/lib/db.mjs'
 import { slate } from '../fixtures.mjs'
 
 const s = slate('2026-12-02')
@@ -151,5 +151,48 @@ describe('on this browser (bp_break)', () => {
     expect(deviceExclusion(c('2029-01-01T00:00:00Z'), now)).toBeNull() // past the longest period
     expect(deviceExclusion('a=1', now)).toBeNull()
     expect(deviceExclusion(undefined, now)).toBeNull()
+  })
+})
+
+// Owner decision 2026-12-20: deleting the account during a break does not free its email.
+describe('sign-up with the email of an account deleted during a break', () => {
+  it('is refused until the break ends, without naming the break; only a hash is kept', async () => {
+    const { app, db, as } = await signedIn()
+    await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: true })
+    expect((await as(request(app).delete('/api/auth/me')).send({ password: PW })).status).toBe(204)
+    const res = await request(app).post('/api/auth/register').set(H).send({ email: 'Ann@Example.com', password: PW })
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ error: 'email_unavailable', field: 'email' })
+    expect(JSON.stringify(res.body)).not.toMatch(/break|exclu|\d{4}-\d{2}-\d{2}/i)
+    expect(await db.emailExclusion('ann@example.com')).toEqual(expect.any(String))
+    expect(await db.getUserByEmail('ann@example.com')).toBeNull()
+  })
+
+  it('stores the address hashed, expiring with the break', async () => {
+    const kv = memoryKv()
+    const db = createDb(kv, { log: { warn: () => {} } })
+    const u = await db.createUser({ email: 'bea@example.com', passwordHash: 'h' })
+    const until = new Date(Date.now() + 3600_000).toISOString()
+    await db.updateUser(u.id, { excludedUntil: until })
+    await db.deleteUser(u.id)
+    expect(await kv.get(exclusionKey('BEA@example.com '))).toBe(until)
+    expect(exclusionKey('bea@example.com')).not.toMatch(/bea|example/)
+    await expect(db.createUser({ email: 'bea@example.com', passwordHash: 'h' })).rejects.toMatchObject({ code: 'email_excluded' })
+    // Once the break is over the address is free again.
+    await kv.set(exclusionKey('bea@example.com'), new Date(Date.now() - 1000).toISOString())
+    expect((await db.createUser({ email: 'bea@example.com', passwordHash: 'h' })).email).toBe('bea@example.com')
+  })
+
+  it('keeps nothing for an account deleted without a running break, and covers a change of email', async () => {
+    const kv = memoryKv()
+    const db = createDb(kv, { log: { warn: () => {} } })
+    const a = await db.createUser({ email: 'cat@example.com', passwordHash: 'h' })
+    await db.deleteUser(a.id)
+    expect(await kv.get(exclusionKey('cat@example.com'))).toBeNull()
+    expect((await db.createUser({ email: 'cat@example.com', passwordHash: 'h' })).email).toBe('cat@example.com')
+    const d = await db.createUser({ email: 'dan@example.com', passwordHash: 'h' })
+    await db.updateUser(d.id, { excludedUntil: new Date(Date.now() + 3600_000).toISOString() })
+    await db.updateUser(d.id, { email: 'dan2@example.com' })
+    expect(await db.emailExclusion('dan@example.com')).toEqual(expect.any(String))
   })
 })
