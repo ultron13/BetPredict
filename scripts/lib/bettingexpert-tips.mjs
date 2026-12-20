@@ -22,7 +22,7 @@ import { logger } from '../../shared/logger.mjs'
  * @typedef {{ tipId: string, slug: string, label: string, code: string, line: number | null, odds: number | null,
  *   home: string, away: string, tipster: string, tipsterYield: number | null }} BeRecord one tipster's tip as published
  * @typedef {{ source: 'bet', market: string, pick: string, odds: number | null, oddsKind: 'quoted' | null,
- *   confidence: null, sourceUrl: string, note: string }} BeTip
+ *   confidence: null, sourceUrl: string, note: string, period?: 'regulation', overtimeMargin?: number }} BeTip
  * @typedef {{ sport: string, home: string, away: string, link: string, tips: BeTip[] }} BeEntry
  * @typedef {{ status: 'ok' | 'empty' | 'error', count: number, error?: string, at: string, listed: number }} BeReport
  */
@@ -125,6 +125,26 @@ export function parseTipRecords(html) {
 const signed = (n) => (n > 0 ? `+${n}` : String(n))
 
 /**
+ * Whether a tip is decided in regulation (ordinary) time only, without overtime or a shootout:
+ * a total written "in ordinary time", a three-way (1X2) result in a sport with overtime, and
+ * every ice-hockey result (its "to win" may be the three-way regulation market). The results
+ * feeds give final scores, overtime included, so such tips are graded only where the final
+ * score settles them either way (shared/predictions.mjs regulationGrade).
+ * @param {BeRecord} r @param {string} sport @param {string} market
+ * @returns {{ period?: 'regulation', overtimeMargin?: number }}
+ */
+export function periodOf(r, sport, market) {
+  // Ice hockey's overtime and shootout end the game by one goal, so a wider final margin was
+  // reached in regulation; basketball's overtime can end by any margin.
+  const hockey = sport === 'ice-hockey' ? { overtimeMargin: 1 } : {}
+  if (/\bin ordinary time$/i.test(r.label)) return { period: 'regulation', ...hockey }
+  if (market === 'Match Result' && (sport === 'ice-hockey' || (OVERTIME_SPORTS.has(sport) && r.code === '1X2'))) return { period: 'regulation', ...hockey }
+  return {}
+}
+/** Sports whose games can go to overtime (or a shootout) after regulation time. */
+const OVERTIME_SPORTS = new Set(['ice-hockey', 'basketball', 'american-football', 'handball'])
+
+/**
  * One record as a market and pick in the app's vocabulary.
  * @param {BeRecord} r @param {string} sport
  * @returns {{ market: string, pick: string }}
@@ -175,26 +195,32 @@ export function tipsFromPage(html, sport, slug) {
   const link = `${BASE}/${sport}/${slug}`
   const records = parseTipRecords(html).filter((r) => r.slug === `${sport}/${slug}`)
   if (!records.length) return null
-  /** @type {Map<string, Map<string, BeRecord[]>>} market → pick → its tipsters */
+  /** @type {Map<string, Map<string, BeRecord[]>>} market (and period) → pick → its tipsters */
   const byMarket = new Map()
   for (const r of records) {
     const { market, pick } = marketOf(r, sport)
-    const picks = byMarket.get(market) ?? new Map()
-    byMarket.set(market, picks)
+    // A regulation-time pick is another bet from the full-event one in the same market.
+    const key = `${market}\u0000${periodOf(r, sport, market).period ?? ''}`
+    const picks = byMarket.get(key) ?? new Map()
+    byMarket.set(key, picks)
     picks.set(pick, [...(picks.get(pick) ?? []), r])
   }
   /** @type {BeTip[]} */
   const tips = []
-  for (const [market, picks] of byMarket) {
+  for (const [key, picks] of byMarket) {
+    const market = key.split('\u0000')[0]
     const ranked = [...picks].sort((a, b) => b[1].length - a[1].length)
     if (ranked.length > 1 && ranked[0][1].length === ranked[1][1].length) continue
     const [pick, backers] = ranked[0]
     const odds = median(backers.flatMap((r) => (r.odds == null ? [] : [r.odds])))
     const others = ranked.slice(1).reduce((s, [, rs]) => s + rs.length, 0)
+    const period = periodOf(backers[0], sport, market)
     tips.push({
       source: 'bet', market, pick, odds, oddsKind: odds == null ? null : 'quoted', confidence: null, sourceUrl: link,
       note: `${backers.length === 1 ? 'Tipster' : `${backers.length} tipsters`}: ${backers.map(who).join(', ')}` +
-        `${backers.length > 1 && odds != null ? '; median quoted price' : ''}${others ? `; ${others} other tipster${others === 1 ? '' : 's'} picked otherwise in this market` : ''}`,
+        `${backers.length > 1 && odds != null ? '; median quoted price' : ''}${others ? `; ${others} other tipster${others === 1 ? '' : 's'} picked otherwise in this market` : ''}` +
+        `${period.period ? '. Regulation time only: overtime does not count' : ''}`,
+      ...period,
     })
   }
   return { home: records[0].home, away: records[0].away, tips }

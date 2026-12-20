@@ -12,7 +12,9 @@ import { settleScore } from './models/score-matrix.mjs'
 /**
  * The fields this module reads. Callers pass their own wider tip, match and slate objects.
  * @typedef {'home' | 'draw' | 'away'} Outcome
- * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, note?: string | null, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null }} Tip
+ * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, note?: string | null, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null,
+ *   period?: string, overtimeMargin?: number }} Tip `period: 'regulation'`: decided in regulation time, without overtime or
+ *   a shootout; `overtimeMargin`: the most that overtime or a shootout adds to the winning margin (1 in ice hockey)
  * @typedef {{ home?: number, draw?: number, away?: number }} ResultProbs
  * @typedef {{ home?: string | null, away?: string | null, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
  * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote
@@ -245,6 +247,31 @@ function doubleChance(pick, home, away) {
 }
 
 /**
+ * Grade a regulation-time tip against a final score that may include overtime (bettingexpert's
+ * "in ordinary time" totals and ice-hockey results): only where the final score settles it
+ * either way, else 'void'. Overtime only adds goals or points, so a total under the line at the
+ * end was under it after regulation, and an over that lost at the end lost then too. A result
+ * stands when the final margin is wider than overtime can make it (`overtimeMargin`); without
+ * one (basketball's overtime ends by any margin) a result is not known.
+ * @template {string} G
+ * @param {Tip} tip @param {number} hg @param {number} ag
+ * @param {(t: Tip) => G} grade the grade of the same tip as a full-event one
+ * @returns {G | 'void'}
+ */
+function regulationGrade(tip, hg, ag, grade) {
+  const { period: _period, overtimeMargin, ...full } = tip
+  const g = grade(full)
+  const m = canonicalMarket(tip.market).toLowerCase()
+  const p = String(tip.pick ?? '').toLowerCase()
+  if (/total|goals|points|runs|over\/under/.test(m) && /\b(over|under)\b/.test(p)) {
+    if (/\bunder\b/.test(p)) return g === 'won' ? g : 'void'
+    return g === 'lost' ? g : 'void'
+  }
+  if (isResultMarket(m) && typeof overtimeMargin === 'number' && Math.abs(hg - ag) > overtimeMargin) return g
+  return 'void'
+}
+
+/**
  * Grade one tip for the settlement ledger: `settleTip`'s grade, and also the markets a
  * scoreline settles that it leaves void: Asian handicap (any sport's line, quarter lines in
  * halves; a push is void), European handicap (three-way: a draw after the handicap loses), draw
@@ -256,6 +283,7 @@ function doubleChance(pick, home, away) {
  */
 export function gradeTip(tip, hg, ag, home, away) {
   if (hg == null || ag == null || !tip) return 'void'
+  if (tip.period === 'regulation') return regulationGrade(tip, hg, ag, (t) => gradeTip(t, hg, ag, home, away))
   const m = canonicalMarket(tip.market).toLowerCase()
   /** @param {import('./models/score-matrix.mjs').MarketSpec} spec @returns {TipGrade} */
   const at = (spec) => { try { return fractionGrade(settleScore(spec, hg, ag)) } catch { return 'void' } }
@@ -295,6 +323,7 @@ export function gradeTip(tip, hg, ag, home, away) {
  */
 export function settleTip(input, hg, ag, home, away) {
   if (hg == null || ag == null || !input) return 'void'
+  if (input.period === 'regulation') return regulationGrade(input, hg, ag, (t) => settleTip(t, hg, ag, home, away))
   const tip = questionTip(input, home, away)
   if ((tip.market === 'Team To Score' || tip.market === 'Clean Sheet') && (tip.side === 'home' || tip.side === 'away')) {
     const yes = String(tip.pick).toLowerCase() === 'yes'

@@ -841,7 +841,17 @@ running fully in production. Not out of scope; not to be started early.
   the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.
-- `bet` totals marked "in ordinary time" (basketball, ice hockey) are graded against final
-  scores, which may include overtime; ice-hockey "to win" tips may be three-way regulation time.
+- [x] Fixed (iteration 67, 2026-12-20): `bet` totals marked "in ordinary time" (basketball,
+  ice hockey) were graded against final scores, which may include overtime, and ice-hockey "to
+  win" tips may be three-way regulation time. The parser (`periodOf`,
+  `scripts/lib/bettingexpert-tips.mjs`) now marks ordinary-time totals, ice-hockey results and
+  1X2 results in overtime sports `period: 'regulation'`. Ice hockey also gets
+  `overtimeMargin: 1`, since overtime and shootouts end by one goal. Such a pick is kept apart
+  from the full-event pick of the same market, and its note says "Regulation time only".
+  `gradeTip` and `settleTip` (`shared/predictions.mjs` `regulationGrade`) grade it only when
+  the final score settles it either way: an under below the line won, an over below it lost,
+  and a hockey result with a margin of two or more stands; anything else is void. No results
+  feed gives regulation scores, so the uncertain cases stay void rather than risk a wrong
+  grade. Tips stored before this carry no `period` and keep their grades.
 - bettingexpert's terms of use have not been reviewed for the tipster pages (`bet`), as for its
   fixture lists; review before relying on it in production.
