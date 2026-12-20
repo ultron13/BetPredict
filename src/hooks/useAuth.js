@@ -12,11 +12,15 @@ export const AuthContext = createContext(/** @type {AuthState | null} */ (null))
 export const useAuth = () => useContext(AuthContext)
 
 export function useAuthState() {
-  const [state, setState] = useState(/** @type {{ status: string, available: boolean, user: AuthUser | null }} */ ({ status: 'loading', available: false, user: null }))
+  // `breakUntil`: a self-exclusion break this browser keeps while signed out (owner decision,
+  // 2026-12-20). The server sets it on load; signing out or deleting the account during a
+  // break carries the account's break over to it, as the server's cookie does (the server's
+  // own value, the later one, applies from the next load).
+  const [state, setState] = useState(/** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: null }))
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe({ signal: ctrl.signal }).then((r) => {
-      if (!ctrl.signal.aborted) setState({ status: 'ready', available: r.available, user: r.user ?? null })
+      if (!ctrl.signal.aborted) setState({ status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.breakUntil ?? null })
     })
     return () => ctrl.abort()
   }, [])
@@ -32,7 +36,7 @@ export function useAuthState() {
   }, [])
   const signOut = useCallback(async () => {
     await logout()
-    setState((s) => ({ ...s, user: null }))
+    setState((s) => ({ ...s, user: null, breakUntil: s.user?.excludedUntil ?? s.breakUntil }))
   }, [])
   const changePassword = useCallback(async (/** @type {string} */ current, /** @type {string} */ next) => {
     const user = await changePasswordApi(current, next)
@@ -41,7 +45,7 @@ export function useAuthState() {
   }, [])
   const deleteAccount = useCallback(async (/** @type {string} */ password) => {
     await deleteAccountApi(password)
-    setState((s) => ({ ...s, user: null }))
+    setState((s) => ({ ...s, user: null, breakUntil: s.user?.excludedUntil ?? s.breakUntil }))
   }, [])
   const mfaEnable = useCallback(async (/** @type {string} */ code) => {
     const codes = await mfaEnableApi(code)

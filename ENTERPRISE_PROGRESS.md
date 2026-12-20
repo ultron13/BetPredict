@@ -718,9 +718,25 @@ final phase, not before.
   Bundle: the main chunk had reached its 117 kB gzip budget, so the break screen and the form
   load on demand, and the iteration-7 EV figures moved to `src/components/value.jsx`, loaded
   with the first opened match details.
-- [ ] Self-exclusion only binds the signed-in account: signed out, the public site is open as
-  to any visitor. Stronger options (a device cookie that persists after sign-out, refusing
-  sign-up from the same email) need a product decision.
+- [x] **A break holds on the browser after sign-out** (iteration 62; owner decision
+  2026-12-20). `server/auth.mjs` sets `bp_break` (HttpOnly, SameSite=Lax, Secure in production,
+  expiring with the break) when an account starts a break, signs in during one, or is seen on a
+  browser without it; sign-out and account deletion leave it. `deviceExclusion` reads it,
+  ignoring an ended, unreadable or over-a-year value. The enforcement in `server/app.mjs` checks
+  the account's break, then the browser's, so signed out the same routes answer 403
+  `self_excluded`. `/api/auth/session` adds `breakUntil`, and the app shows the break screen
+  signed out ("closed on this browser"), with no sign-out button. Signing out during a break
+  keeps the screen. Tests: server cookie life cycle and enforcement, `deviceExclusion`, and the
+  UI signed in, after sign-out and signed out.
+  - Limits, by design: the cookie binds one browser, so another browser, a private window or
+    cleared cookies show the public site. Another account signed in on that browser is also
+    refused until the break ends. On Vercel, the static `/data/*.json` snapshots are served by
+    the CDN without this check (as for the account's break), so the break is enforced on the
+    API and in the app, not on those files.
+  - Not done: refusing sign-up from the same email during a break (an account deletion removes
+    the record that would say so); needs a product decision.
+  - Debt: the main chunk is again within a few bytes of its 118,500 B gzip budget (this change
+    first went 18 B over and was trimmed). The next main-chunk feature needs a split first.
 - [x] **Admin view of self-excluded accounts** (iteration 34, 2026-12-18). The admin user list
   (`GET /api/admin/users`) gives each account's `excludedUntil`: the end of its running break,
   else `null` (an ended break reads as none; when and why it was set are not sent). The Users

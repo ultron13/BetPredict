@@ -34,6 +34,14 @@ const scrypt = (password, salt, keylen, opts) =>
   new Promise((resolve, reject) => scryptCb(password, salt, keylen, opts, (err, key) => (err ? reject(err) : resolve(key))))
 
 export const SESSION_COOKIE = 'bp_session'
+/**
+ * Self-exclusion on this browser (owner decision, 2026-12-20): the end of a running break,
+ * set when an account starts one or signs in during one, and kept after sign-out, so the
+ * break still applies here while signed out. It expires with the break.
+ */
+export const BREAK_COOKIE = 'bp_break'
+/** A break cookie further ahead than the longest period (1 year) plus a day is ignored. */
+const BREAK_MAX_MS = 366 * 24 * 60 * 60 * 1000
 export const CSRF_HEADER = 'x-requested-with'
 export const CSRF_VALUE = 'BetPredict'
 export const MIN_PASSWORD = 10
@@ -92,6 +100,20 @@ export function readCookie(header, name) {
   return null
 }
 
+/**
+ * The end of the break this browser carries (ISO), or null when there is none, it is over, or
+ * the cookie is not a plausible break end.
+ * @param {string | null | undefined} header the Cookie header
+ * @param {number} [now]
+ * @returns {string | null}
+ */
+export function deviceExclusion(header, now = Date.now()) {
+  const until = readCookie(header, BREAK_COOKIE)
+  const t = Date.parse(until ?? '')
+  if (!until || !Number.isFinite(t) || t > now + BREAK_MAX_MS) return null
+  return activeExclusion({ excludedUntil: new Date(t).toISOString() }, now)
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /**
  * Validate { email, password } from a request body: { email, password } or { field, message }.
@@ -133,12 +155,23 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   /** @param {Res} res @param {{ token: string, expiresAt: string }} s */
   const setSession = (res, s) => res.cookie(SESSION_COOKIE, s.token, cookieOpts(Date.parse(s.expiresAt) - Date.now()))
+  /**
+   * Make this browser carry the account's running break, unless it already carries one that
+   * ends as late. Sign-out leaves the cookie, so the break holds here while signed out.
+   * @param {Req} req @param {Res} res @param {string | null} until
+   */
+  const rememberBreak = (req, res, until) => {
+    if (!until) return
+    const carried = deviceExclusion(req.headers.cookie)
+    if (carried && Date.parse(carried) >= Date.parse(until)) return
+    res.cookie(BREAK_COOKIE, until, cookieOpts(Date.parse(until) - Date.now()))
+  }
 
   /**
    * Sets req.user (or null) from the session cookie. Never throws for a bad cookie.
-   * @param {Req} req @param {Res} _res @param {Next} next
+   * @param {Req} req @param {Res} res @param {Next} next
    */
-  async function attachUser(req, _res, next) {
+  async function attachUser(req, res, next) {
     req.user = null
     const token = readCookie(req.headers.cookie, SESSION_COOKIE)
     if (!token) return next()
@@ -150,6 +183,8 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
         req.user = u && !u.disabled ? u : null // a disabled account is treated as signed out
       }
       req.sessionToken = req.user ? token : null
+      // An account on a break marks the browser it uses, for the time after it signs out.
+      rememberBreak(req, res, activeExclusion(req.user))
       next()
     } catch (e) {
       next(e)
@@ -258,6 +293,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     }
     setSession(res, await db.createSession(user.id))
     log('info', 'user_login', { userId: user.id })
+    rememberBreak(req, res, activeExclusion(user))
     res.json({ user: userView(user) })
   }))
 
@@ -355,6 +391,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     const db = await getDb()
     const user = await db.updateUser(me(req).id, { excludedUntil: exclusionEnd(period, activeExclusion(me(req))) })
     log('info', 'self_exclusion_set', { userId: me(req).id, period, until: user?.excludedUntil })
+    rememberBreak(req, res, activeExclusion(user))
     res.json({ user: userView(user) })
   }))
 
@@ -414,7 +451,12 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   }))
   // The app's session check (I-10): signed out is an answer, not an error, so a visitor's
   // browser console shows no failed request. /me keeps answering 401 for API clients.
-  router.get('/session', (req, res) => res.json({ user: req.user ? userView(req.user) : null }))
+  // `breakUntil`: a break this browser carries while no account on a break is signed in (the
+  // signed-in account's own break is its `excludedUntil`).
+  router.get('/session', (req, res) => {
+    const breakUntil = activeExclusion(req.user) ? null : deviceExclusion(req.headers.cookie)
+    res.json({ user: req.user ? userView(req.user) : null, ...(breakUntil ? { breakUntil } : {}) })
+  })
 
   return { attachUser, requireUser, requireAdmin, router }
 }
