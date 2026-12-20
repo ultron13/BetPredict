@@ -4,7 +4,8 @@
 // all user agents; the terms of use were not reviewed (shared/sources.mjs says so).
 // The pages embed their data as an escaped JSON string (Next.js), as the fixtures below do.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { parseTipCounts, parseTipRecords, marketOf, tipsFromPage, scrapeBettingexpertTips, BET_MAX_PAGES } from '../../scripts/lib/bettingexpert-tips.mjs'
+import { parseTipCounts, parseTipRecords, marketOf, periodOf, tipsFromPage, scrapeBettingexpertTips, BET_MAX_PAGES } from '../../scripts/lib/bettingexpert-tips.mjs'
+import { gradeTip, settleTip } from '../../shared/predictions.mjs'
 import { sourceById } from '../../shared/sources.mjs'
 import { SOURCES as SLATE_SOURCES, buildSportMatches } from '../../scripts/lib/slate.mjs'
 import { PROVIDERS } from '../../src/lib/catalog.js'
@@ -128,5 +129,61 @@ describe('bettingexpert tipsters (bet)', () => {
     const [match] = buildSportMatches({ key: 'football', name: 'Football', icon: '', draws: true }, [fixture], extras, '2026-12-18')
     expect(match.hasExpert).toBe(true)
     expect(match.tips.find((t) => t.source === 'bet')).toMatchObject({ market: 'Asian Handicap', pick: 'Chelsea -0.25' })
+  })
+
+  // Iteration 66+1: "in ordinary time" and ice-hockey results are regulation-time bets, and the
+  // results feeds give final scores with overtime included.
+  describe('regulation-time tips', () => {
+    const recOf = (oneliner, slug = 'basketball/lakers-vs-celtics', home = 'Lakers', away = 'Celtics') => parseTipRecords(page(tip({ oneliner, slug, home, away })))[0]
+
+    it('marks ordinary-time totals and ice-hockey or three-way results', () => {
+      const of = (label, sport, slug, home, away) => { const r = recOf(label, slug, home, away); return periodOf(r, sport, marketOf(r, sport).market) }
+      expect(of('under 210.5 points in ordinary time (OU)', 'basketball')).toEqual({ period: 'regulation' })
+      expect(of('Over 210.5 points in full event (OU)', 'basketball')).toEqual({})
+      expect(of('Lakers to win', 'basketball')).toEqual({})
+      expect(of('Lakers to win (1X2)', 'basketball')).toEqual({ period: 'regulation' })
+      const h = ['ice-hockey', 'ice-hockey/rangers-vs-bruins', 'Rangers', 'Bruins']
+      expect(of('Rangers to win', ...h)).toEqual({ period: 'regulation', overtimeMargin: 1 })
+      expect(of('Over 5.5 in ordinary time', ...h)).toEqual({ period: 'regulation', overtimeMargin: 1 })
+      expect(of('Over 2.5', 'football', 'football/arsenal-vs-chelsea', 'Arsenal', 'Chelsea')).toEqual({})
+    })
+
+    it('keeps a regulation pick apart from the full-event pick of the same market, and says so', () => {
+      const t = (oneliner) => tip({ oneliner, slug: 'basketball/lakers-vs-celtics', home: 'Lakers', away: 'Celtics' })
+      const { tips } = tipsFromPage(page(t('Under 210.5 points in ordinary time (OU)'), t('Under 210.5 points in full event (OU)')), 'basketball', 'lakers-vs-celtics')
+      expect(tips).toHaveLength(2)
+      const reg = tips.find((x) => x.period === 'regulation')
+      expect(reg).toMatchObject({ market: 'Total Points', pick: 'Under 210.5' })
+      expect(reg.note).toMatch(/Regulation time only/)
+      expect(tips.find((x) => !x.period).note).not.toMatch(/Regulation/)
+    })
+
+    it('grades only what the final score settles either way', () => {
+      const reg = (market, pick, extra = {}) => ({ source: 'bet', market, pick, period: 'regulation', ...extra })
+      for (const grade of [gradeTip, settleTip]) {
+        const g = (t, hg, ag) => grade(t, hg, ag, 'Lakers', 'Celtics')
+        // Under: under the line at the end means under it after regulation; over it, not known.
+        expect(g(reg('Total Points', 'Under 210.5'), 100, 100)).toBe('won')
+        expect(g(reg('Total Points', 'Under 210.5'), 110, 105)).toBe('void')
+        // Over: under the line at the end means it lost; over it, overtime may have done it.
+        expect(g(reg('Total Points', 'Over 210.5'), 100, 100)).toBe('lost')
+        expect(g(reg('Total Points', 'Over 210.5'), 110, 105)).toBe('void')
+        // Basketball's overtime ends by any margin: a regulation result is never known.
+        expect(g(reg('Match Result', 'Lakers to win'), 120, 100)).toBe('void')
+        // A full-event tip is graded as before.
+        expect(g({ source: 'bet', market: 'Total Points', pick: 'Over 210.5' }, 110, 105)).toBe('won')
+      }
+      // Ice hockey: overtime or a shootout wins by one goal, so a wider margin came in regulation.
+      const h = (pick, hg, ag) => gradeTip(reg('Match Result', pick, { overtimeMargin: 1 }), hg, ag, 'Rangers', 'Bruins')
+      expect(h('Rangers to win', 4, 2)).toBe('won')
+      expect(h('Bruins to win', 4, 2)).toBe('lost')
+      expect(h('Draw', 4, 2)).toBe('lost')
+      expect(h('Rangers to win', 3, 2)).toBe('void') // perhaps in overtime
+      expect(h('Draw', 3, 2)).toBe('void')
+      expect(settleTip(reg('Match Result', 'Rangers to win', { overtimeMargin: 1 }), 5, 1, 'Rangers', 'Bruins')).toBe('won')
+      // Quarter-line totals: only a full win of an under, or a full loss of an over, is certain.
+      expect(gradeTip(reg('Total Goals', 'Under 5.25', { overtimeMargin: 1 }), 2, 2, 'Rangers', 'Bruins')).toBe('won')
+      expect(gradeTip(reg('Total Goals', 'Under 5.25', { overtimeMargin: 1 }), 3, 2, 'Rangers', 'Bruins')).toBe('void')
+    })
   })
 })
