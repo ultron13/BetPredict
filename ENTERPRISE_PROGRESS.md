@@ -870,6 +870,30 @@ running fully in production. Not out of scope; not to be started early.
   already did; when the assistant is off (`onAsk` null) nothing is kept. Builder CLS 0.062 ->
   0.008 on the vitals profile. Tests: a unit test (held while loading, dropped when off) and an
   e2e test at 375 px with `/api/assistant` held 1.5 s (fails on the old code: grid 157 -> 213 px).
+- [x] Done (iteration 71, 2026-12-22): traced the Builder's remaining shift on CI (0.045 after
+  iteration 70, 0.008 locally) and narrowed the font-swap shift.
+  - Tracing: the vitals log now names each shift of 0.005+ (when, how much, which elements, top
+    and height before -> after), the web fonts' load time, the machine's local fallback fonts,
+    and the fallback faces' width against Barlow per weight with the browser version.
+  - Cause: the web-font swap. On CI the Builder's "Combined odds…" notice re-wraps at 2.1 s, just
+    before the fonts finish loading, and the Overview, Insights and Tracker move 17-19 px at the
+    same moment. Both machines fall back to Liberation Sans (metric-compatible with Arial).
+  - Fix (`src/styles.css`): one size-adjust per family had left the fallback 1-3 % narrower than
+    Barlow at weights 500 and 600. Each weight range now has its own fallback face sized to
+    Barlow's rendered width, and 550+ use the local bold instead of a synthesised one:
+    fallback/Barlow within 0.1 % at 400, 500 and 600 for both families on Chromium 158. Local
+    CLS: Insights 0.023 -> 0.008, Overview 0.011 -> 0.005, Sources 0.010 -> 0.005, Builder 0.007.
+    On CI, Sources 0.026 -> 0.009; the others unchanged within noise (Builder 0.040-0.045).
+  - Debt: CI's Chromium (160, Playwright's own build) draws both Barlow and the size-adjusted
+    fallback at different widths from Chromium 158 (Barlow 400 1,790 vs 1,755 px on the same
+    text, its fallback 1,687 vs 1,753 px; plain Liberation Sans 1,837 px on both), so fallback
+    sizes cannot match every engine. All pages stay under the 0.1 ceiling (CI's largest 0.045).
+    Removing swap shifts everywhere needs `font-display: optional` (no swap once text is drawn:
+    a first visit on a slow connection keeps the fallback font until reload) or a preload of the
+    two main faces (about 350 ms later first paint in iteration 11). That is a design choice for
+    the owner.
+  - `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 with or without
+    these changes and passes on CI; not investigated.
 - The Builder page's LCP (2.4 s throttled in iteration 11; 1.7–1.9 s here and 1.5 s on CI in
   iteration 69/70) is the "Combined odds multiply the legs' prices" explainer, painted once the
   slate and the builder chunk both arrive. It is within the ceiling; inlining the first slate
