@@ -11,6 +11,7 @@ const withCwd = (/** @type {Record<string, unknown>} */ w) => ({ ...w, cwd: root
 export default {
   ...base,
   testDir: resolve(root, 'e2e'),
+  outputDir: resolve(root, 'e2e/.results'),
   webServer: Array.isArray(base.webServer) ? base.webServer.map(withCwd) : base.webServer && withCwd(base.webServer),
   use: { ...(base.use || {}), ...chromium },
   projects: (base.projects || []).map((p) => ({ ...p, use: { ...(p.use || {}), ...chromium } })),
