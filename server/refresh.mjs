@@ -38,8 +38,9 @@ export const IN_PROCESS_STEPS = {
     await runBackup({ getClient: store.getClient })
   },
   settle: async () => {
-    const [{ run }, store] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs')])
-    await run({ dataDir: null, store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, saveLedgerDay: store.saveLedgerDay, closeStore: keepOpen } })
+    const [{ run }, store, { getDb }] = await Promise.all([import('../scripts/settle.mjs'), import('../scripts/lib/store.mjs'), import('../scripts/lib/db.mjs')])
+    // Iteration 72: the run records its own `settle` job, with its validation totals.
+    await run({ dataDir: null, db: getDb, store: { getClient: store.getClient, getSlate: store.getSlate, listDates: store.listDates, saveSlate: store.saveSlate, saveLedgerDay: store.saveLedgerDay, closeStore: keepOpen } })
   },
 }
 

@@ -830,6 +830,18 @@ running fully in production. Not out of scope; not to be started early.
   structured, but their own summary lines are not.
 - The settle cron job record (`cron:settle`) doesn't carry the validation totals yet; they
   are in the logs and the run's return value. Add them to the job meta for the admin console.
+- [x] Done (iteration 72, 2026-12-22): every settle run records its own `settle` job, as a
+  fetch does, so the totals reach the admin console however the run was started (cron, Refresh
+  now, the automatic updater, the CLI; spawned or in process on Vercel). `scripts/settle.mjs`
+  `run({ db })`: the job opens before the run and closes with `meta` { settled, backfilled,
+  days, finals, sources (scores per result source, SoccerVital and Statarea included),
+  validation { rejected, conflicts, reasons (first 5) }, sourceErrors, archivedDays }. Status
+  `ok`, `partial` when a result source failed (its errors in `error`), `error` when the run
+  threw (still rethrown). No database: the run settles unrecorded (logged). `db` defaults to the
+  database only with the default store, so a run on a test store opens no connection; the
+  in-process step passes it. The console's run detail shows the totals, the scores by source,
+  the validation counts and reasons. `cron:settle` is unchanged (the settlement objective reads
+  it). Tests: `tests/scripts/settle-job.test.mjs` (on a real `createDb`) and an admin UI test.
 - [x] Done (iteration 68, 2026-12-20): browser crashes reach the server log.
   `POST /api/client-errors` (`server/client-errors.mjs`): 10 a minute per client, 16 kB, the CSRF
   header, known fields only, cut to size, URLs without query strings or fragments and `page` as

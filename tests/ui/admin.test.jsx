@@ -176,6 +176,30 @@ describe('ADM-08 admin console', () => {
     expect(await within(jobs).findByRole('alert')).toBeInTheDocument()
   })
 
+  // Iteration 72: a settle run's detail shows its totals and what results validation refused.
+  it('jobs: a settle run shows what it graded, the scores by source and the validation totals', async () => {
+    const settle = { id: 's1', type: 'settle', status: 'partial', startedAt: '2026-12-05T07:00:00.000Z', durationMs: 12000, error: 'thesportsdb 2026-12-05: HTTP 429' }
+    server({
+      'GET /api/admin/jobs?limit=20': () => json([settle]),
+      'GET /api/admin/jobs/s1': () => json({ ...settle, meta: {
+        settled: 1, backfilled: 3, days: 2, finals: 14,
+        sources: { oddsapi: 9, overrides: 0, footballdata: 5, thesportsdb: 0, openligadb: 0, soccervital: 0, statarea: 0 },
+        validation: { rejected: 2, conflicts: 1, reasons: ['Arsenal v Chelsea: score 99-0 is not a football score'] },
+        sourceErrors: 1, archivedDays: 2,
+      } }),
+    })
+    renderAdmin()
+    const jobs = panel('Fetch runs')
+    await userEvent.click(await within(jobs).findByRole('button', { name: /Details of the run/ }))
+    expect(await within(jobs).findByText(/Settled 1 match and backfilled per-tip grades on 3 matches, over 2 retained days, from 14 final scores/)).toBeInTheDocument()
+    expect(within(jobs).getByText('Final scores by source: The Odds API 9, football-data.org 5.')).toBeInTheDocument()
+    expect(within(jobs).getByText(/Results validation: 2 scores refused, 1 disagreement between sources/)).toBeInTheDocument()
+    expect(within(jobs).getByText('Arsenal v Chelsea: score 99-0 is not a football score')).toBeInTheDocument()
+    expect(within(jobs).getByText(/1 result source failed/)).toBeInTheDocument()
+    expect(within(jobs).getByText('Archived the graded predictions of 2 days.')).toBeInTheDocument()
+    expect(within(jobs).queryByText('No per-source report on this run.')).toBeNull()
+  })
+
   it('refresh: starts a run, shows it running, and reports 409 and 429 messages', async () => {
     const { fn, state } = server()
     renderAdmin()

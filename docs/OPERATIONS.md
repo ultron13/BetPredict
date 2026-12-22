@@ -85,7 +85,12 @@ health status code: a stale pipeline must not fail a deploy check.
 
 The admin console's **Data quality** panel (`GET /api/admin/quality`) shows slate age, unpriced
 matches, matches without probabilities, unsettled past matches and failing sources, and its
-**Jobs** panel lists every fetch and settle with its failures.
+**Jobs** panel lists every fetch and settle with its failures. Each settle run, however it was
+started (cron, Refresh now, the automatic updater or the command line), records a `settle` job:
+`status` is `partial` when a result source failed, and `meta` holds `settled`, `backfilled`,
+`days`, `finals`, `sources` (final scores per result source), `validation` (`rejected`,
+`conflicts`, the first five `reasons`), `sourceErrors` and `archivedDays`. A scheduled run also
+keeps its `cron:settle` record, which the settlement objective reads.
 
 ## Suggested alerts
 
