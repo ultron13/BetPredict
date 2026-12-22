@@ -30,6 +30,7 @@ fetch at a time.
 | `assistant_upstream_failed` | error | OpenRouter timed out, was rate limited or failed |
 | `mfa_enabled` / `mfa_disabled` | info | an account turned two-step sign-in on or off (`userId`) |
 | `mfa_recovery_code_used` | warn | a recovery code was spent (`userId`, `left`); few left means the user should set up again |
+| `client_error` | error (warn for `chunk`) | a crash in a user's browser (`POST /api/client-errors`): `kind` (`render`: a page failed to render; `error` / `rejection`: uncaught; `chunk`: a page's code missing after a deploy), `message`, `name`, `stack`, `componentStack`, `page` (path only), `release` (the main script's file name, so a report names its deploy), `requestId`, and `userId` when signed in. Counted in `bp_client_errors_total{kind}` |
 | `auth_failed` | warn | a sign-in or password check failed: `reason` (`credentials`, `code`, `disabled`, `throttled`), `action` (`login`, `password_change`, `account_delete`, `mfa_setup`, `mfa_enable`, `mfa_disable`), `ip`, `requestId`, and `userId` when the account is known (never for a wrong password or an unknown email). Counted in `bp_auth_failures_total{reason}` (B-40) |
 | `admin_audit_failed` | error | an admin change was applied but its audit entry could not be stored; the `entry` is in the log line. Alert on it |
 | `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check, so that check was counted in this process only (each later check tries Redis again). Logged once per limiter per process (`prefix`, `error`). Alert on it |

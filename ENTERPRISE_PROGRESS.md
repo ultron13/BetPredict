@@ -830,8 +830,16 @@ running fully in production. Not out of scope; not to be started early.
   structured, but their own summary lines are not.
 - The settle cron job record (`cron:settle`) doesn't carry the validation totals yet; they
   are in the logs and the run's return value. Add them to the job meta for the admin console.
-- The browser logger only writes to the console; a client error-reporting endpoint
-  (`POST /api/client-errors`, rate limited) would get UI crashes into the server log.
+- [x] Done (iteration 68, 2026-12-20): browser crashes reach the server log.
+  `POST /api/client-errors` (`server/client-errors.mjs`): 10 a minute per client, 16 kB, the CSRF
+  header, known fields only, cut to size, URLs without query strings or fragments and `page` as
+  a path. Each report is one `client_error` line (a warning for `chunk`, a page's code missing
+  after a deploy) and `bp_client_errors_total{kind}`; open during a self-exclusion break. The
+  app (`src/lib/clientErrors.js`) reports what the error boundary catches (`render` / `chunk`,
+  with the component stack) and uncaught errors and rejections (`error` / `rejection`, from
+  `main.jsx`). Each distinct error goes once, at most 5 a page load, never retried or thrown;
+  `release` is the main script's file name, so a report names its deploy.
+  - Follow-up: an alert on `bp_client_errors_total` once production shows its normal rate.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,
   `docs/ralph/BACKLOG.md`); consolidate when the loop finishes.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off

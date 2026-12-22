@@ -8,6 +8,7 @@
  */
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { BOT_REASONS } from './bot-guard.mjs'
+import { CLIENT_ERROR_KINDS } from './client-errors.mjs'
 
 /** Reasons a sign-in or password check fails (B-40); each starts at 0 so rate() works at once. */
 export const AUTH_FAILURE_REASONS = ['credentials', 'code', 'disabled', 'throttled']
@@ -29,6 +30,8 @@ export function createMetrics({ now = () => performance.now() } = {}) {
   const authFailures = new Map(AUTH_FAILURE_REASONS.map((r) => [r, 0]))
   /** @type {Map<string, number>} */
   const botRefusals = new Map(BOT_REASONS.map((r) => [r, 0]))
+  /** @type {Map<string, number>} */
+  const clientErrors = new Map(CLIENT_ERROR_KINDS.map((k) => [k, 0]))
   const started = Date.now()
   const loop = monitorEventLoopDelay({ resolution: 20 })
   loop.enable()
@@ -66,6 +69,13 @@ export function createMetrics({ now = () => performance.now() } = {}) {
       if (n !== undefined) botRefusals.set(reason, n + 1)
     },
 
+    /** One browser crash report accepted (server/client-errors.mjs). Unknown kinds are not counted. */
+    /** @param {string} kind */
+    clientError(kind) {
+      const n = clientErrors.get(kind)
+      if (n !== undefined) clientErrors.set(kind, n + 1)
+    },
+
     /** The text exposition. `gauges` are extra [name, help, value] rows (null values are left out). */
     /** @param {Gauge[]} [gauges] */
     render(gauges = []) {
@@ -80,6 +90,9 @@ export function createMetrics({ now = () => performance.now() } = {}) {
       out.push('# HELP bp_bot_refusals_total Public prediction reads refused as automated, by reason (counted in log mode too).')
       out.push('# TYPE bp_bot_refusals_total counter')
       for (const [reason, n] of botRefusals) out.push(`bp_bot_refusals_total${labels({ reason })} ${n}`)
+      out.push('# HELP bp_client_errors_total Crashes reported by users\' browsers, by kind.')
+      out.push('# TYPE bp_client_errors_total counter')
+      for (const [kind, n] of clientErrors) out.push(`bp_client_errors_total${labels({ kind })} ${n}`)
       out.push('# HELP bp_http_request_duration_seconds API request duration.')
       out.push('# TYPE bp_http_request_duration_seconds histogram')
       for (const s of series.values()) {

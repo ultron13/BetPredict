@@ -21,6 +21,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - The model-fit tests run in about 8 s instead of 12 s (iteration 65): `run` takes the number of bootstrap refits.
 - The dynamic model's probability ranges come from simulated seasons, not resampled matches (iteration 66).
 - bettingexpert regulation-time tips ("in ordinary time" totals, ice-hockey results) are graded only where the final score, which may include overtime, settles them for certain (iteration 67).
+- Crashes in users' browsers reach the server log through `POST /api/client-errors` (iteration 68).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

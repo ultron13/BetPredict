@@ -3,6 +3,7 @@
 // another page starts fresh.
 import { Component } from 'react'
 import { logger } from '../../shared/logger.mjs'
+import { reportClientError } from '../lib/clientErrors.js'
 
 /**
  * A page's code could not be loaded (2026-12-13): after a deploy the previous bundle's files
@@ -36,6 +37,8 @@ export default class ErrorBoundary extends Component {
   componentDidCatch(error, info) {
     // One structured line (shared/logger.mjs), with the page, so a report can be matched to it.
     logger('error', 'page_render_failed', { error, page: typeof window !== 'undefined' ? window.location.pathname : null, componentStack: info?.componentStack ?? null })
+    // And to the server log (POST /api/client-errors): a stale page's code after a deploy as 'chunk'.
+    void reportClientError(isChunkLoadError(error) ? 'chunk' : 'render', error, { componentStack: info?.componentStack ?? null })
   }
 
   render() {
