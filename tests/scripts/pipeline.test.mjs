@@ -622,6 +622,25 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(p.ingest.providers.sm).toMatchObject({ status: 'ok', count: 1 })
   })
 
+  it('go-live review (2026-12-22): under SOURCE_TERMS=enforce the sources whose terms forbid this use are never contacted, unless permitted', async () => {
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    const fetchFn = net()
+    const p = await go(db, { env: { SOURCE_TERMS: 'enforce' } })
+    const hosts = fetchFn.mock.calls.map(([u]) => new URL(u).hostname)
+    for (const h of ['bettingexpert', 'sportsmole', 'soccervital']) expect(hosts.some((x) => x.includes(h))).toBe(false)
+    // Sources whose terms allow this use still run.
+    expect(hosts.some((x) => x.includes('statarea'))).toBe(true)
+    for (const id of ['bettingexpert', 'bet', 'sm', 'sv']) expect(p.ingest.providers[id]).toMatchObject({ status: 'restricted', count: 0 })
+    expect(p.ingest.providers.sa.status).not.toBe('restricted')
+
+    // Written permission recorded in SOURCES_PERMITTED turns a source back on.
+    const again = net()
+    const q = await go(db, { env: { SOURCE_TERMS: 'enforce', SOURCES_PERMITTED: 'sm' } })
+    expect(again.mock.calls.some(([u]) => new URL(u).hostname.includes('sportsmole'))).toBe(true)
+    expect(q.ingest.providers.sm).toMatchObject({ status: 'ok', count: 1 })
+    expect(q.ingest.providers.sv.status).toBe('restricted')
+  })
+
   it('ING-03 each run writes a job with per-source status, counts, duration, retries and errors', async () => {
     const db = createDb(memoryKv(), { log: { warn: () => {} } })
     net()

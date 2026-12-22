@@ -66,6 +66,26 @@ beforeEach(() => { window.scrollTo = vi.fn(); Element.prototype.scrollIntoView =
 afterEach(() => vi.unstubAllGlobals())
 
 describe('App — live API', () => {
+  it("iteration 78: the Builder draws its slip while the slate loads; only the picker waits", async () => {
+    const fn = mockServer()
+    /** @type {(v?: unknown) => void} */
+    let release = () => {}
+    const held = new Promise((r) => { release = r })
+    const live = fn.getMockImplementation()
+    fn.mockImplementation(async (url) => {
+      if (new URL(url, 'http://localhost').pathname === '/api/slate') await held
+      return /** @type {NonNullable<typeof live>} */ (live)(url)
+    })
+    renderAt('/builder')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Your accumulator' })).toBeInTheDocument()
+    expect(screen.getByText(/Combined odds multiply the legs' prices/)).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading the matches to pick from' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading predictions' })).toBeNull()
+    release()
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading the matches to pick from' })).toBeNull())
+    expect(screen.getByRole('heading', { level: 2, name: 'Add selections' })).toBeInTheDocument()
+  })
+
   it('loads the overview from the API with real figures and provider status', async () => {
     mockServer()
     renderAt('/')

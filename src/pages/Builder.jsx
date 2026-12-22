@@ -2,7 +2,7 @@
 // from the assistant); odds and returns are calculated here, never invented.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
-import { Panel, EmptyState, ICON, IconButton, TableScroll } from '../components/ui.jsx'
+import { Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import CompareAccumulators from '../components/CompareAccumulators.jsx'
 import { MAX_COMPARE } from '../../shared/compare.mjs'
@@ -430,13 +430,19 @@ function SavedList({ slipApi, slates }) {
 }
 
 /**
- * @param {{ slate: Slate, onAsk?: (() => void) | null, go?: (path: string) => void, upcoming?: UpcomingDay[],
+ * `slate` is null while it loads (iteration 78, route `slateLater` in src/App.jsx): the slip, its
+ * notice and the saved accumulators need no slate, so they draw at once and only the picker
+ * waits. Opened directly on a slow phone, the page's largest paint (the slip's notice) came
+ * about 0.4 s after the shell, once the whole slate had downloaded and parsed.
+ * @param {{ slate: Slate | null, onAsk?: (() => void) | null, go?: (path: string) => void, upcoming?: UpcomingDay[],
  *   retainedDates?: RetainedDate[], today?: string, setDate?: (date: string) => void }} props
  */
 export default function Builder({ slate, onAsk, go, upcoming, retainedDates, today, setDate }) {
   const slipApi = useSlipContext()
   const dates = [...slipApi.slip.legs, ...slipApi.saved.flatMap((s) => s.legs)].map((l) => l.date)
-  const slates = useSlates(dates, slate)
+  // Until the slate is in, its date is unknown: asking for the legs' days now would fetch
+  // today's slate a second time beside the one loading.
+  const slates = useSlates(slate ? dates : [], slate)
   return (
     <div className="page">
       <div className="toolbar">
@@ -452,7 +458,13 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
       </div>
       <div className="builder-grid">
         <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
-        <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} retainedDates={retainedDates} today={today} setDate={setDate} />
+        {slate
+          ? <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} retainedDates={retainedDates} today={today} setDate={setDate} />
+          : (
+            <Panel title="Add selections" meta="Loading the slate's open matches" id="picker-title" className="picker">
+              <LoadingSkeleton rows={8} label="Loading the matches to pick from" />
+            </Panel>
+          )}
       </div>
       <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">
         <SyncNotice slipApi={slipApi} />

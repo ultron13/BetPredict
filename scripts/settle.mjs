@@ -20,6 +20,7 @@ import { trackRecordLedger, rowsByDate } from './lib/track-record.mjs'
 import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
 import { soccerVitalFinals, SV_PAGES_PER_RUN } from './lib/soccervital-results.mjs'
+import { sourceGate } from '../shared/sources.mjs'
 import { statareaPages, statareaEnabled, markPostponed } from './lib/statarea-results.mjs'
 import { markResultSources } from '../shared/coverage.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
@@ -159,7 +160,10 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
 
     const slates = []
     const budget = { left: COMPETITION_LOOKUPS }
-    const svBudget = { left: SV_PAGES_PER_RUN }
+    // Sources whose terms restrict BetPredict's use are read only when the terms policy allows
+    // it (shared/sources.mjs termsPolicy): SoccerVital's match pages and SportsMole's previews.
+    const svBudget = { left: sourceGate('sv', { env }) === 'enabled' ? SV_PAGES_PER_RUN : 0 }
+    const smPages = sourceGate('sm', { env }) === 'enabled'
     let svFinals = 0
     let settled = 0
     let backfilled = 0
@@ -198,7 +202,7 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
       const n = settleSlate(slate, results, undefined, list)
       // I-03: which unsettled tipped matches a result source lists at all.
       const marked = markResultSources(slate, { fixtures, fdChecked: Boolean(report.fdChecked), fdTo: report.fdTo ?? null, oddsApi: Boolean(report.oddsApiChecked), statarea: statareaEnabled(env), openLiga: olFixtures })
-      const named = await nameCompetitions(slate, fetchHtml, budget, log)
+      const named = smPages ? await nameCompetitions(slate, fetchHtml, budget, log) : 0
       // Matches the source says were postponed: shown as such, never graded.
       const postponed = markPostponed(slate, saPages.postponed, now().toISOString())
       if (postponed) log.log(`[settle] ${d}: ${postponed} match(es) postponed per Statarea`)

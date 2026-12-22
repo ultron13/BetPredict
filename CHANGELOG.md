@@ -7,6 +7,11 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Sources whose terms of use forbid how BetPredict uses them (bettingexpert's fixtures and
+  tipsters, SoccerVital, SportsMole) are now off by default, in the slate build and in
+  settlement, and shown as "Off: terms of use". `SOURCES_PERMITTED` turns one back on once the
+  owner has written permission; `SOURCE_TERMS=personal` keeps the earlier behaviour for a
+  private site.
 - Core Web Vitals: pages no longer jump while they load (layout shift ≤ 0.04 on every page on
   a throttled phone, from up to 0.18), and pages opened directly paint sooner (route chunks
   preloaded with the HTML; LCP 2.2–2.55 s → 1.5–1.9 s). Metric-matched fallback fonts,
@@ -32,6 +37,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 - One register of open items, at the top of `ENTERPRISE_PROGRESS.md`; the older status files are kept as history and point to it (iteration 75).
 - Mixed tickets get AI summaries too: ticket 1 of the four smallest sizes in each batch (`ACCA_MIXED_AI_MAX`), with each leg's day in the prompt (iteration 76, B-13).
 - **Changed:** API errors no longer repeat their code as `error` and their text as `message`; read `type` and `detail` (iteration 77). Account and sign-in errors in the app now read those too.
+- The accumulator builder shows your slip and saved accumulators straight away; only the list of matches waits for the slate (iteration 78).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

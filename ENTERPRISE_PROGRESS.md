@@ -35,6 +35,51 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 | `ROADMAP.md` | the go-live strategy (2026-12-07); its open items are below |
 | `CHANGELOG.md` | user-facing changes; still kept current |
 
+### From the full review of 2026-12-22 (fix these first)
+
+Four reviews in `docs/research/2026-12-22-*.md` (code, UX and accessibility, product features,
+go-live compliance). Items here were checked against the code; the files hold the rest (51 UX
+findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks).
+
+**P1, wrong grades or money (confirmed by running `docs/research/2026-12-22-code-review-repro/`):**
+
+| Item | Where |
+|---|---|
+| Results matched on team names only: an unplayed match can take the score of an earlier game between the same teams (a first leg, a playoff game), permanently | CODE_REVIEW F1; `scripts/lib/settlement.mjs`, `scripts/lib/results.mjs` (`lookup.mjs`) |
+| Markets graded on full-time goals regardless of period or unit: half-time, first half, corners, cards, team totals; "Draw or Arsenal" graded as a draw; Sports Mole's "First half goals" read as total goals | CODE_REVIEW F2; `shared/predictions.mjs` (`grade.mjs`) |
+| Saved and tracked slips pay quarter-line totals as whole bets (Over 2.75 on 3 goals pays 19.00 instead of 14.50 on 10 at 1.90); European Handicap void in slips but graded in the ledger | CODE_REVIEW F3; `shared/slip.mjs` (`slip.mjs`) |
+| football-data.org's `fullTime` score includes extra time and penalties in knockouts | CODE_REVIEW F4; `scripts/lib/results.mjs` (from the provider's docs, not run) |
+
+**P1, misleading on screen (UX_REVIEW):** the Bet tracker opens on "Won" and the Overview
+showcases the latest winner with a trophy (responsible-gambling risk; `src/pages/Tracker.jsx`,
+`src/components/dashboard.jsx`); the statistical model is badged "AI" (`scripts/lib/slate.mjs`);
+legs backed only by the market are labelled "Model only" (`shared/accumulators.mjs` `tier`).
+
+**P2, reliability and security (CODE_REVIEW F5-F9):** the fetch timeout does not cover the
+response body and there is no size cap (`scripts/lib/http.mjs`); a settle run has no overall
+deadline against Vercel's 300 s; the stored stats summary can be computed from stale slates; the
+second sign-in factor is limited per IP and email, not per account; the admin refresh and
+`daily-update.sh` skip the shared Redis lock.
+
+**P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
+nearly invisible; Data sources says the model is unavailable while its estimates show; the
+Builder's "compounded margin" on fair prices; the help table unstyled and phone numbers not
+tap-to-call; an API outage shown as "not published yet"; dark-theme focus ring missing on the
+current nav item.
+
+**Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
+off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
+replacement fixture and tip sources) bettingexpert (§12 forbids all
+scraping), SoccerVital and SportsMole terms forbid this use without written permission; showing
+non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
+s15; POPIA registration, privacy notice and PAIA manual. Code that can be built now: a data
+export endpoint, legal-page scaffolding, football-data.org attribution, the NRGP helpline line,
+a check that keeps third-party scripts out.
+
+**Product (PRODUCT_FEATURES, top of its backlog):** a "how we grade and verify" page with a
+published-at time on every pick; an odds-format switch; favourite teams; a per-source record
+page; mixed tickets in the track record.
+
 ### Decisions for the owner
 
 | Item | From | Needs |
@@ -74,7 +119,6 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 | Item | From |
 |---|---|
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
-| The Builder's LCP (1.5–1.9 s) waits for the slate and the builder chunk; inlining the first slate summary would cut it | iteration 11 |
 | `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 and passes on CI; not investigated | iteration 71 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -102,7 +146,7 @@ run in CI (iteration 69); off-host daily backups exist (`cron:backup`, Blob) wit
 drills recorded (`docs/BACKUP_AND_RECOVERY.md`); the track record reaches past 31 days through
 the graded-prediction archive (Phase 3); the in-process cache is bounded (B-38); touch targets
 (B-35); AI summaries for mixed tickets (B-13, iteration 76); the legacy `error`/`message` members of API errors
-(iteration 77); structured logging, health checks and SLOs (Phases 1 and 5).
+(iteration 77); the Builder's LCP waiting for the slate (iteration 78); structured logging, health checks and SLOs (Phases 1 and 5).
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -987,6 +1031,49 @@ running fully in production. Not out of scope; not to be started early.
   `detail` instead, including three `.not.toBe` checks that would otherwise have passed
   whatever the server sent. `docs/API.md` says what changed for a client that reads `error`.
   Test: `tests/ui/auth-errors.test.js` (fails on the old `auth.js`).
+- [x] **The Builder draws before the slate arrives (iteration 78, 2026-12-22).** Measured first
+  on the vitals profile (375 px, 4x CPU, 150 ms latency, 1.6 Mbps): the Builder's chunk is
+  already preloaded and its heading (the app shell) paints at about 1.43 s, but its largest
+  paint, the slip's notice, came at about 1.85 s. The App showed a skeleton instead of the page
+  until the whole slate had downloaded and parsed, although only the picker needs it. A route
+  flag `slateLater` (src/App.jsx) renders such a page with `slate: null` while the slate loads;
+  the Builder draws the slip, its notice and the saved list at once and holds the picker's place
+  with a skeleton. With no slate yet it asks `useSlates` for no dates, so today's slate is not
+  fetched twice. The notice now paints at about 1.56 s (three runs), and the Builder's CLS stays
+  0.007. A slate that fails to load still shows the error state. Tests: the App holds
+  `/api/slate` back and finds the slip drawn and the picker waiting; the Builder with no slate
+  fetches nothing. Both fail on the old code. The earlier idea of inlining the slate summary in
+  the HTML was not needed.
+- [x] **Project skills (owner request, 2026-12-22).** `.claude/skills/` gains seven BetPredict
+  skills, indexed in `.claude/skills/README.md`: `betpredict-iteration` (the loop),
+  `betpredict-ship-pr`, `betpredict-verify` (with the local Playwright wrapper for the
+  preinstalled Chromium), `betpredict-web-vitals` (with the LCP probe used in iteration 78),
+  `betpredict-settlement`, `betpredict-data-rules` and `betpredict-full-review`. The owner asked
+  that skills always be kept current: an iteration that sets up a new repeatable workflow adds
+  or updates its skill in the same change (step 6 of `betpredict-iteration`).
+- [x] **Full review with research agents (owner request, 2026-12-22).** Four background agents
+  wrote `docs/research/2026-12-22-{CODE_REVIEW,UX_REVIEW,PRODUCT_FEATURES,GO_LIVE_COMPLIANCE}.md`;
+  the code review's reproduction scripts are kept in `docs/research/2026-12-22-code-review-repro/`
+  (all four reproduce). The confirmed findings head the register ("From the full review").
+  Network limits: most primary sources (regulators, product sites, source terms) were refused
+  by this environment's proxy, so the compliance and product files mark search-only claims; each
+  lists the hosts to allow for a re-check. bettingexpert's terms (§12) were read directly.
+- [x] **Restricted sources off by default (iteration 79, 2026-12-22).** Go-live blocker from the
+  compliance review: bettingexpert's terms (§12, read) prohibit all scraping, SoccerVital's
+  forbid reproducing any portion of the service, SportsMole's allow personal, non-commercial
+  use only. `shared/sources.mjs` marks bettingexpert (fixtures), `bet` (its tipsters), `sv` and
+  `sm` as `use: 'restricted'` with the terms quoted; `sourceGate` returns `restricted` for them
+  unless `termsPolicy(env)` is `personal` (`SOURCE_TERMS=personal`, the owner's earlier
+  private-site choice) or `SOURCES_PERMITTED` lists the id after written permission. The
+  default is `enforce` everywhere but the test runner, so a deployment that sets nothing keeps
+  to the terms. Settlement obeys the same gate: no SoccerVital match pages, no SportsMole
+  pages for competition names. The Sources page shows "Off: terms of use". Tests (fail on the
+  old code): the registry gate and policy, a fetch run contacting none of the three hosts and
+  recording `restricted` (and one permitted source coming back), and settlement reading no
+  SoccerVital page. Effect on the live site once deployed: the slate loses bettingexpert's
+  fixture lists and tipsters, SoccerVital and SportsMole; with no `THE_ODDS_API_KEY` set in
+  production, fixtures then come only from Statarea, Sportskeeda and the curated set. New debt
+  (register, decisions): a permitted fixture source to replace bettingexpert.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

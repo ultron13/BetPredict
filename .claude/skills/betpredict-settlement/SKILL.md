@@ -1,0 +1,35 @@
+---
+name: betpredict-settlement
+description: Rules and checks for changing how BetPredict matches results to fixtures and grades tips, tickets and tracked slips (shared/predictions.mjs, shared/slip.mjs, scripts/settle.mjs, scripts/lib/results.mjs, scripts/lib/settlement.mjs, the result sources). Use for any change to grading, settlement, results sources or markets.
+---
+
+# Settlement and grading
+
+A wrong grade goes into the public track record and is never revisited, so the rule is:
+**grade only what the final score settles for certain; otherwise leave it void or pending.**
+
+## Rules
+
+1. **One grading function per meaning.** Tips, the ledger, tickets and users' slips must agree;
+   `settleTip` and `gradeTip` differ (whole vs split results for quarter lines). A slip that
+   pays a quarter line as a whole bet is a money bug.
+2. **Match a result to the fixture, not just the teams.** Same-name pairings recur (two-legged
+   ties, playoff series, league and cup). Check the date or kick-off, and never settle a match
+   that has not kicked off.
+3. **Periods and units matter.** Full-time goals settle only full-time goals markets: half-time,
+   first-half, corners, cards and team totals need their own data, else void. Regulation-time
+   picks (`period: 'regulation'`) are graded only when overtime could not change them
+   (iteration 67).
+4. **Know what each source's score means.** Extra time and penalties must not leak into a
+   90-minute market; if a source cannot say, refuse its score for that market.
+5. **Validate feeds** (scripts/lib/feed-validation.mjs): reject impossible scores, record
+   conflicts between sources, and keep the validation totals on the settle job.
+
+## Checks for every change
+
+- A unit test with the exact failure scenario (teams, dates, market, pick, score) that fails on
+  the old code.
+- Reproduction scripts for the 2026-12-22 code-review findings are in
+  `docs/research/2026-12-22-code-review-repro/` (`node lookup.mjs` etc.); turn the one you fix
+  into a regression test.
+- Old stored data keeps its grades unless a migration is deliberate and recorded.

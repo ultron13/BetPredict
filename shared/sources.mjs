@@ -4,11 +4,17 @@
 // needs, never its value.
 //
 // robots: what each site's robots.txt says about the paths BetPredict fetches, checked on
-// the date given (re-check before relying on it). terms: whether the site's terms of use
-// were reviewed; they were not, and this is said rather than assumed.
+// the date given (re-check before relying on it). terms: what the site's terms of use say, or
+// that they were not reviewed.
+//
+// use: 'restricted' when the source's terms forbid how BetPredict uses it (go-live review,
+// docs/research/2026-12-22-GO_LIVE_COMPLIANCE.md). A restricted source runs only under the
+// `personal` terms policy, or once the owner has written permission and lists it in
+// SOURCES_PERMITTED (sourceGate, termsPolicy).
 
 export const ROBOTS_CHECKED = '2026-12-05'
 const NOT_REVIEWED = 'Terms of use not reviewed. Review them before relying on this source in production.'
+const BETTINGEXPERT_TERMS = 'Read 2026-12-22 (www.bettingexpert.com terms, §12 "Scraping of Content"): "All scraping of content published on bettingexpert is prohibited"; §1: its content is protected by copyright. Restricted: needs written permission for a public site.'
 
 export const SOURCES = [
   {
@@ -16,13 +22,14 @@ export const SOURCES = [
     sports: ['football', 'tennis', 'basketball', 'ice-hockey', 'american-football', 'baseball', 'cricket', 'handball', 'volleyball'],
     url: 'https://www.bettingexpert.com', paths: ['/{sport}'],
     robots: 'Sport pages (/{sport}) are allowed for all user agents; only AmazonBot, RogerBot and SemrushBot are blocked from the whole site.',
-    terms: NOT_REVIEWED, envVar: null, tipSources: [],
+    terms: BETTINGEXPERT_TERMS, use: 'restricted', envVar: null, tipSources: [],
   },
   {
     id: 'sm', name: 'SportsMole', role: 'expert', kind: 'scrape', sports: ['football'],
     url: 'https://www.sportsmole.co.uk', paths: ['/football/preview/', '/football/{club}/preview/{match}-prediction-….html', '/football/{club}/{competition}/preview/{match}-prediction-….html'],
     robots: 'The preview index and preview articles are allowed for all user agents (only /preview/preview-index/ and utility paths are disallowed).',
-    terms: NOT_REVIEWED, envVar: null, tipSources: ['sm'],
+    terms: 'Reported 2026-12-22 (search summary of its terms page, not read directly): the site may be used for "personal, private, and non-commercial purposes"; copying or republishing needs the prior written consent of North Star Network or the copyright owner. Treated as restricted until the terms are read and permission is obtained.',
+    use: 'restricted', envVar: null, tipSources: ['sm'],
   },
   {
     id: 'sk', name: 'Sportskeeda', role: 'expert', kind: 'scrape', sports: ['football', 'basketball', 'cricket'],
@@ -41,15 +48,15 @@ export const SOURCES = [
     id: 'sv', name: 'SoccerVital', role: 'expert', kind: 'scrape', sports: ['football'],
     url: 'https://www.soccervital.com', paths: ['/soccer-games/?date={DD-MM-YYYY}'],
     robots: 'Checked 2026-12-08: "User-Agent: * / Disallow: /thisgo/"; the day pages are allowed and no AI crawler is named.',
-    terms: 'Read 2026-12-08 (www.soccervital.com/terms/, last modified 20/05/2021): "You agree not to reproduce, duplicate, copy, sell, resell or exploit any portion of the Service." Told this, the user chose to use it, switched on, for personal use (2026-12-08). Only the stated 1 / X / 2 tip, the Over/Under 2.5 tip and the predicted score are kept; its odds are not used.',
-    envVar: null, tipSources: ['sv'],
+    terms: 'Read 2026-12-08 (www.soccervital.com/terms/, last modified 20/05/2021): "You agree not to reproduce, duplicate, copy, sell, resell or exploit any portion of the Service." Told this, the user chose to use it, switched on, for personal use (2026-12-08). Only the stated 1 / X / 2 tip, the Over/Under 2.5 tip and the predicted score are kept; its odds are not used. Restricted for a public site (go-live review, 2026-12-22).',
+    use: 'restricted', envVar: null, tipSources: ['sv'],
   },
   {
     id: 'bet', name: 'bettingexpert tipsters', role: 'expert', kind: 'scrape',
     sports: ['football', 'basketball', 'tennis', 'ice-hockey', 'baseball', 'american-football', 'cricket', 'handball', 'volleyball'],
     url: 'https://www.bettingexpert.com', paths: ['/{sport}/{match}'],
     robots: 'Checked 2026-12-18: match pages are allowed for all user agents (only /goto/, /go/, /ajax-connector/ and some locale paths are disallowed; AmazonBot, RogerBot and SemrushBot are blocked).',
-    terms: NOT_REVIEWED,
+    terms: BETTINGEXPERT_TERMS, use: 'restricted',
     envVar: null, tipSources: ['bet'],
   },
   {
@@ -91,19 +98,44 @@ export const DATA_SOURCES = [
 export const SOURCE_IDS = SOURCES.map((s) => s.id)
 export const sourceById = (/** @type {string} */ id) => SOURCES.find((s) => s.id === id) ?? null
 
+/** @typedef {'enforce' | 'personal'} TermsPolicy */
+
 /**
- * Whether a source may run: `disabled` (turned off in the admin console), `not_configured`
- * (its env var is missing) or `enabled`.
+ * How the sources' terms apply (go-live review, 2026-12-22). `SOURCE_TERMS=enforce`: a
+ * restricted source runs only if SOURCES_PERMITTED lists it. `SOURCE_TERMS=personal`: the
+ * owner's earlier choice for a private site; restricted sources run. Unset, it is `enforce`,
+ * except under the test runner (NODE_ENV=test), whose fixtures exercise every source. Fail-safe:
+ * a run that does not say otherwise, on Vercel, on a server or by hand, keeps to the terms.
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {TermsPolicy}
  */
+export function termsPolicy(env = {}) {
+  const v = String(env.SOURCE_TERMS ?? '').trim()
+  if (v === 'enforce' || v === 'personal') return v
+  const nodeEnv = env.NODE_ENV ?? (typeof process !== 'undefined' ? process.env.NODE_ENV : undefined)
+  return nodeEnv === 'test' ? 'personal' : 'enforce'
+}
+
+/** The restricted sources the owner has written permission for: SOURCES_PERMITTED, comma-separated ids. */
+export const permittedSources = (/** @type {Record<string, string | undefined>} */ env = {}) =>
+  new Set(String(env.SOURCES_PERMITTED ?? '').split(',').map((x) => x.trim()).filter(Boolean))
+
+/** The ids whose terms restrict BetPredict's use. */
+export const RESTRICTED_SOURCE_IDS = SOURCES.filter((s) => s.use === 'restricted').map((s) => s.id)
+
 /**
+ * Whether a source may run: `disabled` (turned off in the admin console), `restricted` (its
+ * terms forbid this use and the owner has not recorded permission; termsPolicy), `not_configured`
+ * (its env var is missing) or `enabled`.
  * @param {string} id
  * @param {{ disabled?: Set<string>, env?: Record<string, string | undefined> }} [options]
- * @returns {'unknown' | 'disabled' | 'not_configured' | 'enabled'}
+ * @returns {'unknown' | 'disabled' | 'restricted' | 'not_configured' | 'enabled'}
  */
 export function sourceGate(id, { disabled = new Set(), env = {} } = {}) {
   const s = sourceById(id)
   if (!s) return 'unknown'
   if (disabled.has(id)) return 'disabled'
+  if (s.use === 'restricted' && termsPolicy(env) === 'enforce' && !permittedSources(env).has(id)) return 'restricted'
   if (s.envVar && !env[s.envVar]) return 'not_configured'
   return 'enabled'
 }

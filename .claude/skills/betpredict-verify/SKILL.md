@@ -1,0 +1,44 @@
+---
+name: betpredict-verify
+description: Verify a BetPredict change the way CI does - npm run verify (lint, three type checks, Vitest with coverage, build, bundle budget) and the affected Playwright e2e specs run locally against the preinstalled Chromium. Use before every commit in this repo and whenever a test or type check fails.
+---
+
+# Verify a change
+
+## The gate
+
+`npm run verify > <scratch>/verify.log 2>&1; echo exit $?` then read the summary lines
+(`Tests ...`, `budget: ...`, any `error TS` or `✖`). It runs lint, `tsc` on `tsconfig.json`,
+`tsconfig.strict.json` and `tsconfig.tests.json`, the unit tests with coverage thresholds, the
+build and `npm run budget` (main JS and CSS gzip sizes in `config/budgets.json`). Exit 0 is
+required before committing. Never lower a threshold or raise a budget without a recorded reason
+(the budget file's `reason` and `ENTERPRISE_PROGRESS.md`).
+
+## Type checks
+
+- `tsconfig.strict.json` lists files explicitly (shared/*.mjs is globbed). A new file in `src/`,
+  `server/` or `scripts/lib/` goes in it and in `tests/scripts/strict-types.test.mjs`.
+- No explicit `any` anywhere (ratchet test). Use JSDoc types, `@typedef`, and
+  `/** @type {X} */ (/** @type {unknown} */ (v))` only where a cast is unavoidable.
+- Test mocks must match real types (e.g. a `ChatResult` needs `tokens`, `truncated`, `toolCalls`).
+
+## E2E locally
+
+CI uses Playwright's own Chromium; this container has Chromium at `/opt/pw-browsers/chromium`.
+Use the wrapper config in this skill:
+
+```bash
+npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2e/<spec>.mjs --trace off --reporter=list
+```
+
+- Run the specs that touch the changed pages (`grep -ln "/builder" e2e/*.spec.mjs`), not the
+  whole suite, unless the change is cross-cutting. The page-speed check is its own project:
+  `--project vitals e2e/vitals.spec.mjs`.
+- Known local-only failure: `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's older
+  Chromium and passes on CI (register, "Code and test debt").
+- A long e2e run may be moved to the background; wait for its completion notice before
+  committing.
+
+## Before saying "done"
+
+State what ran and passed, and what did not run (e.g. "e2e left to CI").
