@@ -264,6 +264,21 @@ test('at 375 px the Overview\'s figures keep their size while the statistics loa
   expect(await page.evaluate(() => /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls)).toBeLessThan(0.1)
 })
 
+// Iteration 70: CLS 0.095 on /builder on the CI runner (e2e/vitals.spec.mjs). The "Build with the
+// assistant" button appeared once /api/assistant answered, wrapped to its own row and pushed the
+// builder down 56 px.
+test('at 375 px the builder does not move when the assistant button arrives', async ({ page }) => {
+  await adult(page)
+  await page.route(/\/api\/assistant$/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+  await page.goto('/builder')
+  const grid = page.locator('.builder-grid')
+  await expect(grid).toBeVisible()
+  const before = await grid.boundingBox()
+  await expect(page.getByRole('button', { name: 'Build with the assistant' })).toBeVisible()
+  await page.waitForTimeout(300)
+  expect((await grid.boundingBox()).y).toBe(before.y)
+})
+
 // Live 2026-12-15: a flex row with long text squeezed its icon (Data sources' link icon drawn 6 of
 // 14 px wide; System health's ticks 13 of 18 px beside two-line details).
 test('at 320 and 375 px no icon is squeezed narrower than its size on any page', async ({ page }) => {

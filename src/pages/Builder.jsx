@@ -430,7 +430,7 @@ function SavedList({ slipApi, slates }) {
 }
 
 /**
- * @param {{ slate: Slate, onAsk?: () => void, go?: (path: string) => void, upcoming?: UpcomingDay[],
+ * @param {{ slate: Slate, onAsk?: (() => void) | null, go?: (path: string) => void, upcoming?: UpcomingDay[],
  *   retainedDates?: RetainedDate[], today?: string, setDate?: (date: string) => void }} props
  */
 export default function Builder({ slate, onAsk, go, upcoming, retainedDates, today, setDate }) {
@@ -445,6 +445,10 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
           saved accumulators {slipApi.sync && slipApi.sync.status !== 'local' ? 'are kept in your account' : 'stay in this browser until you sign in'}.
         </p>
         {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
+        {/* Iteration 70: while the assistant's status loads (undefined), hold the button's place, as
+            the Overview's quick actions do. At 375 px it wraps to a row of its own, and arriving
+            late it pushed the whole builder down 56 px (CLS 0.056 of 0.062; 0.095 on CI). */}
+        {onAsk === undefined && <span className="btn is-placeholder" aria-hidden="true"><Sparkles {...ICON} /> Build with the assistant</span>}
       </div>
       <div className="builder-grid">
         <SlipPanel slate={slate} slipApi={slipApi} slates={slates} go={go} />
