@@ -26,5 +26,11 @@
     },
     "samples": 10,
     "reason": "B-39: production from the owner's network on 2026-12-14, 10 sequential GETs each: p50 104-320 ms, p95 372-812 ms (the first request of a run pays a cold start or a cache rebuild). 2 s is about 2.5 times the worst p95: it catches a regression like B-32 (0.5 s of CPU per request), not network noise."
+  },
+  "webVitals": {
+    "lcpMs": 4000,
+    "cls": 0.1,
+    "profile": "375 x 740 touch viewport, CPU slowed 4x, 150 ms latency, 1.6 Mbps down / 750 kbps up (the iteration 11 audit profile)",
+    "reason": "Iteration 69: the regression check for the iteration 11 Core Web Vitals work (e2e/vitals.spec.mjs, run by `npm run e2e` in CI). CLS 0.1 is the 'good' threshold and what the fixes reached. LCP 4 s is Google's 'poor' line: the audit measured 2.2-2.55 s on this profile, and a shared CI runner is slower and noisier, so the ceiling catches a real regression (a blocking script, a late hero) and not timing jitter. A page over a ceiling is loaded once more and judged on its better load."
   }
 }

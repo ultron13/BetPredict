@@ -1,0 +1,88 @@
+// Iteration 69: the Core Web Vitals regression check. Every public page is loaded from the
+// production build on the iteration 11 audit profile (375 px touch viewport, CPU slowed 4x,
+// a slow 3G-like network) and must stay under the LCP and CLS ceilings in config/budgets.json
+// (webVitals). Runs as its own Playwright project ("vitals"), so `npm run e2e` and the CI e2e
+// job include it. The measured figures are attached to the test as vitals.json.
+import { readFileSync } from 'node:fs'
+import { test, expect } from './test.mjs'
+import { adult } from './helpers.mjs'
+import { E2E_NOW } from './now.mjs'
+
+/** @type {{ webVitals: { lcpMs: number, cls: number } }} */
+const budgets = JSON.parse(readFileSync(new URL('../config/budgets.json', import.meta.url), 'utf8'))
+const { lcpMs: LCP_MS, cls: CLS } = budgets.webVitals
+
+const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
+
+/** @typedef {{ lcp: number, cls: number }} Vitals */
+/** @typedef {Window & { __vitals: Vitals }} VitalsWindow */
+
+/** Record LCP and CLS from the first byte, before any app script runs. */
+function observe() {
+  const w = /** @type {VitalsWindow} */ (/** @type {unknown} */ (window))
+  w.__vitals = { lcp: 0, cls: 0 }
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) w.__vitals.lcp = e.startTime
+  }).observe({ type: 'largest-contentful-paint', buffered: true })
+  new PerformanceObserver((list) => {
+    for (const e of /** @type {Array<PerformanceEntry & { hadRecentInput: boolean, value: number }>} */ (list.getEntries())) {
+      if (!e.hadRecentInput) w.__vitals.cls += e.value
+    }
+  }).observe({ type: 'layout-shift', buffered: true })
+}
+
+/**
+ * Load one page on a fresh, throttled browser page and read its vitals once it has settled.
+ * @param {import('@playwright/test').Browser} browser
+ * @param {string} path
+ * @returns {Promise<Vitals>}
+ */
+async function measure(browser, path) {
+  const context = await browser.newContext({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true, baseURL: test.info().project.use.baseURL })
+  try {
+    const page = await context.newPage()
+    // The same pinned instant as every other spec's page (e2e/test.mjs).
+    await page.clock.setFixedTime(E2E_NOW)
+    await adult(page)
+    await page.addInitScript(observe)
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await cdp.send('Network.enable')
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1_600_000 / 8, uploadThroughput: 750_000 / 8 })
+    await page.goto(path)
+    // The app polls its health endpoint, so the network never goes idle: wait for the loading
+    // states and fonts, then a moment for any late shift.
+    await expect(page.locator('main')).toBeVisible()
+    await expect(page.locator('[aria-busy="true"], .skeleton')).toHaveCount(0, { timeout: 20_000 })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(750)
+    return await page.evaluate(() => /** @type {VitalsWindow} */ (/** @type {unknown} */ (window)).__vitals)
+  } finally {
+    await context.close()
+  }
+}
+
+test.describe.configure({ timeout: 180_000 })
+
+test(`every page paints within ${LCP_MS} ms (LCP) and shifts under ${CLS} (CLS) on a slow phone`, async ({ browser }, testInfo) => {
+  /** @type {Record<string, Vitals>} */
+  const results = {}
+  for (const path of PAGES) {
+    let v = await measure(browser, path)
+    // One retry for a page over a ceiling, judged on its better load: a shared runner's
+    // scheduling can delay a single paint, while a real regression repeats.
+    if (v.lcp > LCP_MS || v.cls >= CLS) {
+      const again = await measure(browser, path)
+      v = { lcp: Math.min(v.lcp, again.lcp), cls: Math.min(v.cls, again.cls) }
+    }
+    results[path] = { lcp: Math.round(v.lcp), cls: Math.round(v.cls * 1000) / 1000 }
+  }
+  // One line per page in the CI log, so a slow drift shows before it crosses a ceiling.
+  for (const [path, v] of Object.entries(results)) console.log(`vitals ${path.padEnd(22)} LCP ${String(v.lcp).padStart(5)} ms  CLS ${v.cls.toFixed(3)}`)
+  await testInfo.attach('vitals.json', { body: JSON.stringify({ lcpMs: LCP_MS, cls: CLS, pages: results }, null, 2), contentType: 'application/json' })
+  for (const [path, v] of Object.entries(results)) {
+    expect.soft(v.lcp, `LCP of ${path} (ms)`).toBeGreaterThan(0)
+    expect.soft(v.lcp, `LCP of ${path} (ms)`).toBeLessThanOrEqual(LCP_MS)
+    expect.soft(v.cls, `CLS of ${path}`).toBeLessThan(CLS)
+  }
+})

@@ -845,6 +845,22 @@ running fully in production. Not out of scope; not to be started early.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
+- [x] Done (iteration 69, 2026-12-22): `e2e/vitals.spec.mjs`, its own Playwright project
+  (`vitals`), so `npm run e2e` and the CI e2e job run it. Each of the 12 public pages loads in a
+  fresh 375 px touch context on the audit profile (CPU 4x slower through CDP, 150 ms latency,
+  1.6 Mbps down / 750 kbps up), from the production build, with the run's pinned clock.
+  PerformanceObservers installed before any app script record LCP and CLS; the page is read
+  once its loading states are gone, fonts are ready and 750 ms have passed. Ceilings live in
+  `config/budgets.json` `webVitals`: LCP 4,000 ms and CLS under 0.1. A page over a ceiling is
+  loaded once more and judged on its better load, so one slow paint on a shared runner does
+  not fail CI. Each page's figures are printed as a `vitals` line and attached as
+  `vitals.json`. First run here: LCP 1.53–2.09 s (Analytics the slowest, Builder 1.94 s), CLS
+  0.005–0.062 (Builder the highest). Tightening the ceilings to 1,650 ms and 0.02 failed it on
+  Insights, Accumulators and Builder, as expected.
+  - Debt: the e2e server answers from memory on localhost, so LCP here is the client's share
+    (script, render, fonts) and not the production API's latency; `npm run smoke:prod` checks
+    that separately (API p95). Record the CI runner's figures over a few runs, then lower the
+    LCP ceiling towards them (about 3 s) once the spread is known.
 - The Builder page's LCP (2.4 s throttled) is its largest text, painted once the slate and
   the builder chunk both arrive; inlining the first slate summary would bring it down.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
