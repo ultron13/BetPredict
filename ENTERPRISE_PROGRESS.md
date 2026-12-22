@@ -860,9 +860,20 @@ running fully in production. Not out of scope; not to be started early.
   - Debt: the e2e server answers from memory on localhost, so LCP here is the client's share
     (script, render, fonts) and not the production API's latency; `npm run smoke:prod` checks
     that separately (API p95). Record the CI runner's figures over a few runs, then lower the
-    LCP ceiling towards them (about 3 s) once the spread is known.
-- The Builder page's LCP (2.4 s throttled) is its largest text, painted once the slate and
-  the builder chunk both arrive; inlining the first slate summary would bring it down.
+    LCP ceiling towards them (about 3 s) once the spread is known. First CI run (PR #297): LCP
+    1.30–1.80 s, CLS 0.005–0.095, the Builder's 0.095 close to the ceiling (fixed in iteration 70).
+- [x] Done (iteration 70, 2026-12-22): the Builder page no longer jumps when the assistant's
+  status arrives. Its "Build with the assistant" button rendered only once `/api/assistant`
+  answered; at 375 px it wraps to a row of its own, so it pushed the whole builder down 56 px
+  (0.056 of the page's 0.062 CLS here, 0.095 on CI). While the status loads (`onAsk` undefined)
+  a hidden, `aria-hidden` copy of the button holds its place, as the Overview's quick actions
+  already did; when the assistant is off (`onAsk` null) nothing is kept. Builder CLS 0.062 ->
+  0.008 on the vitals profile. Tests: a unit test (held while loading, dropped when off) and an
+  e2e test at 375 px with `/api/assistant` held 1.5 s (fails on the old code: grid 157 -> 213 px).
+- The Builder page's LCP (2.4 s throttled in iteration 11; 1.7–1.9 s here and 1.5 s on CI in
+  iteration 69/70) is the "Combined odds multiply the legs' prices" explainer, painted once the
+  slate and the builder chunk both arrive. It is within the ceiling; inlining the first slate
+  summary would bring it down further.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.
 - [x] Fixed (iteration 67, 2026-12-20): `bet` totals marked "in ordinary time" (basketball,

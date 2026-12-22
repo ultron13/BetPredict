@@ -400,6 +400,21 @@ describe('Builder page', () => {
     expect(screen.queryByRole('button', { name: /Show more matches/ })).toBeNull()
   }, 45_000) // renders 30+ match pickers; ~15 s alone (before and after the ticket change), slower under the full suite
 
+  // Iteration 70: the assistant button arrived after the page and pushed the builder down 56 px at
+  // 375 px. While its status loads its place is held; once known to be off, nothing is kept.
+  it("holds the assistant button's place while its status loads, and drops it when it is off", () => {
+    const s = testSlate()
+    const { container, rerender } = renderWith(s, <Builder slate={s} />)
+    const held = container.querySelector('.toolbar .btn.is-placeholder')
+    expect(held).not.toBeNull()
+    expect(held?.getAttribute('aria-hidden')).toBe('true')
+    expect(held?.textContent).toContain('Build with the assistant')
+    expect(screen.queryByRole('button', { name: 'Build with the assistant' })).toBeNull()
+    rerender(<Providers s={s}><Builder slate={s} onAsk={null} /></Providers>)
+    expect(container.querySelector('.toolbar .is-placeholder')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Build with the assistant' })).toBeNull()
+  })
+
   it('saves, copies, lists and reopens accumulators, and offers the assistant', async () => {
     const s = testSlate()
     const onAsk = vi.fn()
