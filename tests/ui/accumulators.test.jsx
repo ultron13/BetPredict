@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, cleanup } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
@@ -278,14 +278,40 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     expect(screen.getByText(/Mixed tickets over/)).toHaveTextContent('3 new since the last batch')
     expect(screen.getAllByRole('cell', { name: /^Sat 5 Dec/ }).length).toBeGreaterThan(0)
     expect(screen.queryByText(/of 6 tickets/)).toBeNull() // mixed batches hold 3 a size
-    // No AI summary is written for mixed tickets: said as such, not as a failure.
-    expect(screen.getByText(/^Mixed tickets are not summarised by the AI; each day.s own tickets are\.$/)).toBeInTheDocument()
+    // A batch posted before mixed summaries (no AI record): said as such, not as a failure.
+    expect(screen.getByText('This mixed ticket was posted before mixed tickets were summarised by the AI.')).toBeInTheDocument()
     expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Batch 1' }))
     expect(setParams).toHaveBeenLastCalledWith({ batch: '1', size: null, ticket: null })
     await userEvent.click(screen.getByRole('button', { name: /^Today/ }))
     expect(setDate).toHaveBeenLastCalledWith('2026-12-04')
     expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: null, batch: null })
+  })
+
+  it('iteration 76: a mixed ticket shows its AI summary, and its batch says why one is missing', async () => {
+    const { addMixedBatch } = await import('../../shared/mixed.mjs')
+    const s = testSlate()
+    const tomorrow = slate('2026-12-05', [{ key: 'football', name: 'Football', matches: Array.from({ length: 6 }, (_, i) => match({
+      id: `n${i}`, home: `Next${i}`, away: `Other${i}`, probs: { home: 0.6, draw: 0.2, away: 0.2 },
+      tips: [tip('model', 'Match Result', `Next${i} to win`, { prob: 0.6 })],
+    })) }])
+    const [b] = addMixedBatch([], [s, tomorrow], { now: new Date('2026-12-04T05:00:00Z') }).batches
+    const tickets = /** @type {Array<Record<string, unknown> & { size: number, ticket?: number }>} */ (b.tickets)
+    const two = tickets.find((t) => t.size === 2 && (t.ticket ?? 1) === 1)
+    if (!two) throw new Error('no 2-leg mixed ticket')
+    Object.assign(two, { ai: { summary: 'Two legs over two days.', model: 'free-model' } })
+    for (const t of tickets) if (t !== two) Object.assign(t, t.size === 4 ? { ai: null, aiPending: true } : { ai: null, aiSkipped: true })
+    s.mixed = { batches: [{ ...b, ai: { status: 'pending', note: 'free daily allowance used up', retriedAt: '2026-12-04T09:00:00Z' } }] }
+    const extra = { today: '2026-12-04', days: ['2026-12-05', '2026-12-06'], upcoming: [], setDate: vi.fn(), aheadSlates: new Map([['2026-12-05', tomorrow]]) }
+    renderPage(s, { query: { view: 'mixed', size: '2' }, extra })
+    expect(screen.getByText('Two legs over two days.')).toBeInTheDocument()
+    cleanup()
+    // The batch's own record, not the day's, says the allowance ran out.
+    renderPage(s, { query: { view: 'mixed', size: '4' }, extra })
+    expect(screen.getAllByText(/free AI allowance/).length).toBeGreaterThan(0)
+    cleanup()
+    renderPage(s, { query: { view: 'mixed', size: '6' }, extra })
+    expect(screen.getAllByText(/mixed summaries are written for ticket 1 of the smallest sizes/).length).toBeGreaterThan(0)
   })
 
   it('tracks every leg of a mixed ticket, including those on later days, and then shows it as tracked', async () => {

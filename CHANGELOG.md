@@ -30,6 +30,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 - The web app reads API errors from their standard problem-document members (`type`, `detail`), with the legacy `error`/`message` as the fallback (iteration 73).
 - The fetch and settle steps write structured log lines with fields (`step`, `settled`, `matches`, ...) instead of free text, and logs default to readable text in a terminal (iteration 74).
 - One register of open items, at the top of `ENTERPRISE_PROGRESS.md`; the older status files are kept as history and point to it (iteration 75).
+- Mixed tickets get AI summaries too: ticket 1 of the four smallest sizes in each batch (`ACCA_MIXED_AI_MAX`), with each leg's day in the prompt (iteration 76, B-13).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

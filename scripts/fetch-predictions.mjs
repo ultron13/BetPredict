@@ -37,7 +37,7 @@ import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, fillKickof
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
 import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate, gamesOnNoSlate } from './lib/exclusions.mjs'
-import { summariseAccumulators, ACCA_AI_TRIES } from './lib/acca-ai.mjs'
+import { summariseAccumulators, ACCA_AI_TRIES, MIXED_AI_MAX } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
 import { localDate, slateZone, addDays } from '../shared/dates.mjs'
@@ -194,6 +194,71 @@ export function jobStatus(reports) {
   return ran.some((r) => ['error', 'partial', 'degraded'].includes(r.status)) ? 'partial' : 'ok'
 }
 
+/**
+ * A set of tickets summarised together, with its AI record: the day's own tickets
+ * (`accumulatorsMeta.ai`) or one mixed batch (`batch.ai`, iteration 76).
+ * @typedef {{ tickets: import('./lib/acca-ai.mjs').AiAcca[], meta: AiMeta | undefined, set: (ai: AiMeta) => void,
+ *   max: number | undefined, label: string }} SummaryGroup
+ */
+
+const OPEN = ['pending', 'partial', 'error']
+
+/** The per-batch summary limit: `ACCA_MIXED_AI_MAX`, else MIXED_AI_MAX. @param {NodeJS.ProcessEnv} env */
+export const mixedAiMax = (env) => {
+  const n = Number.parseInt(env.ACCA_MIXED_AI_MAX ?? '', 10)
+  return Number.isInteger(n) && n >= 0 ? n : MIXED_AI_MAX
+}
+
+/**
+ * The slate's ticket groups that still have summaries to write: the day's tickets first, then
+ * the mixed batches. A batch posted before iteration 76 has no AI record and is left as it is.
+ * @param {FetchSlate} slate @param {NodeJS.ProcessEnv} env
+ * @returns {SummaryGroup[]}
+ */
+function openGroups(slate, env) {
+  const aiMax = Number.parseInt(env.ACCA_AI_MAX ?? '', 10)
+  /** @type {SummaryGroup[]} */
+  const groups = []
+  if (slate.accumulators?.length) {
+    groups.push({ tickets: slate.accumulators, meta: slate.accumulatorsMeta?.ai, set: (ai) => { slate.accumulatorsMeta = { ...slate.accumulatorsMeta, ai } }, max: Number.isInteger(aiMax) ? aiMax : undefined, label: '' })
+  }
+  for (const b of /** @type {Array<{ batch?: number, tickets?: import('./lib/acca-ai.mjs').AiAcca[], ai?: AiMeta }>} */ (slate.mixed?.batches ?? [])) {
+    if (b.tickets?.length) groups.push({ tickets: b.tickets, meta: b.ai, set: (ai) => { b.ai = ai }, max: mixedAiMax(env), label: `mixed batch ${b.batch ?? '?'}` })
+  }
+  return groups.filter((g) => OPEN.includes(String(g.meta?.status)))
+}
+
+/**
+ * One status for several groups' runs: work left anywhere is `pending`, so the step resumes.
+ * @param {string[]} statuses
+ */
+const combined = (statuses) => statuses.includes('pending') ? 'pending'
+  : statuses.every((x) => x === 'ok') ? 'ok' : statuses.every((x) => x === 'error') ? 'error' : 'partial'
+
+/**
+ * AI summaries for mixed tickets (iteration 76), as for the day's: the batch just posted is
+ * summarised (on Vercel, `deferSummaries`, its tickets are marked pending for the summaries
+ * step), and an earlier batch whose summaries failed or were left pending is filled in on a run
+ * that may call the AI. A batch posted before iteration 76 has no AI record and is left alone.
+ * Sets `batch.ai` to the run's report; the tickets and their legs never change.
+ * @param {Array<{ batch?: number, tickets?: import('./lib/acca-ai.mjs').AiAcca[], ai?: AiMeta }>} batches
+ * @param {unknown} added the batch posted on this run, if any
+ * @param {{ summarise?: typeof summariseAccumulators, aiKey?: string, aiModel?: string, sources?: import('./lib/acca-ai.mjs').AiSources,
+ *   deferSummaries?: boolean, env?: NodeJS.ProcessEnv, now?: () => Date }} [opts]
+ */
+export async function summariseMixed(batches, added, { summarise = summariseAccumulators, aiKey = undefined, aiModel = undefined, sources = undefined, deferSummaries = false, env = process.env, now = () => new Date() } = {}) {
+  for (const b of batches) {
+    if (!b.tickets?.length) continue
+    const fresh = b === added
+    if (!fresh && !(aiKey && !deferSummaries && OPEN.includes(String(b.ai?.status)))) continue
+    const report = await summarise(b.tickets, {
+      apiKey: aiKey, model: aiModel, sources, log: plog.log, max: mixedAiMax(env), label: `mixed batch ${b.batch ?? '?'}`,
+      ...(fresh ? (deferSummaries ? { deadline: 0 } : {}) : { onlyMissing: true }),
+    })
+    b.ai = fresh ? report : { ...report, retriedAt: now().toISOString() }
+  }
+}
+
 // A summary is only started within this many ms of the step's start. One summary can take up
 // to 2 × 60 s (two attempts, scripts/lib/acca-ai.mjs), so the step ends by about 270 s, inside
 // Vercel's 300 s limit on Hobby (docs/vercel/FACTS.md).
@@ -201,8 +266,9 @@ export const SUMMARY_BUDGET_MS = 150_000
 
 /**
  * The scheduled `summaries` step (V-5): writes the missing AI summaries of today's published
- * tickets, as many as the time budget allows, and saves the slate; the next run continues.
- * The tickets and their legs never change here. Resolves to what it did.
+ * tickets, then of today's mixed batches (iteration 76), as many as the time budget allows, and
+ * saves the slate; the next run continues. The tickets and their legs never change here.
+ * Resolves to what it did.
  */
 export async function fillSummaries({
   dateISO = todayISO(), load = getSlate, save = saveSlate, summarise = summariseAccumulators,
@@ -210,30 +276,33 @@ export async function fillSummaries({
   env = process.env, budgetMs = SUMMARY_BUDGET_MS, now = Date.now, log = plog.log,
 } = {}) {
   const slate = /** @type {FetchSlate | null} */ (await load(dateISO))
+  const groups = slate ? openGroups(slate, env) : []
   const before = slate?.accumulatorsMeta?.ai?.status
-  if (!slate?.accumulators?.length || !['pending', 'partial', 'error'].includes(String(before))) {
-    return { status: 'nothing', date: dateISO, ai: before ?? null }
-  }
+  if (!slate || !groups.length) return { status: 'nothing', date: dateISO, ai: before ?? null }
   // The free daily allowance ran out earlier this UTC day: no request can succeed before it
   // resets at midnight UTC, so none is sent (the step runs every 15 min overnight, hourly by day).
-  const last = slate.accumulatorsMeta?.ai
-  if (/allowance/i.test(last?.note ?? '') && String(last?.retriedAt ?? '').slice(0, 10) === new Date(now()).toISOString().slice(0, 10)) {
+  const today = new Date(now()).toISOString().slice(0, 10)
+  if (groups.some((g) => /allowance/i.test(g.meta?.note ?? '') && String(g.meta?.retriedAt ?? '').slice(0, 10) === today)) {
     return { status: 'nothing', date: dateISO, ai: before, note: 'free daily allowance used up; it resets at midnight UTC' }
   }
   // Every missing summary has failed its tries: nothing left worth a request.
-  if (!slate.accumulators.some((a) => a.status === 'built' && !a.aiSkipped && !a.ai?.summary && (a.aiTries ?? 0) < ACCA_AI_TRIES)) {
-    return { status: 'nothing', date: dateISO, ai: before, note: 'missing summaries have used their tries' }
-  }
+  const live = groups.filter((g) => g.tickets.some((a) => a.status === 'built' && !a.aiSkipped && !a.ai?.summary && (a.aiTries ?? 0) < ACCA_AI_TRIES))
+  if (!live.length) return { status: 'nothing', date: dateISO, ai: before, note: 'missing summaries have used their tries' }
   if (!aiKey) return { status: 'skipped', date: dateISO, note: 'OPENROUTER_API_KEY not set' }
-  const aiMax = Number.parseInt(env.ACCA_AI_MAX ?? '', 10)
-  const report = await summarise(slate.accumulators, {
-    apiKey: aiKey, model: aiModel, sources: slate.sources, log, onlyMissing: true,
-    deadline: now() + budgetMs, now, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}),
-  })
-  slate.accumulatorsMeta = { ...slate.accumulatorsMeta, ai: { ...report, retriedAt: new Date(now()).toISOString() } }
+  const deadline = now() + budgetMs
+  /** @type {Array<{ status: string, count: number, pending?: number }>} */
+  const reports = []
+  for (const g of live) {
+    const report = await summarise(g.tickets, {
+      apiKey: aiKey, model: aiModel, sources: slate.sources, log, onlyMissing: true, deadline, now,
+      ...(g.max !== undefined ? { max: g.max } : {}), ...(g.label ? { label: g.label } : {}),
+    })
+    g.set({ ...report, retriedAt: new Date(now()).toISOString() })
+    reports.push(report)
+  }
   await save(dateISO, slate)
-  const pending = 'pending' in report ? report.pending : 0
-  return { status: report.status, date: dateISO, count: report.count, ...(pending ? { pending } : {}) }
+  const pending = reports.reduce((n, r) => n + ('pending' in r && r.pending ? r.pending : 0), 0)
+  return { status: combined(reports.map((r) => r.status)), date: dateISO, count: reports.reduce((n, r) => n + r.count, 0), ...(pending ? { pending } : {}) }
 }
 
 export async function run({
@@ -475,6 +544,8 @@ export async function run({
   const mixed = addMixedBatch(payload.mixed?.batches ?? [], [payload, ...nexts], { now: clock() })
   if (mixed.batches.length) payload.mixed = { batches: mixed.batches }
   if (mixed.added) plog.log(`[fetch] mixed batch ${mixed.added.batch}: ${mixed.added.tickets.filter((t) => t.status === 'built').length} tickets over ${mixed.added.days.join(', ')} (${mixed.added.newMatches} new games)`)
+  // Iteration 76: AI summaries for mixed tickets too (summariseMixed).
+  await summariseMixed(payload.mixed?.batches ?? [], mixed.added, { summarise, aiKey, aiModel, sources: payload.sources, deferSummaries, env: process.env })
   if (out) {
     await writeFile(out, JSON.stringify(payload, null, 2))
     plog.log(`[fetch] wrote ${out}`)
