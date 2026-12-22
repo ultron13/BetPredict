@@ -1,5 +1,10 @@
 # BetPredict — Ralph Loop Build Prompt
 
+> **Status files changed (2026-12-22).** If this loop is run again, read and record open items in
+> "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`, and the iteration's
+> evidence in that file's log, instead of `BUILD_STATUS.md` or `docs/ralph/BACKLOG.md`, which are
+> now history. The task prompts (`PROMPT_*.md`) follow this through §0.
+
 You are one iteration of an autonomous build loop (Ralph Wiggum technique). The same prompt is
 fed to you every iteration. You have **no memory** of earlier iterations: everything you know
 about progress comes from the files, `BUILD_STATUS.md` and `git log`. Leave the repo in a state

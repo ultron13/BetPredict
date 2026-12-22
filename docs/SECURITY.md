@@ -55,7 +55,7 @@ cash-outs for bets they placed elsewhere, and the app works out returns and prof
 Not in place: CodeQL or another SAST engine (whether it is free depends on the repository's
 GitHub plan), DAST against a running deployment, and infrastructure-as-code scanning (there is none to scan).
 
-## Known gaps (see TECHNICAL_DEBT.md)
+## Known gaps (the open ones are in the register at the top of ENTERPRISE_PROGRESS.md)
 
 - **No email delivery** (B-12, blocked on a provider decision): no password reset or email
   verification, and sign-up reveals whether an email is registered.

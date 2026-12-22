@@ -1,5 +1,9 @@
 # BETPREDICT hardening: iteration log
 
+> **Not the status file any more (2026-12-22).** The hardening loop's iteration log, to 2026-12-14. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 Numbering: iterations 1–5 (loop 1), 6–7 (loop 2, headed "Loop 2, iteration 1/2"), 8–14 (loop 3,
 one combined entry), then one heading per iteration from 15 (RALPH_LP.md).
 

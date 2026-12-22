@@ -1,4 +1,8 @@
 # Build status
+
+> **Not the status file any more (2026-12-22).** The product loops' log, 2026-12-05 to 2026-12-18. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
 _Last iteration: 2026-12-15 (icons keep their size beside wrapping text) · commit see `git log -1` · tests 2079/2079 (12 skipped), e2e 69/69 · coverage 97.70 % statements_
 
 Loop 2 goal (user): rectify the project against `PROMPT.md`, `TEST.md` and `README.md` with

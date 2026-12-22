@@ -1,7 +1,8 @@
 # Changelog
 
 Notable changes to BetPredict. Dates are when the work landed on the `ralph/hardening` branch.
-Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
+Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`. Open items are tracked in the register at the
+top of `ENTERPRISE_PROGRESS.md`.
 
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
@@ -28,6 +29,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - Every settle run records a `settle` job with its validation totals, shown in the admin console's run detail (iteration 72).
 - The web app reads API errors from their standard problem-document members (`type`, `detail`), with the legacy `error`/`message` as the fallback (iteration 73).
 - The fetch and settle steps write structured log lines with fields (`step`, `settled`, `matches`, ...) instead of free text, and logs default to readable text in a terminal (iteration 74).
+- One register of open items, at the top of `ENTERPRISE_PROGRESS.md`; the older status files are kept as history and point to it (iteration 75).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

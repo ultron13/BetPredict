@@ -1,5 +1,9 @@
 # BetPredict — Enterprise Readiness Roadmap
 
+> **Not the status file any more (2026-12-22).** The go-live strategy as of 2026-12-07; its open items are carried into the register. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 Where the app is today and what it takes to run it for a **global, paying audience**.
 Ordered by priority. ⚠️ = legally/financially significant — do not skip.
 

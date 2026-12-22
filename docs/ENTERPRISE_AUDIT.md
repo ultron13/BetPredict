@@ -1,5 +1,9 @@
 # Enterprise readiness audit
 
+> **Not the status file any more (2026-12-22).** The readiness scorecard as of 2026-12-09. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 Evidence-based assessment of BetPredict on 2026-12-09, at the end of the third hardening loop
 (branch `ralph/hardening`). Each score is justified by what was implemented **and verified**;
 anything not verified is said to be. Scale: 0–39 critical gaps, 40–59 immature, 60–74
