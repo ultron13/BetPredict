@@ -58,7 +58,7 @@ legs backed only by the market are labelled "Model only" (`shared/accumulators.m
 **P2, reliability and security (CODE_REVIEW F5-F9):** the fetch timeout does not cover the
 response body and there is no size cap (`scripts/lib/http.mjs`); a settle run has no overall
 deadline against Vercel's 300 s; the stored stats summary can be computed from stale slates; the
-second sign-in factor is limited per IP and email, not per account; the admin refresh and
+the admin refresh and
 `daily-update.sh` skip the shared Redis lock.
 
 **P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
@@ -1074,6 +1074,18 @@ running fully in production. Not out of scope; not to be started early.
   fixture lists and tipsters, SoccerVital and SportsMole; with no `THE_ODDS_API_KEY` set in
   production, fixtures then come only from Statarea, Sportskeeda and the curated set. New debt
   (register, decisions): a permitted fixture source to replace bettingexpert.
+- [x] **Second-factor guesses limited per account (iteration 80, 2026-12-22).** Code review F8:
+  the sign-in limiter counts per address and email, so many addresses could keep guessing one
+  account's 6-digit code once its password was known. `scripts/lib/db.mjs` keeps a sliding
+  window of wrong codes per account (`user:{id}:mfafail`, removed with the account);
+  `useSecondFactor` in `server/auth.mjs` refuses every code, without checking it, once ten
+  have failed within an hour (`mfaFailLimit`, `mfaFailWindowMs`), answering 429 `mfa_locked`
+  on sign-in, turning two-step off and renewing recovery codes. A right code clears the count.
+  Trade-off, in `docs/SECURITY.md`: someone with the password can keep the owner out for up to
+  an hour. Tests (fail on the old code): ten wrong codes from ten addresses lock the account,
+  the right code and a recovery code are then refused, the signed-in routes are locked too,
+  and an hour later the recovery code works; a right code clears the count and deleting the
+  account removes it.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

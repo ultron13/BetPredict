@@ -79,7 +79,7 @@ or one cached before the change. Its `ApiError` also carries `type` and `request
 | 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators), `idempotency_in_progress` (with `Retry-After: 1`) |
 | 422 | `idempotency_key_reused` (an `Idempotency-Key` sent again with a different body) |
 | 413 | `payload_too_large` |
-| 429 | `rate_limited` (with `RateLimit-*` headers, draft-7) |
+| 429 | `rate_limited` (with `RateLimit-*` headers, draft-7); `mfa_locked`: ten wrong two-step codes for the account within an hour, from any address |
 | 500 | `internal_error`, `cron_failed`, `cron_step_failed` |
 | 503 | `assistant_not_configured`, `assistant_disabled`, `refresh_unavailable`, `service_unavailable` (store out of reach, with `Retry-After`), `config_invalid` (Vercel, bad settings); `/api/health` when Redis is down |
 

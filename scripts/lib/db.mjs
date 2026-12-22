@@ -14,6 +14,7 @@
 //   user:{id}:accas           zset updatedAt → accumulator id
 //   conv:{id}                 JSON conversation { id, ownerId, messages[], slip, createdAt, updatedAt }
 //   user:{id}:convs           zset updatedAt → conversation id
+//   user:{id}:mfafail         zset failedAt → attempt id: wrong second-factor codes (iteration 80)
 //   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
 //   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
 //   jobs:lastok:<type>        the last job of that type that finished ok (S-10), never trimmed
@@ -465,7 +466,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       ...(await kv.zRangeRev(`user:${id}:sessions`, 0, -1)).map((h) => `session:${h}`),
       ...(await kv.zRangeRev(`user:${id}:accas`, 0, -1)).map((a) => `acca:${a}`),
       ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
-      `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:email:${user.email}`, `user:${id}`,
+      `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
     ]
     await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id], ...keepExclusion(user)])
     return true
@@ -783,8 +784,26 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   /** @param {number} [limit] */
   const listAdminActions = (limit = 50) => listBy('admin_audit:index', 'admin_audit:', limit)
 
+  // ---- wrong second-factor codes per account (iteration 80, code review F8): the sign-in
+  // limiter counts per address and email, so many addresses could keep guessing one account's
+  // 6-digit code. A sliding window: entries older than windowMs are dropped on each read.
+  /** @param {string} userId @param {number} windowMs */
+  async function mfaFailures(userId, windowMs) {
+    const k = `user:${userId}:mfafail`
+    await kv.zRemByScore(k, 0, Date.now() - windowMs)
+    return kv.zCard(k)
+  }
+  /** @param {string} userId */
+  async function noteMfaFailure(userId) {
+    await kv.zAdd(`user:${userId}:mfafail`, Date.now(), `${Date.now()}:${randomBytes(6).toString('hex')}`)
+  }
+  /** @param {string} userId */
+  async function clearMfaFailures(userId) {
+    await kv.del(`user:${userId}:mfafail`)
+  }
+
   return {
-    schemaVersion,
+    schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, emailExclusion,
     createSession, getSession, revokeSession, revokeUserSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
