@@ -892,6 +892,11 @@ running fully in production. Not out of scope; not to be started early.
     a first visit on a slow connection keeps the fallback font until reload) or a preload of the
     two main faces (about 350 ms later first paint in iteration 11). That is a design choice for
     the owner.
+  - Decision (2026-12-22, the owner asked Claude to choose): keep `font-display: swap`. The swap
+    shift is at most 0.045 (CI), under half the 0.1 ceiling, and only a first visit can see it:
+    later visits draw Barlow from the browser cache. `optional` would show a first visit the
+    fallback for its whole session, and a preload delays every first paint. Revisit only if the
+    vitals check reports a page's CLS over 0.07 with the shift at the fonts' load time.
   - `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 with or without
     these changes and passes on CI; not investigated.
 - The Builder page's LCP (2.4 s throttled in iteration 11; 1.7–1.9 s here and 1.5 s on CI in
