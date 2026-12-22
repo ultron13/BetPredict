@@ -9,17 +9,17 @@
  *     detail: <message>, instance: <request path>, requestId, error: <code>, message, ...extras }
  *
  * The legacy members (`error`, `message`, `field`, `current`, ...) stay as RFC extension
- * members, so the web client (src/lib/http.js reads `error` and `message`) and any script
- * that checks them keep working. A body that already carries a `type` is left alone.
+ * members, so any script that checks them keeps working. The web client reads the standard
+ * members first (shared/problem.mjs readProblem: `type`, then `detail`) and falls back to the
+ * legacy ones (iteration 73). A body that already carries a `type` is left alone.
  */
 import { STATUS_CODES } from 'node:http'
+import { PROBLEM_URN, problemType } from '../shared/problem.mjs'
 
 export const PROBLEM_TYPE = 'application/problem+json'
-export const PROBLEM_URN = 'urn:betpredict:problem:'
-
-/** A problem's `type` URI for an error code ('about:blank' when there is none, as RFC 9457 §4.2.1). */
-export const problemType = (/** @type {unknown} */ code) =>
-  typeof code === 'string' && /^[a-z0-9_]+$/.test(code) ? `${PROBLEM_URN}${code}` : 'about:blank'
+// The URN and the code -> type mapping live in shared/ (iteration 73), so the web client reads
+// `type` against the same prefix the server writes.
+export { PROBLEM_URN, problemType }
 
 /**
  * The problem document for an error body.

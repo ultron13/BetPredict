@@ -26,6 +26,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - The Builder page no longer jumps down when the assistant button appears (iteration 70): its place is held while the assistant's status loads (CLS 0.062 -> 0.008 on a throttled phone).
 - The fallback fonts are sized per weight to match Barlow, so fewer lines re-wrap when the web fonts arrive (iteration 71); the vitals log names the elements behind each layout shift.
 - Every settle run records a `settle` job with its validation totals, shown in the admin console's run detail (iteration 72).
+- The web app reads API errors from their standard problem-document members (`type`, `detail`), with the legacy `error`/`message` as the fallback (iteration 73).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

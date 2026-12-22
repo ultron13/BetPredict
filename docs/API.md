@@ -64,6 +64,13 @@ members (`field`, `current`, `date`, `running`, ...) are extension members. A fa
 `durationMs` and `jobId`. `/api/health`'s 503 is a status report (`{ "status": "degraded", ... }`),
 not a problem document.
 
+**Reading an error.** Take the code from `type` (the part after `urn:betpredict:problem:`) and
+the message from `detail`; `error` and `message` are legacy extension members kept for older
+clients. The web client does this in one place, `readProblem` in `shared/problem.mjs` (used by
+`src/lib/http.js`, `src/lib/api.js` and `src/lib/assistant.js`), and falls back to `error` and
+`message` only when the standard members are missing. Its `ApiError` also carries `type` and
+`requestId`.
+
 | Status | `error` codes |
 |---|---|
 | 400 | `invalid_idempotency_key`, `invalid_request` (with `field` when one input is at fault), `invalid_date`, `invalid_days`, `invalid_status`, `invalid_category`, `self_change` |

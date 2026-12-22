@@ -37,6 +37,9 @@ describe('assistant API client', () => {
     const code = (p) => p.then(() => 'resolved', (e) => e.code)
     stubFetch(async () => json({ error: 'assistant_busy' }, 429))
     expect(await code(askAssistant({ messages: [] }))).toBe('assistant_busy')
+    // Iteration 73: the code of a problem document with only the standard members.
+    stubFetch(async () => json({ type: 'urn:betpredict:problem:assistant_busy', title: 'Too Many Requests', status: 429 }, 429))
+    expect(await code(askAssistant({ messages: [] }))).toBe('assistant_busy')
     stubFetch(async () => json({ model: 'm' }))
     expect(await code(askAssistant({ messages: [] }))).toBe('assistant_unavailable')
     stubFetch(async () => brokenJson(502))

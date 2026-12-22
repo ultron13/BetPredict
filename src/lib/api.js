@@ -1,5 +1,6 @@
 // Data access: live API first, static JSON snapshot second. Every result records
 // where it came from so the UI can say whether it is showing live or snapshot data.
+import { readProblem } from '../../shared/problem.mjs'
 
 export class HttpError extends Error {
   /**
@@ -30,7 +31,8 @@ export async function fetchJson(url, { signal } = {}) {
     /** @type {unknown} */
     let code = null
     if ((res.headers.get('content-type') || '').includes('json')) {
-      try { code = (await res.json())?.error ?? null } catch { /* not the API's JSON */ }
+      // The problem's code, from `type` or the legacy `error` (shared/problem.mjs, iteration 73).
+      try { code = readProblem(await res.json()).code } catch { /* not the API's JSON */ }
     }
     throw new HttpError(res.status, url, typeof code === 'string' ? code : null)
   }

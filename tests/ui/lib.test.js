@@ -297,6 +297,9 @@ describe('api', () => {
     // A JSON error body that cannot be read keeps no code.
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, headers: { get: () => 'application/json' }, json: async () => { throw new Error('bad json') } })))
     expect(await fetchJson('/api/x').catch((e) => e)).toMatchObject({ status: 404, code: null })
+    // Iteration 73: a problem document with only the standard members still names its code.
+    vi.stubGlobal('fetch', vi.fn(async (u) => (u.startsWith('/api/') ? res({ type: 'urn:betpredict:problem:not_found', title: 'Not Found', status: 404 }, { status: 404, type: 'application/problem+json' }) : res({ s: 1 }))))
+    expect(await loadWithFallback('/api/slate?date=2026-11-01', ['/s']).catch((e) => e)).toMatchObject({ status: 404, code: 'not_found' })
   })
 
   it('says what is missing instead of an outage', async () => {
