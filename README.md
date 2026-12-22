@@ -978,8 +978,10 @@ its own (one failing endpoint never blanks the page):
 - **Data quality:** slate age, matches without a price, probabilities or prediction, matches only
   from expert sources, past matches without a result, and sources reporting problems.
 - **Sources:** an on/off switch per source (applies from the next run), and its last run.
-- **Fetch runs:** the recorded runs, with a "Failures only" filter; open a run for its
-  per-source report (items, retries, time, error).
+- **Fetch runs:** the recorded runs, with a "Failures only" filter; open a fetch run for its
+  per-source report (items, retries, time, error), or a `settle` run for what it graded, its
+  final scores by source and its results validation (scores refused, disagreements between
+  sources, the first five reasons).
 - **Users:** change a role, disable or re-enable an account. Your own row has no controls.
 - **Assistant settings:** on/off, model, questions per minute and action rounds per answer
   (blank = the server's default); invalid values are refused with the reason.

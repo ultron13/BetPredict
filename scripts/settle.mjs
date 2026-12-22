@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, saveLedgerDay, close as closeStore } from './lib/store.mjs'
+import { getDb } from './lib/db.mjs'
 import { trackRecordLedger, rowsByDate } from './lib/track-record.mjs'
 import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
@@ -70,13 +71,72 @@ const ENV_FILE = join(ROOT, '.env')
  *   saveSlate: typeof saveSlate, saveLedgerDay?: typeof saveLedgerDay, closeStore: typeof closeStore }} SettleStore
  */
 
-/** @param {{ dataDir?: string | null, store?: SettleStore, collect?: typeof collectResults, fetchHtml?: typeof getHtml, env?: NodeJS.ProcessEnv, now?: () => Date, log?: Pick<Console, 'log' | 'warn' | 'error'> }} [opts] */
-export async function run({ dataDir = /** @type {string | null} */ (DATA), store = { getClient, getSlate, listDates, saveSlate, saveLedgerDay, closeStore }, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console } = {}) {
+/** @type {SettleStore} */
+const DEFAULT_STORE = { getClient, getSlate, listDates, saveSlate, saveLedgerDay, closeStore }
+
+/**
+ * The job-record calls a run makes (scripts/lib/db.mjs).
+ * @typedef {{ createJob(type: string, meta?: Record<string, unknown>): Promise<{ id: string }>,
+ *   finishJob(id: string, outcome: { status: string, error: string | null, meta?: Record<string, unknown> }): Promise<unknown> }} SettleJobs
+ */
+
+/**
+ * What a settle run records in its job (iteration 72), for the admin console: the counts, where
+ * the final scores came from, and what results validation refused or found in conflict.
+ * @typedef {{ settled: number, backfilled: number, days: number, finals: number,
+ *   sources: Record<string, number>, validation: { rejected: number, conflicts: number, reasons: string[] },
+ *   sourceErrors: number, archivedDays: number | null }} SettleJobMeta
+ */
+
+/** The first few validation reasons a job keeps; the rest are in the log. */
+export const JOB_REASONS = 5
+
+/**
+ * Open the job record, or null when the database is not there (logged): the run still settles.
+ * @param {(() => Promise<SettleJobs>) | null} db
+ * @param {{ warn(msg: string): void }} log
+ */
+async function openJob(db, log) {
+  if (!db) return null
+  try {
+    const jobs = await db()
+    return { jobs, id: (await jobs.createJob('settle', {})).id }
+  } catch (e) {
+    log.warn(`[settle] database unavailable (${e instanceof Error ? e.message : String(e)}): run not recorded`)
+    return null
+  }
+}
+
+/**
+ * Close the job record; a failure is logged, never fatal.
+ * @param {{ jobs: SettleJobs, id: string } | null} job
+ * @param {{ status: string, error: string | null, meta?: SettleJobMeta }} outcome
+ * @param {{ log(msg: string): void, warn(msg: string): void }} log
+ */
+async function closeJob(job, outcome, log) {
+  if (!job) return
+  try {
+    await job.jobs.finishJob(job.id, outcome.meta ? { ...outcome, meta: outcome.meta } : { status: outcome.status, error: outcome.error })
+    log.log(`[settle] job ${job.id}: ${outcome.status}`)
+  } catch (e) {
+    log.warn(`[settle] could not record the job (${e instanceof Error ? e.message : String(e)})`)
+  }
+}
+
+/**
+ * @param {{ dataDir?: string | null, store?: SettleStore, collect?: typeof collectResults, fetchHtml?: typeof getHtml, env?: NodeJS.ProcessEnv, now?: () => Date,
+ *   log?: Pick<Console, 'log' | 'warn' | 'error'>, db?: (() => Promise<SettleJobs>) | null }} [opts]
+ *   `db`: where the run's job is recorded; by default the database only with the default store,
+ *   so a run on another store (a test's) opens no connection of its own.
+ */
+export async function run({ dataDir = /** @type {string | null} */ (DATA), store = DEFAULT_STORE, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console, db = store === DEFAULT_STORE ? getDb : null } = {}) {
   await store.getClient()
+  const job = await openJob(db, log)
   try {
     const dates = await store.listDates()
     if (!dates.length) {
       log.log('[settle] no slates in Redis yet — run fetch-predictions.mjs first')
+      await closeJob(job, { status: 'ok', error: null, meta: { settled: 0, backfilled: 0, days: 0, finals: 0, sources: {}, validation: resultsCheck(), sourceErrors: 0, archivedDays: null } }, log)
       return { settled: 0, backfilled: 0, days: 0 }
     }
     log.log(`[settle] retained dates: ${dates.join(', ')}`)
@@ -165,7 +225,24 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
       await materialise(slates, dates, dataDir)
       log.log(`[settle] materialised ${slates.length} day(s) → ${dataDir}/{history,dates,stats}.json`)
     }
+    // A result source that failed makes the run 'partial', as a fetch with a failed source is
+    // (scripts/lib/db.mjs JOB_STATUSES): the matches it would have graded stay pending until a
+    // later run.
+    await closeJob(job, {
+      status: report.errors.length ? 'partial' : 'ok',
+      error: report.errors.length ? report.errors.slice(0, 3).join('; ').slice(0, 500) : null,
+      meta: {
+        settled, backfilled, days: slates.length, finals: results.size,
+        sources: { oddsapi: report.oddsapi, overrides: report.overrides, footballdata: report.footballdata ?? 0, thesportsdb: report.thesportsdb, openligadb: report.openligadb ?? 0, soccervital: svFinals, statarea: saFinals },
+        validation: { rejected: validation.rejected, conflicts: validation.conflicts, reasons: validation.reasons.slice(0, JOB_REASONS) },
+        sourceErrors: report.errors.length,
+        archivedDays: archived,
+      },
+    }, log)
     return { settled, backfilled, days: slates.length, validation }
+  } catch (e) {
+    await closeJob(job, { status: 'error', error: (e instanceof Error ? e.message : String(e)).slice(0, 500) }, log)
+    throw e
   } finally {
     await store.closeStore()
   }

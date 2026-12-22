@@ -234,6 +234,39 @@ function QualityPanel({ load }) {
   )
 }
 
+/** What each result source is called in a settle run's detail. */
+const RESULT_SOURCE_NAMES = /** @type {Record<string, string>} */ ({
+  oddsapi: 'The Odds API', overrides: 'manual overrides', footballdata: 'football-data.org', thesportsdb: 'TheSportsDB',
+  openligadb: 'OpenLigaDB', soccervital: 'SoccerVital', statarea: 'Statarea',
+})
+
+/**
+ * A settle run's totals (iteration 72): what it graded, where the final scores came from, and
+ * what results validation refused or found in conflict.
+ * @param {{ meta: import('../lib/admin.js').SettleJobMeta & { validation: import('../lib/admin.js').JobValidation } }} props
+ */
+function SettleDetail({ meta }) {
+  const v = meta.validation
+  const bySource = Object.entries(meta.sources ?? {}).filter(([, n]) => n > 0)
+  const plural = (/** @type {number} */ n, /** @type {string} */ one, /** @type {string} */ many) => `${fmtInt(n)} ${n === 1 ? one : many}`
+  return (
+    <ul className="admin-list">
+      <li>
+        Settled {plural(meta.settled ?? 0, 'match', 'matches')} and backfilled per-tip grades on {plural(meta.backfilled ?? 0, 'match', 'matches')},
+        {' '}over {plural(meta.days ?? 0, 'retained day', 'retained days')}, from {plural(meta.finals ?? 0, 'final score', 'final scores')}.
+      </li>
+      <li>Final scores by source: {bySource.length ? bySource.map(([id, n]) => `${RESULT_SOURCE_NAMES[id] ?? id} ${fmtInt(n)}`).join(', ') : 'none'}.</li>
+      <li>
+        <ProviderStatus status={v.rejected || v.conflicts ? 'degraded' : 'ok'} /> Results validation: {plural(v.rejected, 'score', 'scores')} refused,
+        {' '}{plural(v.conflicts, 'disagreement', 'disagreements')} between sources.
+        {v.reasons?.length ? <ul>{v.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : null}
+      </li>
+      {meta.sourceErrors ? <li><ProviderStatus status="error" /> {plural(meta.sourceErrors, 'result source', 'result sources')} failed (see the error column).</li> : null}
+      {meta.archivedDays != null ? <li>Archived the graded predictions of {plural(meta.archivedDays, 'day', 'days')}.</li> : null}
+    </ul>
+  )
+}
+
 /** @param {{ job: import('../lib/admin.js').AdminJob }} props */
 function JobRow({ job }) {
   const [open, setOpen] = useState(false)
@@ -244,7 +277,9 @@ function JobRow({ job }) {
     }
     setOpen(!open)
   }
-  const sources = Object.entries(detail?.meta?.sources ?? {})
+  const meta = detail?.meta ?? null
+  const settle = meta?.validation ? { ...meta, validation: meta.validation, sources: /** @type {Record<string, number>} */ (meta.sources ?? {}) } : null
+  const sources = settle ? [] : /** @type {Array<[string, import('../lib/admin.js').JobSourceReport]>} */ (Object.entries(meta?.sources ?? {}))
   return (
     <>
       <tr>
@@ -262,6 +297,7 @@ function JobRow({ job }) {
         <tr className="job-detail">
           <td colSpan={5}>
             {detail?.loadError ? <span role="alert">{detail.loadError}</span>
+              : settle ? <SettleDetail meta={settle} />
               : sources.length ? (
                 <ul className="admin-list">
                   {sources.map(([id, r]) => (

@@ -10,7 +10,10 @@ import { apiCall } from './http.js'
  * @typedef {{ id: string, type?: string, status?: string, startedAt?: string | null, durationMs?: number | null,
  *   error?: string | null }} AdminJob a fetch run
  * @typedef {{ status?: string, count?: number | null, retries?: number, ms?: number | null, error?: string | null }} JobSourceReport
- * @typedef {AdminJob & { meta?: { sources?: Record<string, JobSourceReport> } | null }} AdminJobDetail
+ * @typedef {{ rejected: number, conflicts: number, reasons?: string[] }} JobValidation results validation in a settle run
+ * @typedef {{ settled?: number, backfilled?: number, days?: number, finals?: number, sources?: Record<string, number>,
+ *   validation?: JobValidation, sourceErrors?: number, archivedDays?: number | null }} SettleJobMeta a settle run's totals (scripts/settle.mjs)
+ * @typedef {AdminJob & { meta?: ({ sources?: Record<string, JobSourceReport | number> } & Omit<SettleJobMeta, 'sources'>) | null }} AdminJobDetail
  * @typedef {{ at?: string, error?: string | null, ran?: boolean, steps?: string[], reason?: string }} AutoTick
  * @typedef {{ enabled: boolean, minutes?: number, lastTick?: AutoTick | null, nextAt?: string | null,
  *   dailyBuildAt?: string | null }} AutoState the in-process updater (server/auto-update.mjs)

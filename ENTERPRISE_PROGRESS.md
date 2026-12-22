@@ -830,6 +830,18 @@ running fully in production. Not out of scope; not to be started early.
   structured, but their own summary lines are not.
 - The settle cron job record (`cron:settle`) doesn't carry the validation totals yet; they
   are in the logs and the run's return value. Add them to the job meta for the admin console.
+- [x] Done (iteration 72, 2026-12-22): every settle run records its own `settle` job, as a
+  fetch does, so the totals reach the admin console however the run was started (cron, Refresh
+  now, the automatic updater, the CLI; spawned or in process on Vercel). `scripts/settle.mjs`
+  `run({ db })`: the job opens before the run and closes with `meta` { settled, backfilled,
+  days, finals, sources (scores per result source, SoccerVital and Statarea included),
+  validation { rejected, conflicts, reasons (first 5) }, sourceErrors, archivedDays }. Status
+  `ok`, `partial` when a result source failed (its errors in `error`), `error` when the run
+  threw (still rethrown). No database: the run settles unrecorded (logged). `db` defaults to the
+  database only with the default store, so a run on a test store opens no connection; the
+  in-process step passes it. The console's run detail shows the totals, the scores by source,
+  the validation counts and reasons. `cron:settle` is unchanged (the settlement objective reads
+  it). Tests: `tests/scripts/settle-job.test.mjs` (on a real `createDb`) and an admin UI test.
 - [x] Done (iteration 68, 2026-12-20): browser crashes reach the server log.
   `POST /api/client-errors` (`server/client-errors.mjs`): 10 a minute per client, 16 kB, the CSRF
   header, known fields only, cut to size, URLs without query strings or fragments and `page` as
@@ -892,6 +904,11 @@ running fully in production. Not out of scope; not to be started early.
     a first visit on a slow connection keeps the fallback font until reload) or a preload of the
     two main faces (about 350 ms later first paint in iteration 11). That is a design choice for
     the owner.
+  - Decision (2026-12-22, the owner asked Claude to choose): keep `font-display: swap`. The swap
+    shift is at most 0.045 (CI), under half the 0.1 ceiling, and only a first visit can see it:
+    later visits draw Barlow from the browser cache. `optional` would show a first visit the
+    fallback for its whole session, and a preload delays every first paint. Revisit only if the
+    vitals check reports a page's CLS over 0.07 with the shift at the fonts' load time.
   - `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 with or without
     these changes and passes on CI; not investigated.
 - The Builder page's LCP (2.4 s throttled in iteration 11; 1.7–1.9 s here and 1.5 s on CI in
