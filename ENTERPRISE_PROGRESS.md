@@ -73,7 +73,6 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 
 | Item | From |
 |---|---|
-| Mixed tickets (I-21) get no AI summaries | B-13 |
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | The Builder's LCP (1.5–1.9 s) waits for the slate and the builder chunk; inlining the first slate summary would cut it | iteration 11 |
 | The legacy `error`/`message` members of problem documents can now be dropped from the server (the client reads `type` and `detail` since iteration 73); scripts that read them would need checking first | iteration 73 |
@@ -103,7 +102,7 @@ bundle and API p95 budgets are enforced (B-39, `config/budgets.json`) and Web Vi
 run in CI (iteration 69); off-host daily backups exist (`cron:backup`, Blob) with two restore
 drills recorded (`docs/BACKUP_AND_RECOVERY.md`); the track record reaches past 31 days through
 the graded-prediction archive (Phase 3); the in-process cache is bounded (B-38); touch targets
-(B-35); structured logging, health checks and SLOs (Phases 1 and 5).
+(B-35); AI summaries for mixed tickets (B-13, iteration 76); structured logging, health checks and SLOs (Phases 1 and 5).
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -961,6 +960,22 @@ running fully in production. Not out of scope; not to be started early.
   files keep their content (history, and the IDs code comments cite) under a header that says
   what they are now and points here. Instructions that said to record status in
   `BUILD_STATUS.md` (TEST.md, `config/budgets.json`, the earlier loop prompts) point here.
+- [x] **AI summaries for mixed tickets (B-13, iteration 76, 2026-12-22).** Mixed tickets (I-21)
+  got none, so they read as unfinished beside the day's. `scripts/fetch-predictions.mjs`
+  `summariseMixed` summarises a batch when it is posted (on Vercel its tickets are marked
+  pending), and fills in a batch whose run failed or was left pending on a later run that may
+  call the AI. `fillSummaries` now works over groups: the day's tickets first, then each open
+  batch, within one time budget; the allowance and spent-tries checks cover every group. Each
+  batch keeps its own record (`batch.ai`), so the page's pending note reads the batch's. Limit:
+  ticket 1 of the `ACCA_MIXED_AI_MAX` smallest sizes (default 4, `MIXED_AI_MAX`): up to 6
+  batches a day makes at most 24 requests beside the day's 11, inside the free model's 50 a day
+  that the assistant shares. The prompt (`accaPrompt`) gives each leg its day and says the
+  ticket spans them. Batches posted before have no record and are left alone; the page says
+  they were posted before mixed summaries. Tests: `tests/scripts/mixed-summaries.test.mjs`
+  and the Accumulators page.
+  - Debt: the 24-a-day ceiling assumes every batch is summarised in full; if the assistant's
+    use grows, the day's tickets and the batches compete for the same 50. The summaries step
+    does the day's first, so those keep priority.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

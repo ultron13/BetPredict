@@ -10,7 +10,7 @@ State the estimated chance exactly as given. Never present anything as certain o
 /**
  * The ticket fields the summaries read and set.
  * @typedef {{ home?: string | null, away?: string | null, sport: string, market?: string | null, pick?: unknown,
- *   prob?: number | null, probFrom?: string | null, backers?: string[] }} AiLeg
+ *   prob?: number | null, probFrom?: string | null, backers?: string[], date?: string | null }} AiLeg
  * @typedef {{ size: number, ticket?: number, status?: string, combinedProb?: number | null, legs: AiLeg[],
  *   ai?: { summary: string, model: string } | null, aiSkipped?: boolean, aiPending?: boolean, aiTries?: number }} AiAcca
  * @typedef {Record<string, { name?: string } | undefined>} AiSources
@@ -20,8 +20,10 @@ State the estimated chance exactly as given. Never present anything as certain o
 /** @param {AiAcca} acca @param {AiSources} [sources] */
 export function accaPrompt(acca, sources = {}) {
   const name = (/** @type {string} */ s) => sources[s]?.name || (s === 'model' ? 'BetPredict Model' : s)
-  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${l.prob != null && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${(l.backers ?? []).map(name).join(' and ')}`)
-  return `${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
+  // A mixed ticket (I-21, iteration 76) has legs over several days: each leg says its day.
+  const days = [...new Set(acca.legs.map((l) => l.date).filter(Boolean))].sort()
+  const legs = acca.legs.map((l, i) => `${i + 1}. ${l.date ? `${l.date}: ` : ''}${l.home} v ${l.away} (${l.sport}): ${l.market} - ${l.pick}; ${l.prob != null && Number.isFinite(l.prob) ? `${Math.round(l.prob * 100)}% ${probFromLabel(l.probFrom)} estimate` : 'no probability estimate'}; backed by ${(l.backers ?? []).map(name).join(' and ')}`)
+  return `${acca.size}-selection accumulator${days.length > 1 ? ` over ${days.length} days (${days.join(', ')})` : ''}${acca.ticket ? `, ticket ${acca.ticket}` : ''}. ${acca.combinedProb != null ? `Estimated chance that every leg wins: ${oneIn(acca.combinedProb)} (legs assumed independent).` : 'Estimated chance that every leg wins: not available (some legs have no estimate).'}\nLegs:\n${legs.join('\n')}\nWrite about:\n${accaAsks(acca).map((a) => `- ${a}`).join('\n')}`
 }
 
 /**
@@ -47,6 +49,14 @@ export function accaAsks(acca) {
 
 /** Default number of tickets summarised per day: ticket 1 of each size (11 since 2-, 4- and 5-leg tickets were added). */
 export const ACCA_AI_MAX = ACCA_SIZES.length
+
+/**
+ * Default number of tickets summarised per mixed batch (iteration 76): ticket 1 of the four
+ * smallest sizes. A day can post up to 6 batches (shared/mixed.mjs MAX_BATCHES), so this is at
+ * most 24 summaries a day beside the day's 11, within the free model's 50 requests a day that
+ * the assistant also uses. `ACCA_MIXED_AI_MAX` overrides it.
+ */
+export const MIXED_AI_MAX = 4
 
 /**
  * Add `ai: { summary, model }` to built accumulators, in place, one request at a time
@@ -98,9 +108,10 @@ export const ACCA_AI_TRIES = 3
 /**
  * @param {AiAcca[]} accas
  * @param {{ apiKey?: string, model?: string, sources?: AiSources, chatImpl?: ChatImpl, log?: (msg: string) => void,
- *   max?: number, onlyMissing?: boolean, deadline?: number, now?: () => number }} [opts]
+ *   max?: number, onlyMissing?: boolean, deadline?: number, now?: () => number, label?: string }} [opts]
+ *   `label` names the group in the log line, e.g. "mixed batch 2".
  */
-export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX, onlyMissing = false, deadline = Infinity, now = Date.now } = {}) {
+export async function summariseAccumulators(accas, { apiKey = undefined, model = undefined, sources = undefined, chatImpl = chat, log = () => {}, max = ACCA_AI_MAX, onlyMissing = false, deadline = Infinity, now = Date.now, label = '' } = {}) {
   const all = accas.filter((a) => a.status === 'built')
   const ordered = [...all].sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1) || a.size - b.size)
   const limit = Number.isInteger(max) && max >= 0 ? max : ACCA_AI_MAX
@@ -141,7 +152,7 @@ export async function summariseAccumulators(accas, { apiKey = undefined, model =
       errors.push(`${a.size}: ${err.code || err.message}`)
     }
   }
-  log(`[fetch] AI summaries${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${pending ? `, ${pending} left for the next run${quota ? ' (free daily allowance used up)' : ''}` : ''}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
+  log(`[fetch] AI summaries${label ? ` for ${label}` : ''}${onlyMissing ? ' (filling in missing)' : ''}: ${ok}/${built.length}${pending ? `, ${pending} left for the next run${quota ? ' (free daily allowance used up)' : ''}` : ''}${errors.length ? ` (failed ${errors.join(', ')})` : ''}`)
   // 'pending': work remains that a later run will do; it outranks partial/error so it is resumed.
   const status = pending ? 'pending' : ok === built.length ? 'ok' : ok > 0 ? 'partial' : 'error'
   return { status, count: ok, model, ...(pending ? { pending } : {}), ...(quota ? { note: 'free daily allowance used up' } : {}), ...(errors.length ? { error: errors.join('; ') } : {}) }

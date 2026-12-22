@@ -266,6 +266,12 @@ Slates stored before tickets existed are read as ticket 1 of 1.
 - **How many:** requests go one at a time to stay within free-tier rate limits. At most
   `ACCA_AI_MAX` tickets (default 11: ticket 1 of each size) get one. The rest are marked
   `aiSkipped`, and the page says so.
+- **Mixed tickets** (iteration 76): each new mixed batch gets summaries for ticket 1 of its
+  `ACCA_MIXED_AI_MAX` smallest sizes (default 4), written when the batch is posted and filled in
+  by the summaries step like the day's. The prompt gives each leg its day. A day posts at most 6
+  batches, so at most 24 such requests a day beside the day's 11, within the free model's 50 a
+  day that the assistant shares. Each batch keeps its own record (`batch.ai`); batches posted
+  before this have none, and the page says they were posted before mixed summaries.
 - **Wording:** the prompt forbids "certain/safe/banker" language and staking advice.
 - **Cut-off replies:** free reasoning models spend part of `max_tokens` thinking, so a reply can
   come back empty or stop mid-sentence. It is retried once with more room (1,500 → 4,000
@@ -1021,6 +1027,7 @@ promoted from the console's **Users** panel.
 | `LOG_FORMAT` | json (pretty on a terminal) | `json` (one object per line, secrets redacted) or `pretty` (readable). Unset, a process whose output is a terminal (a script run by hand) prints `pretty` and everything else JSON; the Docker image sets `json` |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
+| `ACCA_MIXED_AI_MAX` | 4 | How many tickets of each mixed batch get an AI summary (ticket 1 of the smallest sizes first); 0 turns them off |
 | `MFA_KEY` | — | 32 bytes (`openssl rand -base64 32`) that encrypt two-step sign-in secrets. Unset, nobody can turn two-step sign-in on. Keep it with your other secrets and do not change it: accounts that use two-step sign-in would need their recovery codes |
 | `ADMIN_REQUIRE_MFA` | 0 | `1`: administrators must have two-step sign-in on to use the admin pages and `/api/admin/*` (403 `admin_mfa_required` until they turn it on). Needs `MFA_KEY` (start-up error otherwise). Off for now |
 | `METRICS_TOKEN` | — | Enables `GET /api/metrics` (Prometheus text) for scrapers sending `Authorization: Bearer <token>`; at least 24 characters. Unset, the route does not exist |
