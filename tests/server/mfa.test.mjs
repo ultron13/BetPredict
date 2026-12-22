@@ -1,6 +1,6 @@
 // B-31-b-1: a second sign-in factor (TOTP, RFC 6238) with recovery codes. Optional: an
 // account without it signs in as before.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import request from 'supertest'
 import { randomBytes } from 'node:crypto'
 import * as OTPAuth from 'otpauth'
@@ -75,6 +75,7 @@ async function enrol(t) {
 }
 
 describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
+  afterEach(() => { vi.useRealTimers() })
   it('enrols with the password and a first valid code, and the account shows it', async () => {
     const t = await setup()
     expect((await t.post('/api/auth/mfa/setup', { password: 'wrong' })).status).toBe(401)
@@ -135,6 +136,40 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     expect((await t.post('/api/auth/mfa/disable', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).status).toBe(200)
     expect((await t.login({})).status).toBe(200)
     expect((await request(t.app).get('/api/auth/me').set('Cookie', t.cookie)).body.user.mfaEnabled).toBe(false)
+  })
+
+  it('iteration 80 (code review F8): ten wrong codes in an hour lock the account to codes, from any address, until the hour has passed', async () => {
+    const t = await setup()
+    const { secret, recovery } = await enrol(t)
+    // Different client addresses: the sign-in limiter (per address and email) is not what stops them.
+    const from = (ip, code) => request(t.app).post('/api/auth/login').set(H).set('X-Forwarded-For', ip).send({ email: 'admin@example.com', password: PW, code })
+    for (let i = 0; i < 10; i++) expect((await from(`203.0.113.${i}`, '000000')).body.type).toBe(problemType('invalid_code'))
+    // Locked: even the right code or a recovery code is not checked, and no session is made.
+    const locked = await from('198.51.100.7', codeFor(secret, Date.now() + 30_000))
+    expect([locked.status, locked.body.type]).toEqual([429, problemType('mfa_locked')])
+    expect(locked.headers['set-cookie']).toBeUndefined()
+    expect((await t.login({ code: recovery[0] })).body.type).toBe(problemType('mfa_locked'))
+    // The same count guards the signed-in routes that take a code.
+    expect((await t.post('/api/auth/mfa/disable', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).body.type).toBe(problemType('mfa_locked'))
+    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).body.type).toBe(problemType('mfa_locked'))
+    // An hour later the oldest failures have left the window: the recovery code (unspent while locked) works.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 61 * 60_000)
+    expect((await t.login({ code: recovery[0] })).status).toBe(200)
+  })
+
+  it('iteration 80: a right code clears the count, and deleting the account removes it', async () => {
+    const t = await setup()
+    const { recovery } = await enrol(t)
+    for (let i = 0; i < 9; i++) await t.login({ code: '000000' })
+    expect(await t.db.mfaFailures(t.id, 3_600_000)).toBe(9)
+    expect((await t.login({ code: recovery[0] })).status).toBe(200)
+    expect(await t.db.mfaFailures(t.id, 3_600_000)).toBe(0)
+    for (let i = 0; i < 9; i++) await t.login({ code: '000000' })
+    expect((await t.login({ code: recovery[1] })).status).toBe(200)
+    await t.login({ code: '000000' })
+    await t.db.deleteUser(t.id)
+    expect(await t.db.mfaFailures(t.id, 3_600_000)).toBe(0)
   })
 
   it('cannot enrol twice, and enable without setup is refused', async () => {

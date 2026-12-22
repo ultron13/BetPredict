@@ -147,10 +147,10 @@ export function csrfGuard(req, res, next) {
  *   getDb: () => Promise<Db>, secureCookie?: boolean, loginLimitPerWindow?: number, loginWindowMs?: number,
  *   registerLimitPerWindow?: number, registerWindowMs?: number, log?: import('../shared/logger.mjs').LogFn,
  *   sharedStore?: (name: string) => Partial<import('express-rate-limit').Options>, mfaKey?: Buffer | null,
- *   adminRequireMfa?: boolean, onAuthFailure?: (reason: string) => void,
+ *   adminRequireMfa?: boolean, onAuthFailure?: (reason: string) => void, mfaFailLimit?: number, mfaFailWindowMs?: number,
  * }} deps
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {}, sharedStore = () => ({}), mfaKey = null, adminRequireMfa = false, onAuthFailure = () => {} }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {}, sharedStore = () => ({}), mfaKey = null, adminRequireMfa = false, onAuthFailure = () => {}, mfaFailLimit = 10, mfaFailWindowMs = 60 * 60_000 }) {
   /** @param {number | null} maxAgeMs @returns {import('express').CookieOptions} */
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   /** @param {Res} res @param {{ token: string, expiresAt: string }} s */
@@ -292,7 +292,9 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     // Second factor (B-31-b-1): asked for only after the password is right.
     if (user.mfa?.enabledAt) {
       if (req.body?.code == null || req.body.code === '') return res.status(401).json({ error: 'mfa_required', message: 'Enter the code from your authenticator app, or a recovery code.' })
-      if (!(await useSecondFactor(db, user, req.body.code))) {
+      const second = await useSecondFactor(db, user, req.body.code)
+      if (second === 'locked') return mfaLocked(req, res, user.id)
+      if (!second) {
         authFailed(req, 'code', user.id)
         return res.status(401).json({ error: 'invalid_code', message: 'That code is not valid. Codes work once and change every 30 seconds.' })
       }
@@ -327,7 +329,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
    * @param {Db} db @param {ViewUser} user @param {unknown} code
    * @returns {Promise<UserMfa | false>}
    */
-  const useSecondFactor = async (db, user, code) => {
+  const spendSecondFactor = async (db, user, code) => {
     const m = user.mfa
     if (!m?.enabledAt || typeof code !== 'string') return false
     if (looksLikeRecoveryCode(code)) {
@@ -345,6 +347,30 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     const next = { ...m, lastStep: check.step }
     await db.updateUser(user.id, { mfa: next })
     return next
+  }
+
+  /**
+   * useSecondFactor with a per-account limit (iteration 80, code review F8): after
+   * `mfaFailLimit` wrong codes within `mfaFailWindowMs` the account takes no codes, from any
+   * address, until the oldest falls out of the window. Checked before the code, so guesses made
+   * while locked are not checked at all. A right code clears the count.
+   * @param {Db} db @param {ViewUser} user @param {unknown} code
+   * @returns {Promise<UserMfa | false | 'locked'>}
+   */
+  const useSecondFactor = async (db, user, code) => {
+    if ((await db.mfaFailures(user.id, mfaFailWindowMs)) >= mfaFailLimit) {
+      log('warn', 'mfa_locked', { userId: user.id })
+      return 'locked'
+    }
+    const r = await spendSecondFactor(db, user, code)
+    if (r) await db.clearMfaFailures(user.id)
+    else await db.noteMfaFailure(user.id)
+    return r
+  }
+  /** @param {Req} req @param {Res} res @param {string} [userId] */
+  const mfaLocked = (req, res, userId) => {
+    authFailed(req, 'throttled', userId)
+    return res.status(429).json({ error: 'mfa_locked', message: 'Too many wrong codes for this account. Wait an hour, then try again.' })
   }
 
   /** @param {Req} req @param {Res} res @param {string} field */
@@ -436,7 +462,9 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!(await confirmPassword(req, res, 'password'))) return
     if (!me(req).mfa?.enabledAt) return res.status(409).json({ error: 'mfa_not_enabled', message: 'Two-step sign-in is not on.' })
     const db = await getDb()
-    if (!(await useSecondFactor(db, me(req), req.body?.code))) return badCode(req, res)
+    const second = await useSecondFactor(db, me(req), req.body?.code)
+    if (second === 'locked') return mfaLocked(req, res, me(req).id)
+    if (!second) return badCode(req, res)
     await db.updateUser(me(req).id, { mfa: null, mfaPending: null })
     log('info', 'mfa_disabled', { userId: me(req).id })
     res.json({ user: userView({ ...me(req), mfa: null }) })
@@ -448,6 +476,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!me(req).mfa?.enabledAt) return res.status(409).json({ error: 'mfa_not_enabled', message: 'Two-step sign-in is not on.' })
     const db = await getDb()
     const m = await useSecondFactor(db, me(req), req.body?.code)
+    if (m === 'locked') return mfaLocked(req, res, me(req).id)
     if (!m) return badCode(req, res)
     const codes = newRecoveryCodes()
     const mfa = { ...m, recovery: codes.map(hashRecoveryCode) }

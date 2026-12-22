@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Two-step sign-in: after ten wrong codes in an hour, the account accepts no codes for the
+  rest of the hour, whichever address they come from.
 - Sources whose terms of use forbid how BetPredict uses them (bettingexpert's fixtures and
   tipsters, SoccerVital, SportsMole) are now off by default, in the slate build and in
   settlement, and shown as "Off: terms of use". `SOURCES_PERMITTED` turns one back on once the
