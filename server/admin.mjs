@@ -13,6 +13,7 @@
 //   GET   /settings           the assistant settings
 //   PUT   /settings           { 'assistant.model'?, 'assistant.enabled'?, 'assistant.ratePerMin'?, 'assistant.maxToolRounds'? }
 //   GET   /usage              assistant tool-usage counters
+import { randomUUID } from 'node:crypto'
 import express from 'express'
 import { noIdempotency } from './idempotency.mjs'
 import { settlementCoverage } from '../shared/coverage.mjs'
@@ -29,7 +30,7 @@ import { activeExclusion } from '../shared/self-exclusion.mjs'
  * @typedef {import('express').RequestHandler} Handler
  * @typedef {{ status?: string, error?: string | null } | null | undefined} ProviderRun
  * @typedef {import('../shared/coverage.mjs').CovSlate & { generatedAt?: string, ingest?: { providers?: Record<string, ProviderRun> } }} QualitySlate
- * @typedef {{ start: (by: string) => unknown, running: () => unknown, last: () => unknown }} Refresher
+ * @typedef {{ start: (by: string) => ({ done?: Promise<unknown> } | null), running: () => unknown, last: () => unknown }} Refresher
  */
 
 /** @type {string[]} */
@@ -79,16 +80,22 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
 }
 
 /**
+ * @typedef {{ acquire(owner: string): Promise<boolean>, release(owner: string): Promise<unknown> }} RefreshLock
+ */
+
+/**
  * @param {{
  *   getDb: () => Promise<Db>, requireAdmin: Handler,
  *   loadRetained: () => Promise<{ dates?: string[], slates?: (QualitySlate | null | undefined)[] }>,
  *   readSlo?: () => Promise<unknown>, refresher?: Refresher | null, autoUpdater?: { status: () => unknown } | null,
  *   refreshLimitPerWindow?: number, refreshWindowMs?: number, log?: import('../shared/logger.mjs').LogFn,
  *   sharedStore?: (name: string) => Partial<import('express-rate-limit').Options>, onSettingsChanged?: () => void,
- *   idempotent?: Handler,
+ *   idempotent?: Handler, lock?: RefreshLock | null,
  * }} deps
+ *   `lock`: the shared `lock:refresh` (iteration 84), so a refresh started here never runs beside
+ *   the automatic updater, a scheduled run or the host cron script on another process.
  */
-export function adminRouter({ getDb, requireAdmin, loadRetained, readSlo = async () => null, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = () => {}, sharedStore = () => ({}), onSettingsChanged = () => {}, idempotent = noIdempotency }) {
+export function adminRouter({ getDb, requireAdmin, loadRetained, readSlo = async () => null, refresher, autoUpdater = null, refreshLimitPerWindow = 3, refreshWindowMs = 10 * 60_000, log = () => {}, sharedStore = () => ({}), onSettingsChanged = () => {}, idempotent = noIdempotency, lock = null }) {
   const r = express.Router()
   // requireAdmin runs first, so every route below has a signed-in administrator.
   const adminId = (/** @type {Req} */ req) => String(req.user?.id)
@@ -159,8 +166,19 @@ export function adminRouter({ getDb, requireAdmin, loadRetained, readSlo = async
   r.get('/refresh', (_req, res) => res.json({ available: Boolean(refresher), running: refresher?.running() ?? null, last: refresher?.last() ?? null, auto: autoUpdater?.status() ?? null }))
   r.post('/refresh', refreshLimit, route(async (req, res) => {
     if (!refresher) return res.status(503).json({ error: 'refresh_unavailable', message: 'This server cannot run the fetch.' })
+    if (refresher.running()) return res.status(409).json({ error: 'refresh_running', running: refresher.running() })
+    // Iteration 84 (code review F9): the shared lock, held until the run ends. Without it a
+    // refresh here and an update on another process both saved the same slate whole, and the
+    // later write dropped the other's results or tips.
+    const owner = randomUUID()
+    if (lock && !(await lock.acquire(owner))) {
+      return res.status(409).json({ error: 'refresh_locked', message: 'Another refresh or scheduled update is running. Try again in a few minutes.' })
+    }
+    const unlock = () => (lock ? lock.release(owner).catch((/** @type {Error} */ e) => { log('warn', 'admin_refresh_unlock_failed', { error: e.message }) }) : Promise.resolve())
     const run = refresher.start(adminId(req))
-    if (!run) return res.status(409).json({ error: 'refresh_running', running: refresher.running() })
+    if (!run) { await unlock(); return res.status(409).json({ error: 'refresh_running', running: refresher.running() }) }
+    if (run.done) void run.done.finally(unlock)
+    else await unlock()
     log('info', 'admin_refresh', { by: adminId(req) })
     await audit(req, { action: 'refresh.start' })
     res.status(202).json({ running: run })

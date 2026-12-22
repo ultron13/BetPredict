@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Admin "Refresh now" and the host's daily cron script take the same lock as the scheduled updates,
+  so two refreshes can no longer overwrite each other's slate. A refresh started while another is
+  running is refused (admin) or waits, then skips (cron script).
 - Settlement: a run stops asking result sources after four minutes and grades with what it has,
   instead of running into the hosting time limit and saving nothing. Slow sources are asked
   several days at once. The admin console shows such a run as partial, with what it skipped.

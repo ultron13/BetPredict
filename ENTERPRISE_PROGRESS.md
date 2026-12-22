@@ -55,8 +55,8 @@ showcases the latest winner with a trophy (responsible-gambling risk; `src/pages
 `src/components/dashboard.jsx`); the statistical model is badged "AI" (`scripts/lib/slate.mjs`);
 legs backed only by the market are labelled "Model only" (`shared/accumulators.mjs` `tier`).
 
-**P2, reliability (CODE_REVIEW F7, F9; F5, F6 and F8 closed in iterations 80, 82 and 83):** the
-stored stats summary can be computed from stale slates; the admin refresh and `daily-update.sh` skip the shared Redis lock.
+**P2, reliability (CODE_REVIEW F7; F5, F6, F8 and F9 closed in iterations 80, 82–84):** the
+stored stats summary can be computed from stale slates.
 
 **P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
 nearly invisible; Data sources says the model is unavailable while its estimates show; the
@@ -1118,6 +1118,18 @@ running fully in production. Not out of scope; not to be started early.
   (`TSDB_CONCURRENCY`), the answers read in date order. Tests (fail on the old code): a run
   whose clock passes the deadline grades, saves and records a partial job; the budget; four
   requests at a time in date order; no request after the deadline.
+- [x] **Every refresh path takes the shared lock (iteration 84, 2026-12-22).** Code review F9:
+  only the automatic updater and the cron routes took `lock:refresh`; the admin "Refresh now"
+  and `scripts/daily-update.sh` did not, so with two API processes, or the host cron beside the
+  API's updater, two runs each saved the same slate whole and the later write dropped the
+  other's results or tips. `server/admin.mjs` POST `/refresh` now takes the lock (wired in
+  `server/app.mjs` from the store, `REFRESH_LOCK_TTL_MS`, 30 min), answers 409
+  `refresh_locked` while another process holds it, and releases it when the run's `done`
+  settles. `scripts/with-refresh-lock.mjs` runs a command under the lock, waiting
+  `REFRESH_LOCK_WAIT_MIN` minutes (default 20) and then exiting 75 without running;
+  `daily-update.sh` runs fetch and settle through it. Tests (the admin one fails on the old
+  code): refusal while held, the lock held for the run and released after it; the wrapper's
+  run, wait, give-up and release-on-error paths.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

@@ -51,6 +51,7 @@ import { createAuth, csrfGuard, deviceExclusion } from './auth.mjs'
 import { pipelineSlo } from './slo.mjs'
 import { loadFootballModel } from '../scripts/lib/models/football-model.mjs'
 import { adminRouter } from './admin.mjs'
+import { REFRESH_LOCK_TTL_MS } from './auto-update.mjs'
 import { getDb as defaultGetDb } from '../scripts/lib/db.mjs'
 import { accumulatorsRouter } from './accumulators.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
@@ -686,7 +687,13 @@ export function createApp({
     }
   }))
 
-  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings'), idempotent }))
+  // Iteration 84: the admin refresh takes the same lock as the automatic updater and the cron
+  // routes (REFRESH_LOCK_TTL_MS outlasts a fetch and a settle; the lock is released when the run ends).
+  const { acquireLock, releaseLock } = store
+  const refreshLock = acquireLock && releaseLock
+    ? { acquire: (/** @type {string} */ owner) => acquireLock('refresh', owner, REFRESH_LOCK_TTL_MS), release: (/** @type {string} */ owner) => releaseLock('refresh', owner) }
+    : null
+  app.use('/api/admin', adminRouter({ getDb, requireAdmin: auth.requireAdmin, loadRetained, readSlo: () => readSlo(), refresher, autoUpdater, refreshLimitPerWindow, log, sharedStore, onSettingsChanged: () => cache.delete('ai-settings'), idempotent, lock: refreshLock }))
 
   // B-44: on Vercel a missing /assets file (an old bundle name after a deploy) is rewritten
   // here (rewrites apply only when no file exists). The /assets header rule would mark the 404

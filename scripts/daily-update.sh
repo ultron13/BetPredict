@@ -22,10 +22,12 @@ if command -v docker >/dev/null 2>&1; then
   docker start betpredict-redis >/dev/null 2>&1 || true
 fi
 
+# Both steps hold the shared Redis lock (lock:refresh), as the API's automatic updater, the
+# scheduled routes and the admin refresh do, so they never save the same slate at once
+# (iteration 84). While another refresh holds it this waits, then skips with exit code 75.
 # 1) Generate today's predictions (saves to Redis + writes predictions.json).
-node scripts/fetch-predictions.mjs
 # 2) Settle finished matches against final scores; materialise history + stats.
-node scripts/settle.mjs
+node scripts/with-refresh-lock.mjs -- bash -c 'node scripts/fetch-predictions.mjs && node scripts/settle.mjs'
 
 # Keep a production build (if present) in sync with the freshly generated data.
 if [ -d dist/data ]; then
