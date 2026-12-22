@@ -7,6 +7,11 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Sources whose terms of use forbid how BetPredict uses them (bettingexpert's fixtures and
+  tipsters, SoccerVital, SportsMole) are now off by default, in the slate build and in
+  settlement, and shown as "Off: terms of use". `SOURCES_PERMITTED` turns one back on once the
+  owner has written permission; `SOURCE_TERMS=personal` keeps the earlier behaviour for a
+  private site.
 - Core Web Vitals: pages no longer jump while they load (layout shift ≤ 0.04 on every page on
   a throttled phone, from up to 0.18), and pages opened directly paint sooner (route chunks
   preloaded with the HTML; LCP 2.2–2.55 s → 1.5–1.9 s). Metric-matched fallback fonts,

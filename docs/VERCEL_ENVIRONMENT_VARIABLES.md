@@ -23,6 +23,7 @@ in this table; that is checked whenever configuration changes.
 | `ASSISTANT_RATE_PER_MIN` | Config | `10` | `10` | |
 | `ACCA_AI_MAX` | Config | `11` | `11` | lower it if summaries run out of time |
 | `ACCA_MIXED_AI_MAX` | Config | `4` | `4` | summaries per mixed batch; lower it if the free daily allowance runs out |
+| `SOURCE_TERMS`, `SOURCES_PERMITTED` | Config | not set (`enforce`) | not set | since 2026-12-22, sources whose terms forbid BetPredict's use (bettingexpert, SoccerVital, SportsMole) are off unless `SOURCES_PERMITTED` lists them after written permission. `SOURCE_TERMS=personal` keeps them on, for a private site only. Set, then redeploy |
 | `APP_URL` | Config | `https://betpredict-xi.vercel.app` | not set (preview URLs change per deployment) | the deployment's address |
 | `THE_ODDS_API_KEY`, `THESPORTSDB_KEY` | — | not set | not set | optional; not in the owner's `.env` |
 | `CORS_ORIGIN`, `ODDS_API_FOOTBALL_LEAGUES`, `HTTP_BACKOFF_MS` | — | not set | not set | defaults apply |

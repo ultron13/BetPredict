@@ -67,7 +67,9 @@ Builder's "compounded margin" on fair prices; the help table unstyled and phone 
 tap-to-call; an API outage shown as "not published yet"; dark-theme focus ring missing on the
 current nav item.
 
-**Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** bettingexpert (§12 forbids all
+**Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
+off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
+replacement fixture and tip sources) bettingexpert (§12 forbids all
 scraping), SoccerVital and SportsMole terms forbid this use without written permission; showing
 non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
 s15; POPIA registration, privacy notice and PAIA manual. Code that can be built now: a data
@@ -1056,6 +1058,22 @@ running fully in production. Not out of scope; not to be started early.
   Network limits: most primary sources (regulators, product sites, source terms) were refused
   by this environment's proxy, so the compliance and product files mark search-only claims; each
   lists the hosts to allow for a re-check. bettingexpert's terms (§12) were read directly.
+- [x] **Restricted sources off by default (iteration 79, 2026-12-22).** Go-live blocker from the
+  compliance review: bettingexpert's terms (§12, read) prohibit all scraping, SoccerVital's
+  forbid reproducing any portion of the service, SportsMole's allow personal, non-commercial
+  use only. `shared/sources.mjs` marks bettingexpert (fixtures), `bet` (its tipsters), `sv` and
+  `sm` as `use: 'restricted'` with the terms quoted; `sourceGate` returns `restricted` for them
+  unless `termsPolicy(env)` is `personal` (`SOURCE_TERMS=personal`, the owner's earlier
+  private-site choice) or `SOURCES_PERMITTED` lists the id after written permission. The
+  default is `enforce` everywhere but the test runner, so a deployment that sets nothing keeps
+  to the terms. Settlement obeys the same gate: no SoccerVital match pages, no SportsMole
+  pages for competition names. The Sources page shows "Off: terms of use". Tests (fail on the
+  old code): the registry gate and policy, a fetch run contacting none of the three hosts and
+  recording `restricted` (and one permitted source coming back), and settlement reading no
+  SoccerVital page. Effect on the live site once deployed: the slate loses bettingexpert's
+  fixture lists and tipsters, SoccerVital and SportsMole; with no `THE_ODDS_API_KEY` set in
+  production, fixtures then come only from Statarea, Sportskeeda and the curated set. New debt
+  (register, decisions): a permitted fixture source to replace bettingexpert.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

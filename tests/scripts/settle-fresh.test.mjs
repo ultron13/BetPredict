@@ -239,6 +239,24 @@ describe('IMP-15 settlement reads SoccerVital final scores', () => {
     expect(slates['2026-12-07'].sports[0].matches[0].result).toMatchObject({ status: 'won', score: '6-1', source: 'SoccerVital' })
   })
 
+  it('go-live review (2026-12-22): under SOURCE_TERMS=enforce settlement reads no SoccerVital page', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))
+    const page = 'https://www.soccervital.com/sevilla-vs-malaga-soccer-prediction-jggaagjja.html'
+    const m = match({ id: 'sev-mal', home: 'Sevilla', away: 'Malaga', kickoffUtc: '2026-12-07T20:00:00.000Z', tips: [{ ...tip('sv', 'Match Result', 'Sevilla to win'), sourceUrl: page }] })
+    const slates = { '2026-12-07': slate('2026-12-07', [{ key: 'football', matches: [m] }]) }
+    const store = {
+      getClient: async () => {}, closeStore: async () => {},
+      listDates: async () => ['2026-12-07'],
+      getSlate: async (d) => clone(slates[d]),
+      saveSlate: async (d, s) => { slates[d] = s },
+    }
+    const collect = async () => ({ results: new Map(), list: [], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, errors: [] } })
+    const fetchHtml = vi.fn(async () => '<td id="loadresult" class="score"><div class="resultitle">6 - 1</div><div class="timeresult">FT</div></td>')
+    const out = await run({ dataDir, store: partial(store), collect: partial(collect), fetchHtml, env: { SOURCE_TERMS: 'enforce' }, now: () => new Date('2026-12-08T06:00:00Z'), log: partial(silent) })
+    expect(fetchHtml).not.toHaveBeenCalled()
+    expect(out.settled).toBe(0)
+  })
+
   it('IMP-24-3 SoccerVital pages are read oldest slate first, so the newest slate cannot use up the page budget', async () => {
     const { SV_PAGES_PER_RUN } = await import('../../scripts/lib/soccervital-results.mjs')
     const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))

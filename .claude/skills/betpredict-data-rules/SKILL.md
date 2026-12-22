@@ -18,7 +18,12 @@ description: The rules for BetPredict's data sources, model files, AI allowance 
   reproducing the service; SportsMole's allow personal, non-commercial use only. They need
   written permission or must be switched off before a public launch (owner's decision).
 - football-data.org asks for attribution (its terms, clause 7.1); the app shows none yet.
-- Do not add a new scraped source without reading its terms and recording them in the register.
+- Enforced in code since iteration 79: these sources carry `use: 'restricted'` in
+  `shared/sources.mjs` and `sourceGate` keeps them off unless `SOURCE_TERMS=personal` or
+  `SOURCES_PERMITTED` lists them. Any new code that reads a source (slate build, settlement,
+  backfill) must go through `sourceGate(id, { env })`; never fetch a restricted host directly.
+- Do not add a new scraped source without reading its terms, recording them in `terms`, and
+  setting `use: 'restricted'` if they forbid this use.
 
 ## Grading and results
 

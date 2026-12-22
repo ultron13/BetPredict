@@ -16,6 +16,8 @@ const STATUS = {
   degraded: { Icon: CircleAlert, label: 'No items: page may have changed' },
   disabled: { Icon: CirclePause, label: 'Disabled' },
   not_configured: { Icon: CirclePause, label: 'Not configured' },
+  // Its terms of use forbid how BetPredict uses it; off until the owner has permission.
+  restricted: { Icon: CirclePause, label: 'Off: terms of use' },
   skipped: { Icon: CirclePause, label: 'Not configured' }, // slates before B10
   inactive: { Icon: CirclePause, label: 'Inactive' },
   unavailable: { Icon: CirclePause, label: 'Not available' }, // the model, until one is validated
