@@ -17,6 +17,10 @@ import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 const memDb = () => { const d = createDb(memoryKv(), { log: { warn: () => {} } }); return async () => d }
 
 const football = SPORTS.find((s) => s.key === 'football')
+// The JSON lines the shared logger wrote through console.log while quiet() held it.
+const logLines = () => /** @type {import('vitest').MockInstance} */ (/** @type {unknown} */ (console.log)).mock.calls
+  .map(([line]) => { try { return JSON.parse(String(line)) } catch { return null } })
+  .filter(Boolean)
 const quiet = () => { vi.spyOn(console, 'log').mockImplementation(() => {}); vi.spyOn(console, 'warn').mockImplementation(() => {}) }
 
 beforeEach(() => { delete process.env.THE_ODDS_API_KEY; delete process.env.THESPORTSDB_KEY })
@@ -582,7 +586,8 @@ describe('settle run', () => {
     stubNetwork([[/eventsday/, { status: 403, body: 'no' }]])
     const store = { getClient: vi.fn(), listDates: async () => ['2026-12-01'], getSlate: async () => slate('2026-12-01'), saveSlate: vi.fn(), saveLedgerDay: vi.fn(), closeStore: vi.fn() }
     await run({ dataDir: await mkdtemp(join(tmpdir(), 'bp-')), store })
-    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/result-source error/))
+    // Iteration 74: a structured line (scripts/lib/step-log.mjs), with the count as a field.
+    expect(logLines()).toContainEqual(expect.objectContaining({ level: 'warn', step: 'settle', msg: expect.stringMatching(/result-source error/), sourceErrors: expect.any(Number) }))
   }, 15000)
 })
 
@@ -646,7 +651,7 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(ars.postponed).toMatchObject({ source: 'Statarea', competition: 'ENGLAND - PREMIER LEAGUE' })
     expect(ars.result).toBeFalsy()
     expect(p.accumulators.flatMap((a) => a.legs ?? []).some((l) => l.matchId === ars.id)).toBe(false)
-    expect(console.log).toHaveBeenCalledWith('[fetch] 1 match(es) postponed per Statarea')
+    expect(logLines()).toContainEqual(expect.objectContaining({ level: 'info', step: 'fetch', msg: '1 match(es) postponed per Statarea' }))
   })
 
   it('ING-05 a page that stops parsing is degraded, not empty, and the other sources still ingest', async () => {

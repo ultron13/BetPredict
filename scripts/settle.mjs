@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { getClient, getSlate, listDates, saveSlate, saveLedgerDay, close as closeStore } from './lib/store.mjs'
 import { getDb } from './lib/db.mjs'
+import { stepLog } from './lib/step-log.mjs'
 import { trackRecordLedger, rowsByDate } from './lib/track-record.mjs'
 import { settleSlate, settleFixtureTwins } from './lib/settlement.mjs'
 import { collectResults, materialise, addResult, resultsCheck } from './lib/results.mjs'
@@ -35,9 +36,9 @@ export const COMPETITION_LOOKUPS = 25
  *   league?: string | null, resultSource?: import('../shared/coverage.mjs').ResultSource }> }> }} slate
  * @param {(url: string) => Promise<string>} fetchHtml
  * @param {{ left: number }} budget
- * @param {{ warn(...args: unknown[]): void }} [log]
+ * @param {{ warn(text: string): void }} [log]
  */
-export async function nameCompetitions(slate, fetchHtml, budget, log = console) {
+export async function nameCompetitions(slate, fetchHtml, budget, log = stepLog('settle')) {
   let named = 0
   for (const sp of slate.sports ?? []) {
     for (const m of sp.matches ?? []) {
@@ -73,6 +74,11 @@ const ENV_FILE = join(ROOT, '.env')
 
 /** @type {SettleStore} */
 const DEFAULT_STORE = { getClient, getSlate, listDates, saveSlate, saveLedgerDay, closeStore }
+
+/**
+ * Where a run writes its lines: text first, then the fields a log search needs.
+ * @typedef {{ log(text: string, fields?: Record<string, unknown>): void, warn(text: string, fields?: Record<string, unknown>): void }} SettleLog
+ */
 
 /**
  * The job-record calls a run makes (scripts/lib/db.mjs).
@@ -111,13 +117,13 @@ async function openJob(db, log) {
  * Close the job record; a failure is logged, never fatal.
  * @param {{ jobs: SettleJobs, id: string } | null} job
  * @param {{ status: string, error: string | null, meta?: SettleJobMeta }} outcome
- * @param {{ log(msg: string): void, warn(msg: string): void }} log
+ * @param {SettleLog} log
  */
 async function closeJob(job, outcome, log) {
   if (!job) return
   try {
     await job.jobs.finishJob(job.id, outcome.meta ? { ...outcome, meta: outcome.meta } : { status: outcome.status, error: outcome.error })
-    log.log(`[settle] job ${job.id}: ${outcome.status}`)
+    log.log(`[settle] job ${job.id}: ${outcome.status}`, { jobId: job.id, status: outcome.status })
   } catch (e) {
     log.warn(`[settle] could not record the job (${e instanceof Error ? e.message : String(e)})`)
   }
@@ -125,11 +131,12 @@ async function closeJob(job, outcome, log) {
 
 /**
  * @param {{ dataDir?: string | null, store?: SettleStore, collect?: typeof collectResults, fetchHtml?: typeof getHtml, env?: NodeJS.ProcessEnv, now?: () => Date,
- *   log?: Pick<Console, 'log' | 'warn' | 'error'>, db?: (() => Promise<SettleJobs>) | null }} [opts]
+ *   log?: SettleLog, db?: (() => Promise<SettleJobs>) | null }} [opts]
+ *   `log`: structured lines by default (scripts/lib/step-log.mjs, iteration 74); a test passes its own.
  *   `db`: where the run's job is recorded; by default the database only with the default store,
  *   so a run on another store (a test's) opens no connection of its own.
  */
-export async function run({ dataDir = /** @type {string | null} */ (DATA), store = DEFAULT_STORE, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = console, db = store === DEFAULT_STORE ? getDb : null } = {}) {
+export async function run({ dataDir = /** @type {string | null} */ (DATA), store = DEFAULT_STORE, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = stepLog('settle'), db = store === DEFAULT_STORE ? getDb : null } = {}) {
   await store.getClient()
   const job = await openJob(db, log)
   try {
@@ -142,11 +149,11 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     log.log(`[settle] retained dates: ${dates.join(', ')}`)
 
     const { results, list = [], report, fixtures = [], olFixtures = [] } = await collect(dates, { dataDir })
-    log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb}, OpenLigaDB ${report.openligadb ?? 0})`)
+    log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb}, OpenLigaDB ${report.openligadb ?? 0})`, { finals: results.size, oddsapi: report.oddsapi, overrides: report.overrides, footballdata: report.footballdata ?? 0, thesportsdb: report.thesportsdb, openligadb: report.openligadb ?? 0 })
     if (!process.env.FOOTBALL_DATA_API_KEY && !process.env.THE_ODDS_API_KEY) {
       log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
     }
-    if (report.errors.length) log.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`)
+    if (report.errors.length) log.warn(`[settle] ${report.errors.length} result-source error(s): ${report.errors.slice(0, 3).join('; ')}`, { sourceErrors: report.errors.length })
     // Results validation (scripts/lib/results.mjs addResult): refused scores and disagreements.
     const validation = report.validation ?? resultsCheck()
 
@@ -208,9 +215,9 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     const byDate = new Map(slates.map((s) => [s.slateDate, s]))
     for (const s of slates) if (stampMixedResults(s, byDate)) await store.saveSlate(s.slateDate, s)
     if (svFinals) log.log(`[settle] SoccerVital match pages gave ${svFinals} final score(s)`)
-    log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`)
+    log.log(`[settle] newly settled ${settled} matches, backfilled per-tip grades on ${backfilled}`, { settled, backfilled, days: slates.length, finals: results.size })
     if (validation.rejected || validation.conflicts) {
-      log.warn(`[settle] results validation: ${validation.rejected} score(s) refused, ${validation.conflicts} disagreement(s) between sources (${validation.reasons.slice(0, 3).join('; ')})`)
+      log.warn(`[settle] results validation: ${validation.rejected} score(s) refused, ${validation.conflicts} disagreement(s) between sources (${validation.reasons.slice(0, 3).join('; ')})`, { rejected: validation.rejected, conflicts: validation.conflicts })
     }
 
     // The graded-prediction archive (Phase 3): each retained day's ledger rows, counted as the

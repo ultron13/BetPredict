@@ -1018,7 +1018,7 @@ promoted from the console's **Users** panel.
 | `BOT_GUARD` | block | Bot protection on the public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`): `block` refuses HTTP automation libraries and requests without a User-Agent (403 `automated_client`) and bursts (429); `log` only logs `bot_refused` and counts `bp_bot_refusals_total`; `off` turns it off |
 | `BOT_BURST_LIMIT` | 40 | Public prediction reads per client IP per 10 s (5–10000) |
 | `LOG_LEVEL` | info | Lowest level written: `debug`, `info`, `warn` or `error` (structured logger, `shared/logger.mjs`) |
-| `LOG_FORMAT` | json | `json` (one object per line, secrets redacted) or `pretty` (readable, for a terminal) |
+| `LOG_FORMAT` | json (pretty on a terminal) | `json` (one object per line, secrets redacted) or `pretty` (readable). Unset, a process whose output is a terminal (a script run by hand) prints `pretty` and everything else JSON; the Docker image sets `json` |
 | `ASSISTANT_RATE_PER_MIN` | 10 | `POST /api/assistant`, per client IP; protects the OpenRouter quota |
 | `ACCA_AI_MAX` | 11 | How many of the day's accumulator tickets get an AI summary (ticket 1 of each size first); 0 turns them off |
 | `MFA_KEY` | — | 32 bytes (`openssl rand -base64 32`) that encrypt two-step sign-in secrets. Unset, nobody can turn two-step sign-in on. Keep it with your other secrets and do not change it: accounts that use two-step sign-in would need their recovery codes |

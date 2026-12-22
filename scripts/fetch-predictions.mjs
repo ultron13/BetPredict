@@ -44,6 +44,11 @@ import { localDate, slateZone, addDays } from '../shared/dates.mjs'
 import { logger } from '../shared/logger.mjs'
 import { validateEntries, validateList, validateOddsEvent, withCheck, LIMITS } from './lib/feed-validation.mjs'
 import { parseTipCounts, scrapeBettingexpertTips } from './lib/bettingexpert-tips.mjs'
+import { stepLog } from './lib/step-log.mjs'
+
+// Structured lines (scripts/lib/step-log.mjs, iteration 74): this step also runs in the API's
+// process on Vercel, where its lines share the API's JSON log.
+const plog = stepLog('fetch')
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
@@ -95,14 +100,14 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
       check.rejected += parsed.check.rejected
       check.pruned += parsed.check.pruned
       check.reasons.push(...parsed.check.reasons.slice(0, LIMITS.reasonsKept - check.reasons.length))
-      console.log(`[fetch] ${sport.name}: ${fixtures.length} fixtures`)
+      plog.log(`[fetch] ${sport.name}: ${fixtures.length} fixtures`, { sport: sport.name, fixtures: fixtures.length })
       fixturesBySport[sport.key] = fixtures
       const counts = parseTipCounts(html, sport.key)
       tipCounts[sport.key] = new Map(fixtures.flatMap((f) => (counts.get(f.slug) ? [[f.slug, /** @type {number} */ (counts.get(f.slug))]] : [])))
       count += fixtures.length
     } catch (e) {
       const err = /** @type {Error} */ (e)
-      console.warn(`[fetch] ${sport.name} failed: ${err.message}`)
+      plog.warn(`[fetch] ${sport.name} failed: ${err.message}`, { sport: sport.name, error: err.message })
       fixturesBySport[sport.key] = { error: err.message }
       errors.push(`${sport.key}: ${err.message}`)
     }
@@ -119,7 +124,7 @@ export async function fetchAllFixtures({ now = new Date() } = {}) {
  */
 export async function addOddsApi(extras, { now = new Date() } = {}) {
   if (!apiKey()) {
-    console.log('[fetch] THE_ODDS_API_KEY not set — skipping odds-api (football/basketball/cricket)')
+    plog.log('[fetch] THE_ODDS_API_KEY not set — skipping odds-api (football/basketball/cricket)')
     return { status: 'skipped', count: 0, error: 'THE_ODDS_API_KEY not configured', at: new Date().toISOString() }
   }
   takeErrors()
@@ -127,7 +132,7 @@ export async function addOddsApi(extras, { now = new Date() } = {}) {
   const leagues = new Set(footballLeagues())
   // Football: only the configured leagues (each costs quota), with totals for the goal model.
   const wanted = active.filter((k) => !k.startsWith('soccer') || leagues.has(k))
-  console.log(`[fetch] odds-api sports: ${wanted.join(', ') || 'none'}`)
+  plog.log(`[fetch] odds-api sports: ${wanted.join(', ') || 'none'}`)
   let added = 0
   // Feed validation: an event with unusable teams or start is rejected; impossible prices are
   // removed before they can skew the consensus (scripts/lib/feed-validation.mjs).
@@ -202,7 +207,7 @@ export const SUMMARY_BUDGET_MS = 150_000
 export async function fillSummaries({
   dateISO = todayISO(), load = getSlate, save = saveSlate, summarise = summariseAccumulators,
   aiKey = process.env.OPENROUTER_API_KEY, aiModel = process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
-  env = process.env, budgetMs = SUMMARY_BUDGET_MS, now = Date.now, log = console.log,
+  env = process.env, budgetMs = SUMMARY_BUDGET_MS, now = Date.now, log = plog.log,
 } = {}) {
   const slate = /** @type {FetchSlate | null} */ (await load(dateISO))
   const before = slate?.accumulatorsMeta?.ai?.status
@@ -243,7 +248,7 @@ export async function run({
   deferSummaries = false,
 } = {}) {
   const startedAt = new Date().toISOString()
-  console.log(`[fetch] building slate for ${dateISO}`)
+  plog.log(`[fetch] building slate for ${dateISO}`, { date: dateISO })
 
   // The job record (B10) and the source switches live in the database. Without it the
   // slate is still built: every source is enabled and the run is not recorded.
@@ -257,11 +262,11 @@ export async function run({
     previousJob = (await jobs.listJobs(20)).find((j) => j.type === 'fetch' && j.status !== 'running') ?? null
     jobId = (await jobs.createJob('fetch', { date: dateISO })).id
   } catch (e) {
-    console.warn(`[fetch] database unavailable (${/** @type {Error} */ (e).message}): all sources enabled, run not recorded`)
+    plog.warn(`[fetch] database unavailable (${/** @type {Error} */ (e).message}): all sources enabled, run not recorded`)
     jobs = null
   }
   const gate = (/** @type {string} */ id) => sourceGate(id, { disabled, env })
-  for (const id of REGISTRY.map((s) => s.id)) if (gate(id) !== 'enabled') console.log(`[fetch] ${id}: ${gate(id).replace('_', ' ')}, not fetched`)
+  for (const id of REGISTRY.map((s) => s.id)) if (gate(id) !== 'enabled') plog.log(`[fetch] ${id}: ${gate(id).replace('_', ' ')}, not fetched`)
   const off = (/** @type {string} */ id) => ({ status: gate(id), count: 0, at: new Date().toISOString() })
   /** @type {Record<string, number>} */
   const ms = {}
@@ -350,9 +355,9 @@ export async function run({
       const slates = []
       for (const d of await listDates()) slates.push(await load(d))
       model.monitor = monitorModel(slates.filter(Boolean), model)
-      for (const [div, m] of Object.entries(model.monitor)) if (m.tripped) console.warn(`[model] ${div}: live monitor tripped on ${m.n} settled matches (e ${Number(m.max).toFixed(1)}); the model is off for it until the next fit`)
+      for (const [div, m] of Object.entries(model.monitor)) if (m.tripped) plog.warn(`[model] ${div}: live monitor tripped on ${m.n} settled matches (e ${Number(m.max).toFixed(1)}); the model is off for it until the next fit`)
     } catch (e) {
-      console.warn(`[model] live monitor unavailable (${/** @type {Error} */ (e).message}); the model is off this run`)
+      plog.warn(`[model] live monitor unavailable (${/** @type {Error} */ (e).message}); the model is off this run`)
       model.monitor = Object.fromEntries(Object.keys(model.divisions).map((div) => [div, { unavailable: true }]))
     }
   }
@@ -365,7 +370,7 @@ export async function run({
   try {
     prev = await load(dateISO)
   } catch (e) {
-    console.warn(`[fetch] could not read the stored slate (${/** @type {Error} */ (e).message}); building fresh`)
+    plog.warn(`[fetch] could not read the stored slate (${/** @type {Error} */ (e).message}); building fresh`)
   }
   carryForward(prev, payload)
 
@@ -378,9 +383,9 @@ export async function run({
   const excludedList = excluded ?? await loadExcludedMatches()
   const { removed, sizesHit } = dropExcludedMatches(payload, excludedList)
   if (removed.length) {
-    console.log(`[fetch] excluded by config/excluded-matches.json: ${removed.join(', ')}`)
+    plog.log(`[fetch] excluded by config/excluded-matches.json: ${removed.join(', ')}`)
     if (sizesHit.length) {
-      console.log(`[fetch] rebuilding the published accumulators: sizes ${sizesHit.join(', ')} held an excluded match`)
+      plog.log(`[fetch] rebuilding the published accumulators: sizes ${sizesHit.join(', ')} held an excluded match`)
       rebuilt = { reason: 'excluded', previousBuiltAt: payload.accumulatorsMeta?.builtAt ?? null }
       delete payload.accumulators
       delete payload.accumulatorsMeta
@@ -389,23 +394,23 @@ export async function run({
   // A day's slate holds that day's games (I-19): games a preview gave another local date leave
   // it; a ticket holding one is rebuilt below (its leg no longer names a match on the slate).
   const otherDay = dropOtherDayMatches(payload, dateISO)
-  if (otherDay.removed.length) console.log(`[fetch] ${otherDay.removed.length} game(s) dated another day left the ${dateISO} slate`)
+  if (otherDay.removed.length) plog.log(`[fetch] ${otherDay.removed.length} game(s) dated another day left the ${dateISO} slate`)
   // Those dated tomorrow and the day after make those days' slates (I-20, I-21), cut before
   // statistics and tickets.
   const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
   const aheadFresh = ahead.map((iso) => /** @type {FetchSlate | null} */ (nextDaySlate(structuredClone(payload), otherDay.taken, iso)))
   const onNoSlate = gamesOnNoSlate(otherDay.taken, ahead)
-  if (onNoSlate.length) console.log(`[fetch] ${onNoSlate.length} game(s) dated another day are on no slate: ${onNoSlate.slice(0, 12).join('; ')}`)
+  if (onNoSlate.length) plog.log(`[fetch] ${onNoSlate.length} game(s) dated another day are on no slate: ${onNoSlate.slice(0, 12).join('; ')}`)
   // Starts Statarea still lists for games already played (no tip is read from those rows).
   const filledStarts = fillKickoffs(payload, sa.starts ?? [])
-  if (filledStarts) console.log(`[fetch] ${filledStarts} match(es) took their kick-off from Statarea's listed starts`)
+  if (filledStarts) plog.log(`[fetch] ${filledStarts} match(es) took their kick-off from Statarea's listed starts`)
   // Matches Statarea's page for the day marks postponed: shown as such, never a new ticket's leg.
   const postponedNow = markPostponed(payload, sa.postponed ?? [], clock().toISOString())
-  if (postponedNow) console.log(`[fetch] ${postponedNow} match(es) postponed per Statarea`)
+  if (postponedNow) plog.log(`[fetch] ${postponedNow} match(es) postponed per Statarea`)
   // A ticket whose leg names no match on the slate, or that holds one match twice, is wrong
   // (I-05): rebuild like an excluded match.
   if (payload.accumulators && ticketsNeedRebuild(payload)) {
-    console.log('[fetch] rebuilding the published accumulators: a ticket held a match twice or a match no longer on the slate')
+    plog.log('[fetch] rebuilding the published accumulators: a ticket held a match twice or a match no longer on the slate')
     rebuilt ??= { reason: 'invalid', previousBuiltAt: payload.accumulatorsMeta?.builtAt ?? null }
     delete payload.accumulators
     delete payload.accumulatorsMeta
@@ -419,7 +424,7 @@ export async function run({
     const t = Date.now()
     reports.footballdata = await addMatchStats(payload, { client, dateISO })
     ms.footballdata = Date.now() - t
-    console.log(`[fetch] statistics: ${reports.footballdata.count} of ${reports.footballdata.covered} covered matches (${reports.footballdata.requests} requests)${reports.footballdata.error ? `; ${reports.footballdata.error}` : ''}`)
+    plog.log(`[fetch] statistics: ${reports.footballdata.count} of ${reports.footballdata.covered} covered matches (${reports.footballdata.requests} requests)${reports.footballdata.error ? `; ${reports.footballdata.error}` : ''}`, { statistics: reports.footballdata.count, covered: reports.footballdata.covered, requests: reports.footballdata.requests })
   } else {
     reports.footballdata = off('footballdata')
   }
@@ -431,11 +436,11 @@ export async function run({
   // AI-written summary of each (the AI never picks legs). Built once per date.
   const aiMax = Number.parseInt(process.env.ACCA_AI_MAX ?? '', 10)
   if (payload.accumulators) {
-    console.log('[fetch] keeping the accumulators already published for this date')
+    plog.log('[fetch] keeping the accumulators already published for this date')
     // Posted while the AI failed (free models are often rate-limited at midnight): fill in the
     // missing summaries now. The tickets, their legs and builtAt stay as published.
     if (aiKey && !deferSummaries && ['error', 'partial', 'pending'].includes(String(payload.accumulatorsMeta?.ai?.status))) {
-      const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, onlyMissing: true, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
+      const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: plog.log, onlyMissing: true, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}) })
       payload.accumulatorsMeta = { ...payload.accumulatorsMeta, ai: { ...aiReport, retriedAt: new Date().toISOString() } }
     }
   } else {
@@ -444,12 +449,12 @@ export async function run({
     payload.accumulators = buildAccumulators(payload, { now: clock(), ...(hasResultSource ? { hasResultSource } : {}) })
     // Deferred: a deadline already passed marks every ticket to summarise as pending (and the
     // ones beyond ACCA_AI_MAX as skipped) without calling the model.
-    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: console.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}), ...(deferSummaries ? { deadline: 0 } : {}) })
+    const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: plog.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}), ...(deferSummaries ? { deadline: 0 } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}), ...(rebuilt?.previousBuiltAt ? { rebuilt } : {}) }
   }
   const built = payload.accumulators.filter((a) => a.status === 'built')
   const perSize = ACCA_SIZES.map((n) => `${n}×${built.filter((a) => a.size === n).length}`)
-  console.log(`[fetch] accumulator tickets built (size×tickets): ${perSize.join(', ')}`)
+  plog.log(`[fetch] accumulator tickets built (size×tickets): ${perSize.join(', ')}`, { tickets: perSize })
 
   // `out: null` (V-7, Vercel): a read-only filesystem, so no snapshot files; Redis has it all.
   const upcomingDir = out ? join(dirname(out), UPCOMING_DIR) : null
@@ -469,10 +474,10 @@ export async function run({
   // enough new games have appeared since the last one.
   const mixed = addMixedBatch(payload.mixed?.batches ?? [], [payload, ...nexts], { now: clock() })
   if (mixed.batches.length) payload.mixed = { batches: mixed.batches }
-  if (mixed.added) console.log(`[fetch] mixed batch ${mixed.added.batch}: ${mixed.added.tickets.filter((t) => t.status === 'built').length} tickets over ${mixed.added.days.join(', ')} (${mixed.added.newMatches} new games)`)
+  if (mixed.added) plog.log(`[fetch] mixed batch ${mixed.added.batch}: ${mixed.added.tickets.filter((t) => t.status === 'built').length} tickets over ${mixed.added.days.join(', ')} (${mixed.added.newMatches} new games)`)
   if (out) {
     await writeFile(out, JSON.stringify(payload, null, 2))
-    console.log(`[fetch] wrote ${out}`)
+    plog.log(`[fetch] wrote ${out}`)
   }
 
   if (jobs && jobId) {
@@ -480,23 +485,23 @@ export async function run({
     const failed = Object.entries(reports).filter(([, r]) => ['error', 'degraded'].includes(r.status)).map(([id, r]) => `${id}: ${r.error}`)
     try {
       await jobs.finishJob(jobId, { status, error: failed.length ? failed.join('; ') : null, meta: { sources: jobSources, totals: payload.totals } })
-      console.log(`[fetch] job ${jobId}: ${status}`)
+      plog.log(`[fetch] job ${jobId}: ${status}`, { jobId, status })
     } catch (e) {
-      console.warn(`[fetch] could not record the job (${/** @type {Error} */ (e).message})`)
+      plog.warn(`[fetch] could not record the job (${/** @type {Error} */ (e).message})`)
     }
   }
 
   try {
     await save(dateISO, payload)
-    console.log(`[fetch] saved slate ${dateISO} to Redis`)
+    plog.log(`[fetch] saved slate ${dateISO} to Redis`, { date: dateISO })
   } catch (e) {
     const err = /** @type {Error} */ (e)
-    console.warn(`[fetch] Redis save failed (is Redis running?): ${err.message}`)
+    plog.warn(`[fetch] Redis save failed (is Redis running?): ${err.message}`, { error: err.message })
     if (requireSave) throw new Error(`slate ${dateISO} not saved: ${err.message}`)
   } finally {
     await close().catch(() => {})
   }
-  console.log(`[fetch] ${payload.totals.sports} sports, ${payload.totals.matches} matches, ${payload.totals.tips} tips${next ? `; tomorrow ${next.totals.matches} matches` : ''}`)
+  plog.log(`[fetch] ${payload.totals.sports} sports, ${payload.totals.matches} matches, ${payload.totals.tips} tips${next ? `; tomorrow ${next.totals.matches} matches` : ''}`, { date: dateISO, sports: payload.totals.sports, matches: payload.totals.matches, tips: payload.totals.tips, ...(next ? { tomorrowMatches: next.totals.matches } : {}) })
   return payload
 }
 
@@ -531,7 +536,7 @@ export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], f
   try {
     prev = /** @type {FetchSlate | null} */ (await load(nextISO))
   } catch (e) {
-    console.warn(`[fetch] could not read the stored ${nextISO} slate (${/** @type {Error} */ (e).message})`)
+    plog.warn(`[fetch] could not read the stored ${nextISO} slate (${/** @type {Error} */ (e).message})`)
   }
   if (!fresh && !prev?.sports?.length) return null
   const next = fresh ?? /** @type {FetchSlate} */ ({ ...prev, sports: [], totals: { sports: 0, matches: 0, tips: 0 } })
@@ -544,9 +549,9 @@ export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], f
   if (file) await writeFile(file, JSON.stringify(next, null, 2))
   try {
     await save(nextISO, next, { index: false })
-    console.log(`[fetch] saved the ${nextISO} slate ahead: ${next.totals.matches} matches, ${built} provisional tickets`)
+    plog.log(`[fetch] saved the ${nextISO} slate ahead: ${next.totals.matches} matches, ${built} provisional tickets`, { date: nextISO, matches: next.totals.matches, tickets: built })
   } catch (e) {
-    console.warn(`[fetch] could not save tomorrow's slate (${/** @type {Error} */ (e).message})`)
+    plog.warn(`[fetch] could not save tomorrow's slate (${/** @type {Error} */ (e).message})`)
   }
   return next
 }

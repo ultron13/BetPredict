@@ -7,7 +7,8 @@
  * (in-process fetch) landed in the same log as unsearchable prose.
  *
  *   - Levels: debug < info < warn < error. LOG_LEVEL (default info) drops the lower ones.
- *   - LOG_FORMAT=pretty prints `LEVEL msg key=value` for a person at a terminal.
+ *   - LOG_FORMAT=pretty prints `LEVEL msg key=value` for a person at a terminal; it is the
+ *     default when stdout is a TTY, and LOG_FORMAT=json forces JSON there (iteration 74).
  *   - Fields whose name looks secret (password, token, secret, authorization, cookie, apiKey,
  *     ...) are written as "[redacted]", at any depth, so a careless field never leaks one.
  *   - An Error anywhere in the fields becomes { name, message, code? } (never its stack in
@@ -120,8 +121,20 @@ export function createLogger({
  * In the browser `process` does not exist and the defaults apply.
  */
 const env = typeof process !== 'undefined' && process.env ? process.env : {}
+/**
+ * The line format: LOG_FORMAT when set ('pretty' or 'json'); otherwise pretty for a person at a
+ * terminal (stdout is a TTY: a script run by hand) and JSON everywhere else (servers, CI, Vercel,
+ * pipes), so a log collector always gets JSON (iteration 74).
+ * @param {Record<string, string | undefined>} e @param {boolean} tty
+ * @returns {'json' | 'pretty'}
+ */
+export const logFormat = (e, tty) => {
+  const f = String(e.LOG_FORMAT ?? '').trim()
+  return f === 'pretty' || f === 'json' ? f : tty ? 'pretty' : 'json'
+}
+const tty = typeof process !== 'undefined' && Boolean(process.stdout?.isTTY)
 export const logger = createLogger({
   level: env.LOG_LEVEL || 'info',
-  format: env.LOG_FORMAT === 'pretty' ? 'pretty' : 'json',
+  format: logFormat(env, tty),
   stack: env.NODE_ENV !== 'production',
 })
