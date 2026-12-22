@@ -10,6 +10,7 @@ import { createApp } from '../../server/app.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { slate, match, tip, partial } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const okBody = (over = {}) => ({ model: 'served-model', usage: { total_tokens: 42 }, choices: [{ message: { content: '  An answer.  ' }, finish_reason: 'stop' }], ...over })
 /** @type {(body: unknown, opts?: { ok?: boolean, status?: number, json?: boolean }) => Response} */
@@ -308,13 +309,13 @@ describe('assistant API routes', () => {
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: true, model: 'm' })
     const first = await request(app).post('/api/assistant').set(H).send({ messages: [user('hi')] })
     expect(first.status).toBe(429)
-    expect(first.body.error).toBe('assistant_quota')
+    expect(first.body.type).toBe(problemType('assistant_quota'))
     const status = (await request(app).get('/api/assistant')).body
     const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0)
     expect(status).toEqual({ configured: true, model: 'm', quotaUntil: midnight.toISOString() })
     const again = await request(app).post('/api/assistant').set(H).send({ messages: [user('and now?')] })
     expect(again.status).toBe(429)
-    expect(again.body.error).toBe('assistant_quota')
+    expect(again.body.type).toBe(problemType('assistant_quota'))
     expect(a.reply).toHaveBeenCalledTimes(1) // the second question never reached the model
   })
   it('records the used-up allowance from a streamed question too', async () => {
@@ -334,7 +335,7 @@ describe('assistant API routes', () => {
     for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']) {
       const res = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').set('Origin', 'https://elsewhere.example').set('Content-Type', type).send(body)
       expect(res.status).toBe(400)
-      expect(res.body.error).toBe('invalid_request')
+      expect(res.body.type).toBe(problemType('invalid_request'))
     }
     expect(a.reply).not.toHaveBeenCalled()
     // And the preflight a JSON POST needs does not allow POST.
@@ -365,11 +366,11 @@ describe('assistant API routes', () => {
   it('POST validates input before calling the model', async () => {
     const a = fake()
     const app = appWith(a)
-    expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [] })).body).toMatchObject({ error: 'invalid_request' })
-    expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], date: 'nope' })).body).toMatchObject({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
+    expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [] })).body).toMatchObject({ type: problemType('invalid_request') })
+    expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], date: 'nope' })).body).toMatchObject({ type: problemType('invalid_request'), detail: 'date must be YYYY-MM-DD' })
     const bad = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').set('Content-Type', 'application/json').send('{oops')
     expect(bad.status).toBe(400)
-    expect(bad.body.message).toBe('body must be valid JSON')
+    expect(bad.body.detail).toBe('body must be valid JSON')
     const big = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')], pad: 'x'.repeat(70_000) })
     expect(big.status).toBe(413)
     expect(a.reply).not.toHaveBeenCalled()
@@ -379,11 +380,11 @@ describe('assistant API routes', () => {
     const busy = appWith(fake({ reply: async () => { throw new AssistantError('assistant_busy', 429) } }))
     const r = await request(busy).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
     expect(r.status).toBe(429)
-    expect(r.body).toMatchObject({ error: 'assistant_busy' })
+    expect(r.body).toMatchObject({ type: problemType('assistant_busy') })
     const broken = appWith(fake({ reply: async () => { throw new Error('bug') } }))
     const b = await request(broken).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
     expect(b.status).toBe(500)
-    expect(b.body).toMatchObject({ error: 'internal_error', requestId: b.headers['x-request-id'] })
+    expect(b.body).toMatchObject({ type: problemType('internal_error'), requestId: b.headers['x-request-id'] })
   })
   it('POST streams tool steps then the reply as Server-Sent Events, uncompressed', async () => {
     const a = fake({ reply: vi.fn(async ({ onStep }) => {
@@ -442,7 +443,7 @@ describe('assistant API routes', () => {
     expect((await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })).status).toBe(200)
     const limited = await request(app).post('/api/assistant').set('X-Requested-With', 'BetPredict').send({ messages: [user('hi')] })
     expect(limited.status).toBe(429)
-    expect(limited.body.error).toBe('rate_limited')
+    expect(limited.body.type).toBe(problemType('rate_limited'))
   })
 })
 

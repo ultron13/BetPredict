@@ -5,6 +5,7 @@ import { createApp } from '../../server/app.mjs'
 import { categories, sizeCategory, view } from '../../server/accumulators.mjs'
 import { createDb, memoryKv, MAX_SAVED_PER_USER } from '../../scripts/lib/db.mjs'
 import { match, slate } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const H = { 'X-Requested-With': 'BetPredict' }
 const PW = 'correct horse battery'
@@ -105,7 +106,7 @@ describe('saved accumulators API', () => {
     expect(ok.body.rev).toBe(2)
     const stale = await as(ann).put(`/api/accumulators/${a.id}`, { name: 'Three', legs: [leg()], ifRev: 1 })
     expect(stale.status).toBe(409)
-    expect(stale.body).toMatchObject({ error: 'conflict', current: { id: a.id, name: 'Two', rev: 2 } })
+    expect(stale.body).toMatchObject({ type: problemType('conflict'), current: { id: a.id, name: 'Two', rev: 2 } })
     expect(stale.body.current.ownerId).toBeUndefined()
     expect((await as(ann).get(`/api/accumulators/${a.id}`)).body.name).toBe('Two')
     expect((await as(ann).put(`/api/accumulators/${a.id}`, { name: 'Four', legs: [leg()], ifRev: 'x' })).status).toBe(400)
@@ -162,7 +163,7 @@ describe('saved accumulators API', () => {
     for (let i = 0; i < MAX_SAVED_PER_USER; i++) await db.saveAccumulator(userId, { legs: [] })
     const res = await as(ann).post('/api/accumulators', { legs: [leg()] })
     expect(res.status).toBe(409)
-    expect(res.body.error).toBe('limit')
+    expect(res.body.type).toBe(problemType('limit'))
     const any = (await db.listAccumulators(userId, 1))[0]
     expect((await as(ann).post(`/api/accumulators/${any.id}/duplicate`)).status).toBe(409)
     expect((await as(ann).post('/api/accumulators/import', { items: [{ id: 'a', legs: [leg()] }, { id: 'b', legs: [leg()] }] })).body).toEqual({ imported: 0, skipped: 2 })

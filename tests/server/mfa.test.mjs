@@ -7,6 +7,7 @@ import * as OTPAuth from 'otpauth'
 import { createApp } from '../../server/app.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { checkCode, encryptSecret, decryptSecret, newRecoveryCodes, hashRecoveryCode } from '../../server/mfa.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const H = { 'X-Requested-With': 'BetPredict' }
 const PW = 'correct horse battery'
@@ -92,7 +93,7 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     const t = await setup()
     await t.post('/api/auth/mfa/setup', { password: PW })
     const r = await t.post('/api/auth/mfa/enable', { code: '000000' })
-    expect([r.status, r.body.error]).toEqual([400, 'invalid_code'])
+    expect([r.status, r.body.type]).toEqual([400, problemType('invalid_code')])
     expect((await t.login({})).status).toBe(200) // still password only
   })
 
@@ -100,14 +101,14 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     const t = await setup()
     const { secret } = await enrol(t)
     const none = await t.login({})
-    expect([none.status, none.body.error]).toEqual([401, 'mfa_required'])
+    expect([none.status, none.body.type]).toEqual([401, problemType('mfa_required')])
     expect(none.headers['set-cookie']).toBeUndefined()
     const wrong = await t.login({ code: '000000' })
-    expect([wrong.status, wrong.body.error]).toEqual([401, 'invalid_code'])
+    expect([wrong.status, wrong.body.type]).toEqual([401, problemType('invalid_code')])
     expect(wrong.headers['set-cookie']).toBeUndefined()
     // A wrong password with a right code is still a wrong password (and does not say a code is needed).
     const badPw = await request(t.app).post('/api/auth/login').set(H).send({ email: 'admin@example.com', password: 'nope-nope-nope', code: codeFor(secret) })
-    expect(badPw.body.error).toBe('invalid_credentials')
+    expect(badPw.body.type).toBe(problemType('invalid_credentials'))
     // The enrolment code's step was used; the next login waits for a fresh step in real use.
     // Here: a code for the next step (accepted as drift) signs in once, and not twice.
     const next = codeFor(secret, Date.now() + 30_000)
@@ -115,14 +116,14 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     expect(ok.status).toBe(200)
     expect(ok.headers['set-cookie'][0]).toMatch(/^bp_session=/)
     const replay = await t.login({ code: next })
-    expect([replay.status, replay.body.error]).toEqual([401, 'invalid_code'])
+    expect([replay.status, replay.body.type]).toEqual([401, problemType('invalid_code')])
   })
 
   it('a recovery code signs in once', async () => {
     const t = await setup()
     const { recovery } = await enrol(t)
     expect((await t.login({ code: recovery[0] })).status).toBe(200)
-    expect((await t.login({ code: recovery[0] })).body.error).toBe('invalid_code')
+    expect((await t.login({ code: recovery[0] })).body.type).toBe(problemType('invalid_code'))
     expect((await t.login({ code: recovery[1].toUpperCase() })).status).toBe(200)
   })
 
@@ -130,7 +131,7 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     const t = await setup()
     const { secret } = await enrol(t)
     expect((await t.post('/api/auth/mfa/disable', { password: 'wrong', code: codeFor(secret, Date.now() + 30_000) })).status).toBe(401)
-    expect((await t.post('/api/auth/mfa/disable', { password: PW, code: '000000' })).body.error).toBe('invalid_code')
+    expect((await t.post('/api/auth/mfa/disable', { password: PW, code: '000000' })).body.type).toBe(problemType('invalid_code'))
     expect((await t.post('/api/auth/mfa/disable', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).status).toBe(200)
     expect((await t.login({})).status).toBe(200)
     expect((await request(t.app).get('/api/auth/me').set('Cookie', t.cookie)).body.user.mfaEnabled).toBe(false)
@@ -138,15 +139,15 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
 
   it('cannot enrol twice, and enable without setup is refused', async () => {
     const t = await setup()
-    expect((await t.post('/api/auth/mfa/enable', { code: '123456' })).body.error).toBe('mfa_not_set_up')
+    expect((await t.post('/api/auth/mfa/enable', { code: '123456' })).body.type).toBe(problemType('mfa_not_set_up'))
     await enrol(t)
-    expect((await t.post('/api/auth/mfa/setup', { password: PW })).body.error).toBe('mfa_enabled')
+    expect((await t.post('/api/auth/mfa/setup', { password: PW })).body.type).toBe(problemType('mfa_enabled'))
   })
 
   it('without MFA_KEY the server offers no enrolment (503)', async () => {
     const t = await setup({ mfaKey: null })
     const r = await t.post('/api/auth/mfa/setup', { password: PW })
-    expect([r.status, r.body.error]).toEqual([503, 'mfa_unavailable'])
+    expect([r.status, r.body.type]).toEqual([503, problemType('mfa_unavailable')])
   })
 
   it('needs a signed-in user and the CSRF header', async () => {
@@ -169,8 +170,8 @@ describe('admin two-step requirement (ADMIN_REQUIRE_MFA, owner 2026-12-12; off f
   it('on: an admin without it gets 403 admin_mfa_required and the account says so', async () => {
     const t = await setup({ adminRequireMfa: true })
     const r = await adminGet(t)
-    expect([r.status, r.body.error]).toEqual([403, 'admin_mfa_required'])
-    expect(r.body.message).toMatch(/two-step sign-in/i)
+    expect([r.status, r.body.type]).toEqual([403, problemType('admin_mfa_required')])
+    expect(r.body.detail).toMatch(/two-step sign-in/i)
     expect((await me(t)).adminMfaRequired).toBe(true)
   })
 
@@ -185,13 +186,13 @@ describe('admin two-step requirement (ADMIN_REQUIRE_MFA, owner 2026-12-12; off f
     const t = await setup({ adminRequireMfa: true })
     const { secret } = await enrol(t)
     expect((await t.post('/api/auth/mfa/disable', { password: PW, code: codeFor(secret, Date.now() + 30_000) })).status).toBe(200)
-    expect((await adminGet(t)).body.error).toBe('admin_mfa_required')
+    expect((await adminGet(t)).body.type).toBe(problemType('admin_mfa_required'))
   })
 
   it('on: ordinary accounts are unaffected (still 403 forbidden, no flag)', async () => {
     const t = await setup({ adminRequireMfa: true })
     await t.db.updateUser(t.id, { role: 'user' })
-    expect((await adminGet(t)).body.error).toBe('forbidden')
+    expect((await adminGet(t)).body.type).toBe(problemType('forbidden'))
     expect((await me(t)).adminMfaRequired).toBeUndefined()
   })
 })
@@ -213,16 +214,16 @@ describe('B-41 renewing recovery codes', () => {
     const t = await setup()
     const { secret, recovery } = await enrol(t)
     expect((await t.post('/api/auth/mfa/recovery', { password: 'wrong', code: recovery[0] })).status).toBe(401)
-    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: '000000' })).body.error).toBe('invalid_code')
+    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: '000000' })).body.type).toBe(problemType('invalid_code'))
     const r = await t.post('/api/auth/mfa/recovery', { password: PW, code: codeFor(secret, Date.now() + 30_000) })
     expect(r.status).toBe(200)
     expect(r.headers['cache-control']).toBe('no-store')
     expect(r.body.recoveryCodes).toHaveLength(8)
     expect(r.body.user.mfaRecoveryLeft).toBe(8)
     expect(r.body.user.mfaEnabled).toBe(true)
-    for (const old of recovery) expect((await t.login({ code: old })).body.error).toBe('invalid_code')
+    for (const old of recovery) expect((await t.login({ code: old })).body.type).toBe(problemType('invalid_code'))
     expect((await t.login({ code: r.body.recoveryCodes[3] })).status).toBe(200)
-    expect((await t.login({ code: r.body.recoveryCodes[3] })).body.error).toBe('invalid_code')
+    expect((await t.login({ code: r.body.recoveryCodes[3] })).body.type).toBe(problemType('invalid_code'))
     // Stored as hashes only.
     const raw = JSON.stringify(await t.db.getUser(t.id))
     for (const c of r.body.recoveryCodes) expect(raw).not.toContain(c)
@@ -234,7 +235,7 @@ describe('B-41 renewing recovery codes', () => {
     const r = await t.post('/api/auth/mfa/recovery', { password: PW, code: recovery[5] })
     expect(r.status).toBe(200)
     expect(r.body.recoveryCodes).not.toContain(recovery[5])
-    expect((await t.login({ code: recovery[5] })).body.error).toBe('invalid_code')
+    expect((await t.login({ code: recovery[5] })).body.type).toBe(problemType('invalid_code'))
   })
 
   it('keeps the used time step, so the confirming code cannot sign in again', async () => {
@@ -242,12 +243,12 @@ describe('B-41 renewing recovery codes', () => {
     const { secret } = await enrol(t)
     const c = codeFor(secret, Date.now() + 30_000)
     expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: c })).status).toBe(200)
-    expect((await t.login({ code: c })).body.error).toBe('invalid_code')
+    expect((await t.login({ code: c })).body.type).toBe(problemType('invalid_code'))
   })
 
   it('is refused when two-step sign-in is off, and without a session', async () => {
     const t = await setup()
-    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: '123456' })).body.error).toBe('mfa_not_enabled')
+    expect((await t.post('/api/auth/mfa/recovery', { password: PW, code: '123456' })).body.type).toBe(problemType('mfa_not_enabled'))
     expect((await request(t.app).post('/api/auth/mfa/recovery').set(H).send({ password: PW, code: '123456' })).status).toBe(401)
   })
 })

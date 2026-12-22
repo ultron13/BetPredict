@@ -6,6 +6,7 @@ import { packLegs, unpackLegs, LEG_MATCH_FIELDS } from '../../shared/legPack.mjs
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { createApp } from '../../server/app.mjs'
 import { slate, match, clone } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const leg = (id, extra = {}) => ({ matchId: id, sport: 'football', home: `${id} H`, away: `${id} A`, kickoff: '20:00', kickoffUtc: '2026-12-14T18:00:00.000Z', link: `https://example.test/${id}`, market: 'Match Result', pick: `${id} H to win`, group: 'Result', backers: ['sm'], tier: 'expert', prob: null, probFrom: null, date: '2026-12-14', ...extra })
 const ticket = (legs, extra = {}) => ({ id: `t-${legs.map((l) => l.matchId).join('-')}`, size: legs.length, status: 'built', legs, ...extra })
@@ -71,6 +72,6 @@ describe('/api/slate?legs=packed', () => {
   it('rejects any other value', async () => {
     const res = await request(app).get('/api/slate?legs=yes')
     expect(res.status).toBe(400)
-    expect(res.body.error).toBe('invalid_legs')
+    expect(res.body.type).toBe(problemType('invalid_legs'))
   })
 })

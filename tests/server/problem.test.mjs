@@ -18,7 +18,7 @@ const store = (over = {}) => ({
 const silent = () => {}
 
 describe('toProblem', () => {
-  it('maps the legacy envelope onto the RFC members and keeps it as extensions', () => {
+  it('maps the route envelope onto the RFC members; the code and text are not repeated (iteration 77)', () => {
     expect(toProblem(400, { error: 'invalid_request', message: 'date must be YYYY-MM-DD', field: 'date' }, { instance: '/api/slate', requestId: 'req-12345678' })).toEqual({
       type: 'urn:betpredict:problem:invalid_request',
       title: 'Bad Request',
@@ -26,8 +26,6 @@ describe('toProblem', () => {
       detail: 'date must be YYYY-MM-DD',
       instance: '/api/slate',
       requestId: 'req-12345678',
-      error: 'invalid_request',
-      message: 'date must be YYYY-MM-DD',
       field: 'date',
     })
   })
@@ -68,7 +66,7 @@ describe('API errors are problem documents', () => {
     const res = await request(createApp({ store: store(), log: silent })).get('/api/nope?secret=1').set('X-Request-Id', 'abcdefgh-1234')
     expect(res.status).toBe(404)
     expect(res.headers['content-type']).toMatch(new RegExp(`^${PROBLEM_TYPE.replace('+', '\\+')}`))
-    expect(res.body).toEqual({ type: 'urn:betpredict:problem:not_found', title: 'Not Found', status: 404, instance: '/api/nope', requestId: 'abcdefgh-1234', error: 'not_found' })
+    expect(res.body).toEqual({ type: 'urn:betpredict:problem:not_found', title: 'Not Found', status: 404, instance: '/api/nope', requestId: 'abcdefgh-1234' })
   })
 
   it('400 validation errors carry detail', async () => {

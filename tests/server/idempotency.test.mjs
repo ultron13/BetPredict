@@ -8,6 +8,7 @@ import { createApp } from '../../server/app.mjs'
 import { idempotency, memoryIdempotencyStore, redisIdempotencyStore, noIdempotency, HEADER, REPLAYED_HEADER, DONE_TTL_MS, PENDING_TTL_MS } from '../../server/idempotency.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { slate, match, partial } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const H = { 'X-Requested-With': 'BetPredict' }
 const D = '2026-12-05'
@@ -70,7 +71,7 @@ describe('Idempotency-Key on the accumulators API', () => {
     for (const key of ['short', 'has space in it', 'x'.repeat(129), 'bad/slash/key']) {
       const res = await create(ann, key)
       expect(res.status).toBe(400)
-      expect(res.body.error).toBe('invalid_idempotency_key')
+      expect(res.body.type).toBe(problemType('invalid_idempotency_key'))
     }
     expect(await count(ann)).toBe(0)
   })

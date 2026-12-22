@@ -75,7 +75,6 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 |---|---|
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
 | The Builder's LCP (1.5–1.9 s) waits for the slate and the builder chunk; inlining the first slate summary would cut it | iteration 11 |
-| The legacy `error`/`message` members of problem documents can now be dropped from the server (the client reads `type` and `detail` since iteration 73); scripts that read them would need checking first | iteration 73 |
 | `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 and passes on CI; not investigated | iteration 71 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -102,7 +101,8 @@ bundle and API p95 budgets are enforced (B-39, `config/budgets.json`) and Web Vi
 run in CI (iteration 69); off-host daily backups exist (`cron:backup`, Blob) with two restore
 drills recorded (`docs/BACKUP_AND_RECOVERY.md`); the track record reaches past 31 days through
 the graded-prediction archive (Phase 3); the in-process cache is bounded (B-38); touch targets
-(B-35); AI summaries for mixed tickets (B-13, iteration 76); structured logging, health checks and SLOs (Phases 1 and 5).
+(B-35); AI summaries for mixed tickets (B-13, iteration 76); the legacy `error`/`message` members of API errors
+(iteration 77); structured logging, health checks and SLOs (Phases 1 and 5).
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -976,6 +976,17 @@ running fully in production. Not out of scope; not to be started early.
   - Debt: the 24-a-day ceiling assumes every batch is summarised in full; if the assistant's
     use grows, the day's tickets and the batches compete for the same 50. The summaries step
     does the day's first, so those keep priority.
+- [x] **The API's legacy error members dropped (iteration 77, 2026-12-22).** `server/problem.mjs`
+  `toProblem` no longer repeats the route's code as `error` and its text as `message`; they are
+  only in `type` and `detail`. Other extension members (`field`, `current`, `until`, ...) stay.
+  A check before the change found one reader iteration 73 had missed: `src/lib/auth.js` read
+  `data.error` and `data.message` directly, so every sign-in and account error would have shown
+  the generic text. It now uses `readProblem`. No script, e2e test or smoke check read them.
+  The client keeps the fallback to `error`/`message` (a proxy or a cached body). The server
+  tests that read `body.error` or `body.message` assert on `type` (`problemType(code)`) and
+  `detail` instead, including three `.not.toBe` checks that would otherwise have passed
+  whatever the server sent. `docs/API.md` says what changed for a client that reads `error`.
+  Test: `tests/ui/auth-errors.test.js` (fails on the old `auth.js`).
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
