@@ -583,6 +583,7 @@ and 1440 × 900.
 | [x] E2E-12 | 375 px: size picker, ticket switcher, a size without enough selections, Results and the stale notice, with no sideways scrolling (`e2e/mobile.spec.mjs`) |
 | [x] E2E-13 | Performance at 1280 px: the hit-rate tables show n, won–lost and the 95% interval, and nothing reaches past its panel (`e2e/features.spec.mjs`) |
 | [x] E2E-14 | Performance at 375 px: the same, with no sideways scrolling (`e2e/mobile.spec.mjs`) |
+| [x] E2E-15 | Core Web Vitals (`e2e/vitals.spec.mjs`, project `vitals`): all 12 pages at 375 px with CPU 4x slower and a slow network keep LCP within `config/budgets.json` `webVitals.lcpMs` (4,000 ms) and CLS under `webVitals.cls` (0.1); a page over a ceiling gets one more load and is judged on the better one |
 
 ## 6. Manual smoke check (record the date and result in BUILD_STATUS.md)
 

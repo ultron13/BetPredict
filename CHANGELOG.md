@@ -22,6 +22,7 @@ Backlog IDs (B-nn) refer to `docs/ralph/BACKLOG.md`.
 - The dynamic model's probability ranges come from simulated seasons, not resampled matches (iteration 66).
 - bettingexpert regulation-time tips ("in ordinary time" totals, ice-hockey results) are graded only where the final score, which may include overtime, settles them for certain (iteration 67).
 - Crashes in users' browsers reach the server log through `POST /api/client-errors` (iteration 68).
+- CI checks Core Web Vitals (iteration 69): every page on a throttled phone profile must keep LCP within 4 s and CLS under 0.1 (`e2e/vitals.spec.mjs`, `config/budgets.json`).
 - 26 more test files are type-checked (166 of 206); two test-data bugs it found are fixed
   (iteration 58).
 - 21 more test files are type-checked (140 of 206), and two incomplete app types were fixed on

@@ -23,8 +23,11 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }, testIgnore: /mobile\.spec|prod-smoke\.spec/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } }, testIgnore: /mobile\.spec|vitals\.spec|prod-smoke\.spec/ },
     { name: 'mobile', use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true }, testMatch: /mobile\.spec/ },
+    // Iteration 69: the Web Vitals ceilings (config/budgets.json webVitals); the spec sets its own
+    // throttled phone context per page.
+    { name: 'vitals', use: { ...devices['Desktop Chrome'] }, testMatch: /vitals\.spec/ },
   ],
   webServer: {
     command: 'npm run build && node e2e/server.mjs',
