@@ -336,6 +336,8 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
       const h = hashRecoveryCode(code)
       const i = m.recovery.findIndex((x) => timingSafeEqual(Buffer.from(x), Buffer.from(h)))
       if (i < 0) return false
+      // A day is far longer than the record write that removes the code takes.
+      if (!(await db.claimMfaUse(user.id, 'r', h, 86_400))) return false
       const next = { ...m, recovery: m.recovery.filter((_, j) => j !== i) }
       await db.updateUser(user.id, { mfa: next })
       log('warn', 'mfa_recovery_code_used', { userId: user.id, left: next.recovery.length })
@@ -344,6 +346,8 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!mfaKey) return false // codes cannot be checked without the key; recovery codes still work
     const check = checkCode(decryptSecret(m.secret, mfaKey), code.trim(), { lastStep: m.lastStep })
     if (!check.ok) return false
+    // A code is accepted for one step either side (90 s), so a claim kept for 3 minutes outlives it.
+    if (!(await db.claimMfaUse(user.id, 't', String(check.step), 180))) return false
     const next = { ...m, lastStep: check.step }
     await db.updateUser(user.id, { mfa: next })
     return next

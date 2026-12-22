@@ -158,6 +158,19 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     expect((await t.login({ code: recovery[0] })).status).toBe(200)
   })
 
+  it('iteration 81 (code review F12): two sign-ins at once with the same code or recovery code: only one gets a session', async () => {
+    const t = await setup()
+    const { secret, recovery } = await enrol(t)
+    const code = codeFor(secret, Date.now() + 30_000)
+    const both = await Promise.all([t.login({ code }), t.login({ code })])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 401])
+    const rc = await Promise.all([t.login({ code: recovery[0] }), t.login({ code: recovery[0] })])
+    expect(rc.map((r) => r.status).sort()).toEqual([200, 401])
+    expect((await t.db.getUser(t.id)).mfa.recovery).toHaveLength(7)
+    // The claims block only that code: the next recovery code still works.
+    expect((await t.login({ code: recovery[1] })).status).toBe(200)
+  })
+
   it('iteration 80: a right code clears the count, and deleting the account removes it', async () => {
     const t = await setup()
     const { recovery } = await enrol(t)
