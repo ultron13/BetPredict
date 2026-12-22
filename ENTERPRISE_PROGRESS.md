@@ -999,6 +999,13 @@ running fully in production. Not out of scope; not to be started early.
   `/api/slate` back and finds the slip drawn and the picker waiting; the Builder with no slate
   fetches nothing. Both fail on the old code. The earlier idea of inlining the slate summary in
   the HTML was not needed.
+- [x] **Project skills (owner request, 2026-12-22).** `.claude/skills/` gains seven BetPredict
+  skills, indexed in `.claude/skills/README.md`: `betpredict-iteration` (the loop),
+  `betpredict-ship-pr`, `betpredict-verify` (with the local Playwright wrapper for the
+  preinstalled Chromium), `betpredict-web-vitals` (with the LCP probe used in iteration 78),
+  `betpredict-settlement`, `betpredict-data-rules` and `betpredict-full-review`. The owner asked
+  that skills always be kept current: an iteration that sets up a new repeatable workflow adds
+  or updates its skill in the same change (step 6 of `betpredict-iteration`).
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
