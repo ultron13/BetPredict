@@ -133,6 +133,36 @@ describe('result collection', () => {
   })
 })
 
+describe('iteration 83 (code review F6): TheSportsDB under the settle deadline', () => {
+  const days = Array.from({ length: 8 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+  it('asks four days at a time and keeps the date order of the answers', async () => {
+    let active = 0
+    let peak = 0
+    stubNetwork([[/thesportsdb\.com/, async (u) => {
+      active++; peak = Math.max(peak, active)
+      await new Promise((r) => setTimeout(r, 20))
+      active--
+      const d = /d=([\d-]+)/.exec(u)?.[1]
+      return { events: [{ strHomeTeam: ['Arsenal', 'Chelsea', 'Everton', 'Fulham', 'Brentford', 'Burnley', 'Wolves', 'Leeds'][Number(d?.slice(-2)) - 1], strAwayTeam: 'Away', intHomeScore: '1', intAwayScore: '0', strStatus: 'FT', dateEvent: d }] }
+    }], [/openligadb/, []]])
+    const out = await collectResults(days, { env: {} })
+    expect(peak).toBe(4)
+    expect(out.report.thesportsdb).toBe(8)
+    expect(out.list.map((r) => r.date)).toEqual(days)
+    expect(out.report.skipped).toEqual([])
+  })
+  it('starts no new batch once the deadline has passed, and says what it skipped', async () => {
+    const fn = stubNetwork([[/thesportsdb\.com/, { events: [] }], [/openligadb/, []]])
+    let calls = 0
+    const out = await collectResults(days, { env: { FOOTBALL_DATA_API_KEY: 'k' }, expired: () => ++calls > 1 })
+    expect(fn.mock.calls.filter(([u]) => String(u).includes('thesportsdb'))).toHaveLength(0)
+    expect(fn.mock.calls.some(([u]) => String(u).includes('openligadb'))).toBe(false)
+    expect(out.report.skipped).toEqual(['TheSportsDB (8 of 8 days)', 'OpenLigaDB'])
+    // football-data.org was asked (the deadline had not passed yet when it was its turn).
+    expect(out.report.fdChecked || out.report.errors.some((e) => e.startsWith('football-data.org'))).toBe(true)
+  })
+})
+
 describe('FRESH-02 settle grades earlier slates and rewrites their history', () => {
   it('settles every retained date, saves only changed slates and materialises history', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'bp-settle-'))

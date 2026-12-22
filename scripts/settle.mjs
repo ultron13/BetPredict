@@ -29,6 +29,26 @@ import { parseSportsMoleEvent } from './lib/providers.mjs'
 
 /** Sports Mole articles read per run to name an unlisted match's competition (I-03). */
 export const COMPETITION_LOOKUPS = 25
+// Iteration 83 (code review F6): a run stops asking sources once this much time has passed, then
+// grades with what it has, saves, archives and closes its job as partial. It leaves room under
+// Vercel's 300 s function limit for one more source call (at most about 31 s) and the writes.
+export const SETTLE_DEADLINE_MS = 240_000
+
+/**
+ * A page budget that reads as spent once the run's deadline has passed, so the page loops
+ * (SoccerVital, SportsMole) stop between pages without knowing about the deadline.
+ * @param {number} pages @param {() => boolean} expired
+ */
+export function deadlineBudget(pages, expired) {
+  let left = pages
+  let cutShort = false
+  return {
+    get left() { if (left > 0 && expired()) { cutShort = true; return 0 } return left },
+    set left(v) { left = v },
+    /** Whether a loop asked for a page the deadline then refused. */
+    get cutShort() { return cutShort },
+  }
+}
 
 /**
  * Name the competition of unlisted matches whose only page is a Sports Mole preview, from
@@ -43,9 +63,9 @@ export async function nameCompetitions(slate, fetchHtml, budget, log = stepLog('
   let named = 0
   for (const sp of slate.sports ?? []) {
     for (const m of sp.matches ?? []) {
-      if (budget.left <= 0) return named
       const rs = m.resultSource
       if (!rs || rs.provider !== null || rs.competition || !/^https:\/\/www\.sportsmole\.co\.uk\//.test(m.link ?? '')) continue
+      if (budget.left <= 0) return named
       budget.left--
       try {
         const { league } = parseSportsMoleEvent(await fetchHtml(String(m.link)))
@@ -92,7 +112,7 @@ const DEFAULT_STORE = { getClient, getSlate, listDates, saveSlate, saveLedgerDay
  * the final scores came from, and what results validation refused or found in conflict.
  * @typedef {{ settled: number, backfilled: number, days: number, finals: number,
  *   sources: Record<string, number>, validation: { rejected: number, conflicts: number, reasons: string[] },
- *   sourceErrors: number, archivedDays: number | null }} SettleJobMeta
+ *   sourceErrors: number, archivedDays: number | null, deadlineHit?: boolean, skipped?: string[] }} SettleJobMeta
  */
 
 /** The first few validation reasons a job keeps; the rest are in the log. */
@@ -132,12 +152,17 @@ async function closeJob(job, outcome, log) {
 
 /**
  * @param {{ dataDir?: string | null, store?: SettleStore, collect?: typeof collectResults, fetchHtml?: typeof getHtml, env?: NodeJS.ProcessEnv, now?: () => Date,
- *   log?: SettleLog, db?: (() => Promise<SettleJobs>) | null }} [opts]
+ *   log?: SettleLog, db?: (() => Promise<SettleJobs>) | null, deadlineMs?: number }} [opts]
+ *   `deadlineMs`: how long the run may keep asking sources (SETTLE_DEADLINE_MS), timed by `now`.
  *   `log`: structured lines by default (scripts/lib/step-log.mjs, iteration 74); a test passes its own.
  *   `db`: where the run's job is recorded; by default the database only with the default store,
  *   so a run on another store (a test's) opens no connection of its own.
  */
-export async function run({ dataDir = /** @type {string | null} */ (DATA), store = DEFAULT_STORE, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = stepLog('settle'), db = store === DEFAULT_STORE ? getDb : null } = {}) {
+export async function run({ dataDir = /** @type {string | null} */ (DATA), store = DEFAULT_STORE, collect = collectResults, fetchHtml = getHtml, env = process.env, now = () => new Date(), log = stepLog('settle'), db = store === DEFAULT_STORE ? getDb : null, deadlineMs = SETTLE_DEADLINE_MS } = {}) {
+  const startedMs = now().getTime()
+  const expired = () => now().getTime() - startedMs >= deadlineMs
+  /** @type {string[]} what the deadline cut short, for the job record */
+  const cut = []
   await store.getClient()
   const job = await openJob(db, log)
   try {
@@ -149,7 +174,8 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     }
     log.log(`[settle] retained dates: ${dates.join(', ')}`)
 
-    const { results, list = [], report, fixtures = [], olFixtures = [] } = await collect(dates, { dataDir })
+    const { results, list = [], report, fixtures = [], olFixtures = [] } = await collect(dates, { dataDir, expired })
+    if (Array.isArray(report.skipped)) cut.push(...report.skipped)
     log.log(`[settle] collected ${results.size} final scores (odds-api ${report.oddsapi}, overrides ${report.overrides}, football-data.org ${report.footballdata ?? 0}, TheSportsDB ${report.thesportsdb}, OpenLigaDB ${report.openligadb ?? 0})`, { finals: results.size, oddsapi: report.oddsapi, overrides: report.overrides, footballdata: report.footballdata ?? 0, thesportsdb: report.thesportsdb, openligadb: report.openligadb ?? 0 })
     if (!process.env.FOOTBALL_DATA_API_KEY && !process.env.THE_ODDS_API_KEY) {
       log.warn('[settle] no result API key is set (FOOTBALL_DATA_API_KEY, THE_ODDS_API_KEY): only TheSportsDB\'s free key is used, which returns a few events a day, so most matches stay pending')
@@ -159,10 +185,10 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     const validation = report.validation ?? resultsCheck()
 
     const slates = []
-    const budget = { left: COMPETITION_LOOKUPS }
+    const budget = deadlineBudget(COMPETITION_LOOKUPS, expired)
     // Sources whose terms restrict BetPredict's use are read only when the terms policy allows
     // it (shared/sources.mjs termsPolicy): SoccerVital's match pages and SportsMole's previews.
-    const svBudget = { left: sourceGate('sv', { env }) === 'enabled' ? SV_PAGES_PER_RUN : 0 }
+    const svBudget = deadlineBudget(sourceGate('sv', { env }) === 'enabled' ? SV_PAGES_PER_RUN : 0, expired)
     const smPages = sourceGate('sm', { env }) === 'enabled'
     let svFinals = 0
     let settled = 0
@@ -192,7 +218,9 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     // I-24: Statarea date pages, one per slate day that is over (league matches only), only
     // with STATAREA_RESULTS=1: the page states no match status.
     let saFinals = 0
-    const saPages = statareaEnabled(env) ? await statareaPages(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : { finals: [], postponed: [] }
+    const saLate = statareaEnabled(env) && expired()
+    if (saLate) cut.push('Statarea date pages')
+    const saPages = statareaEnabled(env) && !saLate ? await statareaPages(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : { finals: [], postponed: [] }
     for (const f of saPages.finals) {
       addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea', validation)
       saFinals++
@@ -238,19 +266,25 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     }
     // A result source that failed makes the run 'partial', as a fetch with a failed source is
     // (scripts/lib/db.mjs JOB_STATUSES): the matches it would have graded stay pending until a
-    // later run.
+    // later run. So does the deadline (iteration 83): the next run asks the skipped sources.
+    if (svBudget.cutShort) cut.push('SoccerVital match pages')
+    if (budget.cutShort) cut.push('SportsMole competition lookups')
+    const deadlineHit = cut.length > 0
+    if (deadlineHit) log.warn(`[settle] deadline of ${Math.round(deadlineMs / 1000)} s reached: skipped ${cut.join(', ')}; graded with the scores collected so far`, { deadlineMs, skipped: cut })
+    const problems = [...(deadlineHit ? [`deadline reached: skipped ${cut.join(', ')}`] : []), ...report.errors]
     await closeJob(job, {
-      status: report.errors.length ? 'partial' : 'ok',
-      error: report.errors.length ? report.errors.slice(0, 3).join('; ').slice(0, 500) : null,
+      status: problems.length ? 'partial' : 'ok',
+      error: problems.length ? problems.slice(0, 3).join('; ').slice(0, 500) : null,
       meta: {
         settled, backfilled, days: slates.length, finals: results.size,
         sources: { oddsapi: report.oddsapi, overrides: report.overrides, footballdata: report.footballdata ?? 0, thesportsdb: report.thesportsdb, openligadb: report.openligadb ?? 0, soccervital: svFinals, statarea: saFinals },
         validation: { rejected: validation.rejected, conflicts: validation.conflicts, reasons: validation.reasons.slice(0, JOB_REASONS) },
         sourceErrors: report.errors.length,
         archivedDays: archived,
+        deadlineHit, skipped: cut,
       },
     }, log)
-    return { settled, backfilled, days: slates.length, validation }
+    return { settled, backfilled, days: slates.length, validation, deadlineHit }
   } catch (e) {
     await closeJob(job, { status: 'error', error: (e instanceof Error ? e.message : String(e)).slice(0, 500) }, log)
     throw e

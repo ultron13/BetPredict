@@ -79,7 +79,6 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
   for (const sport of slate?.sports ?? []) {
     if (sport.key !== 'football') continue
     for (const m of sport.matches ?? []) {
-      if (budget.left <= 0) return out
       if (m.result) continue
       if (m.kickoffUtc) {
         if (now.getTime() - Date.parse(m.kickoffUtc) < SV_SETTLE_AFTER_MS) continue
@@ -93,6 +92,9 @@ export async function soccerVitalFinals(slate, { fetchHtml = undefined, now = ne
       } else if (!slateDayOver(slate?.slateDate, now)) continue
       const page = (m.tips ?? []).find((t) => t.source === 'sv' && SV_PAGE.test(t.sourceUrl ?? ''))?.sourceUrl
       if (!page) continue
+      // Checked only for a match with a page to read, so a run's deadline (settle.mjs
+      // deadlineBudget) is reported as cutting this loop short only when it did.
+      if (budget.left <= 0) return out
       budget.left--
       try {
         if (!fetchHtml) throw new Error('no fetchHtml given')

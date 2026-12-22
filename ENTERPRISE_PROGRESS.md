@@ -55,9 +55,8 @@ showcases the latest winner with a trophy (responsible-gambling risk; `src/pages
 `src/components/dashboard.jsx`); the statistical model is badged "AI" (`scripts/lib/slate.mjs`);
 legs backed only by the market are labelled "Model only" (`shared/accumulators.mjs` `tier`).
 
-**P2, reliability (CODE_REVIEW F6, F7, F9; F5 and F8 closed in iterations 80 and 82):** a settle
-run has no overall deadline against Vercel's 300 s; the stored stats summary can be computed
-from stale slates; the admin refresh and `daily-update.sh` skip the shared Redis lock.
+**P2, reliability (CODE_REVIEW F7, F9; F5, F6 and F8 closed in iterations 80, 82 and 83):** the
+stored stats summary can be computed from stale slates; the admin refresh and `daily-update.sh` skip the shared Redis lock.
 
 **P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
 nearly invisible; Data sources says the model is unavailable while its estimates show; the
@@ -1104,6 +1103,21 @@ running fully in production. Not out of scope; not to be started early.
   timers. Tests against a real local server (the first two fail on the old code): a dripping
   body is cut at 300 ms and retried once; an oversized body, declared or chunked, is refused
   without a retry; malformed JSON is not retried.
+- [x] **A settle run has a deadline (iteration 83, 2026-12-22).** Code review F6: nothing bounded a
+  run, and TheSportsDB alone was asked one retained day at a time (about 30 s a day when slow, 31
+  days), so on Vercel the function was killed at 300 s before it saved, archived or closed its
+  job, every run while a source was slow. `scripts/settle.mjs` now stops asking sources after
+  `SETTLE_DEADLINE_MS` (240 s, room for one more call and the writes): `collectResults` gets an
+  `expired()` check and skips football-data.org, the remaining TheSportsDB days and OpenLigaDB
+  once it is true, naming them in `report.skipped`; the SoccerVital and SportsMole page loops
+  use `deadlineBudget`, a budget that reads as spent after the deadline and records whether
+  that cut a loop short (the loops now check the budget only for a match that has a page, so
+  this is not reported falsely); Statarea's pages are skipped. The run then grades with what it
+  has, saves, archives and closes its job as `partial` ("deadline reached: skipped …",
+  `meta.deadlineHit`, `meta.skipped`). TheSportsDB days are fetched four at a time
+  (`TSDB_CONCURRENCY`), the answers read in date order. Tests (fail on the old code): a run
+  whose clock passes the deadline grades, saves and records a partial job; the budget; four
+  requests at a time in date order; no request after the deadline.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
