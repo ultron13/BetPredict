@@ -144,7 +144,7 @@ test('log which local fallback fonts this machine has', async ({ page }) => {
       return w
     }
     return [['Barlow', 'Barlow Fallback'], ['Barlow Semi Condensed', 'Barlow Semi Condensed Fallback']]
-      .flatMap(([real, fallback]) => [400, 500, 600].map((w) => `${real} ${w} ${(width(fallback, w) / width(real, w)).toFixed(4)}`))
+      .flatMap(([real, fallback]) => [400, 500, 600].map((w) => `${real} ${w} ${(width(fallback, w) / width(real, w)).toFixed(4)} (${Math.round(width(fallback, w))}/${Math.round(width(real, w))} px, plain Liberation Sans ${Math.round(width('Liberation Sans', w))} px)`))
   })
   console.log(`vitals fallback/Barlow width on ${page.context().browser()?.version()}: ${widths.join(', ')}`)
   expect(Array.isArray(found)).toBe(true)
