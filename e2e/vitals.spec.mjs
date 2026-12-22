@@ -119,7 +119,7 @@ test(`every page paints within ${LCP_MS} ms (LCP) and shifts under ${CLS} (CLS) 
 test('log which local fallback fonts this machine has', async ({ page }) => {
   await page.goto('/responsible-gambling')
   const found = await page.evaluate(async () => {
-    const names = ['Arial', 'ArialMT', 'Liberation Sans', 'Helvetica Neue', 'Helvetica', 'Roboto']
+    const names = ['Arial', 'ArialMT', 'Liberation Sans', 'Helvetica Neue', 'Helvetica', 'Roboto', 'Arial Bold', 'Arial-BoldMT', 'Liberation Sans Bold', 'LiberationSans-Bold', 'Helvetica Neue Bold', 'Helvetica Bold', 'Roboto Bold']
     /** @type {string[]} */
     const have = []
     for (const n of names) {
@@ -127,6 +127,6 @@ test('log which local fallback fonts this machine has', async ({ page }) => {
     }
     return have
   })
-  console.log(`vitals fallback fonts on this machine: ${found.join(', ') || 'none'} (the first is used)`)
+  console.log(`vitals fallback fonts on this machine: ${found.join(', ') || 'none'} (the first regular and the first bold are used)`)
   expect(Array.isArray(found)).toBe(true)
 })

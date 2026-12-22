@@ -10,21 +10,57 @@
    sample of the app's text: Barlow 400 is 94.45 % of Arial's width, Barlow Semi Condensed 600
    87.27 %; both have ascent 1.0 em and descent 0.2 em, which the overrides restore after the
    size adjustment (ascent / size-adjust). Liberation Sans has Arial's metrics; Helvetica and
-   Roboto are close. */
+   Roboto are close.
+   Iteration 71: one adjustment per family left the fallback 1-3 % narrower than Barlow at the
+   weights the app uses, so on CI's Chromium a few lines wrapped once more at the swap and moved
+   the page 17-19 px (Builder CLS 0.045). Each weight range now has its own face, sized so its
+   rendered width matches Barlow's on a sample of the app's text, and weights 550+ use the local
+   bold instead of a synthesised one. Fallback / Barlow width, before -> after: Barlow 400 0.989
+   -> 0.999, 500 0.979 -> 0.999, 600 0.971 -> 1.000; Semi Condensed 400-500 0.968 -> 1.000,
+   600 0.989 -> 1.000 (Chromium, Liberation Sans). Ascent and descent follow each size. */
 @font-face {
   font-family: 'Barlow Fallback';
   src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
-  size-adjust: 94.45%;
-  ascent-override: 105.88%;
-  descent-override: 21.18%;
+  font-weight: 100 449;
+  size-adjust: 95.51%;
+  ascent-override: 104.70%;
+  descent-override: 20.94%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
+  font-weight: 450 549;
+  size-adjust: 96.47%;
+  ascent-override: 103.66%;
+  descent-override: 20.73%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Helvetica Neue Bold'), local('Helvetica Bold'), local('Roboto Bold');
+  font-weight: 550 900;
+  size-adjust: 90.85%;
+  ascent-override: 110.07%;
+  descent-override: 22.01%;
   line-gap-override: 0%;
 }
 @font-face {
   font-family: 'Barlow Semi Condensed Fallback';
   src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
-  size-adjust: 87.27%;
-  ascent-override: 114.59%;
-  descent-override: 22.92%;
+  font-weight: 100 549;
+  size-adjust: 90.14%;
+  ascent-override: 110.94%;
+  descent-override: 22.19%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('LiberationSans-Bold'), local('Helvetica Neue Bold'), local('Helvetica Bold'), local('Roboto Bold');
+  font-weight: 550 900;
+  size-adjust: 82.32%;
+  ascent-override: 121.48%;
+  descent-override: 24.30%;
   line-gap-override: 0%;
 }
 
