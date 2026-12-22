@@ -14,19 +14,39 @@ const { lcpMs: LCP_MS, cls: CLS } = budgets.webVitals
 
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 
-/** @typedef {{ lcp: number, cls: number }} Vitals */
-/** @typedef {Window & { __vitals: Vitals }} VitalsWindow */
+/** @typedef {{ at: number, value: number, nodes: string[] }} Shift */
+/** @typedef {{ lcp: number, cls: number, shifts?: Shift[] }} Vitals */
+/** @typedef {Window & { __vitals: Vitals & { shifts: Shift[] } }} VitalsWindow */
+/** @typedef {PerformanceEntry & { hadRecentInput: boolean, value: number, sources: Array<{ node: Node | null, previousRect: DOMRectReadOnly, currentRect: DOMRectReadOnly }> }} LayoutShift */
+
+/** Shifts this large or larger are named in the log, with the elements that moved. */
+const NAMED_SHIFT = 0.005
 
 /** Record LCP and CLS from the first byte, before any app script runs. */
 function observe() {
   const w = /** @type {VitalsWindow} */ (/** @type {unknown} */ (window))
-  w.__vitals = { lcp: 0, cls: 0 }
+  w.__vitals = { lcp: 0, cls: 0, shifts: [] }
+  /** @param {Node | null} n */
+  const name = (n) => {
+    if (!n) return '?'
+    if (n.nodeType !== 1) return `text "${(n.textContent || '').trim().slice(0, 24)}"`
+    const el = /** @type {Element} */ (n)
+    return [el.tagName.toLowerCase(), ...el.classList].join('.')
+  }
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) w.__vitals.lcp = e.startTime
   }).observe({ type: 'largest-contentful-paint', buffered: true })
   new PerformanceObserver((list) => {
-    for (const e of /** @type {Array<PerformanceEntry & { hadRecentInput: boolean, value: number }>} */ (list.getEntries())) {
-      if (!e.hadRecentInput) w.__vitals.cls += e.value
+    for (const e of /** @type {LayoutShift[]} */ (list.getEntries())) {
+      if (e.hadRecentInput) continue
+      w.__vitals.cls += e.value
+      // Which elements moved, and how (top and height before -> after), so a CI-only shift can
+      // be traced from the log alone (iteration 71).
+      w.__vitals.shifts.push({
+        at: Math.round(e.startTime),
+        value: e.value,
+        nodes: e.sources.map((src) => `${name(src.node)} ${Math.round(src.previousRect.y)}+${Math.round(src.previousRect.height)} -> ${Math.round(src.currentRect.y)}+${Math.round(src.currentRect.height)}`),
+      })
     }
   }).observe({ type: 'layout-shift', buffered: true })
 }
@@ -73,12 +93,16 @@ test(`every page paints within ${LCP_MS} ms (LCP) and shifts under ${CLS} (CLS) 
     // scheduling can delay a single paint, while a real regression repeats.
     if (v.lcp > LCP_MS || v.cls >= CLS) {
       const again = await measure(browser, path)
-      v = { lcp: Math.min(v.lcp, again.lcp), cls: Math.min(v.cls, again.cls) }
+      v = { lcp: Math.min(v.lcp, again.lcp), cls: Math.min(v.cls, again.cls), shifts: again.cls < v.cls ? again.shifts : v.shifts }
     }
-    results[path] = { lcp: Math.round(v.lcp), cls: Math.round(v.cls * 1000) / 1000 }
+    results[path] = { lcp: Math.round(v.lcp), cls: Math.round(v.cls * 1000) / 1000, shifts: (v.shifts ?? []).filter((x) => x.value >= NAMED_SHIFT).map((x) => ({ ...x, value: Math.round(x.value * 1000) / 1000 })) }
   }
-  // One line per page in the CI log, so a slow drift shows before it crosses a ceiling.
-  for (const [path, v] of Object.entries(results)) console.log(`vitals ${path.padEnd(22)} LCP ${String(v.lcp).padStart(5)} ms  CLS ${v.cls.toFixed(3)}`)
+  // One line per page in the CI log, so a slow drift shows before it crosses a ceiling, and
+  // under it each named shift: when, how much, and the elements that moved.
+  for (const [path, v] of Object.entries(results)) {
+    console.log(`vitals ${path.padEnd(22)} LCP ${String(v.lcp).padStart(5)} ms  CLS ${v.cls.toFixed(3)}`)
+    for (const x of v.shifts ?? []) console.log(`vitals   shift ${x.value.toFixed(3)} at ${x.at} ms: ${x.nodes.join(' | ')}`)
+  }
   await testInfo.attach('vitals.json', { body: JSON.stringify({ lcpMs: LCP_MS, cls: CLS, pages: results }, null, 2), contentType: 'application/json' })
   for (const [path, v] of Object.entries(results)) {
     expect.soft(v.lcp, `LCP of ${path} (ms)`).toBeGreaterThan(0)
