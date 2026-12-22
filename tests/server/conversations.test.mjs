@@ -6,6 +6,7 @@ import { createAssistant, contextMessages, MAX_TURNS, MAX_HISTORY_CHARS } from '
 import { titleFrom, summary } from '../../server/conversations.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const D = '2026-12-04'
 const H = { 'X-Requested-With': 'BetPredict' }
@@ -97,7 +98,7 @@ describe('stored conversations', () => {
     ctx.fetchImpl.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
     expect((await ask(ctx.app, ann, { messages: [{ role: 'user', content: 'Hello' }] })).status).toBe(502)
     expect((await request(ctx.app).get('/api/conversations').set('Cookie', ann)).body).toEqual([])
-    expect((await ask(ctx.app, ann, { conversationId: 'nope', messages: [{ role: 'user', content: 'Hello' }] })).body).toMatchObject({ error: 'conversation_not_found' })
+    expect((await ask(ctx.app, ann, { conversationId: 'nope', messages: [{ role: 'user', content: 'Hello' }] })).body).toMatchObject({ type: problemType('conversation_not_found') })
     expect((await ask(ctx.app, ann, { conversationId: 5, messages: [{ role: 'user', content: 'Hello' }] })).status).toBe(400)
     expect(ctx.fetchImpl).toHaveBeenCalledTimes(1)
   })

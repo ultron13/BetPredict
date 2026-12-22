@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp, parseDateParam, withTimeout, parseTrustProxy } from '../../server/app.mjs'
 import { slate, match } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 function fakeStore(slates = {}, over = {}) {
   return {
@@ -59,10 +60,10 @@ describe('API', () => {
     expect(latest.body.slateDate).toBe('2026-12-02')
     expect(latest.headers['cache-control']).toBe('public, max-age=30')
     expect((await request(app).get('/api/slate?date=2026-12-01')).body.slateDate).toBe('2026-12-01')
-    expect((await request(app).get('/api/slate?date=2026-11-01')).body).toMatchObject({ error: 'not_found', date: '2026-11-01' })
+    expect((await request(app).get('/api/slate?date=2026-11-01')).body).toMatchObject({ type: problemType('not_found'), date: '2026-11-01' })
     const bad = await request(app).get('/api/slate?date=../../etc')
     expect(bad.status).toBe(400)
-    expect(bad.body.error).toBe('invalid_date')
+    expect(bad.body.type).toBe(problemType('invalid_date'))
     expect((await request(app).get('/api/slate?date=a&date=b')).status).toBe(400)
   })
 
@@ -101,7 +102,7 @@ describe('API', () => {
 
   it('404s when no slates exist', async () => {
     const app = createApp({ store: fakeStore({}) })
-    expect((await request(app).get('/api/slate')).body).toMatchObject({ error: 'no_slates' })
+    expect((await request(app).get('/api/slate')).body).toMatchObject({ type: problemType('no_slates') })
     expect((await request(app).get('/api/sports')).status).toBe(404)
   })
 
@@ -141,7 +142,7 @@ describe('API', () => {
       const res = await request(app).get(`/api/backtest?${q}`)
       expect(res.status).toBe(400)
       expect(res.headers['content-type']).toMatch(/problem\+json/)
-      expect(res.body).toMatchObject({ error: code, status: 400 })
+      expect(res.body).toMatchObject({ type: problemType(code), status: 400 })
     }
     expect(store.getSlates).toHaveBeenCalledTimes(1) // the retained slates and the ledger are cached
   })
@@ -181,7 +182,7 @@ describe('API', () => {
     for (const bad of ['3', 'abc', '31.5', '']) {
       const res = await request(app).get(`/api/stats?days=${bad}`)
       expect(res.status).toBe(400)
-      expect(res.body.error).toBe('invalid_days')
+      expect(res.body.type).toBe(problemType('invalid_days'))
     }
     expect((await request(app).get('/api/stats?days=31')).body.windowDays).toBe(31)
   })
@@ -208,7 +209,7 @@ describe('API', () => {
     const store = fakeStore(data, { listDates: async () => { throw new Error('ECONNREFUSED') } })
     const res = await request(createApp({ store, log })).get('/api/stats')
     expect(res.status).toBe(500)
-    expect(res.body).toMatchObject({ error: 'internal_error', requestId: res.headers['x-request-id'] })
+    expect(res.body).toMatchObject({ type: problemType('internal_error'), requestId: res.headers['x-request-id'] })
     expect(log).toHaveBeenCalledWith('error', 'request_failed', expect.objectContaining({ path: '/api/stats', error: 'ECONNREFUSED', requestId: res.headers['x-request-id'] }))
   })
 
@@ -238,7 +239,7 @@ describe('API', () => {
     const app = createApp({ store: fakeStore(data), corsOrigin: ['https://app.example'] })
     const res = await request(app).get('/api/unknown').set('Origin', 'https://app.example')
     expect(res.status).toBe(404)
-    expect(res.body).toMatchObject({ error: 'not_found' })
+    expect(res.body).toMatchObject({ type: problemType('not_found') })
     expect(res.headers['x-powered-by']).toBeUndefined()
     expect(res.headers['x-content-type-options']).toBe('nosniff')
     expect(res.headers['access-control-allow-origin']).toBe('https://app.example')
@@ -363,7 +364,7 @@ describe('API', () => {
     expect((await request(app).get('/api/accumulators/history?status=won')).body).toEqual([])
     const bad = await request(app).get('/api/accumulators/history?status=banker')
     expect(bad.status).toBe(400)
-    expect(bad.body.error).toBe('invalid_status')
+    expect(bad.body.type).toBe(problemType('invalid_status'))
   })
 })
 
@@ -397,7 +398,7 @@ describe('V-17 an unreachable store answers 503, not 500', () => {
       const log = vi.fn()
       const res = await request(createApp({ store: failing(err), log })).get('/api/dates')
       expect(res.status).toBe(503)
-      expect(res.body).toMatchObject({ error: 'service_unavailable' })
+      expect(res.body).toMatchObject({ type: problemType('service_unavailable') })
       expect(res.body.requestId).toBeTruthy()
       expect(res.headers['retry-after']).toBe('30')
       expect(res.headers['cache-control']).toBe('no-store')
@@ -408,6 +409,6 @@ describe('V-17 an unreachable store answers 503, not 500', () => {
   it('any other error is still a 500 internal_error', async () => {
     const res = await request(createApp({ store: failing(new TypeError('x is undefined')), log: silent })).get('/api/dates')
     expect(res.status).toBe(500)
-    expect(res.body).toMatchObject({ error: 'internal_error' })
+    expect(res.body).toMatchObject({ type: problemType('internal_error') })
   })
 })

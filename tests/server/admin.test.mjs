@@ -13,6 +13,7 @@ import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { SOURCE_IDS } from '../../shared/sources.mjs'
 import { slate, match, tip, partial } from '../fixtures.mjs'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle } from '../scripts/net.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const H = { 'X-Requested-With': 'BetPredict' }
 const PW = 'correct horse battery'
@@ -58,7 +59,7 @@ describe('ADM-01 access', () => {
       const anon = await request(app)[m](p).set(H).send({})
       expect([p, anon.status]).toEqual([p, 401])
       const u = await as(user)[m](p, {})
-      expect([p, u.status, u.body.error]).toEqual([p, 403, 'forbidden'])
+      expect([p, u.status, u.body.type]).toEqual([p, 403, problemType('forbidden')])
     }
   })
   it('changes need the CSRF header even for an admin', async () => {
@@ -129,14 +130,14 @@ describe('ADM-04 manual refresh', () => {
     expect(first.body.running).toMatchObject({ by: admin.id, pid: 4242, startedAt: expect.any(String) })
     expect(sp.spawn).toHaveBeenCalledWith('node', ['fetch.mjs'], expect.objectContaining({ stdio: 'ignore' }))
     const second = await as(admin).post('/api/admin/refresh')
-    expect([second.status, second.body.error]).toEqual([409, 'refresh_running'])
+    expect([second.status, second.body.type]).toEqual([409, problemType('refresh_running')])
     expect(sp.spawn).toHaveBeenCalledTimes(1)
     sp.finish(0)
     expect((await as(admin).get('/api/admin/refresh')).body).toMatchObject({ available: true, running: null, last: { exitCode: 0 } })
     expect((await as(admin).post('/api/admin/refresh')).status).toBe(202)
     sp.finish(1)
     const limited = await as(admin).post('/api/admin/refresh')
-    expect([limited.status, limited.body.error]).toEqual([429, 'rate_limited'])
+    expect([limited.status, limited.body.type]).toEqual([429, problemType('rate_limited')])
   })
   it('without a refresher the server says so; a spawn error ends the run', async () => {
     const { as, admin } = await setup()
@@ -243,7 +244,7 @@ describe('ADM-06 users', () => {
     expect((await as(admin).patch(`/api/admin/users/${user.id}`, { disabled: true })).body).toMatchObject({ disabled: true })
     expect((await as(user).get('/api/auth/me')).status).toBe(401) // session revoked
     const login = await request(app).post('/api/auth/login').set(H).send({ email: 'user@example.com', password: PW })
-    expect([login.status, login.body.error]).toEqual([403, 'account_disabled'])
+    expect([login.status, login.body.type]).toEqual([403, problemType('account_disabled')])
     expect((await request(app).post('/api/auth/login').set(H).send({ email: 'user@example.com', password: 'wrong password!' })).status).toBe(401) // no hint without the password
     await as(admin).patch(`/api/admin/users/${user.id}`, { disabled: false })
     expect((await request(app).post('/api/auth/login').set(H).send({ email: 'user@example.com', password: PW })).status).toBe(200)
@@ -255,7 +256,7 @@ describe('ADM-06 users', () => {
     expect((await as(admin).patch(`/api/admin/users/${user.id}`, {})).status).toBe(400)
     expect((await as(admin).patch('/api/admin/users/nope', { role: 'user' })).status).toBe(404)
     const self = await as(admin).patch(`/api/admin/users/${admin.id}`, { role: 'user' })
-    expect([self.status, self.body.error]).toEqual([400, 'self_change'])
+    expect([self.status, self.body.type]).toEqual([400, problemType('self_change')])
     expect((await as(admin).patch(`/api/admin/users/${admin.id}`, { disabled: true })).status).toBe(400)
   })
 })
@@ -306,7 +307,7 @@ describe('ADM-07 assistant settings and usage', () => {
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: true, model: 'other/model' })
 
     await as(admin).put('/api/admin/settings', { 'assistant.enabled': false })
-    expect((await ask()).body).toMatchObject({ error: 'assistant_disabled' })
+    expect((await ask()).body).toMatchObject({ type: problemType('assistant_disabled') })
     expect((await request(app).get('/api/assistant')).body).toEqual({ configured: false, model: null })
     await as(admin).put('/api/admin/settings', { 'assistant.enabled': true, 'assistant.model': '' })
     await ask()
@@ -323,7 +324,7 @@ describe('ADM-07 assistant settings and usage', () => {
     fetchImpl.mockImplementation(async () => reply('Hi.'))
     await as(admin).put('/api/admin/settings', { 'assistant.ratePerMin': 1, 'assistant.maxToolRounds': null })
     const limited = await ask()
-    expect([limited.status, limited.body.error]).toEqual([429, 'rate_limited'])
+    expect([limited.status, limited.body.type]).toEqual([429, problemType('rate_limited')])
   })
 
   it('shows the tool-usage counters', async () => {

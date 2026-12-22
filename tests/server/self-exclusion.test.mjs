@@ -5,6 +5,7 @@ import { createApp } from '../../server/app.mjs'
 import { SESSION_COOKIE, BREAK_COOKIE, deviceExclusion } from '../../server/auth.mjs'
 import { createDb, memoryKv, exclusionKey } from '../../scripts/lib/db.mjs'
 import { slate } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const s = slate('2026-12-02')
 const store = { listDates: async () => ['2026-12-02'], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
@@ -44,7 +45,7 @@ describe('POST /api/auth/self-exclusion', () => {
     for (const body of [{ period: '2h', confirm: true }, { confirm: true }]) {
       const res = await as(request(app).post('/api/auth/self-exclusion')).send(body)
       expect(res.status).toBe(400)
-      expect(res.body).toMatchObject({ error: 'invalid_request', field: 'period' })
+      expect(res.body).toMatchObject({ type: problemType('invalid_request'), field: 'period' })
     }
     expect((await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: 'yes' })).body.field).toBe('confirm')
     expect((await request(app).post('/api/auth/self-exclusion').set(H).send({ period: '24h', confirm: true })).status).toBe(401)
@@ -59,10 +60,10 @@ describe('enforcement', () => {
     for (const path of ['/api/slate', '/api/stats', '/api/backtest', '/api/dates', '/api/accumulators', '/api/conversations', '/api/assistant']) {
       const res = await as(request(app).get(path))
       expect(res.status, path).toBe(403)
-      expect(res.body, path).toMatchObject({ error: 'self_excluded', status: 403, until: expect.any(String) })
+      expect(res.body, path).toMatchObject({ type: problemType('self_excluded'), status: 403, until: expect.any(String) })
       expect(res.headers['cache-control'], path).toBe('no-store')
     }
-    expect((await as(request(app).post('/api/accumulators')).send({ legs: [] })).body.error).toBe('self_excluded')
+    expect((await as(request(app).post('/api/accumulators')).send({ legs: [] })).body.type).toBe(problemType('self_excluded'))
   })
 
   it('keeps the account, health and support routes open, and the public site for signed-out visitors', async () => {
@@ -70,7 +71,7 @@ describe('enforcement', () => {
     await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: true })
     expect((await as(request(app).get('/api/auth/session'))).status).toBe(200)
     expect((await as(request(app).get('/api/live'))).status).toBe(200)
-    expect((await as(request(app).get('/api/health'))).body.error).not.toBe('self_excluded')
+    expect((await as(request(app).get('/api/health'))).body.type).not.toBe(problemType('self_excluded'))
     expect((await as(request(app).get('/api/metrics')).set('Authorization', 'Bearer t')).status).toBe(200)
     expect((await request(app).get('/api/slate')).status).toBe(200) // no session: the public site
     expect((await as(request(app).post('/api/auth/logout'))).status).toBe(204)
@@ -114,11 +115,11 @@ describe('on this browser (bp_break)', () => {
     expect(breakCookie(out) ?? '').not.toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/) // sign-out never clears it
     const slateRes = await request(app).get('/api/slate').set('Cookie', device)
     expect(slateRes.status).toBe(403)
-    expect(slateRes.body).toMatchObject({ error: 'self_excluded', until: res.body.user.excludedUntil })
-    expect(slateRes.body.message).toMatch(/this account and this browser/)
+    expect(slateRes.body).toMatchObject({ type: problemType('self_excluded'), until: res.body.user.excludedUntil })
+    expect(slateRes.body.detail).toMatch(/this account and this browser/)
     // The session says so, so the app shows the break screen signed out.
     expect((await request(app).get('/api/auth/session').set('Cookie', device)).body).toEqual({ user: null, breakUntil: res.body.user.excludedUntil })
-    expect((await request(app).get('/api/health').set('Cookie', device)).body.error).not.toBe('self_excluded')
+    expect((await request(app).get('/api/health').set('Cookie', device)).body.type).not.toBe(problemType('self_excluded'))
     expect((await request(app).get('/api/slate')).status).toBe(200) // another browser: the public site
   })
 
@@ -162,7 +163,7 @@ describe('sign-up with the email of an account deleted during a break', () => {
     expect((await as(request(app).delete('/api/auth/me')).send({ password: PW })).status).toBe(204)
     const res = await request(app).post('/api/auth/register').set(H).send({ email: 'Ann@Example.com', password: PW })
     expect(res.status).toBe(409)
-    expect(res.body).toMatchObject({ error: 'email_unavailable', field: 'email' })
+    expect(res.body).toMatchObject({ type: problemType('email_unavailable'), field: 'email' })
     expect(JSON.stringify(res.body)).not.toMatch(/break|exclu|\d{4}-\d{2}-\d{2}/i)
     expect(await db.emailExclusion('ann@example.com')).toEqual(expect.any(String))
     expect(await db.getUserByEmail('ann@example.com')).toBeNull()

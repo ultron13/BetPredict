@@ -908,8 +908,9 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `POST /api/accumulators/import` | `{ items }` (≤ 50) from this browser: each item's id is imported once, so a repeated import adds nothing |
 
 Every `/api` error is an RFC 7807 problem document (`application/problem+json`, see
-`docs/API.md#errors`): unknown routes are 404 `not_found`, failures 500 `internal_error`; they
-are logged as JSON lines. Built files: `/assets/*` (content-hashed) are cached for a year as immutable, `index.html` is revalidated (`no-cache`) so a deploy shows at once, and a missing asset is a 404, never the page. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),
+`docs/API.md#errors`): the code is in `type` and the message in `detail` (the legacy `error` and
+`message` members were dropped in iteration 77). Unknown routes are 404 `not_found`, failures
+500 `internal_error`; they are logged as JSON lines. Built files: `/assets/*` (content-hashed) are cached for a year as immutable, `index.html` is revalidated (`no-cache`) so a deploy shows at once, and a missing asset is a 404, never the page. Middleware: helmet, gzip, CORS (GET only; `CORS_ORIGIN` to restrict),
 rate limiting (`RATE_LIMIT_PER_MIN`, default 120), request timeouts, graceful shutdown that
 closes Redis. The Redis client shares one connection, fails fast while disconnected and backs
 off reconnects.

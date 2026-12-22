@@ -5,6 +5,7 @@ import { createApp } from '../../server/app.mjs'
 import { classifyClient, PROTECTED_PATHS } from '../../server/bot-guard.mjs'
 import { loadServerConfig } from '../../server/config.mjs'
 import { slate } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const HEADLESS = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36'
@@ -50,10 +51,10 @@ describe('bot guard on the API', () => {
       const res = await request(a).get('/api/stats').set('User-Agent', ua)
       expect(res.status).toBe(403)
       expect(res.headers['content-type']).toMatch(/problem\+json/)
-      expect(res.body).toMatchObject({ error: 'automated_client', reason: 'automation_library', status: 403, type: 'urn:betpredict:problem:automated_client' })
+      expect(res.body).toMatchObject({ reason: 'automation_library', status: 403, type: 'urn:betpredict:problem:automated_client' })
     }
     const none = await request(a).get('/api/slate').set('User-Agent', '')
-    expect(none.body).toMatchObject({ error: 'automated_client', reason: 'no_user_agent' })
+    expect(none.body).toMatchObject({ type: problemType('automated_client'), reason: 'no_user_agent' })
     expect((await request(a).get('/api/slate').set('User-Agent', BROWSER)).status).toBe(200)
     expect((await request(a).get('/api/slate?date=2026-12-02').set('User-Agent', HEADLESS)).status).toBe(200)
   })
@@ -63,7 +64,7 @@ describe('bot guard on the API', () => {
     expect((await request(a).get('/api/health').set('User-Agent', 'curl/8.5.0')).status).not.toBe(403)
     expect((await request(a).get('/api/live').set('User-Agent', 'curl/8.5.0')).status).toBe(200)
     expect((await request(a).get('/api/auth/me').set('User-Agent', 'curl/8.5.0')).status).toBe(401)
-    expect((await request(a).post('/api/stats').set('User-Agent', 'curl/8.5.0')).body.error).not.toBe('automated_client') // not a read
+    expect((await request(a).post('/api/stats').set('User-Agent', 'curl/8.5.0')).body.type).not.toBe(problemType('automated_client')) // not a read
     expect([...PROTECTED_PATHS]).toEqual(expect.arrayContaining(['/api/slate', '/api/stats', '/api/backtest', '/api/dates']))
   })
 
@@ -72,7 +73,7 @@ describe('bot guard on the API', () => {
     for (let i = 0; i < 5; i++) expect((await request(a).get('/api/dates').set('User-Agent', BROWSER)).status).toBe(200)
     const res = await request(a).get('/api/sports').set('User-Agent', BROWSER)
     expect(res.status).toBe(429)
-    expect(res.body).toMatchObject({ error: 'too_many_requests', reason: 'burst', status: 429 })
+    expect(res.body).toMatchObject({ type: problemType('too_many_requests'), reason: 'burst', status: 429 })
     expect(res.headers.ratelimit).toBeDefined()
     expect((await request(a).get('/api/health').set('User-Agent', BROWSER)).status).not.toBe(429) // not counted
   })

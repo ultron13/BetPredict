@@ -2,10 +2,10 @@
 // (server/problem.mjs) turns every /api error into one; the web client reads one here.
 //
 // A problem from this API carries the standard members (`type`, `title`, `status`, `detail`,
-// `instance`) and, as extension members, the legacy `error` (the code) and `message`, plus
-// `requestId`. Clients read the standard members first: `type` names the error and `detail`
-// is the readable message. The legacy members are the fallback, so a body from before problem
-// documents (or from a proxy that sends `{ error }`) still reads the same.
+// `instance`), `requestId` and route-specific extension members. `type` names the error and
+// `detail` is the readable message. Since iteration 77 the API no longer repeats them as the
+// legacy `error` and `message`; those stay the fallback here, so a body from a proxy that sends
+// `{ error }`, or one cached before the change, still reads the same.
 
 /** The prefix of a problem `type` that names one of this API's error codes. */
 export const PROBLEM_URN = 'urn:betpredict:problem:'

@@ -8,6 +8,7 @@ import { get } from 'node:http'
 import { createApp } from '../../server/app.mjs'
 import { slate, match } from '../fixtures.mjs'
 import { partial } from '../fixtures.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const D = '2026-12-02'
 const day = slate(D, [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [match({ id: 'a' })] }])
@@ -98,7 +99,7 @@ describe('B-37 /api/slate edge cases', () => {
     const app = createApp({ store: store(), log: () => {} })
     const res = await request(app).get('/api/slate?date=2026-01-01')
     expect(res.status).toBe(404)
-    expect(res.body).toMatchObject({ error: 'not_found', date: '2026-01-01' })
+    expect(res.body).toMatchObject({ type: problemType('not_found'), date: '2026-01-01' })
   })
 })
 
@@ -136,6 +137,6 @@ describe('S-14 /api/slate?tickets=count: the slate without its tickets, for the 
     const app = createApp({ store: partial(s()), distDir: '/nonexistent', log: () => {} })
     const res = await request(app).get(`/api/slate?date=${D}&tickets=none`)
     expect(res.status).toBe(400)
-    expect(res.body.error).toBe('invalid_tickets')
+    expect(res.body.type).toBe(problemType('invalid_tickets'))
   })
 })

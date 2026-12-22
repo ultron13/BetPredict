@@ -1,4 +1,5 @@
 // Account API client (server/auth.mjs). Every state-changing call sends the CSRF header.
+import { readProblem } from '../../shared/problem.mjs'
 
 /**
  * The signed-in account as the server describes it (server/auth.mjs `publicUser` and `userView`).
@@ -39,8 +40,12 @@ async function send(method, path, body) {
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (res.ok && data) return data
-  const code = data?.error || (res.status === 429 ? 'rate_limited' : 'server')
-  throw new AuthError(code, data?.message || MESSAGES[code] || MESSAGES.server, data?.field ?? null)
+  // The API's problem document (shared/problem.mjs): the code from `type`, the text from `detail`
+  // (iteration 77: the legacy `error`/`message` members are no longer sent).
+  const problem = readProblem(data)
+  const code = problem.code || (res.status === 429 ? 'rate_limited' : 'server')
+  const field = data && typeof data === 'object' && typeof data.field === 'string' ? data.field : null
+  throw new AuthError(code, problem.message || MESSAGES[code] || MESSAGES.server, field)
 }
 const post = (/** @type {string} */ path, /** @type {Record<string, unknown> | undefined} */ body = undefined) => send('POST', path, body)
 

@@ -6,12 +6,13 @@
  * an `error` code) sent with a 4xx/5xx status into a problem document, `application/problem+json`:
  *
  *   { type: 'urn:betpredict:problem:<code>', title: <HTTP reason>, status: <number>,
- *     detail: <message>, instance: <request path>, requestId, error: <code>, message, ...extras }
+ *     detail: <message>, instance: <request path>, requestId, ...extras }
  *
- * The legacy members (`error`, `message`, `field`, `current`, ...) stay as RFC extension
- * members, so any script that checks them keeps working. The web client reads the standard
- * members first (shared/problem.mjs readProblem: `type`, then `detail`) and falls back to the
- * legacy ones (iteration 73). A body that already carries a `type` is left alone.
+ * The route's `error` code is in `type` and its `message` in `detail`; since iteration 77 they
+ * are no longer repeated as the legacy `error` and `message` members. Other extras (`field`,
+ * `current`, `breakUntil`, ...) stay as RFC extension members. The web client reads `type` and
+ * `detail` (shared/problem.mjs readProblem, iteration 73). A body that already carries a `type`
+ * is left alone.
  */
 import { STATUS_CODES } from 'node:http'
 import { PROBLEM_URN, problemType } from '../shared/problem.mjs'
@@ -35,9 +36,6 @@ export function toProblem(status, body, { instance, requestId } = {}) {
   return {
     ...(requestId ? { requestId } : {}),
     ...extras,
-    // RFC extension members kept for existing clients.
-    ...(error !== undefined ? { error } : {}),
-    ...(message !== undefined ? { message } : {}),
     type: problemType(error),
     title: STATUS_CODES[status] ?? 'Error',
     status,

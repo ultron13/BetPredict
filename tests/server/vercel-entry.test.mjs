@@ -79,7 +79,7 @@ describe('V-1 createHandler', () => {
     const res = await request(handler).get('/api/health')
     expect(res.status).toBe(503)
     expect(res.headers['content-type']).toBe('application/problem+json')
-    expect(res.body).toEqual({ type: 'urn:betpredict:problem:config_invalid', title: 'Service Unavailable', status: 503, error: 'config_invalid' })
+    expect(res.body).toEqual({ type: 'urn:betpredict:problem:config_invalid', title: 'Service Unavailable', status: 503 })
     expect(res.headers['cache-control']).toBe('no-store')
     expect(logs.filter(([, m]) => m === 'config_invalid')).toHaveLength(1)
     expect(JSON.stringify(logs)).not.toContain('not-a-key-secret-value')

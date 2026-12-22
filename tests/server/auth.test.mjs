@@ -4,6 +4,7 @@ import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
 import { hashPassword, verifyPassword, readCookie, validateCredentials, SESSION_COOKIE } from '../../server/auth.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
+import { problemType } from '../../shared/problem.mjs'
 
 const store = { listDates: async () => [], getSlate: async () => null, getSlates: async () => [], ping: async () => true }
 const H = { 'X-Requested-With': 'BetPredict' }
@@ -66,10 +67,10 @@ describe('auth API', () => {
     await register(ctx.app)
     const dup = await register(ctx.app, { email: 'ANN@example.com', password: PW })
     expect(dup.status).toBe(409)
-    expect(dup.body).toMatchObject({ error: 'email_taken', field: 'email' })
+    expect(dup.body).toMatchObject({ type: problemType('email_taken'), field: 'email' })
     const weak = await register(ctx.app, { email: 'bob@example.com', password: 'short' })
     expect(weak.status).toBe(400)
-    expect(weak.body).toMatchObject({ error: 'invalid_request', field: 'password' })
+    expect(weak.body).toMatchObject({ type: problemType('invalid_request'), field: 'password' })
     const bad = await register(ctx.app, { email: 'not-an-email', password: PW })
     expect(bad.body.field).toBe('email')
     const notJson = await request(ctx.app).post('/api/auth/register').set(H).set('Content-Type', 'application/json').send('{bad')
@@ -145,7 +146,7 @@ describe('auth API', () => {
     for (let i = 0; i < 3; i++) expect((await attempt('ann@example.com')).status).toBe(401)
     const blocked = await attempt('ANN@example.com')
     expect(blocked.status).toBe(429)
-    expect(blocked.body.error).toBe('rate_limited')
+    expect(blocked.body.type).toBe(problemType('rate_limited'))
     expect((await attempt('bob@example.com')).status).toBe(401) // another account is a separate budget
   })
 })
@@ -158,7 +159,7 @@ describe('B-03 registration throttle', () => {
     expect((await from('203.0.113.7', 2)).status).toBe(201)
     const blocked = await from('203.0.113.7', 3)
     expect(blocked.status).toBe(429)
-    expect(blocked.body).toMatchObject({ error: 'rate_limited' })
+    expect(blocked.body).toMatchObject({ type: problemType('rate_limited') })
     expect(await db.getUserByEmail('u3@example.com')).toBeNull()
     expect((await from('198.51.100.9', 4)).status).toBe(201)
   })
@@ -194,7 +195,7 @@ describe('security', () => {
     const { app, db } = setup()
     for (const path of ['/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/assistant']) {
       const res = await request(app).post(path).send({ email: 'ann@example.com', password: PW })
-      expect([path, res.status, res.body.error]).toEqual([path, 403, 'csrf'])
+      expect([path, res.status, res.body.type]).toEqual([path, 403, problemType('csrf')])
     }
     expect((await request(app).post('/api/auth/register').set('X-Requested-With', 'XMLHttpRequest').send({ email: 'ann@example.com', password: PW })).status).toBe(403)
     expect(await db.listUsers()).toEqual([])
@@ -231,7 +232,7 @@ describe('security', () => {
     const app = createApp({ store, db, log: () => {} })
     const res = await request(app).get('/api/auth/me').set('Cookie', `${SESSION_COOKIE}=x`)
     expect(res.status).toBe(500)
-    expect(res.body).toMatchObject({ error: 'internal_error', requestId: res.headers['x-request-id'] })
+    expect(res.body).toMatchObject({ type: problemType('internal_error'), requestId: res.headers['x-request-id'] })
   })
 })
 
@@ -247,9 +248,9 @@ describe('B-21 change password', () => {
     expect((await request(app).post('/api/auth/password').set('Cookie', here).send({ currentPassword: PW, newPassword: NEW })).status).toBe(403) // CSRF header
     const wrong = await change(here, { currentPassword: 'not the password', newPassword: NEW })
     expect(wrong.status).toBe(401)
-    expect(wrong.body).toMatchObject({ error: 'invalid_credentials', field: 'currentPassword' })
-    expect((await change(here, { currentPassword: PW, newPassword: 'short' })).body).toMatchObject({ error: 'invalid_request', field: 'newPassword' })
-    expect((await change(here, { currentPassword: PW, newPassword: PW })).body).toMatchObject({ error: 'invalid_request', field: 'newPassword' })
+    expect(wrong.body).toMatchObject({ type: problemType('invalid_credentials'), field: 'currentPassword' })
+    expect((await change(here, { currentPassword: PW, newPassword: 'short' })).body).toMatchObject({ type: problemType('invalid_request'), field: 'newPassword' })
+    expect((await change(here, { currentPassword: PW, newPassword: PW })).body).toMatchObject({ type: problemType('invalid_request'), field: 'newPassword' })
 
     const ok = await change(here, { currentPassword: PW, newPassword: NEW })
     expect(ok.status).toBe(200)
@@ -286,7 +287,7 @@ describe('B-22 delete my account', () => {
 
     expect((await request(app).delete('/api/auth/me').set(H).send({ password: PW })).status).toBe(401)
     expect((await request(app).delete('/api/auth/me').set('Cookie', here).send({ password: PW })).status).toBe(403)
-    expect((await del(here, { password: 'not the password' })).body).toMatchObject({ error: 'invalid_credentials', field: 'password' })
+    expect((await del(here, { password: 'not the password' })).body).toMatchObject({ type: problemType('invalid_credentials'), field: 'password' })
     expect(await db.getUser(user.id)).not.toBeNull()
 
     const res = await del(here, { password: PW })
@@ -307,7 +308,7 @@ describe('B-22 delete my account', () => {
     await db.updateUser(ann.id, { role: 'admin' })
     const res = await request(app).delete('/api/auth/me').set(H).set('Cookie', here).send({ password: PW })
     expect(res.status).toBe(409)
-    expect(res.body.error).toBe('last_admin')
+    expect(res.body.type).toBe(problemType('last_admin'))
     expect(await db.getUser(ann.id)).not.toBeNull()
     // With a second administrator it is allowed.
     await register(app, { email: 'bob@example.com', password: PW })
