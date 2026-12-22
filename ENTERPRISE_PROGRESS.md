@@ -828,6 +828,19 @@ running fully in production. Not out of scope; not to be started early.
 - CLI entry scripts (`scripts/*.mjs`) still print free text with `console.*` (allowed by the
   lint rule on purpose); when they run in-process on Vercel their library calls are already
   structured, but their own summary lines are not.
+- [x] Done (iteration 74, 2026-12-22) for the two steps that run inside the API on Vercel,
+  `scripts/fetch-predictions.mjs` and `scripts/settle.mjs`: their lines go through
+  `scripts/lib/step-log.mjs` `stepLog(step)`, which keeps the console-like `log`/`warn`/`error`
+  calls (text first) and writes one shared-logger line each: `msg` is the text without its
+  "[step] " tag, `step` the step (a line tagged "[model]" or "[acca-ai]" keeps that tag), plus
+  fields on the summary lines (fetch: date, sports, matches, tips, tomorrowMatches, per-sport
+  fixtures, statistics coverage, tickets, job status, save errors; settle: settled, backfilled,
+  days, finals, scores per result source, rejected, conflicts, sourceErrors, job status).
+  `shared/logger.mjs` `logFormat`: an unset LOG_FORMAT is `pretty` when stdout is a TTY (a
+  script run by hand) and JSON everywhere else; the Docker image pins `LOG_FORMAT=json`. The
+  fatal line of each CLI entry stays `console.error` (the process is exiting). The operator
+  scripts (create-admin, redis-dump, loop-*, rollback-drill, ...) run only in a terminal and
+  keep plain `console` output.
 - The settle cron job record (`cron:settle`) doesn't carry the validation totals yet; they
   are in the logs and the run's return value. Add them to the job meta for the admin console.
 - [x] Done (iteration 72, 2026-12-22): every settle run records its own `settle` job, as a

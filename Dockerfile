@@ -17,7 +17,9 @@ RUN npm run build
 
 # Runtime: production dependencies only, not root.
 FROM node:22-alpine
-ENV NODE_ENV=production PORT=3001
+# JSON logs even when the container is given a terminal (-it), where the logger would print
+# pretty lines by default (shared/logger.mjs logFormat, iteration 74).
+ENV NODE_ENV=production PORT=3001 LOG_FORMAT=json
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Then drop the package managers: the app only needs node, and the npm bundled with the base

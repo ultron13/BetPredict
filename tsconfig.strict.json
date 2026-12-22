@@ -10,6 +10,7 @@
     "shared/*.mjs",
     "shared/models/*.mjs",
     "shared/ratings/*.mjs",
+    "scripts/lib/step-log.mjs",
     "scripts/lib/feed-validation.mjs",
     "scripts/lib/store.mjs",
     "scripts/lib/db.mjs",
