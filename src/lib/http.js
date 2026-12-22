@@ -1,12 +1,21 @@
 // JSON requests to BetPredict's own API, with one error type for every failure.
+import { readProblem } from '../../shared/problem.mjs'
 
 export class ApiError extends Error {
-  /** @param {number} status 0 when the server could not be reached @param {string} message @param {string | null} [code] the API's error code */
-  constructor(status, message, code = null) {
+  /**
+   * @param {number} status 0 when the server could not be reached @param {string} message
+   * @param {string | null} [code] the API's error code
+   * @param {{ type?: string | null, requestId?: string | null }} [problem] the problem document's `type` and request id
+   */
+  constructor(status, message, code = null, { type = null, requestId = null } = {}) {
     super(message)
     this.status = status
     /** @type {string | null} */
     this.code = code
+    /** @type {string | null} the problem's `type` URI (RFC 9457), when the server sent one */
+    this.type = type
+    /** @type {string | null} the server's id for the request, to quote when reporting a fault */
+    this.requestId = requestId
   }
 }
 
@@ -46,6 +55,11 @@ export async function apiCall(method, path, body, { idempotencyKey: key = null, 
   }
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, data?.message || `The server answered ${res.status}.`, data?.error ?? null)
+  if (!res.ok) {
+    // Iteration 73: the problem document's standard members first (`detail`, the code from
+    // `type`), the legacy `message` and `error` as the fallback (shared/problem.mjs).
+    const p = readProblem(data)
+    throw new ApiError(res.status, p.message ?? `The server answered ${res.status}.`, p.code, p)
+  }
   return data
 }

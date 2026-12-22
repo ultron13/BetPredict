@@ -1,5 +1,6 @@
 // AI assistant client: API calls and a tiny, safe text formatter for replies.
 // Replies are rendered as React text nodes only — never as HTML.
+import { readProblem } from '../../shared/problem.mjs'
 
 /** @type {Record<string, string>} */
 export const ERROR_TEXT = {
@@ -85,7 +86,7 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
   }
   const body = type.includes('json') ? await res.json().catch(() => null) : null
   if (!res.ok || !body?.reply) {
-    const code = body?.error ?? (type.includes('json') ? 'assistant_unavailable' : 'offline')
+    const code = readProblem(body).code ?? (type.includes('json') ? 'assistant_unavailable' : 'offline')
     throw Object.assign(new Error(code), { code })
   }
   return body

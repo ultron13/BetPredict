@@ -6,6 +6,7 @@ import express from 'express'
 import { createApp } from '../../server/app.mjs'
 import { toProblem, problemType, problemDetails, PROBLEM_TYPE } from '../../server/problem.mjs'
 import { ApiError, apiCall } from '../../src/lib/http.js'
+import { readProblem } from '../../shared/problem.mjs'
 
 const store = (over = {}) => ({
   listDates: vi.fn(async () => []),
@@ -101,9 +102,30 @@ describe('the web client reads problem documents', () => {
     try {
       const err = await apiCall('POST', '/api/auth/register', {}).catch((e) => e)
       expect(err).toBeInstanceOf(ApiError)
-      expect(err).toMatchObject({ status: 409, code: 'email_taken', message: 'That email is already registered.' })
+      expect(err).toMatchObject({ status: 409, code: 'email_taken', message: 'That email is already registered.', type: 'urn:betpredict:problem:email_taken' })
     } finally {
       vi.unstubAllGlobals()
+    }
+  })
+
+  // Iteration 73: the client reads the standard members first, so once the legacy `error` and
+  // `message` are dropped from the server's documents, nothing in the client changes.
+  it('needs only the standard members: the code from `type`, the message from `detail`', async () => {
+    const { error: _e, message: _m, ...standard } = toProblem(429, { error: 'rate_limited', message: 'Too many attempts. Wait a minute.' }, { requestId: 'req-1' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(standard), { status: 429, headers: { 'Content-Type': PROBLEM_TYPE } })))
+    try {
+      const err = await apiCall('POST', '/api/auth/login', {}).catch((e) => e)
+      expect(err).toMatchObject({ status: 429, code: 'rate_limited', message: 'Too many attempts. Wait a minute.', requestId: 'req-1' })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('every code the server writes reads back the same, with or without the legacy members', () => {
+    for (const [code, message] of [['not_found', 'No such slate.'], ['csrf', undefined], ['invalid_request', 'body must be valid JSON']]) {
+      const doc = toProblem(400, { error: code, ...(message ? { message } : {}) })
+      const { error: _e, message: _m, ...standard } = doc
+      for (const body of [doc, standard]) expect(readProblem(body)).toMatchObject({ code, message: message ?? null, type: `urn:betpredict:problem:${code}` })
     }
   })
 })

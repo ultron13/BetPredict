@@ -917,6 +917,16 @@ running fully in production. Not out of scope; not to be started early.
   summary would bring it down further.
 - The web client's `ApiError` ignores `detail`/`type`; it reads the legacy `message`/`error`
   members. Fine today; switch when the legacy members are retired.
+- [x] Done (iteration 73, 2026-12-22): the web client reads the standard members first.
+  `shared/problem.mjs` `readProblem(body)` gives { code (from `type` when it is
+  `urn:betpredict:problem:<code>`, else `error`), message (`detail`, else `message`), type,
+  requestId }; empty or non-text members count as missing. `apiCall` (src/lib/http.js),
+  `fetchJson` (src/lib/api.js) and the assistant client use it, and `ApiError` now carries `type`
+  and `requestId`. `PROBLEM_URN` and `problemType` moved to shared/ so the server writes and the
+  client reads the same prefix (server/problem.mjs re-exports them). Tests: `readProblem`, a
+  round trip through the server's `toProblem` with the legacy members removed, and each call
+  site with a standards-only body. The legacy members stay on the server for scripts; they can
+  now be retired without a client change.
 - [x] Fixed (iteration 67, 2026-12-20): `bet` totals marked "in ordinary time" (basketball,
   ice hockey) were graded against final scores, which may include overtime, and ice-hockey "to
   win" tips may be three-way regulation time. The parser (`periodOf`,
