@@ -71,7 +71,7 @@ export const ROUTES = [
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record" },
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ" },
   { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections" },
-  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators" },
+  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true },
   { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true },
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record" },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
@@ -302,6 +302,11 @@ export default function App() {
     body = <Page slate={null} go={go} health={data.health} slateOrigin={data.slate.origin} origins={data.origins} retainedDates={data.dates} stats={data.stats} onRefresh={data.refresh} />
   } else if (data.slate.status === 'error' && !slate) {
     body = <ErrorState error={/** @type {{ details?: unknown[] } | null} */ (data.slate.error)} onRetry={data.refresh} />
+  } else if (!slate && route.slateLater) {
+    // Iteration 78: a page that draws its own parts while the slate loads (the Builder: the slip
+    // needs no slate, only its picker does), so its largest paint does not wait for the slate.
+    body = <Page slate={null} go={go} retainedDates={data.dates} upcoming={data.upcoming} today={today} setDate={setDate}
+      onAsk={features.assistant === undefined ? undefined : features.assistant ? () => setAssistantOpen(true) : null} />
   } else if (!slate) {
     body = <LoadingSkeleton rows={8} label="Loading predictions" />
   } else {

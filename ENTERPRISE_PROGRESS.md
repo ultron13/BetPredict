@@ -74,7 +74,6 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 | Item | From |
 |---|---|
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
-| The Builder's LCP (1.5–1.9 s) waits for the slate and the builder chunk; inlining the first slate summary would cut it | iteration 11 |
 | `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 and passes on CI; not investigated | iteration 71 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
@@ -102,7 +101,7 @@ run in CI (iteration 69); off-host daily backups exist (`cron:backup`, Blob) wit
 drills recorded (`docs/BACKUP_AND_RECOVERY.md`); the track record reaches past 31 days through
 the graded-prediction archive (Phase 3); the in-process cache is bounded (B-38); touch targets
 (B-35); AI summaries for mixed tickets (B-13, iteration 76); the legacy `error`/`message` members of API errors
-(iteration 77); structured logging, health checks and SLOs (Phases 1 and 5).
+(iteration 77); the Builder's LCP waiting for the slate (iteration 78); structured logging, health checks and SLOs (Phases 1 and 5).
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -987,6 +986,19 @@ running fully in production. Not out of scope; not to be started early.
   `detail` instead, including three `.not.toBe` checks that would otherwise have passed
   whatever the server sent. `docs/API.md` says what changed for a client that reads `error`.
   Test: `tests/ui/auth-errors.test.js` (fails on the old `auth.js`).
+- [x] **The Builder draws before the slate arrives (iteration 78, 2026-12-22).** Measured first
+  on the vitals profile (375 px, 4x CPU, 150 ms latency, 1.6 Mbps): the Builder's chunk is
+  already preloaded and its heading (the app shell) paints at about 1.43 s, but its largest
+  paint, the slip's notice, came at about 1.85 s. The App showed a skeleton instead of the page
+  until the whole slate had downloaded and parsed, although only the picker needs it. A route
+  flag `slateLater` (src/App.jsx) renders such a page with `slate: null` while the slate loads;
+  the Builder draws the slip, its notice and the saved list at once and holds the picker's place
+  with a skeleton. With no slate yet it asks `useSlates` for no dates, so today's slate is not
+  fetched twice. The notice now paints at about 1.56 s (three runs), and the Builder's CLS stays
+  0.007. A slate that fails to load still shows the error state. Tests: the App holds
+  `/api/slate` back and finds the slip drawn and the picker waiting; the Builder with no slate
+  fetches nothing. Both fail on the old code. The earlier idea of inlining the slate summary in
+  the HTML was not needed.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

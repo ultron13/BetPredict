@@ -212,6 +212,20 @@ describe('a tracked ticket\'s origin in this browser', () => {
 })
 
 describe('Builder page', () => {
+  it('iteration 78: with no slate yet, draws the slip and saved list, holds the picker, and fetches no slate', async () => {
+    const s = testSlate()
+    const { rerender } = renderWith(s, <Builder slate={s} onAsk={null} />)
+    await waitFor(() => api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win')))
+    const fetches = vi.mocked(fetch)
+    fetches.mockClear()
+    rerender(<Providers s={s}><Builder slate={null} onAsk={null} /></Providers>)
+    expect(screen.getByText(/1 of \d+ selections/)).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading the matches to pick from' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Saved accumulators' })).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fetches).not.toHaveBeenCalled() // today's slate is loading already; the legs' days wait for it
+  })
+
   it('does not offer a match that has kicked off, and says how many are hidden (live 2026-12-14)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-04T15:00:00Z'))
