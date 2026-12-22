@@ -157,19 +157,27 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
   return added
 }
 
+/** TheSportsDB days fetched at once (iteration 83). */
+export const TSDB_CONCURRENCY = 4
+
 /**
  * Final scores from every source, in order of trust (see addResult), with a report per source.
  * @param {string[]} dates
  * @param {{ dataDir?: string | null, log?: { log(...args: unknown[]): void, warn(...args: unknown[]): void },
  *   env?: Record<string, string | undefined>, fetchImpl?: import('./match-stats.mjs').StatsFetch,
- *   sleep?: (ms: number) => Promise<unknown>, now?: Date }} [opts]
+ *   sleep?: (ms: number) => Promise<unknown>, now?: Date, expired?: () => boolean }} [opts]
+ *   `expired`: the settle run's deadline (iteration 83); once it says true, the sources not yet
+ *   asked are skipped and `report.skipped` names them.
  */
-export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined, now = new Date() } = {}) {
+export async function collectResults(dates, { dataDir = undefined, log = console, env = process.env, fetchImpl = undefined, sleep = undefined, now = new Date(), expired = () => false } = {}) {
   const { map, list, put, check } = createResultsMap()
   /** @type {{ validation: ResultsCheck, oddsapi: number, overrides: number, footballdata: number, thesportsdb: number,
    *   openligadb: number, errors: string[], fdChecked: boolean, oddsApiChecked: boolean, olChecked: boolean, fdTo?: string,
    *   [k: string]: unknown }} */
   const report = { validation: check, oddsapi: 0, overrides: 0, footballdata: 0, thesportsdb: 0, openligadb: 0, errors: [], fdChecked: false, oddsApiChecked: false, olChecked: false }
+  /** @type {string[]} the sources skipped because the run's deadline had passed */
+  const skipped = []
+  report.skipped = skipped
   /** @type {ResultFixture[]} */
   const fixtures = []
 
@@ -202,7 +210,8 @@ export async function collectResults(dates, { dataDir = undefined, log = console
     }
   }
 
-  if (env.FOOTBALL_DATA_API_KEY) {
+  if (env.FOOTBALL_DATA_API_KEY && expired()) skipped.push('football-data.org')
+  else if (env.FOOTBALL_DATA_API_KEY) {
     try {
       report.footballdata = await footballDataResults(dates, put, { apiKey: env.FOOTBALL_DATA_API_KEY, fetchImpl, sleep, tz: slateZone(env), fixtures, report })
       report.fdChecked = true
@@ -211,10 +220,24 @@ export async function collectResults(dates, { dataDir = undefined, log = console
     }
   }
 
-  for (const d of dates) {
+  // TheSportsDB, one request per retained day: TSDB_CONCURRENCY at a time (iteration 83; one at
+  // a time, a slow feed took about 30 s a day, 31 days past the 300 s function limit), the
+  // answers then read in date order so the results map fills as before. No new batch starts
+  // once the deadline has passed.
+  const key = encodeURIComponent(env.THESPORTSDB_KEY || '123')
+  /** @type {Array<{ d: string, json?: { events?: Array<Record<string, string>> | null } | null, error?: unknown }>} */
+  const days = []
+  for (let i = 0; i < dates.length; i += TSDB_CONCURRENCY) {
+    if (expired()) { skipped.push(`TheSportsDB (${dates.length - i} of ${dates.length} days)`); break }
+    days.push(...await Promise.all(dates.slice(i, i + TSDB_CONCURRENCY).map(async (d) => {
+      try {
+        return { d, json: await getJson(`https://www.thesportsdb.com/api/v1/json/${key}/eventsday.php?d=${d}&s=Soccer`, { retries: 1, timeoutMs: 15000 }) }
+      } catch (error) { return { d, error } }
+    })))
+  }
+  for (const { d, json, error } of days) {
     try {
-      const key = encodeURIComponent(env.THESPORTSDB_KEY || '123')
-      const json = await getJson(`https://www.thesportsdb.com/api/v1/json/${key}/eventsday.php?d=${d}&s=Soccer`, { retries: 1, timeoutMs: 15000 })
+      if (error) throw error
       for (const ev of json?.events || []) {
         // I-24: only a finished match. The free feed keeps in-play events ("1H", "2H", "HT")
         // and can leave a match "2H" for good; those scores were taken as final. "AET" and
@@ -229,7 +252,9 @@ export async function collectResults(dates, { dataDir = undefined, log = console
     }
   }
   // I-24: OpenLigaDB, one request per league (Champions, Europa and Conference League).
-  const ol = await openLigaResults({ now, tz: slateZone(env), report })
+  const olLate = expired()
+  if (olLate) skipped.push('OpenLigaDB')
+  const ol = olLate ? { finals: [], fixtures: [] } : await openLigaResults({ now, tz: slateZone(env), report })
   for (const f of ol.finals) {
     const before = map.size
     put(f.home, f.away, f.hg, f.ag, f.date, 'OpenLigaDB')

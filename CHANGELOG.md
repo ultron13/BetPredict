@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Settlement: a run stops asking result sources after four minutes and grades with what it has,
+  instead of running into the hosting time limit and saving nothing. Slow sources are asked
+  several days at once. The admin console shows such a run as partial, with what it skipped.
 - Data fetching: a site that sends its page very slowly, or sends far too much, can no longer
   hold up the daily jobs. The time limit now covers the whole download, and pages over 8 MB are
   refused.

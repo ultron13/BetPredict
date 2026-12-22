@@ -2,7 +2,7 @@
 // scores came from and what results validation refused or found in conflict, for the admin
 // console. Before, those totals reached only the log.
 import { describe, it, expect, vi } from 'vitest'
-import { run, JOB_REASONS } from '../../scripts/settle.mjs'
+import { run, JOB_REASONS, deadlineBudget, SETTLE_DEADLINE_MS } from '../../scripts/settle.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 import { tip, match, slate, clone, partial } from '../fixtures.mjs'
 
@@ -41,9 +41,47 @@ describe('the settle job record', () => {
       settled: 1, backfilled: 0, days: 1, finals: 0,
       sources: { oddsapi: 2, overrides: 1, footballdata: 1, thesportsdb: 0, openligadb: 0, soccervital: 0, statarea: 0 },
       validation: { rejected: 2, conflicts: 1, reasons: ['a', 'b', 'c', 'd', 'e'] },
-      sourceErrors: 0, archivedDays: null,
+      sourceErrors: 0, archivedDays: null, deadlineHit: false, skipped: [],
     })
     expect(JOB_REASONS).toBe(5)
+  })
+
+  it('iteration 83 (code review F6): past the deadline it stops asking sources, still grades and saves, and closes as partial', async () => {
+    const { store, db } = setup({ list: [forest] })
+    // A clock that has already used up the run's time once the scores are collected.
+    let t = Date.parse('2026-12-06T06:00:00Z')
+    const now = () => new Date(t)
+    /** @type {unknown[]} */
+    const seen = []
+    const collect = partial(async (_dates, opts) => {
+      seen.push(opts.expired())
+      t += SETTLE_DEADLINE_MS
+      seen.push(opts.expired())
+      return { results: new Map(), list: [forest], fixtures: [], report: { oddsapi: 0, overrides: 0, footballdata: 1, thesportsdb: 0, errors: [], skipped: ['TheSportsDB (31 of 31 days)'], validation: { rejected: 0, conflicts: 0, reasons: [] } } }
+    })
+    const saved = vi.fn(store.saveSlate)
+    const fetchHtml = vi.fn(async () => '')
+    const out = await run({ dataDir: null, store: { ...store, saveSlate: saved }, collect, fetchHtml, now, log: partial(quiet), db: async () => db })
+    expect(seen).toEqual([false, true])
+    expect(out).toMatchObject({ settled: 1, deadlineHit: true })
+    expect(saved).toHaveBeenCalled()
+    const [job] = await db.listJobs(5)
+    expect(job).toMatchObject({ type: 'settle', status: 'partial', error: 'deadline reached: skipped TheSportsDB (31 of 31 days)' })
+    expect((await db.getJob(job.id))?.meta).toMatchObject({ deadlineHit: true, skipped: ['TheSportsDB (31 of 31 days)'] })
+    expect(SETTLE_DEADLINE_MS).toBe(240_000)
+  })
+
+  it('iteration 83: a page budget reads as spent once the deadline passes, and says whether that cut a loop short', () => {
+    let late = false
+    const b = deadlineBudget(3, () => late)
+    expect(b.left).toBe(3)
+    b.left--
+    late = true
+    expect(b.left).toBe(0)
+    expect(b.cutShort).toBe(true)
+    const spent = deadlineBudget(0, () => true)
+    expect(spent.left).toBe(0)
+    expect(spent.cutShort).toBe(false)
   })
 
   it('is partial when a result source failed, with its error', async () => {
