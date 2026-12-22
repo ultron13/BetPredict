@@ -1,5 +1,9 @@
 # Roadmap
 
+> **Not the status file any more (2026-12-22).** The roadmap as of 2026-12-09; its open items are carried into the register. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 What remains to make BetPredict a product you can put in front of paying users, in order. Each
 item says why it matters and what it needs. Status as of 2026-12-09; the evidence behind each
 starting point is in ENTERPRISE_AUDIT.md.

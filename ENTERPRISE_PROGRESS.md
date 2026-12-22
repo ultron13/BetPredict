@@ -8,7 +8,7 @@ Never repeat an item marked `[x]`.
 Stack as found (2026-12-18): Express 5 API (`server/`), React 18 + Vite SPA (`src/`), shared
 domain logic (`shared/`), pipeline scripts (`scripts/`), Redis store, Vitest (2,000+ tests),
 Playwright e2e, Vercel Function entry (`api/`). JavaScript checked by `tsc` (`checkJs`, not
-strict).
+strict) at the start; strict everywhere since iterations 14–59 (app, tests and config files).
 
 Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited, not redone) ·
 `[ ]` open · `[>]` deferred to the final phase (owner decision).
@@ -17,6 +17,93 @@ Legend: `[x]` done (this loop) · `[~]` already present before the loop (audited
 in the final phase below, once the app is fully operational. Pick them only when every Phase 1–5
 item and backlog entry that the owner wants is done; `ENTERPRISE_READY` is signalled after the
 final phase, not before.
+
+## Open items: the single register
+
+Every item still open anywhere in the project, checked against the code on 2026-12-22
+(iteration 75). This is the one place that tracks status. Add a new open item here, and record
+decisions, budget changes and test runs in the iteration's entry further down.
+
+The older status files are kept unchanged as history, and because code comments and commits
+cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
+
+| File | What it is now |
+|---|---|
+| `BUILD_STATUS.md` | the product loops' log, 2026-12-05 to 2026-12-18 |
+| `docs/ralph/BACKLOG.md`, `PROGRESS.md`, `REPORT.md` | the hardening loop's backlog (B-01 to B-44), log and report, to 2026-12-14 |
+| `docs/TECHNICAL_DEBT.md`, `docs/ENTERPRISE_ROADMAP.md`, `docs/ENTERPRISE_AUDIT.md` | the 2026-12-09 snapshot of what remained, and its scorecard |
+| `ROADMAP.md` | the go-live strategy (2026-12-07); its open items are below |
+| `CHANGELOG.md` | user-facing changes; still kept current |
+
+### Decisions for the owner
+
+| Item | From | Needs |
+|---|---|---|
+| Free vs Pro tiers (plan model, entitlements, billing, gated routes): see the final phase below | owner, 2026-12-18 | go-live; built last |
+| Email: password reset, email verification, a sign-up that does not reveal registered addresses | B-12 | a transactional email provider (paid; holds user addresses) |
+| Where BetPredict is offered: age verification beyond the self-declared 18+ gate, geo-restriction, licensing and affiliate rules | B-10, ROADMAP §0 | the jurisdictions, and a legal review |
+| Legal pages: terms of use, privacy notice and retention statement (POPIA, GDPR), cookie consent, affiliate disclosure, data-subject requests | ROADMAP §0, ENTERPRISE_ROADMAP P1 | a legal review |
+| Terms of use of the scraped sources: bettingexpert's fixture lists and tipster pages (`bet`) have not been reviewed; confirm the other scraped sources' terms too | this file | a review before relying on them in production |
+| A weekly stake budget for tracked bets (self-exclusion breaks are done: iterations 10, 62, 64) | B-11 | a product and responsible-gambling decision; advisory, since no bets are placed |
+| Require two-step sign-in for administrators in production: `ADMIN_REQUIRE_MFA=1` exists and is off | TECHNICAL_DEBT P1 | a policy decision; turn it on once every admin has enrolled |
+
+### Needs live data, a feed, traffic or the owner's machine
+
+| Item | From | Needs |
+|---|---|---|
+| Commit the first model file once a division gets a "model" verdict (E0: 150 of the 200 scored matches needed, on data to 2026-12-14; about mid-to-late January 2027) | iteration 62 notes | the owner's weekly refit (`history:load`, `model:fit`; Claude does not fetch football-data.co.uk) |
+| Watch the +EV marker on live slates: how many matches a day, and whether marked prices beat the close | Phase 3 | live slates over a few weeks |
+| Seed the graded-prediction archive once from the Blob backups (about 30 more days) | Phase 3 | a run against the live Redis |
+| Closing-line value for handicaps, other totals lines and other markets, and totals outside football | Phase 3 | closing prices for those markets from a feed |
+| A proof-of-work or managed challenge (Vercel BotID, Turnstile) for clients that copy a browser User-Agent | Phase 3 | traffic and `bp_bot_refusals_total` showing the need |
+| Lower the LCP ceiling from 4 s towards 3 s | iteration 69 | once CI's spread is clear: 1.3–1.9 s so far |
+
+### Needs a deployment decision (go-live infrastructure)
+
+| Item | From |
+|---|---|
+| Logs go to stdout only (Vercel's own retention): choose a log store, and set up the alerts in `docs/OPERATIONS.md` (`slo.status = breach`, `request_failed`, `client_error`, `bp_client_errors_total`) | TECHNICAL_DEBT P2, ENTERPRISE_ROADMAP P1 |
+| One Redis, no replica: managed Redis with replication (the daily Blob backup bounds the loss) | TECHNICAL_DEBT P1 |
+| The Docker path (`docker-compose.yml`) has not run behind real TLS with real traffic; production runs on Vercel | TECHNICAL_DEBT P1 |
+| Metrics are per process and in memory, with no tracing; error tracking (e.g. Sentry) is not set up | TECHNICAL_DEBT P2, ROADMAP §3 |
+| Release versioning: no release pipeline or tagged releases | TECHNICAL_DEBT P2 |
+| No SAST engine (CodeQL depends on the GitHub plan) | TECHNICAL_DEBT P3 |
+
+### Code and test debt
+
+| Item | From |
+|---|---|
+| Mixed tickets (I-21) get no AI summaries | B-13 |
+| The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
+| The Builder's LCP (1.5–1.9 s) waits for the slate and the builder chunk; inlining the first slate summary would cut it | iteration 11 |
+| The legacy `error`/`message` members of problem documents can now be dropped from the server (the client reads `type` and `detail` since iteration 73); scripts that read them would need checking first | iteration 73 |
+| `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 and passes on CI; not investigated | iteration 71 |
+| A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
+
+### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
+
+Favourite teams and competitions; notifications (ticket posted, bet settled; never urgency or
+loss-chasing prompts); per-source calibration reports; i18n and an odds-format toggle
+(decimal, fractional, American); a PWA with an offline last slate; SEO pages for predictions;
+an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
+holding funds, and microservices or a message broker at this scale.
+
+### Accepted, not open
+
+The web-font swap shift (iteration 71, decision 2026-12-22: keep `font-display: swap`); the
+operator scripts' plain `console` output (terminal-only tools, iteration 74); odds and
+probabilities rounded with floats for display only (money is exact, B-01).
+
+### Closed since the older files were written
+
+Checked in the code on 2026-12-22, so they are not carried over: type checking is strict
+everywhere (TECHNICAL_DEBT P2, ENTERPRISE_ROADMAP P2); recovery codes can be renewed (B-41,
+`POST /api/auth/mfa/recovery`); admin two-step sign-in can be required (`ADMIN_REQUIRE_MFA`);
+bundle and API p95 budgets are enforced (B-39, `config/budgets.json`) and Web Vitals ceilings
+run in CI (iteration 69); off-host daily backups exist (`cron:backup`, Blob) with two restore
+drills recorded (`docs/BACKUP_AND_RECOVERY.md`); the track record reaches past 31 days through
+the graded-prediction archive (Phase 3); the in-process cache is bounded (B-38); touch targets
+(B-35); structured logging, health checks and SLOs (Phases 1 and 5).
 
 ## Phase 1: Foundation, type safety and reliability
 
@@ -867,6 +954,13 @@ running fully in production. Not out of scope; not to be started early.
   - Follow-up: an alert on `bp_client_errors_total` once production shows its normal rate.
 - `ENTERPRISE_PROGRESS.md` overlaps older state files (`BUILD_STATUS.md`, `ROADMAP.md`,
   `docs/ralph/BACKLOG.md`); consolidate when the loop finishes.
+- [x] Done (iteration 75, 2026-12-22): "Open items: the single register" at the top of this
+  file lists every open item from `BUILD_STATUS.md`, `ROADMAP.md`, `docs/ralph/*`,
+  `docs/TECHNICAL_DEBT.md`, `docs/ENTERPRISE_ROADMAP.md` and this file, each checked against
+  the code; items found already done are listed as closed rather than carried over. The older
+  files keep their content (history, and the IDs code comments cite) under a header that says
+  what they are now and points here. Instructions that said to record status in
+  `BUILD_STATUS.md` (TEST.md, `config/budgets.json`, the earlier loop prompts) point here.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

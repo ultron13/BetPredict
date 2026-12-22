@@ -585,7 +585,7 @@ and 1440 × 900.
 | [x] E2E-14 | Performance at 375 px: the same, with no sideways scrolling (`e2e/mobile.spec.mjs`) |
 | [x] E2E-15 | Core Web Vitals (`e2e/vitals.spec.mjs`, project `vitals`): all 12 pages at 375 px with CPU 4x slower and a slow network keep LCP within `config/budgets.json` `webVitals.lcpMs` (4,000 ms) and CLS under `webVitals.cls` (0.1); a page over a ceiling gets one more load and is judged on the better one |
 
-## 6. Manual smoke check (record the date and result in BUILD_STATUS.md)
+## 6. Manual smoke check (record the date and result in the iteration's entry in ENTERPRISE_PROGRESS.md)
 
 ```bash
 npm run redis && npm run update     # slate fetched; check the per-source status in the output
@@ -601,7 +601,7 @@ npm run server & npm run dev        # http://localhost:5173
 
 ## 7. Recording results
 
-After each iteration, add one line to the BUILD_STATUS.md test log:
+After each iteration, record in its entry in `ENTERPRISE_PROGRESS.md` (until 2026-12-18 this went
+in the BUILD_STATUS.md test log):
 `<date> verify ✅/❌ <passed>/<total>, cov <stmts %>, build ok/fail; e2e <n/a|passed/total>; IDs ticked: …`.
-When a test fails, record the ID, the symptom and the cause under **Bugs / blockers**, then fix
-it. Do not skip, `.only`, `.skip` or lower thresholds to get green.
+When a test fails, record the ID, the symptom and the cause in that entry, then fix it. Do not skip, `.only`, `.skip` or lower thresholds to get green.

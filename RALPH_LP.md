@@ -1,5 +1,10 @@
 # BETPREDICT — Ralph loop: enterprise hardening (resumable, any number of iterations)
 
+> **Status files changed (2026-12-22).** If this loop is run again, read and record open items in
+> "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`, and the iteration's
+> evidence in that file's log, instead of `BUILD_STATUS.md` or `docs/ralph/BACKLOG.md`, which are
+> now history.
+
 You are one iteration of a long-running loop. **Each iteration does one unit of work and
 stops.** You remember nothing from earlier iterations except what is written in the repository,
 so the state files in §2 are your memory: read them first, and leave them correct for the next

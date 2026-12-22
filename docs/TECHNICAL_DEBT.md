@@ -1,5 +1,9 @@
 # Technical debt and known limitations
 
+> **Not the status file any more (2026-12-22).** A snapshot of what remained on 2026-12-09; the items still open are carried into the register, and the ones done since are listed there as closed. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 Everything known to be missing, weak or deferred, as of 2026-12-09 (sweep 15). IDs refer to
 `docs/ralph/BACKLOG.md`. P0 = security hole or data loss; P1 = auth, critical logic, reliability;
 P2 = performance, maintainability, UX; P3 = features. There is **no open P0**.

@@ -1,5 +1,9 @@
 # BETPREDICT hardening: report
 
+> **Not the status file any more (2026-12-22).** The hardening loop's report, to 2026-12-14. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 Branch `ralph/hardening` (from `main` at `38957a4`), refreshed at sweep 31 (2026-12-09). The
 backlog is `docs/ralph/BACKLOG.md`, the log `PROGRESS.md`, and the scorecard
 `docs/ENTERPRISE_AUDIT.md`.

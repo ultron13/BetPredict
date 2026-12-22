@@ -1,5 +1,9 @@
 # BETPREDICT hardening backlog
 
+> **Not the status file any more (2026-12-22).** The hardening loop's backlog (B-01 to B-44, to 2026-12-14); its open and blocked items are carried into the register. Open items and status are tracked in
+> one place: "Open items: the single register" at the top of `ENTERPRISE_PROGRESS.md`. This file
+> is kept unchanged because code comments and commits cite its IDs.
+
 Status: `open` / `done` / `blocked`. Priority P0 (security hole, data corruption, broken
 build) > P1 (auth, authz, critical business logic, reliability) > P2 (performance,
 maintainability, UX, accessibility) > P3 (features, integrations, analytics).

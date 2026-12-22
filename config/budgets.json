@@ -1,5 +1,5 @@
 {
-  "$comment": "S-13 performance budgets (B-39). Checked by `npm run budget` after the build (verify and CI) and, for the live slate, by `npm run smoke:prod`. Raise one only with a reason in BUILD_STATUS.md.",
+  "$comment": "S-13 performance budgets (B-39). Checked by `npm run budget` after the build (verify and CI) and, for the live slate, by `npm run smoke:prod`. Raise one only with a reason here and in ENTERPRISE_PROGRESS.md (BUILD_STATUS.md before 2026-12-19).",
   "mainJs": {
     "rawBytes": 358000,
     "gzipBytes": 118500,
