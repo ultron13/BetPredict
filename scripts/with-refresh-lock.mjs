@@ -30,7 +30,18 @@ export async function withRefreshLock({ acquire, release, run, waitMs = 20 * 60_
   const owner = randomUUID()
   const until = now() + waitMs
   let waited = false
-  while (!(await acquire(owner))) {
+  for (;;) {
+    let got
+    try {
+      got = await acquire(owner)
+    } catch (e) {
+      // Redis unreachable: no other process can be saving slates to it either, and the steps
+      // still write their local snapshot files (fetch-predictions.mjs logs a failed save), as
+      // the cron script did before the lock. Run without it.
+      log(`[lock] could not reach Redis for lock:${LOCK_NAME} (${/** @type {Error} */ (e).message}); running without the lock`)
+      return run()
+    }
+    if (got) break
     if (now() >= until) {
       log(`[lock] another refresh still holds lock:${LOCK_NAME}; gave up after ${Math.round(waitMs / 60_000)} min, nothing run`)
       return EXIT_LOCKED

@@ -44,6 +44,16 @@ describe('withRefreshLock', () => {
     expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/gave up after 1 min/))
   })
 
+  it('runs without the lock when Redis cannot be reached, as the cron script did before (review of PR 311)', async () => {
+    const release = vi.fn()
+    const run = vi.fn(async () => 0)
+    const log = vi.fn()
+    expect(await withRefreshLock({ acquire: async () => { throw new Error('ECONNREFUSED') }, release, run, log })).toBe(0)
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(release).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/could not reach Redis .*ECONNREFUSED.*running without the lock/))
+  })
+
   it('releases the lock when the command throws', async () => {
     const l = lock()
     await expect(withRefreshLock({ ...l, run: async () => { throw new Error('boom') } })).rejects.toThrow('boom')
