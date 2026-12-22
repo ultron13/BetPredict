@@ -15,6 +15,7 @@
 //   conv:{id}                 JSON conversation { id, ownerId, messages[], slip, createdAt, updatedAt }
 //   user:{id}:convs           zset updatedAt → conversation id
 //   user:{id}:mfafail         zset failedAt → attempt id: wrong second-factor codes (iteration 80)
+//   mfa:used:{id}:{t|r}:{step|hash}  claimed with SET NX when a code is spent, short TTL (iteration 81)
 //   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
 //   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
 //   jobs:lastok:<type>        the last job of that type that finished ok (S-10), never trimmed
@@ -801,9 +802,20 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   async function clearMfaFailures(userId) {
     await kv.del(`user:${userId}:mfafail`)
   }
+  /**
+   * Claims one use of a second-factor code (iteration 81, code review F12), atomically: true for
+   * the first caller, false for any other until the claim expires. The user record's lastStep and
+   * recovery list are read, checked and written in separate steps, so two requests at once with
+   * the same code could both pass; this SET NX decides between them.
+   * @param {string} userId @param {'t' | 'r'} kind TOTP time step or recovery-code hash
+   * @param {string} id @param {number} ttlSec
+   */
+  async function claimMfaUse(userId, kind, id, ttlSec) {
+    return kv.setNX(`mfa:used:${userId}:${kind}:${id}`, '1', { ttlSec })
+  }
 
   return {
-    schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures,
+    schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures, claimMfaUse,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, emailExclusion,
     createSession, getSession, revokeSession, revokeUserSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,

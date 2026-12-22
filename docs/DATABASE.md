@@ -25,6 +25,8 @@ until they are deleted.
 | `user:{id}:accas` | sorted set | until deleted; at most 200 | `db.mjs` | accumulator ids by last update |
 | `conv:{id}` | string (JSON) | until deleted; last 100 messages | `db.mjs` | assistant conversation and its slip |
 | `user:{id}:convs` | sorted set | until deleted | `db.mjs` | conversation ids by last update |
+| `user:{id}:mfafail` | sorted set | trimmed to the last hour on read; deleted with the account | `db.mjs` | wrong second-factor codes, for the per-account limit (iteration 80) |
+| `mfa:used:{id}:t:{step}`, `mfa:used:{id}:r:{hash}` | string | 3 minutes (time step) or 1 day (recovery code) | `db.mjs` | a spent code, claimed with SET NX so it works once (iteration 81) |
 | `job:{id}` | string (JSON) | while indexed | `db.mjs` | a job run (fetch, settle, cron steps, backup) |
 | `jobs:index`, `jobs:failures` | sorted sets | latest 200 / up to 500 failures, trimmed on write | `db.mjs` | job ids by start time |
 | `jobs:lastok:{type}` | string (JSON) | permanent, one per job type | `db.mjs` | the last successful job of that type (S-10) |

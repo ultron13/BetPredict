@@ -1086,6 +1086,14 @@ running fully in production. Not out of scope; not to be started early.
   the right code and a recovery code are then refused, the signed-in routes are locked too,
   and an hour later the recovery code works; a right code clears the count and deleting the
   account removes it.
+- [x] **A second-factor code is spent once, even at the same moment (iteration 81, 2026-12-22).**
+  Code review F12: the TOTP step (`lastStep`) and the recovery list are read, checked and
+  written in separate steps, so two sign-ins at once with one code could both pass. `spendSecondFactor`
+  in `server/auth.mjs` now claims the code with `db.claimMfaUse` (Redis `SET NX` on
+  `mfa:used:{user}:t:{step}` for 3 minutes, longer than a code's 90 s validity, or
+  `mfa:used:{user}:r:{hash}` for a day) before writing the record; the loser is refused as a
+  wrong code. Test (fails on the old code): two simultaneous sign-ins with the same code, and with
+  the same recovery code, give one session each time, and seven recovery codes remain.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

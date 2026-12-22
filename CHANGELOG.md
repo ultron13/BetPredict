@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Two-step sign-in: a code or recovery code can be used only once, even by two sign-ins sent
+  at the same moment.
 - Two-step sign-in: after ten wrong codes in an hour, the account accepts no codes for the
   rest of the hour, whichever address they come from.
 - Sources whose terms of use forbid how BetPredict uses them (bettingexpert's fixtures and
