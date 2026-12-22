@@ -128,5 +128,24 @@ test('log which local fallback fonts this machine has', async ({ page }) => {
     return have
   })
   console.log(`vitals fallback fonts on this machine: ${found.join(', ') || 'none'} (the first regular and the first bold are used)`)
+  // How wide the fallback faces draw against Barlow, per weight, on this browser: 1.000 means a
+  // line breaks at the same place before and after the swap.
+  await page.evaluate(() => document.fonts.ready)
+  const widths = await page.evaluate(() => {
+    const sample = "Combined odds multiply the legs' prices and assume the legs are independent. Add selections from the list, from any match's predictions, or ask the assistant. Hit rate 54% of 517 graded headline picks, Saturday 21 December, Arsenal v Chelsea, over 2.5 goals"
+    /** @param {string} family @param {number} weight */
+    const width = (family, weight) => {
+      const el = document.createElement('span')
+      el.style.cssText = `font: ${weight} 16px '${family}'; white-space: nowrap; position: absolute`
+      el.textContent = sample
+      document.body.append(el)
+      const w = el.getBoundingClientRect().width
+      el.remove()
+      return w
+    }
+    return [['Barlow', 'Barlow Fallback'], ['Barlow Semi Condensed', 'Barlow Semi Condensed Fallback']]
+      .flatMap(([real, fallback]) => [400, 500, 600].map((w) => `${real} ${w} ${(width(fallback, w) / width(real, w)).toFixed(4)}`))
+  })
+  console.log(`vitals fallback/Barlow width on ${page.context().browser()?.version()}: ${widths.join(', ')}`)
   expect(Array.isArray(found)).toBe(true)
 })
