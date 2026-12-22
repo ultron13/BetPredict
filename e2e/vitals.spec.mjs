@@ -15,7 +15,7 @@ const { lcpMs: LCP_MS, cls: CLS } = budgets.webVitals
 const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
 
 /** @typedef {{ at: number, value: number, nodes: string[] }} Shift */
-/** @typedef {{ lcp: number, cls: number, shifts?: Shift[] }} Vitals */
+/** @typedef {{ lcp: number, cls: number, shifts?: Shift[], fontsAt?: number }} Vitals */
 /** @typedef {Window & { __vitals: Vitals & { shifts: Shift[] } }} VitalsWindow */
 /** @typedef {PerformanceEntry & { hadRecentInput: boolean, value: number, sources: Array<{ node: Node | null, previousRect: DOMRectReadOnly, currentRect: DOMRectReadOnly }> }} LayoutShift */
 
@@ -26,6 +26,8 @@ const NAMED_SHIFT = 0.005
 function observe() {
   const w = /** @type {VitalsWindow} */ (/** @type {unknown} */ (window))
   w.__vitals = { lcp: 0, cls: 0, shifts: [] }
+  // When the web fonts finished loading: a shift at the same moment is a font swap.
+  document.fonts.addEventListener('loadingdone', () => { w.__vitals.fontsAt = Math.round(performance.now()) })
   /** @param {Node | null} n */
   const name = (n) => {
     if (!n) return '?'
@@ -93,14 +95,14 @@ test(`every page paints within ${LCP_MS} ms (LCP) and shifts under ${CLS} (CLS) 
     // scheduling can delay a single paint, while a real regression repeats.
     if (v.lcp > LCP_MS || v.cls >= CLS) {
       const again = await measure(browser, path)
-      v = { lcp: Math.min(v.lcp, again.lcp), cls: Math.min(v.cls, again.cls), shifts: again.cls < v.cls ? again.shifts : v.shifts }
+      v = { lcp: Math.min(v.lcp, again.lcp), cls: Math.min(v.cls, again.cls), shifts: again.cls < v.cls ? again.shifts : v.shifts, fontsAt: again.fontsAt }
     }
-    results[path] = { lcp: Math.round(v.lcp), cls: Math.round(v.cls * 1000) / 1000, shifts: (v.shifts ?? []).filter((x) => x.value >= NAMED_SHIFT).map((x) => ({ ...x, value: Math.round(x.value * 1000) / 1000 })) }
+    results[path] = { lcp: Math.round(v.lcp), cls: Math.round(v.cls * 1000) / 1000, fontsAt: v.fontsAt, shifts: (v.shifts ?? []).filter((x) => x.value >= NAMED_SHIFT).map((x) => ({ ...x, value: Math.round(x.value * 1000) / 1000 })) }
   }
   // One line per page in the CI log, so a slow drift shows before it crosses a ceiling, and
   // under it each named shift: when, how much, and the elements that moved.
   for (const [path, v] of Object.entries(results)) {
-    console.log(`vitals ${path.padEnd(22)} LCP ${String(v.lcp).padStart(5)} ms  CLS ${v.cls.toFixed(3)}`)
+    console.log(`vitals ${path.padEnd(22)} LCP ${String(v.lcp).padStart(5)} ms  CLS ${v.cls.toFixed(3)}${v.fontsAt ? `  fonts ${v.fontsAt} ms` : ''}`)
     for (const x of v.shifts ?? []) console.log(`vitals   shift ${x.value.toFixed(3)} at ${x.at} ms: ${x.nodes.join(' | ')}`)
   }
   await testInfo.attach('vitals.json', { body: JSON.stringify({ lcpMs: LCP_MS, cls: CLS, pages: results }, null, 2), contentType: 'application/json' })
@@ -109,4 +111,22 @@ test(`every page paints within ${LCP_MS} ms (LCP) and shifts under ${CLS} (CLS) 
     expect.soft(v.lcp, `LCP of ${path} (ms)`).toBeLessThanOrEqual(LCP_MS)
     expect.soft(v.cls, `CLS of ${path}`).toBeLessThan(CLS)
   }
+})
+
+// Which of the fallback faces' local fonts (src/styles.css 'Barlow Fallback') this machine has:
+// the first one found is what text is drawn in until the web fonts arrive, and its metrics decide
+// how much the swap moves. Logged so a machine-only shift can be traced (iteration 71).
+test('log which local fallback fonts this machine has', async ({ page }) => {
+  await page.goto('/responsible-gambling')
+  const found = await page.evaluate(async () => {
+    const names = ['Arial', 'ArialMT', 'Liberation Sans', 'Helvetica Neue', 'Helvetica', 'Roboto']
+    /** @type {string[]} */
+    const have = []
+    for (const n of names) {
+      try { await new FontFace(`probe-${have.length}-${n}`, `local('${n}')`).load(); have.push(n) } catch { /* not installed */ }
+    }
+    return have
+  })
+  console.log(`vitals fallback fonts on this machine: ${found.join(', ') || 'none'} (the first is used)`)
+  expect(Array.isArray(found)).toBe(true)
 })
