@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Data fetching: a site that sends its page very slowly, or sends far too much, can no longer
+  hold up the daily jobs. The time limit now covers the whole download, and pages over 8 MB are
+  refused.
 - Two-step sign-in: a code or recovery code can be used only once, even by two sign-ins sent
   at the same moment.
 - Two-step sign-in: after ten wrong codes in an hour, the account accepts no codes for the

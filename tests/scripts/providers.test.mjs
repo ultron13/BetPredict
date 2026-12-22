@@ -6,7 +6,8 @@ import {
   extractTipLines, parseTeamsFromSlug, tipsFromProvider, scrapeSportsMole, scrapeSportskeeda,
   scrapeSportskeedaSport, parseSportskeedaArticle, SPORTS, providerReport,
 } from '../../scripts/lib/providers.mjs'
-import { fetchWithRetry, getHtml, getJson, pool, retryable, takeRetries } from '../../scripts/lib/http.mjs'
+import { fetchWithRetry, getHtml, getJson, pool, retryable, takeRetries, readCapped, MAX_BODY_BYTES } from '../../scripts/lib/http.mjs'
+import http from 'node:http'
 import { stubNetwork, bettingexpertHtml, sportsMoleIndex, sportsMoleArticle, sportskeedaIndex } from './net.mjs'
 import { partial } from '../fixtures.mjs'
 
@@ -50,6 +51,52 @@ describe('http helpers', () => {
   it('aborts slow requests at the timeout', async () => {
     vi.stubGlobal('fetch', (_u, { signal }) => new Promise((_, rej) => signal.addEventListener('abort', () => rej(new Error('aborted')))))
     await expect(fetchWithRetry('https://slow', { retries: 0, timeoutMs: 10 })).rejects.toThrow('aborted')
+  })
+  // Iteration 82 (code review F5): a real local server, since the bug was in reading the body.
+  /** @param {(res: import('node:http').ServerResponse) => void} handler */
+  const serve = async (handler) => {
+    const srv = http.createServer((_req, res) => handler(res))
+    await new Promise((r) => srv.listen(0, '127.0.0.1', () => r(undefined)))
+    const addr = /** @type {import('node:net').AddressInfo} */ (srv.address())
+    return { url: `http://127.0.0.1:${addr.port}/`, close: () => new Promise((r) => { srv.closeAllConnections(); srv.close(() => r(undefined)) }) }
+  }
+  it('iteration 82: a body that drips in after the headers is cut off at the timeout, and retried', async () => {
+    /** @type {ReturnType<typeof setInterval>[]} */
+    const timers = []
+    let hits = 0
+    const s = await serve((res) => { hits++; res.writeHead(200, { 'content-type': 'text/html' }); res.write('a'); timers.push(setInterval(() => res.write('b'), 50)) })
+    try {
+      const t0 = Date.now()
+      await expect(getHtml(s.url, { timeoutMs: 300, retries: 1, backoffMs: 1 })).rejects.toThrow()
+      expect(Date.now() - t0).toBeLessThan(2000)
+      expect(hits).toBe(2)
+    } finally { timers.forEach(clearInterval); await s.close() }
+  })
+  it('iteration 82: a body over the size cap is refused, whether declared or streamed, and not retried', async () => {
+    let hits = 0
+    const s = await serve((res) => { hits++; res.writeHead(200, { 'content-type': 'text/html' }); res.end('x'.repeat(5000)) })
+    try {
+      await expect(getHtml(s.url, { maxBytes: 4096, retries: 2, backoffMs: 1 })).rejects.toMatchObject({ status: 413, message: 'response larger than 4096 bytes' })
+      expect(hits).toBe(1)
+      expect(await getHtml(s.url, { maxBytes: 5000 })).toHaveLength(5000)
+    } finally { await s.close() }
+    const chunked = await serve((res) => { res.writeHead(200); for (let i = 0; i < 10; i++) res.write('y'.repeat(1000)); res.end() })
+    try {
+      await expect(getHtml(chunked.url, { maxBytes: 4096, retries: 0 })).rejects.toMatchObject({ status: 413 })
+    } finally { await chunked.close() }
+    // Responses with no stream (test doubles) are measured from their text.
+    await expect(readCapped({ text: async () => 'é'.repeat(3) }, 5)).rejects.toMatchObject({ status: 413 })
+    expect(await readCapped({ text: async () => 'ok' }, 5)).toBe('ok')
+    expect(MAX_BODY_BYTES).toBe(8 * 1024 * 1024)
+  })
+  it('iteration 82: getJson parses the capped text; malformed JSON is not retried', async () => {
+    let hits = 0
+    const s = await serve((res) => { hits++; res.writeHead(200, { 'content-type': 'application/json' }); res.end(hits === 1 ? '{"a":1}' : '{nope') })
+    try {
+      expect(await getJson(s.url)).toEqual({ a: 1 })
+      await expect(getJson(s.url, { retries: 2, backoffMs: 1 })).rejects.toThrow(SyntaxError)
+      expect(hits).toBe(2)
+    } finally { await s.close() }
   })
   it('pools work with a concurrency cap and drops failures', async () => {
     let active = 0

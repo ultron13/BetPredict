@@ -55,11 +55,9 @@ showcases the latest winner with a trophy (responsible-gambling risk; `src/pages
 `src/components/dashboard.jsx`); the statistical model is badged "AI" (`scripts/lib/slate.mjs`);
 legs backed only by the market are labelled "Model only" (`shared/accumulators.mjs` `tier`).
 
-**P2, reliability and security (CODE_REVIEW F5-F9):** the fetch timeout does not cover the
-response body and there is no size cap (`scripts/lib/http.mjs`); a settle run has no overall
-deadline against Vercel's 300 s; the stored stats summary can be computed from stale slates; the
-the admin refresh and
-`daily-update.sh` skip the shared Redis lock.
+**P2, reliability (CODE_REVIEW F6, F7, F9; F5 and F8 closed in iterations 80 and 82):** a settle
+run has no overall deadline against Vercel's 300 s; the stored stats summary can be computed
+from stale slates; the admin refresh and `daily-update.sh` skip the shared Redis lock.
 
 **P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
 nearly invisible; Data sources says the model is unavailable while its estimates show; the
@@ -1094,6 +1092,18 @@ running fully in production. Not out of scope; not to be started early.
   `mfa:used:{user}:r:{hash}` for a day) before writing the record; the loser is refused as a
   wrong code. Test (fails on the old code): two simultaneous sign-ins with the same code, and with
   the same recovery code, give one session each time, and seven recovery codes remain.
+- [x] **Fetch time limit covers the whole body, with a size cap (iteration 82, 2026-12-22).**
+  Code review F5: `fetchWithRetry` cleared its timer once the headers arrived, so a site that
+  dripped its body in byte by byte held a fetch or settle run for as long as it liked, and there
+  was no limit on size. `scripts/lib/http.mjs` now reads the body inside the timer
+  (`fetchWithRetry(url, opts, read)`; a race on the abort signal covers readers that ignore it)
+  and through `readCapped`, which refuses more than `maxBytes` (default `MAX_BODY_BYTES`, 8 MB;
+  the largest page read is about 1 MB) by `Content-Length` or while streaming, as a 413 that is
+  not retried. A slow body counts as a timeout and is retried like one. `getHtml` and `getJson`
+  use it; The Odds API and football-data.org clients already read their bodies inside their
+  timers. Tests against a real local server (the first two fail on the old code): a dripping
+  body is cut at 300 ms and retried once; an oversized body, declared or chunked, is refused
+  without a retry; malformed JSON is not retried.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
