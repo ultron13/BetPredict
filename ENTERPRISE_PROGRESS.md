@@ -35,6 +35,49 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 | `ROADMAP.md` | the go-live strategy (2026-12-07); its open items are below |
 | `CHANGELOG.md` | user-facing changes; still kept current |
 
+### From the full review of 2026-12-22 (fix these first)
+
+Four reviews in `docs/research/2026-12-22-*.md` (code, UX and accessibility, product features,
+go-live compliance). Items here were checked against the code; the files hold the rest (51 UX
+findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks).
+
+**P1, wrong grades or money (confirmed by running `docs/research/2026-12-22-code-review-repro/`):**
+
+| Item | Where |
+|---|---|
+| Results matched on team names only: an unplayed match can take the score of an earlier game between the same teams (a first leg, a playoff game), permanently | CODE_REVIEW F1; `scripts/lib/settlement.mjs`, `scripts/lib/results.mjs` (`lookup.mjs`) |
+| Markets graded on full-time goals regardless of period or unit: half-time, first half, corners, cards, team totals; "Draw or Arsenal" graded as a draw; Sports Mole's "First half goals" read as total goals | CODE_REVIEW F2; `shared/predictions.mjs` (`grade.mjs`) |
+| Saved and tracked slips pay quarter-line totals as whole bets (Over 2.75 on 3 goals pays 19.00 instead of 14.50 on 10 at 1.90); European Handicap void in slips but graded in the ledger | CODE_REVIEW F3; `shared/slip.mjs` (`slip.mjs`) |
+| football-data.org's `fullTime` score includes extra time and penalties in knockouts | CODE_REVIEW F4; `scripts/lib/results.mjs` (from the provider's docs, not run) |
+
+**P1, misleading on screen (UX_REVIEW):** the Bet tracker opens on "Won" and the Overview
+showcases the latest winner with a trophy (responsible-gambling risk; `src/pages/Tracker.jsx`,
+`src/components/dashboard.jsx`); the statistical model is badged "AI" (`scripts/lib/slate.mjs`);
+legs backed only by the market are labelled "Model only" (`shared/accumulators.mjs` `tier`).
+
+**P2, reliability and security (CODE_REVIEW F5-F9):** the fetch timeout does not cover the
+response body and there is no size cap (`scripts/lib/http.mjs`); a settle run has no overall
+deadline against Vercel's 300 s; the stored stats summary can be computed from stale slates; the
+second sign-in factor is limited per IP and email, not per account; the admin refresh and
+`daily-update.sh` skip the shared Redis lock.
+
+**P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
+nearly invisible; Data sources says the model is unavailable while its estimates show; the
+Builder's "compounded margin" on fair prices; the help table unstyled and phone numbers not
+tap-to-call; an API outage shown as "not published yet"; dark-theme focus ring missing on the
+current nav item.
+
+**Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** bettingexpert (§12 forbids all
+scraping), SoccerVital and SportsMole terms forbid this use without written permission; showing
+non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
+s15; POPIA registration, privacy notice and PAIA manual. Code that can be built now: a data
+export endpoint, legal-page scaffolding, football-data.org attribution, the NRGP helpline line,
+a check that keeps third-party scripts out.
+
+**Product (PRODUCT_FEATURES, top of its backlog):** a "how we grade and verify" page with a
+published-at time on every pick; an odds-format switch; favourite teams; a per-source record
+page; mixed tickets in the track record.
+
 ### Decisions for the owner
 
 | Item | From | Needs |
@@ -1006,6 +1049,13 @@ running fully in production. Not out of scope; not to be started early.
   `betpredict-settlement`, `betpredict-data-rules` and `betpredict-full-review`. The owner asked
   that skills always be kept current: an iteration that sets up a new repeatable workflow adds
   or updates its skill in the same change (step 6 of `betpredict-iteration`).
+- [x] **Full review with research agents (owner request, 2026-12-22).** Four background agents
+  wrote `docs/research/2026-12-22-{CODE_REVIEW,UX_REVIEW,PRODUCT_FEATURES,GO_LIVE_COMPLIANCE}.md`;
+  the code review's reproduction scripts are kept in `docs/research/2026-12-22-code-review-repro/`
+  (all four reproduce). The confirmed findings head the register ("From the full review").
+  Network limits: most primary sources (regulators, product sites, source terms) were refused
+  by this environment's proxy, so the compliance and product files mark search-only claims; each
+  lists the hosts to allow for a re-check. bettingexpert's terms (§12) were read directly.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
