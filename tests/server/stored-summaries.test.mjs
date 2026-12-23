@@ -113,3 +113,53 @@ describe('scheduled runs store fresh summaries before answering', () => {
     expect(SUMMARY_MAX_AGE_MS).toBeGreaterThan(30 * 60_000)
   })
 })
+
+// Iteration 91 (code review F7): an instance holding slates read before a settle run stored the
+// old figures under the new revision, and every instance served them for up to 35 minutes.
+describe('a summary is never stored under a newer revision than its slates', () => {
+  /** A store whose slates and revision a settle run on another instance can change. */
+  const shared = () => {
+    const s = store()
+    let rev = 7
+    let slates = [day]
+    s.getRev.mockImplementation(async () => rev)
+    s.getSlates.mockImplementation(async () => slates)
+    const settle = () => {
+      const m = match({ id: 'a', result: { status: 'won', score: '2-0', tip: { source: 'sm', market: 'Match Result', pick: 'x' }, tipResults: [] } })
+      slates = [slate(D, [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [m] }])]
+      rev = 13
+    }
+    return { s, settle }
+  }
+
+  it('an instance with an older copy in memory reads the slates again, for the reader and for the store', async () => {
+    const { s, settle } = shared()
+    const a = app(s)
+    await request(a).get('/api/accumulators/history') // the slates are now in this instance's memory
+    expect(s.getSlates).toHaveBeenCalledTimes(1)
+    settle()
+    const [stats, dates] = await Promise.all([request(a).get('/api/stats'), request(a).get('/api/dates')])
+    expect(stats.body.overall.won).toBe(1)
+    expect(dates.body[0].won).toBe(1)
+    expect(s.saved.get('stats')).toMatchObject({ rev: 13, value: { overall: { won: 1 } } })
+    expect(s.saved.get('dates')).toMatchObject({ rev: 13, value: [{ won: 1 }] })
+    expect(s.getSlates).toHaveBeenCalledTimes(2) // read again once, shared by both
+  })
+
+  it('a write that lands while the slates are read leaves the summary at the older revision, so the next reader computes again', async () => {
+    const { s, settle } = shared()
+    const old = [day]
+    s.getSlates.mockImplementationOnce(async () => { settle(); return old })
+    await request(app(s)).get('/api/stats')
+    expect(s.saved.get('stats')).toMatchObject({ rev: 7, value: { overall: { won: 0 } } })
+    expect((await request(app(s)).get('/api/stats')).body.overall.won).toBe(1) // another instance
+    expect(s.saved.get('stats')).toMatchObject({ rev: 13, value: { overall: { won: 1 } } })
+  })
+
+  it('slates whose revision could not be read are not stored', async () => {
+    const { s } = shared()
+    s.getRev.mockImplementationOnce(async () => 7).mockImplementationOnce(async () => { throw new Error('redis down') })
+    expect((await request(app(s)).get('/api/stats')).body.totalMatches).toBe(1)
+    expect(s.saveSummary).not.toHaveBeenCalled()
+  })
+})

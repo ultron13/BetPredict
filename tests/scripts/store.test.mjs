@@ -253,6 +253,19 @@ describe('slate revision and stored summaries (2026-12-15)', () => {
     await store.saveSlate('2026-10-01', slateFor('2026-10-01')) // indexed, then pruned by its own save
     expect(await store.getRev()).toBe(4)
   })
+  it('the revision moves only once a new day is listed (iteration 91)', async () => {
+    const c = await store.getClient()
+    const orig = c.incr
+    /** @type {string[][]} */
+    const listed = []
+    c.incr = /** @type {typeof orig} */ (async (k) => { listed.push(await store.listDates()); return orig.call(c, k) })
+    try {
+      await store.saveSlate('2026-12-14', slateFor('2026-12-14'))
+    } finally {
+      c.incr = orig
+    }
+    expect(listed[0]).toEqual(['2026-12-14'])
+  })
   it('stores and reads a summary for an hour at most', async () => {
     expect(await store.getSummary('stats')).toBeNull()
     await store.saveSummary('stats', { rev: 3, at: 1, value: { a: 1 } })

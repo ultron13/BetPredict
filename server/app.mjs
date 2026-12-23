@@ -252,10 +252,11 @@ export function createApp({
   // depend on the clock too (the 48 h no-result-source mark).
   /**
    * @template T
-   * @param {string} name @param {() => T | Promise<T>} compute @param {{ fresh?: boolean }} [opts]
+   * @param {string} name @param {(slates: Slate[]) => T | Promise<T>} from @param {{ fresh?: boolean }} [opts]
    * @returns {Promise<T>}
    */
-  const summarised = async (name, compute, { fresh = false } = {}) => {
+  const summarised = async (name, from, { fresh = false } = {}) => {
+    const compute = async () => from((await loadRetained()).slates)
     if (!store.getRev || !store.getSummary || !store.saveSummary) return compute()
     let rev
     try {
@@ -266,16 +267,27 @@ export function createApp({
     } catch {
       return compute()
     }
-    const value = await compute()
-    const saved = store.saveSummary(name, { rev, at: Date.now(), value }).catch(() => {})
+    // Iteration 91 (code review F7): this instance's copy of the slates can be older than `rev`.
+    // Read them again then, and store the summary under the revision its own slates were read at:
+    // old figures used to be stored under the new revision, and every instance served them.
+    const kept = cache.get('retained')
+    let retained = await loadRetained()
+    if (retained.rev !== rev && kept) {
+      // Only the copy found old: another summary may already be reading the new one.
+      if (cache.get('retained') === kept) cache.delete('retained')
+      retained = await loadRetained()
+    }
+    const value = await from(retained.slates)
+    if (retained.rev == null) return value
+    const saved = store.saveSummary(name, { rev: retained.rev, at: Date.now(), value }).catch(() => {})
     if (fresh) await saved
     return value
   }
   const statsFor = async (/** @type {number} */ days, /** @type {{ fresh?: boolean }} */ opts = {}) => cached(`stats:${days}`, () => {
-    const compute = async () => computeStats((await loadRetained()).slates, new Date(), { days })
-    return days === RETAIN_DAYS ? summarised('stats', compute, opts) : compute()
+    const from = (/** @type {Slate[]} */ slates) => computeStats(slates, new Date(), { days })
+    return days === RETAIN_DAYS ? summarised('stats', from, opts) : loadRetained().then((r) => from(r.slates))
   })
-  const datesIndex = (/** @type {{ fresh?: boolean }} */ opts = {}) => cached('dates:summary', () => summarised('dates', async () => summariseSlates((await loadRetained()).slates).sort((a, b) => b.date.localeCompare(a.date)), opts))
+  const datesIndex = (/** @type {{ fresh?: boolean }} */ opts = {}) => cached('dates:summary', () => summarised('dates', (slates) => summariseSlates(slates).sort((a, b) => b.date.localeCompare(a.date)), opts))
   // After a scheduled run: drop this instance's copies and store freshly computed summaries, so
   // readers on cold instances find them instead of waiting 2-3 s to compute them.
   const warmSummaries = async (/** @type {string} */ task) => {
@@ -288,11 +300,13 @@ export function createApp({
   const isSlate = (s) => s != null
   const loadRetained = () =>
     cached('retained', async () => {
+      // Read before the slates, so it is never newer than they are; null when it is not known.
+      const rev = store.getRev ? await store.getRev().catch(() => null) : null
       const dates = await store.listDates()
       const raw = store.getSlates ? await store.getSlates(dates) : (await Promise.all(dates.map((d) => store.getSlate(d)))).filter(isSlate)
       // Normalised on read: the assistant, its tools and the stats never see the retired
       // placeholder model's seeded numbers (shared/predictions.mjs).
-      return { dates, slates: raw.map(normalizeSlate) }
+      return { rev, dates, slates: raw.map(normalizeSlate) }
     })
   // The next two days' slates, saved ahead outside the dated index (I-20): the app shows them
   // as Tomorrow and the day after, so the assistant's tools can reach them too.
