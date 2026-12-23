@@ -327,7 +327,7 @@ describe('results collection', () => {
   it('ignores missing and non-numeric scores', () => {
     const { map, put } = createResultsMap()
     put('A', 'B', null, 1); put('A', 'B', '', 1); put('A', 'B', 'x', 1); put('A', 'B', '2', '1')
-    expect([...map.values()]).toEqual([{ hg: 2, ag: 1 }])
+    expect([...map.values()]).toEqual([{ hg: 2, ag: 1, date: null }])
   })
 
   it('merges odds-api scores, overrides and TheSportsDB (test key by default)', async () => {
@@ -346,9 +346,9 @@ describe('results collection', () => {
       [/eventsday\.php\?d=2026-12-03/, { status: 403, body: 'disabled' }],
     ])
     const { results, report } = await collectResults(['2026-12-01', '2026-12-02', '2026-12-03'], { dataDir: dir })
-    expect(results.get('celtics|knicks')).toEqual({ hg: 110, ag: 101, source: 'The Odds API' })
-    expect(results.get('leeds|hull')).toEqual({ hg: 3, ag: 0, source: 'Manual override' })
-    expect(results.get('arsenal|chelsea')).toEqual({ hg: 2, ag: 1, source: 'TheSportsDB' })
+    expect(results.get('celtics|knicks')).toEqual({ hg: 110, ag: 101, source: 'The Odds API', date: null })
+    expect(results.get('leeds|hull')).toEqual({ hg: 3, ag: 0, source: 'Manual override', date: null })
+    expect(results.get('arsenal|chelsea')).toEqual({ hg: 2, ag: 1, source: 'TheSportsDB', date: '2026-12-01' })
     expect(report).toMatchObject({ oddsapi: 1, overrides: 1, thesportsdb: 1 })
     expect(report.errors[0]).toMatch(/thesportsdb 2026-12-03: HTTP 403/)
     expect(f.mock.calls.some(([u]) => String(u).includes('/json/123/'))).toBe(true)

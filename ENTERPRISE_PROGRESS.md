@@ -45,7 +45,6 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 
 | Item | Where |
 |---|---|
-| Results matched on team names only: an unplayed match can take the score of an earlier game between the same teams (a first leg, a playoff game), permanently | CODE_REVIEW F1; `scripts/lib/settlement.mjs`, `scripts/lib/results.mjs` (`lookup.mjs`) |
 | Markets graded on full-time goals regardless of period or unit: half-time, first half, corners, cards, team totals; "Draw or Arsenal" graded as a draw; Sports Mole's "First half goals" read as total goals | CODE_REVIEW F2; `shared/predictions.mjs` (`grade.mjs`) |
 | Saved and tracked slips pay quarter-line totals as whole bets (Over 2.75 on 3 goals pays 19.00 instead of 14.50 on 10 at 1.90); European Handicap void in slips but graded in the ledger | CODE_REVIEW F3; `shared/slip.mjs` (`slip.mjs`) |
 | football-data.org's `fullTime` score includes extra time and penalties in knockouts | CODE_REVIEW F4; `scripts/lib/results.mjs` (from the provider's docs, not run) |
@@ -1130,6 +1129,21 @@ running fully in production. Not out of scope; not to be started early.
   `daily-update.sh` runs fetch and settle through it. Tests (the admin one fails on the old
   code): refusal while held, the lock held for the run and released after it; the wrapper's
   run, wait, give-up and release-on-error paths.
+- [x] **A score settles only the game it belongs to (iteration 85, 2026-12-23).** Code review F1
+  (P1): the results map was keyed by team names alone, so a pending match took any score of
+  the same pairing in the window (a cup tie's first leg a week earlier, an NBA playoff game two
+  days earlier), even before kick-off, and the grade was permanent. Now: each stored score
+  keeps its date (`ResultScore.date`); `lookup` takes an exact-name hit only when its date is
+  within a day of the match's day (`matchDay`: kick-off date, else its own date, else the
+  slate's), and the dated list is searched over the same three days; `addResult` treats the
+  same pairing on dates more than a day apart as another game (its row joins the list, no
+  conflict counted); `settleSlate` grades no match that has not kicked off (`notStarted`: a
+  future kick-off, or a match day after today when none is stated). Undated manual overrides
+  still fit any day. The review's reproduction (`docs/research/2026-12-22-code-review-repro/lookup.mjs`)
+  now settles nothing. Tests (`tests/scripts/settle-dates.test.mjs`, all fail on the old code):
+  the first-leg scenario, two dates of one pairing, the day-either-side tolerance and
+  overrides, the kick-off guard, the match day. Matches settled wrongly before this stay as
+  they are (settled headlines are never re-graded); `npm run unsettle` can reopen a known one.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

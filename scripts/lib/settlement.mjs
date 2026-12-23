@@ -3,6 +3,7 @@
 import { pickHeadline, settleTip, gradeTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
 import { sameFixture, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
 import { addDays } from '../../shared/dates.mjs'
+import { nearDates } from './results.mjs'
 
 export { pickHeadline, settleTip }
 
@@ -22,8 +23,12 @@ export { pickHeadline, settleTip }
  * Look up a final score, tolerating reversed home/away ordering between sources.
  * Exact (punctuation-free) names first. Then, when a dated `list` is given, team-name variants
  * ("Nottm Forest" ↔ "Nottingham Forest FC", shared/identity.mjs) among the results of the
- * slate's date and the next day (late kick-offs), plus undated ones. A fixture that fits more
- * than one result is left pending: grading the wrong match is worse than waiting.
+ * match's date and the days either side (sources date games in different time zones), plus
+ * undated ones. A fixture that fits more than one result is left pending: grading the wrong
+ * match is worse than waiting.
+ * Iteration 85 (code review F1): an exact-name hit counts only when its date, if it has one,
+ * is within a day of `date`. Before, a pending match took any score of the same pairing in the
+ * results window, such as a cup tie's first leg a week earlier, and the grade was permanent.
  * @param {Map<string, ResultScore>} results
  * @param {string | null | undefined} home @param {string | null | undefined} away
  * @param {{ list?: ResultRow[], date?: string | null }} [opts]
@@ -31,12 +36,13 @@ export { pickHeadline, settleTip }
  */
 export function lookup(results, home, away, { list = [], date = null } = {}) {
   const tag = (/** @type {{ source?: string }} */ r) => (r.source ? { source: r.source } : {})
+  const fits = (/** @type {ResultScore} */ r) => !r.date || !date || nearDates(r.date, date)
   const a = results.get(`${normName(home)}|${normName(away)}`)
-  if (a) return { hg: a.hg, ag: a.ag, ...tag(a) }
+  if (a && fits(a)) return { hg: a.hg, ag: a.ag, ...tag(a) }
   const b = results.get(`${normName(away)}|${normName(home)}`)
-  if (b) return { hg: b.ag, ag: b.hg, ...tag(b) } // reversed: swap
+  if (b && fits(b)) return { hg: b.ag, ag: b.hg, ...tag(b) } // reversed: swap
   if (!list.length || !date) return null
-  const days = new Set([date, addDays(date, 1)])
+  const days = new Set([addDays(date, -1), date, addDays(date, 1)])
   /** @type {ResultScore[]} */
   const hits = []
   for (const r of list) {
@@ -94,6 +100,25 @@ export function settleMatch(match, score, now = new Date().toISOString()) {
 }
 
 /**
+ * The day a match is played: its kick-off date when stated, else its own date, else its slate's.
+ * @param {SetMatch} m @param {string} slateDate
+ */
+export const matchDay = (m, slateDate) => kickoffDate(m) ?? m.matchDate ?? slateDate
+
+/**
+ * Whether a match is still to start at `now`: a stated kick-off in the future, or, with none,
+ * a match day after now's date. Such a match keeps no score (iteration 85).
+ * @param {SetMatch} m @param {string} slateDate @param {string | undefined} now
+ */
+export function notStarted(m, slateDate, now = new Date().toISOString()) {
+  const t = Date.parse(now)
+  if (!Number.isFinite(t)) return false
+  const k = typeof m.kickoffUtc === 'string' ? Date.parse(m.kickoffUtc) : NaN
+  if (Number.isFinite(k)) return k > t
+  return matchDay(m, slateDate) > now.slice(0, 10)
+}
+
+/**
  * Settle every match in a slate. Returns { settled, backfilled } counts. `list` is the dated
  * result list from collectResults, used for name variants on the slate's own date.
  * @param {SetSlate} slate @param {Map<string, ResultScore>} results @param {string} [now]
@@ -105,7 +130,9 @@ export function settleSlate(slate, results, now, list = []) {
   for (const sport of slate.sports) {
     for (const m of sport.matches) {
       const wasSettled = Boolean(m.result)
-      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away, { list, date: slate.slateDate }), now)) continue
+      // Iteration 85: a match that has not kicked off is never graded, whatever the results say.
+      if (!wasSettled && notStarted(m, slate.slateDate, now)) continue
+      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away, { list, date: matchDay(m, slate.slateDate) }), now)) continue
       if (wasSettled) backfilled++
       else settled++
     }

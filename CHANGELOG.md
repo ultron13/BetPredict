@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Settlement no longer grades a match with the score of an earlier game between the same teams
+  (a cup tie's first leg, a playoff game), and never grades a match before it has kicked off.
 - Admin "Refresh now" and the host's daily cron script take the same lock as the scheduled updates,
   so two refreshes can no longer overwrite each other's slate. A refresh started while another is
   running is refused (admin) or waits, then skips (cron script).
