@@ -232,3 +232,25 @@ test('a link to a date the app does not hold says so, not that the service is do
   await page.goto('/predictions?date=2026-13-45')
   await expect(page.getByRole('heading', { name: 'That address has no valid date' })).toBeVisible()
 })
+
+// UX review B-3 (2026-12-22): with four legs the combined odds, stake and Save were below the
+// fold of the slip's own scroll area, so adding a leg showed no change.
+test('Builder: with six legs the totals and Save stay in view, and no focused field hides under them', async ({ page }) => {
+  await adult(page)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/builder')
+  const matches = page.locator('.pick-match')
+  await expect(matches.nth(5)).toBeVisible()
+  for (let i = 0; i < 6; i++) await matches.nth(i).getByRole('button', { name: /^Add / }).first().click()
+  const slip = page.getByRole('region', { name: 'Your accumulator' })
+  await expect(slip.getByText('6 of', { exact: false }).first()).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(slip.getByText('Combined odds', { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(slip.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 })
+  const foot = slip.locator('.slip-foot')
+  for (const field of await slip.getByLabel('Your price').all()) {
+    await field.focus()
+    const [f, b] = [await field.boundingBox(), await foot.boundingBox()]
+    expect((f?.y ?? 0) + (f?.height ?? 0)).toBeLessThanOrEqual((b?.y ?? 0) + 1)
+  }
+})

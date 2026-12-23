@@ -50,8 +50,7 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 **P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
 prices and the help table (iteration 96). Open: dark-theme focus ring missing on the current nav
-item (X-5); Builder picks do not say which prices are fair (B-2) and its totals scroll out of
-view (B-3); no track record per source on Data sources (S-2); phone page titles cut short (X-6).
+item (X-5); no track record per source on Data sources (S-2); phone page titles cut short (X-6).
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1251,6 +1250,15 @@ running fully in production. Not out of scope; not to be started early.
   uses `data-table` and reads as cards on phones. The forecaster scores table had the same missing
   style. Limit: a saved copy dated today shows no outage notice; Data sources still says how the
   slate was served.
+- [x] **Builder: which prices are fair, and totals in view (iteration 97, 2026-12-23).** UX review
+  B-2, B-3. Each pick uses `OddsDisplay`, so "fair" and "est." prices are marked as in the slip,
+  with a one-line key above the list, and screen readers hear "estimated chance" before the
+  percentage. Combined odds, estimated chance, return, stake and Save are one block
+  (`.slip-foot`), sticky at the bottom of the slip where it scrolls inside itself (over 1,100 px
+  wide, 640 px tall); the slip is shorter so the block is on screen before the page scrolls, and
+  `scroll-padding` keeps a focused field clear of it. Tests: `builder.test.jsx`, and
+  `features.spec.mjs` (six legs at 1280 x 720). Limit: on phones and with the assistant open below
+  1,700 px the slip does not scroll inside itself, so the block sits after the legs as before.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

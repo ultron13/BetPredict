@@ -137,7 +137,7 @@ export function OddsDisplay({ odds, kind }) {
   if (typeof odds !== 'number' || !Number.isFinite(odds)) return <span className="odds odds--none" title="No odds published by this source">—</span>
   return (
     <span className={`odds odds--${kind}`} title={(kind && /** @type {Record<string, string>} */ (ODDS_KIND_LABEL)[kind]) || 'Odds'}>
-      <span className="num">{fmtOdds(odds)}</span>
+      <span className="num">{fmtOdds(odds)}</span>{' '}
       {(kind === 'model-fair' || kind === 'estimate') && <span className="odds-kind">{kind === 'estimate' ? 'est.' : 'fair'}</span>}
     </span>
   )
