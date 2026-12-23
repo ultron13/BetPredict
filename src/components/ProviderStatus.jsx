@@ -4,6 +4,7 @@
 import { CircleCheck, CircleAlert, CircleX, CircleDashed, CircleMinus, CirclePause } from 'lucide-react'
 import { ICON } from './ui.jsx'
 import { PROVIDERS } from '../lib/catalog.js'
+import { fmtDateShort } from '../lib/format.js'
 
 /** @type {Record<string, { Icon: import('lucide-react').LucideIcon, label: string }>} */
 const STATUS = {
@@ -50,16 +51,35 @@ export function validationNote(rep) {
   return parts.length ? `${parts.join('; ')} by validation` : null
 }
 
+/**
+ * What the model row says when the slate has its estimates: the fit and the leagues it covers
+ * (S-1, 2026-12-22: the row read "Not yet fitted" beside 12 retrieved estimates).
+ * @param {Array<{ league?: string | null, modelInfo?: unknown }>} matches
+ */
+export function modelRow(matches) {
+  const mine = matches.filter((m) => m.modelInfo)
+  if (!mine.length) return null
+  const fitted = mine.map((m) => /** @type {{ fitDate?: string }} */ (m.modelInfo).fitDate).filter((d) => d != null).sort().at(-1)
+  const leagues = [...new Set(mine.map((m) => m.league).filter(Boolean))].sort()
+  return {
+    method: `Dixon–Coles model${fitted ? `, fitted ${fmtDateShort(fitted)}` : ''}`,
+    sports: 'Football',
+    supplies: `Match probabilities and fair prices${leagues.length ? ` in ${leagues.join(', ')}` : ''}`,
+  }
+}
+
 /** Provider rows for a slate: static description + that slate's ingest record + counts. */
 /**
  * @param {object | null | undefined} slate the slate; its ingest record (`ingest.providers`) is read as stored
- * @param {Array<{ link?: string | null, tips: Array<{ source?: string, retired?: boolean }> }>} matches
+ * @param {Array<{ link?: string | null, league?: string | null, modelInfo?: unknown,
+ *   tips: Array<{ source?: string, retired?: boolean }> }>} matches
  */
 export function providerRows(slate, matches) {
   const raw = slate && 'ingest' in slate ? slate.ingest : null
   const ingest = /** @type {{ providers?: Record<string, ProviderRun> } | null} */ (raw && typeof raw === 'object' ? raw : null)
   const report = ingest?.providers || {}
-  return PROVIDERS.map((p) => {
+  return PROVIDERS.map((base) => {
+    const p = base.id === 'model' ? { ...base, ...modelRow(matches) } : base
     const rep = report[p.reportKey]
     const mine = (/** @type {(typeof matches)[number]} */ m) => m.tips.filter((t) => t.source != null && p.tipSources.includes(t.source))
     const items = p.id === 'bettingexpert'

@@ -1,18 +1,20 @@
 // Responsible gambling: what BetPredict is and is not, warning signs, tools, and where
 // to get free help (backlog B3). Organisations are listed with their own websites so
 // readers can confirm current numbers there.
+import { Phone } from 'lucide-react'
 import { Panel, TableScroll } from '../components/ui.jsx'
 
 const ext = { target: '_blank', rel: 'noreferrer noopener' }
 
+/** `tel` is `phone` as digits, for the call link. @type {Array<{ region: string, name: string, what: string, url: string, phone?: string, tel?: string }>} */
 export const HELP = [
   { region: 'Anywhere', name: 'Gambling Therapy', what: 'Free online support and live chat in several languages', url: 'https://www.gamblingtherapy.org' },
   { region: 'Anywhere', name: 'Gamblers Anonymous', what: 'Peer support meetings worldwide', url: 'https://www.gamblersanonymous.org' },
-  { region: 'South Africa', name: 'National Responsible Gambling Programme', what: 'Free, confidential counselling: 0800 006 008', url: 'https://responsiblegambling.org.za' },
-  { region: 'United Kingdom', name: 'National Gambling Helpline (GamCare)', what: 'Free, 24/7: 0808 8020 133', url: 'https://www.gamcare.org.uk' },
+  { region: 'South Africa', name: 'National Responsible Gambling Programme', what: 'Free, confidential counselling', phone: '0800 006 008', tel: '0800006008', url: 'https://responsiblegambling.org.za' },
+  { region: 'United Kingdom', name: 'National Gambling Helpline (GamCare)', what: 'Free, 24/7', phone: '0808 8020 133', tel: '08088020133', url: 'https://www.gamcare.org.uk' },
   { region: 'United Kingdom', name: 'GAMSTOP', what: 'Self-exclusion from UK-licensed gambling sites', url: 'https://www.gamstop.co.uk' },
-  { region: 'United States', name: 'National Problem Gambling Helpline', what: 'Free, 24/7: 1-800-GAMBLER', url: 'https://www.ncpgambling.org' },
-  { region: 'Australia', name: 'Gambling Help Online', what: 'Free, 24/7: 1800 858 858', url: 'https://www.gamblinghelponline.org.au' },
+  { region: 'United States', name: 'National Problem Gambling Helpline', what: 'Free, 24/7', phone: '1-800-GAMBLER', tel: '18004262537', url: 'https://www.ncpgambling.org' },
+  { region: 'Australia', name: 'Gambling Help Online', what: 'Free, 24/7', phone: '1800 858 858', tel: '1800858858', url: 'https://www.gamblinghelponline.org.au' },
 ]
 
 export default function ResponsibleGambling() {
@@ -55,7 +57,7 @@ export default function ResponsibleGambling() {
 
       <Panel title="Free, confidential help" id="rg-4">
         <TableScroll className="table-scroll">
-          <table className="table">
+          <table className="data-table help-table">
             <caption className="sr-only">Support organisations by region</caption>
             <thead><tr><th scope="col">Where</th><th scope="col">Organisation</th><th scope="col">What they offer</th></tr></thead>
             <tbody>
@@ -63,7 +65,10 @@ export default function ResponsibleGambling() {
                 <tr key={h.name}>
                   <td>{h.region}</td>
                   <th scope="row"><a href={h.url} {...ext}>{h.name}</a></th>
-                  <td>{h.what}</td>
+                  <td>
+                    {h.what}
+                    {h.phone && <a className="help-phone" href={`tel:${h.tel}`}><Phone size={14} aria-hidden="true" /> Call {h.phone}</a>}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -40,7 +40,7 @@ describe('model provenance (M13-1)', () => {
     expect(buildConsensus(m).model).toBeNull()
     expect(modelProbs(m)).toBeNull()
     render(<SignalComparison match={m} />)
-    expect(screen.getByText('Model unavailable: no fitted model yet.')).toBeInTheDocument()
+    expect(screen.getByText('The model does not cover this match.')).toBeInTheDocument()
   })
 
   it('leaves out the backtest sentence when its numbers are missing; two-way forecasts map to home/away', () => {

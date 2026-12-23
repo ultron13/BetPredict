@@ -518,7 +518,12 @@ describe('responsible gambling (B3)', () => {
     await screen.findByRole('link', { name: 'Gambling Therapy' }) // the page loads on demand (I-09)
     expect(window.location.pathname).toBe('/responsible-gambling')
     expect(screen.getByRole('link', { name: 'Gambling Therapy' })).toHaveAttribute('href', 'https://www.gamblingtherapy.org')
-    expect(screen.getByText(/0800 006 008/)).toBeInTheDocument()
+    // RG-1: each number is one tap to call.
+    const calls = screen.getAllByRole('link', { name: /^Call / }).map((a) => [a.textContent?.trim(), a.getAttribute('href')])
+    expect(calls).toEqual([
+      ['Call 0800 006 008', 'tel:0800006008'], ['Call 0808 8020 133', 'tel:08088020133'],
+      ['Call 1-800-GAMBLER', 'tel:18004262537'], ['Call 1800 858 858', 'tel:1800858858'],
+    ])
     expect(screen.queryByRole('status', { name: 'Loading predictions' })).toBeNull() // shown even with no data
   })
 })

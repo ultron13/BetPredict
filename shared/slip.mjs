@@ -556,7 +556,10 @@ export function slipSummary({ legs = [], stake = null } = {}) {
     })
   }
   if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. Enter your bookmaker's price to see combined odds.` })
-  const estimated = legs.filter((l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind ?? '')).length
+  const fair = (/** @type {SlipLeg} */ l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind ?? '')
+  const estimated = legs.filter(fair).length
+  // Only a bookmaker's price carries a margin, so fair prices are left out of it (B-1, 2026-12-22).
+  const bookPriced = legs.filter((l) => isValidOdds(legOdds(l)) && !fair(l)).length
   if (estimated) warnings.push({ code: 'estimated_prices', text: `${estimated} of ${legs.length} prices are model or estimated fair prices, not bookmaker odds. Enter your bookmaker's prices for an accurate return.` })
 
   return {
@@ -567,11 +570,13 @@ export function slipSummary({ legs = [], stake = null } = {}) {
     profit: returns != null && s != null ? subMoney(returns, s) : null,
     chance,
     chanceMethod: chance == null ? null : repeats ? 'joint' : 'independent',
-    impliedChance: complete ? impliedChance(valid) : null,
+    // With fair prices only, this is the estimate again, not something a bookmaker's prices imply.
+    impliedChance: complete && bookPriced ? impliedChance(valid) : null,
+    bookPriced,
     riskBand: chance == null ? null : riskBand(chance)?.label ?? null,
     oneInN: chance == null ? null : oneInN(chance),
     marginPerLeg: TYPICAL_MARGIN,
-    compoundedMargin: legs.length ? compoundedMargin(TYPICAL_MARGIN, legs.length) : null,
+    compoundedMargin: bookPriced ? compoundedMargin(TYPICAL_MARGIN, bookPriced) : null,
     userPriced: legs.filter((l) => isValidOdds(l.userOdds)).length,
     warnings,
   }

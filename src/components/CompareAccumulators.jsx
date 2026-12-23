@@ -34,7 +34,7 @@ export default function CompareAccumulators({ slips, onClose }) {
     ['Estimated chance', (s) => fmtChance(s.chance)],
     ['Chance band', (s) => s.riskBand ?? '—'],
     ['Chance the prices imply', (s) => fmtChance(s.impliedChance)],
-    ['Bookmaker margin, compounded', (s) => fmtChance(s.compoundedMargin)],
+    ['Typical bookmaker margin', (s) => (s.compoundedMargin != null ? `about ${Math.round(s.compoundedMargin * 100)}%` : 'None: fair prices')],
     ['Stake → return', (s, i) => (s.stake != null ? `${money(s.stake, slips[i].currency)} → ${money(s.returns, slips[i].currency)}` : '—')],
   ]
   return (

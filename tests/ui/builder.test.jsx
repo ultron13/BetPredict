@@ -370,13 +370,14 @@ describe('Builder page', () => {
     const dc = api.slip.legs[1].odds
     await waitFor(() => expect(within(slip).getByText(money(Math.round(100 * 2 * dc * 100) / 100, 'R'))).toBeInTheDocument())
     expect(prices[0].closest('label')).toHaveClass('is-set')
-    // ALG-AC-06: the chance band, the prices' implied chance and the compounded margin (2 legs at 5 %).
+    // ALG-AC-06: the chance band, the prices' implied chance and the typical margin (one leg
+    // at the user's price, 5 %; the other is a fair price, which has none).
     const sum = slipSummary(api.slip)
     const fig = (dt) => within(slip).getByText(dt, { selector: 'dt' }).nextElementSibling
     expect(fig('Chance band')).toHaveTextContent(sum.riskBand)
     expect(fig('Chance the prices imply')).toHaveTextContent(`${(sum.impliedChance * 100).toPrecision(2)}%`)
-    expect(fig('Bookmaker margin, compounded')).toHaveTextContent('9.8%')
-    expect(within(slip).getByText(/typical 5% per leg/)).toBeInTheDocument()
+    expect(fig('Typical bookmaker margin')).toHaveTextContent('about 5%')
+    expect(within(slip).getByText(/typical 5% on one leg, it is about 19% on four/)).toBeInTheDocument()
     expect(slip).not.toHaveTextContent(/expected value|\bEV\b/i)
     // Half-typed input stays in the box but does not count as a price.
     fireEvent.change(prices[0], { target: { value: '' } })

@@ -501,6 +501,21 @@ describe('provider rows show what feed validation left out', () => {
   })
 })
 
+describe('S-1: the model row says what the slate shows', () => {
+  it('names the fit and its leagues when there are estimates, and claims nothing about fitting when there are none', async () => {
+    const { providerRows } = await import('../../src/pages/Sources.jsx')
+    const row = (/** @type {Parameters<typeof providerRows>[1]} */ ms) => providerRows(null, ms).find((r) => r.id === 'model')
+    expect(row([
+      { league: 'Serie A', modelInfo: { fitDate: '2026-12-07' }, tips: [] },
+      { league: 'Premier League', modelInfo: { fitDate: '2026-12-01' }, tips: [] },
+      { league: 'Eredivisie', tips: [] },
+    ])).toMatchObject({ method: expect.stringMatching(/^Dixon–Coles model, fitted .*7 Dec/), sports: 'Football', supplies: 'Match probabilities and fair prices in Premier League, Serie A' })
+    const none = row([{ league: 'Eredivisie', tips: [] }])
+    expect(none).toMatchObject({ supplies: 'No model probabilities on this slate' })
+    expect(JSON.stringify(none)).not.toMatch(/not yet fitted/i)
+  })
+})
+
 describe('provider rows never count retired placeholder picks', () => {
   it('a provider with only retired picks is inactive with a note, not "Retrieved"', async () => {
     const { providerRows } = await import('../../src/pages/Sources.jsx')

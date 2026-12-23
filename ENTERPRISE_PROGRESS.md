@@ -48,10 +48,10 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 **P2, reliability:** all fixed (F5 to F9, iterations 80 and 82–84, 91).
 
 **P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
-(iteration 90). Open: Data sources says the model is unavailable while its estimates show; the
-Builder's "compounded margin" on fair prices; the help table unstyled and phone numbers not
-tap-to-call; an API outage shown as "not published yet"; dark-theme focus ring missing on the
-current nav item.
+(iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
+prices and the help table (iteration 96). Open: dark-theme focus ring missing on the current nav
+item (X-5); Builder picks do not say which prices are fair (B-2) and its totals scroll out of
+view (B-3); no track record per source on Data sources (S-2); phone page titles cut short (X-6).
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1240,6 +1240,17 @@ running fully in production. Not out of scope; not to be started early.
   HMAC with `MFA_KEY` when it is set, else SHA-256. The limit itself is unchanged; the counts
   start again once at the deploy. Tests: `tests/server/rate-store.test.mjs`. Limits: backups
   made earlier are not rewritten, but go as newer ones replace them (the newest 30 are kept); the other limiters still name the network (IP).
+- [x] **Four screens that misled (iteration 96, 2026-12-23).** UX review X-4, S-1, B-1, B-4, RG-1.
+  (1) `StaleSlateNotice` takes the slate's `origin`: an old saved copy shown because the API is
+  down says the live data cannot be reached, and `ErrorState` links System health. (2) `modelRow`
+  (`ProviderStatus.jsx`) fills the model's row from the slate's `modelInfo` (fit date, leagues);
+  with no estimates the row claims nothing about fitting, and the run's note gives the reason.
+  (3) `slipSummary` counts `bookPriced` legs: the assumed 5% margin applies to those only, and the
+  margin and "chance the prices imply" are left out when every price is fair (Builder, comparison,
+  assistant). (4) Helpline numbers are `tel:` links that never break across lines; the help table
+  uses `data-table` and reads as cards on phones. The forecaster scores table had the same missing
+  style. Limit: a saved copy dated today shows no outage notice; Data sources still says how the
+  slate was served.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

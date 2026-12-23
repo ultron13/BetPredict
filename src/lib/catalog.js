@@ -79,7 +79,8 @@ export const PROVIDERS = [
   },
   {
     id: 'model', name: 'BetPredict Model', url: '', kind: 'model',
-    method: 'Not yet fitted', sports: '—', supplies: 'Unavailable: no model probabilities are published until a fitted model is validated',
+    // What the row says without model estimates; providerRows fills it in from the slate's own (S-1).
+    method: 'Platform-generated', sports: '—', supplies: 'No model probabilities on this slate',
     reportKey: 'model', tipSources: ['model'],
   },
 ]

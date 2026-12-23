@@ -367,7 +367,7 @@ export function SignalComparison({ match }) {
             {match.modelInfo ? <ModelProvenance info={/** @type {ModelInfo} */ (match.modelInfo)} /> : null}
           </>
         ) : (
-          <p className="muted">Model unavailable: no fitted model yet.</p>
+          <p className="muted">The model does not cover this match.</p>
         )}
       </div>
     </div>

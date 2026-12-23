@@ -61,7 +61,7 @@ export function ProbabilityScores({ scores }) {
   return (
     <>
       <TableScroll className="table-scroll">
-        <table className="table">
+        <table className="data-table">
           <caption className="sr-only">Average proper scores of each forecaster (lower is better)</caption>
           <thead>
             <tr>
