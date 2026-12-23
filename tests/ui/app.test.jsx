@@ -174,6 +174,13 @@ describe('App — live API', () => {
     expect(within(nav()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     window.history.back()
     await waitFor(() => expect(window.location.pathname).toBe('/sources'))
+    // X-3: the menu is in sections, with Responsible gambling outside them.
+    const links = (name) => within(within(nav()).getByRole('list', { name })).getAllByRole('link').map((a) => a.textContent.trim())
+    expect(links('Today')).toEqual(['Overview', 'Predictions', 'Accumulators', 'Expert insights'])
+    expect(links('Your bets')).toEqual(['Accumulator builder', 'Bet tracker'])
+    expect(links('Track record')).toEqual(['Results & history', 'Performance', 'Sports', 'Data sources'])
+    expect(within(nav()).queryByText('Administration')).toBeNull()
+    expect(within(nav()).getByRole('link', { name: 'Responsible gambling' })).toBeInTheDocument()
     // H-1: the status page is linked from the footer, not the menu.
     expect(within(nav()).queryByRole('link', { name: /health|status/i })).toBeNull()
     await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Service status' }))

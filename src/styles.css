@@ -203,6 +203,10 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .brand-mark rect:nth-child(2) { fill: var(--lamp); }
 .brand-name { font-family: var(--font-display); font-weight: 600; font-size: 19px; color: #fff; letter-spacing: 0.01em; }
 .icon-btn.sidebar-close { display: none; margin-left: auto; }
+/* The sections scroll on a short screen; Responsible gambling stays below them (X-3). */
+.sidebar nav { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.nav-sections { flex: 1; overflow-y: auto; margin: 0 -12px; padding: 0 12px 8px; }
+.nav-heading { margin: 0; padding: 10px 12px 4px; font-size: 12px; color: var(--navy-300); }
 .nav { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .nav-item {
   position: relative; display: flex; align-items: center; gap: 11px;
@@ -945,10 +949,10 @@ kbd {
   .topbar-title { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 10px; height: 23px; overflow: clip; overflow-clip-margin: 5px; }
   .topbar-title h1 { line-height: 23px; }
 }
-/* Narrow phones: the data-origin chip shrinks to its dot (the label stays for screen readers). */
+/* Narrow phones: the live chip shrinks to its dot. "Snapshot" keeps its word: colour alone is not enough (X-2). */
 @media (max-width: 420px) {
-  .origin-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .topbar-status .origin { padding: 0 4px; }
+  .origin--live .origin-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topbar-status .origin--live { padding: 0 4px; }
 }
 .chart .zero { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
 .chart .line--pos { stroke: var(--won); }
@@ -1150,19 +1154,6 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
   .compare-sub { margin-left: 12px; }
 }
 
-/* Assistant conversation history (B7) */
-.history-note { margin: 0; color: var(--ink-2); font-size: 13px; }
-.history-error { margin: 0 0 8px; color: var(--lost); font-size: 13px; }
-.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.history-list li { display: flex; align-items: center; gap: 2px; border-radius: var(--r); }
-.history-list li.is-active { background: var(--surface-2); }
-.history-open { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 8px 10px; background: none; border: 0; border-radius: var(--r); color: inherit; cursor: pointer; font: inherit; }
-.history-open:hover { background: var(--surface-2); }
-.history-open:focus-visible { outline: none; box-shadow: var(--focus); }
-.history-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history-meta { font-size: 12px; color: var(--ink-2); }
-.history-rename { flex: 1; display: flex; gap: 4px; align-items: center; }
-.history-rename input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: inherit; }
 /* `hidden` must win over the log's display: flex while the history is shown. */
 .assistant-log[hidden] { display: none; }
 

@@ -342,3 +342,33 @@ test('at 320 and 375 px each accumulator in the history is a card that fits the 
     expect((await size.boundingBox()).height, `${width} px: one line`).toBeLessThan(32)
   }
 })
+
+// UX review X-2 and X-3 (2026-12-22): "Snapshot" was an amber dot on phones, and the menu was one flat list.
+test('at 320 and 375 px a snapshot says so in words, and nothing overlaps in the top bar', async ({ page }) => {
+  await adult(page)
+  await page.route('**/api/**', (r) => r.abort())
+  // The static copy a deployment ships: this server has none, so serve one.
+  const slate = { slateDate: '2026-12-20', generatedAt: '2026-12-20T06:00:00.000Z', sources: {}, sports: [] }
+  await page.route('**/data/predictions*.json', (r) => r.fulfill({ json: slate }))
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/')
+    const label = page.getByRole('banner').getByText('Snapshot', { exact: true })
+    await expect(label).toBeVisible()
+    expect((await label.boundingBox()).width, `${width} px`).toBeGreaterThan(30)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  }
+})
+
+test('on a short phone the menu scrolls and Responsible gambling stays in view', async ({ page }) => {
+  await adult(page)
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  const menu = page.getByRole('navigation').first()
+  await expect(menu.getByRole('link', { name: 'Responsible gambling' })).toBeInViewport({ ratio: 1 })
+  const last = menu.getByRole('link', { name: 'Data sources' })
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await expect(menu.getByRole('link', { name: 'Responsible gambling' })).toBeInViewport({ ratio: 1 })
+})

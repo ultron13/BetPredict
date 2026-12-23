@@ -5,6 +5,7 @@ import { Pencil, Trash2, Check, X } from 'lucide-react'
 import { IconButton } from './ui.jsx'
 import { remoteConversations } from '../lib/conversations.js'
 import { fmtDateTime } from '../lib/format.js'
+import './conversation-history.css'
 
 /**
  * @typedef {{ id: string, title: string, messageCount?: number, updatedAt?: string | null }} ConvSummary

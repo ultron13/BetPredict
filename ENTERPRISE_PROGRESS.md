@@ -51,8 +51,9 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
 prices, the help table (iteration 96), the Builder's fair prices and totals (iteration 97), the
 focus ring and page titles (iteration 98), the track record per source (iteration 99), the
-status page (iteration 100), the tracker's accumulator history (iteration 101) and the
-Overview's top picks (iteration 102). The
+status page (iteration 100), the tracker's accumulator history (iteration 101), the
+Overview's top picks (iteration 102), and the menu's sections and the phone "Snapshot" label
+(iteration 103). The
 review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
@@ -1302,6 +1303,13 @@ running fully in production. Not out of scope; not to be started early.
   the main script (119,160 to about 116,400 B gzipped). Tests: `dashboard.test.jsx`,
   `journeys.spec.mjs`. Limit: the order puts agreement before chance, and nobody has measured how
   often these five win as a group.
+- [x] **Menu sections and the Snapshot label (iteration 103, 2026-12-23).** UX review X-3 and X-2.
+  Each route names its `group` (Today, Your bets, Track record, Administration); the sections
+  scroll on a short screen (the drawer could not scroll before) and Responsible gambling is pinned
+  below them. Below 420 px only the live chip shrinks to a dot; "Snapshot" keeps its word. The
+  assistant history's styles moved to `src/components/conversation-history.css`, which made room
+  in the main stylesheet (13,840 of 14,000 B). Tests: `app.test.jsx`, `theme.test.jsx`,
+  `mobile.spec.mjs`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
