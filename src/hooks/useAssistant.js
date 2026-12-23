@@ -73,12 +73,14 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
     const ctrl = new AbortController()
     inflight.current = ctrl
     const timer = setTimeout(() => ctrl.abort(), CLIENT_TIMEOUT_MS)
+    /** @type {Record<string, unknown>[]} */
+    const ran = []
     try {
       const { userId: who, id: convId } = convRef.current
       const out = await askAssistant({
         messages: history, date, focusId, slip: slipIO.current.getSlip?.(), signal: ctrl.signal,
         conversationId: who ? convId ?? undefined : undefined,
-        onStep: (step) => { if (inflight.current === ctrl) setSteps((s) => [...s, step]) },
+        onStep: (step) => { ran.push(step); if (inflight.current === ctrl) setSteps((s) => [...s, step]) },
         onDelta: ({ round, text }) => {
           if (inflight.current !== ctrl) return
           setDraft((d) => (round === d.round ? { round, text: d.text + text } : round > d.round ? { round, text } : d))
@@ -92,6 +94,8 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
       if (out.actions?.length) slipIO.current.onActions?.(out.actions)
       setMessages([...history, { role: 'assistant', content: out.reply, truncated: out.truncated, slip: out.slip ?? null }])
     } catch (err) {
+      // What it did before it ended still counts (it may have saved an accumulator).
+      if (ran.length) slipIO.current.onActions?.(ran)
       if (ctrl.signal.reason === 'reset') return
       const e = errorFields(err)
       // The stored conversation is gone (deleted elsewhere) or the session ended: the
@@ -101,7 +105,7 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
         if (convRef.current.userId) remember(convRef.current.userId, null)
         convRef.current = { ...convRef.current, id: null }
       }
-      setError(e.name === 'AbortError' ? 'assistant_timeout' : e.code)
+      setError(ctrl.signal.reason === 'closed' ? 'assistant_stopped' : e.name === 'AbortError' ? 'assistant_timeout' : e.code)
     } finally {
       clearTimeout(timer)
       if (inflight.current === ctrl) inflight.current = null
@@ -130,6 +134,8 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
     setPending(false)
     setConversationId(null)
   }, [])
+  /** The panel was closed: end the answer being written; the question stays, to ask again. */
+  const stop = useCallback(() => inflight.current?.abort('closed'), [])
   /** Start a new conversation (the stored ones stay in the history). */
   const reset = useCallback(() => {
     clear()
@@ -188,5 +194,5 @@ export function useAssistant({ getSlip, onSlip, onActions, user = null, conversa
     return () => { live = false }
   }, [userId, conversations])
 
-  return { messages, pending, error, steps, draft: draft.text, send, retry, reset, open, loading, conversationId }
+  return { messages, pending, error, steps, draft: draft.text, send, retry, stop, reset, open, loading, conversationId }
 }

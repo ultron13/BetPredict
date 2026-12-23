@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Closing the assistant stops the answer it was writing, and one answer takes at most a minute.
 - Imported accumulators are graded by the server; results sent by the browser are ignored.
 - Statistics and the day list no longer show figures from before the latest settlement for up to
   35 minutes.

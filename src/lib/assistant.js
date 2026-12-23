@@ -8,6 +8,7 @@ export const ERROR_TEXT = {
   assistant_quota: 'The assistant has used today\'s free allowance of questions. It is available again after midnight UTC.',
   rate_limited: 'Too many questions in a short time. Wait a minute and try again.',
   assistant_timeout: 'The assistant took too long to answer. Try a shorter question.',
+  assistant_stopped: 'The answer was stopped because the assistant was closed.',
   assistant_unavailable: 'The assistant could not answer just now. Try again shortly.',
   assistant_not_configured: 'The assistant is not set up on this server.',
   invalid_request: 'That question could not be sent. Try rephrasing it.',
@@ -66,6 +67,30 @@ export { assistantStatus } from './assistantStatus.js'
  * @returns {Promise<Answer>}
  */
 export async function askAssistant({ messages, date, focusId, slip, conversationId, signal, onStep, onDelta }) {
+  const askId = newAskId()
+  if (!askId || !signal) return ask({ messages, date, focusId, slip, conversationId, signal, onStep, onDelta })
+  const stop = () => stopAnswer(askId)
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    return await ask({ messages, date, focusId, slip, conversationId, signal, onStep, onDelta, askId })
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+/** A random id for one question, so it can be stopped; null in a browser without randomUUID. */
+const newAskId = () => globalThis.crypto?.randomUUID?.() ?? null
+
+/** Tell the server nobody waits for this answer: closing the connection does not reach it on Vercel. */
+function stopAnswer(/** @type {string} */ askId) {
+  Promise.resolve().then(() => fetch('/api/assistant/stop', {
+    method: 'POST', keepalive: true,
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict' }, body: JSON.stringify({ askId }),
+  })).catch(() => { /* the server's own time limit ends it */ })
+}
+
+/** @param {Parameters<typeof askAssistant>[0] & { askId?: string }} request @returns {Promise<Answer>} */
+async function ask({ messages, date, focusId, slip, conversationId, signal, onStep, onDelta, askId }) {
   let res
   try {
     res = await fetch('/api/assistant', {
@@ -73,7 +98,7 @@ export async function askAssistant({ messages, date, focusId, slip, conversation
       signal,
       // Ask for a stream only when this browser can read one; otherwise plain JSON (AI-STREAM-03).
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'BetPredict', Accept: onStep && canStream() ? 'text/event-stream, application/json' : 'application/json' },
-      body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}), ...(conversationId ? { conversationId } : {}) }),
+      body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })), date, focusId, ...(slip ? { slip } : {}), ...(conversationId ? { conversationId } : {}), ...(askId ? { askId } : {}) }),
     })
   } catch (e) {
     if (isAbort(e)) throw e

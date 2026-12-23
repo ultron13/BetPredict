@@ -7,7 +7,7 @@
  * and the key are never logged; only status, latency and token counts are.
  */
 import { buildConsensus, sourceKind } from '../shared/predictions.mjs'
-import { chat, chatStream, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
+import { chat, chatStream, stopCode, OpenRouterError, DEFAULT_MODEL } from '../scripts/lib/openrouter.mjs'
 import { gradeAccumulator, probFromLabel } from '../shared/accumulators.mjs'
 import { sanitizeSlip } from '../shared/slip.mjs'
 import { summariseSlate } from '../scripts/lib/stats.mjs'
@@ -329,6 +329,7 @@ export class AssistantError extends Error {
 /** @type {Record<string, [string, number]>} */
 const UPSTREAM = {
   timeout: ['assistant_timeout', 504],
+  aborted: ['assistant_stopped', 499], // nobody is waiting for the answer any more
   rate_limited: ['assistant_busy', 429],
   quota: ['assistant_quota', 429],
 }
@@ -358,9 +359,10 @@ export function createAssistant({
    *   onStep?: (step: { tool: string, ok: boolean }) => void, onText?: (chunk: { round: number, text: string }) => void,
    *   retained?: import('./slip-tools.mjs').ToolState['retained'], user?: { id: string } | null,
    *   getDb?: () => Promise<import('../scripts/lib/db.mjs').Db>, options?: { model?: string, maxToolRounds?: number },
-   * }} input
+   *   signal?: AbortSignal, checkStop?: () => Promise<void>,
+   * }} input `signal` ends the reply; `checkStop`, asked after each model call, may abort it
    */
-  async function reply({ messages, slate, stats, focusId = undefined, slip = undefined, onStep = undefined, onText = undefined, retained = undefined, user = null, getDb = undefined, options = {} }) {
+  async function reply({ messages, slate, stats, focusId = undefined, slip = undefined, onStep = undefined, onText = undefined, retained = undefined, user = null, getDb = undefined, options = {}, signal = undefined, checkStop = undefined }) {
     const useModel = options.model || model
     const maxRounds = options.maxToolRounds
     const rounds = typeof maxRounds === 'number' && Number.isInteger(maxRounds) ? Math.min(Math.max(maxRounds, 1), MAX_TOOL_ROUNDS_LIMIT) : MAX_TOOL_ROUNDS
@@ -383,23 +385,30 @@ export function createAssistant({
     /** @type {Array<{ tool: string, ok: boolean }>} */
     const actions = []
     const started = Date.now()
+    // Iteration 93 (code review F15): once the user has gone, no further model call and no
+    // further tool (one of them saves accumulators).
+    const stopIfAborted = () => { if (signal?.aborted) throw new OpenRouterError(stopCode(signal)) }
     let tokens = 0
     /** @type {import('../scripts/lib/openrouter.mjs').ChatResult | undefined} */
     let out
     try {
       for (let round = 0; round <= rounds; round++) {
+        stopIfAborted()
         /** @type {import('../scripts/lib/openrouter.mjs').ChatOptions} */
         const req = {
-          apiKey, model: useModel, maxTokens, timeoutMs, appUrl, fetchImpl, messages: convo,
+          apiKey, model: useModel, maxTokens, timeoutMs, appUrl, fetchImpl, signal, messages: convo,
           tools: TOOL_DEFS, toolChoice: round === rounds ? 'none' : undefined,
         }
         // Streaming callers get text as it is written, tagged with the round: text from
         // a round that ends in tool calls is superseded by the next round's.
         out = onText ? await chatStream({ ...req, onText: (text) => onText({ round, text }) }) : await chat(req)
         tokens += out.tokens ?? 0
+        await checkStop?.()
+        stopIfAborted()
         if (!out.toolCalls?.length || round === rounds) break
         convo.push({ role: 'assistant', content: out.text || '', tool_calls: out.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })) })
         for (const c of out.toolCalls) {
+          stopIfAborted()
           let args = null
           try { args = JSON.parse(c.arguments || '{}') } catch { /* reported to the model below */ }
           /** @type {Record<string, unknown>} */
@@ -424,6 +433,10 @@ export function createAssistant({
       if (e.code === 'empty' && state.changed) {
         log('warn', 'assistant_empty_after_changes', { ms: Date.now() - started, tools: actions.length })
         return { reply: changedText(state.slip), model: useModel, matchIds: ctx.matchIds, truncated: false, actions, slip: state.slip }
+      }
+      if (e.code === 'aborted') {
+        log('info', 'assistant_stopped', { ms: Date.now() - started, tokens, tools: actions.length })
+        throw new AssistantError(...UPSTREAM.aborted)
       }
       log('error', 'assistant_upstream_failed', { reason: e.code, status: e.status ?? null, finish: e.finish ?? null, ms: Date.now() - started, tools: actions.length })
       const [code, status] = UPSTREAM[e.code] ?? ['assistant_unavailable', 502]

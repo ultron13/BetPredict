@@ -145,7 +145,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
     if (actions.some((a) => Boolean(a) && typeof a === 'object' && /** @type {{ ok?: unknown }} */ (a).ok && /** @type {{ tool?: unknown }} */ (a).tool === 'save_accumulator')) reloadSaved?.()
   }, [reloadSaved])
   const user = useAuth()?.user ?? null
-  const { messages, pending, error, steps, draft: answerDraft, send, retry, reset, open: openConversation, loading, conversationId } = useAssistant({ getSlip, onSlip: applySlip, onActions, user })
+  const { messages, pending, error, steps, draft: answerDraft, send, retry, stop, reset, open: openConversation, loading, conversationId } = useAssistant({ getSlip, onSlip: applySlip, onActions, user })
   const [history, setHistory] = useState(false)
   const showHistory = history && Boolean(user)
   const lastSlipAt = messages.findLastIndex((m) => m.slip)
@@ -166,6 +166,8 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
       if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
   }, [open])
+  // Closing the panel only hides it, so the answer is ended here (iteration 93).
+  useEffect(() => { if (!open) stop() }, [open, stop])
   useEffect(() => {
     const el = logRef.current
     if (el) el.scrollTop = el.scrollHeight
