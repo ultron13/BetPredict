@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Hit rates now sit beside what the odds of the same picks implied, small samples read "5 of 6"
+  instead of "83.3%", and the accuracy bars are visible on the dark theme.
 - The accumulator history opens on every result instead of wins only, and the Overview shows how
   many accumulators won out of all settled instead of the latest winner. The statistical model is
   badged "BP", not "AI", and legs backed only by bookmaker odds say "Bookmaker market only".

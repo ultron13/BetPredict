@@ -157,7 +157,7 @@ describe('comparison and breakdown', () => {
     withCtx(<PredictionBreakdown match={m} />)
     const rows = within(screen.getByRole('table', { name: /All predictions/ })).getAllByRole('row').slice(1)
     expect(rows.map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['SportsMole', 'The Odds API', 'BetPredict Model', 'bettingexpert'])
-    expect(rows[0]).toHaveTextContent('58.3% (n = 12 · small sample) all markets') // no per-market record in this context
+    expect(rows[0]).toHaveTextContent('58% (n = 12 · small sample) all markets') // no per-market record in this context
     expect(rows[0]).toHaveTextContent('Strong home form')
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', 'https://www.sportsmole.co.uk/football/x.html')
     expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', 'https://the-odds-api.com')
@@ -323,6 +323,16 @@ describe('charts', () => {
     expect(screen.getByRole('row', { name: /Beta/ })).toHaveTextContent('60–86%')
     expect(screen.getByRole('row', { name: /Beta/ }).title).toMatch(/95% interval 60–86%/)
   })
+  it('AccuracyBars says what the odds of the priced picks implied (iteration 90)', () => {
+    render(<AccuracyBars caption="c" rows={[
+      { key: 'sm', label: 'SportsMole', won: 30, lost: 20, void: 0, settled: 50, accuracy: 60, priced: { n: 40, won: 25, implied: 26 } },
+      { key: 'sa', label: 'Statarea', won: 30, lost: 21, void: 0, settled: 51, accuracy: 58.8 },
+    ]} />)
+    expect(screen.getByRole('row', { name: /SportsMole/ })).toHaveTextContent('Priced picks: 25 of 40 won, odds implied 65%')
+    expect(screen.getByRole('row', { name: /Statarea/ })).not.toHaveTextContent('Priced picks')
+    expect(screen.getByRole('row', { name: /Statarea/ })).toHaveTextContent('59%')
+  })
+
   it('AccuracyBars writes counts of a thousand and over with separators, like the rest of the page', () => {
     // Live 2026-12-14, Performance, individual predictions: "n = 1,650 graded" over a row "n = 1650 · 717–933".
     render(<AccuracyBars caption="c" rows={[{ key: 'f', label: 'Football', won: 1717, lost: 1933, void: 1058, settled: 3650, accuracy: 47 }]} />)
@@ -457,7 +467,7 @@ describe('PredictionBreakdown track record per market', () => {
     const byPick = Object.fromEntries(rows.map((r) => [/** @type {HTMLTableRowElement} */ (r).cells[3].textContent.split('High')[0], r]))
     expect(byPick['Arsenal to win']).toHaveTextContent('59.4% (n = 106)')
     expect(byPick['Arsenal to win']).not.toHaveTextContent('all markets')
-    expect(byPick['2-1']).toHaveTextContent('7.8% (n = 90)')
+    expect(byPick['2-1']).toHaveTextContent('8% (n = 90)')
     expect(byPick.Yes).toHaveTextContent('39% (n = 200) all markets')
   })
 })

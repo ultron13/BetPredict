@@ -530,12 +530,14 @@ html { scroll-padding-top: 80px; }
 .accbars-label { text-align: left; font-weight: 500; padding-right: 12px; width: 30%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .accbars-barwrap { display: flex; align-items: center; gap: 8px; }
 .accbars-track { position: relative; flex: 1; height: 8px; background: var(--line-soft); border-radius: 2px; }
-.accbars-fill { position: absolute; inset: 0 auto 0 0; background: var(--navy-700); border-radius: 2px; }
+/* --navy-700 was 1.0:1 on the dark theme's track: no bar could be seen (UX review X-9). */
+.accbars-fill { position: absolute; inset: 0 auto 0 0; background: var(--link); border-radius: 2px; }
 .accbars-ci { position: absolute; top: 50%; height: 2px; margin-top: -1px; background: var(--ink); opacity: .55; }
 .accbars-ci::before, .accbars-ci::after { content: ''; position: absolute; top: -4px; width: 1.5px; height: 10px; background: inherit; }
 .accbars-ci::before { left: 0; }
 .accbars-ci::after { right: 0; }
 .accbars-ci-text { color: var(--ink-2); }
+.accbars-n > .accbars-priced { display: block; white-space: normal; color: var(--ink-3); }
 .accbars-value { width: 48px; text-align: right; font-weight: 600; }
 .accbars-n { text-align: right; padding-left: 12px; font-size: 12px; color: var(--ink-2); }
 /* Wraps between its parts on a narrow panel, never inside "n = 37" or "24–54%". */

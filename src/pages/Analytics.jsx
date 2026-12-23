@@ -4,8 +4,8 @@ import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/
 import { AccuracyBars, RollingLine, ReliabilityChart } from '../components/charts.jsx'
 import { ProbabilityScores } from '../components/scores.jsx'
 import { BacktestDashboard } from '../components/backtest.jsx'
-import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE, windowText } from '../lib/analytics.js'
-import { fmtPct, fmtInt, fmtDateTime } from '../lib/format.js'
+import { toRows, rollingAccuracy, ciText, SMALL_SAMPLE, windowText, rateValue, rateTone, ratePct, pricedText } from '../lib/analytics.js'
+import { fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { fetchJson } from '../lib/api.js'
 
@@ -114,7 +114,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
       ) : (
         <>
           <dl className="figures">
-            <Figure label="Hit rate" value={block.overall.settled ? fmtPct(block.overall.accuracy) : '—'} note={`n = ${fmtInt(block.overall.settled)} graded${block.overall.settled ? ` · ${ciText(block.overall)}` : ''}`} tone="lead" />
+            <Figure label="Hit rate" value={rateValue(block.overall)} note={`n = ${fmtInt(block.overall.settled)} graded${block.overall.settled ? ` · ${block.overall.settled < SMALL_SAMPLE ? `${ratePct(block.overall)} · ` : ''}${ciText(block.overall)} · ${pricedText(block.overall) || 'No published prices to compare with'}` : ''}`} tone={rateTone(block.overall)} />
             <Figure label="Won" value={fmtInt(block.overall.won)} tone="won" />
             <Figure label="Lost" value={fmtInt(block.overall.lost)} tone="lost" />
             <Figure label="Void" value={fmtInt(block.overall.void)} note="Excluded from hit rate" />
@@ -162,8 +162,9 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
 
       <p className="disclaimer-inline">
         <Info {...ICON} size={14} /> Hit rate = won ÷ (won + lost). The range after each rate (and the thin line over each bar) is its 95% Wilson
-        interval: the hit rates the record is consistent with. A range that includes 50% cannot tell skill from a coin flip; telling a 55% source
-        from a 50% one takes about 600 graded picks. Rows marked “small n” have fewer than {SMALL_SAMPLE} graded picks.
+        interval: the hit rates the record is consistent with. A hit rate alone does not show skill: picks at odds of 1.50 should win
+        about 67% of the time anyway. “Odds implied” is that expected rate (the average of 1 ÷ odds, bookmaker margin included) for the picks that had a
+        published price, beside how many of those same picks won. Telling a real 5-point difference from luck takes about 600 graded picks. Rows marked “small n” have fewer than {SMALL_SAMPLE} graded picks.
         Past accuracy does not predict future results. Window: last {stats.windowDays} days{stats.settledDays != null && stats.settledDays < stats.windowDays ? ` (graded picks on ${windowText(stats)} so far)` : ''}, computed {fmtDateTime(stats.updatedAt)}.
       </p>
     </div>

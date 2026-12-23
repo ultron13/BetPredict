@@ -1181,6 +1181,17 @@ running fully in production. Not out of scope; not to be started early.
   longer counted in a ticket's expert-backed legs. Saved slates, tickets and slips show the new
   badge and label too (`shownTier`). Tests: `tests/shared/leg-tier.test.mjs`,
   `tests/ui/model-badge.test.jsx`, and the dashboard and tracker tests.
+- [x] **Hit rates say what the prices implied (iteration 90, 2026-12-23).** UX review O-2, AN-1,
+  X-1, X-9 (P2). `/api/stats` tallies carry `priced: { n, won, implied }`: graded picks with a
+  real price (bookmaker or quoted, never a model's fair odds), how many won, and the sum of
+  1 / odds (margin included), so expected and actual cover the same picks; void picks and
+  quarter-line half grades are left out. Shown as "Priced picks: 4 of 5 won, odds implied 61%"
+  on Overview, Performance (tile and every bar) and Sports. Under 20 picks a headline tile leads
+  with "5 of 6", unhighlighted; under 100 picks percentages are whole (`rateValue`, `ratePct`,
+  `rateTone`, `pricedText`, `src/lib/analytics.js`). The Performance footnote no longer uses a
+  coin flip as the baseline. The bars' fill had 1.0:1 contrast on the dark theme; it is now
+  `--link`. Tests: `tests/shared/hit-rate.test.mjs`. Open: the Results day tile has no price
+  comparison (it is counted in the browser), and the match-row and Sources records of X-1.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

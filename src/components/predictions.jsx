@@ -8,7 +8,7 @@ import { ICON, ExternalAnchor, TableScroll, SectionHeading } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
 import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
-import { nText } from '../lib/analytics.js'
+import { nText, ratePct } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
 import { MODEL_SHORT, OUTCOME_LABEL, sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
 import { selectionOptions, hasStarted } from '../../shared/slip.mjs'
@@ -477,7 +477,7 @@ export function PredictionBreakdown({ match }) {
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r"><TipEv tip={t} match={match} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
-                  <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${tr.accuracy}% (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : statsLoading ? <span className="muted" aria-busy="true">Loading…</span> : <span className="muted">No sample</span>}</td>
+                  <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${ratePct(tr)} (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : statsLoading ? <span className="muted" aria-busy="true">Loading…</span> : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
                   <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
                   {options.size > 0 && <td><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}

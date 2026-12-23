@@ -7,8 +7,8 @@ import { AccuracyBars } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
 import { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { slateKpis, countedMatches } from '../lib/matches.js'
-import { toRows, recentlySettled, ciText, nText, windowText } from '../lib/analytics.js'
-import { fmtInt, fmtPct, fmtDateTime, fmtAgo } from '../lib/format.js'
+import { toRows, recentlySettled, ciText, nText, windowText, ratePct, rateValue, rateTone, pricedText, SMALL_SAMPLE } from '../lib/analytics.js'
+import { fmtInt, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
@@ -35,9 +35,9 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
   // does not grow a line when it arrives (CLS 0.09 at 375 px, live 2026-12-14); it said "No
   // settled sample yet" then, and when the statistics could not be loaded, which was not true.
   const hitNote = o?.settled
-    ? `${nText(o.settled)} · ${o.won} of ${o.settled} graded headline picks · ${ciText(o)}`
+    ? `${nText(o.settled)} · ${o.settled < SMALL_SAMPLE ? `${ratePct(o)} of` : `${o.won} of ${o.settled}`} graded headline picks · ${ciText(o)} · ${pricedText(o) || 'No published prices to compare with'}`
     : statsLoading
-      ? <><span className="is-placeholder" aria-hidden="true">n = 517 · 279 of 517 graded headline picks · 95% CI 50–58%</span><span className="sr-only">Loading the record</span></>
+      ? <><span className="is-placeholder" aria-hidden="true">n = 517 · 279 of 517 graded headline picks · 95% CI 50–58% · Priced picks: 215 of 389 won, odds implied 55%</span><span className="sr-only">Loading the record</span></>
       : origins?.stats === 'unavailable' ? 'Statistics could not be loaded' : 'No settled sample yet'
   // The accuracy panels too said "No settled predictions" while the statistics loaded (2026-12-15).
   const barsEmpty = statsLoading ? 'Loading the record…' : origins?.stats === 'unavailable' ? 'Statistics could not be loaded.' : undefined
@@ -60,9 +60,9 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
           : `Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more ${k.untipped === 1 ? 'has' : 'have'} no tip` : ''}`} />
         <Figure
           label={`Hit rate, ${windowText(stats)}`}
-          value={o?.settled ? fmtPct(o.accuracy) : '—'}
+          value={rateValue(o)}
           note={hitNote}
-          tone="lead"
+          tone={rateTone(o)}
         />
       </dl>
 
