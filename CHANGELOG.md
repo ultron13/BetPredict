@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Statistics and the day list no longer show figures from before the latest settlement for up to
+  35 minutes.
 - Hit rates now sit beside what the odds of the same picks implied, small samples read "5 of 6"
   instead of "83.3%", and the accuracy bars are visible on the dark theme.
 - The accumulator history opens on every result instead of wins only, and the Overview shows how

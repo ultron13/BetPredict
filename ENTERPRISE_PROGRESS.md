@@ -45,11 +45,10 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 
 **P1, misleading on screen (UX_REVIEW):** all three fixed (O-1/T-1, P-7, A-1, iteration 89).
 
-**P2, reliability (CODE_REVIEW F7; F5, F6, F8 and F9 closed in iterations 80, 82–84):** the
-stored stats summary can be computed from stale slates.
+**P2, reliability:** all fixed (F5 to F9, iterations 80 and 82–84, 91).
 
-**P2, clarity (UX_REVIEW):** hit rates without the rate expected at the prices; accuracy bars
-nearly invisible; Data sources says the model is unavailable while its estimates show; the
+**P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
+(iteration 90). Open: Data sources says the model is unavailable while its estimates show; the
 Builder's "compounded margin" on fair prices; the help table unstyled and phone numbers not
 tap-to-call; an API outage shown as "not published yet"; dark-theme focus ring missing on the
 current nav item.
@@ -1192,6 +1191,17 @@ running fully in production. Not out of scope; not to be started early.
   coin flip as the baseline. The bars' fill had 1.0:1 contrast on the dark theme; it is now
   `--link`. Tests: `tests/shared/hit-rate.test.mjs`. Open: the Results day tile has no price
   comparison (it is counted in the browser), and the match-row and Sources records of X-1.
+- [x] **A stored summary never carries a newer revision than its slates (iteration 91,
+  2026-12-23).** Code review F7 (P2): `/api/stats` and `/api/dates` read `slate:rev`, then
+  computed from slates held in memory for up to 15 s, so an instance could store pre-settlement
+  figures under the new revision and every instance served them for up to 35 minutes.
+  `loadRetained` (`server/app.mjs`) now reads the revision before the slates and keeps it with
+  them; `summarised` reads the slates again when its copy is older, and stores the summary under
+  the revision of the slates it used. Also found: `saveSlate` moved the revision before listing
+  a new day in `slate:index`, so a summary computed in between missed that day; the revision
+  now moves last. Tests: `tests/server/stored-summaries.test.mjs`, `tests/scripts/store.test.mjs`.
+  Unchanged: other public reads can be up to about 30 s old in one instance (its own caches),
+  and are never stored.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

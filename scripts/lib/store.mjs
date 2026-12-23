@@ -120,10 +120,11 @@ export async function saveSlate(date, payload, { index = true } = {}) {
   if ('problems' in check) throw new Error(`refusing to save the ${date} slate: ${check.problems.join('; ')}`)
   const c = await getClient()
   await c.set(KEY(date), await pack(payload), { EX: TTL_SECONDS })
+  // The revision moves last, once the date is listed too (iteration 91): moved before, a summary
+  // computed in between missed a new day and was kept under the current revision.
+  if (index) await c.zAdd(INDEX, [{ score: epochDay(date), value: date }])
   await c.incr(REV)
-  if (!index) return
-  await c.zAdd(INDEX, [{ score: epochDay(date), value: date }])
-  await pruneOld()
+  if (index) await pruneOld()
 }
 
 /**
