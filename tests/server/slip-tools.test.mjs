@@ -53,7 +53,7 @@ describe('views', () => {
     expect(v.stake).toBe('R100')
     expect(v.potential_return).toMatch(/^R\d+\.\d\d$/)
     expect(v.estimated_chance_all_win).toMatch(/%$/)
-    expect(v).toMatchObject({ chance_method: 'legs assumed independent', compounded_bookmaker_margin: '9.8% (assuming 5% per leg)' })
+    expect(v).toMatchObject({ chance_method: 'legs assumed independent', compounded_bookmaker_margin: '5.0% (assuming 5% per leg)' }) // the user's price only: the estimate has no margin
     expect(v.chance_band).toMatch(/%/)
     expect(v.one_in).toBeGreaterThan(0)
     expect(slipView({ legs: [{ ...o, prob: null, oddsKind: null, userOdds: null }] })).toMatchObject({ stake: null, potential_return: null, estimated_chance_all_win: 'unknown' })

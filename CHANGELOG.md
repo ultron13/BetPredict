@@ -7,6 +7,12 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- When the live data cannot be reached, the page says it is showing the last saved copy instead of
+  "Today's slate is not published yet".
+- Data sources describes the statistical model by its fit and leagues when its estimates are on the
+  slate, instead of "Not yet fitted".
+- The Builder and the comparison no longer show a bookmaker margin for fair prices.
+- Helpline numbers are tap-to-call, and the help list reads as cards on phones.
 - Email addresses typed at sign-in are no longer kept in the rate limiter's Redis key names.
 - Assistant questions asked at once from two tabs of one conversation are both kept.
 - Closing the assistant stops the answer it was writing, and one answer takes at most a minute.

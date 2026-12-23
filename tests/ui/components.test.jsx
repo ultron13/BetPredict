@@ -146,7 +146,7 @@ describe('comparison and breakdown', () => {
     render(<SignalComparison match={viewMatch({ tips: [tip('model', 'Total Goals', 'Over 2.5')], draws: false })} />)
     expect(screen.getByText('No expert gave a match-result verdict.')).toBeInTheDocument()
     expect(screen.getByText('No bookmaker prices for this match.')).toBeInTheDocument()
-    expect(screen.getByText('Model unavailable: no fitted model yet.')).toBeInTheDocument()
+    expect(screen.getByText('The model does not cover this match.')).toBeInTheDocument()
   })
   it('PredictionBreakdown lists every tip grouped by provenance, with links, grades and track record', () => {
     const m = viewMatch({

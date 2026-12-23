@@ -393,7 +393,7 @@ export default function App() {
           </header>
           {slate && <SettledBanner slate={slate} go={go} />}
           <main id="main" className="content" tabIndex={-1}>
-            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={today} onRefresh={data.refresh} />}
+            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>

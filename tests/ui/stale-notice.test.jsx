@@ -21,6 +21,13 @@ describe('FRESH-06 StaleSlateNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent('(2 days ago)')
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
   })
+  it('X-4: an old saved copy shown because the API is down says so, not "not published yet"', () => {
+    const { rerender } = render(<StaleSlateNotice slateDate="2026-12-05" today="2026-12-07" origin="static" />)
+    expect(screen.getByRole('status')).toHaveTextContent(/live data cannot be reached.*last saved copy.*2 days ago/)
+    expect(screen.getByRole('status')).not.toHaveTextContent('not published yet')
+    rerender(<StaleSlateNotice slateDate="2026-12-05" today="2026-12-07" origin="live" />)
+    expect(screen.getByRole('status')).toHaveTextContent('not published yet')
+  })
   it('looks for the new slate every few minutes while shown, and stops once it is today\'s', () => {
     vi.useFakeTimers()
     try {

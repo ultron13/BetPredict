@@ -13,6 +13,7 @@ import {
   selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MARKET_FILTERS, parseDecimal,
   isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs, hasStarted,
 } from '../../shared/slip.mjs'
+import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
@@ -197,8 +198,8 @@ function SlipPanel({ slate, slipApi, slates, go }) {
             <div><dt>Potential profit</dt><dd className="num">{money(sum.profit, slip.currency)}</dd></div>
             <div><dt>Estimated chance</dt><dd className="num">{sum.chance != null ? `${(sum.chance * 100).toPrecision(2)}% (${oneIn(sum.chance)})` : '—'}</dd></div>
             <div><dt>Chance band</dt><dd>{sum.riskBand ?? '—'}</dd></div>
-            <div><dt>Chance the prices imply</dt><dd className="num">{sum.impliedChance != null ? `${(sum.impliedChance * 100).toPrecision(2)}%` : '—'}</dd></div>
-            <div><dt>Bookmaker margin, compounded</dt><dd className="num">{sum.compoundedMargin != null ? `${(sum.compoundedMargin * 100).toFixed(1)}%` : '—'}</dd></div>
+            {sum.impliedChance != null && <div><dt>Chance the prices imply</dt><dd className="num">{`${(sum.impliedChance * 100).toPrecision(2)}%`}</dd></div>}
+            {sum.compoundedMargin != null && <div><dt>Typical bookmaker margin</dt><dd className="num">about {Math.round(sum.compoundedMargin * 100)}%</dd></div>}
             <div><dt>Status</dt><dd><ResultBadge status={status} /></dd></div>
           </dl>
 
@@ -236,8 +237,8 @@ function SlipPanel({ slate, slipApi, slates, go }) {
         <span>
           Combined odds multiply the legs' prices and assume the legs are independent; legs from the same match are linked.
           Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return.
-          The prices' implied chance includes the bookmaker's margin. The compounded margin assumes a typical {Math.round(sum.marginPerLeg * 100)}% per leg,
-          compounded as 1 − (1 − m)<sup>N</sup>: the share of a fair price the bookmaker keeps grows with every leg.
+          A bookmaker's cut grows with every leg: assuming a typical {Math.round(sum.marginPerLeg * 100)}% on one leg, it is about {Math.round(compoundedMargin(sum.marginPerLeg, 4) * 100)}% on four.
+          Fair prices have no cut, so they are not counted.
           Estimated chance is not a guarantee. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
         </span>
       </p>

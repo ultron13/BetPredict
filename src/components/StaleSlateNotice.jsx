@@ -2,7 +2,7 @@
 // matches as if they were today's. Shown only on the latest slate (a date picked from the
 // history is old on purpose).
 import { useEffect } from 'react'
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, CloudOff } from 'lucide-react'
 import { fmtDateLong } from '../lib/format.js'
 
 /** Whole days from `slateDate` to `today` (both YYYY-MM-DD); 0 when either is missing. */
@@ -15,8 +15,12 @@ export function daysBehind(slateDate, today) {
 /** While the notice shows, the page looks for the new slate this often (if the tab is in view). */
 export const RECHECK_MS = 3 * 60 * 1000
 
-/** @param {{ slateDate?: string | null, today?: string | null, onRefresh?: () => void }} props */
-export default function StaleSlateNotice({ slateDate, today, onRefresh }) {
+/**
+ * `origin` 'static': the API did not answer and this is the saved copy, so the old date says
+ * nothing about whether today's slate is published (X-4, 2026-12-22: an outage read as "not published yet").
+ * @param {{ slateDate?: string | null, today?: string | null, origin?: string | null, onRefresh?: () => void }} props
+ */
+export default function StaleSlateNotice({ slateDate, today, origin, onRefresh }) {
   const behind = daysBehind(slateDate, today)
   // The slate is published about 6 minutes after midnight: look again without a click.
   useEffect(() => {
@@ -25,15 +29,24 @@ export default function StaleSlateNotice({ slateDate, today, onRefresh }) {
     return () => clearInterval(timer)
   }, [behind, onRefresh])
   if (behind <= 0) return null
+  const day = `${fmtDateLong(slateDate)} (${behind === 1 ? 'yesterday' : `${behind} days ago`})`
   return (
     <div className="stale-notice" role="status">
-      <CalendarClock size={18} aria-hidden="true" />
-      <p>
-        <strong>Today&apos;s slate is not published yet.</strong>{' '}
-        You are looking at {fmtDateLong(slateDate)} ({behind === 1 ? 'yesterday' : `${behind} days ago`}).
-        Its matches have kicked off; results appear as they are settled. A new day&apos;s slate is
-        published shortly after midnight (Johannesburg time); this page looks for it every few minutes.
-      </p>
+      {origin === 'static' ? <CloudOff size={18} aria-hidden="true" /> : <CalendarClock size={18} aria-hidden="true" />}
+      {origin === 'static' ? (
+        <p>
+          <strong>BetPredict&apos;s live data cannot be reached.</strong>{' '}
+          You are looking at the last saved copy, from {day}. Its results and prices may be out of date.
+          This is usually brief; this page tries again every few minutes.
+        </p>
+      ) : (
+        <p>
+          <strong>Today&apos;s slate is not published yet.</strong>{' '}
+          You are looking at {day}.
+          Its matches have kicked off; results appear as they are settled. A new day&apos;s slate is
+          published shortly after midnight (Johannesburg time); this page looks for it every few minutes.
+        </p>
+      )}
       {onRefresh && <button type="button" className="btn" onClick={onRefresh}>Check again</button>}
     </div>
   )

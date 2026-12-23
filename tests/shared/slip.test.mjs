@@ -180,7 +180,7 @@ describe('slipSummary', () => {
     for (const bad of [{ lambda: -1, mu: 1 }, { lambda: 1.6, mu: 1.1, rho: 5 }, { lambda: 99, mu: 1 }, 'x', { lambda: 1, mu: 1, rho: 'a' }]) expect(clean(bad)).toBeUndefined()
   })
   it('A5: implied chance, risk band, 1 in N and the compounded margin', () => {
-    const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 2, prob: 0.6 }), leg({ matchId: 'b', odds: 2, prob: 0.5 })] })
+    const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 2, prob: 0.6, oddsKind: 'bookmaker' }), leg({ matchId: 'b', odds: 2, prob: 0.5, oddsKind: 'quoted' })] })
     expect(s.chanceMethod).toBe('independent')
     expect(s.impliedChance).toBeCloseTo(0.25, 12)
     expect(s.riskBand).toBe('25–50 %')
@@ -189,6 +189,14 @@ describe('slipSummary', () => {
     expect(s.marginPerLeg).toBe(0.05)
     const e = slipSummary({ legs: [leg({ matchId: 'a', odds: null, prob: null })] })
     expect(e).toMatchObject({ impliedChance: null, riskBand: null, oneInN: null })
+  })
+  it('B-1: fair prices carry no bookmaker margin and imply nothing of their own', () => {
+    const fair = [leg({ matchId: 'a' }), leg({ matchId: 'b', oddsKind: 'estimate' })]
+    expect(slipSummary({ legs: fair })).toMatchObject({ bookPriced: 0, impliedChance: null, compoundedMargin: null })
+    const mixed = slipSummary({ legs: [{ ...fair[0], userOdds: 1.9 }, fair[1]] })
+    expect(mixed.bookPriced).toBe(1)
+    expect(mixed.compoundedMargin).toBeCloseTo(0.05, 12)
+    expect(mixed.impliedChance).toBeCloseTo(1 / (1.9 * 2), 12)
   })
   it('rounds returns from the unrounded product', () => {
     const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 1.33 }), leg({ matchId: 'b', odds: 1.33 }), leg({ matchId: 'c', odds: 1.33 })], stake: 10 })

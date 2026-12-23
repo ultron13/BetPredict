@@ -96,7 +96,7 @@ export function ErrorState({ title = 'Data could not be loaded', error, onRetry 
         {/* For visitors, not operators (live 2026-12-15 said "Check that the API server is running, or
             that the daily job has written public/data"): what happened and what they can do. */}
         BetPredict&apos;s data service did not respond{error?.details?.length ? ` (${error.details.length} attempts)` : ''}.
-        This is usually brief: try again in a minute. System health shows which part is down.
+        This is usually brief: try again in a minute. <a href="/health">System health</a> shows which part is down.
       </p>
       {onRetry && (
         <button type="button" className="btn" onClick={onRetry}>
