@@ -163,7 +163,7 @@ describe('App — live API', () => {
     renderAt('/?date=2026-12-03')
     await screen.findByText(/^Hit rate, \d+ days?$/)
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus() // not on the first load
-    for (const [label, path] of [['Predictions', '/predictions'], ['Sports', '/sports'], ['Expert insights', '/insights'], ['Results & history', '/results'], ['Performance', '/analytics'], ['Data sources', '/sources'], ['System health', '/health'], ['Overview', '/']]) {
+    for (const [label, path] of [['Predictions', '/predictions'], ['Sports', '/sports'], ['Expert insights', '/insights'], ['Results & history', '/results'], ['Performance', '/analytics'], ['Data sources', '/sources'], ['Overview', '/']]) {
       await userEvent.click(within(nav()).getByRole('link', { name: label }))
       expect(window.location.pathname).toBe(path)
       expect(window.location.search).toBe('?date=2026-12-03')
@@ -173,7 +173,11 @@ describe('App — live API', () => {
     }
     expect(within(nav()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     window.history.back()
-    await waitFor(() => expect(window.location.pathname).toBe('/health'))
+    await waitFor(() => expect(window.location.pathname).toBe('/sources'))
+    // H-1: the status page is linked from the footer, not the menu.
+    expect(within(nav()).queryByRole('link', { name: /health|status/i })).toBeNull()
+    await userEvent.click(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Service status' }))
+    expect(window.location.pathname).toBe('/health')
   })
 
   it('filters predictions through the URL and shows clear empty states', async () => {
@@ -374,14 +378,13 @@ describe('App — live API', () => {
     expect(screen.getByText(/Live API, read from Redis/)).toBeInTheDocument()
   })
 
-  it('System health reports service checks', async () => {
+  it('Service status shows visitors the plain checks only', async () => {
     mockServer()
     renderAt('/health?date=2026-12-03') // a slate built more than a day before now
-    expect(await screen.findByText('Connected (PING ok)')).toBeInTheDocument()
-    expect(screen.getByText('Served live from Redis')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText(/older than one daily cycle/)).toBeInTheDocument())
-    expect(screen.getByText('2 days retained (limit 31)')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Re-check/ }))
+    expect(await screen.findByText('Working')).toBeInTheDocument()
+    expect(screen.getByText(/^Updated .* ago, later than usual$/)).toBeInTheDocument()
+    expect(screen.queryByText(/PING|Redis/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Check again/ }))
   })
 
   it('opens and closes the mobile menu', async () => {
@@ -429,11 +432,7 @@ describe('App — degraded modes', () => {
     mockServer('static')
     renderAt('/health')
     expect(await screen.findByText('Snapshot')).toBeInTheDocument()
-    expect(screen.getByText('Served from the static snapshot')).toBeInTheDocument()
-    expect(screen.getByText(/Not reachable/)).toBeInTheDocument()
-    expect(screen.getByText('Unknown — API not reachable')).toBeInTheDocument()
-    expect(screen.getByText(/settlement snapshots not found/)).toBeInTheDocument()
-    expect(screen.getByText('No history index available')).toBeInTheDocument()
+    expect(screen.getByText('Cannot be reached. You are seeing the last saved copy.')).toBeInTheDocument()
     await userEvent.click(within(nav()).getByRole('link', { name: 'Data sources' }))
     expect(screen.getByText(/Static JSON snapshot/)).toBeInTheDocument()
   })
@@ -452,10 +451,10 @@ describe('App — degraded modes', () => {
     expect(await screen.findByText(/predates integration reports/)).toBeInTheDocument()
   })
 
-  it('reports Redis down when the API says so', async () => {
+  it('reports a problem when the API says its store is down', async () => {
     vi.stubGlobal('fetch', vi.fn(async (u) => (String(u) === '/api/health' ? json({ status: 'degraded', redis: false }, 503) : String(u).startsWith('/data/predictions') ? json(latest) : html())))
     renderAt('/health')
-    expect(await screen.findByText('API reports Redis is down')).toBeInTheDocument()
+    expect(await screen.findByText(/^Not working properly\./)).toBeInTheDocument()
   })
 
   it('shows an actionable error when no data source responds, and retries', async () => {
@@ -471,14 +470,14 @@ describe('App — degraded modes', () => {
   })
 })
 
-describe('System health with the data down', () => {
+describe('Service status with the data down', () => {
   // Live 2026-12-15: with the API down, /health showed only "Data could not be loaded", though it is
   // the page that says what is down.
   it('still renders its checks and says the API is not reachable', async () => {
     mockServer('down')
     renderAt('/health')
-    expect(await screen.findByText('Not reachable')).toBeInTheDocument() // no snapshot loaded either: not "using static snapshots"
-    expect(screen.getByRole('heading', { level: 1, name: 'System health' })).toBeInTheDocument()
+    expect(await screen.findByText('Cannot be reached.')).toBeInTheDocument() // no snapshot loaded either: no "last saved copy"
+    expect(screen.getByRole('heading', { level: 1, name: 'Service status' })).toBeInTheDocument()
     expect(screen.queryByText('Data could not be loaded')).toBeNull()
   })
   it('keeps the Bet tracker, whose bets are in this browser', async () => {

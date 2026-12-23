@@ -76,7 +76,7 @@ export const ROUTES = [
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record" },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
-  { path: '/health', label: 'System health', Icon: Activity, Page: Health, description: "API, storage and ingestion status", slateOptional: true },
+  { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true, footer: true },
   // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.
   { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true },
   { path: RG_PATH, label: 'Responsible gambling', Icon: LifeBuoy, Page: ResponsibleGambling, description: 'Staying in control, warning signs and free support', standalone: true },
@@ -104,7 +104,7 @@ function Sidebar({ path, go, open, onClose, features }) {
       </div>
       <nav>
         <ul className="nav">
-          {ROUTES.filter((r) => !r.requires || features[/** @type {'admin'} */ (r.requires)]).map(({ path: p, label, Icon }) => (
+          {ROUTES.filter((r) => !r.footer && (!r.requires || features[/** @type {'admin'} */ (r.requires)])).map(({ path: p, label, Icon }) => (
             <li key={p}>
               <a
                 href={p}
@@ -296,7 +296,7 @@ export default function App() {
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error))) {
     body = <MissingSlate date={date} error={/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error)} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
   } else if (route.slateOptional && data.slate.status === 'error' && !slate) {
-    // System health is how one sees what is down, and the Bet tracker's bets are in this browser:
+    // Service status is how one sees what is down, and the Bet tracker's bets are in this browser:
     // both render when the slate cannot load (live 2026-12-15: with the API down, each showed only
     // "Data could not be loaded").
     body = <Page slate={null} go={go} health={data.health} slateOrigin={data.slate.origin} origins={data.origins} retainedDates={data.dates} stats={data.stats} onRefresh={data.refresh} />
@@ -407,7 +407,8 @@ export default function App() {
             <p>
               Gambling involves financial risk. Predictions are aggregated opinions, not guarantees, and past accuracy does not predict future
               results. Bookmaker probabilities are market prices, not expert views; model picks come from a transparent algorithm. 18+.{' '}
-              <RgLink go={go}>Responsible gambling and free support</RgLink>.
+              <RgLink go={go}>Responsible gambling and free support</RgLink>.{' '}
+              <a href="/health" onClick={(e) => { e.preventDefault(); go('/health') }}>Service status</a>.
             </p>
           </footer>
         </div>

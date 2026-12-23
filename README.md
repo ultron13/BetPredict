@@ -60,7 +60,7 @@ Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme,
 | **Results & history** | Daily won/lost chart across the retained window, per-day settled table with scores and settlement times |
 | **Performance** | Hit rate by provider / sport / market at **match level** (one headline pick per match) or **individual-prediction level**, plus a 7-day rolling trend. Periods of 7, 14 and 31 days. Every percentage on the site (hit rates, ROI, win rates) shows its sample size as `n = …`, and its **95 % Wilson interval** where it is a rate (a whisker on each bar); samples under 20 are flagged "small sample". Voids and pending picks are never in a rate and are counted separately |
 | **Data sources** | Each provider's role, access method, supported sports, the latest run's integration status / errors, items on the slate, and whether data came live from Redis or from the static snapshot |
-| **System health** | API, Redis, data freshness, statistics and retention checks |
+| **Service status** | Is the service up, are predictions fresh and results coming in (linked from the footer); the API, Redis, backup, statistics and retention checks for administrators |
 | **Admin** | Administrators only: refresh now, data quality, source switches, fetch runs, users and assistant settings (see *Admin console* below) |
 | **Responsible gambling** | What BetPredict is and is not, staying in control, warning signs and free support; reachable without the 18+ gate |
 
@@ -94,7 +94,7 @@ Keep the primary navigation short and task-oriented. Secondary reporting belongs
 | **Accumulators** | Browse BetPredict's own multi-leg ideas, built from the day's predictions. | Leg count, estimated chance and its band (≥ 50 % … < 2 %), fair odds, event start times, which sources back each leg and a full selection breakdown. |
 | **Insights** | Understand agreement and disagreement. | Expert, market and model evidence shown side by side; source links and uncertainty. |
 | **Track record** | Decide whether a source deserves attention. | Settled results, sample size, hit rate, voids and historical context—not a single headline percentage. |
-| **More** | Keep advanced and operational views available without clutter. | Results history, data sources, performance detail and system health. |
+| **More** | Keep advanced and operational views available without clutter. | Results history, data sources, performance detail and service status. |
 
 On desktop, this maps to a persistent left rail and a utility top bar. On mobile, use a compact
 top bar, a bottom navigation with at most five destinations, and a sheet/drawer for filters and
