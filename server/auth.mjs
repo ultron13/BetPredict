@@ -9,7 +9,7 @@
 //   preflight, and the API's CORS policy allows only GET/HEAD/OPTIONS.
 // - Roles: `user`, `admin`. Sign-up always creates `user`; admins come from
 //   `npm run create-admin` only.
-import { scrypt as scryptCb, randomBytes, timingSafeEqual } from 'node:crypto'
+import { scrypt as scryptCb, randomBytes, timingSafeEqual, createHash, createHmac } from 'node:crypto'
 import express from 'express'
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { DbError } from '../scripts/lib/db.mjs'
@@ -24,6 +24,18 @@ import { EXCLUSION_PERIODS, isExclusionPeriod, exclusionEnd, activeExclusion } f
 /** @typedef {import('express').NextFunction} Next */
 /** An account to show: a stored one, or one whose second factor was just turned off. */
 /** @typedef {Omit<DbUser, 'mfa'> & { mfa?: UserMfa | null }} ViewUser */
+
+/**
+ * The sign-in limiter's key for one network and address (iteration 95, code review F11). It is a
+ * Redis key name, and backups copy those, so it holds neither: every address typed at sign-in,
+ * registered or not, used to stand there in plain text. Keyed with the server's secret when it
+ * has one (MFA_KEY); without it, a guess needs the network and the address together.
+ * @param {string} ip @param {unknown} email @param {Buffer | null} secret
+ */
+export function loginLimitKey(ip, email, secret) {
+  const text = `bp-login-limit:${ip}|${String(email ?? '').trim().toLowerCase().slice(0, 254)}`
+  return (secret ? createHmac('sha256', secret) : createHash('sha256')).update(text).digest('base64url')
+}
 
 /**
  * Not util.promisify: its typing drops the options argument this code always passes.
@@ -235,7 +247,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     ...sharedStore('login'),
-    keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '')}|${String(req.body?.email ?? '').trim().toLowerCase().slice(0, 254)}`,
+    keyGenerator: (req) => loginLimitKey(ipKeyGenerator(req.ip ?? ''), req.body?.email, mfaKey),
     handler: (req, res) => { authFailed(req, 'throttled'); res.status(429).json({ error: 'rate_limited', message: 'Too many sign-in attempts. Wait a few minutes and try again.' }) },
   })
 

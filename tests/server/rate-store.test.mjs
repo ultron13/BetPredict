@@ -4,6 +4,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
+import { loginLimitKey } from '../../server/auth.mjs'
 import { redisRateStore, HIT_LUA, DECR_LUA } from '../../server/rate-store.mjs'
 import { createDb, memoryKv } from '../../scripts/lib/db.mjs'
 
@@ -65,6 +66,29 @@ describe('B-29 shared rate limits', () => {
     }
     expect(codes.slice(0, 2).every((c) => c !== 429)).toBe(true)
     expect(codes.slice(2)).toEqual([429, 429])
+  })
+
+  it('the sign-in limiter keeps neither the address nor the network in Redis (iteration 95)', async () => {
+    for (const mfaKey of [null, Buffer.alloc(32, 7)]) {
+      const { client, kv } = fakeRedis()
+      const db = createDb(memoryKv(), { log: { warn: () => {} } })
+      const app = createApp({ store: dataStore(), db, mfaKey, log: () => {}, loginLimitPerWindow: 2, rateLimitStore: factory(async () => client) })
+      const login = async (/** @type {string} */ email) => (await request(app).post('/api/auth/login').set('X-Requested-With', 'BetPredict').send({ email, password: 'wrong-password' })).status
+      // One address however it is typed, and another one counted on its own.
+      expect([await login('Ann@Example.com'), await login(' ann@example.com '), await login('ann@example.com')]).toEqual([401, 401, 429])
+      expect(await login('bob@example.com')).toBe(401)
+      const keys = [...kv.keys()].filter((k) => k.startsWith('rl:login:'))
+      expect(keys).toHaveLength(2)
+      for (const k of keys) expect(k).toMatch(/^rl:login:[\w-]{43}$/)
+      expect([...kv.keys()].join(' ')).not.toMatch(/example|ann|bob/i)
+    }
+  })
+  it('the sign-in key depends on the network, the address and the secret', () => {
+    const a = Buffer.alloc(32, 1)
+    const keys = [loginLimitKey('1.1.1.1', 'a@b.co', null), loginLimitKey('1.1.1.2', 'a@b.co', null), loginLimitKey('1.1.1.1', 'c@b.co', null), loginLimitKey('1.1.1.1', 'a@b.co', a), loginLimitKey('1.1.1.1', 'a@b.co', Buffer.alloc(32, 2))]
+    expect(new Set(keys).size).toBe(5)
+    expect(loginLimitKey('1.1.1.1', ' A@b.co', a)).toBe(keys[3])
+    expect(loginLimitKey('1.1.1.1', undefined, a)).toMatch(/^[\w-]{43}$/)
   })
 
   it('each limiter counts under its own prefix, with the window as the expiry', async () => {

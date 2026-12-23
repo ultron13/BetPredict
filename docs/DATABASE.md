@@ -41,7 +41,7 @@ until they are deleted.
 | `archive:ledger:{date}` | string (Brotli-packed JSON) | permanent | `store.mjs` (`saveLedgerDay`, from `settle.mjs`) | a slate date's graded predictions, one row each (`track-record.mjs` ledger rows with a fixture id); rewritten while the date is retained, kept as last graded after |
 | `archive:ledger:dates` | sorted set | permanent | `store.mjs` | archived dates by day number |
 | `lock:{name}` | string | `PX` TTL, 30 minutes | `store.mjs` | `lock:refresh`: one fetch or settle at a time across replicas |
-| `rl:{limiter}:{client}` | string (counter) | the limiter's window | `server/rate-store.mjs` (prefix set in `server/build.mjs`) | rate-limit hits; limiters `api`, `burst`, `login`, `register`, `account`, `assistant`, `refresh` |
+| `rl:{limiter}:{client}` | string (counter) | the limiter's window | `server/rate-store.mjs` (prefix set in `server/build.mjs`) | rate-limit hits; the client is the network, plus the account id for `account`; for `login` it is a hash of the network and the address typed (never the address); limiters `api`, `burst`, `login`, `register`, `account`, `assistant`, `assistant-stop`, `client-errors`, `refresh` |
 | `idem:{sha256}` | string (JSON) | `PX` TTL, 24 hours | `server/idempotency.mjs` | an `Idempotency-Key` record: hash of scope (user or IP), method, path and key |
 
 ## Lookups and indexes

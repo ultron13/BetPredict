@@ -153,7 +153,9 @@ needs a verified backup taken the same day and the owner's written approval (20.
   Into the cloud database, add `--allow-remote --replace`, but only with the owner's
   written approval.
 - **Contents:** a dump also contains short-lived `lock:*` and `rl:*` (rate-limit) keys. They
-  expire by themselves (6 minutes and 1 minute).
+  expire by themselves (the longest `rl:*`, sign-up, after an hour). `rl:login:*` names are
+  hashes; dumps made before iteration 95 (2026-12-23) can hold the addresses typed at sign-in in
+  the 15 minutes before them.
 
 ## Rules
 
