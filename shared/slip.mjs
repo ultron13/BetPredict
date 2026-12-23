@@ -16,7 +16,7 @@
  */
 import { toCents, fromCents, payoutCents, sumMoney, subMoney, normalizeMoney } from './money.mjs'
 import { isResultMarket, normName, gradeTip, sourceKind, pickOutcome } from './predictions.mjs'
-import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
+import { isGradable, estimateProb, marketGroup, goalSpec, legTier, shownTier } from './accumulators.mjs'
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
 import { sameFixture, sameFixtureOnDay, teamKey } from './identity.mjs'
@@ -27,7 +27,7 @@ import { isNoResultSource } from './coverage.mjs'
  * @typedef {import('./predictions.mjs').Tip} Tip
  * @typedef {import('./models/score-matrix.mjs').MarketSpec} MarketSpec
  * @typedef {{ lambda: number, mu: number, rho: number }} GoalRates
- * @typedef {'agree' | 'expert' | 'model' | 'derived'} SlipTier
+ * @typedef {'agree' | 'expert' | 'model' | 'market' | 'derived'} SlipTier
  * @typedef {import('./accumulators.mjs').AccMatch & { totals?: { line?: number, over?: number, under?: number } | null }} SlipMatch
  * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: SlipMatch[] }> }} SlipSlate
  * @typedef {{ market: string | null, pick: string, backers: string[], tier: SlipTier, prob: number | null, probFrom: string | null, odds: number | null, oddsKind: string | null, highUncertainty?: boolean }} OptionCore
@@ -86,7 +86,7 @@ export const MARKET_FILTERS = {
 /** @param {number} n */
 const r2 = (n) => Math.round(n * 100) / 100
 /** @type {Record<string, number>} */
-const TIER = { agree: 3, expert: 2, model: 1, derived: 1 }
+const TIER = { agree: 3, expert: 2, model: 1, market: 1, derived: 1 }
 /** @type {Record<string, number>} */
 const PRICE_RANK = { bookmaker: 3, quoted: 2, 'model-fair': 1 }
 
@@ -331,16 +331,12 @@ export function selectionOptions(match, sport, date) {
   const opts = [...byPick.values()].map((e) => {
     const est = isCorrectScore(e.market) || isAsianHandicap(e.market) ? matrixEstimate(rates, legSpec({ ...e, home: match.home, away: match.away })) : estimateProb(match, e.market, e.pick)
     const price = bestPrice(match, e.market, e.pick)
-    const expert = e.backers.some((s) => sourceKind(s) === 'expert')
-    const model = e.backers.includes('model')
     let odds = price?.odds ?? null
     let oddsKind = price?.kind ?? null
     if (odds == null && est) { odds = r2(('fairOdds' in est && typeof est.fairOdds === 'number' ? est.fairOdds : null) ?? 1 / est.prob); oddsKind = 'estimate' }
-    /** @type {SlipTier} */
-    const tier = expert && model ? 'agree' : expert ? 'expert' : 'model'
     return {
       market: e.market, pick: e.pick, backers: e.backers,
-      tier,
+      tier: legTier(e.backers),
       prob: est?.prob ?? null, probFrom: est?.from ?? null, odds, oddsKind,
       ...(isHighUncertainty(e.market) ? { highUncertainty: true } : {}),
     }
@@ -919,11 +915,12 @@ export function sanitizeSlip(input) {
     const l = /** @type {Record<string, unknown>} */ (input)
     if (!str(l.matchId) || !str(l.market) || !str(l.pick)) return []
     const prob = num(l.prob)
+    const backers = Array.isArray(l.backers) ? l.backers.filter((b) => typeof b === 'string').slice(0, 10).map((b) => b.slice(0, 40)) : []
     const leg = {
       date: str(l.date, 10), sport: str(l.sport, 40), matchId: str(l.matchId, 200), home: str(l.home), away: str(l.away),
       kickoff: str(l.kickoff, 20), market: str(l.market, 60), pick: str(l.pick), group: str(l.group, 40),
-      backers: Array.isArray(l.backers) ? l.backers.filter((b) => typeof b === 'string').slice(0, 10).map((b) => b.slice(0, 40)) : [],
-      tier: oneOf(l.tier, ['agree', 'expert', 'model', 'derived']) ?? 'model',
+      backers,
+      tier: shownTier(oneOf(l.tier, ['agree', 'expert', 'model', 'market', 'derived']) ?? 'model', backers),
       prob: prob != null && prob > 0 && prob < 1 ? prob : null,
       probFrom: oneOf(l.probFrom, ['market', 'model', 'market-goals']),
       odds: isValidOdds(l.odds) ? l.odds : null,

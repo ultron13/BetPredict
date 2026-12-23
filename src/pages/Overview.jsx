@@ -70,7 +70,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
 
       <div className="overview-grid">
         <YourBetsPanel slate={slate} go={go} />
-        <FeaturedAccaPanel slate={slate} go={go} />
+        <FeaturedAccaPanel slate={slate} stats={stats} go={go} />
         <ConsensusPanel matches={matches} go={go} />
 
         <Panel

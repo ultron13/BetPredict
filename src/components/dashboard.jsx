@@ -1,8 +1,8 @@
 // Overview dashboard panels: quick actions, the user's tracked bets, today's featured
-// BetPredict accumulator (and the latest winner), and the strongest source agreement.
+// BetPredict accumulator (with the accumulators' record), and the strongest source agreement.
 // Everything comes from real data; each panel has an empty state.
-import { useEffect, useState } from 'react'
-import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks, Trophy } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
 import { ResultBadge, useSlateContext } from './predictions.jsx'
 import { independentSources } from '../../shared/aggregate.mjs'
@@ -14,7 +14,6 @@ import { accaToSlipLegs } from '../lib/accaLegs.js'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { gradeAccumulator, oneIn, hasModelOn } from '../../shared/accumulators.mjs'
-import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtOdds, fmtPct, slateToday } from '../lib/format.js'
 import { noTicketText } from '../lib/ticketText.js'
 import { nText } from '../lib/analytics.js'
@@ -24,7 +23,7 @@ import TicketsPosted from './TicketsPosted.jsx'
  * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} ViewSlate the stored slate
  * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
  * @typedef {(path: string) => void} Go
- * @typedef {{ size: number, date: string, legacy?: boolean, fairOdds?: number | null }} Winner a won ticket from the history endpoint
+ * @typedef {{ accumulators?: Record<string, { won: number, lost: number }> }} AccaRecordStats the part of /api/stats the record line reads
  */
 
 /** @param {number} n @param {string | undefined} c */
@@ -166,24 +165,24 @@ function SavedAccumulators({ slip, slate, go }) {
   )
 }
 
-/** The latest winning BetPredict accumulator in the retained window (live API only). */
-function useLatestWinner() {
-  // undefined while loading, null when none has won.
-  const [win, setWin] = useState(/** @type {Winner | null | undefined} */ (undefined))
-  useEffect(() => {
-    const ctrl = new AbortController()
-    fetchJson('/api/accumulators/history?status=won', { signal: ctrl.signal })
-      .then((rows) => { if (!ctrl.signal.aborted) setWin(Array.isArray(rows) && rows.length ? /** @type {Winner} */ (rows[0]) : null) })
-      .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setWin(null) })
-    return () => ctrl.abort()
-  }, [])
-  return win
+/**
+ * The daily accumulators' record in the retained window, wins and losses together (iteration
+ * 89: this line showed only the latest winner, with a trophy).
+ * @param {{ stats?: AccaRecordStats | null }} props
+ */
+function AccaRecord({ stats }) {
+  const { statsLoading } = useSlateContext()
+  if (!stats) return statsLoading ? 'Loading the accumulator record…' : 'The accumulator record could not be loaded.'
+  const rows = Object.values(stats.accumulators ?? {})
+  const won = rows.reduce((n, r) => n + r.won, 0)
+  const settled = rows.reduce((n, r) => n + r.won + r.lost, 0)
+  if (!settled) return 'No BetPredict accumulator has settled in the last 31 days.'
+  return `Last 31 days: ${won} of ${settled} settled accumulators won (${fmtPct(Math.round((won / settled) * 1000) / 10)}, ${nText(settled)}).`
 }
 
-/** @param {{ slate: ViewSlate, go: Go }} props */
-export function FeaturedAccaPanel({ slate, go }) {
+/** @param {{ slate: ViewSlate, stats?: AccaRecordStats | null, go: Go }} props */
+export function FeaturedAccaPanel({ slate, stats, go }) {
   const slip = useSlipContext()
-  const winner = useLatestWinner()
   // A built ticket as the pipeline stored it (ticketEntry, shared/accumulators.mjs); `legacy`
   // marks one from the retired placeholder model.
   const acca = /** @type {(import('../../shared/accumulators.mjs').BuiltTicket & { legacy?: boolean }) | undefined} */ (
@@ -227,12 +226,10 @@ export function FeaturedAccaPanel({ slate, go }) {
       )}
       <TicketsPosted slate={slate} className="dash-line muted" />
       <p className="dash-line dash-line--icon">
-        <Trophy {...ICON} size={14} />
+        <ListChecks {...ICON} size={14} />
         <span>
-          {winner === undefined && <span className="muted">Checking for recent winners…</span>}
-          {winner === null && <span className="muted">No BetPredict accumulator has won in the last 31 days yet.</span>}
-          {winner && <>Latest winner: <strong>{winner.size}-selection</strong> of {fmtDateShort(winner.date)}{winner.legacy || typeof winner.fairOdds !== 'number' || !Number.isFinite(winner.fairOdds) ? '' : ` at fair odds ${fmtOdds(winner.fairOdds)}`}{' '}
-            <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>See history</button></>}
+          <span className="muted"><AccaRecord stats={stats} /></span>{' '}
+          <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>See history</button>
         </span>
       </p>
     </Panel>

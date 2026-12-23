@@ -58,10 +58,9 @@ describe('Bet tracker', () => {
   it('prints which filter the accumulator history shows (live 2026-12-15: 20 winners under "Every daily accumulator")', async () => {
     const s = testSlate()
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
-    const note = await screen.findByText('Filter: Won (1 of 3)')
-    expect(note).toHaveClass('print-only')
-    await userEvent.click(within(screen.getByRole('group', { name: 'Filter accumulator history' })).getByRole('button', { name: /^All/ }))
-    expect(screen.getByText('Filter: All (3 of 3)')).toHaveClass('print-only')
+    expect(await screen.findByText('Filter: All (3 of 3)')).toHaveClass('print-only')
+    await userEvent.click(within(screen.getByRole('group', { name: 'Filter accumulator history' })).getByRole('button', { name: /^Won/ }))
+    expect(screen.getByText('Filter: Won (1 of 3)')).toHaveClass('print-only')
   })
 
   it('explains how to track a bet when there are none', async () => {
@@ -331,13 +330,16 @@ describe('Bet tracker', () => {
     expect(within(mine).getByRole('button', { name: 'Record a cash-out for BetPredict 6-selection' })).toBeInTheDocument()
   })
 
-  it('lists winning BetPredict accumulators first and can show all, with legs', async () => {
+  it('lists every BetPredict accumulator, not the winners first (iteration 89), and can filter them, with legs', async () => {
     const s = testSlate()
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
     expect(within(hist).getByRole('status', { name: 'Loading accumulator history' })).toBeInTheDocument()
     const table = await within(hist).findByRole('table', { name: 'BetPredict accumulator history' })
     expect(within(hist).getByText(/1 of 2 settled accumulators won \(50%, n = 2 · small sample\)/)).toBeInTheDocument()
+    expect(within(hist).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    await userEvent.click(within(hist).getByRole('button', { name: /^Won/ }))
     expect(within(table).getAllByRole('row')).toHaveLength(2)
     await userEvent.click(within(table).getByRole('button', { name: /Show legs of the 6-selection/ }))
     expect(within(table).getByText(/A v B/)).toBeInTheDocument()
@@ -371,10 +373,9 @@ describe('Bet tracker', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([HISTORY[1]])))
     const s = testSlate()
     const { unmount } = render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
-    // Nothing has won, so every accumulator is listed by default.
     expect(await screen.findByRole('table', { name: 'BetPredict accumulator history' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^Won/ }))
-    expect(screen.getByText('No BetPredict accumulator has won in the retained window yet.')).toBeInTheDocument()
+    expect(screen.getByText('No BetPredict accumulator has won in the retained window.')).toBeInTheDocument()
     unmount()
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)

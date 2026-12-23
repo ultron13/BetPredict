@@ -43,10 +43,7 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 
 **P1, wrong grades or money:** all four fixed (F1 to F4, iterations 85 to 88).
 
-**P1, misleading on screen (UX_REVIEW):** the Bet tracker opens on "Won" and the Overview
-showcases the latest winner with a trophy (responsible-gambling risk; `src/pages/Tracker.jsx`,
-`src/components/dashboard.jsx`); the statistical model is badged "AI" (`scripts/lib/slate.mjs`);
-legs backed only by the market are labelled "Model only" (`shared/accumulators.mjs` `tier`).
+**P1, misleading on screen (UX_REVIEW):** all three fixed (O-1/T-1, P-7, A-1, iteration 89).
 
 **P2, reliability (CODE_REVIEW F7; F5, F6, F8 and F9 closed in iterations 80, 82–84):** the
 stored stats summary can be computed from stale slates.
@@ -1173,6 +1170,17 @@ running fully in production. Not out of scope; not to be started early.
   head-to-head, which counted penalties as goals. Tests: `tests/scripts/extra-time.test.mjs`.
   Built from the provider's documented v4 fields, not checked against a live extra-time game.
   Debt: knockout games settled before this keep their grade; `npm run unsettle` can reopen one.
+- [x] **Three misleading screens (iteration 89, 2026-12-23).** UX review O-1, T-1, P-7, A-1 (P1).
+  The tracker's BetPredict accumulator history opens on every result, not on "Won"; the
+  Overview's trophy line with the latest winner is now the record with its losses ("Last 31
+  days: 3 of 120 settled accumulators won"), read from the stats the page already has (one
+  request fewer; `useLatestWinner` removed). The statistical model's badge is `BP`
+  (`MODEL_SHORT`, `shared/predictions.mjs`) with a sigma icon, not "AI" with a robot. A leg only
+  the bookmaker market backs has its own tier, `market` ("Bookmaker market only"; `legTier`,
+  `shared/accumulators.mjs`), ranked with the model so tickets are built as before, and is no
+  longer counted in a ticket's expert-backed legs. Saved slates, tickets and slips show the new
+  badge and label too (`shownTier`). Tests: `tests/shared/leg-tier.test.mjs`,
+  `tests/ui/model-badge.test.jsx`, and the dashboard and tracker tests.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
