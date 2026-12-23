@@ -49,8 +49,8 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 
 **P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
-prices and the help table (iteration 96). Open: dark-theme focus ring missing on the current nav
-item (X-5); no track record per source on Data sources (S-2); phone page titles cut short (X-6).
+prices, the help table (iteration 96), the Builder's fair prices and totals (iteration 97), the
+focus ring and page titles (iteration 98). Open: no track record per source on Data sources (S-2).
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1259,6 +1259,16 @@ running fully in production. Not out of scope; not to be started early.
   `scroll-padding` keeps a focused field clear of it. Tests: `builder.test.jsx`, and
   `features.spec.mjs` (six legs at 1280 x 720). Limit: on phones and with the assistant open below
   1,700 px the slip does not scroll inside itself, so the block sits after the legs as before.
+- [x] **Page titles and the menu's focus ring (iteration 98, 2026-12-23).** UX review X-5, X-6.
+  Where the workspace is up to 660 px wide the title has its own row under the buttons, with the
+  date beside it where both fit (the bar is about 25 px taller; `scroll-padding-top` is 104 px
+  everywhere). Wider, the "Updated" note and
+  then the search button's words give way to the title, by the workspace's width. In the dark theme
+  the current menu item's green edge no longer replaces the focus ring. Tests: `mobile.spec.mjs`
+  (eight pages at twelve widths, 320 to 1,241 px), `features.spec.mjs` (ring in both themes).
+  Limit: the "Updated" note is hidden on more laptop widths; System health still has it.
+  - Debt: the main stylesheet is at its 14,000 B gzipped budget (duplicate rules were merged to
+    fit). The next styles need a page-level stylesheet split out of `src/styles.css`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

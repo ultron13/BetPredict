@@ -254,3 +254,18 @@ test('Builder: with six legs the totals and Save stay in view, and no focused fi
     expect((f?.y ?? 0) + (f?.height ?? 0)).toBeLessThanOrEqual((b?.y ?? 0) + 1)
   }
 })
+
+// UX review X-5 (2026-12-22): the current item's green edge replaced the ring in the dark theme.
+for (const theme of ['light', 'dark']) {
+  test(`the current menu item shows the keyboard focus ring (${theme})`, async ({ page }) => {
+    await adult(page)
+    await page.goto('/')
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+    const item = page.getByRole('navigation').getByRole('link', { name: 'Overview' })
+    await page.keyboard.press('Tab')
+    for (let i = 0; i < 6 && !(await item.evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(item).toBeFocused()
+    // The ring is the 4 px spread; the green edge is inset.
+    await expect(item).toHaveCSS('box-shadow', /0px 0px 0px 4px/)
+  })
+}
