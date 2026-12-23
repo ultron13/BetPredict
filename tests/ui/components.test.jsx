@@ -9,7 +9,8 @@ import {
 } from '../../src/components/predictions.jsx'
 import { MatchRow, MatchList } from '../../src/components/MatchRow.jsx'
 import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../../src/components/filters.jsx'
-import { AccuracyBars, DailyRecordChart, RollingLine } from '../../src/components/charts.jsx'
+import { AccuracyBars } from '../../src/components/AccuracyBars.jsx'
+import { DailyRecordChart, RollingLine } from '../../src/components/charts.jsx'
 import { enrichSlate, FILTER_DEFAULTS } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip, partial } from '../fixtures.mjs'
@@ -417,7 +418,7 @@ describe('ProviderStatus (B10 statuses)', () => {
 
 describe('TRK-02 every percentage has its sample size', () => {
   it('accuracy bars: n beside each rate; under 20 flagged, 20 and over not', async () => {
-    const { AccuracyBars } = await import('../../src/components/charts.jsx')
+    const { AccuracyBars } = await import('../../src/components/AccuracyBars.jsx')
     const { nText } = await import('../../src/lib/analytics.js')
     render(<AccuracyBars caption="c" rows={[{ key: 'a', label: 'A', won: 15, lost: 10, void: 1, settled: 25, accuracy: 60 }, { key: 'b', label: 'B', won: 3, lost: 2, void: 0, settled: 5, accuracy: 60 }]} />)
     const [a, b] = screen.getAllByRole('row').slice(1)

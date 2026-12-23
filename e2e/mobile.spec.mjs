@@ -254,6 +254,7 @@ test('at 375 px the Overview\'s figures keep their size while the statistics loa
   await page.route(/\/api\/stats/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
   await page.goto('/')
   const figures = page.locator('dl.figures')
+  await page.getByText('show all figures').click() // the tiles are folded into one line (O-3)
   const hit = figures.locator('.figure').filter({ hasText: 'Hit rate' })
   await expect(hit.getByText('Loading the record')).toBeAttached()
   await expect(hit).not.toContainText('No settled sample yet')

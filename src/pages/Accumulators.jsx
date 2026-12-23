@@ -3,7 +3,7 @@
 import { slateZone, zonedToUtc, addDays } from '../../shared/dates.mjs'
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel, hasModelOn, shownTier } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, TIER_LABEL, probFromLabel, hasModelOn, shownTier } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -29,8 +29,6 @@ import { SMALL_SAMPLE, ratePct } from '../lib/analytics.js'
  * @typedef {(path: string) => void} Go
  */
 
-/** @type {Record<string, string>} */
-const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only', market: 'Bookmaker market only' }
 
 export const chanceText = (/** @type {number} */ p) => {
   const pct = p * 100

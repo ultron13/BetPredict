@@ -1,10 +1,10 @@
 // Overview dashboard panels: quick actions, the user's tracked bets, today's featured
 // BetPredict accumulator (with the accumulators' record), and the strongest source agreement.
 // Everything comes from real data; each panel has an empty state.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
-import { ResultBadge, useSlateContext } from './predictions.jsx'
+import { ResultBadge, SourceBadge, useSlateContext } from './predictions.jsx'
 import { independentSources } from '../../shared/aggregate.mjs'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import { useAuth } from '../hooks/useAuth.js'
@@ -13,7 +13,7 @@ import { useTrackedBets } from '../hooks/useTrackedBets.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
-import { gradeAccumulator, oneIn, hasModelOn } from '../../shared/accumulators.mjs'
+import { TIER_LABEL, gradeAccumulator, oneIn, hasModelOn, probFromLabel, strongestPicks } from '../../shared/accumulators.mjs'
 import { fmtDateShort, fmtOdds, fmtPct, slateToday } from '../lib/format.js'
 import { noTicketText } from '../lib/ticketText.js'
 import { nText, ratePct } from '../lib/analytics.js'
@@ -28,6 +28,51 @@ import TicketsPosted from './TicketsPosted.jsx'
 
 /** @param {number} n @param {string | undefined} c */
 const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n), c)}`
+
+/**
+ * The strongest picks still to start, first on the page (O-3, 2026-12-22: a new visitor saw six
+ * counters and had to click twice to find out what BetPredict likes). A past day has none.
+ * @param {{ matches: ViewMatch[], date: string, go: (path: string, params?: Record<string, string>) => void }} props
+ */
+export function TopPicksPanel({ matches, date, go }) {
+  const byKey = useMemo(() => new Map(matches.filter((m) => m.status === 'upcoming' || m.status === 'scheduled').map((m) => [`${m.sportKey}|${m.id}`, m])), [matches])
+  const picks = useMemo(() => strongestPicks([...byKey.values()]), [byKey])
+  const today = slateToday()
+  if (date < today) return null
+  return (
+    <Panel
+      title={date === today ? "Today's top picks" : `Top picks for ${fmtDateShort(date)}`}
+      meta="The strongest picks still to start: expert and model agreement first, then the estimated chance."
+      id="dash-top"
+      actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Past record</button>}
+    >
+      {picks.length ? (
+        <ol className="compact-list">
+          {picks.map((p) => {
+            const m = byKey.get(`${p.sport}|${p.matchId}`)
+            const q = `${p.home} v ${p.away}`
+            return (
+              <li key={`${p.sport}|${p.matchId}`}>
+                <span>
+                  <strong>{String(p.pick)}</strong> <span className="muted">{p.market}</span><br />
+                  <a href={`/predictions?${new URLSearchParams({ date, q })}`} onClick={(e) => { e.preventDefault(); go('/predictions', { q }) }}>{q}</a>{' '}
+                  <span className="muted num">{[m?.kickoffDay, m?.time ?? 'time to be confirmed'].filter(Boolean).join(' ')}</span>
+                </span>
+                <span className="compact-meta" style={{ flexWrap: 'wrap' }}>
+                  <strong className="num" style={{ whiteSpace: 'nowrap' }}>{p.prob != null ? `${Math.round(p.prob * 100)}% chance` : 'No estimate'}</strong>
+                  {p.prob != null && <span className="muted">{probFromLabel(p.probFrom)}</span>}
+                  {p.backers.map((b) => <SourceBadge key={b} id={b} />)}
+                  <span>{TIER_LABEL[p.tier]}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+      ) : <EmptyState title="No picks left to start">No match still to start has a pick from an expert or the model.</EmptyState>}
+      {picks.length > 0 && <p className="dash-note">Chances are estimates. Any of these picks can lose.</p>}
+    </Panel>
+  )
+}
 
 /**
  * `onAsk`: opens the assistant; null when there is none; undefined while that is not known yet,

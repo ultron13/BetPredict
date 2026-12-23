@@ -3,14 +3,14 @@
 /** @typedef {import('../hooks/useAppData.js').DateList} DateList */
 import { ArrowUpRight } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
-import { AccuracyBars } from '../components/charts.jsx'
+import { AccuracyBars } from '../components/AccuracyBars.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
 import { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { slateKpis, countedMatches } from '../lib/matches.js'
 import { toRows, recentlySettled, ciText, nText, windowText, ratePct, rateValue, rateTone, pricedText, SMALL_SAMPLE } from '../lib/analytics.js'
 import { fmtInt, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
-import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
+import { TopPicksPanel, QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { RgNotice } from '../components/rg.jsx'
 
 /**
@@ -48,23 +48,29 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
 
   return (
     <div className="page page--overview">
-      <dl className="figures">
-        <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sport${slate.sports.length === 1 ? "" : "s"} on this slate${elsewhere ? ` · ${fmtInt(elsewhere)} more counted on another day` : ''}`} />
-        <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
-        <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaitingTipped)} tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result`} />
-        <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
-        {/* Same meaning as Results: tipped and not yet graded. Untipped matches are named apart. */}
-        {/* Nothing tipped reads as such, and one untipped match "has" (live 2026-12-15, Thu 17 Dec). */}
-        <Figure label="Pending" value={fmtInt(k.pending - k.untipped)} note={k.untipped && k.pending - k.untipped === 0
-          ? `Nothing tipped · ${fmtInt(k.untipped)} ${k.untipped === 1 ? 'match has' : 'matches have'} no tip`
-          : `Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more ${k.untipped === 1 ? 'has' : 'have'} no tip` : ''}`} />
-        <Figure
-          label={`Hit rate, ${windowText(stats)}`}
-          value={rateValue(o)}
-          note={hitNote}
-          tone={rateTone(o)}
-        />
-      </dl>
+      <TopPicksPanel matches={matches} date={slate.slateDate} go={go} />
+
+      {/* One line, opening to the full tiles (O-3): they were the first thing on the page. */}
+      <details className="chart-table">
+        <summary>{fmtInt(k.matches)} matches · {fmtInt(k.predictions)} predictions · {fmtInt(k.upcoming)} upcoming · {fmtInt(done.settled)} settled · show all figures</summary>
+        <dl className="figures">
+          <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sport${slate.sports.length === 1 ? "" : "s"} on this slate${elsewhere ? ` · ${fmtInt(elsewhere)} more counted on another day` : ''}`} />
+          <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
+          <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaitingTipped)} tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result`} />
+          <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
+          {/* Same meaning as Results: tipped and not yet graded. Untipped matches are named apart. */}
+          {/* Nothing tipped reads as such, and one untipped match "has" (live 2026-12-15, Thu 17 Dec). */}
+          <Figure label="Pending" value={fmtInt(k.pending - k.untipped)} note={k.untipped && k.pending - k.untipped === 0
+            ? `Nothing tipped · ${fmtInt(k.untipped)} ${k.untipped === 1 ? 'match has' : 'matches have'} no tip`
+            : `Tipped, no final score yet${k.untipped ? ` · ${fmtInt(k.untipped)} more ${k.untipped === 1 ? 'has' : 'have'} no tip` : ''}`} />
+          <Figure
+            label={`Hit rate, ${windowText(stats)}`}
+            value={rateValue(o)}
+            note={hitNote}
+            tone={rateTone(o)}
+          />
+        </dl>
+      </details>
 
       <QuickActions go={go} onAsk={onAsk} />
 
