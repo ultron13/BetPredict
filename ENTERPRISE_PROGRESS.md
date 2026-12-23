@@ -50,7 +50,8 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 **P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
 prices, the help table (iteration 96), the Builder's fair prices and totals (iteration 97), the
-focus ring and page titles (iteration 98), and the track record per source (iteration 99). The
+focus ring and page titles (iteration 98), the track record per source (iteration 99) and the
+status page (iteration 100). The
 review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
@@ -1278,6 +1279,13 @@ running fully in production. Not out of scope; not to be started early.
   says the figures do not rank providers and links Performance's match-result comparison. Access
   and sports moved under "Supplies", which the new column had squeezed. Tests: `coverage.test.jsx`,
   `journeys.spec.mjs`. Limit: records cover the stored window (31 days), not a provider's history.
+- [x] **Service status for visitors (iteration 100, 2026-12-23).** UX review H-1. `/health` left the
+  menu for the footer and is now "Service status": one sentence and three checks (service,
+  predictions, results) in plain words, from `visitorStatus`. The eight technical rows
+  (`ServiceChecks`: Redis, backup, HTTP status and so on) render below them for administrators
+  only. Tests: `health.test.jsx`, `app.test.jsx`, `features.spec.mjs`. Limit: this tidies the page,
+  it is not access control: `GET /api/health` still answers anyone with the objectives, the backup
+  one included, because the uptime alert and the production smoke check read it without signing in.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

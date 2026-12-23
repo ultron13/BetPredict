@@ -269,3 +269,18 @@ for (const theme of ['light', 'dark']) {
     await expect(item).toHaveCSS('box-shadow', /0px 0px 0px 4px/)
   })
 }
+
+// UX review H-1 (2026-12-22): Redis pings and a missing backup were shown to every visitor.
+test('Service status: from the footer, plain checks for visitors and the technical ones for an administrator', async ({ page }) => {
+  await adult(page)
+  await page.goto('/')
+  await expect(page.getByRole('navigation').getByRole('link', { name: /health|status/i })).toHaveCount(0)
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Service status' }).click()
+  const main = page.getByRole('main')
+  await expect(main.getByRole('listitem')).toHaveCount(3)
+  await expect(main.getByText('Working', { exact: true })).toBeVisible()
+  await expect(main.getByText(/Redis|backup/i)).toHaveCount(0)
+  await signIn(page, ADMIN)
+  await expect(main.getByRole('heading', { name: 'Service checks' })).toBeVisible()
+  await expect(main.getByText('Redis store')).toBeVisible()
+})

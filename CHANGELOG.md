@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- System health is now "Service status", linked from the footer: three plain checks for visitors,
+  with the technical checks shown to administrators only.
 - Data sources shows how many of each provider's graded picks won, with the sample size.
 - Page titles are no longer cut short on phones, tablets and small laptops, and the current menu
   item shows the keyboard focus ring in the dark theme.
