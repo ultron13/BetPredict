@@ -1232,7 +1232,14 @@ running fully in production. Not out of scope; not to be started early.
   review: a rename could wipe an answer, and an answer could bring a deleted conversation back.
   Tests: `tests/scripts/db.test.mjs`, `tests/scripts/db-redis.integration.test.mjs`. Limit: a
   tab shows the other tab's messages only when the conversation is opened again. With this,
-  the code review of 2026-12-22 has F10 and F11 left open.
+  the code review of 2026-12-22 has F10 and F11 left open (F11: iteration 95).
+- [x] **No email address in the sign-in limiter's keys (iteration 95, 2026-12-23).** Code review
+  F11 (P3): `rl:login:<ip>|<email>` kept every address typed at sign-in, registered or not, in
+  plain text in Redis key names for 15 minutes, and a backup taken then kept it as long as the backup. The
+  key is now a hash of the network and the address (`loginLimitKey`, `server/auth.mjs`): an
+  HMAC with `MFA_KEY` when it is set, else SHA-256. The limit itself is unchanged; the counts
+  start again once at the deploy. Tests: `tests/server/rate-store.test.mjs`. Limits: backups
+  made earlier are not rewritten, but go as newer ones replace them (the newest 30 are kept); the other limiters still name the network (IP).
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

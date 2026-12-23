@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Email addresses typed at sign-in are no longer kept in the rate limiter's Redis key names.
 - Assistant questions asked at once from two tabs of one conversation are both kept.
 - Closing the assistant stops the answer it was writing, and one answer takes at most a minute.
 - Imported accumulators are graded by the server; results sent by the browser are ignored.
