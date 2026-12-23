@@ -59,6 +59,8 @@ test('E2E-M13 model provenance and frequency framing (M-35): where model numbers
   await expect(other.getByText(/Dixon–Coles model fitted/)).toHaveCount(0)
   await page.goto('/sources')
   await expect(page.getByRole('heading', { name: 'Model data' })).toBeVisible()
+  // S-2: each provider's record, from the same graded picks as Performance.
+  await expect(page.getByRole('row', { name: /^SportsMole/ })).toContainText(/\d+ of \d+\s*Small sample/)
   await expect(page.getByRole('link', { name: /football-data\.co\.uk/ })).toHaveAttribute('href', 'https://www.football-data.co.uk')
 })
 

@@ -50,7 +50,8 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 **P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
 prices, the help table (iteration 96), the Builder's fair prices and totals (iteration 97), the
-focus ring and page titles (iteration 98). Open: no track record per source on Data sources (S-2).
+focus ring and page titles (iteration 98), and the track record per source (iteration 99). The
+review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1269,6 +1270,14 @@ running fully in production. Not out of scope; not to be started early.
   Limit: the "Updated" note is hidden on more laptop widths; System health still has it.
   - Debt: the main stylesheet is at its 14,000 B gzipped budget (duplicate rules were merged to
     fit). The next styles need a page-level stylesheet split out of `src/styles.css`.
+- [x] **Track record per provider on Data sources (iteration 99, 2026-12-23).** UX review S-2. A
+  "Picks won" column beside the provider's name (`TrackRecord`): every graded tip in the window
+  (`stats.predictions.bySource`, as in the match rows), as "5 of 6 · Small sample" under 20 picks
+  or a rate with its sample and 95% interval, beside what the odds implied. The curated row adds
+  its three sites up (`sumRates`). A fixtures or statistics source says it gives no picks. A note
+  says the figures do not rank providers and links Performance's match-result comparison. Access
+  and sports moved under "Supplies", which the new column had squeezed. Tests: `coverage.test.jsx`,
+  `journeys.spec.mjs`. Limit: records cover the stored window (31 days), not a provider's history.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

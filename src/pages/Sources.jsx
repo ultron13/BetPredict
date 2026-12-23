@@ -2,6 +2,7 @@ import { Panel, ExternalAnchor, ICON, TableScroll } from '../components/ui.jsx'
 import { KindTag } from '../components/predictions.jsx'
 import { PROVIDERS, sportMeta } from '../lib/catalog.js'
 import { fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
+import { SMALL_SAMPLE, ciText, nText, pricedText, rateValue, sumRates, windowText } from '../lib/analytics.js'
 import { DATA_SOURCES } from '../../shared/sources.mjs'
 
 export { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
@@ -78,10 +79,26 @@ export function ModelDataSources() {
 }
 
 /**
- * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, matches: import('../lib/matches.js').ViewMatch[], origin?: string | null,
- *   stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string> }} props
+ * How often a provider's graded picks won (S-2, 2026-12-22): every tip against the final score, as
+ * in the match rows. A provider that gives no picks has no record to show.
+ * @param {{ sources: string[], stats?: import('../hooks/useAppData.js').Stats | null, loading?: boolean }} props
  */
-export default function Sources({ slate, matches, origin, stats, origins }) {
+export function TrackRecord({ sources, stats, loading = false }) {
+  if (!sources.length) return <span className="muted">Gives no picks</span>
+  if (!stats) return <span className="muted">{loading ? 'Loading…' : 'Not available'}</span>
+  const p = stats.predictions?.bySource
+  const by = /** @type {Record<string, import('../lib/analytics.js').RateRow>} */ (p && Object.keys(p).length ? p : stats.bySource ?? {})
+  const row = sumRates(sources.map((id) => by[id]))
+  if (!row?.settled) return <span className="muted">No graded picks yet</span>
+  const note = [row.settled < SMALL_SAMPLE ? 'Small sample' : `${nText(row.settled)} · ${ciText(row)}`, pricedText(row)].filter(Boolean)
+  return <><strong className="num">{rateValue(row)}</strong>{note.map((t) => <span key={t} className="cell-note num">{t}</span>)}</>
+}
+
+/**
+ * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, matches: import('../lib/matches.js').ViewMatch[], origin?: string | null,
+ *   stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string>, go?: (path: string) => void }} props
+ */
+export default function Sources({ slate, matches, origin, stats, origins, go }) {
   // No origin for the statistics yet: they are still loading (one is set when they load or fail).
   const statsLoading = Boolean(origins) && !origins?.stats
   const rows = providerRows(slate, matches)
@@ -94,15 +111,18 @@ export default function Sources({ slate, matches, origin, stats, origins }) {
           ? `Integration report from the run that built ${slate.slateDate} (finished ${fmtDateTime(/** @type {{ finishedAt?: string } | undefined} */ (slate.ingest)?.finishedAt)}).`
           : `This slate (${slate.slateDate}) predates integration reports, so no provider status was recorded. Counts below are taken from the slate itself.`}
       >
+        <p className="muted">
+          “Picks won” counts every graded pick against the final score. Providers tip different markets, and a correct score rarely
+          hits, so it does not rank them: <a href="/analytics?level=prediction" onClick={go && ((e) => { e.preventDefault(); go('/analytics?level=prediction') })}>Performance compares match-result picks like for like</a>.
+        </p>
         <TableScroll className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Provider</th>
+                <th scope="col">Picks won, {windowText(stats)}</th>
                 <th scope="col">Role</th>
-                <th scope="col">Access</th>
-                <th scope="col">Sports</th>
-                <th scope="col">Supplies</th>
+                <th scope="col" style={{ minWidth: 240 }}>Supplies</th>
                 <th scope="col">Status</th>
                 <th scope="col" className="ta-r">Items on slate</th>
                 <th scope="col">Last attempt</th>
@@ -114,10 +134,9 @@ export default function Sources({ slate, matches, origin, stats, origins }) {
                   <th scope="row" className="strong">
                     {p.url ? <ExternalAnchor href={p.url} label={`Open ${p.name}`}>{p.name}</ExternalAnchor> : p.name}
                   </th>
+                  <td><TrackRecord sources={p.tipSources} stats={stats} loading={statsLoading} /></td>
                   <td><KindTag kind={p.kind} /></td>
-                  <td>{p.method}</td>
-                  <td>{p.sports}</td>
-                  <td>{p.supplies}</td>
+                  <td>{p.supplies}<span className="cell-note">{[p.sports, p.method].filter((x) => x !== '—').join(' · ')}</span></td>
                   <td>
                     <ProviderStatus status={p.status} />
                     {p.error && <span className="cell-note">{p.error}</span>}
