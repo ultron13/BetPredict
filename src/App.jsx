@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import {
   LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
@@ -65,20 +65,27 @@ export const SITE_TITLE = 'BetPredict — Sports Prediction Intelligence'
 /** The document title for a page: "Results & history · BetPredict"; the site's title without one. */
 export const pageTitle = (/** @type {string | null | undefined} */ label) => (label ? `${label} · BetPredict` : SITE_TITLE)
 
+/**
+ * The menu's sections (X-3, 2026-12-22: it was one flat list). A route's `group` puts it under one;
+ * a route without a group is not in them: Responsible gambling is pinned below, Service status is
+ * linked from the footer.
+ */
+const NAV_GROUPS = ['Today', 'Your bets', 'Track record', 'Administration']
+
 export const ROUTES = [
-  { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement" },
-  { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions, description: "Every match, source and market on the slate, with filters" },
-  { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record" },
-  { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ" },
-  { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections" },
-  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true },
-  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true },
-  { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record" },
-  { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes" },
-  { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed" },
-  { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true, footer: true },
+  { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement", group: 'Today' },
+  { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions, description: "Every match, source and market on the slate, with filters", group: 'Today' },
+  { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections", group: 'Today' },
+  { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ", group: 'Today' },
+  { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true, group: 'Your bets' },
+  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true, group: 'Your bets' },
+  { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record' },
+  { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
+  { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
+  { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed", group: 'Track record' },
+  { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true },
   // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.
-  { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true },
+  { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true, group: 'Administration' },
   { path: RG_PATH, label: 'Responsible gambling', Icon: LifeBuoy, Page: ResponsibleGambling, description: 'Staying in control, warning signs and free support', standalone: true },
 ]
 
@@ -93,6 +100,18 @@ function Sidebar({ path, go, open, onClose, features }) {
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
   useFocusTrap(ref, open, onClose)
+  const item = (/** @type {(typeof ROUTES)[number]} */ { path: p, label, Icon }) => (
+    <li key={p}>
+      <a
+        href={p}
+        className={`nav-item ${path === p ? 'is-active' : ''}`}
+        aria-current={path === p ? 'page' : undefined}
+        onClick={(e) => { e.preventDefault(); go(p); onClose() }}
+      >
+        <Icon {...ICON} size={17} /> {label}
+      </a>
+    </li>
+  )
   return (
     <aside ref={ref} className={`sidebar ${open ? 'is-open' : ''}`} aria-label="Main navigation">
       <div className="brand">
@@ -103,20 +122,19 @@ function Sidebar({ path, go, open, onClose, features }) {
         <IconButton icon={X} label="Close menu" className="sidebar-close" onClick={onClose} />
       </div>
       <nav>
-        <ul className="nav">
-          {ROUTES.filter((r) => !r.footer && (!r.requires || features[/** @type {'admin'} */ (r.requires)])).map(({ path: p, label, Icon }) => (
-            <li key={p}>
-              <a
-                href={p}
-                className={`nav-item ${path === p ? 'is-active' : ''}`}
-                aria-current={path === p ? 'page' : undefined}
-                onClick={(e) => { e.preventDefault(); go(p); onClose() }}
-              >
-                <Icon {...ICON} size={17} /> {label}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className="nav-sections">
+          {NAV_GROUPS.map((group) => {
+            const routes = ROUTES.filter((r) => r.group === group && (!r.requires || features[/** @type {'admin'} */ (r.requires)]))
+            const id = `nav-${group.toLowerCase().replace(' ', '-')}`
+            return routes.length > 0 && (
+              <Fragment key={group}>
+                <p className="nav-heading" id={id}>{group}</p>
+                <ul className="nav" aria-labelledby={id}>{routes.map(item)}</ul>
+              </Fragment>
+            )
+          })}
+        </div>
+        <ul className="nav">{ROUTES.filter((r) => r.path === RG_PATH).map(item)}</ul>
       </nav>
       <p className="sidebar-foot">18+ · Predictions are opinions, not guarantees. <RgLink go={(p) => { go(p); onClose() }}>Get support</RgLink></p>
     </aside>

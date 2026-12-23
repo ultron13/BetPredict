@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The menu is grouped into Today, Your bets and Track record, with Responsible gambling always in
+  view below, and it scrolls on short screens.
+- Phones show the word "Snapshot" when the data is a saved copy, not only an amber dot.
 - The Overview opens with today's top picks: up to five, each with its kick-off, estimated chance
   and who backs it. The six counters are folded into one line below.
 - The Bet tracker's accumulator history lists 50 at a time with "Show more", and shows each
