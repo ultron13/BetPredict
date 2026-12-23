@@ -60,6 +60,7 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
  * @typedef {{ secret: string, enabledAt: string, lastStep: number, recovery: string[] }} UserMfa
  * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, createdAt: string, updatedAt: string }} DbUser
  * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
+ * @typedef {{ id: string, ownerId: string, title: string, messages: { role: string, content: string, at: string }[], slip: unknown, ver?: number, createdAt: string, updatedAt: string }} DbConversation a stored assistant conversation (`conv:<id>`)
  * @typedef {{ id: string, type: string, status: string, meta: Record<string, unknown>, error: string | null, startedAt: string, finishedAt: string | null, durationMs: number | null }} DbJob
  * @typedef {{ type: 'boolean' | 'string' | 'string[]' | 'number', default: unknown, min?: number, max?: number, int?: boolean, nullable?: boolean }} SettingDef
  * @typedef {{ 'assistant.enabled': boolean, 'assistant.model': string, 'assistant.ratePerMin': number | null, 'assistant.maxToolRounds': number | null, 'sources.disabled': string[], 'accumulators.minLegProb': number }} Settings the values getSettings() returns, each validated against SETTINGS
@@ -626,48 +627,66 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await batch([setJson(`conv:${c.id}`, c), ['zAdd', `user:${ownerId}:convs`, Date.parse(t), c.id]])
     return c
   }
-  /** @param {string} ownerId @param {string} id */
+  /** @param {string} ownerId @param {string} id @returns {Promise<DbConversation | null>} */
   async function getConversation(ownerId, id) {
     const c = await readJson(`conv:${id}`)
     return c && c.ownerId === ownerId ? c : null
   }
+  /**
+   * Read, change and write one conversation, losing no other write (iteration 94, code review
+   * F14): one at a time per id in this process, and only onto the write that was read (`ver`), as
+   * updateAccumulator does; otherwise read again. Null when it is gone, which is never undone.
+   * @param {string} ownerId @param {string} id
+   * @param {(c: DbConversation) => Partial<DbConversation>} change
+   * @returns {Promise<DbConversation | null>}
+   */
+  const updateConversation = (ownerId, id, change) => withLock(`conv:${id}`, async () => {
+    for (let attempt = 0; ; attempt++) {
+      const c = await getConversation(ownerId, id)
+      if (!c) return null
+      const ver = c.ver ?? 0
+      const next = { ...c, ...change(c), ver: ver + 1 }
+      const index = `user:${ownerId}:convs`
+      const out = kv.setJsonIfVer
+        ? await kv.setJsonIfVer(`conv:${id}`, ver, JSON.stringify(next), index, Date.parse(next.updatedAt), id)
+        : (await batch([setJson(`conv:${id}`, next), ['zAdd', index, Date.parse(next.updatedAt), id]]), 'ok')
+      if (out === 'ok') return next
+      if (out === 'missing') return null
+      if (attempt >= 4) throw new DbError('conflict', 'too many concurrent changes; try again')
+    }
+  })
   /**
    * @param {string} ownerId @param {string} id
    * @param {{ role?: unknown, content?: unknown }[]} messages
    * @param {{ slip?: unknown }} [opts]
    */
   async function appendMessages(ownerId, id, messages, { slip = undefined } = {}) {
-    const c = await getConversation(ownerId, id)
-    if (!c) return null
+    if (!(await getConversation(ownerId, id))) return null
     for (const m of messages) {
       if (!m || (m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') throw invalid('messages need role user|assistant and text content')
     }
-    const added = messages.map((m) => ({ role: m.role, content: String(m.content).slice(0, 8000), at: now() }))
-    const next = { ...c, messages: [...c.messages, ...added].slice(-MAX_MESSAGES), updatedAt: now() }
-    if (slip !== undefined) next.slip = slip == null ? null : sanitizeSlip(slip)
-    await writeJson(`conv:${id}`, next)
-    await kv.zAdd(`user:${ownerId}:convs`, Date.parse(next.updatedAt), id)
-    return next
+    const added = messages.map((m) => ({ role: String(m.role), content: String(m.content).slice(0, 8000), at: now() }))
+    return updateConversation(ownerId, id, (c) => ({
+      messages: [...c.messages, ...added].slice(-MAX_MESSAGES), updatedAt: now(),
+      ...(slip !== undefined ? { slip: slip == null ? null : sanitizeSlip(slip) } : {}),
+    }))
   }
   /** @param {string} ownerId */
   const listConversations = (ownerId, limit = 50) => listBy(`user:${ownerId}:convs`, 'conv:', limit)
   /** Rename; the order of the list (most recently active first) does not change. */
   /** @param {string} ownerId @param {string} id @param {unknown} title */
   async function renameConversation(ownerId, id, title) {
-    const c = await getConversation(ownerId, id)
-    if (!c) return null
+    if (!(await getConversation(ownerId, id))) return null
     const clean = cleanTitle(title)
     if (!clean) throw invalid('a title is required')
-    const next = { ...c, title: clean }
-    await writeJson(`conv:${id}`, next)
-    return next
+    return updateConversation(ownerId, id, () => ({ title: clean }))
   }
   /** @param {string} ownerId @param {string} id */
-  async function deleteConversation(ownerId, id) {
+  const deleteConversation = (ownerId, id) => withLock(`conv:${id}`, async () => {
     if (!(await getConversation(ownerId, id))) return false
     await batch([['del', `conv:${id}`], ['zRem', `user:${ownerId}:convs`, id]])
     return true
-  }
+  })
 
   // ---- jobs
   async function trimJobs() {

@@ -31,11 +31,11 @@ export const MAX_LISTED = 50
 export const summary = (/** @type {Conversation} */ c) => ({ id: c.id, title: c.title || 'Untitled conversation', messageCount: c.messages.length, createdAt: c.createdAt, updatedAt: c.updatedAt })
 
 /**
- * The full conversation for the owner (without the owner id).
+ * The full conversation for the owner (without the owner id and the internal write counter).
  * @param {Conversation} c
  */
 export function full(c) {
-  const { ownerId: _o, ...rest } = c
+  const { ownerId: _o, ver: _v, ...rest } = c
   return { ...rest, title: c.title || 'Untitled conversation' }
 }
 

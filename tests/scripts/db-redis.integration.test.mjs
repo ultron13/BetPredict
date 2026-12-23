@@ -1,4 +1,4 @@
-// B-20: saved-accumulator writes against a real Redis, as two API processes would make them.
+// B-20: saved-accumulator (and conversation) writes against a real Redis, as two API processes would make them.
 // Runs only with REDIS_TEST_URL set to a separate, disposable database (it is flushed), e.g.
 //   REDIS_TEST_URL=redis://127.0.0.1:6379/15 npx vitest run tests/scripts/db-redis.integration.test.mjs
 // CI provides one (.github/workflows/ci.yml). Database 0 is refused.
@@ -22,7 +22,7 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
     A = createDb(redisKv(clients[0]), quiet)
     const real = redisKv(clients[1])
     // Process B, able to stop between reading an accumulator and writing it.
-    kvB = { ...real, get: async (k) => { const v = await real.get(k); if (pause && k.startsWith('acca:')) { const p = pause; pause = null; await p } return v } }
+    kvB = { ...real, get: async (k) => { const v = await real.get(k); if (pause && /^(acca|conv):/.test(k)) { const p = pause; pause = null; await p } return v } }
     B = createDb(kvB, quiet)
   })
   afterAll(async () => { for (const c of clients) await c.quit() })
@@ -84,6 +84,24 @@ describe.skipIf(!URL)('B-20 accumulator writes over real Redis, two processes', 
     expect(b.ok).toBeNull()
     expect(await A.getAccumulator(u.id, acca.id)).toBeNull()
     expect(await A.listAccumulators(u.id)).toEqual([])
+  })
+
+  it('conversations: a write from an old read loses neither messages nor a title, and undoes no delete (iteration 94)', async () => {
+    const u = await A.createUser({ email: `c${Math.random()}@example.com`, passwordHash: 'h' })
+    const c = await A.createConversation(u.id, { title: 'Old' })
+    const said = (/** @type {string} */ content) => [{ role: 'user', content }]
+    // One read of B's comes before the change (the owner check), so its paused read is that one;
+    // the write itself is raced by the two processes writing at once below.
+    await interleave(() => B.appendMessages(u.id, c.id, said('from B')), () => A.appendMessages(u.id, c.id, said('from A')))
+    for (let i = 0; i < 20; i++) await Promise.all([A.appendMessages(u.id, c.id, said(`a${i}`)), B.appendMessages(u.id, c.id, said(`b${i}`))])
+    await Promise.all([A.renameConversation(u.id, c.id, 'New'), B.appendMessages(u.id, c.id, said('last'))])
+    const got = await A.getConversation(u.id, c.id)
+    expect(got.title).toBe('New')
+    expect(got.messages.map((/** @type {{ content: string }} */ m) => m.content).sort()).toEqual(['from A', 'from B', 'last', ...Array.from({ length: 20 }, (_, i) => [`a${i}`, `b${i}`]).flat()].sort())
+    const { b } = await interleave(() => B.appendMessages(u.id, c.id, said('late')), () => A.deleteConversation(u.id, c.id))
+    expect(b.ok).toBeNull()
+    expect(await A.getConversation(u.id, c.id)).toBeNull()
+    expect(await A.listConversations(u.id)).toEqual([])
   })
 
   it('a new session drops the expired entries of the user\'s session index (ZREMRANGEBYSCORE)', async () => {

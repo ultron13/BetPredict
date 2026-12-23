@@ -1224,6 +1224,15 @@ running fully in production. Not out of scope; not to be started early.
   also ends every other route of that function when its client disconnects; ours holds the cron
   runs and the account writes. So on Vercel the model call in progress when the panel is closed
   still finishes and counts; no further one starts.
+- [x] **Conversations lose no message to a concurrent write (iteration 94, 2026-12-23).** Code
+  review F14 (P3): `appendMessages` read a conversation and wrote it back whole, so of two
+  questions asked at once from two tabs one pair was lost. It now writes only onto the version it
+  read (`ver`, `setJsonIfVer`, as saved accumulators do since B-20) and reads again otherwise,
+  one at a time per conversation in a process. Two more cases of the same flaw, not in the
+  review: a rename could wipe an answer, and an answer could bring a deleted conversation back.
+  Tests: `tests/scripts/db.test.mjs`, `tests/scripts/db-redis.integration.test.mjs`. Limit: a
+  tab shows the other tab's messages only when the conversation is opened again. With this,
+  the code review of 2026-12-22 has F10 and F11 left open.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
