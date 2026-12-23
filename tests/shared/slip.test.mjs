@@ -572,3 +572,21 @@ describe('hasStarted for a match with no kick-off time', async () => {
     expect(hasStarted(m, new Date('2026-12-13T19:00:00Z'), '2026-12-13')).toBe(true)
   })
 })
+
+describe('a slip leg is graded as the ledger grades the same tip (iteration 87, code review F3)', () => {
+  const m = partial({ home: 'Arsenal', away: 'Chelsea', result: { score: '2-1' } })
+  it('a quarter-line total is a half win or a half loss, not a whole one', () => {
+    expect(gradeSlipLeg({ market: 'Total Goals', pick: 'Over 2.75' }, m)).toBe('half-won')
+    expect(gradeSlipLeg({ market: 'Total Goals', pick: 'Under 2.75' }, m)).toBe('half-lost')
+    expect(gradeSlipLeg({ market: 'Total Goals', pick: 'Over 3.25' }, m)).toBe('half-lost')
+    expect(gradeSlipLeg({ market: 'Total Goals', pick: 'Over 2.5' }, m)).toBe('won')
+  })
+  it('pays a bookmaker\'s return: 10.00 at 1.90 on Over 2.75 at 2-1 returns 14.50, not 19.00', () => {
+    const g = gradeSlipLeg({ market: 'Total Goals', pick: 'Over 2.75' }, m)
+    expect(settleSlip({ stake: 10, legs: [{ odds: 1.9 }] }, [g])).toEqual({ status: 'won', returns: 14.5, profit: 4.5 })
+  })
+  it('a European handicap is graded, not void', () => {
+    expect(gradeSlipLeg({ market: 'European Handicap', pick: 'Arsenal -1' }, m)).toBe('lost')
+    expect(gradeSlipLeg({ market: 'European Handicap', pick: 'Arsenal +1' }, m)).toBe('won')
+  })
+})

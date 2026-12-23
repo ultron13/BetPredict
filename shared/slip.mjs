@@ -15,7 +15,7 @@
  *   - combined odds = product of leg odds, which assumes independent legs.
  */
 import { toCents, fromCents, payoutCents, sumMoney, subMoney, normalizeMoney } from './money.mjs'
-import { isResultMarket, normName, settleTip, sourceKind, pickOutcome } from './predictions.mjs'
+import { isResultMarket, normName, gradeTip, sourceKind, pickOutcome } from './predictions.mjs'
 import { isGradable, estimateProb, marketGroup, goalSpec } from './accumulators.mjs'
 import { scoreMatrix, jointProb, rhoBounds, compatible, marketOutcome, settleScore } from './models/score-matrix.mjs'
 import { compoundedMargin, impliedChance, riskBand, oneInN, RISK_TIERS } from './acca-math.mjs'
@@ -650,7 +650,9 @@ export function gradeSlipLeg(leg, match, { slateDate = null, now = new Date() } 
     const spec = legSpec({ ...leg, home: match.home, away: match.away })
     return spec ? fractionGrade(settleScore(spec, hg, ag)) : 'void'
   }
-  return settleTip(/** @type {Tip} */ (leg), hg, ag, match.home, match.away)
+  // Graded as the ledger grades the same tip (iteration 87, code review F3): settleTip paid a
+  // quarter total ("Over 2.75" at 2-1) as a whole win and voided a European handicap.
+  return gradeTip(/** @type {Tip} */ (leg), hg, ag, match.home, match.away)
 }
 
 /**
