@@ -11,9 +11,10 @@ import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
-import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
+import { fmtDateTime, fmtDateShort, fmtInt, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
 import { nText, ratePct } from '../lib/analytics.js'
 import { toCsv, downloadText } from '../lib/csv.js'
+import './tracker.css'
 
 /**
  * A placed bet as the tracker shows it: the saved slip, graded and settled (useTrackedBets).
@@ -499,11 +500,11 @@ function HistoryRow({ a }) {
         <td className="num">{fmtDateShort(a.date)}</td>
         <td className="num">{a.size} legs{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
         <td><ResultBadge status={a.status} /></td>
-        <td className="ta-r num">{fmtOdds(a.fairOdds)}</td>
-        <td className="num">{oneIn(a.combinedProb)}</td>
+        <td className="ta-r num" data-label="Fair odds">{fmtOdds(a.fairOdds)}</td>
+        <td className="num" data-label="Chance">{oneIn(a.combinedProb)}</td>
         <td className="num">{a.won} won · {a.lost} lost{a.void ? ` · ${a.void} void` : ''}{a.pending ? ` · ${a.pending} pending` : ''}</td>
         <td>
-          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${a.ticket ? `ticket ${a.ticket} of ` : ''}the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`} aria-expanded={open} onClick={() => setOpen(!open)} />
+          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${a.ticket ? `ticket ${a.ticket} of ` : ''}the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`} data-tip={open ? 'Hide legs' : 'Show legs'} aria-expanded={open} onClick={() => setOpen(!open)} />
         </td>
       </tr>
       {open && (
@@ -524,7 +525,12 @@ function HistoryRow({ a }) {
   )
 }
 
+/** Accumulators listed at a time: the 31-day window holds 700 or more (T-2, 2026-12-22). */
+export const HISTORY_PAGE = 50
+
 function AccaHistory() {
+  const [limit, setLimit] = useState(HISTORY_PAGE)
+  const shownRef = useRef(/** @type {HTMLParagraphElement | null} */ (null))
   const [state, setState] = useState(/** @type {{ status: 'loading' | 'ready' | 'error', rows: HistoryAcca[] }} */ ({ status: 'loading', rows: [] }))
   // Every result, not winners first (iteration 89): a list of wins alone makes them look typical.
   const [filter, setFilter] = useState('all')
@@ -547,7 +553,7 @@ function AccaHistory() {
   return (
     <>
       <div className="toolbar">
-        <Filter label="Filter accumulator history" value={filter} onChange={setFilter} counts={counts} />
+        <Filter label="Filter accumulator history" value={filter} onChange={(v) => { setFilter(v); setLimit(HISTORY_PAGE) }} counts={counts} />
         <ExportButton label="Export CSV" onClick={() => downloadText('betpredict-accumulator-history.csv', historyCsv(rows))} />
         <p className="toolbar-note">
           {counts.won} of {settled} settled accumulators won{settled ? ` (${ratePct({ won: counts.won, lost: counts.lost })}, ${nText(settled)})` : ''}.
@@ -556,18 +562,30 @@ function AccaHistory() {
       {rows.length === 0 ? (
         <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the retained window.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the retained window.`}</p>
       ) : (
-        <TableScroll className="table-wrap">
-          <table className="data-table">
-            <caption className="sr-only">BetPredict accumulator history</caption>
-            <thead>
-              <tr>
-                <th scope="col">Date</th><th scope="col">Size</th><th scope="col">Status</th><th scope="col" className="ta-r">Fair odds</th>
-                <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
-              </tr>
-            </thead>
-            <tbody>{rows.map((a) => <HistoryRow key={`${a.date}|${a.size}|${a.ticket ?? 1}`} a={a} />)}</tbody>
-          </table>
-        </TableScroll>
+        <>
+          <TableScroll className="table-wrap">
+            <table className="data-table acca-history">
+              <caption className="sr-only">BetPredict accumulator history</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th><th scope="col">Size</th><th scope="col">Status</th><th scope="col" className="ta-r">Fair odds</th>
+                  <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
+                </tr>
+              </thead>
+              <tbody>{rows.slice(0, limit).map((a) => <HistoryRow key={`${a.date}|${a.size}|${a.ticket ?? 1}`} a={a} />)}</tbody>
+            </table>
+          </TableScroll>
+          {rows.length > HISTORY_PAGE && (
+            <div className="history-more">
+              <p role="status" tabIndex={-1} ref={shownRef}>Showing {fmtInt(Math.min(limit, rows.length))} of {fmtInt(rows.length)}, newest first</p>
+              {rows.length > limit && <button type="button" className="btn no-print" onClick={() => {
+                // The last page removes this button: keep keyboard focus beside where it was.
+                if (rows.length <= limit + HISTORY_PAGE) shownRef.current?.focus()
+                setLimit((n) => n + HISTORY_PAGE)
+              }}>Show {fmtInt(Math.min(HISTORY_PAGE, rows.length - limit))} more</button>}
+            </div>
+          )}
+        </>
       )}
     </>
   )
@@ -630,7 +648,7 @@ export default function Tracker({ slate, go }) {
     <div className="page page--tracker">
       <div className="toolbar no-print">
         <button type="button" className="btn btn--ghost" onClick={() => window.print()}><Printer {...ICON} size={14} /> Print report</button>
-        <p className="toolbar-note">Prints My bets and the accumulator history with the filters shown; choose “Save as PDF” to keep a copy.</p>
+        <p className="toolbar-note">Prints My bets and the accumulator history as listed, with the filters shown; choose “Save as PDF” to keep a copy.</p>
       </div>
       <p className="print-only print-head">BetPredict bet tracker report · printed {fmtDateTime(new Date().toISOString())}</p>
       <Panel title={<><Ticket {...ICON} /> My bets</>} meta={signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
