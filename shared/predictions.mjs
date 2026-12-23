@@ -50,6 +50,44 @@ export const isResultMarket = (market = '') => RESULT_MARKET.test(market ?? '')
 /** @param {unknown} s */
 export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 
+// Iteration 86 (code review F2): what a final score cannot settle. A market or pick that names
+// part of the game, or a count other than the score, was graded from the full-time score as if
+// it were the match result or total goals ("Half Time Result: Draw" lost at 2-1, "Total
+// Corners: Over 9.5" lost on 3 goals). Such tips are void, as a scoreline cannot say.
+const PART_OF_GAME = /\b(?:half|halves|halftime|ht|h\/t|1st|2nd|3rd|4th|quarters?|periods?|innings?|interval|minutes?|mins?)\b/i
+const OTHER_COUNT = /\b(?:corners?|cards?|bookings?|shots?|fouls?|offsides?|throw[- ]?ins?|free[- ]?kicks?|tackles?|saves?|aces?|double faults?|games|sets?|frames?|maps?|legs?|rounds?|wickets?|sixes|fours|tries)\b/i
+const TOTALS_MARKET = /total|goals|points|over\/under/i
+
+/**
+ * Why the final score cannot settle a tip, or null when it can: 'part' (a half, quarter, period,
+ * inning or minutes), 'count' (corners, cards, shots and other counts that are not the score), or
+ * 'team' (one team's total: "Arsenal total goals", "Arsenal Over 1.5", per-team scores are not
+ * kept). Checked by gradeTip, settleTip and isGradable before anything else.
+ * @param {Tip | null | undefined} tip @param {string | null | undefined} home @param {string | null | undefined} away
+ * @returns {'part' | 'count' | 'team' | null}
+ */
+export function unsettleable(tip, home, away) {
+  if (!tip) return null
+  const market = String(tip.market ?? '')
+  const pick = String(tip.pick ?? '')
+  // A source's own code in brackets ("Other (HT)") is a label, not words of the market.
+  const text = `${market.replace(/\([^)]*\)/g, ' ')} ${pick}`
+  if (PART_OF_GAME.test(text)) return 'part'
+  if (OTHER_COUNT.test(text)) return 'count'
+  if (TOTALS_MARKET.test(market) && !/^\s*(?:over|under)\b/i.test(pick) || /team (?:goals|total)/i.test(market)) {
+    // A total that names a team: in the market ("Arsenal total goals") or before the line in the
+    // pick ("Arsenal Over 1.5"). "Total Goals: Over 2.5" names none.
+    if (/team (?:goals|total)/i.test(market)) return 'team'
+    const before = /^(.+?)\s+(?:over|under)\b/i.exec(pick)?.[1]
+    if (before && pickedSide(before, home, away)) return 'team'
+  }
+  if (TOTALS_MARKET.test(market)) {
+    const named = market.replace(/\b(?:total|goals?|points?|over\/under|match|full[- ]time|game)\b/gi, ' ').trim()
+    if (named && pickedSide(named, home, away)) return 'team'
+  }
+  return null
+}
+
 /**
  * Which outcome a result-market tip backs: 'home' | 'draw' | 'away' | null.
  * When both names appear (e.g. "Al Ahli" inside "Al Ahli Jeddah") the longer wins.
@@ -283,6 +321,7 @@ function regulationGrade(tip, hg, ag, grade) {
  */
 export function gradeTip(tip, hg, ag, home, away) {
   if (hg == null || ag == null || !tip) return 'void'
+  if (unsettleable(tip, home, away)) return 'void'
   if (tip.period === 'regulation') return regulationGrade(tip, hg, ag, (t) => gradeTip(t, hg, ag, home, away))
   const m = canonicalMarket(tip.market).toLowerCase()
   /** @param {import('./models/score-matrix.mjs').MarketSpec} spec @returns {TipGrade} */
@@ -323,6 +362,7 @@ export function gradeTip(tip, hg, ag, home, away) {
  */
 export function settleTip(input, hg, ag, home, away) {
   if (hg == null || ag == null || !input) return 'void'
+  if (unsettleable(input, home, away)) return 'void'
   if (input.period === 'regulation') return regulationGrade(input, hg, ag, (t) => settleTip(t, hg, ag, home, away))
   const tip = questionTip(input, home, away)
   if ((tip.market === 'Team To Score' || tip.market === 'Clean Sheet') && (tip.side === 'home' || tip.side === 'away')) {
@@ -357,6 +397,14 @@ export function settleTip(input, hg, ag, home, away) {
   const total = hg + ag
 
   if (isResultMarket(m)) {
+    // "Arsenal to win or draw", "Draw or Arsenal": a double chance written as a result pick
+    // (iteration 86; the word "draw" made it a draw pick, lost on an Arsenal win).
+    if (/\bor\b|\//.test(p)) {
+      const dc = doubleChance(String(tip.pick ?? '').replace(/\s+to win\b/i, ''), home, away)
+      if (!dc) return 'void'
+      const actual = hg > ag ? '1' : ag > hg ? '2' : 'X'
+      return dc.includes(actual) ? 'won' : 'lost'
+    }
     const o = pickOutcome(tip, home, away)
     if (!o) return 'void'
     const actual = hg > ag ? 'home' : ag > hg ? 'away' : 'draw'
