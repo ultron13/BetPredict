@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { MatchList } from '../components/MatchRow.jsx'
-import { DateNavigator, DaySwitch, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
+import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../components/filters.jsx'
 import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS, hasPick } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
@@ -34,8 +34,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
   return (
     <div className="page page--predictions">
       <div className="toolbar">
-        {today && <DaySwitch today={today} value={date} days={days} upcoming={upcoming} onChange={setDate} />}
-        <DateNavigator dates={dates} value={date} onChange={setDate} />
+        <DateNavigator dates={dates} value={date} onChange={setDate} today={today ?? undefined} ahead={today ? { days: days ?? [], upcoming: upcoming ?? [] } : null} />
       </div>
       <SportSelector counts={counts} value={filters.sport} onChange={(sport) => setFilters({ sport })} />
       <div className="toolbar toolbar--filters">

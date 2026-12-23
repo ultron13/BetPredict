@@ -180,11 +180,11 @@ test.describe('a viewer far behind Johannesburg', () => {
       await page.clock.setFixedTime(E2E_NOW) // a context of its own is not pinned by ./test.mjs
       await adult(page)
       await page.goto('/predictions')
-      const sw = page.getByRole('group', { name: 'Day' })
+      const sw = page.getByRole('navigation', { name: 'Days', exact: true })
       const [y, m, d] = TODAY.split('-').map(Number)
       const day = (n) => new Date(Date.UTC(y, m - 1, d + n, 12)).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
-      await expect(sw.getByRole('button', { name: /^Today/ })).toContainText(day(0))
-      await expect(sw.getByRole('button', { name: /^Tomorrow/ })).toContainText(day(1))
+      await expect(sw.getByRole('button', { name: /^Today/ })).toHaveAccessibleName(new RegExp(day(0)))
+      await expect(sw.getByRole('button', { name: /^Tomorrow/ })).toHaveAccessibleName(new RegExp(day(1)))
       await ctx.close()
     })
   }

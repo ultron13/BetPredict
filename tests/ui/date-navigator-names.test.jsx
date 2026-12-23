@@ -2,6 +2,7 @@
 // name was joined from separate spans, with a space before the comma.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
 import { DateNavigator } from '../../src/components/filters.jsx'
 
 describe('DateNavigator day buttons', () => {
@@ -15,9 +16,9 @@ describe('DateNavigator day buttons', () => {
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
     const days = names.filter((n) => /Dec/.test(n))
     expect(days).toHaveLength(3)
-    expect(days[0]).toMatch(/^Today, \w{3} 13 Dec, 1 won 0 lost$/)
+    expect(days[2]).toMatch(/^Today, \w{3} 13 Dec, 1 won 0 lost$/)
     expect(days[1]).toMatch(/^\w{3} 12 Dec, 101 won 115 lost$/)
-    expect(days[2]).toMatch(/^\w{3} 11 Dec, 300 matches$/)
+    expect(days[0]).toMatch(/^\w{3} 11 Dec, 300 matches$/)
     for (const n of days) expect(n).not.toMatch(/ ,/)
     expect(screen.getByRole('button', { name: /12 Dec, 101 won 115 lost/ })).toHaveAttribute('aria-current', 'date')
   })
@@ -42,6 +43,31 @@ describe('DateNavigator shows what an unsettled day\'s number is (live 2026-12-1
     const dates = [{ date: '2026-12-14', settled: 0, won: 0, lost: 0, total: 107 }, { date: '2026-12-13', settled: 172, won: 103, lost: 69, total: 800 }, { date: '2026-12-12', settled: 0, won: 0, lost: 0 }]
     const { container } = render(<DateNavigator dates={dates} value="2026-12-14" onChange={vi.fn()} today="2026-12-14" />)
     const recs = [...container.querySelectorAll('.daychip-rec')].map((e) => e.textContent)
-    expect(recs).toEqual(['107 matches', '103–69', ''])
+    expect(recs).toEqual(['', '103–69', '107 matches'])
+  })
+})
+
+describe('P-1 (2026-12-22): one strip from the past days through today to the next two', () => {
+  const dates = [{ date: '2026-12-08', settled: 0, won: 0, lost: 0, total: 7 }, { date: '2026-12-07', settled: 2, won: 1, lost: 1, total: 9 }]
+  const days = ['2026-12-09', '2026-12-10']
+  const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((n) => /Dec/.test(n ?? ''))
+
+  it('runs in date order, and the arrows cross from a past day to a day ahead', async () => {
+    const onChange = vi.fn()
+    render(<DateNavigator dates={dates} value="2026-12-08" today="2026-12-08" onChange={onChange} ahead={{ days, upcoming: [{ date: '2026-12-09', matches: 12, tickets: 9 }] }} />)
+    expect(names()).toEqual(['Mon 7 Dec, 1 won 1 lost', 'Today, Tue 8 Dec, 7 matches', 'Tomorrow, Wed 9 Dec, 12 matches', 'Thu 10 Dec, no previews yet'])
+    expect(screen.getByRole('button', { name: /^Thu 10 Dec/ })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-09')
+    await userEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-07')
+  })
+  it('skips a day with no previews, and offers today before any day is retained', () => {
+    const { rerender } = render(<DateNavigator dates={dates} value="2026-12-09" today="2026-12-08" onChange={vi.fn()} ahead={{ days, upcoming: [{ date: '2026-12-09', matches: 12, tickets: 9 }] }} />)
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
+    rerender(<DateNavigator dates={dates} value="2026-12-09" today="2026-12-08" onChange={vi.fn()} ahead={{ days, upcoming: [{ date: '2026-12-09', matches: 1, tickets: 0 }] }} />)
+    expect(screen.getByRole('button', { name: 'Tomorrow, Wed 9 Dec, 1 match' })).toBeInTheDocument()
+    rerender(<DateNavigator dates={[]} value="2026-12-08" today="2026-12-08" onChange={vi.fn()} ahead={{ days, upcoming: [] }} />)
+    expect(screen.getByRole('button', { name: 'Today, Tue 8 Dec' })).toHaveAttribute('aria-current', 'date')
   })
 })
