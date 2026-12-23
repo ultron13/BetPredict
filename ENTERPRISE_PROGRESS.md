@@ -1210,6 +1210,20 @@ running fully in production. Not out of scope; not to be started early.
   as their slates are gone. Tests: `tests/server/accumulators-api.test.mjs`,
   `tests/ui/sync.test.jsx`. Unchanged: results imported before this stay stored (they cannot be
   told from graded ones), and a cash-out amount is the user's own entry.
+- [x] **The assistant stops when its panel is closed (iteration 93, 2026-12-23).** Code review F15
+  (P3): the panel only hides, so an answer went on for up to minutes of model calls against the
+  shared 50 a day, and could still save an accumulator. Closing the panel, starting a new
+  conversation and the app's own 60 s limit now cancel the request and send
+  `POST /api/assistant/stop` with the question's random id; the server keeps it as a two-minute
+  flag and reads it after each model call, before any tool runs. A closed connection ends the
+  call in progress where the host reports it, and one answer takes at most 60 s in all. The time
+  limit of a model call now covers its body too (it ended at the headers). A stopped question
+  stays in the panel with "Try again". Tests: `tests/server/assistant-stop.test.mjs`,
+  `tests/ui/assistant.test.jsx`.
+  Why a flag: Vercel tells a function its client has gone only with `supportsCancellation`, which
+  also ends every other route of that function when its client disconnects; ours holds the cron
+  runs and the account writes. So on Vercel the model call in progress when the panel is closed
+  still finishes and counts; no further one starts.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

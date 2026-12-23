@@ -14,6 +14,7 @@
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
  *   POST /api/assistant    { messages, date?, focusId?, slip?, conversationId? } → grounded reply via OpenRouter;
  *                          the assistant may change the slip with tools and return it.
+ *   POST /api/assistant/stop   { askId } → 204; ends the answer to the question sent with that askId
  *                          With Accept: text/event-stream: SSE "delta" (text as written) and "step"
  *                          events, then "done" or "error"
  *   POST /api/auth/register | /login | /logout, GET /api/auth/me   accounts (server/auth.mjs)
@@ -66,6 +67,11 @@ import { checkClientError } from './client-errors.mjs'
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 // Longest gap between scheduled runs (:01, :31, :46) plus slack; each run rebuilds them (2026-12-15).
+/** The longest one answer may take, model calls and tools together (the app gives up at 60 s too). */
+const REPLY_TIMEOUT_MS = 60_000
+const STOP_TTL_SECONDS = 120
+/** @param {unknown} v @returns {v is string} */
+const isAskId = (v) => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)
 export const SUMMARY_MAX_AGE_MS = 35 * 60_000
 const gzip = promisify(gzipCb)
 const brotli = promisify(brotliCb)
@@ -383,7 +389,7 @@ export function createApp({
   // other /api route refuses it, except the service checks. The break also holds in a browser
   // the account used, signed out or not (the bp_break cookie, server/auth.mjs; owner decision
   // 2026-12-20). Administrators keep the admin console, which runs the service, not betting.
-  const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics', '/api/client-errors'])
+  const EXCLUSION_OPEN = new Set(['/api/health', '/api/live', '/api/metrics', '/api/client-errors', '/api/assistant/stop'])
   app.use('/api', (req, res, next) => {
     const until = activeExclusion(req.user) ?? deviceExclusion(req.headers.cookie)
     if (!until || EXCLUSION_OPEN.has(req.baseUrl + req.path) || (req.user?.role === 'admin' && req.path.startsWith('/admin'))) return next()
@@ -623,6 +629,21 @@ export function createApp({
     windowMs: 60_000, limit: async () => (await aiState()).ratePerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('assistant'),
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many questions. Wait a minute and try again.' }),
   })
+  // Closing the panel ends the answer (iteration 93). The stop may reach another instance than
+  // the one answering, and Vercel does not report a closed connection to a function unless every
+  // route of it may be killed that way (the cron runs included), so it is a flag in the database,
+  // read after each model call. The id is the browser's random one: only it can stop its question.
+  const stopKey = (/** @type {string} */ askId) => `assistant-stop:${askId}`
+  const stopLimit = rateLimit({
+    windowMs: 60_000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('assistant-stop'),
+    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many requests.' }),
+  })
+  app.post('/api/assistant/stop', stopLimit, express.json({ limit: '1kb' }), route(async (req, res) => {
+    const askId = req.body?.askId
+    if (!isAskId(askId)) return res.status(400).json({ error: 'invalid_request', message: 'askId must be a UUID' })
+    await (await getDb()).cacheSet(stopKey(askId), true, STOP_TTL_SECONDS)
+    res.status(204).end()
+  }))
   app.post('/api/assistant', assistantLimit, express.json({ limit: '64kb' }), route(async (req, res) => {
     res.set('Cache-Control', 'no-store')
     const checked = validateConversation(req.body?.messages)
@@ -633,6 +654,8 @@ export function createApp({
     if (convId != null && (typeof convId !== 'string' || convId.length > 64)) return res.status(400).json({ error: 'invalid_request', message: 'conversationId must be a string' })
     const { date, error: dateError } = parseDateParam(req.body?.date ?? undefined)
     if (dateError) return res.status(400).json({ error: 'invalid_request', message: 'date must be YYYY-MM-DD' })
+    const askId = req.body?.askId
+    if (askId != null && !isAskId(askId)) return res.status(400).json({ error: 'invalid_request', message: 'askId must be a UUID' })
     const focusId = typeof req.body?.focusId === 'string' && req.body.focusId.length <= 200 ? req.body.focusId : undefined
     if (!assistant.configured) return res.status(503).json({ error: 'assistant_not_configured' })
     const ai = await aiState()
@@ -667,7 +690,19 @@ export function createApp({
     const ahead = await loadAhead(dates[0])
     const day = date ?? dates[0]
     const slate = day ? [...slates, ...ahead].find((s) => s.slateDate === day) ?? null : null
+    // A closed connection (where the host reports it) or the stop flag ends the reply, as does
+    // the longest the app itself waits for one.
+    const gone = new AbortController()
+    if (res.destroyed) gone.abort()
+    res.on('close', () => gone.abort())
+    const checkStop = async () => {
+      if (!askId) return
+      try {
+        if (await (await getDb()).cacheGet(stopKey(askId))) gone.abort()
+      } catch { /* the reply goes on; its time limit still holds */ }
+    }
     const args = {
+      signal: AbortSignal.any([gone.signal, AbortSignal.timeout(REPLY_TIMEOUT_MS)]), checkStop,
       messages, slate, stats: await statsFor(RETAIN_DAYS), focusId, slip: req.body?.slip, retained: { dates, slates, ahead }, user: req.user ?? null, getDb,
       options: { model: ai.model, maxToolRounds: ai.maxToolRounds },
     }
@@ -679,7 +714,7 @@ export function createApp({
     if (req.query.stream === '1' || String(req.get('accept') ?? '').includes('text/event-stream')) {
       res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' })
       res.flushHeaders()
-      const send = (/** @type {string} */ event, /** @type {unknown} */ data) => { if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
+      const send = (/** @type {string} */ event, /** @type {unknown} */ data) => { if (!res.writableEnded && !res.destroyed) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
       try {
         const out = await assistant.reply({ ...args, onStep: (step) => send('step', step), onText: (delta) => send('delta', delta) })
         send('done', { ...out, slateDate: slate?.slateDate ?? null, conversationId: await persist(out) })

@@ -13,15 +13,20 @@ export const DEFAULT_MODEL = 'nvidia/nemotron-3.5-super-vl:free'
  * @typedef {{
  *   apiKey: string, model?: string, messages: ChatMessage[], maxTokens?: number, temperature?: number,
  *   timeoutMs?: number, appUrl?: string | null, tools?: unknown[], toolChoice?: unknown, fetchImpl?: FetchLike,
- * }} ChatOptions
+ *   signal?: AbortSignal,
+ * }} ChatOptions `signal` ends the call early: 'aborted', or 'timeout' when its reason is a TimeoutError
  */
 
 /** @param {unknown} e */
 const isAbort = (e) => typeof e === 'object' && e !== null && 'name' in e && e.name === 'AbortError'
+/** The code for a failed request: the caller's signal first, then this call's own time limit. @param {unknown} e @param {AbortSignal | undefined} signal */
+const failCode = (e, signal) => (signal?.aborted ? stopCode(signal) : isAbort(e) ? 'timeout' : 'network')
+/** @param {AbortSignal} signal */
+export const stopCode = (signal) => (signal.reason?.name === 'TimeoutError' ? 'timeout' : 'aborted')
 
 export class OpenRouterError extends Error {
   /**
-   * @param {string} code timeout | network | rate_limited | quota | upstream | empty
+   * @param {string} code timeout | aborted | network | rate_limited | quota | upstream | empty
    * @param {{ status?: unknown, finish?: string | null }} [detail]
    */
   constructor(code, detail = {}) {
@@ -56,7 +61,7 @@ export function errorCode(status, error) {
  */
 export async function chat({
   apiKey, model = DEFAULT_MODEL, messages, maxTokens = 2500, temperature = 0.3,
-  timeoutMs = 45_000, appUrl, tools, toolChoice, fetchImpl = (input, init) => fetch(input, init),
+  timeoutMs = 45_000, appUrl, tools, toolChoice, signal, fetchImpl = (input, init) => fetch(input, init),
 }) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
@@ -65,7 +70,7 @@ export async function chat({
   try {
     res = await fetchImpl(OPENROUTER_URL, {
       method: 'POST',
-      signal: ctrl.signal,
+      signal: signal ? AbortSignal.any([ctrl.signal, signal]) : ctrl.signal,
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -75,14 +80,20 @@ export async function chat({
       body: JSON.stringify({ model, temperature, max_tokens: maxTokens, reasoning: { effort: 'low', exclude: true }, messages, ...(tools?.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}) }),
     })
   } catch (e) {
-    throw new OpenRouterError(isAbort(e) ? 'timeout' : 'network')
-  } finally {
     clearTimeout(timer)
+    throw new OpenRouterError(failCode(e, signal))
   }
   // The response body as OpenRouter documents it; every field is checked before use.
   /** @type {{ error?: { code?: unknown, metadata?: { limit_source?: unknown }, message?: unknown }, model?: string, usage?: { total_tokens?: number }, choices?: Array<{ finish_reason?: string, message?: { content?: unknown, tool_calls?: unknown } }> } | null} */
   let json = null
-  try { json = await res.json() } catch { /* non-JSON body */ }
+  try {
+    json = await res.json()
+  } catch (e) {
+    // The time limit covers the body too; anything else is a non-JSON body.
+    if (signal?.aborted || isAbort(e)) throw new OpenRouterError(failCode(e, signal))
+  } finally {
+    clearTimeout(timer)
+  }
   if (!res.ok || json?.error) {
     const status = res.ok ? json?.error?.code : res.status
     throw new OpenRouterError(errorCode(status, json?.error), { status })
@@ -107,7 +118,7 @@ export async function chat({
  */
 export async function chatStream({
   apiKey, model = DEFAULT_MODEL, messages, maxTokens = 2500, temperature = 0.3,
-  timeoutMs = 45_000, appUrl, tools, toolChoice, onText, fetchImpl = (input, init) => fetch(input, init),
+  timeoutMs = 45_000, appUrl, tools, toolChoice, onText, signal, fetchImpl = (input, init) => fetch(input, init),
 }) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
@@ -117,7 +128,7 @@ export async function chatStream({
     try {
       res = await fetchImpl(OPENROUTER_URL, {
         method: 'POST',
-        signal: ctrl.signal,
+        signal: signal ? AbortSignal.any([ctrl.signal, signal]) : ctrl.signal,
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
@@ -127,7 +138,7 @@ export async function chatStream({
         body: JSON.stringify({ model, temperature, max_tokens: maxTokens, stream: true, reasoning: { effort: 'low', exclude: true }, messages, ...(tools?.length ? { tools, ...(toolChoice ? { tool_choice: toolChoice } : {}) } : {}) }),
       })
     } catch (e) {
-      throw new OpenRouterError(isAbort(e) ? 'timeout' : 'network')
+      throw new OpenRouterError(failCode(e, signal))
     }
     if (!res.ok || !res.body) {
       let err = null
@@ -185,7 +196,7 @@ export async function chatStream({
       if (buf) handle(buf)
     } catch (e) {
       if (e instanceof OpenRouterError) throw e
-      throw new OpenRouterError(isAbort(e) ? 'timeout' : 'network')
+      throw new OpenRouterError(failCode(e, signal))
     }
     const toolCalls = calls.filter((c) => c && c.name).map((c) => ({ id: c.id, name: c.name, arguments: c.arguments || '{}' }))
     text = text.trim()
