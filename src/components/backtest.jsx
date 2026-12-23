@@ -8,7 +8,7 @@ import { Select } from './filters.jsx'
 import { fetchJson } from '../lib/api.js'
 import { fmtInt, fmtDayMonth } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
-import { nText } from '../lib/analytics.js'
+import { nText, ratePct, rateTone } from '../lib/analytics.js'
 
 /**
  * @typedef {import('../../scripts/lib/track-record.mjs').BacktestFilters} BacktestFilters
@@ -200,7 +200,7 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
       {status === 'ready' && data && o && (o.n > 0 || o.void > 0) && (
         <>
           <dl className="figures">
-            <Figure label="Hit rate" value={rateText(o.hitRate)} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${rangeText(o.ci, rateText)}` : ''}`} tone="lead" />
+            <Figure label="Hit rate" value={o.hitRate == null ? '—' : ratePct({ settled: o.n, accuracy: o.hitRate * 100 })} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${rangeText(o.ci, rateText)}` : ''}`} tone={rateTone({ settled: o.n })} />
             <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? ((o.yieldCi[0] ?? 0) > 0 ? 'won' : (o.yieldCi[1] ?? 0) < 0 ? 'lost' : undefined) : undefined} />
             <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
             <Figure label="Closing line" value={yieldText(o.clv)} note={o.clvN ? clvNote(o) : 'No closing prices yet'} tone={o.clvN && !o.small ? ((o.clv ?? 0) > 0 ? 'won' : (o.clv ?? 0) < 0 ? 'lost' : undefined) : undefined} />

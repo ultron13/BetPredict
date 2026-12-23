@@ -6,8 +6,8 @@ import { DateNavigator } from '../components/filters.jsx'
 import { DailyRecordChart } from '../components/charts.jsx'
 import { ResultBadge, SourceBadge } from '../components/predictions.jsx'
 import { slateKpis, SETTLED, countedMatches } from '../lib/matches.js'
-import { fmtDateLong, fmtDateShort, fmtDateTime, fmtPct } from '../lib/format.js'
-import { ciText, nText, windowText } from '../lib/analytics.js'
+import { fmtDateLong, fmtDateShort, fmtDateTime } from '../lib/format.js'
+import { ciText, nText, ratePct, windowText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
 
 /**
@@ -83,7 +83,7 @@ export default function Results({ matches, slate, stats, dates, date, setDate, o
           <Figure label="Lost" value={k.lost} tone="lost" />
           <Figure label="Void" value={k.void} note="Market not gradable from the score" />
           <Figure label="Pending" value={k.pending - k.untipped} note={pendingNote(k)} />
-          <Figure label="Hit rate" value={k.accuracy != null ? fmtPct(k.accuracy) : '—'} note={k.won + k.lost ? `${nText(k.won + k.lost)} · ${ciText(k)}` : 'No graded picks'} />
+          <Figure label="Hit rate" value={ratePct(k)} note={k.won + k.lost ? `${nText(k.won + k.lost)} · ${ciText(k)}` : 'No graded picks'} />
         </dl>
         {settled.length ? (
           <TableScroll className="table-scroll">

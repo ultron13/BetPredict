@@ -1,8 +1,10 @@
 // Derivations over the stats payload. Sample sizes always travel with percentages.
 import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
+import { fmtPct } from './format.js'
 
 /**
- * @typedef {{ won?: number, lost?: number, ci?: [number, number] | null }} RateRow a tally with won / lost counts
+ * @typedef {{ won?: number, lost?: number, settled?: number, accuracy?: number | null, ci?: [number, number] | null,
+ *   priced?: { n: number, won: number, implied: number } }} RateRow a tally with won / lost counts
  * @typedef {{ date: string, won?: number, lost?: number }} DayTally
  */
 
@@ -50,6 +52,30 @@ export function ciPct(row) {
   const n = (row.won || 0) + (row.lost || 0)
   const ci = row.ci ?? (n ? wilson(row.won || 0, n) : null)
   return ci ? [Math.round(ci[0] * 100), Math.round(ci[1] * 100)] : null
+}
+
+// How a hit rate is shown, everywhere (iteration 90; the Overview led with "83.3%" from 6 picks).
+const rateN = (/** @type {RateRow} */ r) => r.settled ?? (r.won ?? 0) + (r.lost ?? 0)
+const isSmall = (/** @type {RateRow | null | undefined} */ r) => !r || rateN(r) < SMALL_SAMPLE
+
+/** The rate as a percentage: whole under 100 picks, where a decimal claims more than they show. */
+export const ratePct = (/** @type {RateRow | null | undefined} */ row) => {
+  const n = row ? rateN(row) : 0
+  if (!row || !n) return '—'
+  const exact = row.won != null && row.lost != null ? (row.won / n) * 100 : row.accuracy
+  return exact == null ? '—' : fmtPct(n < 100 ? Math.round(exact) : Math.round(exact * 10) / 10)
+}
+
+/** A headline figure: "5 of 6" on a small sample, else the percentage. */
+export const rateValue = (/** @type {RateRow | null | undefined} */ row) => (row && rateN(row) && isSmall(row) && row.won != null ? `${row.won} of ${rateN(row)}` : ratePct(row))
+
+/** The highlighted tile only for a rate with enough picks behind it. */
+export const rateTone = (/** @type {RateRow | null | undefined} */ row) => (isSmall(row) ? undefined : 'lead')
+
+/** What the prices of the same picks implied: "Priced picks: 4 of 5 won, odds implied 61%"; '' without prices. */
+export const pricedText = (/** @type {RateRow | null | undefined} */ row) => {
+  const p = row?.priced
+  return p?.n ? `Priced picks: ${p.won} of ${p.n} won, odds implied ${Math.round((p.implied / p.n) * 100)}%` : ''
 }
 
 /** "95 % CI 46–72 %" for a rate row, or '' without graded picks. */

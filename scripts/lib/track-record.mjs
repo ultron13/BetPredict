@@ -45,6 +45,8 @@ import { closingValue } from '../../shared/closing.mjs'
 
 /** Prices a bettor could actually have taken. */
 const REAL_PRICE = new Set(/** @type {Array<string | null | undefined>} */ (['bookmaker', 'quoted']))
+/** A tip's real price (a bookmaker's or one its source quoted), or null: never a model's fair odds. @param {Tip | null | undefined} t */
+export const realPrice = (t) => (t && REAL_PRICE.has(t.oddsKind) && isValidOdds(t.odds) ? Number(t.odds) : null)
 export const UNKNOWN_LEAGUE = 'Unknown league'
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const FILTER_KEYS = /** @type {const} */ (['sport', 'league', 'market', 'source'])
@@ -86,7 +88,7 @@ export function trackRecordLedger(allSlates) {
             source: /** @type {string} */ (t.source),
             market: marketGroup(t, m.home, m.away),
             grade,
-            odds: REAL_PRICE.has(t.oddsKind) && isValidOdds(t.odds) ? Number(t.odds) : null,
+            odds: realPrice(t),
             fixture: ids.idOf.get(mk) ?? mk,
             clv: closingValue(t, m),
           })

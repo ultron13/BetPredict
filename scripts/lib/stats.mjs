@@ -21,9 +21,12 @@ import { sourceDependence } from '../../shared/aggregate.mjs'
 import { reliabilityBins, ece, murphy, oneVsRest, calibrationMethodFor } from '../../shared/calibration.mjs'
 import { fixtureIdentities, dedupeSlates, occurrenceKey } from '../../shared/identity.mjs'
 import { isNoResultSource, settlementCoverage } from '../../shared/coverage.mjs'
+import { realPrice } from './track-record.mjs'
 
 /**
- * @typedef {{ won: number, lost: number, void: number }} Tally
+ * @typedef {{ n: number, won: number, implied: number }} Priced the graded picks that had a real price: how many,
+ *   how many won, and how many their prices implied would (the sum of 1 / odds, margin included)
+ * @typedef {{ won: number, lost: number, void: number, priced?: Priced }} Tally
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
  * @typedef {{ status?: string, score?: string, tip?: Tip | null, tipResults?: Array<string | null>, twinOf?: string | null }} StatsResult
  * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result'> & { result?: StatsResult | null, forecasts?: Partial<Record<'market' | 'model', Partial<import('../../shared/forecasts.mjs').FrozenForecast>>> | null }} StatsMatch
@@ -34,6 +37,19 @@ import { isNoResultSource, settlementCoverage } from '../../shared/coverage.mjs'
 
 /** @returns {Tally} */
 const blank = () => ({ won: 0, lost: 0, void: 0 })
+/**
+ * Count one grade, with its price when it has one (iteration 90): a hit rate means little
+ * beside 50 %, as picks at 1.50 should win 67 %. Expected and actual cover the same picks.
+ * @param {Tally} tally @param {'won' | 'lost' | 'void'} grade @param {number | null} [odds]
+ */
+function count(tally, grade, odds = null) {
+  tally[grade]++
+  if (odds == null || grade === 'void') return
+  const p = (tally.priced ??= { n: 0, won: 0, implied: 0 })
+  p.n++
+  if (grade === 'won') p.won++
+  p.implied += 1 / odds
+}
 /** @template {{ won: number, lost: number }} T @param {T} o */
 export function withAcc(o) {
   const n = o.won + o.lost
@@ -394,13 +410,18 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
         scored.push(m)
         const st = m.result.status
         if (st !== 'won' && st !== 'lost' && st !== 'void') continue
-        overall[st]++
+        const head = m.result.tip
+        const at = (m.tips ?? []).findIndex((t) => t.source === head?.source && t.market === head?.market && t.pick === head?.pick)
+        // A quarter line's half win or half loss is not the win or loss its price implies.
+        const halved = String(m.result.tipResults?.[at] ?? '').startsWith('half')
+        const price = halved ? null : realPrice(m.tips?.[at])
+        count(overall, st, price)
         day[st]++
-        sportTally[st]++
+        count(sportTally, st, price)
         const src = m.result.tip?.source ?? 'unknown'
-        ;(bySource[src] ??= blank())[st]++
+        count((bySource[src] ??= blank()), st, price)
         const market = m.result.tip ? marketGroup(m.result.tip, m.home ?? null, m.away ?? null) : 'Unknown'
-        ;(byMarket[market] ??= blank())[st]++
+        count((byMarket[market] ??= blank()), st, price)
 
         const grades = m.result.tipResults
         if (!Array.isArray(grades)) continue
@@ -414,15 +435,16 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
           const tk = `${t.source}|${t.market}|${t.pick}`.toLowerCase()
           if (seenTips.has(tk)) return
           seenTips.add(tk)
-          pred.overall[g]++
-          ;(pred.bySource[source] ??= blank())[g]++
+          const odds = grades[i] === g ? realPrice(t) : null
+          count(pred.overall, g, odds)
+          count((pred.bySource[source] ??= blank()), g, odds)
           const mg = marketGroup(t, m.home ?? null, m.away ?? null)
-          ;(pred.byMarket[mg] ??= blank())[g]++
+          count((pred.byMarket[mg] ??= blank()), g, odds)
           // Sources tip different mixes of markets (Statarea only results; the others also
           // correct scores, which rarely hit), so a like-for-like comparison is per market.
-          ;((pred.bySourceMarket[source] ??= {})[mg] ??= blank())[g]++
-          ;(pred.bySport[sport.key] ??= blank())[g]++
-          ;((pred.bySourceSport[source] ??= {})[sport.key] ??= blank())[g]++
+          count(((pred.bySourceMarket[source] ??= {})[mg] ??= blank()), g, odds)
+          count((pred.bySport[sport.key] ??= blank()), g, odds)
+          count(((pred.bySourceSport[source] ??= {})[sport.key] ??= blank()), g, odds)
         })
       }
     }

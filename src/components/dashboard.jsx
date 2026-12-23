@@ -16,7 +16,7 @@ import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { gradeAccumulator, oneIn, hasModelOn } from '../../shared/accumulators.mjs'
 import { fmtDateShort, fmtOdds, fmtPct, slateToday } from '../lib/format.js'
 import { noTicketText } from '../lib/ticketText.js'
-import { nText } from '../lib/analytics.js'
+import { nText, ratePct } from '../lib/analytics.js'
 import TicketsPosted from './TicketsPosted.jsx'
 
 /**
@@ -177,7 +177,7 @@ function AccaRecord({ stats }) {
   const won = rows.reduce((n, r) => n + r.won, 0)
   const settled = rows.reduce((n, r) => n + r.won + r.lost, 0)
   if (!settled) return 'No BetPredict accumulator has settled in the last 31 days.'
-  return `Last 31 days: ${won} of ${settled} settled accumulators won (${fmtPct(Math.round((won / settled) * 1000) / 10)}, ${nText(settled)}).`
+  return `Last 31 days: ${won} of ${settled} settled accumulators won (${ratePct({ won, lost: settled - won })}, ${nText(settled)}).`
 }
 
 /** @param {{ slate: ViewSlate, stats?: AccaRecordStats | null, go: Go }} props */

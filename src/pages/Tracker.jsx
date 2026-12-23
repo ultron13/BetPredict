@@ -12,7 +12,7 @@ import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
-import { nText } from '../lib/analytics.js'
+import { nText, ratePct } from '../lib/analytics.js'
 import { toCsv, downloadText } from '../lib/csv.js'
 
 /**
@@ -550,7 +550,7 @@ function AccaHistory() {
         <Filter label="Filter accumulator history" value={filter} onChange={setFilter} counts={counts} />
         <ExportButton label="Export CSV" onClick={() => downloadText('betpredict-accumulator-history.csv', historyCsv(rows))} />
         <p className="toolbar-note">
-          {counts.won} of {settled} settled accumulators won{settled ? ` (${fmtPct(Math.round((counts.won / settled) * 1000) / 10)}, ${nText(settled)})` : ''}.
+          {counts.won} of {settled} settled accumulators won{settled ? ` (${ratePct({ won: counts.won, lost: counts.lost })}, ${nText(settled)})` : ''}.
         </p>
       </div>
       {rows.length === 0 ? (

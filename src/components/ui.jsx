@@ -1,7 +1,7 @@
 // Small presentation primitives shared by every page.
 import { createContext, useContext, useLayoutEffect, useRef } from 'react'
 import { RefreshCw, TriangleAlert, Inbox, ExternalLink } from 'lucide-react'
-import { ciText, nText } from '../lib/analytics.js'
+import { ciText, nText, ratePct, pricedText } from '../lib/analytics.js'
 
 export const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true }
 
@@ -130,12 +130,12 @@ export function Figure({ label, value, note, tone }) {
 }
 
 /** Sample-size aware accuracy text: "61.5% n = 39 · 95% CI 46–76%" or "No settled sample". */
-/** @param {{ row?: { settled?: number, accuracy?: number | null, won?: number, lost?: number, ci?: [number, number] | null } | null }} props */
+/** @param {{ row?: { settled?: number, accuracy?: number | null, won?: number, lost?: number, ci?: [number, number] | null, priced?: import('../lib/analytics.js').RateRow['priced'] } | null }} props */
 export function AccuracyText({ row }) {
   if (!row || !row.settled) return <span className="muted">No settled sample</span>
   return (
     <span>
-      <strong className="num">{row.accuracy}%</strong> <span className="muted num">{nText(row.settled)}{ciText(row) && ` · ${ciText(row)}`}</span>
+      <strong className="num">{ratePct(row)}</strong> <span className="muted num">{nText(row.settled)}{ciText(row) && ` · ${ciText(row)}`}{pricedText(row) && ` · ${pricedText(row)}`}</span>
     </span>
   )
 }

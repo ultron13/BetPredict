@@ -2,10 +2,11 @@
 // table view for every chart. Text never wears a series colour.
 import { useState } from 'react'
 import { fmtDayMonth, fmtInt } from '../lib/format.js'
-import { SMALL_SAMPLE, ciPct } from '../lib/analytics.js'
+import { SMALL_SAMPLE, ciPct, ratePct, pricedText } from '../lib/analytics.js'
 
 /**
- * @typedef {{ key: string, label: string, settled: number, won: number, lost: number, void: number, accuracy: number | null, ci?: [number, number] | null }} BarRow
+ * @typedef {{ key: string, label: string, settled: number, won: number, lost: number, void: number, accuracy: number | null, ci?: [number, number] | null,
+ *   priced?: import('../lib/analytics.js').RateRow['priced'] }} BarRow
  * @typedef {{ date: string, won: number, lost: number, void?: number, pending?: number }} DayRecord
  * @typedef {{ date: string, accuracy: number | null, settled: number, won?: number, lost?: number, ci?: [number, number] | null }} RollPoint
  * @typedef {{ id?: string, name?: string, status: string, profit: number, cumulative: number }} ProfitPoint
@@ -41,7 +42,7 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
                   <span className="accbars-fill" style={{ width: `${r.accuracy ?? 0}%` }} />
                   {ci && <span className="accbars-ci" style={{ left: `${ci[0]}%`, width: `${ci[1] - ci[0]}%` }} aria-hidden="true" />}
                 </span>
-                <span className="accbars-value num">{r.accuracy}%</span>
+                <span className="accbars-value num">{ratePct(r)}</span>
               </div>
             </td>
             <td className="accbars-n num">
@@ -50,6 +51,7 @@ export function AccuracyBars({ rows, caption, empty = 'No settled predictions in
               {r.void > 0 && <>{' '}<span className="muted">· {fmtInt(r.void)} void</span></>}
               {ci && <>{' '}<span className="accbars-ci-text">· {ci[0]}–{ci[1]}%</span></>}
               {r.settled < SMALL_SAMPLE && <>{' '}<span className="small-sample" title={`Fewer than ${SMALL_SAMPLE} settled — treat with caution`}>small n</span></>}
+              {pricedText(r) && <>{' '}<span className="accbars-priced">{pricedText(r)}</span></>}
             </td>
           </tr>
           )

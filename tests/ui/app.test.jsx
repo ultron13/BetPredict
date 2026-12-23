@@ -96,8 +96,9 @@ describe('App — live API', () => {
     const figs = screen.getAllByRole('definition')
     expect(figs.some((d) => d.textContent === '4')).toBe(true) // matches
     const hit = screen.getByText(/^Hit rate, \d+ days?$/).closest('.figure')
-    await waitFor(() => expect(hit).toHaveTextContent('50%')) // 1 won, 1 lost in window
-    expect(hit).toHaveTextContent('1 of 2 graded headline picks')
+    await waitFor(() => expect(hit).toHaveTextContent('1 of 2')) // a small sample leads with the count (iteration 90)
+    expect(hit).toHaveTextContent('50% of graded headline picks')
+    expect(hit).not.toHaveClass('figure--lead')
     const sync = screen.getByRole('heading', { name: 'Recently updated sources' }).closest('section')
     // Newest first (bettingexpert 06:00:30, SportsMole 06:00:10); a provider with no run says so.
     const names = within(sync).getAllByRole('listitem').map((li) => li.querySelector('.sync-name').textContent)

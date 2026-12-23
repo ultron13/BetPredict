@@ -10,11 +10,11 @@ import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
-import { fmtDateShort, fmtDateTime, fmtPct, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
 import { shortfallText } from '../lib/ticketText.js'
 import { legStart, legDate } from '../lib/matches.js'
 import { legsAsShown } from '../lib/legsShown.js'
-import { SMALL_SAMPLE } from '../lib/analytics.js'
+import { SMALL_SAMPLE, ratePct } from '../lib/analytics.js'
 
 /**
  * A ticket as the slate stores it: built (ticketEntry) or short of legs, with the AI summary
@@ -304,7 +304,7 @@ function TrackRecord({ rows }) {
                 <td className="nowrap">{s} legs</td>
                 <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
                 <td>{r.settled ? <AccuracyText row={r} /> : <span className="muted">Not settled yet</span>}</td>
-                <td>{r.legs.settled ? <>{fmtPct(r.legs.accuracy)} <span className="muted">n = {fmtInt(r.legs.settled)}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
+                <td>{r.legs.settled ? <>{ratePct(r.legs)} <span className="muted">n = {fmtInt(r.legs.settled)}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
               </tr>
             )
           })}

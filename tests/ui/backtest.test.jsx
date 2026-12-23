@@ -57,7 +57,7 @@ describe('BacktestDashboard', () => {
     expect(figure('Yield')).toHaveTextContent('+43.3%')
     expect(figure('Yield')).toHaveTextContent('3 priced bets · 95% CI')
     expect(figure('Profit')).toHaveTextContent('+1.30 u')
-    expect(figure('Hit rate')).toHaveTextContent('66.7%')
+    expect(figure('Hit rate')).toHaveTextContent('67%')
     expect(screen.getByRole('img', { name: /Running profit .* \+1\.30 u after 3 days/ })).toBeInTheDocument()
     const byLeague = screen.getByRole('table', { name: 'By league' })
     expect(within(byLeague).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['Ligue 1', 'Serie A'])
