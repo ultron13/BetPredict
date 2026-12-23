@@ -4,6 +4,7 @@ import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
 import { categories, sizeCategory, view } from '../../server/accumulators.mjs'
 import { createDb, memoryKv, MAX_SAVED_PER_USER } from '../../scripts/lib/db.mjs'
+import { selectionKey } from '../../shared/slip.mjs'
 import { match, slate } from '../fixtures.mjs'
 import { problemType } from '../../shared/problem.mjs'
 
@@ -156,6 +157,22 @@ describe('saved accumulators API', () => {
     expect(list[0]).toMatchObject({ name: 'Mine', clientId: 'local1', placedAt: '2026-12-05T09:00:00.000Z' })
     expect((await as(ann).post('/api/accumulators/import', { items: 'x' })).status).toBe(400)
     expect((await as(ann).post('/api/accumulators/import', { items: Array(51).fill({}) })).status).toBe(400)
+  })
+
+  it('an import cannot bring its own results: the server grades it (iteration 92)', async () => {
+    const pending = leg({ matchId: 'not-played' })
+    const old = leg({ date: '2026-10-01', matchId: 'long-gone' })
+    const items = [
+      { id: 'forged', legs: [pending], stake: 10, results: { [selectionKey(pending)]: 'won' } },
+      { id: 'forged-old', legs: [old], stake: 10, results: { [selectionKey(old)]: 'won' } },
+      { id: 'really-won', legs: [leg()], stake: 10, results: { [selectionKey(leg())]: 'lost' } },
+    ]
+    expect((await as(ann).post('/api/accumulators/import', { items })).body).toEqual({ imported: 3, skipped: 0 })
+    const list = /** @type {{ clientId: string, status: string, results: object, returns: number | null }[]} */ ((await as(ann).get('/api/accumulators')).body)
+    const by = Object.fromEntries(list.map((a) => [a.clientId, a]))
+    expect(by.forged).toMatchObject({ status: 'pending', results: {}, returns: null })
+    expect(by['forged-old']).toMatchObject({ status: 'pending', results: {}, returns: null })
+    expect(by['really-won']).toMatchObject({ status: 'won', results: { [selectionKey(leg())]: 'won' } })
   })
 
   it('caps saved accumulators per user', async () => {

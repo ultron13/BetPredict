@@ -1202,6 +1202,14 @@ running fully in production. Not out of scope; not to be started early.
   now moves last. Tests: `tests/server/stored-summaries.test.mjs`, `tests/scripts/store.test.mjs`.
   Unchanged: other public reads can be up to about 30 s old in one instance (its own caches),
   and are never stored.
+- [x] **Imported accumulators are graded by the server (iteration 92, 2026-12-23).** Code review
+  F13 (P3): `POST /api/accumulators/import` kept the leg results the browser sent, so a ticket
+  could arrive marked won and count in the user's tracker record. The import now stores no
+  results, as `POST /` does; the first read grades the legs from the slates. The client no
+  longer sends them. The import offer says that games older than 31 days will show as pending,
+  as their slates are gone. Tests: `tests/server/accumulators-api.test.mjs`,
+  `tests/ui/sync.test.jsx`. Unchanged: results imported before this stay stored (they cannot be
+  told from graded ones), and a cash-out amount is the user's own entry.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

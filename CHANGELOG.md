@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Imported accumulators are graded by the server; results sent by the browser are ignored.
 - Statistics and the day list no longer show figures from before the latest settlement for up to
   35 minutes.
 - Hit rates now sit beside what the odds of the same picks implied, small samples read "5 of 6"

@@ -252,6 +252,7 @@ describe('SyncNotice', () => {
     render(<SyncNotice slipApi={partial({ importLocal, dismissImport, sync: { status: 'ready', error: null, offer: 3 } })} />)
     const offer = screen.getByRole('region', { name: 'Import from this browser' })
     expect(offer).toHaveTextContent('This browser has 3 saved accumulators')
+    expect(offer).toHaveTextContent('games older than 31 days will show as pending')
     await user.click(screen.getByRole('button', { name: 'Import' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.')
     await user.click(screen.getByRole('button', { name: 'Import' }))
@@ -281,8 +282,9 @@ describe('accumulators client', () => {
     await remoteAccumulators.update('a/b', { name: 'Y' })
     expect(fn.mock.calls[2][0]).toBe('/api/accumulators/a%2Fb')
     expect(await remoteAccumulators.remove('a')).toBeNull()
-    expect(await remoteAccumulators.importItems([{ id: 'loc', legs: [leg(1)], results: {} }])).toEqual({ imported: 1, skipped: 0 })
+    expect(await remoteAccumulators.importItems([{ id: 'loc', legs: [leg(1)], results: { k: 'won' } }])).toEqual({ imported: 1, skipped: 0 })
     expect(JSON.parse(fn.mock.calls[4][1].body).items[0].id).toBe('loc')
+    expect(JSON.parse(fn.mock.calls[4][1].body).items[0]).not.toHaveProperty('results') // graded on the server (iteration 92)
     // A ticket tracked in this browser keeps its origin when moved into the account (2026-12-14).
     await remoteAccumulators.importItems([{ id: 'bp', legs: [leg(1)], results: {}, source: 'betpredict' }])
     expect(JSON.parse(fn.mock.calls[5][1].body).items[0].source).toBe('betpredict')

@@ -114,7 +114,8 @@ export function accumulatorsRouter({ getDb, requireUser, loadSlates, idempotent 
       // Each browser item comes over once: a repeat import (another tab, a retry) is skipped.
       if (!it || typeof it !== 'object' || !clientId || existing.has(clientId) || !Array.isArray(it.legs) || !it.legs.length) { skipped++; continue }
       try {
-        await db.saveAccumulator(uid(req), { ...it, clientId })
+        // Results are graded here, never taken from the browser (iteration 92, as POST / does).
+        await db.saveAccumulator(uid(req), { ...it, clientId, results: {} })
       } catch (e) {
         if (e instanceof DbError && e.code === 'limit') { skipped += items.length - imported - skipped; break }
         throw e
