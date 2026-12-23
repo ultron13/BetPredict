@@ -293,7 +293,10 @@ export function extractTipLines(html) {
       if (!market || !pick || market.length > 45) return null
       // "Goals - Over/Under 2.5" / "Over 2.5 goals" → Total Goals / Over 2.5
       const ou = /^(over|under)\s*(\d+(?:\.\d)?)\b/i.exec(pick)
-      if (ou && /goals|over\/under/i.test(market)) [market, pick] = ['Total Goals', `${ou[1][0].toUpperCase()}${ou[1].slice(1).toLowerCase()} ${ou[2]}`]
+      // Only a market that is just goals or over/under: "First half goals" and "Arsenal goals"
+      // keep their own words, so grading can tell they are not the match total (iteration 86).
+      const generic = !market.replace(/\b(?:total|goals?|over\/under|over|under|match)\b|[-–:/]|\d+(?:\.\d+)?/gi, ' ').trim()
+      if (ou && generic && /goals|over\/under/i.test(market)) [market, pick] = ['Total Goals', `${ou[1][0].toUpperCase()}${ou[1].slice(1).toLowerCase()} ${ou[2]}`]
       // "Over 2.5 goals: Yes" / "Both sides to score: Yes" → Total Goals Over 2.5 / BTTS Yes (2026-12-13)
       ;({ market, pick } = questionTip({ market, pick }))
       return /** @type {ScrapedTip} */ ({ market, pick: pick.slice(0, 60), odds: null, oddsKind: null, confidence: null })

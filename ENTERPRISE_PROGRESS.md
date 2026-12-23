@@ -45,7 +45,6 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 
 | Item | Where |
 |---|---|
-| Markets graded on full-time goals regardless of period or unit: half-time, first half, corners, cards, team totals; "Draw or Arsenal" graded as a draw; Sports Mole's "First half goals" read as total goals | CODE_REVIEW F2; `shared/predictions.mjs` (`grade.mjs`) |
 | Saved and tracked slips pay quarter-line totals as whole bets (Over 2.75 on 3 goals pays 19.00 instead of 14.50 on 10 at 1.90); European Handicap void in slips but graded in the ledger | CODE_REVIEW F3; `shared/slip.mjs` (`slip.mjs`) |
 | football-data.org's `fullTime` score includes extra time and penalties in knockouts | CODE_REVIEW F4; `scripts/lib/results.mjs` (from the provider's docs, not run) |
 
@@ -1144,6 +1143,23 @@ running fully in production. Not out of scope; not to be started early.
   the first-leg scenario, two dates of one pairing, the day-either-side tolerance and
   overrides, the kick-off guard, the match day. Matches settled wrongly before this stay as
   they are (settled headlines are never re-graded); `npm run unsettle` can reopen a known one.
+- [x] **A market is graded only when the final score can settle it (iteration 86, 2026-12-23).**
+  Code review F2 (P1): grading matched markets by loose words, so "Half Time Result: Draw" was
+  lost at 2-1 full time, "1st half goals: Over 0.5" won at 0-1, "Total Corners: Over 9.5" and
+  "Total cards" were graded on goals, "Arsenal total goals" as the match total, and "Draw or
+  Arsenal" as a draw. Now `unsettleable(tip, home, away)` in `shared/predictions.mjs` names why
+  a score cannot settle a tip: 'part' (half, 1st/2nd, quarter, period, inning, minutes, HT),
+  'count' (corners, cards, bookings, shots, fouls and other counts), or 'team' (one team's
+  total, in the market or before the line in the pick). `gradeTip`, `settleTip` (so tickets and
+  tracked slips too) and `isGradable` (slip options, ticket legs) treat those as void. A result
+  pick with "or" is graded as a double chance. Sports Mole's `extractTipLines` turns only a bare
+  goals market into Total Goals, so "First half goals" and "Arsenal goals" keep their words.
+  The stored snapshot (538 tips) has 6 such tips, all already void (Sportskeeda yes/no corners
+  and cards). Tests (`tests/shared/market-scope.test.mjs`, 15 of 21 fail on the old code): each
+  case of the review's reproduction, the markets still graded, the double chance, the Sports
+  Mole lines. Debt: tips settled wrongly before stay as they are (settled headlines are never
+  re-graded); per-half and per-team scores are not collected, so these markets stay void rather
+  than graded.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

@@ -13,7 +13,7 @@
  * Grading reads the per-tip grades in the settlement ledger (result.tipResults);
  * there is no separate accumulator settlement.
  */
-import { isResultMarket, pickOutcome, sourceKind, settleTip } from './predictions.mjs'
+import { isResultMarket, pickOutcome, sourceKind, settleTip, unsettleable } from './predictions.mjs'
 import { sameFixture, sameFixtureOnDay } from './identity.mjs'
 import { scoreMatrix, marketProb } from './models/score-matrix.mjs'
 import { riskBand, oneInN } from './acca-math.mjs'
@@ -62,6 +62,8 @@ const lineOf = (pick) => String(pick).match(/(\d+(?:\.\d+)?)/)?.[1] ?? null
 export function isGradable(tip, home, away) {
   const m = String(tip.market || '')
   const p = String(tip.pick || '').toLowerCase()
+  // Iteration 86: a half, a count other than the score, or one team's total cannot be graded.
+  if (unsettleable(tip, home, away)) return false
   if (isResultMarket(m)) return pickOutcome(tip, home, away) != null
   if (/both teams/i.test(m)) return /\b(yes|no)\b/.test(p)
   if (/team goals|correct score/i.test(m)) return false
