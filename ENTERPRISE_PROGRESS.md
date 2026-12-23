@@ -45,7 +45,6 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 
 | Item | Where |
 |---|---|
-| Saved and tracked slips pay quarter-line totals as whole bets (Over 2.75 on 3 goals pays 19.00 instead of 14.50 on 10 at 1.90); European Handicap void in slips but graded in the ledger | CODE_REVIEW F3; `shared/slip.mjs` (`slip.mjs`) |
 | football-data.org's `fullTime` score includes extra time and penalties in knockouts | CODE_REVIEW F4; `scripts/lib/results.mjs` (from the provider's docs, not run) |
 
 **P1, misleading on screen (UX_REVIEW):** the Bet tracker opens on "Won" and the Overview
@@ -1160,6 +1159,16 @@ running fully in production. Not out of scope; not to be started early.
   Mole lines. Debt: tips settled wrongly before stay as they are (settled headlines are never
   re-graded); per-half and per-team scores are not collected, so these markets stay void rather
   than graded.
+- [x] **Slips grade a leg as the ledger grades the same tip (iteration 87, 2026-12-23).** Code
+  review F3 (P1): `gradeSlipLeg` (`shared/slip.mjs`) sent every market but double chance, draw
+  no bet, Asian handicap and correct score to `settleTip`, which knows no half grades, so "Over
+  2.75" at 2-1 paid 19.00 on 10.00 at 1.90 where a bookmaker pays 14.50, and a European
+  handicap was void. It now calls `gradeTip`; `legFactor` and `settleSlip` already paid half
+  grades. Tests (`tests/shared/slip.test.mjs`, three fail on the old code): quarter totals, the
+  14.50 return, European handicaps. Unchanged by design: BetPredict's own tickets pay whole
+  legs (`shared/accumulators.mjs`). A tracked bet settled
+  before this corrects itself while its slate is kept (`gradeWithStored` prefers the live grade);
+  debt: one whose slate has expired keeps the whole-bet figure.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

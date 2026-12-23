@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Saved and tracked slips pay quarter-line totals (Over 2.75) as half wins and half losses, and
+  grade European handicaps instead of voiding them.
 - Half-time, first-half, corners, cards and one-team totals are no longer graded from the full-time
   score (they are void), and a "win or draw" result pick is graded as a double chance.
 - Settlement no longer grades a match with the score of an earlier game between the same teams
