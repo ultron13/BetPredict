@@ -50,8 +50,8 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 **P2, clarity (UX_REVIEW):** the hit-rate baseline and accuracy bars are fixed
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
 prices, the help table (iteration 96), the Builder's fair prices and totals (iteration 97), the
-focus ring and page titles (iteration 98), the track record per source (iteration 99) and the
-status page (iteration 100). The
+focus ring and page titles (iteration 98), the track record per source (iteration 99), the
+status page (iteration 100) and the tracker's accumulator history (iteration 101). The
 review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
@@ -1270,7 +1270,7 @@ running fully in production. Not out of scope; not to be started early.
   (eight pages at twelve widths, 320 to 1,241 px), `features.spec.mjs` (ring in both themes).
   Limit: the "Updated" note is hidden on more laptop widths; System health still has it.
   - Debt: the main stylesheet is at its 14,000 B gzipped budget (duplicate rules were merged to
-    fit). The next styles need a page-level stylesheet split out of `src/styles.css`.
+    fit). New page-only styles go in a page stylesheet, as `src/pages/tracker.css` does.
 - [x] **Track record per provider on Data sources (iteration 99, 2026-12-23).** UX review S-2. A
   "Picks won" column beside the provider's name (`TrackRecord`): every graded tip in the window
   (`stats.predictions.bySource`, as in the match rows), as "5 of 6 · Small sample" under 20 picks
@@ -1286,6 +1286,13 @@ running fully in production. Not out of scope; not to be started early.
   only. Tests: `health.test.jsx`, `app.test.jsx`, `features.spec.mjs`. Limit: this tidies the page,
   it is not access control: `GET /api/health` still answers anyone with the objectives, the backup
   one included, because the uptime alert and the production smoke check read it without signing in.
+- [x] **Readable accumulator history (iteration 101, 2026-12-23).** UX review T-2. The Bet tracker
+  listed the whole 31-day window (700 or more rows) in one table that wrapped and scrolled
+  sideways on phones. It now lists 50 at a time (`HISTORY_PAGE`, "Show more", reset by a new
+  filter), and below 600 px each accumulator is a card. The CSV still exports every row of the
+  filter; print has only the rows listed. The styles are in `src/pages/tracker.css`, the first
+  page-level stylesheet, loaded with the page so the main one stays in budget. Tests:
+  `tracker.test.jsx`, `mobile.spec.mjs`. Limit: the browser still downloads the whole history.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

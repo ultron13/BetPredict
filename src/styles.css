@@ -821,9 +821,6 @@ html { scroll-padding-top: 104px; }
 .data-table tr.is-won td { background: var(--won-bg); }
 .data-table td.pos { color: var(--won); font-weight: 600; }
 .data-table td.neg { color: var(--lost); font-weight: 600; }
-.history-legs td { background: var(--surface-2); }
-.history-legs ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
-.history-legs li { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 :root[data-theme='dark'] .sidebar { border-right: 1px solid var(--line-soft); }
 :root[data-theme='dark'] .nav-item.is-active { box-shadow: inset 3px 0 0 var(--won); }
 /* The line above outranks the plain :focus-visible ring (X-5). */

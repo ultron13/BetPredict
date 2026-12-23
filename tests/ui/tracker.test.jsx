@@ -369,6 +369,27 @@ describe('Bet tracker', () => {
     expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
   })
 
+  it('T-2: lists 50 accumulators at a time, and a new filter starts again from 50', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ ...HISTORY[1], ticket: i + 1, status: i % 2 ? 'lost' : 'won' }))
+    vi.stubGlobal('fetch', vi.fn(async () => json(many)))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const table = await screen.findByRole('table', { name: 'BetPredict accumulator history' })
+    const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
+    const count = () => within(table).getAllByRole('row').length - 1
+    expect(count()).toBe(50)
+    expect(within(hist).getByText('Showing 50 of 120, newest first')).toBeInTheDocument()
+    await userEvent.click(within(hist).getByRole('button', { name: 'Show 50 more' }))
+    expect(count()).toBe(100)
+    await userEvent.click(within(hist).getByRole('button', { name: 'Show 20 more' }))
+    expect(count()).toBe(120)
+    expect(within(hist).queryByRole('button', { name: /more$/ })).toBeNull()
+    expect(within(hist).getByText('Showing 120 of 120, newest first')).toHaveFocus()
+    await userEvent.click(within(hist).getByRole('button', { name: /^Won/ }))
+    expect(count()).toBe(50)
+    expect(within(hist).getByText('Showing 50 of 60, newest first')).toBeInTheDocument()
+  })
+
   it('says when no accumulator has won, and when the API is unreachable', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json([HISTORY[1]])))
     const s = testSlate()

@@ -316,3 +316,28 @@ test('every page title is whole at every width', async ({ page }) => {
   }
   expect(cut).toEqual([])
 })
+
+// UX review T-2 (2026-12-22): at 375 px "2 legs · ticket 1" wrapped to four lines and Fair odds was cut off.
+test('at 320 and 375 px each accumulator in the history is a card that fits the screen', async ({ page }) => {
+  await adult(page)
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    date: '2026-12-20', size: 10, ticket: i + 1, status: ['lost', 'won', 'pending', 'void'][i % 4], fairOdds: 1234.56, combinedProb: 0.0008, won: 7, lost: 1, void: 1, pending: 1,
+    legs: [{ home: 'Borussia Mönchengladbach', away: 'Wolverhampton Wanderers', market: 'Match Result', pick: 'Borussia Mönchengladbach to win', prob: 0.6, result: 'won' }],
+  }))
+  await page.route('**/api/accumulators/history', (r) => r.fulfill({ json: rows }))
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/tracker')
+    const table = page.getByLabel('BetPredict accumulator history').locator('table')
+    await expect(table.locator('tbody tr')).toHaveCount(50)
+    await table.getByRole('button', { name: /Show legs of ticket 1 of/ }).click()
+    const wide = await table.evaluate((t) => {
+      const wrap = t.parentElement
+      const right = wrap.getBoundingClientRect().right + 0.5
+      return { scrolls: wrap.scrollWidth - wrap.clientWidth, cut: [...t.querySelectorAll('tbody td')].filter((d) => d.getBoundingClientRect().right > right).length }
+    })
+    expect(wide, `${width} px`).toEqual({ scrolls: 0, cut: 0 })
+    const size = table.getByText('10 legs · ticket 2', { exact: true })
+    expect((await size.boundingBox()).height, `${width} px: one line`).toBeLessThan(32)
+  }
+})
