@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Data sources shows how many of each provider's graded picks won, with the sample size.
 - Page titles are no longer cut short on phones, tablets and small laptops, and the current menu
   item shows the keyboard focus ring in the dark theme.
 - The Builder's list marks which prices are BetPredict's own estimates ("fair", "est."), and the

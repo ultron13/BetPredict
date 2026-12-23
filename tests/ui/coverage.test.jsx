@@ -1,6 +1,7 @@
 // I-03: settlement coverage on the Data sources page and in the admin data-quality panel.
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { partial } from '../fixtures.mjs'
 import { SettlementCoverage } from '../../src/pages/Sources.jsx'
 import { ResultBadge } from '../../src/components/predictions.jsx'
 import { slateCtx } from './contexts.js'
@@ -49,6 +50,31 @@ describe('I-03 settlement coverage in the UI', () => {
   it('labels a match with no result source', () => {
     render(<ResultBadge status="no_source" />)
     expect(screen.getByText('No result source')).toBeInTheDocument()
+  })
+})
+
+describe('S-2: each provider\'s track record on the Sources page', () => {
+  /** @param {Record<string, unknown>} bySource @param {string[]} sources */
+  const show = async (bySource, sources, loading = false, stats = partial({ predictions: { bySource } })) => {
+    const { TrackRecord } = await import('../../src/pages/Sources.jsx')
+    const { container, unmount } = render(<TrackRecord sources={sources} stats={stats} loading={loading} />)
+    const text = container.textContent
+    unmount()
+    return text
+  }
+  it('a small sample as a count, a larger one as a rate with its interval, both beside what the odds implied', async () => {
+    expect(await show({ sm: { won: 5, lost: 1, settled: 6, priced: { n: 5, won: 4, implied: 3.05 } } }, ['sm'])).toBe('5 of 6Small samplePriced picks: 4 of 5 won, odds implied 61%')
+    expect(await show({ sk: { won: 60, lost: 40, settled: 100 } }, ['sk'])).toMatch(/^60%n = 100 · 95% CI 50–69%$/)
+  })
+  it('a row that stands for several sources adds them up', async () => {
+    expect(await show({ fw: { won: 2, lost: 1, settled: 3 }, jb: { won: 1, lost: 3, settled: 4 } }, ['fw', 'ds', 'jb'])).toBe('3 of 7Small sample')
+  })
+  it('says why there is no record: no picks given, none graded, loading or unavailable', async () => {
+    expect(await show({}, [])).toBe('Gives no picks')
+    expect(await show({ sm: { won: 1, lost: 0, settled: 1 } }, ['sa'])).toBe('No graded picks yet')
+    expect(await show({ sa: { won: 0, lost: 0, settled: 0, void: 2 } }, ['sa'])).toBe('No graded picks yet')
+    expect(await show({}, ['sm'], true, null)).toBe('Loading…')
+    expect(await show({}, ['sm'], false, null)).toBe('Not available')
   })
 })
 

@@ -72,6 +72,19 @@ export const rateValue = (/** @type {RateRow | null | undefined} */ row) => (row
 /** The highlighted tile only for a rate with enough picks behind it. */
 export const rateTone = (/** @type {RateRow | null | undefined} */ row) => (isSmall(row) ? undefined : 'lead')
 
+/**
+ * One tally of several sources' records (a provider row can stand for more than one source), or null.
+ * @param {Array<RateRow | null | undefined>} rows @returns {RateRow | null}
+ */
+export function sumRates(rows) {
+  const some = rows.filter((r) => r != null)
+  if (!some.length) return null
+  const add = (/** @type {(r: RateRow) => number | undefined} */ of) => some.reduce((a, r) => a + (of(r) ?? 0), 0)
+  const won = add((r) => r.won)
+  const lost = add((r) => r.lost)
+  return { won, lost, settled: won + lost, priced: { n: add((r) => r.priced?.n), won: add((r) => r.priced?.won), implied: add((r) => r.priced?.implied) } }
+}
+
 /** What the prices of the same picks implied: "Priced picks: 4 of 5 won, odds implied 61%"; '' without prices. */
 export const pricedText = (/** @type {RateRow | null | undefined} */ row) => {
   const p = row?.priced
