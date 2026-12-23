@@ -74,6 +74,7 @@
     "scripts/rebuild-accas.mjs",
     "scripts/check-budgets.mjs",
     "scripts/unsettle.mjs",
+    "scripts/with-refresh-lock.mjs",
     "scripts/lib/route-preload.mjs",
     "scripts/rollback-drill.mjs",
     "scripts/loop-ship.mjs",

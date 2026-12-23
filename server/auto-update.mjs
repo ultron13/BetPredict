@@ -22,7 +22,8 @@ export const DAILY_BUILD_TIME = '00:01'
 // After a failed run, try again this soon rather than a whole interval later.
 export const RETRY_MS = 5 * 60_000
 // Longer than a slow fetch + settle (a few minutes), short enough that a crashed holder clears.
-const LOCK_TTL_MS = 30 * 60_000
+export const REFRESH_LOCK_TTL_MS = 30 * 60_000
+const LOCK_TTL_MS = REFRESH_LOCK_TTL_MS
 
 /**
  * @typedef {{ slateDate?: string, generatedAt?: string }} LatestSlate the fields of the newest slate a tick reads

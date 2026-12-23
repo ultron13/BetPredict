@@ -76,7 +76,7 @@ or one cached before the change. Its `ApiError` also carries `type` and `request
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `csrf`, `forbidden` (not an admin), `account_disabled` |
 | 404 | `not_found`, `no_slates`, `conversation_not_found`. Another user's resource is also 404, so ids cannot be probed |
-| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `limit` (200 saved accumulators), `idempotency_in_progress` (with `Retry-After: 1`) |
+| 409 | `email_taken`, `conflict` (stale `ifRev`; the body has `current`), `last_admin`, `refresh_running`, `refresh_locked` (another process holds the shared refresh lock), `limit` (200 saved accumulators), `idempotency_in_progress` (with `Retry-After: 1`) |
 | 422 | `idempotency_key_reused` (an `Idempotency-Key` sent again with a different body) |
 | 413 | `payload_too_large` |
 | 429 | `rate_limited` (with `RateLimit-*` headers, draft-7); `mfa_locked`: ten wrong two-step codes for the account within an hour, from any address |

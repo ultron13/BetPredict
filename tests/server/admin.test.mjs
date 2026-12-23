@@ -26,11 +26,11 @@ function fakeSpawn() {
   return { spawn, children, finish: (code = 0) => children.at(-1).emit('exit', code) }
 }
 
-/** @param {{ refresher?: object, autoUpdater?: object, fetchImpl?: Function, refreshLimitPerWindow?: number }} [opts] */
-async function setup({ refresher, autoUpdater, fetchImpl, refreshLimitPerWindow } = {}) {
+/** @param {{ refresher?: object, autoUpdater?: object, fetchImpl?: Function, refreshLimitPerWindow?: number, locks?: object }} [opts] */
+async function setup({ refresher, autoUpdater, fetchImpl, refreshLimitPerWindow, locks = {} } = {}) {
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
   const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a' }), match({ id: 'b', tips: [] })] }])
-  const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true }
+  const store = { listDates: async () => [D], getSlate: async () => s, getSlates: async () => [s], ping: async () => true, ...locks }
   const app = createApp({
     store, db, log: () => {}, refresher: partial(refresher), autoUpdater: partial(autoUpdater), refreshLimitPerWindow, cacheTtlMs: 0,
     assistant: createAssistant({ apiKey: 'k', model: 'env/model', fetchImpl: partial(fetchImpl ?? vi.fn()) }),
@@ -139,6 +139,31 @@ describe('ADM-04 manual refresh', () => {
     const limited = await as(admin).post('/api/admin/refresh')
     expect([limited.status, limited.body.type]).toEqual([429, problemType('rate_limited')])
   })
+  it('iteration 84 (code review F9): it takes the shared refresh lock, refuses while another process holds it, and frees it when the run ends', async () => {
+    /** @type {Map<string, { owner: string, ttlMs: number }>} */
+    const held = new Map()
+    const locks = {
+      acquireLock: vi.fn(async (name, owner, ttlMs) => { if (held.has(name)) return false; held.set(name, { owner, ttlMs }); return true }),
+      releaseLock: vi.fn(async (name, owner) => { if (held.get(name)?.owner !== owner) return false; held.delete(name); return true }),
+    }
+    const sp = fakeSpawn()
+    const refresher = createRefresher({ spawn: sp.spawn, command: 'node', args: ['fetch.mjs'] })
+    const { as, admin } = await setup({ refresher, refreshLimitPerWindow: 10, locks })
+    // The automatic updater, a scheduled run or the host cron script on another process.
+    held.set('refresh', { owner: 'other-process', ttlMs: 1 })
+    const refused = await as(admin).post('/api/admin/refresh')
+    expect([refused.status, refused.body.type]).toEqual([409, problemType('refresh_locked')])
+    expect(sp.spawn).not.toHaveBeenCalled()
+    held.delete('refresh')
+    expect((await as(admin).post('/api/admin/refresh')).status).toBe(202)
+    expect(held.get('refresh')).toMatchObject({ ttlMs: 30 * 60_000 })
+    // While the run lasts, another process cannot take it.
+    expect(await locks.acquireLock('refresh', 'other-process', 1)).toBe(false)
+    sp.finish(0)
+    await vi.waitFor(() => expect(held.has('refresh')).toBe(false))
+    expect(locks.releaseLock).toHaveBeenCalledWith('refresh', expect.any(String))
+  })
+
   it('without a refresher the server says so; a spawn error ends the run', async () => {
     const { as, admin } = await setup()
     expect((await as(admin).post('/api/admin/refresh')).status).toBe(503)
