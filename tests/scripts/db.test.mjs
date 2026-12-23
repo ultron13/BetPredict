@@ -200,6 +200,40 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       expect(await db.deleteConversation(u.id, c.id)).toBe(true)
       expect(await db.getConversation(u.id, c.id)).toBeNull()
     })
+    // Iteration 94 (code review F14). A second createDb over the same store is a second server
+    // process: it does not share the first one's in-process lock.
+    it('two tabs answered at once lose nothing, on one server process or two', async () => {
+      const u = await db.createUser({ email: 'a@b.co', passwordHash: 'h' })
+      const db2 = createDb(kv, { log: { warn } })
+      const pair = (/** @type {string} */ q) => [{ role: 'user', content: q }, { role: 'assistant', content: `re ${q}` }]
+      for (const second of [db, db2]) {
+        const c = await db.createConversation(u.id)
+        await Promise.all([db.appendMessages(u.id, c.id, pair('one')), second.appendMessages(u.id, c.id, pair('two'))])
+        const said = (await db.getConversation(u.id, c.id)).messages.map((/** @type {{ content: string }} */ m) => m.content)
+        expect([...said].sort()).toEqual(['one', 're one', 're two', 'two'])
+        // Each question stays next to its answer.
+        for (const q of ['one', 'two']) expect(said[said.indexOf(q) + 1]).toBe(`re ${q}`)
+      }
+    })
+    it('a rename and an answer at once both stay', async () => {
+      const u = await db.createUser({ email: 'a@b.co', passwordHash: 'h' })
+      const db2 = createDb(kv, { log: { warn } })
+      for (const second of [db, db2]) {
+        const c = await db.createConversation(u.id, { title: 'Old' })
+        await Promise.all([db.appendMessages(u.id, c.id, [{ role: 'user', content: 'hi' }]), second.renameConversation(u.id, c.id, 'New')])
+        expect(await db.getConversation(u.id, c.id)).toMatchObject({ title: 'New', messages: [{ content: 'hi' }] })
+      }
+    })
+    it('an answer to a conversation deleted meanwhile does not bring it back', async () => {
+      const u = await db.createUser({ email: 'a@b.co', passwordHash: 'h' })
+      const db2 = createDb(kv, { log: { warn } })
+      for (const second of [db, db2]) {
+        const c = await db.createConversation(u.id)
+        await Promise.all([second.deleteConversation(u.id, c.id), db.appendMessages(u.id, c.id, [{ role: 'user', content: 'late' }])])
+        expect(await db.getConversation(u.id, c.id)).toBeNull()
+        expect(await db.listConversations(u.id)).toEqual([])
+      }
+    })
     it('carry a title, renamed owner-only without reordering the list', async () => {
       const u = await db.createUser({ email: 'a@b.co', passwordHash: 'h' })
       const a = await db.createConversation(u.id, { title: '  First\n question ' })
