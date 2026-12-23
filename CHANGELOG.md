@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The Overview opens with today's top picks: up to five, each with its kick-off, estimated chance
+  and who backs it. The six counters are folded into one line below.
 - The Bet tracker's accumulator history lists 50 at a time with "Show more", and shows each
   accumulator as a card on phones.
 - System health is now "Service status", linked from the footer: three plain checks for visitors,

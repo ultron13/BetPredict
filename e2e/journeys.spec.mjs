@@ -220,3 +220,30 @@ test('E2E-07 two-step sign-in: set up, sign in with a code and with a recovery c
   await signOut(page, user.email)
   await signIn(page, user)
 })
+
+// UX review O-3 (2026-12-22): the Overview opened with six counters and no pick.
+test("Overview: today's top picks come first, and each opens its match on Predictions", async ({ page }) => {
+  await adult(page)
+  // Every game starts in two hours, so the test does not depend on the time of day it runs.
+  await page.route(/\/api\/slate\?/, async (route) => {
+    const res = await route.fetch()
+    const slate = await res.json()
+    const kickoffUtc = new Date(Date.now() + 2 * 3_600_000).toISOString()
+    for (const s of slate.sports) for (const m of s.matches) if (!m.result) m.kickoffUtc = kickoffUtc
+    await route.fulfill({ response: res, json: slate })
+  })
+  await page.goto('/')
+  const panel = page.getByRole('region', { name: "Today's top picks" })
+  const rows = panel.getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeLessThanOrEqual(5)
+  const tiles = page.locator('dl.figures')
+  await expect(tiles).toBeHidden()
+  await page.getByText('show all figures').click()
+  await expect(tiles).toBeVisible()
+  const link = rows.first().getByRole('link')
+  const name = (await link.textContent()) ?? ''
+  await link.click()
+  await expect(page).toHaveURL(/\/predictions\?/)
+  await expect(page.getByRole('main').getByText(name.split(' v ')[0]).first()).toBeVisible()
+})

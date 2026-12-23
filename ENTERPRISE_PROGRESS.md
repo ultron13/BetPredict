@@ -51,7 +51,8 @@ findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks)
 (iteration 90), and so are the outage notice, the model row on Data sources, the margin on fair
 prices, the help table (iteration 96), the Builder's fair prices and totals (iteration 97), the
 focus ring and page titles (iteration 98), the track record per source (iteration 99), the
-status page (iteration 100) and the tracker's accumulator history (iteration 101). The
+status page (iteration 100), the tracker's accumulator history (iteration 101) and the
+Overview's top picks (iteration 102). The
 review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
@@ -1293,6 +1294,14 @@ running fully in production. Not out of scope; not to be started early.
   filter; print has only the rows listed. The styles are in `src/pages/tracker.css`, the first
   page-level stylesheet, loaded with the page so the main one stays in budget. Tests:
   `tracker.test.jsx`, `mobile.spec.mjs`. Limit: the browser still downloads the whole history.
+- [x] **Today's top picks first (iteration 102, 2026-12-23).** UX review O-3. The Overview opened
+  with six counters. It now opens with up to five picks still to start (`TopPicksPanel`,
+  `strongestPicks` in `shared/accumulators.mjs`): the accumulators' strength order, one a game,
+  none backed only by the bookmaker market, "No estimate" where the chance is unknown. The six
+  tiles fold into one line (`details`). `AccuracyBars` has its own file, so the other charts left
+  the main script (119,160 to about 116,400 B gzipped). Tests: `dashboard.test.jsx`,
+  `journeys.spec.mjs`. Limit: the order puts agreement before chance, and nobody has measured how
+  often these five win as a group.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

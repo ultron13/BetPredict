@@ -40,6 +40,8 @@ export const MIN_LEG_PROB = 0.5
 export const PROB_FROM_LABEL = { market: 'market', model: 'model', 'market-goals': 'market goal model' }
 /** @param {string | null | undefined} from */
 export const probFromLabel = (from) => (from == null ? undefined : PROB_FROM_LABEL[from]) ?? from ?? ''
+/** Who backs a leg, in words. @type {Record<Tier, string>} */
+export const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only', market: 'Bookmaker market only' }
 /** @type {Record<Tier, number>} */
 const TIER = { agree: 3, expert: 2, model: 1, market: 1 }
 
@@ -225,6 +227,26 @@ function hash(str) {
   let h = 0x811c9dc5
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193)
   return h >>> 0
+}
+
+/**
+ * The strongest single picks (UX review O-3): the accumulators' order, one per game, and never
+ * one that only the bookmaker market backs, which is a price rather than an opinion. Retired
+ * placeholder tips are left out. The caller passes matches that have not started.
+ * @param {Array<AccMatch & { sportKey: string }>} matches @param {number} [limit] @returns {Leg[]}
+ */
+export function strongestPicks(matches, limit = 5) {
+  const ranked = matches
+    .flatMap((m) => legCandidates({ ...m, tips: m.tips?.filter((t) => !t.retired) }, m.sportKey))
+    .filter((c) => c.tier !== 'market')
+    .sort((a, b) => strength(a, b) || hash(legKey(a)) - hash(legKey(b)))
+  /** @type {Leg[]} */
+  const out = []
+  for (const c of ranked) {
+    if (out.length === limit) break
+    if (!out.some((l) => legKey(l) === legKey(c)) && !sameGameOnTicket(out, c)) out.push(c)
+  }
+  return out
 }
 
 /** Matches still to be played (settled or postponed ones cannot join a new accumulator). */

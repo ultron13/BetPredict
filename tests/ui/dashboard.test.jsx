@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel, strongestConsensus } from '../../src/components/dashboard.jsx'
+import { TopPicksPanel, QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel, strongestConsensus } from '../../src/components/dashboard.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
 import { AuthContext } from '../../src/hooks/useAuth.js'
@@ -325,6 +325,61 @@ describe('UI-DASH-03 saved accumulators with grades, and a sign-in prompt when s
     render(<AuthContext.Provider value={authState({ status: 'ready', user: null })}><Providers s={s}><YourBetsPanel slate={s} go={vi.fn()} /></Providers></AuthContext.Provider>)
     expect(screen.getByText(/Nothing saved yet\. Sign in/)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Latest saved accumulators' })).toBeNull()
+  })
+})
+
+describe('O-3 the top picks', () => {
+  const probs = { home: 0.6, draw: 0.2, away: 0.2 }
+  const at = (h) => `${D}T${h}:00:00Z`
+  const game = (id, tips, extra = {}) => match({ id, home: `Home${id}`, away: `Away${id}`, probs, probsSource: 'model', kickoffUtc: at('19'), tips, ...extra })
+  const win = (source, id, extra = {}) => tip(source, 'Match Result', `Home${id} to win`, extra)
+  const games = [
+    game('a', [win('model', 'a', { prob: 0.9 })], { probs: { home: 0.9, draw: 0.05, away: 0.05 } }),
+    game('b', [win('sm', 'b')]),
+    game('c', [win('sm', 'c'), win('model', 'c', { prob: 0.6 }), tip('model', 'Total Goals', 'Over 2.5', { prob: 0.7 })]),
+    game('d', [win('sm', 'd'), win('model', 'd', { prob: 0.6 })], { kickoffUtc: at('06') }), // kicked off
+    game('e', [win('sm', 'e')], { probs: null }),
+    game('f', [{ ...win('model', 'f'), retired: true }]),
+  ]
+  async function show(ms, { date = D, today = D, go = vi.fn() } = {}) {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T08:00:00Z`) })
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = slate(date, [{ key: 'football', name: 'Football', matches: ms }])
+    const view = render(<Providers s={s}><TopPicksPanel matches={enrichSlate(s, { todayISO: today, now: new Date(`${today}T08:00:00Z`) })} date={date} go={go} /></Providers>)
+    return { ...view, go }
+  }
+  afterEach(() => vi.useRealTimers())
+
+  it('ranks agreement, then experts, then the model, one pick a game, and leaves out started games', async () => {
+    const { go } = await show(games)
+    const panel = screen.getByRole('region', { name: "Today's top picks" })
+    const rows = within(panel).getAllByRole('listitem')
+    expect(rows.map((r) => within(r).getByRole('link').textContent)).toEqual(['Homec v Awayc', 'Homeb v Awayb', 'Homee v Awaye', 'Homea v Awaya'])
+    expect(rows[0]).toHaveTextContent(/Homec to win Match Result.*60% chance.*Expert \+ model agree/)
+    expect(rows[0]).toHaveTextContent(/\d\d:00/)
+    expect(rows[2]).toHaveTextContent(/No estimate.*Expert only/)
+    expect(rows[3]).toHaveTextContent(/90% chance.*Model only/)
+    expect(within(panel).getByText(/Any of these picks can lose/)).toBeInTheDocument()
+    await userEvent.click(within(rows[0]).getByRole('link'))
+    expect(go).toHaveBeenCalledWith('/predictions', { q: 'Homec v Awayc' })
+    await userEvent.click(within(panel).getByRole('button', { name: 'Past record' }))
+    expect(go).toHaveBeenLastCalledWith('/analytics')
+  })
+  it('never lists a pick only the bookmaker market backs, and shows five at most', async () => {
+    const { strongestPicks } = await import('../../shared/accumulators.mjs')
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...game(`x${i}`, [win('sm', `x${i}`)]), sportKey: 'football' }))
+    expect(strongestPicks(many)).toHaveLength(5)
+    expect(strongestPicks([{ ...game('m', [win('oddsapi', 'm')]), sportKey: 'football' }])).toEqual([])
+  })
+  it('says when none is left, names another day, and is absent on a past day', async () => {
+    const { unmount } = await show([games[3]])
+    expect(screen.getByText('No picks left to start')).toBeInTheDocument()
+    unmount()
+    const next = await show([games[1]], { today: '2026-12-03' })
+    expect(screen.getByRole('heading', { name: /^Top picks for .*4 Dec/ })).toBeInTheDocument()
+    next.unmount()
+    const { container } = await show(games, { today: '2026-12-05' })
+    expect(container).toBeEmptyDOMElement()
   })
 })
 

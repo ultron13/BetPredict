@@ -138,6 +138,7 @@
     "src/components/AssistantPanel.jsx",
     "src/components/ConversationHistory.jsx",
     "src/components/backtest.jsx",
+    "src/components/AccuracyBars.jsx",
     "src/components/charts.jsx",
     "src/components/dashboard.jsx",
     "src/App.jsx",
