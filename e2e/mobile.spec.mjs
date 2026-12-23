@@ -296,3 +296,23 @@ test('at 320 and 375 px no icon is squeezed narrower than its size on any page',
     }
   }
 })
+
+// UX review X-6 (2026-12-22): at 375 px the titles read "Accumula…" and "Perfor…".
+test('every page title is whole at every width', async ({ page }) => {
+  test.setTimeout(60_000)
+  await adult(page)
+  const paths = ['/', '/predictions', '/insights', '/accumulators', '/builder', '/results', '/analytics', '/responsible-gambling']
+  /** @type {string[]} */
+  const cut = []
+  for (const path of paths) {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.goto(path)
+    await expect(page.locator('.topbar .origin')).toBeVisible()
+    for (const width of [320, 375, 430, 521, 600, 700, 701, 768, 861, 1000, 1101, 1241]) {
+      await page.setViewportSize({ width, height: 800 })
+      const [text, has, needs] = await page.locator('.topbar h1').evaluate((h) => /** @type {[string | null, number, number]} */ ([h.textContent, h.clientWidth, h.scrollWidth]))
+      if (needs > has) cut.push(`${text} at ${width}: ${has} of ${needs} px`)
+    }
+  }
+  expect(cut).toEqual([])
+})

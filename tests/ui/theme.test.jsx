@@ -130,7 +130,7 @@ describe('narrow-screen layout rules', () => {
     ['Tracker filter counts use a muted colour, not opacity (live 2026-12-14 axe: 3.99:1 on white, 3.49:1 on green)', /\.seg-count \{ margin-left: 6px; font-size: 11px; color: var\(--ink-3\); \}\n\.is-on > \.seg-count \{ color: inherit; \}/],
     ["a page-level loading skeleton fills the screen, so the footer is not shoved off it (CLS, live 2026-12-14; a page's own one too, 2026-12-18)", /\.content > \.skeleton, \.content > \.page > \.skeleton:only-child \{ min-height: 100vh; align-content: start; \}/],
     ['a day\'s count placeholder keeps its room but is not shown', /\n\.is-placeholder \{ visibility: hidden; \}/],
-    ['long page titles truncate instead of running under the status', /\.topbar-title h1 \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
+    ['long page titles truncate instead of running under the status', /\.topbar-title h1, \.topbar-sub \{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; \}/],
   ])('%s', (_name, re) => {
     expect(css).toMatch(re)
   })

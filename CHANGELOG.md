@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Page titles are no longer cut short on phones, tablets and small laptops, and the current menu
+  item shows the keyboard focus ring in the dark theme.
 - The Builder's list marks which prices are BetPredict's own estimates ("fair", "est."), and the
   combined odds, stake and Save stay in view while the selections scroll.
 - When the live data cannot be reached, the page says it is showing the last saved copy instead of

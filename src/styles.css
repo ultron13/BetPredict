@@ -217,8 +217,8 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 
 .workspace { display: flex; flex-direction: column; min-width: 0; container: ws / inline-size; }
 /* WCAG 2.4.11: the top bar stays over the page, so a control reached with (Shift+)Tab is
-   scrolled to below it rather than behind it (68 px tall; 61 px under 860 px). */
-html { scroll-padding-top: 80px; }
+   scrolled to below it rather than behind it (68 px tall; 93 px with the title on its own row). */
+html { scroll-padding-top: 104px; }
 .topbar {
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; gap: 16px;
@@ -226,7 +226,7 @@ html { scroll-padding-top: 80px; }
 }
 .topbar h1 { font-size: 22px; line-height: 1.1; }
 .topbar-sub { color: var(--ink-3); font-size: 13px; }
-.topbar-status { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.topbar-status { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .icon-btn.menu-btn { display: none; }
 .origin { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid var(--line); }
 .origin-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--won); }
@@ -304,9 +304,8 @@ html { scroll-padding-top: 80px; }
 .figure { padding: 14px 18px; border-right: 1px solid var(--line-soft); margin: 0; }
 .figure:last-child { border-right: 0; }
 .figure-label { color: var(--ink-2); font-size: 13px; font-weight: 500; }
-.figure-value { margin: 2px 0 0; font-family: var(--font-display); font-weight: 600; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.figure-value { white-space: nowrap; margin: 2px 0 0; font-family: var(--font-display); font-weight: 600; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .figure-note { margin: 2px 0 0; color: var(--ink-3); font-size: 12px; }
-.figure--lead { background: var(--navy-900); color: #fff; }
 .figure--lead .figure-label { color: var(--navy-300); }
 .figure--lead .figure-note { color: #b9c6d8; }
 .figure--won .figure-value { color: var(--won); }
@@ -596,9 +595,7 @@ html { scroll-padding-top: 80px; }
   .icon-btn.menu-btn { display: inline-grid; }
   @media (pointer: coarse) { .topbar .icon-btn { width: 44px; height: 44px; } } /* touch targets ≥ 44 px (UI-RESP-01) */
   .topbar { padding: 10px 16px; gap: 10px; }
-  html { scroll-padding-top: 72px; }
   .topbar h1 { font-size: 19px; }
-  .updated { display: none; }
   .content { padding: 16px 16px 32px; }
   .footer { padding: 14px 16px 20px; }
   .overview-grid { grid-template-columns: minmax(0, 1fr); }
@@ -829,6 +826,8 @@ html { scroll-padding-top: 80px; }
 .history-legs li { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 :root[data-theme='dark'] .sidebar { border-right: 1px solid var(--line-soft); }
 :root[data-theme='dark'] .nav-item.is-active { box-shadow: inset 3px 0 0 var(--won); }
+/* The line above outranks the plain :focus-visible ring (X-5). */
+:root[data-theme='dark'] .nav-item.is-active:focus-visible { box-shadow: var(--focus), inset 3px 0 0 var(--won); }
 :root[data-theme='dark'] img, :root[data-theme='dark'] .src-swatch { filter: none; }
 
 /* ---------- Overview dashboard ---------- */
@@ -847,7 +846,7 @@ html { scroll-padding-top: 80px; }
 .mini-figures div { display: grid; gap: 2px; }
 .mini-figures dt { font-size: 12px; color: var(--ink-3); }
 .mini-figures dd { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 18px; }
-.mini-figures dd small { font-family: var(--font); font-weight: 400; font-size: 11px; }
+.mini-figures dd small { display: block; font-family: var(--font); font-weight: 400; font-size: 11px; }
 .mini-figures dd.pos { color: var(--won); }
 .mini-figures dd.neg { color: var(--lost); }
 .mini-figures dd .pos { color: var(--won); }
@@ -856,7 +855,6 @@ html { scroll-padding-top: 80px; }
 .dash-acca-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dash-line--icon { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
 .dash-line--icon > svg { flex-shrink: 0; margin-top: 2px; color: var(--pending); }
-.mini-figures dd small { display: block; }
 
 /* ---------- Command palette ---------- */
 kbd {
@@ -891,10 +889,6 @@ kbd {
 .palette-label + .palette-enter { margin-left: auto; }
 .palette-empty { padding: 20px 16px; margin: 0; color: var(--ink-3); }
 .palette-foot { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
-@media (max-width: 900px) {
-  .palette-trigger { min-width: 0; }
-  .palette-trigger-text, .palette-trigger kbd { display: none; }
-}
 @media (max-width: 600px) { .palette-foot { display: none; } .palette-scrim { padding-top: 8vh; } }
 .topbar-desc { color: var(--ink-3); }
 @media (max-width: 1100px) { .topbar-desc { display: none; } }
@@ -904,7 +898,6 @@ kbd {
 @media (max-width: 520px) {
   .topbar-optional { display: none; }
   .topbar-status { gap: 6px; }
-  .topbar-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .quick-action { padding: 10px 12px; gap: 8px; }
   .quick-action small { display: none; }
@@ -942,10 +935,19 @@ kbd {
 .palette:focus-within { border-color: var(--line-strong); }
 @media (max-width: 520px) { .palette-hint { display: none; } }
 /* Top bar: one line each for the subtitle and the freshness note. */
-.topbar-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-status .updated, .topbar-status .origin { white-space: nowrap; }
-.topbar-status { flex-shrink: 0; }
-.topbar-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-title h1, .topbar-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The title comes first: the freshness note, then the search button's words, make room for it. By
+   the workspace's own width, so an open menu or assistant counts too. */
+@container ws (max-width: 1010px) { .updated { display: none; } }
+@container ws (max-width: 870px) { .palette-trigger { min-width: 0; } .palette-trigger-text, .palette-trigger kbd { display: none; } }
+@container ws (max-width: 660px) {
+  /* X-6: the title has a row of its own ("Accumula…" beside the buttons). The date sits beside
+     it where both fit; where they do not, it wraps to a second line, which is clipped. */
+  .topbar { flex-wrap: wrap; row-gap: 6px; }
+  .topbar-title { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 10px; height: 23px; overflow: clip; overflow-clip-margin: 5px; }
+  .topbar-title h1 { line-height: 23px; }
+}
 /* Narrow phones: the data-origin chip shrinks to its dot (the label stays for screen readers). */
 @media (max-width: 420px) {
   .origin-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1009,7 +1011,7 @@ kbd {
 .figures { gap: 1px; }
 /* Each tile draws its right and bottom divider into the gap; ones on the outer edge are clipped. */
 .figure { background: var(--surface); border-right: 0; box-shadow: 1px 0 0 var(--line-soft), 0 1px 0 var(--line-soft); }
-.figures > .figure--lead { background: var(--navy-900); }
+.figures > .figure--lead { background: var(--navy-900); color: #fff; }
 .figures:has(> .figure:nth-child(6):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .figures:has(> .figure:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @container content (max-width: 1050px) {
@@ -1203,7 +1205,6 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .job-status--ok { color: var(--won); }
 .job-detail td { background: var(--line-soft); }
 .page--admin .figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.figure-value { white-space: nowrap; }
 @media (max-width: 600px) { .page--admin .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---- Match statistics (B12) */
