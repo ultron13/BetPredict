@@ -41,11 +41,7 @@ Four reviews in `docs/research/2026-12-22-*.md` (code, UX and accessibility, pro
 go-live compliance). Items here were checked against the code; the files hold the rest (51 UX
 findings, 15 code findings, a 15-item feature backlog, 15 compliance code tasks).
 
-**P1, wrong grades or money (confirmed by running `docs/research/2026-12-22-code-review-repro/`):**
-
-| Item | Where |
-|---|---|
-| football-data.org's `fullTime` score includes extra time and penalties in knockouts | CODE_REVIEW F4; `scripts/lib/results.mjs` (from the provider's docs, not run) |
+**P1, wrong grades or money:** all four fixed (F1 to F4, iterations 85 to 88).
 
 **P1, misleading on screen (UX_REVIEW):** the Bet tracker opens on "Won" and the Overview
 showcases the latest winner with a trophy (responsible-gambling risk; `src/pages/Tracker.jsx`,
@@ -1169,6 +1165,14 @@ running fully in production. Not out of scope; not to be started early.
   legs (`shared/accumulators.mjs`). A tracked bet settled
   before this corrects itself while its slate is kept (`gradeWithStored` prefers the live grade);
   debt: one whose slate has expired keeps the whole-bet figure.
+- [x] **Extra-time and shootout goals no longer settle 90-minute markets (iteration 88,
+  2026-12-23).** Code review F4 (P1): football-data.org's `fullTime` includes extra time and
+  penalties, so a tie 1-1 after 90 minutes and 2-1 after extra time lost a "Draw" tip.
+  `ninetyMinuteScore` (`scripts/lib/match-stats.mjs`) takes `regularTime` when `duration` is
+  not REGULAR, and gives no score when it is missing. Settlement uses it, as do team form and
+  head-to-head, which counted penalties as goals. Tests: `tests/scripts/extra-time.test.mjs`.
+  Built from the provider's documented v4 fields, not checked against a live extra-time game.
+  Debt: knockout games settled before this keep their grade; `npm run unsettle` can reopen one.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Knockout games settle on the 90-minute score from football-data.org, not the score after extra
+  time or penalties; team form and head-to-head use it too.
 - Saved and tracked slips pay quarter-line totals (Over 2.75) as half wins and half losses, and
   grade European handicaps instead of voiding them.
 - Half-time, first-half, corners, cards and one-team totals are no longer graded from the full-time

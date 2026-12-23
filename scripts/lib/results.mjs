@@ -21,7 +21,7 @@ import { normName } from '../../shared/predictions.mjs'
 import { listActiveSports, getScores, apiKey } from './odds-api.mjs'
 import { getJson } from './http.mjs'
 import { openLigaResults } from './openligadb.mjs'
-import { createStatsClient, memoryCache } from './match-stats.mjs'
+import { createStatsClient, memoryCache, ninetyMinuteScore } from './match-stats.mjs'
 import { localDate, slateZone, addDays } from '../../shared/dates.mjs'
 import { computeStats, summariseSlates } from './stats.mjs'
 import { PREVIEW_DAYS } from '../../shared/identity.mjs'
@@ -159,9 +159,10 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
     const body = await client.get(`/matches?dateFrom=${a}&dateTo=${addDays(b, 1)}`, 3600)
     for (const m of body?.matches || []) {
       fixtures.push({ home: m.homeTeam?.name, away: m.awayTeam?.name, utcDate: m.utcDate, competition: m.competition?.name ?? null, status: m.status })
-      const ft = m.score?.fullTime
-      if (m.status !== 'FINISHED' || !ft) continue
-      put(m.homeTeam?.name, m.awayTeam?.name, ft.home, ft.away, localDate(m.utcDate, tz), 'football-data.org')
+      // Never the score after extra time or penalties (iteration 88), as with the other sources.
+      const score = ninetyMinuteScore(m)
+      if (m.status !== 'FINISHED' || !score) continue
+      put(m.homeTeam?.name, m.awayTeam?.name, score.home, score.away, localDate(m.utcDate, tz), 'football-data.org')
       added++
     }
   }

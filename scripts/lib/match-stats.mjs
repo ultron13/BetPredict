@@ -20,8 +20,9 @@ import { addDays } from '../../shared/dates.mjs'
 /**
  * The parts of football-data.org's v4 answers this module reads.
  * @typedef {{ id: number, name: string, shortName?: string | null }} FdTeam
+ * @typedef {{ home: number | null, away: number | null }} FdGoals
  * @typedef {{ id?: number, utcDate: string, status?: string, homeTeam: FdTeam, awayTeam: FdTeam,
- *   score?: { fullTime?: { home: number | null, away: number | null } },
+ *   score?: { duration?: string | null, fullTime?: FdGoals | null, regularTime?: FdGoals | null },
  *   competition?: { code: string, name?: string } }} FdMatch
  * @typedef {{ position: number, playedGames: number, won: number, draw: number, lost: number, points: number,
  *   goalsFor: number, goalsAgainst: number, goalDifference: number, team?: { id: number } }} FdTableRow
@@ -124,10 +125,23 @@ export function createStatsClient({ apiKey = undefined, fetchImpl = fetch, cache
   }
 }
 
+/**
+ * The 90-minute score, which the markets are graded on (iteration 88, code review F4). A game
+ * decided in extra time or on penalties (`duration` other than REGULAR) has those goals in
+ * `fullTime` and its 90-minute score in `regularTime`; null when that is missing, as the
+ * 90-minute score is then unknown. No duration stated is read as a normal game.
+ * @param {FdMatch} m @returns {FdGoals | null}
+ */
+export function ninetyMinuteScore(m) {
+  const extra = m.score?.duration != null && m.score.duration !== 'REGULAR'
+  return (extra ? m.score?.regularTime : m.score?.fullTime) ?? null
+}
+
 /** @param {FdMatch} m @param {number} teamId */
 const resultFor = (m, teamId) => {
-  const h = m.score?.fullTime?.home
-  const a = m.score?.fullTime?.away
+  const score = ninetyMinuteScore(m)
+  const h = score?.home
+  const a = score?.away
   if (typeof h !== 'number' || typeof a !== 'number' || !Number.isInteger(h) || !Number.isInteger(a)) return null
   const home = m.homeTeam?.id === teamId
   const [gf, ga] = home ? [h, a] : [a, h]
@@ -161,8 +175,8 @@ export function teamForm(finished, teamId, beforeIso) {
 export function headToHead(finished, homeId, awayId, beforeIso) {
   const meetings = finished
     .filter((m) => ((m.homeTeam?.id === homeId && m.awayTeam?.id === awayId) || (m.homeTeam?.id === awayId && m.awayTeam?.id === homeId)) && (!beforeIso || m.utcDate < beforeIso))
-    .sort(newestFirst).slice(0, H2H_LENGTH)
-  const rows = meetings.map((m) => ({ date: String(m.utcDate).slice(0, 10), home: m.homeTeam.shortName || m.homeTeam.name, away: m.awayTeam.shortName || m.awayTeam.name, score: `${m.score?.fullTime?.home}-${m.score?.fullTime?.away}`, r: resultFor(m, homeId) }))
+    .sort(newestFirst).filter((m) => resultFor(m, homeId)).slice(0, H2H_LENGTH)
+  const rows = meetings.map((m) => ({ date: String(m.utcDate).slice(0, 10), home: m.homeTeam.shortName || m.homeTeam.name, away: m.awayTeam.shortName || m.awayTeam.name, score: `${ninetyMinuteScore(m)?.home}-${ninetyMinuteScore(m)?.away}`, r: resultFor(m, homeId) }))
   return {
     matches: rows.map(({ r: _r, ...x }) => x),
     homeWins: rows.filter((x) => x.r?.result === 'W').length,
