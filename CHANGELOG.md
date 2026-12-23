@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The accumulator history opens on every result instead of wins only, and the Overview shows how
+  many accumulators won out of all settled instead of the latest winner. The statistical model is
+  badged "BP", not "AI", and legs backed only by bookmaker odds say "Bookmaker market only".
 - Knockout games settle on the 90-minute score from football-data.org, not the score after extra
   time or penalties; team form and head-to-head use it too.
 - Saved and tracked slips pay quarter-line totals (Over 2.75) as half wins and half losses, and

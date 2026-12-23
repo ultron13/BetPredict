@@ -40,6 +40,11 @@ export const SOURCE_KINDS = {
   ds: 'expert',
   jb: 'expert',
 }
+// The model's badge (iteration 89): it read "AI", though it is a statistical goals model, not the
+// language model behind the assistant and the summaries. Slates stored before still say "AI",
+// so the badge uses this rather than the stored text.
+export const MODEL_SHORT = 'BP'
+
 /** @param {string | undefined} id */
 export const sourceKind = (id) => (id === undefined ? undefined : SOURCE_KINDS[id]) ?? 'expert'
 

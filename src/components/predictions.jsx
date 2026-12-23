@@ -2,7 +2,7 @@
 // shared/predictions.mjs and src/lib/matches.js.
 import { createContext, lazy, Suspense, useContext, useMemo, useState } from 'react'
 import {
-  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Bot, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash, CalendarX,
+  CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Sigma, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash, CalendarX,
 } from 'lucide-react'
 import { ICON, ExternalAnchor, TableScroll, SectionHeading } from './ui.jsx'
 import { fmtOdds, fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
@@ -10,7 +10,7 @@ import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
-import { OUTCOME_LABEL, sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
+import { MODEL_SHORT, OUTCOME_LABEL, sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
 import { selectionOptions, hasStarted } from '../../shared/slip.mjs'
 import { independentSources, MIN_PAIR_MATCHES } from '../../shared/aggregate.mjs'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -37,7 +37,7 @@ export const useSlateContext = () => useContext(SlateContext)
  */
 
 /** @type {Record<string, import('lucide-react').LucideIcon>} */
-const KIND_ICON = { expert: User, market: Landmark, model: Bot, fixtures: CalendarClock }
+const KIND_ICON = { expert: User, market: Landmark, model: Sigma, fixtures: CalendarClock }
 
 /** @param {{ id?: string | null, withName?: boolean }} props */
 export function SourceBadge({ id, withName = false }) {
@@ -47,7 +47,7 @@ export function SourceBadge({ id, withName = false }) {
   return (
     <span className={`src-badge src-badge--${kind}`} title={`${s.name} — ${/** @type {Record<string, string>} */ (KIND_LABEL)[kind]}`}>
       <span className="src-swatch" style={{ background: s.color }} aria-hidden="true" />
-      <span className="src-short">{withName ? s.name : s.short}</span>
+      <span className="src-short">{withName ? s.name : id === 'model' ? MODEL_SHORT : s.short}</span>
       {!withName && <span className="sr-only">{s.name}</span>}
     </span>
   )
@@ -180,7 +180,7 @@ export function ConsensusIndicator({ consensus: c, home, away }) {
     <span className="cons-wrap">
       {body}
       {c.marketDisagrees && <span className="cons-flag" title="Bookmaker favourite differs from the expert consensus"><Landmark {...ICON} size={13} />Market differs</span>}
-      {c.modelDisagrees && <span className="cons-flag" title="BetPredict Model backs a different outcome"><Bot {...ICON} size={13} />Model differs</span>}
+      {c.modelDisagrees && <span className="cons-flag" title="BetPredict Model backs a different outcome"><Sigma {...ICON} size={13} />Model differs</span>}
     </span>
   )
 }
@@ -358,7 +358,7 @@ export function SignalComparison({ match }) {
         )}
       </div>
       <div className="signal">
-        <SectionHeading className="signal-title"><Bot {...ICON} size={14} /> BetPredict Model</SectionHeading>
+        <SectionHeading className="signal-title"><Sigma {...ICON} size={14} /> BetPredict Model</SectionHeading>
         {c.model ? (
           <>
             <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>

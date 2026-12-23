@@ -3,7 +3,7 @@
 import { slateZone, zonedToUtc, addDays } from '../../shared/dates.mjs'
 import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
-import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel, hasModelOn } from '../../shared/accumulators.mjs'
+import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, probFromLabel, hasModelOn, shownTier } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -30,7 +30,7 @@ import { SMALL_SAMPLE } from '../lib/analytics.js'
  */
 
 /** @type {Record<string, string>} */
-const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only' }
+const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert only', model: 'Model only', market: 'Bookmaker market only' }
 
 export const chanceText = (/** @type {number} */ p) => {
   const pct = p * 100
@@ -266,7 +266,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
                     {(() => {
                       // A retired placeholder model's backing is not evidence; show the experts only.
                       const backers = acca.legacy ? l.backers.filter((b) => b !== 'model') : l.backers
-                      const tier = acca.legacy ? (backers.length ? 'Expert only' : 'Retired model only') : TIER_LABEL[l.tier]
+                      const tier = acca.legacy ? (backers.length ? 'Expert only' : 'Retired model only') : TIER_LABEL[shownTier(l.tier, l.backers)]
                       return <><span className="acca-backers">{backers.map((b) => <SourceBadge key={b} id={b} />)}</span><span className="acca-tier">{tier}</span></>
                     })()}
                   </td>

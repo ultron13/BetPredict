@@ -2,7 +2,7 @@
 // from the settlement ledger, with profit/loss and ROI; and the history of BetPredict's
 // own daily accumulators, with the winners.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Ticket, Trophy, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { Ticket, ListChecks, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
@@ -526,8 +526,8 @@ function HistoryRow({ a }) {
 
 function AccaHistory() {
   const [state, setState] = useState(/** @type {{ status: 'loading' | 'ready' | 'error', rows: HistoryAcca[] }} */ ({ status: 'loading', rows: [] }))
-  // Winners first when there are any; otherwise everything.
-  const [chosen, setFilter] = useState(/** @type {string | null} */ (null))
+  // Every result, not winners first (iteration 89): a list of wins alone makes them look typical.
+  const [filter, setFilter] = useState('all')
   useEffect(() => {
     const ctrl = new AbortController()
     fetchJson('/api/accumulators/history', { signal: ctrl.signal })
@@ -543,7 +543,6 @@ function AccaHistory() {
   const counts = { all: all.length, won: 0, lost: 0, pending: 0, void: 0 }
   for (const a of all) counts[a.status]++
   const settled = counts.won + counts.lost
-  const filter = chosen ?? (counts.won ? 'won' : 'all')
   const rows = filter === 'all' ? all : all.filter((a) => a.status === filter)
   return (
     <>
@@ -555,7 +554,7 @@ function AccaHistory() {
         </p>
       </div>
       {rows.length === 0 ? (
-        <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the retained window yet.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the retained window.`}</p>
+        <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the retained window.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the retained window.`}</p>
       ) : (
         <TableScroll className="table-wrap">
           <table className="data-table">
@@ -641,7 +640,7 @@ export default function Tracker({ slate, go }) {
       <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
         <SavedOutcomes slate={slate} />
       </Panel>
-      <Panel title={<><Trophy {...ICON} /> BetPredict accumulator history</>} meta="Every daily BetPredict accumulator in the 31-day window, graded leg by leg." id="history-title">
+      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every daily BetPredict accumulator in the 31-day window, graded leg by leg." id="history-title">
         <AccaHistory />
       </Panel>
       <p className="acca-notice">

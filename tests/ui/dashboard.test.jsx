@@ -105,14 +105,15 @@ describe('YourBetsPanel', () => {
 })
 
 describe('FeaturedAccaPanel', () => {
-  it('shows today’s smallest accumulator, opens it in the builder, and the latest winner', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json([{ date: '2026-12-02', size: 6, status: 'won', fairOdds: 12.5 }])))
+  it('shows today’s smallest accumulator, opens it in the builder, and gives the record with its losses (iteration 89: it showed only the latest winner)', async () => {
+    const stats = { accumulators: { 2: { won: 2, lost: 50 }, 6: { won: 1, lost: 67 } } }
     const go = vi.fn(); const s = accaSlate()
-    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={go} /></Providers>)
+    render(<Providers s={s}><FeaturedAccaPanel slate={s} stats={stats} go={go} /></Providers>)
     const panel = screen.getByRole('region', { name: 'BetPredict accumulator' })
     expect(panel).toHaveTextContent('6 selections')
     expect(panel).toHaveTextContent('0 of 6 0 lost · 6 pending')
-    expect(await within(panel).findByText(/Latest winner:/)).toHaveTextContent('6-selection')
+    expect(panel).toHaveTextContent('Last 31 days: 3 of 120 settled accumulators won (2.5%, n = 120)')
+    expect(panel).not.toHaveTextContent(/latest winner/i)
     await userEvent.click(within(panel).getByRole('button', { name: /Open in builder/ }))
     expect(go).toHaveBeenCalledWith('/builder')
     expect(api.slip.legs).toHaveLength(6)
@@ -132,14 +133,17 @@ describe('FeaturedAccaPanel', () => {
     expect(fig).toHaveTextContent('No model yet')
   })
 
-  it('names no fair odds for a winner whose legs had no probability (2026-12-12: read "at fair odds —")', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json([{ date: '2026-12-10', size: 2, status: 'won', fairOdds: null }])))
+  it('the record line says when nothing has settled, is loading or could not be loaded', () => {
     const s = accaSlate()
-    render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
-    const line = await screen.findByText(/Latest winner:/)
-    expect(line).toHaveTextContent('2-selection')
-    expect(line).not.toHaveTextContent('fair odds')
-    expect(line).not.toHaveTextContent('—')
+    const show = (props, ctx = {}) => {
+      const { unmount } = render(<Providers s={s} ctx={ctx}><FeaturedAccaPanel slate={s} go={vi.fn()} {...props} /></Providers>)
+      const text = screen.getByRole('region', { name: 'BetPredict accumulator' }).textContent
+      unmount()
+      return text
+    }
+    expect(show({ stats: { accumulators: { 2: { won: 0, lost: 0 } } } })).toContain('No BetPredict accumulator has settled in the last 31 days.')
+    expect(show({ stats: null }, { statsLoading: true })).toContain('Loading the accumulator record…')
+    expect(show({ stats: null })).toContain('The accumulator record could not be loaded.')
   })
 
   it('says why a ticket of expert picks has no chance or fair odds (live 2026-12-13: a bare "—")', () => {
@@ -166,16 +170,10 @@ describe('FeaturedAccaPanel', () => {
     expect(panel).not.toHaveTextContent('no probability estimate')
   })
 
-  it('has empty states for no accumulator, no winner, and an unreachable API', async () => {
+  it('has an empty state for no accumulator', () => {
     const s = slate(D)
-    const { unmount } = render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
-    expect(screen.getByText('No accumulator for this date')).toBeInTheDocument()
-    expect(screen.getByText('Checking for recent winners…')).toBeInTheDocument()
-    expect(await screen.findByText(/No BetPredict accumulator has won/)).toBeInTheDocument()
-    unmount()
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
     render(<Providers s={s}><FeaturedAccaPanel slate={s} go={vi.fn()} /></Providers>)
-    expect(await screen.findByText(/No BetPredict accumulator has won/)).toBeInTheDocument()
+    expect(screen.getByText('No accumulator for this date')).toBeInTheDocument()
   })
 })
 

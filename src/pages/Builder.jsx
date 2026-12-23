@@ -31,7 +31,7 @@ const legNote = (/** @type {string | null | undefined} */ market) => (isHighUnce
   : market === DRAW_NO_BET ? 'A draw refunds this leg (it counts as 1.00).'
     : isAsianHandicap(market) ? 'Quarter lines can half win or half lose.' : null)
 /** @type {Record<string, string>} */
-const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', derived: 'From probability strip' }
+const TIER_LABEL = { agree: 'Expert + model agree', expert: 'Expert', model: 'Model only', market: 'Bookmaker market only', derived: 'From probability strip' }
 const MARKET_OPTIONS = [['any', 'Any market'], ['result', 'Match result'], ['double_chance', 'Double chance'], ['draw_no_bet', 'Draw no bet'], ['btts', 'Both teams to score'], ['totals', 'Totals'], ['correct_score', 'Correct score (high uncertainty)'], ['asian_handicap', 'Asian handicap']]
 const CHANCE_OPTIONS = [['0', 'Any chance'], ['0.5', '50%+'], ['0.6', '60%+'], ['0.7', '70%+']]
 const PAGE = 20

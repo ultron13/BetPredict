@@ -1,6 +1,6 @@
 // Pure slate assembly: fixtures + scraped extras + model → the payload stored in
 // Redis and served to the frontend. No I/O here, so it is fully unit-testable.
-import { normName as norm } from '../../shared/predictions.mjs'
+import { normName as norm, MODEL_SHORT } from '../../shared/predictions.mjs'
 import { BASE, SPORTS, modelPredict, MODEL_UNAVAILABLE_REASON } from './providers.mjs'
 import { makeForecasts, mergeForecasts } from '../../shared/forecasts.mjs'
 import { laterClosing, stampClosing } from '../../shared/closing.mjs'
@@ -86,7 +86,7 @@ export const SOURCES = {
   sk: { name: 'Sportskeeda', short: 'SK', color: '#13a05a', url: 'https://www.sportskeeda.com' },
   sa: { name: 'Statarea', short: 'ST', color: '#d4a017', url: 'https://www.statarea.com' },
   sv: { name: 'SoccerVital', short: 'SV', color: '#2e9e6b', url: 'https://www.soccervital.com' },
-  model: { name: 'BetPredict Model', short: 'AI', color: '#7c5cff', url: '' },
+  model: { name: 'BetPredict Model', short: MODEL_SHORT, color: '#7c5cff', url: '' },
   fw: { name: 'FootballWhispers', short: 'FW', color: '#e23744', url: 'https://footballwhispers.com' },
   ds: { name: 'DailySports', short: 'DS', color: '#2f6df6', url: 'https://dailysports.net' },
   jb: { name: 'JohnnyBet', short: 'JB', color: '#f5a623', url: 'https://www.johnnybet.com' },

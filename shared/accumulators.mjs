@@ -24,7 +24,7 @@ import { isNoResultSource } from './coverage.mjs'
  * @typedef {{ lambda: number, mu: number, rho?: number, totalsAssumed?: boolean }} GoalModel
  * @typedef {Omit<import('./predictions.mjs').PredMatch, 'tips'> & { id: string, kickoff?: string | null, kickoffUtc?: string | null, goals?: GoalModel | null, tips?: AccTip[], result?: { score?: string, tipResults?: Array<string | null> } | null, postponed?: { source?: string, competition?: string | null, abandoned?: boolean, rescheduledTo?: string | null, checkedAt?: string } | null, day?: string, formerIds?: string[], resultSource?: import('./coverage.mjs').ResultSource }} AccMatch
  * @typedef {{ slateDate?: string, sports: Array<{ key: string, matches: AccMatch[] }> }} AccSlate
- * @typedef {'agree' | 'expert' | 'model'} Tier
+ * @typedef {'agree' | 'expert' | 'model' | 'market'} Tier
  * @typedef {{ matchId: string, sport: string, home?: string | null, away?: string | null, kickoff: string | null, kickoffUtc?: string, link: string | null, market?: string | null, pick?: unknown, group: string, backers: string[], tier: Tier, prob: number | null, probFrom: string | null, date?: string }} Leg
  * @typedef {{ sport: string, matchId: string, home?: string | null, away?: string | null, kickoffUtc?: string | null, market?: string | null, pick?: unknown, date?: string | null, result?: string }} LegRef a leg as stored on a ticket or a slip
  * @typedef {'won' | 'lost' | 'void' | 'pending' | 'postponed' | 'no_source'} LegGrade
@@ -41,7 +41,26 @@ export const PROB_FROM_LABEL = { market: 'market', model: 'model', 'market-goals
 /** @param {string | null | undefined} from */
 export const probFromLabel = (from) => (from == null ? undefined : PROB_FROM_LABEL[from]) ?? from ?? ''
 /** @type {Record<Tier, number>} */
-const TIER = { agree: 3, expert: 2, model: 1 }
+const TIER = { agree: 3, expert: 2, model: 1, market: 1 }
+
+/**
+ * Who backs a leg: experts and the model, experts, the model, or only the bookmaker market
+ * (iteration 89: such a leg was labelled "Model only"). The market ranks with the model.
+ * @param {string[]} backers @returns {Tier}
+ */
+export function legTier(backers) {
+  const expert = backers.some((s) => sourceKind(s) === 'expert')
+  const model = backers.includes('model')
+  return expert && model ? 'agree' : expert ? 'expert' : model || !backers.length ? 'model' : 'market'
+}
+
+/**
+ * The tier to show for a stored leg: tickets and slips saved before iteration 89 say 'model'
+ * for a leg only the bookmaker market backs.
+ * @template {string} T
+ * @param {T} tier @param {string[] | null | undefined} backers @returns {T | 'market'}
+ */
+export const shownTier = (tier, backers) => (tier === 'model' && legTier(backers ?? []) === 'market' ? 'market' : tier)
 
 /** Market group used for the "mixture of markets" rule. @param {string | null} [market] */
 export function marketGroup(market = '') {
@@ -171,7 +190,6 @@ export function legCandidates(match, sportKey) {
   for (const e of byPick.values()) {
     const est = estimateProb(match, e.market, e.pick)
     const expert = e.backers.some((s) => sourceKind(s) === 'expert')
-    const model = e.backers.includes('model')
     // Eligible: an estimate of at least MIN_LEG_PROB, or no estimate at all but a real
     // expert pick (its chance is then unknown, never guessed). A low estimate excludes.
     if (est ? est.prob < MIN_LEG_PROB : !expert) continue
@@ -187,7 +205,7 @@ export function legCandidates(match, sportKey) {
       pick: e.pick,
       group: marketGroup(e.market ?? '') ?? '',
       backers: e.backers,
-      tier: expert && model ? 'agree' : expert ? 'expert' : 'model',
+      tier: legTier(e.backers),
       prob: est ? est.prob : null,
       probFrom: est ? est.from : null,
     })
@@ -303,7 +321,7 @@ function ticketEntry({ date, size, n, legs, sportCapRelaxed, overlapMax }) {
     ...(legs.some((l) => l.date) ? { days: countBy(legs, (l) => l.date) } : {}),
     sportCapRelaxed,
     overlapMax,
-    expertLegs: legs.filter((l) => l.tier !== 'model').length,
+    expertLegs: legs.filter((l) => l.tier === 'agree' || l.tier === 'expert').length,
     agreeLegs: legs.filter((l) => l.tier === 'agree').length,
     unestimatedLegs: legs.filter((l) => !(typeof l.prob === 'number' && Number.isFinite(l.prob))).length,
   }
