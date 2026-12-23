@@ -737,7 +737,7 @@ html { scroll-padding-top: 80px; }
 .builder-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 /* Stays in view below the sticky top bar; a tall slip scrolls inside itself so its
    save row and notice are always reachable. */
-.slip { position: sticky; top: calc(var(--topbar-h, 68px) + 12px); max-height: calc(100vh - var(--topbar-h, 68px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.slip { position: sticky; top: calc(var(--topbar-h, 68px) + 12px); /* 122px: the page intro above the slip, so its foot is on screen before the page scrolls. */ max-height: calc(100vh - var(--topbar-h, 68px) - 122px); overflow-y: auto; overscroll-behavior: contain; }
 .slip > :not(.panel-head) { margin: 14px 18px; }
 .legs { list-style: none; padding: 0; display: grid; gap: 8px; }
 .leg { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 10px 12px; display: grid; gap: 8px; background: var(--surface-2); }
@@ -764,7 +764,7 @@ html { scroll-padding-top: 80px; }
 .slip-warnings li { display: flex; gap: 6px; align-items: flex-start; }
 .slip-warnings svg { margin-top: 3px; flex-shrink: 0; }
 .save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.namefield { flex: 1 1 180px; }
+.namefield { display: block; }
 .namefield input { width: 100%; }
 .slip-notice { font-size: 12px; }
 
@@ -813,6 +813,7 @@ html { scroll-padding-top: 80px; }
 @media (max-width: 1700px) {
   .shell.has-assistant .builder-grid { grid-template-columns: minmax(0, 1fr); }
   .shell.has-assistant .slip { position: static; max-height: none; overflow: visible; }
+  .shell.has-assistant .slip > .slip-foot { position: static; }
 }
 
 /* ---------- Bet tracker ---------- */
@@ -1033,6 +1034,13 @@ kbd {
 .form-error { color: var(--lost); }
 /* The slip's title and actions stay visible while its contents scroll. */
 .slip > .panel-head { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+/* B-3: totals, stake and Save stay in view while the legs scroll under them. Only where the slip
+   scrolls inside itself and is tall enough to leave room for the legs. */
+.slip > .slip-foot { display: grid; gap: 10px; margin: 0; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+@media (min-width: 1101px) and (min-height: 640px) {
+  .slip { scroll-padding: 80px 0 210px; }
+  .slip > .slip-foot { position: sticky; bottom: 0; z-index: 1; }
+}
 .highlights { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r-sm); }
 .highlights dd small { display: block; font-family: var(--font); font-weight: 400; font-size: 12px; overflow-wrap: anywhere; }
 @container content (max-width: 760px) { .highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

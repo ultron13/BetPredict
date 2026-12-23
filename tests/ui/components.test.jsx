@@ -107,7 +107,7 @@ describe('prediction badges', () => {
   it('OddsDisplay distinguishes missing, fair and bookmaker prices', () => {
     render(<><OddsDisplay odds={null} /><OddsDisplay odds={1.9} kind="model-fair" /><OddsDisplay odds={2.1} kind="bookmaker" /><OddsDisplay odds={3} kind="new" /></>)
     expect(screen.getByTitle('No odds published by this source')).toHaveTextContent('—')
-    expect(screen.getByTitle('Model fair price')).toHaveTextContent('1.90fair')
+    expect(screen.getByTitle('Model fair price')).toHaveTextContent('1.90 fair')
     expect(screen.getByTitle('Bookmaker average')).toHaveTextContent('2.10')
     expect(screen.getByTitle('Odds')).toHaveTextContent('3.00')
   })

@@ -352,6 +352,16 @@ describe('Builder page', () => {
     expect(stake).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('B-2: each pick says when its price is an estimate, and names its chance', async () => {
+    const s = testSlate()
+    s.sports[0].matches[1].tips.push(tip('bk', 'Total Goals', 'Under 2.5', { prob: 0.4, odds: 2.45, oddsKind: 'bookmaker' }))
+    renderWith(s, <Builder slate={s} />)
+    const fair = await screen.findByRole('button', { name: /Add Arsenal v Arsenal Rovers: Match Result Arsenal to win/ })
+    expect(fair).toHaveAccessibleName(/, odds 1\.60 fair · estimated chance 60%/)
+    const real = screen.getByRole('button', { name: /Add Burnley v Burnley Rovers: Total Goals Under 2\.5/ })
+    expect(real).toHaveAccessibleName(/, odds 2\.45 · estimated chance/)
+    expect(screen.getByText(/Prices marked “fair” or “est\.”/)).toBeInTheDocument()
+  })
   it('changes a leg’s market, takes the user’s price and stake, and calculates returns', async () => {
     const s = testSlate()
     renderWith(s, <Builder slate={s} />)

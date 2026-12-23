@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The Builder's list marks which prices are BetPredict's own estimates ("fair", "est."), and the
+  combined odds, stake and Save stay in view while the selections scroll.
 - When the live data cannot be reached, the page says it is showing the last saved copy instead of
   "Today's slate is not published yet".
 - Data sources describes the statistical model by its fit and leagues when its estimates are on the

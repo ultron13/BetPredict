@@ -187,16 +187,8 @@ function SlipPanel({ slate, slipApi, slates, go }) {
             {slip.legs.map((l, i) => <LegRow key={l.key} leg={l} index={i} grade={grades[i]} slate={slate} slipApi={slipApi} />)}
           </ol>
 
-          <div className="stake-row">
-            <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'No symbol'])} onChange={slipApi.setCurrency} />
-            <NumberField label="Stake" value={slip.stake} placeholder="Enter a stake" onCommit={slipApi.setStake} />
-          </div>
-
           <dl className="acca-figures slip-figures">
-            <div><dt>Combined odds</dt><dd className="num">{sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}</dd></div>
-            <div><dt>Potential return</dt><dd className="num">{money(sum.returns, slip.currency)}</dd></div>
             <div><dt>Potential profit</dt><dd className="num">{money(sum.profit, slip.currency)}</dd></div>
-            <div><dt>Estimated chance</dt><dd className="num">{sum.chance != null ? `${(sum.chance * 100).toPrecision(2)}% (${oneIn(sum.chance)})` : '—'}</dd></div>
             <div><dt>Chance band</dt><dd>{sum.riskBand ?? '—'}</dd></div>
             {sum.impliedChance != null && <div><dt>Chance the prices imply</dt><dd className="num">{`${(sum.impliedChance * 100).toPrecision(2)}%`}</dd></div>}
             {sum.compoundedMargin != null && <div><dt>Typical bookmaker margin</dt><dd className="num">about {Math.round(sum.compoundedMargin * 100)}%</dd></div>}
@@ -209,26 +201,39 @@ function SlipPanel({ slate, slipApi, slates, go }) {
             </ul>
           )}
 
-          <div className="save-row">
-            <label className="namefield">
-              <span className="sr-only">Accumulator name</span>
-              <input type="text" maxLength={60} placeholder={`${slip.legs.length}-selection accumulator`} value={slip.name} onChange={(e) => { slipApi.setName(e.target.value); setSaved(false) }} />
-            </label>
-            <button type="button" className="btn" onClick={() => doSave(false)}><Save {...ICON} /> {editing ? 'Save changes' : 'Save'}</button>
-            {!tracked && (
-              <button type="button" className="btn" onClick={saveAndTrack}>
-                <Ticket {...ICON} /> Save &amp; track as placed
-              </button>
-            )}
-            {editing && <button type="button" className="btn btn--ghost" onClick={() => doSave(true)}>Save as new</button>}
-            <span role="status" className="acca-note">
-              {justTracked && tracked ? 'Saved and tracked. ' : saved && editing ? 'Saved' : ''}
-            </span>
-            {tracked && go && (
-              <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>
-                {justTracked ? 'View in Bet tracker' : 'Tracked as placed · view'}
-              </button>
-            )}
+          <label className="namefield">
+            <span className="sr-only">Accumulator name</span>
+            <input type="text" maxLength={60} placeholder={`${slip.legs.length}-selection accumulator`} value={slip.name} onChange={(e) => { slipApi.setName(e.target.value); setSaved(false) }} />
+          </label>
+
+          {/* B-3: the totals and Save stay in view while the legs scroll (sticky on wide screens). */}
+          <div className="slip-foot">
+            <dl className="acca-figures">
+              <div><dt>Combined odds</dt><dd className="num">{sum.combinedOdds != null ? fmtOdds(sum.combinedOdds) : '—'}</dd></div>
+              <div><dt>Estimated chance</dt><dd className="num">{sum.chance != null ? `${(sum.chance * 100).toPrecision(2)}% (${oneIn(sum.chance)})` : '—'}</dd></div>
+              <div><dt>Potential return</dt><dd className="num">{money(sum.returns, slip.currency)}</dd></div>
+            </dl>
+            <div className="stake-row">
+              <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'No symbol'])} onChange={slipApi.setCurrency} />
+              <NumberField label="Stake" value={slip.stake} placeholder="Enter a stake" onCommit={slipApi.setStake} />
+            </div>
+            <div className="save-row">
+              <button type="button" className="btn" onClick={() => doSave(false)}><Save {...ICON} /> {editing ? 'Save changes' : 'Save'}</button>
+              {!tracked && (
+                <button type="button" className="btn" onClick={saveAndTrack}>
+                  <Ticket {...ICON} /> Save &amp; track as placed
+                </button>
+              )}
+              {editing && <button type="button" className="btn btn--ghost" onClick={() => doSave(true)}>Save as new</button>}
+              <span role="status" className="acca-note">
+                {justTracked && tracked ? 'Saved and tracked. ' : saved && editing ? 'Saved' : ''}
+              </span>
+              {tracked && go && (
+                <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>
+                  {justTracked ? 'View in Bet tracker' : 'Tracked as placed · view'}
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}
@@ -312,6 +317,7 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
         <EmptyState title="No selections match">Try another sport, market or a lower minimum chance.</EmptyState>
       ) : (
         <>
+          <p className="muted picker-note">Prices marked “fair” or “est.” are BetPredict&apos;s own estimates. The others are bookmakers&apos; prices or were quoted by a source.</p>
           <ul className="pick-list">
             {rows.slice(0, limit).map(({ m, sport: sk, options }) => {
               const { Icon, name } = sportMeta(sk)
@@ -335,8 +341,11 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
                               <span className="sr-only">{on ? 'Remove' : 'Add'} {m.home} v {m.away}:</span>{' '}
                               <span className="muted">{o.market}</span> {o.pick}
                             </span>
-                            <span className="pick-opt-fig num"><span className="sr-only">, odds</span>{' '}{fmtOdds(o.odds)} · {fmtProb(o.prob)}</span>
-                            <span className="pick-opt-src" aria-hidden="true">{o.backers.length ? o.backers.map((b) => <SourceBadge key={b} id={b} />) : <span className="muted">est.</span>}</span>
+                            <span className="pick-opt-fig num">
+                              <span className="sr-only">, odds</span>{' '}<OddsDisplay odds={o.odds} kind={o.oddsKind} /> ·{' '}
+                              <span className="sr-only">estimated chance</span>{' '}{fmtProb(o.prob)}
+                            </span>
+                            {o.backers.length > 0 && <span className="pick-opt-src" aria-hidden="true">{o.backers.map((b) => <SourceBadge key={b} id={b} />)}</span>}
                           </button>
                         </li>
                       )
