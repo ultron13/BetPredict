@@ -29,7 +29,8 @@ import { finalScoreProblems, LIMITS } from './feed-validation.mjs'
 import { logger } from '../../shared/logger.mjs'
 
 /**
- * @typedef {{ hg: number, ag: number, source?: string }} ResultScore one match's final score, by `home|away` key
+ * @typedef {{ hg: number, ag: number, source?: string, date?: string | null }} ResultScore one match's final score, by `home|away` key;
+ *   `date` is the game's local date when the source gave one (iteration 85: a lookup checks it)
  * @typedef {{ home: string, away: string, hg: number, ag: number, date: string | null, source?: string }} ResultRow
  * @typedef {{ rejected: number, conflicts: number, reasons: string[] }} ResultsCheck
  * @typedef {(home: unknown, away: unknown, hg: unknown, ag: unknown, date?: string | null, source?: string | null) => void} PutResult
@@ -47,6 +48,9 @@ export const MANUAL = 'Manual override'
  * @returns {ResultsCheck}
  */
 export const resultsCheck = () => ({ rejected: 0, conflicts: 0, reasons: [] })
+
+/** Whether two YYYY-MM-DD dates are at most a day apart. @param {string} a @param {string} b */
+export const nearDates = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) <= 86_400_000
 
 /**
  * Adds a final score to `map` and `list`; `date` is the match's local date, or null when the
@@ -84,7 +88,14 @@ export function addResult(map, list, home, away, hg, ag, date = null, source = n
   const existing = map.get(key)
   if (!existing) {
     list.push({ home: h, away: a, ...score, date, ...tag })
-    map.set(key, { ...score, ...tag })
+    map.set(key, { ...score, ...tag, date })
+    return
+  }
+  // Iteration 85 (code review F1): the same pairing on dates more than a day apart is another
+  // game (a league and a cup tie, a playoff series), not a disagreement. Its row joins the dated
+  // list, which lookups search by date; the map keeps the first.
+  if (existing.date && date && !nearDates(existing.date, date)) {
+    list.push({ home: h, away: a, ...score, date, ...tag })
     return
   }
   if (existing.hg === score.hg && existing.ag === score.ag) return // agreement: the first source keeps the credit
@@ -95,7 +106,7 @@ export function addResult(map, list, home, away, hg, ag, date = null, source = n
   }
   log('warn', 'result_conflict', { match: key, kept: overrides ? source : existing.source ?? null, kept_score: overrides ? `${score.hg}-${score.ag}` : `${existing.hg}-${existing.ag}`, other: overrides ? existing.source ?? null : source, other_score: overrides ? `${existing.hg}-${existing.ag}` : `${score.hg}-${score.ag}` })
   if (!overrides) return
-  map.set(key, { ...score, ...tag })
+  map.set(key, { ...score, ...tag, date: date ?? existing.date ?? null })
   const entry = list.find((r) => `${normName(r.home)}|${normName(r.away)}` === key)
   if (entry) Object.assign(entry, score, tag)
 }
