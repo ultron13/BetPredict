@@ -34,7 +34,7 @@ export default function SyncNotice({ slipApi }) {
       {sync.status === 'ready' && sync.error && <p role="alert" className="sync-error">A change was not saved to your account: {sync.error}</p>}
       {sync.offer > 0 && (
         <div className="sync-offer" role="region" aria-label="Import from this browser">
-          <p>This browser has {sync.offer} saved accumulator{sync.offer === 1 ? '' : 's'} from before you signed in. Add {sync.offer === 1 ? 'it' : 'them'} to your account?</p>
+          <p>This browser has {sync.offer} saved accumulator{sync.offer === 1 ? '' : 's'} from before you signed in. Add {sync.offer === 1 ? 'it' : 'them'} to your account? Results are graded again from our match records, so games older than 31 days will show as pending.</p>
           <button type="button" className="btn btn--primary" disabled={busy} onClick={doImport}><Upload {...ICON} size={14} /> {busy ? 'Importing…' : 'Import'}</button>
           <button type="button" className="btn btn--ghost" disabled={busy} onClick={slipApi.dismissImport}>Not now</button>
           {error && <p role="alert" className="sync-error">{error}</p>}
