@@ -55,7 +55,7 @@ status page (iteration 100), the tracker's accumulator history (iteration 101), 
 Overview's top picks (iteration 102), and the menu's sections and the phone "Snapshot" label
 (iteration 103), the single date picker on Predictions (iteration 104), the
 accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
-tables (iteration 107). The review's other P2 and P3 findings are in the file.
+tables (iteration 107), and the source names on the Overview (iteration 108). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1336,6 +1336,11 @@ running fully in production. Not out of scope; not to be started early.
   minus sign misreads. Tests: `features.spec.mjs` (1280, 1440, 1920 px), `backtest.test.jsx`.
   Limits: on a phone the tables still scroll sideways. "Unknown league" stays: those picks came
   without a league.
+- [x] **Source names and the tracker's empty text (iteration 108, 2026-12-24).** UX review O-4 and
+  T-3. In "Recently updated sources" the name and status shared a line, so names broke mid-word;
+  a status that does not fit now goes under the name (`.sync-who`). The empty Bet tracker named a
+  button that had changed; it now says "Save & track as placed" and "Track as placed". Tests:
+  `mobile.spec.mjs` (320 to 1280 px, long statuses), `tracker.test.jsx`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

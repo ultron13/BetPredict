@@ -398,3 +398,33 @@ test('at 320 and 375 px every accumulator size and its chance fit, down to 1 in 
     await noSideways(page)
   }
 })
+
+// UX review O-4 (2026-12-22): "bettingexpe/rt", "Sportskeed/a" beside a status on the same line.
+test('no source name on the Overview breaks mid-word, whatever its status', async ({ page }) => {
+  await adult(page)
+  await page.route(/\/api\/slate\?/, async (route) => {
+    const res = await route.fetch()
+    const slate = await res.json()
+    const at = slate.generatedAt
+    Object.assign(slate.ingest?.providers ?? {}, { sk: { status: 'degraded', count: 0, at }, bettingexpert: { status: 'kept', count: 116, at } })
+    await route.fulfill({ response: res, json: slate })
+  })
+  for (const width of [320, 375, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    const list = page.locator('.sync-list')
+    await expect(list.getByText('No items: page may have changed')).toBeVisible()
+    // A word on two lines has two boxes.
+    const broken = await list.locator('.sync-name').evaluateAll((els) => els.flatMap((el) => {
+      const text = el.firstChild
+      return text ? [...(text.textContent ?? '').matchAll(/\S+/g)].filter((m) => {
+        const range = document.createRange()
+        range.setStart(text, m.index)
+        range.setEnd(text, m.index + m[0].length)
+        return range.getClientRects().length > 1
+      }).map((m) => m[0]) : []
+    }))
+    expect(broken, `${width} px`).toEqual([])
+    await noSideways(page)
+  }
+})
