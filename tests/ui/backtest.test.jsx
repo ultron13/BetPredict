@@ -1,7 +1,7 @@
 // Phase 3: the backtesting dashboard on the Analytics page (src/components/backtest.jsx).
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
-import { BacktestDashboard, backtestFilters, backtestUrl, yieldText, historyText, clvNote } from '../../src/components/backtest.jsx'
+import { BacktestDashboard, ProfitLine, backtestFilters, backtestUrl, yieldText, historyText, clvNote } from '../../src/components/backtest.jsx'
 import { trackRecordLedger, backtestReport } from '../../scripts/lib/track-record.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -58,7 +58,7 @@ describe('BacktestDashboard', () => {
     expect(figure('Yield')).toHaveTextContent('3 priced bets · 95% CI')
     expect(figure('Profit')).toHaveTextContent('+1.30 u')
     expect(figure('Hit rate')).toHaveTextContent('67%')
-    expect(screen.getByRole('img', { name: /Running profit .* \+1\.30 u after 3 days/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Running profit .* \+1\.30 u after 3 days with priced picks/ })).toBeInTheDocument()
     const byLeague = screen.getByRole('table', { name: 'By league' })
     expect(within(byLeague).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['Ligue 1', 'Serie A'])
     expect(within(screen.getByRole('table', { name: 'By provider' })).getByText('The Odds API')).toBeInTheDocument()
@@ -82,6 +82,29 @@ describe('BacktestDashboard', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))))
     render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
     expect(await screen.findByText('The backtest needs the live API')).toBeInTheDocument()
+  })
+})
+
+describe('the running profit chart (AN-2)', () => {
+  const day = (date, staked, profit, cumulative) => ({ date, n: 2, won: 1, lost: 1, staked, profit, cumulative })
+  const labels = (c) => [...c.querySelectorAll('.plot-y span')].map((e) => e.textContent)
+
+  it('says there is nothing to draw instead of a flat line when no pick had a price', () => {
+    const { container, rerender } = render(<ProfitLine daily={[day('2026-12-01', 0, 0, 0), day('2026-12-02', 0, 0, 0)]} />)
+    expect(screen.getByText(/none of these picks had a real price/)).toBeInTheDocument()
+    expect(container.querySelector('svg')).toBeNull()
+    rerender(<ProfitLine daily={[day('2026-12-01', 2, 1, 1), day('2026-12-02', 0, 0, 1)]} />)
+    expect(screen.getByText(/needs at least two days with priced picks/)).toBeInTheDocument()
+    expect(container.querySelector('svg')).toBeNull()
+  })
+
+  it('labels zero, the highest and the lowest, and leaves unpriced days out', () => {
+    const { container, rerender } = render(<ProfitLine daily={[day('2026-12-01', 2, 3, 3), day('2026-12-02', 0, 0, 3), day('2026-12-03', 2, -5, -2)]} />)
+    expect(screen.getByRole('img', { name: /−2\.00 u after 2 days with priced picks/ })).toBeInTheDocument()
+    expect(labels(container)).toEqual(['0 u', '+3.00 u', '−2.00 u'])
+    // A low just under zero would print over the zero label.
+    rerender(<ProfitLine daily={[day('2026-12-01', 2, -0.1, -0.1), day('2026-12-03', 2, 9.1, 9)]} />)
+    expect(labels(container)).toEqual(['0 u', '+9.00 u'])
   })
 })
 

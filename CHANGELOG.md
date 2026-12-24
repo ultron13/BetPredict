@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The backtest's profit chart has a units scale, and says so when no pick had a price instead of
+  drawing a flat line.
 - Accumulators shows each size's estimated chance under it, and lists 10 legs or more apart as
   "Long shots" with a reminder that one losing leg loses the ticket.
 - Predictions has one date picker instead of two: a strip from the past days through today to the
