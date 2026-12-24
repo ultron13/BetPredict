@@ -56,7 +56,7 @@ Overview's top picks (iteration 102), and the menu's sections and the phone "Sna
 (iteration 103), the single date picker on Predictions (iteration 104), the
 accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
 tables (iteration 107), and the source names on the Overview (iteration 108). Two P3s on
-gambling help are fixed too (iteration 109). The review's other P2 and P3 findings are in the file.
+gambling help (iteration 109) and two on Accumulators (iteration 110) are fixed too. The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1348,6 +1348,10 @@ running fully in production. Not out of scope; not to be started early.
   builder and the tracker link to our support page, which lists the South African helpline, not
   to BeGambleAware (UK). Tests: `self-exclusion.test.jsx`, `accumulators.test.jsx`. Limit: a break
   needs an account.
+- [x] **Two messages on Accumulators (iteration 110, 2026-12-24).** UX review A-4 and A-5. A ticket
+  without an AI summary filled a callout to say so; it is now one line (`noSummaryText`), and the
+  box is for real summaries. "Mixed" was disabled with its reason only in a tooltip; it now opens
+  the existing "No mixed tickets yet" message. Tests: `accumulators.test.jsx`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

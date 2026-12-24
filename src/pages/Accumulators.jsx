@@ -143,6 +143,19 @@ export function aiPendingText(meta, timeZone, { slateDate, zone = slateZone() } 
 }
 
 /**
+ * Why a ticket has no AI summary: one line, not the box a summary gets (A-4, 2026-12-22).
+ * @param {Ticket} acca @param {Slate} slate @param {MixedBatch | null} batch
+ */
+function noSummaryText(acca, slate, batch) {
+  if (acca.legacy) return 'AI summary not shown: it was written from the retired placeholder model\'s numbers.'
+  if (acca.aiSkipped) return batch ? 'No AI summary for this ticket (mixed summaries are written for ticket 1 of the smallest sizes).' : 'No AI summary for this ticket (summaries are written for ticket 1 of each size).'
+  if (acca.aiPending) return aiPendingText(batch ? batch.ai : slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })
+  if (batch && !batch.ai) return 'This mixed ticket was posted before mixed tickets were summarised by the AI.'
+  if (slate.accumulatorsMeta?.provisional) return 'AI summary not written yet: it comes with the final tickets, posted at midnight (Johannesburg time).'
+  return 'No AI summary was generated for this accumulator.'
+}
+
+/**
  * `batch`: the mixed batch the ticket belongs to (I-21), whose AI record says how its summaries went.
  * @param {{ acca: Ticket, slate: Slate, go?: Go, others?: Map<string, Slate> | null, batch?: MixedBatch | null }} props
  */
@@ -205,17 +218,12 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
       <SportMix sports={acca.sports} />
       <MarketMix markets={acca.markets} />
 
-      <section className="acca-ai" aria-label="AI summary">
-        <p className="acca-ai-label"><Sparkles {...ICON} size={14} /> AI summary{acca.ai?.model ? ` · ${acca.ai.model}` : ''}</p>
-        {acca.legacy
-          ? <p className="muted">Not shown: it was written from the retired placeholder model&apos;s numbers.</p>
-          : acca.ai?.summary ? <p>{acca.ai.summary}</p>
-            : acca.aiSkipped ? <p className="muted">{batch ? 'No AI summary for this ticket (mixed summaries are written for ticket 1 of the smallest sizes).' : 'No AI summary for this ticket (summaries are written for ticket 1 of each size).'}</p>
-              : acca.aiPending ? <p className="muted">{aiPendingText(batch ? batch.ai : slate.accumulatorsMeta?.ai, undefined, { slateDate: slate.slateDate })}</p>
-              : batch && !batch.ai ? <p className="muted">This mixed ticket was posted before mixed tickets were summarised by the AI.</p>
-              : slate.accumulatorsMeta?.provisional ? <p className="muted">Not written yet: AI summaries come with the final tickets, posted at midnight (Johannesburg time).</p>
-              : <p className="muted">No AI summary was generated for this accumulator.</p>}
-      </section>
+      {!acca.legacy && acca.ai?.summary ? (
+        <section className="acca-ai" aria-label="AI summary">
+          <p className="acca-ai-label"><Sparkles {...ICON} size={14} /> AI summary{acca.ai.model ? ` · ${acca.ai.model}` : ''}</p>
+          <p>{acca.ai.summary}</p>
+        </section>
+      ) : <p className="acca-note-line muted">{noSummaryText(acca, slate, batch)}</p>}
 
       <div className="acca-actions">
         <CopySelections acca={acca} slateDate={slate.slateDate} slates={slates} />
@@ -397,7 +405,6 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       type="button"
       aria-pressed={mixedView}
       className={mixedView ? 'is-on' : ''}
-      disabled={slate.slateDate === today && !batches.length}
       title="Tickets mixing today's, tomorrow's and the day after's games"
       onClick={() => { if (today) setDate?.(today); setParams({ ...reset, view: 'mixed' }) }}
     >

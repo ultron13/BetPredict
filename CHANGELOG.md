@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- An accumulator without an AI summary says so in one line, and "Mixed" can be opened when it has
+  no tickets yet, to read why.
 - The Responsible gambling page offers BetPredict's own break, with a button that opens it.
 - Accumulators, the builder and the tracker link to that page for help, not to a UK charity only.
 - Source names on the Overview no longer break mid-word: a status that does not fit goes below.

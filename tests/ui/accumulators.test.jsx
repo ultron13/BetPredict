@@ -122,7 +122,7 @@ describe('Accumulators page', () => {
     const s = testSlate()
     s.accumulatorsMeta = { builtAt: '2026-12-14T17:06:00Z', provisional: true, ai: { status: 'skipped', count: 0 } }
     renderPage(s, { size: 8 })
-    expect(screen.getByText(/AI summaries come with the final tickets, posted at midnight/)).toBeInTheDocument()
+    expect(screen.getByText(/AI summary not written yet: it comes with the final tickets, posted at midnight/)).toBeInTheDocument()
     expect(screen.queryByText('No AI summary was generated for this accumulator.')).toBeNull()
   })
 
@@ -145,7 +145,9 @@ describe('Accumulators page', () => {
     const s = testSlate()
     const stats = { accumulators: accumulatorStats([s]) }
     renderPage(s, { size: 8, stats })
+    // A-4: one line, not the box a summary gets.
     expect(screen.getByText('No AI summary was generated for this accumulator.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'AI summary' })).toBeNull()
     const record = screen.getByRole('region', { name: 'Track record' })
     expect(within(record).getByText('6 legs')).toBeInTheDocument()
     expect(within(record).getByText('2 legs')).toBeInTheDocument()
@@ -293,6 +295,21 @@ describe('IMP-21 the Mixed view shows tickets over three days', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Today/ }))
     expect(setDate).toHaveBeenLastCalledWith('2026-12-04')
     expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: null, batch: null })
+  })
+
+  it('A-5: Mixed opens and says why there are no tickets, instead of a dead button', async () => {
+    const s = testSlate()
+    const extra = { today: '2026-12-04', days: [], upcoming: [], setDate: vi.fn() }
+    const setParams = renderPage(s, { extra })
+    const mixed = screen.getByRole('button', { name: /^Mixed/ })
+    expect(mixed).toBeEnabled()
+    await userEvent.click(mixed)
+    expect(setParams).toHaveBeenLastCalledWith({ size: null, ticket: null, view: 'mixed', batch: null })
+    cleanup()
+    renderPage(s, { query: { view: 'mixed' }, extra })
+    expect(screen.getByText('No mixed tickets yet')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Mixed/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Today/ })).toBeEnabled()
   })
 
   it('iteration 76: a mixed ticket shows its AI summary, and its batch says why one is missing', async () => {
