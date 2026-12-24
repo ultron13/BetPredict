@@ -176,8 +176,8 @@ function RefreshPanel({ onFinished }) {
 
 /** @type {Record<string, string>} */
 const SLO_WORD = { ok: 'Met', warn: 'Missed (look soon)', breach: 'Missed', unknown: 'Unknown', off: 'Off' }
-/** @type {Record<string, 'won' | 'lost'>} */
-const SLO_TONE = { ok: 'won', breach: 'lost' }
+/** @type {Record<string, 'won' | 'lost' | 'warn'>} */
+const SLO_TONE = { ok: 'won', breach: 'lost', warn: 'warn', off: 'warn' }
 const ageText = (/** @type {import('../lib/admin.js').SloObjective} */ o) => (o.days != null ? `${o.days} d` : o.minutes == null ? null : o.minutes < 120 ? `${o.minutes} min` : `${Math.round(o.minutes / 60)} h`)
 
 /** The pipeline's objectives (M-34): each one's status in words, its measure and its target. */

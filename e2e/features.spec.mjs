@@ -338,3 +338,17 @@ test('O-7: the Overview grid has no empty cell at two and at three columns', asy
     expect(short, `${width} px`).toBe(0)
   }
 })
+
+test('AS-1: with the assistant open, the page title and every top bar button stay in view', async ({ page }) => {
+  await adult(page)
+  for (const width of [1010, 1024, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/builder')
+    const bar = page.locator('.topbar')
+    await bar.getByRole('button', { name: 'Ask the assistant' }).click()
+    await expect(page.getByRole('heading', { name: 'Assistant', exact: true })).toBeVisible()
+    await expect(bar.getByRole('heading', { name: 'Accumulator builder' })).toBeVisible()
+    const over = await bar.evaluate((b) => [...b.querySelectorAll('h1, button, a')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > b.getBoundingClientRect().right).map((e) => e.getAttribute('aria-label') ?? e.textContent))
+    expect(over, `${width} px`).toEqual([])
+  }
+})
