@@ -512,6 +512,12 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return n
   }
 
+  /** An account's live sessions, newest expiry first. @param {string} userId @returns {Promise<DbSession[]>} */
+  async function listSessions(userId) {
+    const rows = await listBy(`user:${userId}:sessions`, 'session:', 1000)
+    return rows.filter((s) => Date.parse(s.expiresAt) > Date.now())
+  }
+
   // ---- saved accumulators (owner-scoped)
   // Only these fields are stored; anything else a client sends (combined odds, returns,
   // ownerId, …) is dropped, and odds are recomputed from the legs when read.
@@ -673,6 +679,19 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   }
   /** @param {string} ownerId */
   const listConversations = (ownerId, limit = 50) => listBy(`user:${ownerId}:convs`, 'conv:', limit)
+  /**
+   * Every conversation, a few read at a time (they have no limit on their number). The ids are
+   * taken first, so one that becomes active meanwhile is neither missed nor given twice.
+   * @param {string} ownerId @returns {AsyncGenerator<DbConversation>}
+   */
+  async function* eachConversation(ownerId, size = 10) {
+    const keys = (await kv.zRangeRev(`user:${ownerId}:convs`, 0, -1)).map((id) => `conv:${id}`)
+    for (let i = 0; i < keys.length; i += size) {
+      const part = keys.slice(i, i + size)
+      const raws = await kv.mGet(part)
+      yield* raws.map((raw, j) => parseJson(part[j], raw)).filter((c) => c?.ownerId === ownerId)
+    }
+  }
   /** Rename; the order of the list (most recently active first) does not change. */
   /** @param {string} ownerId @param {string} id @param {unknown} title */
   async function renameConversation(ownerId, id, title) {
@@ -836,9 +855,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   return {
     schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures, claimMfaUse,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, emailExclusion,
-    createSession, getSession, revokeSession, revokeUserSessions,
+    createSession, getSession, revokeSession, revokeUserSessions, listSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
-    createConversation, getConversation, appendMessages, listConversations, deleteConversation, renameConversation,
+    createConversation, getConversation, appendMessages, listConversations, eachConversation, deleteConversation, renameConversation,
     createJob, getJob, finishJob, listJobs, lastSuccessfulJob, cacheGet, cacheSet,
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,

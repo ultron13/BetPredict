@@ -83,6 +83,9 @@ export const changePassword = async (currentPassword, newPassword) => (await pos
 /** B-22: deletes the account and everything saved to it. */
 /** @param {string} password */
 export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { password })
+/** Everything stored about the account, without its secrets (server/account-export.mjs). */
+/** @param {string} password @returns {Promise<Record<string, unknown>>} */
+export const exportAccount = (password) => post('/api/auth/export', { password })
 /** B-31-b-2: two-step sign-in. setup → { secret, uri }; enable → the 8 recovery codes, shown once. */
 /** @param {string} password */
 export const mfaSetup = (password) => post('/api/auth/mfa/setup', { password })

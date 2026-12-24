@@ -10,10 +10,13 @@
 // - Roles: `user`, `admin`. Sign-up always creates `user`; admins come from
 //   `npm run create-admin` only.
 import { scrypt as scryptCb, randomBytes, timingSafeEqual, createHash, createHmac } from 'node:crypto'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import express from 'express'
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { DbError } from '../scripts/lib/db.mjs'
 import { newSecret, checkCode, encryptSecret, decryptSecret, newRecoveryCodes, hashRecoveryCode, looksLikeRecoveryCode } from './mfa.mjs'
+import { accountExport } from './account-export.mjs'
 import { EXCLUSION_PERIODS, isExclusionPeriod, exclusionEnd, activeExclusion } from '../shared/self-exclusion.mjs'
 
 /** @typedef {import('../scripts/lib/db.mjs').DbUser} DbUser */
@@ -229,7 +232,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   // never the email, password or code. A wrong password and an unknown email share the reason
   // `credentials` and carry no user id, so the log does not tell which emails are registered.
   /** @type {Record<string, string>} */
-  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'DELETE /me': 'account_delete', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable', 'POST /mfa/recovery': 'mfa_recovery_renew' }
+  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'DELETE /me': 'account_delete', 'POST /export': 'account_export', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable', 'POST /mfa/recovery': 'mfa_recovery_renew' }
   /** @param {Req} req @param {string} reason @param {string | null} [userId] */
   const authFailed = (req, reason, userId = null) => {
     onAuthFailure(reason)
@@ -425,6 +428,22 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     res.clearCookie(SESSION_COOKIE, cookieOpts(null))
     log('info', 'account_deleted', { userId: me(req).id })
     res.status(204).end()
+  }))
+
+  // Download my data (iteration 121). A POST, so the password is never in a URL; open during a
+  // break, as the other account routes are.
+  router.post('/export', requireUser, accountLimit, route(async (req, res) => {
+    if (!(await confirmPassword(req, res, 'password'))) return
+    const parts = await accountExport(await getDb(), me(req), userView(me(req)))
+    res.type('json').set('Content-Disposition', 'attachment; filename="betpredict-my-data.json"')
+    try {
+      await pipeline(Readable.from(parts), res)
+      log('info', 'account_exported', { userId: me(req).id })
+    } catch (e) {
+      // The answer has begun, so it can only be cut off (pipeline ends the connection): what
+      // arrived is not valid JSON, and the app reports a failure instead of saving part of it.
+      log('error', 'account_export_failed', { userId: me(req).id, error: e instanceof Error ? e.message : String(e) })
+    }
   }))
 
   router.get('/me', requireUser, (req, res) => res.json({ user: userView(me(req)) }))

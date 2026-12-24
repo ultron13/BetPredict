@@ -205,6 +205,30 @@ describe('B-21 / B-22 account settings', () => {
     expect(fn.mock.calls.some(([u, o]) => u === '/api/auth/me' && o.method === 'DELETE')).toBe(true)
   })
 
+  it('downloads my data with the password; a wrong one saves nothing', async () => {
+    const user = userEvent.setup()
+    const saved = []
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b) => { saved.push(b); return 'blob:x' }, revokeObjectURL: () => {} }))
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { saved.push(this.download) })
+    signedIn({ 'POST /api/auth/export': (b) => (b.password === 'correct horse battery' ? json({ account: USER, conversations: [] }) : json({ type: 'https://betpredict/problems/invalid_credentials', detail: 'That password is not correct.' }, 401)) })
+    const form = within(within(await open(user)).getByRole('form', { name: 'Download my data' }))
+    const go = form.getByRole('button', { name: 'Download my data' })
+    expect(go).toBeDisabled()
+    await user.type(form.getByLabelText('Password to download'), 'wrong')
+    await user.click(go)
+    expect(await form.findByRole('alert')).toBeInTheDocument()
+    expect(saved).toEqual([])
+    await user.clear(form.getByLabelText('Password to download'))
+    await user.type(form.getByLabelText('Password to download'), 'correct horse battery')
+    await user.click(go)
+    expect(await form.findByRole('status')).toHaveTextContent('Your data has been downloaded.')
+    expect(form.queryByRole('alert')).toBeNull()
+    expect(saved[0].type).toBe('application/json')
+    expect(saved[1]).toMatch(/^betpredict-my-data-\d{4}-\d\d-\d\d\.json$/)
+    expect(form.getByLabelText('Password to download')).toHaveValue('')
+    clicked.mockRestore()
+  })
+
   it('B-22-4 shows why the last administrator cannot delete their account', async () => {
     const user = userEvent.setup()
     signedIn({ 'DELETE /api/auth/me': () => json({ error: 'last_admin', message: 'You are the only administrator. Make someone else an administrator first.' }, 409) })

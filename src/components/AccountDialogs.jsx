@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
+import { exportAccount } from '../lib/auth.js'
+import { downloadText } from '../lib/csv.js'
 import { IconButton, ICON } from './ui.jsx'
 import { TakeABreakSection } from './SelfExclusion.jsx'
 import './account-dialogs.css'
@@ -264,6 +266,8 @@ export function AccountSettingsDialog({ onClose }) {
 
         <TakeABreakSection />
 
+        <DownloadDataSection />
+
         <form onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
           <h3 id={`${id}-del`} className="auth-section">Delete account</h3>
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
@@ -278,6 +282,44 @@ export function AccountSettingsDialog({ onClose }) {
         </form>
       </div>
     </div>
+  )
+}
+
+/** "Download my data" (iteration 121): everything stored about the account, as a JSON file. */
+function DownloadDataSection() {
+  const auth = useAuth()
+  const id = useId()
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(/** @type {string | null} */ (null))
+  const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const submit = async (/** @type {Submit} */ e) => {
+    e.preventDefault()
+    if (busy || !password) return
+    setBusy(true)
+    setError(null)
+    setDone(false)
+    try {
+      const data = await exportAccount(password)
+      downloadText(`betpredict-my-data-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json')
+      setPassword('')
+      setDone(true)
+    } catch (err) {
+      setError(failure(err).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="auth-section">Download my data</h3>
+      <input type="text" name="username" autoComplete="username" value={auth?.user?.email ?? ''} readOnly hidden />
+      <p className="muted">A file with what BetPredict stores about you: your account, sign-ins, saved and tracked accumulators, and assistant conversations. It leaves out your password and sign-in codes. Keep it private.</p>
+      <PasswordField label="Password to download" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...(error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})} />
+      {error && <p id={`${id}-error`} role="alert" className="auth-error">{error}</p>}
+      {done && <p role="status" className="auth-ok">Your data has been downloaded.</p>}
+      <button type="submit" className="btn auth-submit" disabled={busy || !password}>{busy ? 'Please wait…' : 'Download my data'}</button>
+    </form>
   )
 }
 

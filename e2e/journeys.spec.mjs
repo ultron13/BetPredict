@@ -1,4 +1,5 @@
 // TEST.md §5, E2E-01..06: the main journeys on desktop, against e2e/server.mjs.
+import { readFile } from 'node:fs/promises'
 import { test, expect } from './test.mjs'
 import * as OTPAuth from 'otpauth'
 import { adult, newAccount, openSignIn, register, signIn, signOut, pick } from './helpers.mjs'
@@ -222,6 +223,23 @@ test('E2E-07 two-step sign-in: set up, sign in with a code and with a recovery c
 })
 
 // UX review O-3 (2026-12-22): the Overview opened with six counters and no pick.
+test('account: "Download my data" saves a JSON file about this account, without its secrets', async ({ page }) => {
+  const user = newAccount()
+  await adult(page)
+  await page.goto('/')
+  await register(page, user)
+  await page.getByRole('button', { name: `Account: ${user.email}` }).click()
+  await page.getByRole('button', { name: 'Account settings' }).click()
+  const form = page.getByRole('form', { name: 'Download my data' })
+  await form.getByLabel('Password to download').fill(user.password)
+  const [file] = await Promise.all([page.waitForEvent('download'), form.getByRole('button', { name: 'Download my data' }).click()])
+  expect(file.suggestedFilename()).toMatch(/^betpredict-my-data-.*\.json$/)
+  const text = await readFile(await file.path(), 'utf8')
+  expect(JSON.parse(text)).toMatchObject({ account: { email: user.email }, accumulators: [], conversations: [] })
+  expect(text).not.toContain('scrypt')
+  await expect(form.getByRole('status')).toHaveText('Your data has been downloaded.')
+})
+
 test("Overview: today's top picks come first, and each opens its match on Predictions", async ({ page }) => {
   await adult(page)
   // Every game starts in two hours, so the test does not depend on the time of day it runs.

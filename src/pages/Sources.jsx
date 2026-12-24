@@ -153,6 +153,8 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
       </Panel>
 
       <Panel title="Settlement coverage" meta="Tipped matches over the last 31 days, each fixture once, by whether a result source lists them.">
+        {/* Its terms (clause 7.1) ask for this. Outside SettlementCoverage, which can be empty. */}
+        <p className="panel-pad muted">Football fixtures, results and match statistics include data provided by <a href="https://www.football-data.org" target="_blank" rel="noreferrer">football-data.org</a>.</p>
         <SettlementCoverage coverage={stats?.coverage} loading={statsLoading} />
       </Panel>
 
