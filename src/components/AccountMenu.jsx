@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth.js'
 import { IconButton, ICON } from './ui.jsx'
 
 /** @typedef {{ onClose: () => void }} DialogProps */
-/** @typedef {'AuthDialog' | 'AccountSettingsDialog'} DialogName */
+/** @typedef {'AuthDialog' | 'AccountSettingsDialog' | 'TakeABreakDialog'} DialogName */
 
 /** @type {Promise<typeof import('./AccountDialogs.jsx')> | null} */
 let dialogs = null
@@ -39,6 +39,7 @@ function Deferred({ pick, ...p }) {
 }
 /** Mounted only while open, so each opening starts from a clean form. */
 export const AuthDialog = (/** @type {DialogProps} */ p) => <Deferred pick="AuthDialog" {...p} />
+export const TakeABreakDialog = (/** @type {DialogProps} */ p) => <Deferred pick="TakeABreakDialog" {...p} />
 const AccountSettingsDialog = (/** @type {DialogProps} */ p) => <Deferred pick="AccountSettingsDialog" {...p} />
 
 export default function AccountMenu() {

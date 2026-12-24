@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The Responsible gambling page offers BetPredict's own break, with a button that opens it.
+- Accumulators, the builder and the tracker link to that page for help, not to a UK charity only.
 - Source names on the Overview no longer break mid-word: a status that does not fit goes below.
 - The empty Bet tracker names the buttons that track a bet as they are now.
 - The backtest tables show every column on a laptop, one table per row until two fit, and ranges

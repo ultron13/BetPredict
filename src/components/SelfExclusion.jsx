@@ -15,8 +15,12 @@ export const selfExclude = async (/** @type {string} */ period) =>
 
 const fmtUntil = (/** @type {string} */ iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/** Account settings section: choose a period, confirm, start the break. */
-export function TakeABreakSection() {
+/**
+ * Choose a period, confirm, start the break: a section of Account settings, or on its own in
+ * a dialog whose title (`labelledBy`) names it, opened from the support page.
+ * @param {{ labelledBy?: string }} props
+ */
+export function TakeABreakSection({ labelledBy }) {
   const auth = useAuth()
   const id = useId()
   const [period, setPeriod] = useState('24h')
@@ -40,12 +44,11 @@ export function TakeABreakSection() {
     }
   }
   return (
-    <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`} className="auth-break">
-      <h3 id={`${id}-title`} className="auth-section">Take a break</h3>
+    <form onSubmit={submit} noValidate aria-labelledby={labelledBy ?? `${id}-title`} className="auth-break">
+      {!labelledBy && <h3 id={`${id}-title`} className="auth-section">Take a break</h3>}
       <p className="muted">
         Close predictions, statistics, accumulators and the assistant to this account, and on this browser even when signed out, for a while. The break cannot be shortened or
-        ended early, here or by asking us. For a break from betting itself, also use your bookmakers&rsquo; tools or a national scheme (see{' '}
-        <RgLink>Responsible gambling</RgLink>).
+        ended early, here or by asking us. For a break from betting itself, also use your bookmakers&rsquo; tools or a national scheme{labelledBy ? '' : <> (see <RgLink>Responsible gambling</RgLink>)</>}.
       </p>
       {running && <p role="status" className="auth-ok">Your break runs until {fmtUntil(running)}. Choosing a period now can only make it longer.</p>}
       <fieldset className="break-periods">

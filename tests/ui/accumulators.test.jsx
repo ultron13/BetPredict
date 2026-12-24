@@ -80,7 +80,7 @@ describe('Accumulators page', () => {
     expect(setParams).toHaveBeenCalledWith({ size: '8', ticket: null })
     await userEvent.click(screen.getByRole('button', { name: /^6 selections/ }))
     expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null })
-    expect(screen.getByText(/BeGambleAware/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Free, confidential help' })).toHaveAttribute('href', '/responsible-gambling') // A-6
   })
 
   it('withholds the seeded numbers of an accumulator built with the retired placeholder model', () => {

@@ -1,6 +1,7 @@
 // Accumulator builder: the user's own slip. Selections come from the slate (or
 // from the assistant); odds and returns are calculated here, never invented.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { RgLink } from '../components/rg.jsx'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
@@ -244,7 +245,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
           Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return.
           A bookmaker's cut grows with every leg: assuming a typical {Math.round(sum.marginPerLeg * 100)}% on one leg, it is about {Math.round(compoundedMargin(sum.marginPerLeg, 4) * 100)}% on four.
           Fair prices have no cut, so they are not counted.
-          Estimated chance is not a guarantee. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+          Estimated chance is not a guarantee. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
       </p>
     </section>
