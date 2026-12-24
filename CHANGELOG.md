@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- On phones an accumulator ticket starts about 170 px higher: the day and ticket pickers take one
+  row each, and the note on when tickets are posted follows the ticket.
 - Past days read "1 won · 0 lost" ("1W · 0L" on phones), and a match's expert count reads
   "2 of 2 experts: Arsenal", not "2/2 Arsenal".
 - Every password box has a "Show" button, to check what was typed.

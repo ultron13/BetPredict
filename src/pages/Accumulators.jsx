@@ -399,6 +399,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
   const perSize = mixedView ? MIXED_TICKETS_PER_SIZE : TICKETS_PER_SIZE
   const shortfall = (tickets[0]?.ticketsBuilt ?? perSize) < perSize ? tickets[0] : null
 
+  const provisional = Boolean(slate.accumulatorsMeta?.provisional)
   const reset = { size: null, ticket: null, view: null, batch: null }
   const mixedButton = (
     <button
@@ -439,11 +440,13 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       {mixedView && batch && <MixedBar batches={batches} batch={batch} setParams={setParams} />}
       <div className="toolbar">
         <SizePicker accas={accas} size={size} onPick={(s) => setParams({ size: s === ACCA_DEFAULT_SIZE ? null : String(s), ticket: null })} />
-        {!mixedView && <TicketsPosted slate={slate} className="toolbar-note" />}
+        {/* Provisional tickets still change: that is said before them. Otherwise the note follows the ticket (A-3). */}
+        {!mixedView && provisional && <TicketsPosted slate={slate} className="toolbar-note" />}
       </div>
 
       {tickets.length > 1 && (
         <div className="toolbar acca-tickets-bar">
+          <span className="acca-ticket-label" aria-hidden="true">Ticket</span>
           <div className="segmented acca-tickets" role="group" aria-label={`Tickets for ${size} selections`}>
             {tickets.map((t) => {
               const n = t.ticket ?? 1
@@ -451,12 +454,13 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
                 <button
                   key={t.id}
                   type="button"
+                  aria-label={`Ticket ${n}`}
                   aria-pressed={n === current}
                   className={n === current ? 'is-on' : ''}
                   title={`${t.label ?? `Ticket ${n}`} · ${Object.keys(t.sports || {}).length || 1} sport${Object.keys(t.sports || {}).length === 1 ? '' : 's'}`}
                   onClick={() => setParams({ ticket: n === 1 ? null : String(n) })}
                 >
-                  Ticket {n}
+                  <span className="acca-ticket-word">Ticket </span>{n}
                 </button>
               )
             })}
@@ -473,6 +477,8 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
           {shortfallText(acca?.qualifying, slate.slateDate, slateToday())}
         </EmptyState>
       )}
+
+      {!mixedView && !provisional && <TicketsPosted slate={slate} className="toolbar-note" />}
 
       <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from the settlement ledger over the last 31 days.`} id="acca-record">
         <TrackRecord rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />
