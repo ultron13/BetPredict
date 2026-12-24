@@ -392,6 +392,8 @@ html { scroll-padding-top: 104px; }
 .filterpanel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1; }
 .filterpanel-toggle { display: none; }
 .filterpanel-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filterpanel-rest { display: contents; }
+@media (min-width: 861px) { .filterpanel:not(.is-open) .filterpanel-rest { display: none; } }
 .select select {
   appearance: none; padding: 6px 28px 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm);
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2366717f' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
@@ -623,6 +625,7 @@ html { scroll-padding-top: 104px; }
   .match-detail { padding: 12px; }
   .sporttabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .filterpanel-toggle { display: inline-flex; }
+  .filterpanel-more { display: none; }
   .filterpanel-body { display: none; width: 100%; }
   .filterpanel.is-open .filterpanel-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .select select { width: 100%; max-width: none; }

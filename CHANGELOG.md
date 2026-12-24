@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- On a wide screen Predictions shows three filters; the other five are behind "More filters",
+  which counts the active ones.
+- Percentages are written one way: "10–25%", not "10–25 %".
 - Links to the Performance page call it "Performance", and the OpenLigaDB credit also reads in
   English.
 - Results & history opens on the latest day with results instead of an often empty today.

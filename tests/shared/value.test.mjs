@@ -87,9 +87,9 @@ describe('tipValue', () => {
 })
 
 it('evText signs the percentage', () => {
-  expect(evText(0.031)).toBe('+3.1 %')
-  expect(evText(-0.02)).toBe('−2.0 %')
-  expect(evText(0)).toBe('+0.0 %')
+  expect(evText(0.031)).toBe('+3.1%')
+  expect(evText(-0.02)).toBe('−2.0%')
+  expect(evText(0)).toBe('+0.0%')
 })
 
 describe('bestValue (the match list\'s +EV marker)', () => {

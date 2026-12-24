@@ -49,14 +49,14 @@ describe('kOfN (Poisson-binomial)', () => {
 
 describe('risk bands', () => {
   it('ALG-AC-05 bands by combined probability, and "1 in N" = round(1 / p)', () => {
-    expect(riskBand(0.3).label).toBe('25–50 %')
-    expect(riskBand(0.015).label).toBe('< 2 %')
-    expect(riskBand(0.5).label).toBe('≥ 50 %')
-    expect(riskBand(0.25).label).toBe('25–50 %')
-    expect(riskBand(0.1).label).toBe('10–25 %')
-    expect(riskBand(0.05).label).toBe('2–10 %')
+    expect(riskBand(0.3).label).toBe('25–50%')
+    expect(riskBand(0.015).label).toBe('< 2%')
+    expect(riskBand(0.5).label).toBe('≥ 50%')
+    expect(riskBand(0.25).label).toBe('25–50%')
+    expect(riskBand(0.1).label).toBe('10–25%')
+    expect(riskBand(0.05).label).toBe('2–10%')
     expect(riskBand(null)).toBeNull()
-    expect(RISK_BANDS.map((b) => b.label)).toEqual(['≥ 50 %', '25–50 %', '10–25 %', '2–10 %', '< 2 %'])
+    expect(RISK_BANDS.map((b) => b.label)).toEqual(['≥ 50%', '25–50%', '10–25%', '2–10%', '< 2%'])
     expect(oneInN(0.3)).toBe(3)
     expect(oneInN(0.015)).toBe(67)
     expect(oneInN(0)).toBeNull()

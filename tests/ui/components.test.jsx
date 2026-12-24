@@ -180,8 +180,8 @@ describe('comparison and breakdown', () => {
     const ev = within(table).getAllByRole('columnheader').findIndex((h) => h.textContent === 'EV')
     const rows = within(table).getAllByRole('row').slice(1)
     const byProvider = Object.fromEntries(rows.map((r) => [/** @type {HTMLTableRowElement} */ (r).cells[0].textContent, /** @type {HTMLTableRowElement} */ (r).cells[ev]]))
-    expect(byProvider['The Odds API']).toHaveTextContent('+10.0 %+EV')
-    expect(byProvider['The Odds API']).toHaveTextContent('95 % interval +3.4 % to +16.6 %')
+    expect(byProvider['The Odds API']).toHaveTextContent('+10.0%+EV')
+    expect(byProvider['The Odds API']).toHaveTextContent('95% interval +3.4% to +16.6%')
     expect(byProvider['BetPredict Model'].textContent).toBe('—') // the model's own fair price is no bet
     expect(byProvider.SportsMole.textContent).toBe('—') // not a result pick
     // The market panel's best-price table: implied vs estimate, fair odds, EV.
@@ -191,7 +191,7 @@ describe('comparison and breakdown', () => {
     expect(home).toHaveTextContent('45.5%') // 1 / 2.2
     expect(home).toHaveTextContent('47.0–53.0%')
     expect(home).toHaveTextContent('+EV')
-    expect(draw).toHaveTextContent('−7.5 %No interval')
+    expect(draw).toHaveTextContent('−7.5%No interval')
     expect(screen.getByText(/across 6 bookmakers/)).toBeInTheDocument()
   })
   it('PredictionBreakdown tolerates an unparseable link', () => {
@@ -205,7 +205,7 @@ describe('MatchRow', () => {
     const value = partial({ outcome: 'home', odds: 2.3, book: 'Book A', ev: 0.15, verdict: 'positive' })
     const { rerender } = withCtx(<MatchRow match={{ ...viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] }), value }} />)
     const row = screen.getByRole('article', { name: 'Arsenal vs Chelsea' })
-    expect(within(row).getByText(/^\+EV: Arsenal \(home win\) at 2\.30 with Book A, \+15\.0 % per unit staked/)).toBeInTheDocument()
+    expect(within(row).getByText(/^\+EV: Arsenal \(home win\) at 2\.30 with Book A, \+15\.0% per unit staked/)).toBeInTheDocument()
     rerender(<SlateContext.Provider value={ctx}><MatchRow match={{ ...viewMatch({ tips: [tip('sm', 'Match Result', 'Arsenal to win')] }), value: null }} /></SlateContext.Provider>)
     expect(within(screen.getByRole('article', { name: 'Arsenal vs Chelsea' })).queryByText(/\+EV/)).toBeNull()
   })
@@ -300,9 +300,14 @@ describe('filters and navigation', () => {
     ])
     expect(screen.getByRole('option', { name: 'xx' })).toBeInTheDocument()
     rerender(<FilterPanel filters={{ ...FILTER_DEFAULTS, status: 'won' }} facets={facets} sourceNames={sources} onChange={onChange} onReset={onReset} />)
-    const toggle = screen.getByRole('button', { name: /Filters/ })
+    // P-6: "More filters" counts only what it hides; match status is always shown.
+    expect(screen.getByRole('button', { name: 'More filters' })).toHaveAttribute('aria-expanded', 'false')
+    rerender(<FilterPanel filters={{ ...FILTER_DEFAULTS, status: 'won', odds: 'with', type: 'expert' }} facets={facets} sourceNames={sources} onChange={onChange} onReset={onReset} />)
+    expect(screen.getByRole('button', { name: /^More filters\s*2 active$/ })).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: /^Filters/ })
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /^Fewer filters/ })).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(screen.getByRole('button', { name: /Reset filters/ }))
     expect(onReset).toHaveBeenCalled()
   })

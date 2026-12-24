@@ -58,7 +58,7 @@ accumulator sizes (iteration 105), and the backtest's profit chart (iteration 10
 tables (iteration 107), the source names on the Overview (iteration 108), and the
 ticket's place on phones (iteration 114). P3s fixed
 too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113), Results' first day
-and the assistant's disclaimer (115), and two wordings (116). The review's other P2 and P3 findings are in the file.
+and the assistant's disclaimer (115), two wordings (116), and the filters and percentages (117). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1391,6 +1391,13 @@ running fully in production. Not out of scope; not to be started early.
   since iteration 103). The German credit stays, as the source's licence page words it, marked
   `lang="de"`, after an English line. The address stays `/analytics`. Tests: `app.test.jsx`,
   `coverage.test.jsx`.
+- [x] **Fewer filters at once, and one way to write a percentage (iteration 117, 2026-12-24).** UX
+  review P-6 and X-7. From 861 px, Predictions shows match status, source and market, and keeps
+  five filters behind "More filters", with a count of the active ones; phones keep all eight
+  behind "Filters". No space before "%" anywhere (chance bands, expected value, intervals), and
+  the backtest's rows round hit rates like the rest of the app: whole percent under 100 picks.
+  Tests: `components.test.jsx`, `features.spec.mjs` and the band and EV tests. Limit: tipster
+  notes already stored keep the old "5.2 %" until their day is fetched again or expires.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

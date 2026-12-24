@@ -11,9 +11,9 @@ const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? awa
 
 /** @type {Record<import('../../shared/value.mjs').Verdict, { label: string, cls: string, note: string }>} */
 const VERDICT = {
-  positive: { label: '+EV', cls: 'is-pos', note: 'positive across the whole 95 % interval' },
-  negative: { label: '−EV', cls: 'is-neg', note: 'negative across the whole 95 % interval' },
-  uncertain: { label: 'Unclear', cls: 'is-unc', note: 'the 95 % interval spans zero' },
+  positive: { label: '+EV', cls: 'is-pos', note: 'positive across the whole 95% interval' },
+  negative: { label: '−EV', cls: 'is-neg', note: 'negative across the whole 95% interval' },
+  uncertain: { label: 'Unclear', cls: 'is-unc', note: 'the 95% interval spans zero' },
   unrated: { label: 'No interval', cls: 'is-unr', note: 'no interval: too few bookmakers, or a model fit without bootstrap refits' },
 }
 /** @param {number} p */
@@ -27,7 +27,7 @@ export function EvCell({ value }) {
   if (!value) return <span className="muted">—</span>
   const v = VERDICT[value.verdict]
   const iv = rangeText(value.evInterval, evText)
-  const title = `Expected value ${evText(value.ev)} per unit staked${iv ? ` (95 % interval ${iv})` : ''}; ${v.note}. Win probability ${pctText(value.p)} against ${pctText(value.implied)} implied by the price.`
+  const title = `Expected value ${evText(value.ev)} per unit staked${iv ? ` (95% interval ${iv})` : ''}; ${v.note}. Win probability ${pctText(value.p)} against ${pctText(value.implied)} implied by the price.`
   return (
     <span className="ev-cell" title={title}>
       <span className="num">{evText(value.ev)}</span>
@@ -66,7 +66,7 @@ export function MarketValue({ match }) {
             <th scope="col">Outcome</th>
             <th scope="col" className="ta-r">Best price</th>
             <th scope="col" className="ta-r">Implied</th>
-            <th scope="col" className="ta-r">Estimate (95 %)</th>
+            <th scope="col" className="ta-r">Estimate (95%)</th>
             <th scope="col" className="ta-r">Fair odds</th>
             <th scope="col" className="ta-r">EV</th>
           </tr>
@@ -86,7 +86,7 @@ export function MarketValue({ match }) {
       </table>
       <p className="note">
         EV is the average return per unit staked at the best price if the margin-free consensus is right.
-        The range is a 95 % interval across {market?.intervalBooks ? `${market.intervalBooks} bookmakers` : 'the bookmakers'}; +EV only when the whole range is above zero.
+        The range is a 95% interval across {market?.intervalBooks ? `${market.intervalBooks} bookmakers` : 'the bookmakers'}; +EV only when the whole range is above zero.
         An estimate, not a guarantee.
       </p>
     </div>
