@@ -668,7 +668,7 @@ describe('ReliabilityChart (A9)', () => {
     expect(document.body.textContent).toContain('Expected calibration error 3.4% over 40 forecasts (120 outcome probabilities)')
     expect(document.body.textContent).toContain('Too few settled forecasts to fit a recalibration (needs 100).')
     expect(screen.getAllByRole('row')).toHaveLength(3)
-    expect(screen.getByRole('cell', { name: '16%–37%' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '16–37%' })).toBeInTheDocument()
     r.unmount()
     const r2 = render(<ReliabilityChart report={{ ...report, recalibration: 'platt' }} name="Market" />)
     expect(document.body.textContent).toContain('Enough to fit Platt scaling walk-forward.')

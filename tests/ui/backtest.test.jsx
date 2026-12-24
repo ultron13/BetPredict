@@ -58,6 +58,9 @@ describe('BacktestDashboard', () => {
     expect(figure('Yield')).toHaveTextContent('3 priced bets · 95% CI')
     expect(figure('Profit')).toHaveTextContent('+1.30 u')
     expect(figure('Hit rate')).toHaveTextContent('67%')
+    // AN-3: a rate's range is written as everywhere else; a signed one keeps "to".
+    expect(figure('Hit rate')).toHaveTextContent('95% CI 21–94%')
+    expect(figure('Yield')).toHaveTextContent(/95% CI −[\d.]+% to \+[\d.]+%/)
     expect(screen.getByRole('img', { name: /Running profit .* \+1\.30 u after 3 days with priced picks/ })).toBeInTheDocument()
     const byLeague = screen.getByRole('table', { name: 'By league' })
     expect(within(byLeague).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['Ligue 1', 'Serie A'])

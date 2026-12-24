@@ -1,6 +1,7 @@
 // Expected value in the match details (ENTERPRISE_PROGRESS.md, Phase 3): the EV of each priced
 // tip with its verdict, and the best-price table of the market panel. Loaded on demand by
 // predictions.jsx with the first opened match details.
+import { pctRange } from '../lib/analytics.js'
 import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
 import { fmtOdds } from '../lib/format.js'
@@ -76,7 +77,7 @@ export function MarketValue({ match }) {
               <th scope="row">{outcomeName(k, home, away)}</th>
               <td className="num ta-r" title={best.book}>{fmtOdds(best.price)}<span className="value-book">{best.book}</span></td>
               <td className="num ta-r">{pctText(v.implied)}</td>
-              <td className="num ta-r">{pctText(v.p)}{v.probInterval && <span className="value-range">{rangeText(v.probInterval, pctText)}</span>}</td>
+              <td className="num ta-r">{pctText(v.p)}{v.probInterval && <span className="value-range">{pctRange(v.probInterval[0] * 100, v.probInterval[1] * 100, 1)}</span>}</td>
               <td className="num ta-r">{fmtOdds(v.fairOdds)}</td>
               <td className="ta-r"><EvCell value={v} /></td>
             </tr>

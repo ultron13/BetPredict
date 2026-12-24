@@ -284,3 +284,24 @@ test('Service status: from the footer, plain checks for visitors and the technic
   await expect(main.getByRole('heading', { name: 'Service checks' })).toBeVisible()
   await expect(main.getByText('Redis store')).toBeVisible()
 })
+
+// UX review AN-3 (2026-12-22): "Yield (95" was cut off and the closing line was out of view.
+test('on a laptop the backtest tables show every column without scrolling sideways', async ({ page }) => {
+  await adult(page)
+  await page.route(/\/api\/backtest/, async (route) => {
+    const res = await route.fetch()
+    const report = await res.json()
+    const long = { n: 1840, staked: 1210, profit: -112.45, yield: -0.103, yieldCi: [-0.184, 0.022], clvN: 1120, clv: -0.041, beatClose: 0.462, hitRate: 0.541, ci: [0.518, 0.564] }
+    for (const k of ['bySource', 'byMarket', 'byLeague', 'bySport']) report[k] = report[k].map((/** @type {object} */ row) => ({ ...row, ...long }))
+    await route.fulfill({ response: res, json: report })
+  })
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/analytics')
+    await expect(page.getByRole('table', { name: 'By provider' })).toBeVisible()
+    const cut = await page.locator('.bt-table').evaluateAll((ts) => ts
+      .filter((t) => t.parentElement && t.parentElement.scrollWidth > t.parentElement.clientWidth + 1)
+      .map((t) => t.querySelector('caption')?.textContent))
+    expect(cut, `${width} px`).toEqual([])
+  }
+})

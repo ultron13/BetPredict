@@ -46,6 +46,7 @@ export const nText = (/** @type {number | null | undefined} */ n) => `n = ${n ??
  * The 95 % interval of a rate row as whole percentages, e.g. [46, 72]. Uses the row's own
  * `ci` when the server sent one (older snapshots did not), else computes Wilson from won/lost.
  * @param {RateRow | null | undefined} row
+ * @returns {[number, number] | null}
  */
 export function ciPct(row) {
   if (!row) return null
@@ -91,10 +92,13 @@ export const pricedText = (/** @type {RateRow | null | undefined} */ row) => {
   return p?.n ? `Priced picks: ${p.won} of ${p.n} won, odds implied ${Math.round((p.implied / p.n) * 100)}%` : ''
 }
 
+/** "46–72%": how every range of rates is written (AN-3). Signed ones (yield, EV) keep "to". */
+export const pctRange = (/** @type {number} */ lo, /** @type {number} */ hi, digits = 0) => `${lo.toFixed(digits)}–${hi.toFixed(digits)}%`
+
 /** "95 % CI 46–72 %" for a rate row, or '' without graded picks. */
 export const ciText = (/** @type {RateRow | null | undefined} */ row) => {
   const c = ciPct(row)
-  return c ? `95% CI ${c[0]}–${c[1]}%` : ''
+  return c ? `95% CI ${pctRange(...c)}` : ''
 }
 
 /**
