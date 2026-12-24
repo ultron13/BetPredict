@@ -79,7 +79,7 @@ export const ROUTES = [
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ", group: 'Today' },
   { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true, group: 'Your bets' },
   { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true, group: 'Your bets' },
-  { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record' },
+  { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record', slateLater: true },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed", group: 'Track record' },
@@ -145,7 +145,7 @@ export default function App() {
   const router = useRouter()
   const { path, params, navigate, setParams } = router
   const date = params.get('date') || undefined
-  const data = useAppData(date)
+  const data = useAppData(date, { settledFirst: path === '/results' })
   // The slate day as state: at midnight an open tab reloads, so the new day's slate (or the
   // stale-slate notice, until it is published) replaces yesterday's shown as "Today".
   const today = useSlateToday()
@@ -244,11 +244,13 @@ export default function App() {
   const filters = filtersFromParams(params)
   const setFilters = useCallback((/** @type {Record<string, string | null>} */ patch) => setParams(patch, FILTER_DEFAULTS), [setParams])
   // Today's date (the newest retained one) is the default view and leaves the URL clean.
-  const setDate = useCallback((/** @type {string | null | undefined} */ d) => setParams({ date: d === data.dates[0]?.date || d === today ? null : d }), [setParams, data.dates, today])
+  const isNewest = useCallback((/** @type {string | null | undefined} */ d) => d === data.dates[0]?.date || d === today, [data.dates, today])
+  // On Results no date means the latest day with results, so today is written out there.
+  const setDate = useCallback((/** @type {string | null | undefined} */ d) => setParams({ date: isNewest(d) && path !== '/results' ? null : d }), [setParams, isNewest, path])
   const go = useCallback((/** @type {string} */ p, /** @type {Record<string, string | null | undefined>} */ extra = {}) => {
-    const keep = Object.fromEntries(CARRY.map((k) => [k, params.get(k)]))
+    const keep = Object.fromEntries(CARRY.map((k) => [k, isNewest(params.get(k)) ? null : params.get(k)]))
     navigate(p, { ...keep, ...extra })
-  }, [navigate, params])
+  }, [navigate, params, isNewest])
 
   const route = ROUTES.find((r) => r.path === path)
   // The router hands every page the same props bag; each page reads the ones it needs.
@@ -312,7 +314,7 @@ export default function App() {
     // Pages that need no slate (support information) render even while data loads or fails.
     body = <Page go={go} />
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error))) {
-    body = <MissingSlate date={date} error={/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error)} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setDate(today)} />
+    body = <MissingSlate date={date} error={/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error)} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setParams({ date: null })} />
   } else if (route.slateOptional && data.slate.status === 'error' && !slate) {
     // Service status is how one sees what is down, and the Bet tracker's bets are in this browser:
     // both render when the slate cannot load (live 2026-12-15: with the API down, each showed only
@@ -323,7 +325,7 @@ export default function App() {
   } else if (!slate && route.slateLater) {
     // Iteration 78: a page that draws its own parts while the slate loads (the Builder: the slip
     // needs no slate, only its picker does), so its largest paint does not wait for the slate.
-    body = <Page slate={null} go={go} retainedDates={data.dates} upcoming={data.upcoming} today={today} setDate={setDate}
+    body = <Page slate={null} go={go} retainedDates={data.dates} dates={data.dates} date={date ?? data.autoDay} stats={data.stats} origins={data.origins} upcoming={data.upcoming} today={today} setDate={setDate}
       onAsk={features.assistant === undefined ? undefined : features.assistant ? () => setAssistantOpen(true) : null} />
   } else if (!slate) {
     body = <LoadingSkeleton rows={8} label="Loading predictions" />
@@ -411,7 +413,8 @@ export default function App() {
           </header>
           {slate && <SettledBanner slate={slate} go={go} />}
           <main id="main" className="content" tabIndex={-1}>
-            {!date && slate && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} onRefresh={data.refresh} />}
+            {/* Results opens on an earlier day on purpose; a saved copy still says so. */}
+            {!date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>
@@ -438,7 +441,6 @@ export default function App() {
             date={currentDate}
             focus={focus}
             onClearFocus={() => setFocus(null)}
-            model={features.assistant.model}
             quotaUntil={features.assistant.quotaUntil ?? null}
             onOpenBuilder={() => go('/builder')}
             matches={matches}

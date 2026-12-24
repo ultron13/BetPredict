@@ -6,6 +6,7 @@ import { RefreshCw, Power, ChevronDown, ChevronRight } from 'lucide-react'
 import { Panel, EmptyState, LoadingSkeleton, Figure, ICON, TableScroll } from '../components/ui.jsx'
 import { ProviderStatus } from '../components/ProviderStatus.jsx'
 import { admin } from '../lib/admin.js'
+import { assistantStatus } from '../lib/assistantStatus.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { fmtDateTime, fmtInt } from '../lib/format.js'
 
@@ -408,6 +409,13 @@ function SettingsPanel() {
     setSeen(load.data)
     setForm(toForm(load.data))
   }
+  // The panel no longer names the model to visitors (AS-1), so this page says which one is in use.
+  const [inUse, setInUse] = useState(/** @type {string | null} */ (null))
+  useEffect(() => {
+    const ctrl = new AbortController()
+    assistantStatus({ signal: ctrl.signal }).then((ai) => { if (!ctrl.signal.aborted) setInUse(ai.configured ? ai.model ?? null : null) })
+    return () => ctrl.abort()
+  }, [load.data])
   const act = useAction(load.reload)
   const set = (/** @type {keyof SettingsForm} */ k) => (/** @type {import('react').ChangeEvent<HTMLInputElement>} */ e) => setForm((f) => (f && { ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   return (
@@ -417,7 +425,7 @@ function SettingsPanel() {
         {form && (
           <form className="admin-form" onSubmit={(e) => { e.preventDefault(); act.run(() => admin.saveSettings(fromForm(form)), 'Settings saved.') }}>
             <label className="admin-check"><input type="checkbox" checked={form.enabled} onChange={set('enabled')} /> Assistant on</label>
-            <label>Model <input type="text" value={form.model} onChange={set('model')} placeholder="Server default" maxLength={100} /></label>
+            <label>Model <input type="text" value={form.model} onChange={set('model')} placeholder={inUse && !load.data?.['assistant.model'] ? `Server default (${inUse})` : 'Server default'} maxLength={100} /></label>
             <label>Questions per minute, per visitor <input type="number" min={1} max={120} step={1} value={form.rate} onChange={set('rate')} placeholder="Default" /></label>
             <label>Action rounds per answer <input type="number" min={1} max={8} step={1} value={form.rounds} onChange={set('rounds')} placeholder="Default" /></label>
             <button type="submit" className="btn" disabled={act.busy}>Save settings</button>

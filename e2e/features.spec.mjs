@@ -47,8 +47,7 @@ test('E2E-08 accumulators: sizes 2 to 30 with 6 by default; tickets switch; a si
 test('E2E-09 Results: yesterday\'s settled matches with score, graded pick and result; the day\'s record counts them', async ({ page }) => {
   await adult(page)
   await page.goto('/results')
-  await page.getByRole('navigation', { name: 'Retained days' }).getByRole('button', { name: 'Previous day' }).click()
-  await expect(page).toHaveURL(new RegExp(`date=${YESTERDAY}`))
+  // Today has nothing settled yet, so the page opens on yesterday (R-1).
   const rows = page.locator('table').filter({ has: page.getByRole('columnheader', { name: 'Graded pick' }) }).locator('tbody tr')
   await expect(rows).toHaveCount(SETTLED.length) // the pending match is not listed
   for (const r of SETTLED) {
@@ -62,8 +61,8 @@ test('E2E-09 Results: yesterday\'s settled matches with score, graded pick and r
   await expect(figures).toContainText(/Lost\s*1/)
   await expect(figures).toContainText(/Void\s*1/)
   await expect(figures).toContainText(/Pending\s*1/)
-  // Today has nothing settled yet, and says so.
-  await page.goto('/results')
+  // Today is one step on, and says so.
+  await page.getByRole('navigation', { name: 'Retained days' }).getByRole('button', { name: 'Next day' }).click()
   await expect(page.getByText('No settled matches for this day', { exact: true })).toBeVisible()
 })
 

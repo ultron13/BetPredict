@@ -57,7 +57,8 @@ Overview's top picks (iteration 102), and the menu's sections and the phone "Sna
 accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
 tables (iteration 107), the source names on the Overview (iteration 108), and the
 ticket's place on phones (iteration 114). P3s fixed
-too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113). The review's other P2 and P3 findings are in the file.
+too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113), Results' first day
+and the assistant's disclaimer (115). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1375,6 +1376,15 @@ running fully in production. Not out of scope; not to be started early.
   dropdowns were not used: they would hide each size's chance and the long-shot warning. Phone
   styles moved to `src/pages/accumulators.css`. Test: `mobile.spec.mjs` (375 and 320 px). Limit:
   the day switch no longer shows match counts on phones.
+- [x] **Results opens on a day with results, and no model ID for visitors (iteration 115,
+  2026-12-24).** UX review R-1 and AS-1 (in part). With no date in the address, Results shows the
+  newest day with a graded pick (`lastSettledDay` in `useAppData.js`). The day stays out of the
+  address, so it does not follow the visitor to Predictions; today is written out only on Results.
+  The assistant's disclaimer drops the model ID; the admin settings name the server's default.
+  Tests: `app.test.jsx`, `admin.test.jsx`, E2E-09. `preload-slate.js` asks
+  for the list of days on Results, not today's slate, and the page draws its chart and days
+  before the day's slate is in. Limit: `/api/assistant` still returns the model ID. Left from AS-1: the page title
+  hidden beside the open panel.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

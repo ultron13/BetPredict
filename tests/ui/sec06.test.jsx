@@ -62,7 +62,7 @@ describe('SEC-06 chat text with markup renders as text', () => {
     vi.stubGlobal('ReadableStream', undefined) // the JSON path; the stream path ends in the same renderer
     const f = vi.fn(async (/** @type {string} */ _url, /** @type {RequestInit} */ _init) => json({ reply }))
     vi.stubGlobal('fetch', f)
-    const { container } = render(<AssistantPanel open onClose={() => {}} date={D} model="m" />)
+    const { container } = render(<AssistantPanel open onClose={() => {}} date={D} />)
     const question = `What about ${SCRIPT}${IMG}?`
     await userEvent.type(screen.getByLabelText('Ask the assistant'), question.replace(/[{[]/g, (c) => c + c))
     await userEvent.click(screen.getByRole('button', { name: 'Send question' }))

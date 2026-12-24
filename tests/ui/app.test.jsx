@@ -289,6 +289,32 @@ describe('App — live API', () => {
     expect(await screen.findByRole('row', { name: /Derby v Stoke/ })).toBeInTheDocument()
   })
 
+  it('R-1: Results opens on the latest day with results; today stays one click away, and other pages keep today', async () => {
+    const today = slate('2026-12-04')
+    const days = { '2026-12-04': today, '2026-12-03': older }
+    const asked = /** @type {string[]} */ ([])
+    vi.stubGlobal('fetch', vi.fn(async (u) => {
+      const url = new URL(u, 'http://localhost')
+      if (url.pathname === '/api/dates') return json(Object.values(days).map((s) => summariseSlate(s)))
+      if (url.pathname !== '/api/slate') return html()
+      const d = url.searchParams.get('date')
+      asked.push(d ?? 'latest')
+      return json(d == null ? today : days[d])
+    }))
+    renderAt('/results')
+    expect(await screen.findByRole('row', { name: /Derby v Stoke/ })).toBeInTheDocument()
+    expect(screen.queryByText(/slate is not published yet/)).toBeNull() // an earlier day on purpose
+    expect(asked).toContain('2026-12-03')
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(await screen.findByText('No settled matches for this day')).toBeInTheDocument()
+    expect(window.location.search).toBe('?date=2026-12-04')
+    // Today's date is not carried along, and the settled day never leaks into another page.
+    await userEvent.click(screen.getByRole('link', { name: 'Predictions' }))
+    expect(window.location.search).toBe('')
+    expect((await screen.findAllByText(/Arsenal/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Derby')).toBeNull()
+  })
+
   it('Results empty state for a day with nothing settled', async () => {
     const empty = slate('2026-12-04')
     vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(empty) : String(u).startsWith('/api/dates') ? json([summariseSlate(empty)]) : html())))

@@ -265,6 +265,14 @@ describe('ADM-08 admin console', () => {
     expect(within(p).getByRole('spinbutton', { name: 'Action rounds per answer' })).toHaveValue(3)
   })
 
+  it('AS-1: with no model set, the settings name the server\'s default (the panel no longer shows it)', async () => {
+    const { fn } = server()
+    const routed = /** @type {(...a: unknown[]) => Promise<unknown>} */ (fn.getMockImplementation())
+    fn.mockImplementation(async (...a) => (a[0] === '/api/assistant' ? json({ configured: true, model: 'some/default' }) : routed(...a)))
+    renderAdmin()
+    expect(await within(panel('Assistant settings')).findByPlaceholderText('Server default (some/default)')).toBeInTheDocument()
+  })
+
   it('usage reloads on demand', async () => {
     const { fn } = server()
     renderAdmin()
