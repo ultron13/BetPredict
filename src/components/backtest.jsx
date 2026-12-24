@@ -9,7 +9,7 @@ import { Plot } from './charts.jsx'
 import { fetchJson } from '../lib/api.js'
 import { fmtInt, fmtDayMonth } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
-import { nText, ratePct, rateTone } from '../lib/analytics.js'
+import { ciPct, nText, pctRange, ratePct, rateTone } from '../lib/analytics.js'
 
 /**
  * @typedef {import('../../scripts/lib/track-record.mjs').BacktestFilters} BacktestFilters
@@ -52,6 +52,12 @@ const unitsText = (/** @type {number | null | undefined} */ u) => (typeof u === 
 const rateText = (/** @type {number | null | undefined} */ r) => (typeof r === 'number' && Number.isFinite(r) ? `${(r * 100).toFixed(1)}%` : '—')
 /** @param {number[] | null | undefined} ci @param {(x: number) => string} f */
 const rangeText = (ci, f) => (ci && ci.length === 2 ? `${f(ci[0] ?? 0)} to ${f(ci[1] ?? 0)}` : null)
+
+/** "44–97%" for a hit rate's interval. @param {{ ci?: number[] | null }} r */
+const hitRange = (r) => {
+  const c = r.ci?.length === 2 ? ciPct({ ci: [r.ci[0] ?? 0, r.ci[1] ?? 0] }) : null
+  return c ? pctRange(...c) : null
+}
 
 /** "3 Dec 2026" for a slate date (the archive can span years). @param {string} iso */
 const dayText = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -160,7 +166,7 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
             <tr key={r.key}>
               <th scope="row">{labelOf(r.key)}</th>
               <td className="num ta-r">{fmtInt(r.n)}{r.small && r.n > 0 && <span className="muted"> small</span>}</td>
-              <td className="num ta-r">{rateText(r.hitRate)}{r.ci && <span className="value-range">{rangeText(r.ci, rateText)}</span>}</td>
+              <td className="num ta-r">{rateText(r.hitRate)}{r.ci && <span className="value-range">{hitRange(r)}</span>}</td>
               <td className="num ta-r">{fmtInt(r.staked)}</td>
               <td className="num ta-r">{r.staked ? unitsText(r.profit) : '—'}</td>
               <td className="num ta-r">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>
@@ -206,7 +212,7 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
       {status === 'ready' && data && o && (o.n > 0 || o.void > 0) && (
         <>
           <dl className="figures">
-            <Figure label="Hit rate" value={o.hitRate == null ? '—' : ratePct({ settled: o.n, accuracy: o.hitRate * 100 })} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${rangeText(o.ci, rateText)}` : ''}`} tone={rateTone({ settled: o.n })} />
+            <Figure label="Hit rate" value={o.hitRate == null ? '—' : ratePct({ settled: o.n, accuracy: o.hitRate * 100 })} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${hitRange(o)}` : ''}`} tone={rateTone({ settled: o.n })} />
             <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? ((o.yieldCi[0] ?? 0) > 0 ? 'won' : (o.yieldCi[1] ?? 0) < 0 ? 'lost' : undefined) : undefined} />
             <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
             <Figure label="Closing line" value={yieldText(o.clv)} note={o.clvN ? clvNote(o) : 'No closing prices yet'} tone={o.clvN && !o.small ? ((o.clv ?? 0) > 0 ? 'won' : (o.clv ?? 0) < 0 ? 'lost' : undefined) : undefined} />

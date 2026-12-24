@@ -2,7 +2,7 @@
 // table view for every chart. Text never wears a series colour.
 import { useState } from 'react'
 import { fmtDayMonth, fmtInt } from '../lib/format.js'
-import { SMALL_SAMPLE, ciPct } from '../lib/analytics.js'
+import { SMALL_SAMPLE, ciPct, pctRange } from '../lib/analytics.js'
 
 /**
  * @typedef {{ date: string, won: number, lost: number, void?: number, pending?: number }} DayRecord
@@ -151,7 +151,7 @@ export function RollingLine({ points, window }) {
             {points.map((p) => {
               const ci = ciPct(p)
               return (
-              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ci ? `${ci[0]}–${ci[1]}%` : '—'}</td><td className="ta-r num">n = {fmtInt(p.settled)}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
+              <tr key={p.date}><td>{fmtDayMonth(p.date)}</td><td className="ta-r num">{p.accuracy != null ? `${p.accuracy}%` : '—'}</td><td className="ta-r num">{ci ? pctRange(...ci) : '—'}</td><td className="ta-r num">n = {fmtInt(p.settled)}{p.settled > 0 && p.settled < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
               )
             })}
           </tbody>
@@ -263,7 +263,7 @@ export function ReliabilityChart({ report, name }) {
           <thead><tr><th scope="col" className="ta-r">Mean forecast</th><th scope="col" className="ta-r">Happened</th><th scope="col" className="ta-r">95% interval</th><th scope="col" className="ta-r">n</th></tr></thead>
           <tbody>
             {report.bins.map((b, i) => (
-              <tr key={i}><td className="ta-r num">{pc(b.meanP)}</td><td className="ta-r num">{pc(b.rate)}</td><td className="ta-r num">{pc(b.lo)}–{pc(b.hi)}</td><td className="ta-r num">n = {fmtInt(b.n)}{b.n < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
+              <tr key={i}><td className="ta-r num">{pc(b.meanP)}</td><td className="ta-r num">{pc(b.rate)}</td><td className="ta-r num">{pctRange(b.lo * 100, b.hi * 100)}</td><td className="ta-r num">n = {fmtInt(b.n)}{b.n < SMALL_SAMPLE ? ' · small' : ''}</td></tr>
             ))}
           </tbody>
         </table>

@@ -189,7 +189,7 @@ describe('comparison and breakdown', () => {
     expect(home).toHaveTextContent('Arsenal')
     expect(home).toHaveTextContent('Book A')
     expect(home).toHaveTextContent('45.5%') // 1 / 2.2
-    expect(home).toHaveTextContent('47.0% to 53.0%')
+    expect(home).toHaveTextContent('47.0–53.0%')
     expect(home).toHaveTextContent('+EV')
     expect(draw).toHaveTextContent('−7.5 %No interval')
     expect(screen.getByText(/across 6 bookmakers/)).toBeInTheDocument()

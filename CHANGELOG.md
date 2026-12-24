@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- The backtest tables show every column on a laptop, one table per row until two fit, and ranges
+  of rates are written one way ("44–97%").
 - The backtest's profit chart has a units scale, and says so when no pick had a price instead of
   drawing a flat line.
 - Accumulators shows each size's estimated chance under it, and lists 10 legs or more apart as

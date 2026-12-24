@@ -54,8 +54,8 @@ focus ring and page titles (iteration 98), the track record per source (iteratio
 status page (iteration 100), the tracker's accumulator history (iteration 101), the
 Overview's top picks (iteration 102), and the menu's sections and the phone "Snapshot" label
 (iteration 103), the single date picker on Predictions (iteration 104), the
-accumulator sizes (iteration 105) and the backtest's profit chart (iteration 106). The
-review's other P2 and P3 findings are in the file.
+accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
+tables (iteration 107). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1329,6 +1329,13 @@ running fully in production. Not out of scope; not to be started early.
   plots only days with a priced pick, says why when there are fewer than two, and uses the shared
   `Plot` from `charts.jsx` for a scale in units (zero, highest, lowest). Tests: `backtest.test.jsx`.
   Limit: days are evenly spaced, so a gap between priced days does not show.
+- [x] **The backtest's tables fit (iteration 107, 2026-12-24).** UX review AN-3. At 1280 px two
+  tables shared a row 470 px each, so "Yield" was cut and "Closing line" out of view. Each now
+  takes at least 680 px, so they stack until two fit. `pctRange` (`src/lib/analytics.js`) writes
+  ranges of rates one way, "44–97%"; signed ones (yield, EV) keep "to", because a dash beside a
+  minus sign misreads. Tests: `features.spec.mjs` (1280, 1440, 1920 px), `backtest.test.jsx`.
+  Limits: on a phone the tables still scroll sideways. "Unknown league" stays: those picks came
+  without a league.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

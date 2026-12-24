@@ -1263,7 +1263,9 @@ tr.is-clash th, tr.is-clash td { color: var(--lost); }
 .figure--lost .figure-value { color: var(--lost); }
 .bt-profit { margin: 12px 0; }
 .bt-profit .plot { grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 140px auto; }
-.bt-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+.bt-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 680px), 1fr)); }
+.bt-table .value-range { text-wrap: balance; }
+.bt-table td:nth-child(5) { white-space: nowrap; }
 .bt-table caption { text-align: left; font-weight: 600; padding: 4px 0; }
 
 /* Self-exclusion (Phase 4): the break screen and the account-settings form. */
