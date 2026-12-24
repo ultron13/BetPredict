@@ -50,6 +50,7 @@
     "scripts/lib/statarea-results.mjs",
     "scripts/lib/soccervital-results.mjs",
     "scripts/lib/results.mjs",
+    "scripts/lib/pick-lock.mjs",
     "scripts/lib/settlement.mjs",
     "scripts/lib/acca-ai.mjs",
     "scripts/lib/slate.mjs",

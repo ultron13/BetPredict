@@ -44,17 +44,19 @@ describe('when a pick was first seen', () => {
     expect(seen[1]).toMatch(/^First seen 5 Dec, 15:01, after kick-off$/)
     expect(seen[2]).toMatch(/4 Dec/)
     expect(seen[2]).not.toMatch(/:/)
-    expect(screen.queryByText('Changed or removed by the source')).toBeNull()
+    expect(screen.queryByText('Picks that are not graded')).toBeNull()
   })
-  it('lists the picks a source changed or removed, as not graded', () => {
+  it('lists the picks a source changed or removed, or first gave after kick-off, as not graded', () => {
     show([at('sm', { retrievedAt: '2026-12-05T12:01:00.000Z' })], { tipHistory: [
       { ...tip('sm', 'Match Result', 'Chelsea to win'), replacedAt: '2026-12-05T12:01:00.000Z' },
       { ...tip('sk', 'Total Goals', 'Over 2.5'), withdrawnAt: '2026-12-05T13:01:00.000Z' },
+      { ...tip('sk', 'Match Result', 'Draw'), lateAt: '2026-12-05T15:01:00.000Z' },
     ] })
     const items = screen.getAllByRole('listitem').map((e) => e.textContent)
     expect(items).toEqual([
-      'SportsMole: Match Result, Chelsea to win. Changed 5 Dec, 12:01, not graded.',
-      'Sportskeeda: Total Goals, Over 2.5. Removed 5 Dec, 13:01, not graded.',
+      'SportsMole: Match Result, Chelsea to win. Changed by the source 5 Dec, 12:01.',
+      'Sportskeeda: Total Goals, Over 2.5. Removed by the source 5 Dec, 13:01.',
+      'Sportskeeda: Match Result, Draw. First seen 5 Dec, 15:01, after kick-off.',
     ])
   })
 })

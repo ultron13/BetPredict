@@ -9,7 +9,7 @@ import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kic
 /**
  * The slate model. Stored slates carry more fields than these name; they pass through untouched.
  * @typedef {import('../../shared/predictions.mjs').Tip & { sourceUrl?: string | null, retrievedAt?: string | null,
- *   firstSeenAt?: string | null, note?: string, bookmakers?: number, replacedAt?: string, withdrawnAt?: string }} SlTip
+ *   firstSeenAt?: string | null, note?: string, bookmakers?: number, replacedAt?: string, withdrawnAt?: string, lateAt?: string }} SlTip
  * @typedef {{ home: number, draw: number, away: number }} SlProbs
  * @typedef {{ intervals?: Record<string, unknown>, best?: Record<string, unknown>, [k: string]: unknown }} SlMarket
  * @typedef {{ lambda: number, mu: number, fitted?: { home?: number, away?: number, [k: string]: unknown } | null,
@@ -54,6 +54,7 @@ export function sameMatch(sportKey, a, b) {
   if (!da || da !== kickoffDate(b)) return null
   return sameFixtureOnDay(a, b)
 }
+import { startedBy, noteLate, setAsideLate } from './pick-lock.mjs'
 import { isRetiredModelTip, isResultMarket, pickOutcome, namedOutcome } from '../../shared/predictions.mjs'
 
 /**
@@ -419,7 +420,8 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
  *   (`replacedAt`), as does one it no longer gives for a match it still covers (`withdrawnAt`);
  * - tips of a provider that returned nothing for the match this time are kept as they were
  *   (the source was unreachable or the page dropped off its index: what it published stands).
- * Retired placeholder model tips are not carried.
+ * Retired placeholder model tips are not carried. For a match that has not started; once it has,
+ * carryForward keeps the picks it had (pick-lock.mjs).
  * @param {SlTip[]} [prevTips] @param {SlTip[]} [nextTips] @param {string} [at]
  */
 export function mergeTipHistory(prevTips = [], nextTips = [], at = new Date().toISOString()) {
@@ -493,13 +495,28 @@ export function asWomen(m) {
   return home === m.home && away === m.away ? null : { ...m, home, away }
 }
 
+/** Lock every unsettled match's picks (pick-lock.mjs). Returns how many were set aside. @param {SlSlate} slate */
+const lockSlate = (slate) => slate.sports.flatMap((s) => s.matches).reduce((n, m) => n + (m.result ? 0 : setAsideLate(m)), 0)
+
+/** @param {SlSlate} slate */
+function recount(slate) {
+  slate.totals = {
+    sports: slate.sports.length,
+    matches: slate.sports.reduce((s, x) => s + x.matches.length, 0),
+    tips: slate.sports.reduce((s, x) => s + x.matches.reduce((a, m) => a + (m.tips?.length || 0), 0), 0),
+  }
+}
+
 /**
  * @param {SlSlate | null | undefined} prev
  * @param {SlSlate} next
  * @returns {SlSlate}
  */
 export function carryForward(prev, next) {
+  // Picks are stamped with the start of their run, so that is the time to hold against kick-off.
+  const runAt = String(/** @type {{ startedAt?: string } | undefined} */ (next.ingest)?.startedAt ?? next.generatedAt ?? new Date().toISOString())
   if (!prev?.sports?.length) {
+    if (lockSlate(next)) recount(next)
     stampClosing(next)
     return next
   }
@@ -553,6 +570,15 @@ export function carryForward(prev, next) {
         nm.result = pm.result
         nm.tips = pm.tips
         if (pm.tipHistory) nm.tipHistory = pm.tipHistory
+      } else if (startedBy(nm, runAt)) {
+        // Locked: the picks, and their prices, stay as they were before the start, in the names
+        // this run uses for the teams. What the sources say now is set aside.
+        const late = nm.tips
+        const reversed = sameFixture(pm, nm) === 'reversed'
+        nm.tips = restatePicks((reversed ? orientTips(pm.tips) : pm.tips).filter((t) => !isRetiredModelTip(t)), pm, reversed, nm)
+        if (pm.tipHistory) nm.tipHistory = pm.tipHistory
+        noteLate(nm, late, runAt)
+        nm.hasExpert = nm.tips.some((t) => !['oddsapi', 'model'].includes(String(t.source)))
       } else {
         const { tips, history } = mergeTipHistory(pm.tips, nm.tips, next.generatedAt ?? new Date().toISOString())
         nm.tips = tips
@@ -563,11 +589,8 @@ export function carryForward(prev, next) {
     }
     ns.count = ns.matches.length
   }
-  next.totals = {
-    sports: next.sports.length,
-    matches: next.sports.reduce((s, x) => s + x.matches.length, 0),
-    tips: next.sports.reduce((s, x) => s + x.matches.reduce((a, m) => a + (m.tips?.length || 0), 0), 0),
-  }
+  lockSlate(next)
+  recount(next)
   // Mixed batches (I-21) are posted for good, like the day's tickets.
   // Only the slate's own batches (ids start with its date): never another day's (I-22).
   const own = (prev.mixed?.batches || []).filter((b) => String(b.id).startsWith(`${next.slateDate}-`))
