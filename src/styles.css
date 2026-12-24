@@ -633,8 +633,6 @@ html { scroll-padding-top: 104px; }
 /* accumulators */
 .table-wrap { overflow-x: auto; position: relative; }
 .panel-pad { margin: 0; padding: 14px 18px; }
-.acca-sizes button { min-width: 44px; min-height: 36px; justify-content: center; font-variant-numeric: tabular-nums; }
-.acca-sizes button:disabled { opacity: 0.4; cursor: not-allowed; }
 .acca { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); }
 .acca-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .acca-title { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; }
@@ -919,9 +917,8 @@ kbd {
    grid rather than scrolling sideways behind a hidden scrollbar, so Ticket 6 and size 30 are
    always visible. */
 @media (max-width: 520px) {
-  .segmented.acca-sizes { display: grid; grid-template-columns: repeat(6, 1fr); overflow: visible; width: 100%; }
   .segmented.acca-tickets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; width: 100%; }
-  .segmented.acca-sizes button, .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
+  .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
   /* The day switch (Today · Tomorrow · day after · Mixed, I-20/I-21): 2 × 2, every day visible. */
   .segmented.day-switch { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; width: 100%; }
   /* At 320 px "Tomorrow Thu 10 Dec 12" is wider than a column: let it wrap (B-33, 1.4.10). */

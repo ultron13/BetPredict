@@ -12,8 +12,8 @@ test('E2E-08 accumulators: sizes 2 to 30 with 6 by default; tickets switch; a si
   await adult(page)
   await page.goto('/accumulators')
   const sizes = page.getByRole('group', { name: 'Accumulator size' })
-  await expect(sizes.getByRole('button')).toHaveText(SIZES.map(String))
-  await expect(sizes.getByRole('button', { name: '6 selections', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sizes.getByRole('button')).toHaveText(SIZES.map((s) => new RegExp(`^${s} (1 in |—)`)))
+  await expect(sizes.getByRole('button', { name: /^6 selections/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { level: 2, name: /^6-selection accumulator · Ticket 1$/ })).toBeVisible()
 
   // Six tickets for 6 selections; ticket 3 is a different ticket of the same size.
@@ -28,14 +28,14 @@ test('E2E-08 accumulators: sizes 2 to 30 with 6 by default; tickets switch; a si
   expect(await legsOf()).not.toEqual(first)
 
   // Another size starts again at ticket 1.
-  await sizes.getByRole('button', { name: '4 selections', exact: true }).click()
+  await sizes.getByRole('button', { name: /^4 selections/ }).click()
   await expect(page).toHaveURL(/[?&]size=4/)
   await expect(page).not.toHaveURL(/ticket=/)
   await expect(page.getByRole('article', { name: '4-selection accumulator, ticket 1' })).toBeVisible()
   await expect(page.getByRole('table', { name: /Selections in the 4-selection accumulator/ }).locator('tbody tr')).toHaveCount(4)
 
   // 30 selections: the slate has 7 matches, so no ticket, and the page says why.
-  await sizes.getByRole('button', { name: '30 selections', exact: true }).click()
+  await sizes.getByRole('button', { name: /^30 selections/ }).click()
   await expect(page.getByText('Not enough selections for 30 legs', { exact: true })).toBeVisible()
   await expect(page.getByRole('group', { name: /Tickets for 30 selections/ })).toHaveCount(0)
 

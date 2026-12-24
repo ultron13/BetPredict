@@ -109,6 +109,7 @@ import { accaToSlipLegs } from '../lib/accaLegs.js'
 import TicketsPosted from '../components/TicketsPosted.jsx'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
 import { DaySwitch } from '../components/filters.jsx'
+import './accumulators.css'
 
 
 export { legStart } // kept here for callers of the page module
@@ -312,6 +313,41 @@ function TrackRecord({ rows }) {
   )
 }
 
+/** From this many legs a ticket is offered as a long shot, apart from the rest (A-2, 2026-12-22). */
+const LONG_SHOT = 10
+const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumSignificantDigits: 2 })
+/** "1 in 9", "1 in 1.2k": a chance that fits under a size. */
+export const shortOdds = (/** @type {number} */ p) => `1 in ${1 / p < 10 ? Number((1 / p).toPrecision(2)) : compact.format(1 / p).toLowerCase()}`
+
+/**
+ * The sizes, each with the estimated chance of its first (strongest) ticket: 2 to 30 legs were
+ * offered as equal choices, with no unit (A-2).
+ * @param {{ accas: Ticket[], size: number, onPick: (size: number) => void }} props
+ */
+function SizePicker({ accas, size, onPick }) {
+  const button = (/** @type {number} */ s) => {
+    const first = accas.filter((x) => x.size === s).sort((a, b) => (a.ticket ?? 1) - (b.ticket ?? 1))[0]
+    const odds = first?.status === 'built' && hasChance(first) && first.combinedProb ? shortOdds(first.combinedProb) : null
+    return (
+      <button key={s} type="button" aria-label={`${s} selections, ${odds ?? 'no estimate'}`} aria-pressed={s === size} className={s === size ? 'is-on' : ''} disabled={!first} onClick={() => onPick(s)}>
+        {s} <small>{odds ?? '—'}</small>
+      </button>
+    )
+  }
+  return (
+    <div className="acca-size-groups" role="group" aria-label="Accumulator size">
+      <div>
+        <p>Legs, and ticket 1's estimated chance</p>
+        <div className="segmented acca-sizes">{ACCA_SIZES.filter((s) => s < LONG_SHOT).map(button)}</div>
+      </div>
+      <div role="group" aria-labelledby="long-shots">
+        <p><strong id="long-shots">Long shots</strong> One losing leg loses the whole ticket</p>
+        <div className="segmented acca-sizes acca-sizes--long">{ACCA_SIZES.filter((s) => s >= LONG_SHOT).map(button)}</div>
+      </div>
+    </div>
+  )
+}
+
 /** The mixed batches' bar (I-21): which batch, when it was posted, the days it covers. */
 /** @param {{ batches: MixedBatch[], batch: MixedBatch, setParams: (patch: Record<string, string | null>) => void }} props */
 function MixedBar({ batches, batch, setParams }) {
@@ -395,26 +431,8 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       {daySwitch}
       {mixedView && batch && <MixedBar batches={batches} batch={batch} setParams={setParams} />}
       <div className="toolbar">
-        <div className="segmented acca-sizes" role="group" aria-label="Accumulator size">
-          {ACCA_SIZES.map((s) => {
-            const a = accas.find((x) => x.size === s)
-            return (
-              <button
-                key={s}
-                type="button"
-                aria-label={`${s} selections`}
-                aria-pressed={s === size}
-                className={s === size ? 'is-on' : ''}
-                disabled={!a}
-                onClick={() => setParams({ size: s === ACCA_DEFAULT_SIZE ? null : String(s), ticket: null })}
-              >
-                {s}
-              </button>
-            )
-          })}
-        </div>
+        <SizePicker accas={accas} size={size} onPick={(s) => setParams({ size: s === ACCA_DEFAULT_SIZE ? null : String(s), ticket: null })} />
         {!mixedView && <TicketsPosted slate={slate} className="toolbar-note" />}
-        <p className="toolbar-note">Built from expert and model predictions; one leg per match, mixed markets and sports.</p>
       </div>
 
       {tickets.length > 1 && (
@@ -456,7 +474,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       <p className="acca-notice">
         <Info {...ICON} />
         <span>
-          How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the predictions on this slate. Ticket 1
+          How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the predictions on this slate, with one leg per match. Ticket 1
           takes the strongest legs (expert and model agreement, then estimated probability); later tickets favour matches the earlier ones did not
           use, and tickets mix sports when more than one sport has predictions. Only games a results source covers become legs, so every ticket can be graded. Legs without a probability estimate are real expert picks; a
           ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds

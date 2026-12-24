@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, onTestFinished } from 'vitest'
 import { render, screen, within, cleanup } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import Accumulators, { chanceText, selectionsText } from '../../src/pages/Accumulators.jsx'
+import Accumulators, { chanceText, selectionsText, shortOdds } from '../../src/pages/Accumulators.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext } from '../../src/hooks/useSlip.js'
 import { buildAccumulators, oneIn } from '../../shared/accumulators.mjs'
@@ -70,11 +70,15 @@ describe('Accumulators page', () => {
     expect(within(card).getByRole('list', { name: 'Market mix' })).toHaveTextContent('Result ×3')
 
     // Size buttons: 6 is pressed; an unfilled size stays selectable so its reason can be read.
-    expect(screen.getByRole('button', { name: '6 selections' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: '10 selections' })).not.toBeDisabled()
-    await userEvent.click(screen.getByRole('button', { name: '8 selections' }))
+    expect(screen.getByRole('button', { name: /^6 selections/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^10 selections/ })).not.toBeDisabled()
+    // A-2: each size says its chance, and 10 legs or more are apart as long shots.
+    const long = within(screen.getByRole('group', { name: 'Long shots' })).getAllByRole('button')
+    expect(long.map((b) => parseInt(b.textContent, 10))).toEqual([10, 13, 16, 20, 25, 30])
+    expect(screen.getByRole('button', { name: /^6 selections/ })).toHaveAccessibleName(`6 selections, ${shortOdds(six(s).combinedProb)}`)
+    await userEvent.click(screen.getByRole('button', { name: /^8 selections/ }))
     expect(setParams).toHaveBeenCalledWith({ size: '8', ticket: null })
-    await userEvent.click(screen.getByRole('button', { name: '6 selections' }))
+    await userEvent.click(screen.getByRole('button', { name: /^6 selections/ }))
     expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null })
     expect(screen.getByText(/BeGambleAware/)).toBeInTheDocument()
   })
@@ -184,6 +188,9 @@ describe('Accumulators page', () => {
     expect(screen.getAllByText(/The AI summary is still being written/).length).toBeGreaterThan(0)
   })
 
+  it('A-2: shortens a chance to fit under its size', () => {
+    expect([0.55, 0.5, 0.112, 1 / 1234, 1 / 1_240_000].map(shortOdds)).toEqual(['1 in 1.8', '1 in 2', '1 in 8.9', '1 in 1.2k', '1 in 1.2m'])
+  })
   it('formats tiny chances with significant figures', () => {
     expect(chanceText(0.25)).toBe('25.0% (about 1 in 4)')
     expect(chanceText(0.0012)).toBe('0.12% (about 1 in 830)')

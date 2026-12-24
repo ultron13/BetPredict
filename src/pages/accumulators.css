@@ -1,0 +1,13 @@
+/* Accumulators only: loaded with the page. */
+.acca-size-groups { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.acca-size-groups p { margin: 0 0 4px; font-size: 12px; color: var(--ink-2); }
+.acca-size-groups strong { color: var(--ink); margin-right: 4px; }
+.acca-sizes button { display: grid; gap: 0; justify-items: center; min-width: 58px; min-height: 44px; font-variant-numeric: tabular-nums; }
+.acca-sizes small { font-size: 11px; font-weight: 400; white-space: nowrap; }
+.acca-sizes button:disabled { opacity: 0.4; cursor: not-allowed; }
+@media (max-width: 600px) {
+  .acca-size-groups, .acca-size-groups > div { width: 100%; }
+  .segmented.acca-sizes { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; width: 100%; }
+  .segmented.acca-sizes--long { grid-template-columns: repeat(6, 1fr); }
+  .segmented.acca-sizes button { min-width: 0; padding: 4px 0; }
+}
