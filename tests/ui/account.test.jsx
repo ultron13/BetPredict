@@ -76,7 +76,13 @@ describe('AccountMenu', () => {
     expect(within(dialog).queryByRole('banner')).toBeNull()
     await user.type(within(dialog).getByLabelText('Email'), 'ann@example.com')
     await user.type(within(dialog).getByLabelText('Password'), 'wrong password!')
+    // AC-1: shown on request, kept as typed, and hidden again once the form is sent.
+    await user.click(within(dialog).getByRole('button', { name: 'Show password' }))
+    expect(within(dialog).getByLabelText('Password')).toHaveAttribute('type', 'text')
+    expect(within(dialog).getByLabelText('Password')).toHaveValue('wrong password!')
+    expect(within(dialog).getByRole('button', { name: 'Hide password' })).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Sign in' }))
+    expect(within(dialog).getByLabelText('Password')).toHaveAttribute('type', 'password')
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Email or password is incorrect.')
     expect(within(dialog).getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true')
 

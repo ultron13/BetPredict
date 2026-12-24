@@ -1,0 +1,7 @@
+/* The account dialogs only: loaded with them. */
+.auth-password { display: flex; gap: 6px; }
+/* width: 0, or the box's default width beside the button pushes the form past the dialog at 320 px. */
+.auth-password input { flex: 1; width: 0; min-width: 0; }
+.auth-password .btn { min-width: 60px; justify-content: center; }
+/* Edge adds its own reveal button inside the box. */
+.auth-password input::-ms-reveal { display: none; }

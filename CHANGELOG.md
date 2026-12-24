@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Every password box has a "Show" button, to check what was typed.
+- The stake's currency picker in the builder is labelled, and its empty choice reads "None".
 - Overview: "Upcoming" mentions matches awaiting a result only when there are some, and a source
   with items but no recorded run reads "Run not recorded", not "Not reported".
 - An accumulator without an AI summary says so in one line, and "Mixed" can be opened when it has

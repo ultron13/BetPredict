@@ -215,7 +215,10 @@ function SlipPanel({ slate, slipApi, slates, go }) {
               <div><dt>Potential return</dt><dd className="num">{money(sum.returns, slip.currency)}</dd></div>
             </dl>
             <div className="stake-row">
-              <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'No symbol'])} onChange={slipApi.setCurrency} />
+              <span className="numfield">
+                <span className="numfield-label" aria-hidden="true">Currency</span>
+                <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'None'])} onChange={slipApi.setCurrency} />
+              </span>
               <NumberField label="Stake" value={slip.stake} placeholder="Enter a stake" onCommit={slipApi.setStake} />
             </div>
             <div className="save-row">

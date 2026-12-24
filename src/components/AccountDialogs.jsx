@@ -6,8 +6,37 @@ import { useAuth } from '../hooks/useAuth.js'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
 import { IconButton, ICON } from './ui.jsx'
 import { TakeABreakSection } from './SelfExclusion.jsx'
+import './account-dialogs.css'
 
 const MIN_PASSWORD = 10
+
+/**
+ * A password box with a button that shows what was typed (AC-1, 2026-12-22). Sending the form
+ * hides it again, so browsers treat it as a password and not as text to suggest later.
+ * @param {{ label: string } & Omit<import('react').InputHTMLAttributes<HTMLInputElement>, 'type'>} props
+ */
+function PasswordField({ label, ...input }) {
+  const id = useId()
+  const ref = useRef(/** @type {HTMLInputElement | null} */ (null))
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const form = ref.current?.form
+    const hide = () => setShown(false)
+    form?.addEventListener('submit', hide)
+    return () => form?.removeEventListener('submit', hide)
+  }, [])
+  return (
+    <div className="auth-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="auth-password">
+        <input ref={ref} id={id} type={shown ? 'text' : 'password'} autoCapitalize="off" spellCheck={false} {...input} />
+        <button type="button" className="btn" onClick={() => setShown((v) => !v)}>
+          {shown ? 'Hide' : 'Show'} <span className="sr-only">{label.toLowerCase()}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
 
 /**
  * What a failed request says: the API's error code, the field it blames and the message.
@@ -108,13 +137,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
             <span>Email</span>
             <input type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} {...described('email')} />
           </label>
-          <label className="auth-field">
-            <span>Password</span>
-            <input
-              type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? MIN_PASSWORD : undefined}
-              value={password} onChange={(e) => setPassword(e.target.value)} {...described('password')}
-            />
-          </label>
+          <PasswordField label="Password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? MIN_PASSWORD : undefined} value={password} onChange={(e) => setPassword(e.target.value)} {...described('password')} />
           {signup && <small id={hintId} className="muted auth-hint">At least {MIN_PASSWORD} characters.</small>}
           </>)}
           {error && <p id={errId} role="alert" className="auth-error">{error.message}</p>}
@@ -229,14 +252,8 @@ export function AccountSettingsDialog({ onClose }) {
           <h3 id={`${id}-pw`} className="auth-section">Change password</h3>
           {/* Lets password managers file the new password under this account. */}
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
-          <label className="auth-field">
-            <span>Current password</span>
-            <input type="password" autoComplete="current-password" autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} {...invalid('currentPassword')} />
-          </label>
-          <label className="auth-field">
-            <span>New password</span>
-            <input type="password" autoComplete="new-password" minLength={MIN_PASSWORD} value={next} onChange={(e) => setNext(e.target.value)} {...invalid('newPassword')} />
-          </label>
+          <PasswordField label="Current password" autoComplete="current-password" autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} {...invalid('currentPassword')} />
+          <PasswordField label="New password" autoComplete="new-password" minLength={MIN_PASSWORD} value={next} onChange={(e) => setNext(e.target.value)} {...invalid('newPassword')} />
           <small className="muted auth-hint">At least {MIN_PASSWORD} characters. You stay signed in here; other devices are signed out.</small>
           {pwError && <p id={pwErrId} role="alert" className="auth-error">{pwError.message}</p>}
           {pwDone && <p role="status" className="auth-ok">Password changed. Other devices have been signed out.</p>}
@@ -251,10 +268,7 @@ export function AccountSettingsDialog({ onClose }) {
           <h3 id={`${id}-del`} className="auth-section">Delete account</h3>
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
           <p className="muted">This removes your account, your saved and tracked accumulators, and your assistant conversations from BetPredict. It cannot be undone.</p>
-          <label className="auth-field">
-            <span>Password to confirm</span>
-            <input type="password" autoComplete="current-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} {...(delError ? { 'aria-invalid': true } : {})} />
-          </label>
+          <PasswordField label="Password to confirm" autoComplete="current-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} {...(delError ? { 'aria-invalid': true } : {})} />
           <label className="auth-check">
             <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
             <span>I understand this cannot be undone</span>
@@ -367,10 +381,7 @@ function TwoStepSection() {
       <form onSubmit={renew} noValidate>
         <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
         <p className="muted">You get 8 new codes. Every code you have now stops working.</p>
-        <label className="auth-field">
-          <span>Password</span>
-          <input type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
-        </label>
+        <PasswordField label="Password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
         <label className="auth-field">
           <span>Code or recovery code</span>
           <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
@@ -392,10 +403,7 @@ function TwoStepSection() {
       )}
       <form onSubmit={turnOff} noValidate>
         <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
-        <label className="auth-field">
-          <span>Password to turn off</span>
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
-        </label>
+        <PasswordField label="Password to turn off" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
         <label className="auth-field">
           <span>Code or recovery code</span>
           <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
@@ -410,10 +418,7 @@ function TwoStepSection() {
       <form onSubmit={setUp} noValidate>
         <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
         <p className="muted">After your password, sign-in also asks for a code from an authenticator app on your phone. Recommended for administrators.</p>
-        <label className="auth-field">
-          <span>Password to set up</span>
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
-        </label>
+        <PasswordField label="Password to set up" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
         {err}
         <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !password}>{busy ? 'Please wait…' : 'Set up two-step sign-in'}</button>
       </form>

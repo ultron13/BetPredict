@@ -376,6 +376,9 @@ describe('Builder page', () => {
     const prices = within(slip).getAllByLabelText('Your price')
     fireEvent.change(prices[0], { target: { value: '2' } })
     fireEvent.change(within(slip).getByLabelText('Stake'), { target: { value: '100' } })
+    // B-5: the picker says what it is; it read only "No symbol".
+    expect(within(slip).getByText('Currency', { selector: '.numfield-label' })).toBeInTheDocument()
+    expect(visible(slip).getByRole('combobox', { name: 'Currency' })).toHaveDisplayValue('None')
     fireEvent.change(visible(slip).getByRole('combobox', { name: 'Currency' }), { target: { value: 'R' } })
     const dc = api.slip.legs[1].odds
     await waitFor(() => expect(within(slip).getByText(money(Math.round(100 * 2 * dc * 100) / 100, 'R'))).toBeInTheDocument())

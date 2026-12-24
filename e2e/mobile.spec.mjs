@@ -428,3 +428,23 @@ test('no source name on the Overview breaks mid-word, whatever its status', asyn
     await noSideways(page)
   }
 })
+
+// AC-1 (2026-12-24): the "Show" button beside the box pushed the form to the dialog's edge.
+test('at 320 px the sign-in form stays inside its dialog, with the password shown or hidden', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await adult(page)
+  await page.goto('/')
+  await page.locator('.account-signin').click()
+  const dialog = page.getByRole('dialog', { name: 'Sign in' })
+  await dialog.getByLabel('Password').fill('correct horse battery')
+  for (const button of ['Show password', 'Hide password']) {
+    // The dialog's content box: its width less its padding.
+    const over = await dialog.evaluate((d) => {
+      const style = getComputedStyle(d)
+      const right = d.getBoundingClientRect().left + d.clientLeft + d.clientWidth - parseFloat(style.paddingRight)
+      return [...d.querySelectorAll('input, button')].filter((e) => e.getBoundingClientRect().right > right + 1).map((e) => e.textContent || e.getAttribute('type'))
+    })
+    expect(over).toEqual([])
+    await dialog.getByRole('button', { name: button }).click()
+  }
+})

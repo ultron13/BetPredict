@@ -404,7 +404,7 @@ function StakeForm({ bet, fallbackCurrency, onDone }) {
     <form className="cashout-form" onSubmit={submit} aria-label={`Stake for ${bet.name}`}>
       <label htmlFor={`${id}-cur`}>Currency</label>
       <select id={`${id}-cur`} value={cur} onChange={(e) => setCur(e.target.value)}>
-        {CURRENCIES.map((c) => <option key={c} value={c}>{c || 'No symbol'}</option>)}
+        {CURRENCIES.map((c) => <option key={c} value={c}>{c || 'None'}</option>)}
       </select>
       <label htmlFor={id}>Stake</label>
       <input
