@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Account settings has "Download my data": a JSON file of what BetPredict stores about the
+  account, after the password. Data sources credits football-data.org, as its terms ask.
 - On Predictions the model's and the bookmakers' badges stand apart from the experts', and a
   kick-off whose source states no time zone says "source time".
 - The top bar's buttons keep their place while a page loads, and the Overview's panels fill

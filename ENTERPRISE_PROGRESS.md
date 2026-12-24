@@ -67,8 +67,9 @@ off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written per
 replacement fixture and tip sources) bettingexpert (§12 forbids all
 scraping), SoccerVital and SportsMole terms forbid this use without written permission; showing
 non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
-s15; POPIA registration, privacy notice and PAIA manual. Code that can be built now: a data
-export endpoint, legal-page scaffolding, football-data.org attribution, the NRGP helpline line,
+s15; POPIA registration, privacy notice and PAIA manual. The data export and
+the football-data.org credit are built (iteration 121). Code that can be built now: legal-page
+scaffolding,
 a check that keeps third-party scripts out.
 
 **Product (PRODUCT_FEATURES, top of its backlog):** a "how we grade and verify" page with a
@@ -1420,6 +1421,15 @@ running fully in production. Not out of scope; not to be started early.
   with theirs, so "2 of 2 experts" is no longer followed by three like badges. A kick-off with no
   UTC instant says "source time" in the list, not only in the open row. Tests:
   `match-stats.test.jsx`. Limit: the Overview's top picks do not carry the mark.
+- [x] **Download my data, and the football-data.org credit (iteration 121, 2026-12-24).** Two
+  code items from GO_LIVE_COMPLIANCE (Phase 4). `POST /api/auth/export` (password, account
+  throttle) streams one JSON document: account, sign-in times, accumulators with their audit
+  trail, conversations, admin actions about the account, and what is left out. Conversations have
+  no limit on their number, so they are read ten at a time and never cut off; a failure part-way
+  ends the connection, and the app then saves nothing. It works during a self-exclusion break.
+  Data sources credits football-data.org (its terms, 7.1). Tests: `account-export.test.mjs`,
+  `account.test.jsx`, `app.test.jsx`, `journeys.spec.mjs`. Limits: logs and backups are named but
+  not included; a request without sign-in still needs the owner's contact address.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

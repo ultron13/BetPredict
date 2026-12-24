@@ -409,6 +409,8 @@ describe('App — live API', () => {
     expect(within(oa).getAllByRole('cell').at(-1)).toHaveTextContent('—')
     expect(screen.getByRole('row', { name: /FootballWhispers/ })).toHaveTextContent('2026-06-09 only')
     expect(screen.getByText(/Live API, read from Redis/)).toBeInTheDocument()
+    // football-data.org's terms (7.1) ask for a credit in the app.
+    expect(within(screen.getByText(/include data provided by/)).getByRole('link', { name: 'football-data.org' })).toHaveAttribute('href', 'https://www.football-data.org')
   })
 
   it('Service status shows visitors the plain checks only', async () => {

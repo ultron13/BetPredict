@@ -54,6 +54,7 @@ document, and every read finds them through the date.
 | A day's matches, tips and odds (`/api/slate?date=`) | one `GET slate:{date}`, cached in the process | one key |
 | An accumulator leg's match (settlement, the tracker, mixed tickets) | the leg stores its `date`, sport and match id: `GET slate:{date}`, then the id within it | one key |
 | Statistics, dates index, backtest, accumulator history | all retained slates in one `MGET`, computed in the process (cached 15 s) and stored as `summary:{name}` for cold instances | 31 keys, about once per scheduled run |
+| Everything about one account (`POST /api/auth/export`, `server/account-export.mjs`) | the user's three sorted sets, `MGET`s of 10 conversations at a time, and the admin audit list; a new per-user key belongs there and in `deleteUser` | one account |
 | A user's accumulators, conversations, sessions | the user's sorted set, then one pipelined `MGET` (B-28) | one set + its records |
 | A user by email | `GET user:email:{email}` | one key |
 

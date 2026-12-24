@@ -17,7 +17,8 @@ description: The rules for BetPredict's data sources, model files, AI allowance 
 - **Blocking go-live:** bettingexpert's terms (§12) prohibit all scraping; SoccerVital's forbid
   reproducing the service; SportsMole's allow personal, non-commercial use only. They need
   written permission or must be switched off before a public launch (owner's decision).
-- football-data.org asks for attribution (its terms, clause 7.1); the app shows none yet.
+- football-data.org asks for attribution (its terms, clause 7.1); Data sources
+  shows it (iteration 121); keep it there.
 - Enforced in code since iteration 79: these sources carry `use: 'restricted'` in
   `shared/sources.mjs` and `sourceGate` keeps them off unless `SOURCE_TERMS=personal` or
   `SOURCES_PERMITTED` lists them. Any new code that reads a source (slate build, settlement,
@@ -45,4 +46,6 @@ only describes legs; it never picks, adds or removes a selection, and never give
   do not add affiliate links or new bookmaker promotion without the owner's go-ahead.
 - POPIA/GDPR: personal data stays out of logs and metric labels; no third-party scripts,
   analytics or trackers without the owner's decision (they would need a consent notice).
+- A new kind of per-user record must be added to `deleteUser` (`scripts/lib/db.mjs`) and to
+  "Download my data" (`server/account-export.mjs`), secrets excepted.
 - Free vs Pro tiers wait for go-live (`betpredict-iteration`).
