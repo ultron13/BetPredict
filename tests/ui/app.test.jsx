@@ -116,7 +116,7 @@ describe('App — live API', () => {
     mockServer()
     renderAt('/')
     await screen.findByText(/^Hit rate, \d+ days?$/)
-    for (const [name, path] of [['Full analysis', '/analytics'], ['Details', '/sources'], ['Compare all', '/insights']]) {
+    for (const [name, path] of [['Performance', '/analytics'], ['Details', '/sources'], ['Compare all', '/insights']]) {
       await userEvent.click(screen.getByRole('button', { name: new RegExp(name) }))
       expect(window.location.pathname).toBe(path)
       await userEvent.click(within(nav()).getByRole('link', { name: 'Overview' }))

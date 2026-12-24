@@ -58,7 +58,7 @@ accumulator sizes (iteration 105), and the backtest's profit chart (iteration 10
 tables (iteration 107), the source names on the Overview (iteration 108), and the
 ticket's place on phones (iteration 114). P3s fixed
 too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113), Results' first day
-and the assistant's disclaimer (115). The review's other P2 and P3 findings are in the file.
+and the assistant's disclaimer (115), and two wordings (116). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1385,6 +1385,12 @@ running fully in production. Not out of scope; not to be started early.
   for the list of days on Results, not today's slate, and the page draws its chart and days
   before the day's slate is in. Limit: `/api/assistant` still returns the model ID. Left from AS-1: the page title
   hidden beside the open panel.
+- [x] **One name for Performance, and an English OpenLigaDB credit (iteration 116, 2026-12-24).**
+  UX review AN-4 and S-3. The Overview's links said "Full analysis" and "Past record"; the menu
+  and the page say "Performance", so the links do too ("Track record" is the menu group's name
+  since iteration 103). The German credit stays, as the source's licence page words it, marked
+  `lang="de"`, after an English line. The address stays `/analytics`. Tests: `app.test.jsx`,
+  `coverage.test.jsx`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

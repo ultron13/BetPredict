@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Links to the Performance page call it "Performance", and the OpenLigaDB credit also reads in
+  English.
 - Results & history opens on the latest day with results instead of an often empty today.
 - The assistant's disclaimer no longer names the AI model; the admin page shows the one in use.
 - On phones an accumulator ticket starts about 170 px higher: the day and ticket pickers take one

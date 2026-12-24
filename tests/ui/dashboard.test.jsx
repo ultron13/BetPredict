@@ -362,7 +362,7 @@ describe('O-3 the top picks', () => {
     expect(within(panel).getByText(/Any of these picks can lose/)).toBeInTheDocument()
     await userEvent.click(within(rows[0]).getByRole('link'))
     expect(go).toHaveBeenCalledWith('/predictions', { q: 'Homec v Awayc' })
-    await userEvent.click(within(panel).getByRole('button', { name: 'Past record' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Performance' }))
     expect(go).toHaveBeenLastCalledWith('/analytics')
   })
   it('never lists a pick only the bookmaker market backs, and shows five at most', async () => {
