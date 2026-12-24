@@ -86,7 +86,7 @@ describe('POST /api/auth/export', () => {
     const { db, logs, join, get } = await setup()
     const ann = await join('ann@example.com')
     await db.createConversation(ann.id, { title: 'one' })
-    db.eachConversation = /** @type {any} */ (async function* () { yield { id: 'one' }; throw new Error('redis went away') })
+    db.eachConversation = /** @type {typeof db.eachConversation} */ (/** @type {unknown} */ (async function* () { yield { id: 'one' }; throw new Error('redis went away') }))
     await expect(get(ann.cookie).then((r) => r.body)).rejects.toThrow()
     expect(logs.some((l) => l.includes('account_export_failed'))).toBe(true)
   })
