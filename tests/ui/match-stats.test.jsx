@@ -120,6 +120,26 @@ describe('the source list on a match row', () => {
     row(['forebet'])
     expect(screen.getByRole('group', { name: '1 source' })).toBeInTheDocument()
   })
+  it('P-4: experts first, then the model and the market under their own word', () => {
+    row(['model', 'sm', 'oddsapi', 'sk'])
+    const group = screen.getByRole('group', { name: '4 sources' })
+    expect([...group.children].map((e) => e.className)).toEqual(['src-badge src-badge--expert', 'src-badge src-badge--expert', 'src-own', 'src-own'])
+    expect([...group.querySelectorAll('.src-own')].map((e) => e.firstChild?.textContent)).toEqual(['Model', 'Market'])
+  })
+  it('P-5: a kick-off without a time zone is marked in the list; one with a zone is not', () => {
+    const render1 = (over) => {
+      const [m] = enrichSlate(slate('2026-12-05', [{ key: 'football', name: 'Football', matches: [match({ id: 's', ...over })] }]))
+      return render(<SlateContext.Provider value={slateCtx({ slateDate: '2026-12-05' })}><MatchRow match={m} /></SlateContext.Provider>)
+    }
+    const { unmount } = render1({ kickoff: '18:00', kickoffUtc: null })
+    expect(screen.getByText('source time')).toHaveAttribute('title', 'As the source lists it. It does not state a time zone.')
+    unmount()
+    const second = render1({ kickoff: '18:00', kickoffUtc: '2026-12-05T18:00:00.000Z' })
+    expect(screen.queryByText('source time')).toBeNull()
+    second.unmount()
+    render1({ kickoff: 'TBD', kickoffUtc: null })
+    expect(screen.queryByText('source time')).toBeNull()
+  })
   it('is left out when there are no sources yet', () => {
     const { container } = row([])
     expect(container.querySelector('.src-list')).toBeNull()

@@ -9,6 +9,7 @@ import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
 import { MatchStats } from './MatchStats.jsx'
 import { evText } from '../../shared/value.mjs'
+import { sourceKind } from '../../shared/predictions.mjs'
 
 /** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
 
@@ -28,6 +29,25 @@ function ValueMark({ match: m }) {
     <span className="ev-badge is-pos" title={text}>
       <span aria-hidden="true">+EV</span>
       <span className="sr-only">{text}</span>
+    </span>
+  )
+}
+
+/**
+ * The row's sources: the experts beside their count, then the model and the bookmakers under
+ * their own word, so "2 of 2 experts" is not followed by three like badges (P-4).
+ * @param {{ ids: Array<string | undefined> }} props
+ */
+function SourceList({ ids }) {
+  const own = { model: 'Model', market: 'Market' }
+  const of = (/** @type {string} */ kind) => ids.filter((id) => sourceKind(id) === kind)
+  const experts = ids.filter((id) => !(sourceKind(id) in own))
+  return (
+    <span className="src-list" role="group" aria-label={ids.length === 1 ? '1 source' : `${ids.length} sources`}>
+      {experts.map((s) => <SourceBadge key={s} id={s} />)}
+      {Object.entries(own).map(([kind, word]) => of(kind).length > 0 && (
+        <span key={kind} className="src-own">{word} {of(kind).map((s) => <SourceBadge key={s} id={s} />)}</span>
+      ))}
     </span>
   )
 }
@@ -54,6 +74,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
   const { Icon } = sportMeta(m.sportKey)
   const h = m.headline
   const settled = ['won', 'lost', 'void'].includes(m.status)
+  const unzoned = !m.kickoffUtc && Boolean(m.kickoff) && m.kickoff !== 'TBD'
   const score = settled ? m.result?.score : undefined
 
   return (
@@ -61,6 +82,8 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
       <div className="match-main">
         <div className="match-when">
           <span className="num match-time" title={m.kickoffUtc ? 'Kick-off in your time zone' : undefined}>{m.kickoffDay && <span className="match-day">{m.kickoffDay} </span>}{m.time ?? m.kickoff}</span>
+          {/* Not the viewer's clock: said here too, not only in the open row (P-5). */}
+          {unzoned && <span className="match-zone" title="As the source lists it. It does not state a time zone.">source time</span>}
           <ResultBadge status={m.status} score={score} label={!m.result && m.postponed?.abandoned ? 'Abandoned' : undefined} />
         </div>
 
@@ -95,11 +118,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
         <div className="match-signals">
           <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
           <ValueMark match={m} />
-          {m.sources.length > 0 && (
-            <span className="src-list" role="group" aria-label={m.sources.length === 1 ? '1 source' : `${m.sources.length} sources`}>
-              {m.sources.map((s) => <SourceBadge key={s} id={s} />)}
-            </span>
-          )}
+          {m.sources.length > 0 && <SourceList ids={m.sources} />}
         </div>
 
         <div className="match-actions">
