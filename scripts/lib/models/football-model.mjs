@@ -89,7 +89,7 @@ export function footballModelForecast(fix, model, dateISO, { maxAgeDays = MAX_FI
   if (age > maxAgeDays) return { probs: null, reason: `Model not used for ${where.div}: its fit is ${Math.round(age)} days old (at most ${maxAgeDays}); run npm run model:fit.` }
   const live = model.monitor?.[where.div]
   if (live?.unavailable) return { probs: null, reason: `Model not used for ${where.div}: its live monitor could not be read this run.` }
-  if (live?.tripped) return { probs: null, reason: `Model not used for ${where.div}: on ${live.n} settled matches since its fit the closing market beat it (live e-value ${Number(live.max).toFixed(1)} ≥ 20, α = 5 %); it returns with the next fit.` }
+  if (live?.tripped) return { probs: null, reason: `Model not used for ${where.div}: on ${live.n} settled matches since its fit the closing market beat it (live e-value ${Number(live.max).toFixed(1)} ≥ 20, α = 5%); it returns with the next fit.` }
   const mk = marketProbs ? [marketProbs.home, marketProbs.draw, marketProbs.away] : null
   if (blend && !(mk && mk.every((p) => Number.isFinite(p) && p >= 0))) return { probs: null, reason: `Model not used for ${where.div}: only its 50/50 blend with the market beat the market, and this match has no market price.` }
   const { lambda, mu, rho } = dcRates(fitOf(d), where.home, where.away)

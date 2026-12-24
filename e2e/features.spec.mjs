@@ -304,3 +304,20 @@ test('on a laptop the backtest tables show every column without scrolling sidewa
     expect(cut, `${width} px`).toEqual([])
   }
 })
+
+test('P-6: a wide screen shows three filters and keeps the rest behind "More filters"', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  const boxes = page.locator('.filterpanel').getByRole('combobox')
+  const shown = () => boxes.evaluateAll((es) => es.filter((e) => /** @type {HTMLElement} */ (e).offsetParent !== null).length)
+  await expect(page.getByRole('combobox', { name: 'Market' })).toBeVisible()
+  expect(await shown()).toBe(3)
+  await page.getByRole('button', { name: 'More filters' }).click()
+  expect(await shown()).toBe(8)
+  await page.getByRole('combobox', { name: 'Odds availability' }).selectOption('with')
+  await page.getByRole('button', { name: /^Fewer filters/ }).click()
+  expect(await shown()).toBe(3)
+  await expect(page.getByRole('button', { name: /^More filters\s*1 active$/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset filters' }).last().click()
+  await expect(page.getByRole('button', { name: 'More filters', exact: true })).toBeVisible()
+})

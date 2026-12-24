@@ -227,7 +227,7 @@ export function verdictKind(test) {
 /** Whether the model may move away from the market, from a test result. @param {BacktestResult} test */
 export function verdict(test) {
   if (test.n < MIN_VERDICT_N || !test.dm) return `too few matches to judge (${test.n} scored, ${MIN_VERDICT_N} needed): the market stays`
-  const pct = (/** @type {number | null} */ x) => `${(Number(x) * 100).toFixed(1)} %`
+  const pct = (/** @type {number | null} */ x) => `${(Number(x) * 100).toFixed(1)}%`
   if (test.dm.p < 0.05 && (test.skill.logLoss ?? 0) > 0) return `model beats the market: log-loss skill ${pct(test.skill.logLoss)}, Diebold–Mariano p = ${test.dm.p.toFixed(3)}`
   if (test.dm.p < 0.05) return `market stays: it beats the model (log-loss skill ${pct(test.skill.logLoss)}, Diebold–Mariano p = ${test.dm.p.toFixed(3)})`
   return `no significant difference (log-loss skill ${pct(test.skill.logLoss)}, Diebold–Mariano p = ${test.dm.p.toFixed(3)}): the market stays`

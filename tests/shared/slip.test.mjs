@@ -183,7 +183,7 @@ describe('slipSummary', () => {
     const s = slipSummary({ legs: [leg({ matchId: 'a', odds: 2, prob: 0.6, oddsKind: 'bookmaker' }), leg({ matchId: 'b', odds: 2, prob: 0.5, oddsKind: 'quoted' })] })
     expect(s.chanceMethod).toBe('independent')
     expect(s.impliedChance).toBeCloseTo(0.25, 12)
-    expect(s.riskBand).toBe('25–50 %')
+    expect(s.riskBand).toBe('25–50%')
     expect(s.oneInN).toBe(3)
     expect(s.compoundedMargin).toBeCloseTo(1 - 0.95 ** 2, 12) // at the stated 5 % per leg
     expect(s.marginPerLeg).toBe(0.05)
@@ -324,11 +324,11 @@ describe('autoBuild', () => {
   it('ALG-AC-07 risk levels are bands of the combined estimated chance, not per-leg minima', () => {
     const s = slateOf(matches(12))
     const prob = (o) => o.legs.reduce((x, l) => x * l.prob, 1)
-    expect(RISK_TIERS).toEqual({ conservative: { min: 0.25, max: 1, label: '≥ 25 %' }, balanced: { min: 0.1, max: 0.25, label: '10–25 %' }, bold: { min: 0.02, max: 0.1, label: '2–10 %' } })
+    expect(RISK_TIERS).toEqual({ conservative: { min: 0.25, max: 1, label: '≥ 25%' }, balanced: { min: 0.1, max: 0.25, label: '10–25%' }, bold: { min: 0.02, max: 0.1, label: '2–10%' } })
     // Conservative, 3 legs: the likeliest legs, 0.8 · 0.8 · 0.75 = 0.48, already in the band.
     const c = autoBuild(s, { legs: 3, risk: 'conservative' })
     expect(prob(c)).toBeCloseTo(0.48, 12)
-    expect(c).toMatchObject({ band: '25–50 %' })
+    expect(c).toMatchObject({ band: '25–50%' })
     expect(c.combinedProb).toBeCloseTo(0.48, 12)
     // Balanced, 4 legs: likeliest 0.8² · 0.75² = 0.36 is above 25 %; one 0.8 leg becomes 0.4 → 0.18.
     const b = autoBuild(s, { legs: 4, risk: 'balanced' })
@@ -343,9 +343,9 @@ describe('autoBuild', () => {
   it('says how near the nearest combination came, and which way to move', () => {
     const s = slateOf(matches(12))
     // Twelve legs, at most six per market: 0.8^6 · 0.75^6 = 0.0467 is the most likely possible.
-    expect(autoBuild(s, { legs: 12, risk: 'conservative' })).toEqual({ legs: [], available: 12, error: 'No 12-leg combination has an estimated combined chance in the conservative band (≥ 25 %); the nearest is 4.7%, less likely than the band. Fewer legs, or a bolder level, would fit.' })
+    expect(autoBuild(s, { legs: 12, risk: 'conservative' })).toEqual({ legs: [], available: 12, error: 'No 12-leg combination has an estimated combined chance in the conservative band (≥ 25%); the nearest is 4.7%, less likely than the band. Fewer legs, or a bolder level, would fit.' })
     // One leg can be no less likely than 0.25, above the bold band.
-    expect(autoBuild(s, { legs: 1, risk: 'bold' }).error).toBe('No 1-leg combination has an estimated combined chance in the bold band (2–10 %); the nearest is 25%, more likely than the band. More legs, or a more conservative level, would fit.')
+    expect(autoBuild(s, { legs: 1, risk: 'bold' }).error).toBe('No 1-leg combination has an estimated combined chance in the bold band (2–10%); the nearest is 25%, more likely than the band. More legs, or a more conservative level, would fit.')
   })
   it('legs without a probability estimate are never chosen automatically', () => {
     const ms = matches(2)

@@ -121,7 +121,7 @@ describe('monitorModel and the gate (M30-2)', () => {
     const fix = { home: 'Arsenal', away: 'Chelsea', league: 'Premier League' }
     const r = footballModelForecast(fix, model, '2026-12-11')
     expect(r.probs).toBeNull()
-    expect(r.reason).toMatch(/closing market beat it \(live e-value \d+\.\d ≥ 20, α = 5 %\); it returns with the next fit/)
+    expect(r.reason).toMatch(/closing market beat it \(live e-value \d+\.\d ≥ 20, α = 5%\); it returns with the next fit/)
     delete model.monitor
     expect(footballModelForecast(fix, model, '2026-12-11').probs).not.toBeNull()
     model.monitor = { E0: { unavailable: true } }

@@ -134,7 +134,7 @@ export function tipValue(tip, match, outcome) {
 }
 
 /** "+3.1 %" / "−2.0 %": EV as a signed percentage, one decimal. @param {number} ev */
-export const evText = (ev) => `${ev >= 0 ? '+' : '−'}${Math.abs(ev * 100).toFixed(1)} %`
+export const evText = (ev) => `${ev >= 0 ? '+' : '−'}${Math.abs(ev * 100).toFixed(1)}%`
 
 /**
  * The match's strongest +EV outcome at the best bookmaker price: the outcome whose EV is highest

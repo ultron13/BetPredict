@@ -166,7 +166,7 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
             <tr key={r.key}>
               <th scope="row">{labelOf(r.key)}</th>
               <td className="num ta-r">{fmtInt(r.n)}{r.small && r.n > 0 && <span className="muted"> small</span>}</td>
-              <td className="num ta-r">{rateText(r.hitRate)}{r.ci && <span className="value-range">{hitRange(r)}</span>}</td>
+              <td className="num ta-r">{r.hitRate == null ? '—' : ratePct({ settled: r.n, accuracy: r.hitRate * 100 })}{r.ci && <span className="value-range">{hitRange(r)}</span>}</td>
               <td className="num ta-r">{fmtInt(r.staked)}</td>
               <td className="num ta-r">{r.staked ? unitsText(r.profit) : '—'}</td>
               <td className="num ta-r">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>

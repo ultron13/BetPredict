@@ -491,7 +491,7 @@ export function PredictionBreakdown({ match }) {
       <p className="breakdown-foot">
         <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).
         Odds marked “fair” are the model’s own price, not a bookmaker’s.
-        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95 % interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the provider’s settled hit rate over the retained window.
+        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95% interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the provider’s settled hit rate over the retained window.
         {retiredNote(match.tips.length - rows.length)}
       </p>
     </div>

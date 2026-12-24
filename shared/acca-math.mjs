@@ -48,11 +48,11 @@ export function kOfN(probs) {
 
 /** Combined-probability bands, highest first. A band holds p ≥ min. */
 export const RISK_BANDS = [
-  { min: 0.5, label: '≥ 50 %', name: 'Likelier than not' },
-  { min: 0.25, label: '25–50 %', name: 'Less likely than not' },
-  { min: 0.1, label: '10–25 %', name: 'Unlikely' },
-  { min: 0.02, label: '2–10 %', name: 'Long shot' },
-  { min: 0, label: '< 2 %', name: 'Very long shot' },
+  { min: 0.5, label: '≥ 50%', name: 'Likelier than not' },
+  { min: 0.25, label: '25–50%', name: 'Less likely than not' },
+  { min: 0.1, label: '10–25%', name: 'Unlikely' },
+  { min: 0.02, label: '2–10%', name: 'Long shot' },
+  { min: 0, label: '< 2%', name: 'Very long shot' },
 ]
 
 /**
@@ -62,9 +62,9 @@ export const RISK_BANDS = [
  * leg count. Below 2 % no level applies; a user can still build one by hand.
  */
 export const RISK_TIERS = {
-  conservative: { min: 0.25, max: 1, label: '≥ 25 %' },
-  balanced: { min: 0.1, max: 0.25, label: '10–25 %' },
-  bold: { min: 0.02, max: 0.1, label: '2–10 %' },
+  conservative: { min: 0.25, max: 1, label: '≥ 25%' },
+  balanced: { min: 0.1, max: 0.25, label: '10–25%' },
+  bold: { min: 0.02, max: 0.1, label: '2–10%' },
 }
 
 /** @param {number} p */

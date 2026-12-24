@@ -183,7 +183,7 @@ function median(xs) {
 }
 
 /** @param {BeRecord} r */
-const who = (r) => (r.tipsterYield == null ? r.tipster : `${r.tipster} (yield ${r.tipsterYield > 0 ? '+' : ''}${Math.round(r.tipsterYield * 10) / 10} %)`)
+const who = (r) => (r.tipsterYield == null ? r.tipster : `${r.tipster} (yield ${r.tipsterYield > 0 ? '+' : ''}${Math.round(r.tipsterYield * 10) / 10}%)`)
 
 /**
  * The tips one match page yields for its own match: one pick per market, the one most of

@@ -4,7 +4,7 @@ import { ICON, IconButton } from './ui.jsx'
 import { fmtDateShort, slateToday } from '../lib/format.js'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import {
-  STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, VALUE_OPTIONS, activeFilterCount,
+  STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, VALUE_OPTIONS, activeFilterCount, FILTER_DEFAULTS,
 } from '../lib/matches.js'
 
 const count = (/** @type {number} */ n) => `${n} match${n === 1 ? '' : 'es'}`
@@ -186,17 +186,23 @@ export function Select({ label, value, options, onChange }) {
   )
 }
 
+/** The filters a wide screen always shows (P-6: eight dropdowns at once). */
+const FIRST_FILTERS = /** @type {const} */ (['status', 'source', 'market'])
+
 /**
- * Secondary filters, collapsible on small screens.
+ * Secondary filters. A wide screen shows the first three and "More filters"; a small one keeps
+ * them all behind "Filters". The two buttons share one state, and the stylesheet shows one.
  * @param {{ filters: import('../lib/matches.js').Filters, facets: { sources: string[], markets: string[] },
  *   sourceNames: Record<string, { name?: string } | undefined>, onChange: (patch: Partial<import('../lib/matches.js').Filters>) => void, onReset: () => void }} props
  */
 export function FilterPanel({ filters, facets, sourceNames, onChange, onReset }) {
   const [open, setOpen] = useState(false)
   const n = activeFilterCount(filters)
+  const more = n - FIRST_FILTERS.filter((k) => filters[k] !== FILTER_DEFAULTS[k]).length
+  const toggle = { type: /** @type {const} */ ('button'), 'aria-expanded': open, onClick: () => setOpen((v) => !v) }
   return (
     <div className={`filterpanel ${open ? 'is-open' : ''}`}>
-      <button type="button" className="btn btn--ghost filterpanel-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button {...toggle} className="btn btn--ghost filterpanel-toggle">
         <SlidersHorizontal {...ICON} /> Filters{n > 0 && <span className="pill num">{n}</span>}
       </button>
       <div className="filterpanel-body">
@@ -207,17 +213,22 @@ export function FilterPanel({ filters, facets, sourceNames, onChange, onReset })
           options={[['all', 'Any source'], ...facets.sources.map((s) => /** @type {const} */ ([s, sourceNames[s]?.name || s]))]}
           onChange={(v) => onChange({ source: v })}
         />
-        <Select label="Prediction type" value={filters.type} options={TYPE_OPTIONS} onChange={(v) => onChange({ type: v })} />
         <Select
           label="Market"
           value={filters.market}
           options={[['all', 'Any market'], ...facets.markets.map((m) => /** @type {const} */ ([m, m]))]}
           onChange={(v) => onChange({ market: v })}
         />
-        <Select label="Top pick outcome" value={filters.outcome} options={OUTCOME_OPTIONS} onChange={(v) => onChange({ outcome: v })} />
-        <Select label="Source agreement" value={filters.agreement} options={AGREEMENT_OPTIONS} onChange={(v) => onChange({ agreement: v })} />
-        <Select label="Odds availability" value={filters.odds} options={ODDS_OPTIONS} onChange={(v) => onChange({ odds: v })} />
-        <Select label="Expected value" value={filters.value} options={VALUE_OPTIONS} onChange={(v) => onChange({ value: v })} />
+        <button {...toggle} className="btn btn--ghost filterpanel-more">
+          <SlidersHorizontal {...ICON} /> {open ? 'Fewer' : 'More'} filters{more > 0 && <>{' '}<span className="pill num">{more}</span>{' '}<span className="sr-only">active</span></>}
+        </button>
+        <div className="filterpanel-rest">
+          <Select label="Prediction type" value={filters.type} options={TYPE_OPTIONS} onChange={(v) => onChange({ type: v })} />
+          <Select label="Top pick outcome" value={filters.outcome} options={OUTCOME_OPTIONS} onChange={(v) => onChange({ outcome: v })} />
+          <Select label="Source agreement" value={filters.agreement} options={AGREEMENT_OPTIONS} onChange={(v) => onChange({ agreement: v })} />
+          <Select label="Odds availability" value={filters.odds} options={ODDS_OPTIONS} onChange={(v) => onChange({ odds: v })} />
+          <Select label="Expected value" value={filters.value} options={VALUE_OPTIONS} onChange={(v) => onChange({ value: v })} />
+        </div>
         {n > 0 && (
           <button type="button" className="btn btn--ghost" onClick={onReset}>
             <RotateCcw {...ICON} size={14} /> Reset filters

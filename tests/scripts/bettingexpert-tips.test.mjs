@@ -84,7 +84,7 @@ describe('bettingexpert tipsters (bet)', () => {
     ])
     const result = out.tips[0]
     expect(result).toMatchObject({ source: 'bet', oddsKind: 'quoted', confidence: null, sourceUrl: 'https://www.bettingexpert.com/football/arsenal-vs-chelsea' })
-    expect(result.note).toMatch(/^2 tipsters: a \(yield \+5\.2 %\), b \(yield \+5\.2 %\); median quoted price; 1 other tipster picked otherwise in this market$/)
+    expect(result.note).toMatch(/^2 tipsters: a \(yield \+5\.2%\), b \(yield \+5\.2%\); median quoted price; 1 other tipster picked otherwise in this market$/)
     expect(out.tips[1].note).toBe('Tipster: f')
     expect(tipsFromPage(html, 'football', 'nobody-vs-noone')).toBeNull()
   })

@@ -23,7 +23,7 @@ function ValueMark({ match: m }) {
   const v = m.value
   if (!v) return null
   const who = v.outcome === 'home' ? m.home : v.outcome === 'away' ? m.away : 'Draw'
-  const text = `+EV: ${who} (${OUTCOME_WORD[v.outcome]}) at ${v.odds.toFixed(2)}${v.book ? ` with ${v.book}` : ''}, ${evText(v.ev)} per unit staked, positive across the 95 % range of the bookmakers' estimates. An estimate, not a guarantee.`
+  const text = `+EV: ${who} (${OUTCOME_WORD[v.outcome]}) at ${v.odds.toFixed(2)}${v.book ? ` with ${v.book}` : ''}, ${evText(v.ev)} per unit staked, positive across the 95% range of the bookmakers' estimates. An estimate, not a guarantee.`
   return (
     <span className="ev-badge is-pos" title={text}>
       <span aria-hidden="true">+EV</span>
