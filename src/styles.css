@@ -322,9 +322,11 @@ html { scroll-padding-top: 104px; }
 .analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 
 .sync-list, .compact-list { list-style: none; padding: 0; }
-.sync-list li { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, auto) 44px 64px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+.sync-list li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 64px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
 .sync-list li:last-child, .compact-list li:last-child { border-bottom: 0; }
 .sync-list .num { text-align: right; }
+/* The status goes under a name it does not fit beside: sharing the line broke names mid-word (O-4). */
+.sync-who { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; min-width: 0; }
 .sync-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 .compact-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
 .compact-match { font-weight: 500; }

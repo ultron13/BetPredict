@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Source names on the Overview no longer break mid-word: a status that does not fit goes below.
+- The empty Bet tracker names the buttons that track a bet as they are now.
 - The backtest tables show every column on a laptop, one table per row until two fit, and ranges
   of rates are written one way ("44–97%").
 - The backtest's profit chart has a units scale, and says so when no pick had a price instead of

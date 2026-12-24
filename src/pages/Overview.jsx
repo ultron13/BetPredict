@@ -92,8 +92,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
           <ul className="sync-list">
             {providers.map((p) => (
               <li key={p.id}>
-                <span className="sync-name">{p.name}</span>
-                <ProviderStatus status={p.status} />
+                <span className="sync-who"><span className="sync-name">{p.name}</span> <ProviderStatus status={p.status} /></span>
                 <span className="num muted">{p.items != null ? fmtInt(p.items) : '—'}</span>
                 <span className="muted sync-at">{p.at ? <time dateTime={p.at} title={fmtDateTime(p.at)}>{fmtAgo(p.at)}</time> : 'not run'}</span>
               </li>

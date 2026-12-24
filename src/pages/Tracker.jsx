@@ -221,8 +221,8 @@ function MyBets({ slate, go }) {
         title="No tracked bets yet"
         action={<button type="button" className="btn" onClick={() => go('/builder')}><Calculator {...ICON} /> Open the builder</button>}
       >
-        Save an accumulator in the builder, then press the ticket button in “Saved accumulators” to track it as a bet you placed.
-        It is graded automatically as its matches finish.
+        Press “Save &amp; track as placed” in the builder, or “Track as placed” on a BetPredict accumulator.
+        The bet is graded automatically as its matches finish.
       </EmptyState>
     )
   }

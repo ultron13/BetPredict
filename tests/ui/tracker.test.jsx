@@ -67,6 +67,8 @@ describe('Bet tracker', () => {
     const go = vi.fn()
     render(<Providers s={testSlate()}><Tracker slate={testSlate()} go={go} /></Providers>)
     expect(screen.getByText('No tracked bets yet')).toBeInTheDocument()
+    // T-3: the names of the buttons as they are now.
+    expect(screen.getByText(/“Save & track as placed” in the builder, or “Track as placed” on a BetPredict accumulator/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Open the builder' }))
     expect(go).toHaveBeenCalledWith('/builder')
   })
