@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X, RotateCcw } from 'lucide-react'
 import { ICON, IconButton } from './ui.jsx'
 import { fmtDateShort, slateToday } from '../lib/format.js'
@@ -7,47 +7,81 @@ import {
   STATUS_OPTIONS, TYPE_OPTIONS, OUTCOME_OPTIONS, AGREEMENT_OPTIONS, ODDS_OPTIONS, VALUE_OPTIONS, activeFilterCount,
 } from '../lib/matches.js'
 
+const count = (/** @type {number} */ n) => `${n} match${n === 1 ? '' : 'es'}`
+
+/** Scroll `strip` sideways so `el` is in its middle. @param {Element | null} strip @param {Element | null | undefined} el */
+function centreIn(strip, el) {
+  if (!strip || !el) return
+  const a = strip.getBoundingClientRect()
+  const b = el.getBoundingClientRect()
+  strip.scrollLeft += b.left + b.width / 2 - (a.left + a.width / 2)
+}
+
 /**
- * Rolling-history navigator: older/newer arrows plus a strip of retained days,
- * each showing its settled record. `dates` are newest first.
+ * One strip of days, oldest to newest, so the arrows and the strip run the same way: each retained
+ * day with its settled record. With `ahead` (Predictions) it runs on through today to the next days,
+ * which had a second date picker of their own (P-1, 2026-12-22). `dates` are newest first.
  */
 // Each day is named by its date, today's as "Today" (live 2026-12-14: the newest day was called
 // "Latest", beside the "Today Mon 14 Dec" switch, and read "Latest 105" with no date).
 /**
  * @typedef {{ date: string, settled?: number | null, won?: number | null, lost?: number | null, total?: number | null }} DayRow
+ * @typedef {ReadonlyArray<{ date: string, matches: number, tickets: number }>} Upcoming the next days' slate summaries
  * @typedef {ReadonlyArray<ReadonlyArray<string>>} Options [value, label] pairs
  */
-/** @param {{ dates: DayRow[], value?: string | null, onChange: (date: string) => void, today?: string }} props */
-export function DateNavigator({ dates, value, onChange, today = slateToday() }) {
-  const idx = dates.findIndex((d) => d.date === value)
+/**
+ * `ahead.days` are the next dates; one without a summary in `ahead.upcoming` has no previews yet
+ * and cannot be opened.
+ * @param {{ dates: DayRow[], value?: string | null, onChange: (date: string) => void, today?: string,
+ *   ahead?: { days: string[], upcoming: Upcoming } | null }} props
+ */
+export function DateNavigator({ dates, value, onChange, today = slateToday(), ahead = null }) {
   const stripRef = useRef(/** @type {HTMLDivElement | null} */ (null))
-  useEffect(() => {
-    stripRef.current?.querySelector('[aria-current="date"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
-  }, [value])
-  if (!dates.length) return null
-  const older = idx >= 0 && idx < dates.length - 1 ? dates[idx + 1]?.date ?? null : null
-  const newer = idx > 0 ? dates[idx - 1]?.date ?? null : null
+  const past = [...dates].reverse()
+  if (ahead && !dates.some((d) => d.date === today)) past.push({ date: today })
+  /** @type {Array<DayRow & { off?: boolean }>} */
+  const days = [...past, ...(ahead?.days ?? []).filter((d) => !dates.some((x) => x.date === d)).map((date) => {
+    const u = ahead?.upcoming.find((x) => x.date === date)
+    return u ? { date, total: u.matches } : { date, off: true }
+  })]
+  // Centre the chosen day, also once the days have loaded, moving the strip only and not the page.
+  useLayoutEffect(() => {
+    centreIn(stripRef.current, stripRef.current?.querySelector('[aria-current="date"]'))
+  }, [value, days.length])
+  if (!days.length) return null
+  const open = days.filter((d) => !d.off)
+  const idx = open.findIndex((d) => d.date === value)
+  const older = idx > 0 ? open[idx - 1]?.date ?? null : null
+  const newer = idx >= 0 ? open[idx + 1]?.date ?? null : null
   return (
-    <nav className="datenav" aria-label="Retained days">
+    <nav className="datenav" aria-label={ahead ? 'Days' : 'Retained days'}>
       <IconButton icon={ChevronLeft} label="Previous day" disabled={!older} onClick={() => { if (older) onChange(older) }} />
-      <div className="datenav-strip" ref={stripRef}>
-        {dates.map((d) => {
+      {/* The browser leaves a day reached with Tab where it is if an edge of it shows (WCAG 2.4.11).
+          Only for the keyboard: moving a day under a press would lose the click. */}
+      <div className="datenav-strip" ref={stripRef} onFocus={(e) => { if (e.target.matches(':focus-visible')) centreIn(e.currentTarget, e.target) }}>
+        {days.map((d) => {
           const on = d.date === value
+          const named = d.date === today ? 'Today' : d.date === ahead?.days[0] ? 'Tomorrow' : null
           return (
             <button
               type="button"
               key={d.date}
               className={`daychip ${on ? 'is-on' : ''}`}
               aria-current={on ? 'date' : undefined}
+              disabled={d.off}
+              title={d.off ? 'No previews for this day yet' : undefined}
               onClick={() => onChange(d.date)}
               // One name that starts with the visible text (WCAG 2.5.3). Built from separate
               // spans it read "Sat 12 Dec , 101 won 115 lost" (2026-12-13). A day with nothing
               // settled shows its match count with the word: a bare "107" beside "103–69" read
               // as a score (2026-12-14).
-              aria-label={`${d.date === today ? `Today, ${fmtDateShort(d.date)}` : fmtDateShort(d.date)}${d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${d.total} matches` : ''}`}
+              aria-label={`${named ? `${named}, ` : ''}${fmtDateShort(d.date)}${d.off ? ', no previews yet' : d.settled ? `, ${d.won} won ${d.lost} lost` : d.total != null ? `, ${count(d.total)}` : ''}`}
             >
-              <span className="daychip-day">{d.date === today ? 'Today' : fmtDateShort(d.date)}</span>
-              <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : d.total != null ? `${d.total} matches` : ''}</span>
+              <span className="daychip-day">{named ?? fmtDateShort(d.date)}</span>
+              {/* A day ahead keeps its count's room while it loads, so the strip does not move. */}
+              {d.off
+                ? <span className="daychip-rec num is-placeholder" aria-hidden="true">000 matches</span>
+                : <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : d.total != null ? count(d.total) : ''}</span>}
             </button>
           )
         })}

@@ -355,6 +355,7 @@ html { scroll-padding-top: 104px; }
   border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); cursor: pointer;
 }
 .daychip:hover { border-color: var(--line-strong); }
+.daychip:disabled { opacity: 0.55; cursor: default; }
 .daychip.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .daychip-day { font-weight: 600; font-size: 12px; white-space: nowrap; }
 /* Keeps the room of text that is still loading (the day switch's counts, the hit-rate note). */

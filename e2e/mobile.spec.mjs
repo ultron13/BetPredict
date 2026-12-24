@@ -226,7 +226,7 @@ test('at 375 px the page does not jump when its data arrives (CLS under 0.1)', a
 
 // Live 2026-12-14, after the slate was preloaded: CLS 0.155 on /predictions. The next days'
 // counts arrived after the page and wrapped "Tomorrow Tue 15 Dec 37" to two lines.
-test('at 375 px the day switch does not grow when the next days\' counts arrive (CLS under 0.1)', async ({ page }) => {
+test('at 375 px the days strip does not grow when the next days\' counts arrive (CLS under 0.1)', async ({ page }) => {
   await adult(page)
   await page.addInitScript(() => {
     /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls = 0
@@ -235,9 +235,12 @@ test('at 375 px the day switch does not grow when the next days\' counts arrive 
   await page.route(/tickets=count/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
   await page.goto('/predictions')
   await expect(page.locator('.match').first()).toBeVisible()
-  const sw = page.getByRole('group', { name: 'Day' })
+  const sw = page.getByRole('navigation', { name: 'Days', exact: true })
   const before = await sw.boundingBox()
-  await expect(sw.locator('.sporttab-count:not(.is-placeholder)').first()).toBeVisible()
+  await expect(sw.getByRole('button', { name: /^Tomorrow, .* match(es)?$/ })).toBeVisible()
+  // P-1: one date picker, with the chosen day in the middle of what shows, and days either side.
+  await expect(page.getByRole('group', { name: 'Day' })).toHaveCount(0)
+  await expect(sw.getByRole('button', { name: /^Today/ })).toBeInViewport({ ratio: 1 })
   await page.waitForTimeout(300)
   expect((await sw.boundingBox()).height).toBe(before.height)
   expect(await page.evaluate(() => /** @type {{ __cls: number }} */ (/** @type {unknown} */ (window)).__cls)).toBeLessThan(0.1)
