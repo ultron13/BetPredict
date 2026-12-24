@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Accumulators shows each size's estimated chance under it, and lists 10 legs or more apart as
+  "Long shots" with a reminder that one losing leg loses the ticket.
 - Predictions has one date picker instead of two: a strip from the past days through today to the
   next two. On every page the days now run oldest to newest, the same way as the arrows.
 - The menu is grouped into Today, Your bets and Track record, with Responsible gambling always in

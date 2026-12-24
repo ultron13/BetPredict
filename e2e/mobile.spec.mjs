@@ -99,11 +99,11 @@ test('UI-RESP-01 at 320 px: no page scrolls sideways; top-bar buttons are at lea
 test('E2E-12 at 375 px: accumulator sizes and tickets, Results and the stale notice fit the screen', async ({ page }) => {
   await adult(page)
   await page.goto('/accumulators')
-  await expect(page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: '6 selections', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: /^6 selections/ })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('group', { name: 'Tickets for 6 selections' }).getByRole('button', { name: 'Ticket 2' }).click()
   await expect(page.getByRole('article', { name: '6-selection accumulator, ticket 2' })).toBeVisible()
   await noSideways(page)
-  await page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: '30 selections', exact: true }).click()
+  await page.getByRole('group', { name: 'Accumulator size' }).getByRole('button', { name: /^30 selections/ }).click()
   await expect(page.getByText('Not enough selections for 30 legs', { exact: true })).toBeVisible()
   await noSideways(page)
   await page.goto(`/results?date=${YESTERDAY}`)
@@ -374,4 +374,27 @@ test('on a short phone the menu scrolls and Responsible gambling stays in view',
   await last.scrollIntoViewIfNeeded()
   await expect(last).toBeInViewport({ ratio: 1 })
   await expect(menu.getByRole('link', { name: 'Responsible gambling' })).toBeInViewport({ ratio: 1 })
+})
+
+// UX review A-2 (2026-12-22): each size shows its chance; the longest must fit its button.
+test('at 320 and 375 px every accumulator size and its chance fit, down to 1 in millions', async ({ page }) => {
+  await adult(page)
+  await page.route(/\/api\/slate\?/, async (route) => {
+    const res = await route.fetch()
+    const slate = await res.json()
+    for (const a of slate.accumulators ?? []) if (a.size !== 6) Object.assign(a, { status: 'built', combinedProb: 0.52 ** a.size })
+    await route.fulfill({ response: res, json: slate })
+  })
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 740 })
+    await page.goto('/accumulators')
+    const sizes = page.getByRole('group', { name: 'Accumulator size' })
+    await expect(sizes.getByRole('button', { name: '30 selections, 1 in 330m' })).toBeVisible()
+    const cut = await sizes.getByRole('button').evaluateAll((bs) => bs.filter((b) => {
+      const t = b.querySelector('small')
+      return t && t.getBoundingClientRect().width > b.getBoundingClientRect().width
+    }).map((b) => b.textContent))
+    expect(cut, `${width} px`).toEqual([])
+    await noSideways(page)
+  }
 })
