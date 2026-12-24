@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { Panel, Figure, EmptyState, LoadingSkeleton, TableScroll } from './ui.jsx'
 import { Select } from './filters.jsx'
+import { Plot } from './charts.jsx'
 import { fetchJson } from '../lib/api.js'
 import { fmtInt, fmtDayMonth } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
@@ -94,31 +95,36 @@ function useBacktest(filters) {
 }
 
 /**
- * Cumulative flat-stake profit per day as a small line, with its numbers for screen readers.
+ * Cumulative flat-stake profit over the days with a priced pick, with a units scale and its
+ * numbers for screen readers. Days without a priced pick are left out: they drew a flat line
+ * that read as breaking even (AN-2, 2026-12-22).
  * @param {{ daily: BacktestReport['daily'] }} props
  */
 export function ProfitLine({ daily }) {
-  const pts = daily.filter((d) => d.staked > 0 || d.n > 0)
-  if (pts.length < 2) return <p className="muted chart-empty">Not enough priced days to draw the running profit.</p>
-  const W = 600
-  const H = 140
+  const pts = daily.filter((d) => d.staked > 0)
+  const first = pts[0]
+  const last = pts[pts.length - 1]
+  if (!first || !last) return <p className="muted chart-empty">No running profit to draw: none of these picks had a real price.</p>
+  if (pts.length < 2) return <p className="muted chart-empty">The running profit needs at least two days with priced picks; there is one so far.</p>
   const ys = pts.map((d) => d.cumulative)
   const lo = Math.min(0, ...ys)
   const hi = Math.max(0, ...ys)
   const span = hi - lo || 1
-  const x = (/** @type {number} */ i) => (i / (pts.length - 1)) * (W - 8) + 4
-  const y = (/** @type {number} */ v) => H - 6 - ((v - lo) / span) * (H - 12)
-  const path = pts.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d.cumulative).toFixed(1)}`).join(' ')
-  const first = pts[0]
-  const last = pts[pts.length - 1]
-  if (!first || !last) return null
+  const x = (/** @type {number} */ i) => (i / (pts.length - 1)) * 100
+  const y = (/** @type {number} */ v) => ((hi - v) / span) * 100
+  const path = pts.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(d.cumulative).toFixed(2)}`).join(' ')
+  // Zero is always labelled; the highest and lowest only where they do not sit on top of it.
+  const ticks = [[y(0), '0 u'], ...[hi, lo].filter((v) => Math.abs(v) / span > 0.12).map((v) => [y(v), unitsText(v)])]
   return (
-    <figure className="bt-profit">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Running profit at one unit per priced pick: ${unitsText(last.cumulative)} after ${pts.length} days`} preserveAspectRatio="none">
-        <line x1="0" x2={W} y1={y(0)} y2={y(0)} className="bt-zero" />
-        <path d={path} className={`bt-line ${last.cumulative >= 0 ? 'is-pos' : 'is-neg'}`} fill="none" />
-      </svg>
-      <figcaption className="bt-profit-axis"><span>{fmtDayMonth(first.date)}</span><span>{fmtDayMonth(last.date)}</span></figcaption>
+    <figure className="chart bt-profit">
+      <Plot
+        ticks={ticks}
+        xLabels={[fmtDayMonth(first.date), fmtDayMonth(last.date)]}
+        label={`Running profit at one unit per priced pick: ${unitsText(last.cumulative)} after ${pts.length} days with priced picks`}
+      >
+        <line x1="0" x2="100" y1={y(0)} y2={y(0)} className="zero" vectorEffect="non-scaling-stroke" />
+        <path d={path} className={`line ${last.cumulative >= 0 ? 'line--pos' : 'line--neg'}`} vectorEffect="non-scaling-stroke" />
+      </Plot>
       <table className="sr-only">
         <caption>Running profit by day</caption>
         <thead><tr><th scope="col">Day</th><th scope="col">Profit</th><th scope="col">Running total</th></tr></thead>

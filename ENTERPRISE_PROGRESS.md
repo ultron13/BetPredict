@@ -53,8 +53,8 @@ prices, the help table (iteration 96), the Builder's fair prices and totals (ite
 focus ring and page titles (iteration 98), the track record per source (iteration 99), the
 status page (iteration 100), the tracker's accumulator history (iteration 101), the
 Overview's top picks (iteration 102), and the menu's sections and the phone "Snapshot" label
-(iteration 103), the single date picker on Predictions (iteration 104) and the
-accumulator sizes (iteration 105). The
+(iteration 103), the single date picker on Predictions (iteration 104), the
+accumulator sizes (iteration 105) and the backtest's profit chart (iteration 106). The
 review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
@@ -1324,6 +1324,11 @@ running fully in production. Not out of scope; not to be started early.
   more under "Long shots" with "One losing leg loses the whole ticket". Styles in
   `src/pages/accumulators.css`. Tests: `accumulators.test.jsx`, `mobile.spec.mjs`,
   `features.spec.mjs`. Limit: the chance is ticket 1's; the other tickets of a size differ.
+- [x] **The backtest's profit chart (iteration 106, 2026-12-24).** UX review AN-2. With no priced
+  picks it drew a flat green line that read as breaking even. `ProfitLine` in `backtest.jsx` now
+  plots only days with a priced pick, says why when there are fewer than two, and uses the shared
+  `Plot` from `charts.jsx` for a scale in units (zero, highest, lowest). Tests: `backtest.test.jsx`.
+  Limit: days are evenly spaced, so a gap between priced days does not show.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
