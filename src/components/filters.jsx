@@ -81,7 +81,7 @@ export function DateNavigator({ dates, value, onChange, today = slateToday(), ah
               {/* A day ahead keeps its count's room while it loads, so the strip does not move. */}
               {d.off
                 ? <span className="daychip-rec num is-placeholder" aria-hidden="true">000 matches</span>
-                : <span className="daychip-rec num" aria-hidden="true">{d.settled ? `${d.won}–${d.lost}` : d.total != null ? count(d.total) : ''}</span>}
+                : <span className="daychip-rec num" aria-hidden="true">{d.settled ? <>{d.won}<i> won</i><b>W</b> · {d.lost}<i> lost</i><b>L</b></> : d.total != null ? count(d.total) : ''}</span>}
             </button>
           )
         })}

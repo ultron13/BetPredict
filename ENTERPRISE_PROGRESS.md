@@ -56,7 +56,7 @@ Overview's top picks (iteration 102), and the menu's sections and the phone "Sna
 (iteration 103), the single date picker on Predictions (iteration 104), the
 accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
 tables (iteration 107), and the source names on the Overview (iteration 108). P3s fixed
-too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112). The review's other P2 and P3 findings are in the file.
+too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1362,6 +1362,11 @@ running fully in production. Not out of scope; not to be started early.
   button named after its box, and sending the form hides the password again so browsers do not
   keep it as ordinary text. The builder's currency picker has a visible label, and "No symbol" is
   now "None" there and in the tracker. Tests: `account.test.jsx`, `builder.test.jsx`.
+- [x] **Two counts say what they count (iteration 113, 2026-12-24).** UX review P-2 and P-4 (in
+  part). A past day on the strip read "1–0": now "1 won · 0 lost", or "1W · 0L" up to 720 px. The
+  expert count read "2/2 Arsenal": now "2 of 2 experts: Arsenal", also on the Overview. Tests:
+  `date-navigator-names.test.jsx`, `components.test.jsx`, `dashboard.test.jsx`. Left from P-4: the
+  model's badge sits among the experts' badges.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
