@@ -406,6 +406,7 @@ export default function App() {
                 <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
               </a>
               <AccountMenu />
+              {features.assistant === undefined && !breakUntil && <span className="icon-btn is-placeholder" aria-hidden="true" />}
               {features.assistant && !breakUntil && (
                 <IconButton icon={Sparkles} label={assistantOpen ? 'Close assistant' : 'Ask the assistant'} active={assistantOpen} aria-expanded={assistantOpen} onClick={() => setAssistantOpen((o) => !o)} />
               )}

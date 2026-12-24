@@ -79,6 +79,23 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
         <FeaturedAccaPanel slate={slate} stats={stats} go={go} />
         <ConsensusPanel matches={matches} go={go} />
 
+        <Panel title="Where experts weigh in" meta={`${fmtInt(matches.filter((m) => m.consensus.n > 0).length)} matches with an external match-result verdict`}
+          actions={<button type="button" className="btn btn--ghost" onClick={() => go('/insights')}>Compare all</button>}
+        >
+          {expertMatches.length ? (
+            <ul className="compact-list">
+              {expertMatches.map((m) => (
+                <li key={`${m.sportKey}:${m.id}`}>
+                  <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
+                  <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No expert verdicts on this slate">{matches.some((m) => (m.tips ?? []).some((t) => t.source === 'model' && !t.retired)) ? 'Only the model has picks for these matches.' : 'No expert source has given a match-result verdict on this slate yet.'}</EmptyState>
+          )}
+        </Panel>
+
         <Panel
           title="Accuracy by source"
           meta="Headline picks graded over the retained window. Void and pending excluded."
@@ -100,52 +117,38 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
           </ul>
         </Panel>
 
-        <Panel title="Accuracy by sport" meta="Headline picks, retained window.">
-          <AccuracyBars rows={toRows(stats?.bySport, (key) => sportMeta(key).name)} caption="Hit rate by sport" empty={barsEmpty} />
-        </Panel>
+        {/* Two short panels beside the tall list above (O-7: they left holes in the grid). */}
+        <div className="overview-stack">
+          <Panel title="Accuracy by sport" meta="Headline picks, retained window.">
+            <AccuracyBars rows={toRows(stats?.bySport, (key) => sportMeta(key).name)} caption="Hit rate by sport" empty={barsEmpty} />
+          </Panel>
 
-        <Panel title="Where experts weigh in" meta={`${fmtInt(matches.filter((m) => m.consensus.n > 0).length)} matches with an external match-result verdict`}
-          actions={<button type="button" className="btn btn--ghost" onClick={() => go('/insights')}>Compare all</button>}
-        >
-          {expertMatches.length ? (
-            <ul className="compact-list">
-              {expertMatches.map((m) => (
-                <li key={`${m.sportKey}:${m.id}`}>
-                  <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
-                  <ConsensusIndicator consensus={m.consensus} home={m.home} away={m.away} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="No expert verdicts on this slate">{matches.some((m) => (m.tips ?? []).some((t) => t.source === 'model' && !t.retired)) ? 'Only the model has picks for these matches.' : 'No expert source has given a match-result verdict on this slate yet.'}</EmptyState>
-          )}
-        </Panel>
-
-        <Panel title="Recently settled" meta="Latest results written to the ledger for this slate">
-          {settledRecent.length ? (
-            <ul className="compact-list">
-              {settledRecent.map((m) => (
-                <li key={`${m.sportKey}:${m.id}`}>
-                  <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
-                  <span className="compact-meta">
-                    <SourceBadge id={m.result?.tip?.source} />
-                    <ResultBadge status={m.status} score={m.result?.score} />
-                    <span className="muted">{fmtDateTime(m.result?.settledAt)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : hiddenSettled > 0 ? (
-            <EmptyState
-              title="Finished games are on Results"
-              action={<button type="button" className="btn" onClick={() => go('/results')}>Open Results &amp; history</button>}
-            >
-              {hiddenSettled} game{hiddenSettled === 1 ? '' : 's'} on this slate {hiddenSettled === 1 ? 'has' : 'have'} finished. Today's pages list upcoming games only.
-            </EmptyState>
-          ) : (
-            <EmptyState title="Nothing settled on this slate yet">Results are graded by the daily settlement run once final scores are published.</EmptyState>
-          )}
-        </Panel>
+          <Panel title="Recently settled" meta="Latest results written to the ledger for this slate">
+            {settledRecent.length ? (
+              <ul className="compact-list">
+                {settledRecent.map((m) => (
+                  <li key={`${m.sportKey}:${m.id}`}>
+                    <span className="compact-match">{m.home} <span className="muted">v</span> {m.away}</span>
+                    <span className="compact-meta">
+                      <SourceBadge id={m.result?.tip?.source} />
+                      <ResultBadge status={m.status} score={m.result?.score} />
+                      <span className="muted">{fmtDateTime(m.result?.settledAt)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : hiddenSettled > 0 ? (
+              <EmptyState
+                title="Finished games are on Results"
+                action={<button type="button" className="btn" onClick={() => go('/results')}>Open Results &amp; history</button>}
+              >
+                {hiddenSettled} game{hiddenSettled === 1 ? '' : 's'} on this slate {hiddenSettled === 1 ? 'has' : 'have'} finished. Today's pages list upcoming games only.
+              </EmptyState>
+            ) : (
+              <EmptyState title="Nothing settled on this slate yet">Results are graded by the daily settlement run once final scores are published.</EmptyState>
+            )}
+          </Panel>
+        </div>
       </div>
       <RgNotice go={go} />
     </div>
