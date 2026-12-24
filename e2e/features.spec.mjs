@@ -298,7 +298,7 @@ test('on a laptop the backtest tables show every column without scrolling sidewa
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/analytics')
-    await expect(page.getByRole('table', { name: 'By provider' })).toBeVisible()
+    await expect(page.getByRole('table', { name: 'By provider', exact: true })).toBeVisible()
     const cut = await page.locator('.bt-table').evaluateAll((ts) => ts
       .filter((t) => t.parentElement && t.parentElement.scrollWidth > t.parentElement.clientWidth + 1)
       .map((t) => t.querySelector('caption')?.textContent))
