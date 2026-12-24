@@ -364,6 +364,10 @@ html { scroll-padding-top: 104px; }
 .is-placeholder { visibility: hidden; }
 .daychip-rec { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
 .daychip.is-on .daychip-rec { color: var(--on-accent); }
+/* "1 won · 0 lost", or "1W · 0L" where the strip is narrow (P-2). */
+.daychip-rec i, .daychip-rec b { font: inherit; }
+.daychip-rec b { display: none; }
+@media (max-width: 720px) { .daychip-rec i { display: none; } .daychip-rec b { display: inline; } }
 
 .sporttabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--line); }
 .sporttab {

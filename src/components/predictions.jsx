@@ -171,7 +171,7 @@ export function ConsensusIndicator({ consensus: c, home, away }) {
     body = (
       <span className={`cons cons--${c.status}`}>
         <Users {...ICON} size={14} />
-        <span className="num">{max}/{c.n}</span> {outcomeName(c.outcome, home, away)}
+        <span className="num">{c.n === 1 ? '1 expert' : `${max} of ${c.n} experts`}:</span> {outcomeName(c.outcome, home, away)}
         {indep != null && <span className="cons-indep num" title="These sources often pick alike, so together they count as fewer independent opinions."> (≈ {indep} independent)</span>}
       </span>
     )

@@ -627,7 +627,7 @@ describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measur
     expect(screen.getByText(/count as fewer independent opinions/)).toBeInTheDocument()
     r.unmount()
     r = wrap(<ConsensusIndicator consensus={consensus} home="Derby" away="Stoke" />)
-    expect(document.body.textContent).toContain('3/3 Derby (≈ 1.4 independent)')
+    expect(document.body.textContent).toContain('3 of 3 experts: Derby (≈ 1.4 independent)')
     r.unmount()
     r = wrap(<IndependenceNote consensus={consensus} />)
     expect(document.body.textContent).toBe('Agreement is not a probability: 3 of 3 sources agreeing does not mean a 100% chance. These sources pick alike (measured over 140 matches), so 3 of them count as about 1.4 independent opinions.')

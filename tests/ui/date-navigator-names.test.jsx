@@ -42,8 +42,14 @@ describe('DateNavigator shows what an unsettled day\'s number is (live 2026-12-1
   it('says "matches" after the count, and a won–lost record once something settled', () => {
     const dates = [{ date: '2026-12-14', settled: 0, won: 0, lost: 0, total: 107 }, { date: '2026-12-13', settled: 172, won: 103, lost: 69, total: 800 }, { date: '2026-12-12', settled: 0, won: 0, lost: 0 }]
     const { container } = render(<DateNavigator dates={dates} value="2026-12-14" onChange={vi.fn()} today="2026-12-14" />)
-    const recs = [...container.querySelectorAll('.daychip-rec')].map((e) => e.textContent)
-    expect(recs).toEqual(['', '103–69', '107 matches'])
+    // Words on a wide screen (<i>), letters on a phone (<b>): the stylesheet shows one (P-2).
+    const read = (/** @type {string} */ hidden) => [...container.querySelectorAll('.daychip-rec')].map((e) => {
+      const copy = /** @type {HTMLElement} */ (e.cloneNode(true))
+      copy.querySelectorAll(hidden).forEach((x) => x.remove())
+      return copy.textContent
+    })
+    expect(read('b')).toEqual(['', '103 won · 69 lost', '107 matches'])
+    expect(read('i')).toEqual(['', '103W · 69L', '107 matches'])
   })
 })
 

@@ -121,11 +121,11 @@ describe('prediction badges', () => {
     rerender(<ConsensusIndicator consensus={partial({ status: 'split', counts: { home: 1, draw: 0, away: 1 }, n: 2 })} home="A" away="B" />)
     expect(screen.getByText(/Experts split 1–1$/)).toBeInTheDocument()
     rerender(<ConsensusIndicator consensus={partial({ status: 'majority', outcome: 'away', counts: { home: 1, draw: 0, away: 2 }, n: 3, marketDisagrees: true, modelDisagrees: true })} home="A" away="B" />)
-    expect(screen.getByText('2/3')).toBeInTheDocument()
+    expect(screen.getByText('2 of 3 experts:')).toBeInTheDocument() // P-4: it read "2/3"
     expect(screen.getByText('Market differs')).toBeInTheDocument()
     expect(screen.getByText('Model differs')).toBeInTheDocument()
     rerender(<ConsensusIndicator consensus={partial({ status: 'single', outcome: 'draw', counts: { home: 0, draw: 1, away: 0 }, n: 1 })} home="A" away="B" />)
-    expect(screen.getByText(/Draw/)).toBeInTheDocument()
+    expect(screen.getByText(/Draw/)).toHaveTextContent('1 expert: Draw')
     rerender(<ConsensusIndicator consensus={partial({ status: 'single', outcome: 'home', counts: { home: 1, draw: 0, away: 0 }, n: 1 })} home="A" away="B" />)
     expect(screen.getByText(/A$/)).toBeInTheDocument()
   })
