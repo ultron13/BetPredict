@@ -59,7 +59,8 @@ tables (iteration 107), the source names on the Overview (iteration 108), and th
 ticket's place on phones (iteration 114). P3s fixed
 too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113), Results' first day
 and the assistant's disclaimer (115), two wordings (116), the filters and percentages (117), the top bar and
-Overview grid (118), and admin warnings and the bar beside the assistant (119). The review's other P2 and P3 findings are in the file.
+Overview grid (118), admin warnings and the bar beside the assistant (119), and
+badges and kick-off times on Predictions (120). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1414,6 +1415,11 @@ running fully in production. Not out of scope; not to be started early.
   title was already gone (measured at 900 to 1720 px), but at 1024 px the bar ran 11 px under the
   open panel: below 480 px of page width its gaps shrink and "Sign in" becomes its icon. Tests:
   `admin.test.jsx`, `features.spec.mjs`.
+- [x] **Badges by kind, and unzoned kick-offs marked (iteration 120, 2026-12-24).** UX review P-5
+  and the rest of P-4. A match row lists the experts' badges first, then "Model" and "Market"
+  with theirs, so "2 of 2 experts" is no longer followed by three like badges. A kick-off with no
+  UTC instant says "source time" in the list, not only in the open row. Tests:
+  `match-stats.test.jsx`. Limit: the Overview's top picks do not carry the mark.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

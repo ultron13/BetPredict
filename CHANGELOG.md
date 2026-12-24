@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- On Predictions the model's and the bookmakers' badges stand apart from the experts', and a
+  kick-off whose source states no time zone says "source time".
 - The top bar's buttons keep their place while a page loads, and the Overview's panels fill
   their rows on a wide screen.
 - On a wide screen Predictions shows three filters; the other five are behind "More filters",
