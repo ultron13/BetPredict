@@ -86,7 +86,9 @@ describe('ADM-08 admin console', () => {
     expect(within(quality).getByLabelText('Pipeline objectives: Missed (look soon)')).toBeInTheDocument()
     expect(within(quality).getByText('Met · 35 min')).toBeInTheDocument()
     expect(within(quality).getByText('Missed (look soon) · 3 h')).toBeInTheDocument()
-    expect(within(quality).getByText('Off')).toBeInTheDocument()
+    // AD-1: "Off" stands out from the healthy figures
+    expect(within(quality).getByText('Off').closest('.figure')).toHaveClass('figure--warn')
+    expect(within(quality).getByText('Met · 35 min').closest('.figure')).toHaveClass('figure--won')
     expect(within(quality).getByText('no published football model')).toBeInTheDocument()
     expect(within(quality).getByText(/of 270 over 2 retained days/)).toBeInTheDocument()
     expect(within(quality).getByText(/sk: page may have changed/)).toBeInTheDocument()

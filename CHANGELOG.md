@@ -284,6 +284,8 @@ Plan IDs (V-nn) refer to `docs/vercel/PLAN.md`.
 - `docs/operations.md` became `docs/BACKUP_AND_RECOVERY.md`, with recovery objectives added.
 
 **Fixed**
+- The admin page's warning figures ("Backup: Off", "Without a price") are shown in the warning
+  colour, and the top bar no longer runs under the open assistant on a tablet-sized screen.
 - The top bar's Sign in button had no accessible name on screens up to 720 px (B-42).
 - Keyboard focus no longer drops to the page in the two-step sign-in steps; the code hint is
   linked to its field (B-43).

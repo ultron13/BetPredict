@@ -58,8 +58,8 @@ accumulator sizes (iteration 105), and the backtest's profit chart (iteration 10
 tables (iteration 107), the source names on the Overview (iteration 108), and the
 ticket's place on phones (iteration 114). P3s fixed
 too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113), Results' first day
-and the assistant's disclaimer (115), two wordings (116), the filters and percentages (117), and the top bar and
-Overview grid (118). The review's other P2 and P3 findings are in the file.
+and the assistant's disclaimer (115), two wordings (116), the filters and percentages (117), the top bar and
+Overview grid (118), and admin warnings and the bar beside the assistant (119). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1407,6 +1407,13 @@ running fully in production. Not out of scope; not to be started early.
   so no cell is empty at two or three columns. Tests: `mobile.spec.mjs`, `features.spec.mjs`.
   Limit: the room kept is the "Sign in" button's; for a signed-in user on a wide screen the bar
   still moves a little when the smaller account icon replaces it.
+- [x] **Admin warnings stand out, and the bar fits beside the assistant (iteration 119,
+  2026-12-24).** UX review AD-1 and the rest of AS-1. The "warn" figure style was used but never
+  defined, so "Without a price" and "Tipped, no result source" were not highlighted either; it now
+  exists, and the pipeline objectives use it for "Off" and "Missed (look soon)". AS-1's hidden
+  title was already gone (measured at 900 to 1720 px), but at 1024 px the bar ran 11 px under the
+  open panel: below 480 px of page width its gaps shrink and "Sign in" becomes its icon. Tests:
+  `admin.test.jsx`, `features.spec.mjs`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
