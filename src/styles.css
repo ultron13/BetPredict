@@ -919,21 +919,6 @@ kbd {
      below (sizes, tickets, day switch) are more specific and keep their layout. */
   .segmented { flex-wrap: wrap; overflow-x: visible; }
 }
-/* The accumulator size and ticket pickers are short, fixed sets: on a phone they wrap into a
-   grid rather than scrolling sideways behind a hidden scrollbar, so Ticket 6 and size 30 are
-   always visible. */
-@media (max-width: 520px) {
-  .segmented.acca-tickets { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; width: 100%; }
-  .segmented.acca-tickets button { justify-content: center; min-height: 44px; }
-  /* The day switch (Today · Tomorrow · day after · Mixed, I-20/I-21): 2 × 2, every day visible. */
-  .segmented.day-switch { display: grid; grid-template-columns: repeat(2, 1fr); overflow: visible; width: 100%; }
-  /* At 320 px "Tomorrow Thu 10 Dec 12" is wider than a column: let it wrap (B-33, 1.4.10). */
-  .segmented.day-switch button { justify-content: center; min-height: 44px; min-width: 0; flex-wrap: wrap; white-space: normal; text-align: center; }
-  /* Two lines' room whatever the text: on a 412 px phone "Tomorrow Sat 19 Dec" and its count fit
-     one line to within a pixel, so the count's arrival or the font swap flipped it between one
-     line and two and moved the page (CLS 0.18 on Predictions, 2026-12-18). */
-  .segmented.day-switch button { min-height: 54px; }
-}
 /* The palette's own frame shows focus; the input inside needs no second ring. */
 .palette-search input:focus-visible { box-shadow: none; }
 .palette-search:focus-within { box-shadow: inset 0 -2px 0 var(--link); }

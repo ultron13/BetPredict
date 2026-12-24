@@ -55,7 +55,8 @@ status page (iteration 100), the tracker's accumulator history (iteration 101), 
 Overview's top picks (iteration 102), and the menu's sections and the phone "Snapshot" label
 (iteration 103), the single date picker on Predictions (iteration 104), the
 accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
-tables (iteration 107), and the source names on the Overview (iteration 108). P3s fixed
+tables (iteration 107), the source names on the Overview (iteration 108), and the
+ticket's place on phones (iteration 114). P3s fixed
 too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111), two on forms (112), two counts on Predictions (113). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
@@ -1367,6 +1368,13 @@ running fully in production. Not out of scope; not to be started early.
   expert count read "2/2 Arsenal": now "2 of 2 experts: Arsenal", also on the Overview. Tests:
   `date-navigator-names.test.jsx`, `components.test.jsx`, `dashboard.test.jsx`. Left from P-4: the
   model's badge sits among the experts' badges.
+- [x] **The ticket comes sooner on phones (iteration 114, 2026-12-24).** UX review A-3. At 375 px
+  the ticket began at 596 px; now at 424 px. The day switch and the ticket picker take one row
+  each (dates under the day names, tickets as numbers beside "Ticket"), and the "tickets posted"
+  note follows the ticket, except for provisional tickets, which still change. The review's two
+  dropdowns were not used: they would hide each size's chance and the long-shot warning. Phone
+  styles moved to `src/pages/accumulators.css`. Test: `mobile.spec.mjs` (375 and 320 px). Limit:
+  the day switch no longer shows match counts on phones.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

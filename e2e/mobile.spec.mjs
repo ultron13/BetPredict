@@ -448,3 +448,20 @@ test('at 320 px the sign-in form stays inside its dialog, with the password show
     await dialog.getByRole('button', { name: button }).click()
   }
 })
+
+// UX review A-3 (2026-12-22): the ticket began about 600 px down, below three pickers and a note.
+test('on a phone the accumulator ticket starts in the upper part of the screen, and every picker fits', async ({ page }) => {
+  await adult(page)
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 740 })
+    await page.goto('/accumulators')
+    const title = page.getByRole('heading', { level: 2, name: /^6-selection accumulator/ })
+    await expect(title).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Day' }).getByRole('button', { name: /^Tomorrow/ })).toBeEnabled()
+    const y = await title.evaluate((e) => e.getBoundingClientRect().top)
+    expect(y, `${width} px`).toBeLessThan(440)
+    const cut = await page.locator('.day-switch button, .acca-tickets button').evaluateAll((bs) => bs.filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent))
+    expect(cut, `${width} px`).toEqual([])
+    await noSideways(page)
+  }
+})
