@@ -44,7 +44,7 @@ export function TopPicksPanel({ matches, date, go }) {
       title={date === today ? "Today's top picks" : `Top picks for ${fmtDateShort(date)}`}
       meta="The strongest picks still to start: expert and model agreement first, then the estimated chance."
       id="dash-top"
-      actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Past record</button>}
+      actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Performance</button>}
     >
       {picks.length ? (
         <ol className="compact-list">

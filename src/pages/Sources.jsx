@@ -27,7 +27,8 @@ export function SettlementCoverage({ coverage, loading = false }) {
       </p>
       <p className="panel-pad muted">
         {/* ODbL 1.0 attribution, as www.openligadb.de/lizenz asks (I-24). */}
-        Daten von OpenLigaDB (<a href="https://www.openligadb.de" target="_blank" rel="noreferrer">www.openligadb.de</a>), lizenziert unter ODbL 1.0
+        Data from OpenLigaDB, licensed under ODbL 1.0.{' '}
+        <span lang="de">Daten von OpenLigaDB (<a href="https://www.openligadb.de" target="_blank" rel="noreferrer">www.openligadb.de</a>), lizenziert unter ODbL 1.0</span>
       </p>
       <TableScroll className="table-scroll">
         <table className="data-table" aria-label="Settlement coverage per competition">

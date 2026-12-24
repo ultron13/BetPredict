@@ -83,7 +83,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
           title="Accuracy by source"
           meta="Headline picks graded over the retained window. Void and pending excluded."
           className="span-2"
-          actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Full analysis <ArrowUpRight {...ICON} size={14} /></button>}
+          actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Performance <ArrowUpRight {...ICON} size={14} /></button>}
         >
           <AccuracyBars rows={toRows(stats?.bySource, (key) => sourcesMap[key]?.name || key)} caption="Hit rate by source" empty={barsEmpty} />
         </Panel>

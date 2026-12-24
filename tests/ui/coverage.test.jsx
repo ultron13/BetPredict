@@ -34,6 +34,8 @@ describe('I-03 settlement coverage in the UI', () => {
     expect(screen.getByText(/OpenLigaDB \(Champions, Europa and Conference League\)/)).toBeInTheDocument()
     const credit = screen.getByText(/Daten von OpenLigaDB/)
     expect(credit).toHaveTextContent('Daten von OpenLigaDB (www.openligadb.de), lizenziert unter ODbL 1.0')
+    expect(credit).toHaveAttribute('lang', 'de')
+    expect(credit.parentElement).toHaveTextContent(/^Data from OpenLigaDB, licensed under ODbL 1\.0\./) // S-3
     expect(within(credit).getByRole('link', { name: 'www.openligadb.de' })).toHaveAttribute('href', 'https://www.openligadb.de')
   })
   it('says so when coverage was not reported or there are no gaps', () => {
