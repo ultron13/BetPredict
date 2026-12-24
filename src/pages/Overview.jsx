@@ -56,7 +56,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
         <dl className="figures">
           <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sport${slate.sports.length === 1 ? "" : "s"} on this slate${elsewhere ? ` · ${fmtInt(elsewhere)} more counted on another day` : ''}`} />
           <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
-          <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={`${fmtInt(k.awaitingTipped)} tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result`} />
+          <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={k.awaitingTipped ? `${fmtInt(k.awaitingTipped)} more tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result` : 'Not started yet'} />
           <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
           {/* Same meaning as Results: tipped and not yet graded. Untipped matches are named apart. */}
           {/* Nothing tipped reads as such, and one untipped match "has" (live 2026-12-15, Thu 17 Dec). */}
@@ -94,7 +94,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
               <li key={p.id}>
                 <span className="sync-who"><span className="sync-name">{p.name}</span> <ProviderStatus status={p.status} /></span>
                 <span className="num muted">{p.items != null ? fmtInt(p.items) : '—'}</span>
-                <span className="muted sync-at">{p.at ? <time dateTime={p.at} title={fmtDateTime(p.at)}>{fmtAgo(p.at)}</time> : 'not run'}</span>
+                <span className="muted sync-at">{p.at ? <time dateTime={p.at} title={fmtDateTime(p.at)}>{fmtAgo(p.at)}</time> : p.status === 'unrecorded' ? '—' : 'not run'}</span>
               </li>
             ))}
           </ul>

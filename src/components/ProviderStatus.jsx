@@ -22,6 +22,8 @@ const STATUS = {
   skipped: { Icon: CirclePause, label: 'Not configured' }, // slates before B10
   inactive: { Icon: CirclePause, label: 'Inactive' },
   unavailable: { Icon: CirclePause, label: 'Not available' }, // the model, until one is validated
+  // Items on the slate, and no record of the run that brought them.
+  unrecorded: { Icon: CircleDashed, label: 'Run not recorded' },
   unreported: { Icon: CircleDashed, label: 'Not reported' },
 }
 
@@ -91,8 +93,9 @@ export function providerRows(slate, matches) {
       return { ...p, status: 'inactive', at: null, error: null, note: `${retired} placeholder ${retired === 1 ? 'pick' : 'picks'} retired: not predictions`, items }
     }
     // "No items" beside the items earlier runs left reads as a contradiction (live 2026-12-14:
-    // SoccerVital, all of the day's matches kicked off, 73 picks on the slate).
-    const status = rep?.status === 'empty' && items > 0 ? 'kept' : rep?.status ?? 'unreported'
+    // SoccerVital, all of the day's matches kicked off, 73 picks on the slate). So does "Not
+    // reported" beside a count (O-6): the items came from a run this slate has no record of.
+    const status = rep?.status === 'empty' && items > 0 ? 'kept' : rep?.status ?? (items > 0 ? 'unrecorded' : 'unreported')
     const note = [rep?.note, validationNote(rep)].filter(Boolean).join('. ') || null
     return { ...p, status, at: rep?.at ?? null, error: rep?.error ?? null, note, items }
   })

@@ -55,8 +55,8 @@ status page (iteration 100), the tracker's accumulator history (iteration 101), 
 Overview's top picks (iteration 102), and the menu's sections and the phone "Snapshot" label
 (iteration 103), the single date picker on Predictions (iteration 104), the
 accumulator sizes (iteration 105), and the backtest's profit chart (iteration 106) and
-tables (iteration 107), and the source names on the Overview (iteration 108). Two P3s on
-gambling help (iteration 109) and two on Accumulators (iteration 110) are fixed too. The review's other P2 and P3 findings are in the file.
+tables (iteration 107), and the source names on the Overview (iteration 108). P3s fixed
+too: two on gambling help (iteration 109), two on Accumulators (110), two on the Overview (111). The review's other P2 and P3 findings are in the file.
 
 **Go-live blockers for the owner (GO_LIVE_COMPLIANCE):** (iteration 79 switched the three sources
 off by default, `SOURCE_TERMS=enforce`; what remains is the owner's: written permission, or
@@ -1352,6 +1352,11 @@ running fully in production. Not out of scope; not to be started early.
   without an AI summary filled a callout to say so; it is now one line (`noSummaryText`), and the
   box is for real summaries. "Mixed" was disabled with its reason only in a tooltip; it now opens
   the existing "No mixed tickets yet" message. Tests: `accumulators.test.jsx`.
+- [x] **Two messages on the Overview (iteration 111, 2026-12-24).** UX review O-5 and O-6. The
+  "Upcoming" tile said "0 tipped matches have kicked off"; it now says "Not started yet" unless
+  some have. A source with items but no run record read "Not reported · not run" beside its count;
+  the new `unrecorded` status reads "Run not recorded". The review proposed "From an earlier run",
+  but the slate does not say which run it was. Tests: `dashboard.test.jsx`, `components.test.jsx`.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

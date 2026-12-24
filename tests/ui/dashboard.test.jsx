@@ -401,6 +401,8 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     expect(within(section('Recently settled')).getByText('Nothing settled on this slate yet')).toBeInTheDocument()
     expect(within(section('Accuracy by source')).getByText(/No settled/)).toBeInTheDocument()
     expect(within(section('Accuracy by sport')).getByText(/No settled/)).toBeInTheDocument()
+    // O-5: nothing has kicked off, so the tile does not say that 0 matches have.
+    expect(screen.getByText('Upcoming', { selector: 'dt' }).parentElement).toHaveTextContent('Not started yet')
     // Sources with no run on this slate say so instead of showing a time or a count.
     for (const li of within(section('Recently updated sources')).getAllByRole('listitem')) expect(li).toHaveTextContent('not run')
     const hit = screen.getByText(/Hit rate, 31 days/).closest('.figure')
@@ -601,6 +603,15 @@ describe('provider rows never count retired placeholder picks', () => {
     raw.sports[0].matches[0].tips = []
     const empty = normalizeSlate(raw)
     expect(Object.fromEntries(providerRows(empty, enrichSlate(empty)).map((r) => [r.id, r])).sm).toMatchObject({ status: 'empty', items: 0 })
+  })
+
+  it('O-6: items without a record of their run say that, not "Not reported"', async () => {
+    const { providerRows } = await import('../../src/pages/Sources.jsx')
+    const { enrichSlate } = await import('../../src/lib/matches.js')
+    const s = slate(D, [{ key: 'football', name: 'Football', matches: [match({ id: 'a', tips: [tip('sk', 'Match Result', 'Arsenal to win')] })] }])
+    const rows = Object.fromEntries(providerRows(s, enrichSlate(s)).map((r) => [r.id, r]))
+    expect(rows.sk).toMatchObject({ status: 'unrecorded', items: 1, at: null })
+    expect(rows.sa).toMatchObject({ status: 'unreported', items: 0 })
   })
 })
 

@@ -513,7 +513,7 @@ html { scroll-padding-top: 104px; }
 .pstatus--error { color: var(--lost); }
 /* A long label ("No items: page may have changed") wraps rather than hide the provider's name or widen the page at 375 px. */
 .sync-list .pstatus { white-space: normal; min-width: 0; }
-.pstatus--skipped, .pstatus--disabled, .pstatus--not_configured, .pstatus--inactive, .pstatus--unavailable, .pstatus--unreported { color: var(--ink-3); font-weight: 500; }
+.pstatus--skipped, .pstatus--disabled, .pstatus--not_configured, .pstatus--inactive, .pstatus--unavailable, .pstatus--unrecorded, .pstatus--unreported { color: var(--ink-3); font-weight: 500; }
 
 /* health */
 .checks { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }

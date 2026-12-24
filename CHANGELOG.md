@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Overview: "Upcoming" mentions matches awaiting a result only when there are some, and a source
+  with items but no recorded run reads "Run not recorded", not "Not reported".
 - An accumulator without an AI summary says so in one line, and "Mixed" can be opened when it has
   no tickets yet, to read why.
 - The Responsible gambling page offers BetPredict's own break, with a button that opens it.
