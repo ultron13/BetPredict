@@ -79,7 +79,7 @@ function unnamed() {
 beforeEach(() => { window.scrollTo = vi.fn(); Element.prototype.scrollIntoView = vi.fn() })
 afterEach(() => { vi.unstubAllGlobals(); window.localStorage.clear() })
 
-const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/admin', '/responsible-gambling']
+const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/health', '/admin', '/responsible-gambling']
 
 describe('UI-A11Y-01 accessible names on every page', () => {
   it.each(PAGES)('%s', async (path) => {

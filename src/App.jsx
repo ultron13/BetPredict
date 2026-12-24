@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import {
-  LifeBuoy, LayoutDashboard, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
+  LifeBuoy, LayoutDashboard, Scale, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
 import { useAppData, daysAhead } from './hooks/useAppData.js'
@@ -24,6 +24,7 @@ const Sports = lazyPage(() => import('./pages/Sports.jsx'))
 const Insights = lazyPage(() => import('./pages/Insights.jsx'))
 const Results = lazyPage(() => import('./pages/Results.jsx'))
 const Analytics = lazyPage(() => import('./pages/Analytics.jsx'))
+const HowWeGrade = lazyPage(() => import('./pages/HowWeGrade.jsx'))
 const Sources = lazyPage(() => import('./pages/Sources.jsx'))
 const Health = lazyPage(() => import('./pages/Health.jsx'))
 const Accumulators = lazyPage(() => import('./pages/Accumulators.jsx'))
@@ -82,6 +83,7 @@ export const ROUTES = [
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record', slateLater: true },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
+  { path: '/how-we-grade', label: 'How we grade', Icon: Scale, Page: HowWeGrade, description: 'When picks are published, where results come from and how each pick is marked', noSlate: true, group: 'Track record' },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed", group: 'Track record' },
   { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true },
   // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.

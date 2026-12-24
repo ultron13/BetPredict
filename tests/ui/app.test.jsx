@@ -178,7 +178,7 @@ describe('App — live API', () => {
     const links = (name) => within(within(nav()).getByRole('list', { name })).getAllByRole('link').map((a) => a.textContent.trim())
     expect(links('Today')).toEqual(['Overview', 'Predictions', 'Accumulators', 'Expert insights'])
     expect(links('Your bets')).toEqual(['Accumulator builder', 'Bet tracker'])
-    expect(links('Track record')).toEqual(['Results & history', 'Performance', 'Sports', 'Data sources'])
+    expect(links('Track record')).toEqual(['Results & history', 'Performance', 'Sports', 'How we grade', 'Data sources'])
     expect(within(nav()).queryByText('Administration')).toBeNull()
     expect(within(nav()).getByRole('link', { name: 'Responsible gambling' })).toBeInTheDocument()
     // H-1: the status page is linked from the footer, not the menu.

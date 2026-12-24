@@ -7,7 +7,7 @@ import { targetSizeFailures } from './target-size.mjs'
 import { axeViolations } from './axe.mjs'
 import { obscuredFocus } from './focus-obscured.mjs'
 
-const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
+const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/health', '/responsible-gambling']
 // The app polls its health endpoint, so the network never goes idle: wait for loading states and fonts instead.
 const settled = async (page) => {
   await expect(page.locator('[aria-busy="true"], .skeleton')).toHaveCount(0)

@@ -414,6 +414,43 @@ const retiredNote = (n) => (n === 0 ? null
   : n === 1 ? ' One pick from the retired placeholder model is hidden: it was not a real prediction.'
     : ` ${n} picks from the retired placeholder model are hidden: they were not real predictions.`)
 
+/** @typedef {Tip & { firstSeenAt?: string | null, retrievedAt?: string | null, replacedAt?: string, withdrawnAt?: string }} SeenTip */
+
+/**
+ * When BetPredict first had a tip (iteration 122), and whether that was after kick-off. The
+ * hand-collected tips carry only a day.
+ * @param {{ tip: SeenTip, kickoffUtc?: string | null }} props
+ */
+function TipSeen({ tip, kickoffUtc }) {
+  const at = tip.firstSeenAt ?? tip.retrievedAt ?? ''
+  const t = Date.parse(at)
+  if (!Number.isFinite(t)) return null
+  const dayOnly = at.length === 10
+  const late = !dayOnly && t >= Date.parse(kickoffUtc ?? '')
+  return <span className="tip-note">First seen {dayOnly ? fmtDateShort(at) : fmtDateTime(at)}{late && ', after kick-off'}</span>
+}
+
+/**
+ * Picks their source changed or removed before the result (`tipHistory`, scripts/lib/slate.mjs).
+ * @param {{ tips?: SeenTip[] }} props
+ */
+function TipChanges({ tips = [] }) {
+  const { sources } = useSlateContext()
+  if (!tips.length) return null
+  return (
+    <div>
+      <SectionHeading className="detail-title">Changed or removed by the source</SectionHeading>
+      <ul className="prose-list">
+        {tips.map((t, i) => (
+          <li key={i}>
+            {sources[t.source ?? '']?.name ?? t.source}: {t.market}, {String(t.pick ?? '')}. {t.replacedAt ? 'Changed' : 'Removed'} {fmtDateTime(t.replacedAt ?? t.withdrawnAt)}, not graded.
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** @param {{ match: ViewMatch }} props */
 export function PredictionBreakdown({ match }) {
   const { sources, trackRecord, trackRecordByMarket, statsLoading, generatedAt, slateDate } = useSlateContext()
@@ -473,7 +510,7 @@ export function PredictionBreakdown({ match }) {
                   <td><SourceBadge id={t.source} withName /></td>
                   <td><KindTag kind={kind} /></td>
                   <td>{t.market}</td>
-                  <td className="strong">{String(t.pick ?? '')}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}</td>
+                  <td className="strong">{String(t.pick ?? '')}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}<TipSeen tip={t} kickoffUtc={match.kickoffUtc} /></td>
                   <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
                   <td className="ta-r"><TipEv tip={t} match={match} /></td>
                   <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
@@ -488,6 +525,7 @@ export function PredictionBreakdown({ match }) {
         </table>
       </TableScroll>
       )}
+      <TipChanges tips={/** @type {{ tipHistory?: SeenTip[] }} */ (match).tipHistory} />
       <p className="breakdown-foot">
         <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).
         Odds marked “fair” are the model’s own price, not a bookmaker’s.

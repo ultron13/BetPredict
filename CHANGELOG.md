@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- New page "How we grade": when picks are published, where results come from, how each pick is
+  marked and what counts in the record. An opened match shows when each pick was first seen and
+  which picks their source changed or removed.
 - Account settings has "Download my data": a JSON file of what BetPredict stores about the
   account, after the password. Data sources credits football-data.org, as its terms ask.
 - On Predictions the model's and the bookmakers' badges stand apart from the experts', and a
