@@ -44,20 +44,14 @@ export function dayMeta(duplicates, leftOut = false) {
 export { countedMatches } // kept here for callers of the page module
 
 /**
- * @param {{ matches: ViewMatch[], slate: import('../lib/matches.js').ViewSlate, stats: Stats | null, dates: DateList,
+ * `slate` null: still loading. The record and the days need no slate, so they are drawn first
+ * (waiting for it cost 0.8 s of largest paint on a slow phone, 2026-12-24).
+ * @param {{ matches?: ViewMatch[], slate: import('../lib/matches.js').ViewSlate | null, stats: Stats | null, dates: DateList,
  *   date?: string | null, setDate: (date: string) => void, origins?: Record<string, string> }} props
  */
-export default function Results({ matches, slate, stats, dates, date, setDate, origins }) {
-  const row = dates.find((d) => d.date === slate.slateDate)
-  const counted = countedMatches(matches, row)
-  const elsewhere = counted.length !== matches.length ? new Set(row?.duplicateIds) : null
-  const k = slateKpis(counted)
-  const settled = matches.filter((m) => SETTLED.has(m.status))
+export default function Results({ matches = [], slate, stats, dates, date, setDate, origins }) {
   // Daily series oldest → newest. stats.daily is preferred; the dates index is the fallback.
   const daily = stats?.daily?.length ? stats.daily : [...dates].reverse()
-  // The newest earlier day with graded picks, offered when this day has none (live 2026-12-13:
-  // Results opened on a morning slate with nothing settled while yesterday had 211).
-  const lastSettled = settled.length ? null : dates.find((d) => d.date < slate.slateDate && d.won + d.lost > 0)
 
   return (
     <div className="page page--results">
@@ -77,67 +71,86 @@ export default function Results({ matches, slate, stats, dates, date, setDate, o
 
       <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
 
-      <Panel title={fmtDateLong(slate.slateDate)} meta={dayMeta(row?.duplicates, Boolean(elsewhere))}>
-        <dl className="figures figures--inline">
-          <Figure label="Won" value={k.won} tone="won" />
-          <Figure label="Lost" value={k.lost} tone="lost" />
-          <Figure label="Void" value={k.void} note="Market not gradable from the score" />
-          <Figure label="Pending" value={k.pending - k.untipped} note={pendingNote(k)} />
-          <Figure label="Hit rate" value={ratePct(k)} note={k.won + k.lost ? `${nText(k.won + k.lost)} · ${ciText(k)}` : 'No graded picks'} />
-        </dl>
-        {settled.length ? (
-          <TableScroll className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Match</th>
-                  <th scope="col">Sport</th>
-                  <th scope="col">Graded pick</th>
-                  <th scope="col">Source</th>
-                  <th scope="col" className="ta-r">Score</th>
-                  <th scope="col">Score from</th>
-                  <th scope="col">Result</th>
-                  <th scope="col">Settled</th>
-                </tr>
-              </thead>
-              <tbody>
-                {settled.map((m) => (
-                  <tr key={`${m.sportKey}:${m.id}`}>
-                    <th scope="row" className="strong">
-                      {m.home} <span className="muted">v</span> {m.away}
-                      {elsewhere?.has(`${m.sportKey}|${m.id}`) && <span className="muted results-elsewhere"> · counted on another day</span>}
-                    </th>
-                    <td>{sportMeta(m.sportKey).name}</td>
-                    <td><span className="muted">{m.result?.tip?.market}:</span> {String(m.result?.tip?.pick ?? '')}</td>
-                    <td><SourceBadge id={m.result?.tip?.source} withName /></td>
-                    <td className="ta-r num">{m.result?.score}</td>
-                    <td>{m.result?.source ?? <span className="muted">Not recorded</span>}</td>
-                    <td><ResultBadge status={m.status} /></td>
-                    <td className="num">{fmtDateTime(m.result?.settledAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        ) : (
-          <EmptyState title="No settled matches for this day">
-            Results appear after the settlement run finds final scores.{' '}
-            {k.pending - k.untipped === 0
-              ? `No match on this day has a tip to grade${k.untipped ? ` (${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} none)` : ''}`
-              : <>{k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending
-                {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}</>}
-            {k.postponed ? `; ${k.postponed} ${k.postponed === 1 ? 'was' : 'were'} postponed` : ''}.
-            {lastSettled && (
-              <>
-                {' '}
-                <button type="button" className="btn btn--ghost" onClick={() => setDate(lastSettled.date)}>
-                  See {fmtDateShort(lastSettled.date)}: {lastSettled.won} won, {lastSettled.lost} lost
-                </button>
-              </>
-            )}
-          </EmptyState>
-        )}
-      </Panel>
+      {slate
+        ? <DayPanel matches={matches} slate={slate} dates={dates} setDate={setDate} />
+        : <LoadingSkeleton rows={6} label="Loading the day's results" />}
     </div>
+  )
+}
+
+/** One day's figures and its settled matches. */
+/** @param {{ matches: ViewMatch[], slate: import('../lib/matches.js').ViewSlate, dates: DateList, setDate: (date: string) => void }} props */
+function DayPanel({ matches, slate, dates, setDate }) {
+  const row = dates.find((d) => d.date === slate.slateDate)
+  const counted = countedMatches(matches, row)
+  const elsewhere = counted.length !== matches.length ? new Set(row?.duplicateIds) : null
+  const k = slateKpis(counted)
+  const settled = matches.filter((m) => SETTLED.has(m.status))
+  // The newest earlier day with graded picks, offered when this day has none (live 2026-12-13:
+  // Results opened on a morning slate with nothing settled while yesterday had 211).
+  const lastSettled = settled.length ? null : dates.find((d) => d.date < slate.slateDate && d.won + d.lost > 0)
+
+  return (
+    <Panel title={fmtDateLong(slate.slateDate)} meta={dayMeta(row?.duplicates, Boolean(elsewhere))}>
+      <dl className="figures figures--inline">
+        <Figure label="Won" value={k.won} tone="won" />
+        <Figure label="Lost" value={k.lost} tone="lost" />
+        <Figure label="Void" value={k.void} note="Market not gradable from the score" />
+        <Figure label="Pending" value={k.pending - k.untipped} note={pendingNote(k)} />
+        <Figure label="Hit rate" value={ratePct(k)} note={k.won + k.lost ? `${nText(k.won + k.lost)} · ${ciText(k)}` : 'No graded picks'} />
+      </dl>
+      {settled.length ? (
+        <TableScroll className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Match</th>
+                <th scope="col">Sport</th>
+                <th scope="col">Graded pick</th>
+                <th scope="col">Source</th>
+                <th scope="col" className="ta-r">Score</th>
+                <th scope="col">Score from</th>
+                <th scope="col">Result</th>
+                <th scope="col">Settled</th>
+              </tr>
+            </thead>
+            <tbody>
+              {settled.map((m) => (
+                <tr key={`${m.sportKey}:${m.id}`}>
+                  <th scope="row" className="strong">
+                    {m.home} <span className="muted">v</span> {m.away}
+                    {elsewhere?.has(`${m.sportKey}|${m.id}`) && <span className="muted results-elsewhere"> · counted on another day</span>}
+                  </th>
+                  <td>{sportMeta(m.sportKey).name}</td>
+                  <td><span className="muted">{m.result?.tip?.market}:</span> {String(m.result?.tip?.pick ?? '')}</td>
+                  <td><SourceBadge id={m.result?.tip?.source} withName /></td>
+                  <td className="ta-r num">{m.result?.score}</td>
+                  <td>{m.result?.source ?? <span className="muted">Not recorded</span>}</td>
+                  <td><ResultBadge status={m.status} /></td>
+                  <td className="num">{fmtDateTime(m.result?.settledAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
+      ) : (
+        <EmptyState title="No settled matches for this day">
+          Results appear after the settlement run finds final scores.{' '}
+          {k.pending - k.untipped === 0
+            ? `No match on this day has a tip to grade${k.untipped ? ` (${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} none)` : ''}`
+            : <>{k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending
+              {k.untipped ? `; ${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} no tip to grade` : ''}</>}
+          {k.postponed ? `; ${k.postponed} ${k.postponed === 1 ? 'was' : 'were'} postponed` : ''}.
+          {lastSettled && (
+            <>
+              {' '}
+              <button type="button" className="btn btn--ghost" onClick={() => setDate(lastSettled.date)}>
+                See {fmtDateShort(lastSettled.date)}: {lastSettled.won} won, {lastSettled.lost} lost
+              </button>
+            </>
+          )}
+        </EmptyState>
+      )}
+    </Panel>
   )
 }

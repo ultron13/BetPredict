@@ -128,10 +128,10 @@ export function FixtureCards({ matches, onOpenMatch }) {
 
 /**
  * @param {{ open: boolean, onClose: () => void, date?: string, focus?: import('../lib/assistantFocus.js').FocusMatch | null,
- *   onClearFocus?: () => void, model?: string | null, onOpenBuilder?: () => void, matches?: ViewMatch[],
+ *   onClearFocus?: () => void, onOpenBuilder?: () => void, matches?: ViewMatch[],
  *   onOpenMatch?: (m: ViewMatch) => void, quotaUntil?: string | null }} props
  */
-export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, model, onOpenBuilder, matches = [], onOpenMatch, quotaUntil = null }) {
+export default function AssistantPanel({ open, onClose, date, focus, onClearFocus, onOpenBuilder, matches = [], onOpenMatch, quotaUntil = null }) {
   const slipApi = useSlipContext()
   const slipRef = useRef(slipApi?.slip)
   useEffect(() => { slipRef.current = slipApi?.slip }, [slipApi?.slip])
@@ -206,7 +206,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
       </header>
 
       <p className="assistant-disclaimer">
-        AI answers drawn from BetPredict's data{model ? ` (${model})` : ''}. It can be wrong, cannot guarantee any result and does not give betting
+        AI answers drawn from BetPredict's data. It can be wrong, cannot guarantee any result and does not give betting
         instructions. 18+. <RgLink>Responsible gambling</RgLink>.
       </p>
 

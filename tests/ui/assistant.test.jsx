@@ -145,7 +145,7 @@ describe('streamed answers', () => {
   it('shows the answer as it is written, dropping text from rounds that ended in tool calls', async () => {
     const s = sseResponse()
     stubFetch(async () => s.res)
-    const { container } = render(<AssistantPanel open onClose={() => {}} date="2026-12-04" model="m" />)
+    const { container } = render(<AssistantPanel open onClose={() => {}} date="2026-12-04" />)
     await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Who wins?{Enter}')
     s.push('event: delta\ndata: {"round":0,"text":"Let me check."}\n\n')
     await waitFor(() => expect(container.querySelector('.msg--streaming')).toHaveTextContent('Let me check.'))
@@ -163,7 +163,7 @@ describe('streamed answers', () => {
   it('the panel lists each step while the assistant works, then shows the answer', async () => {
     const s = sseResponse()
     stubFetch(async () => s.res)
-    render(<AssistantPanel open onClose={() => {}} date="2026-12-04" model="m" />)
+    render(<AssistantPanel open onClose={() => {}} date="2026-12-04" />)
     await userEvent.type(screen.getByLabelText('Ask the assistant'), 'Build me a double{Enter}')
     expect(await screen.findByText('Checking the slate…')).toBeInTheDocument()
     s.push('event: step\ndata: {"tool":"find_selections","ok":true}\n\n')
@@ -232,7 +232,7 @@ describe('AssistantPanel', () => {
   const renderPanel = (props = {}) => {
     const onClose = vi.fn()
     const onClearFocus = vi.fn()
-    const utils = render(<AssistantPanel open onClose={onClose} onClearFocus={onClearFocus} date="2026-12-04" model="test-model" {...props} />)
+    const utils = render(<AssistantPanel open onClose={onClose} onClearFocus={onClearFocus} date="2026-12-04" {...props} />)
     return { onClose, onClearFocus, ...utils }
   }
   const input = () => screen.getByLabelText('Ask the assistant')
@@ -252,7 +252,7 @@ describe('AssistantPanel', () => {
 
   it('shows the disclaimer, focus and suggestions, and closes on Escape', async () => {
     const { onClose, onClearFocus } = renderPanel({ focus })
-    expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent('(test-model)')
+    expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent("AI answers drawn from BetPredict's data. It can be wrong") // AS-1: no model ID
     expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent('18+') // UI-RG-02
     expect(screen.getByRole('link', { name: 'Responsible gambling' })).toHaveAttribute('href', '/responsible-gambling')
     expect(input()).toHaveFocus()

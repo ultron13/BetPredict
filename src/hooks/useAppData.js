@@ -44,8 +44,25 @@ export const daysAhead = (n = 2, now = new Date()) => Array.from({ length: n }, 
  * Loads the dates index, stats and health once (and on refresh), plus the slate
  * for `date` (cached per date so moving along the date strip never refetches).
  */
-/** @param {string | null | undefined} date */
-export function useAppData(date) {
+/**
+ * The day Results opens on (R-1, 2026-12-22: it opened on today, empty until matches finish): the
+ * newest day with a graded pick. Null when that is the newest day kept, or when no day has one.
+ * @param {Array<{ date: string, won: number, lost: number }>} dates newest first
+ */
+export function lastSettledDay(dates) {
+  const day = dates.find((d) => d.won + d.lost > 0)?.date
+  return day && day !== dates[0]?.date ? day : null
+}
+
+/**
+ * @param {string | null | undefined} date
+ * @param {{ settledFirst?: boolean }} [view] settledFirst: with no `date`, open on lastSettledDay
+ */
+export function useAppData(date, { settledFirst = false } = {}) {
+  // undefined until the dates index answers.
+  const [settledDay, setSettledDay] = useState(/** @type {string | null | undefined} */ (undefined))
+  const autoDay = !date && settledFirst ? settledDay : null
+  const wanted = date || autoDay
   const [meta, setMeta] = useState(/** @type {{ status: string, dates: DateList, stats: Stats | null, health: Awaited<ReturnType<typeof loadHealth>> | null, origins: Record<string, string>, loadedAt?: string }} */ ({ status: 'loading', dates: [], stats: null, health: null, origins: {} }))
   const [slate, setSlate] = useState(/** @type {SlateState} */ ({ status: 'loading', data: null, origin: null, error: null }))
   const [reloadKey, setReloadKey] = useState(0)
@@ -57,8 +74,11 @@ export function useAppData(date) {
   useEffect(() => {
     const ctrl = new AbortController()
     const opt = { signal: ctrl.signal }
+    const index = loadWithFallback('/api/dates', ['/data/dates.json'], { ...opt, accept: isArray })
+    // On its own: the statistics can take seconds, and Results waits for this day.
+    index.then((d) => lastSettledDay(d.data), () => null).then((day) => { if (!ctrl.signal.aborted) setSettledDay(day) })
     Promise.allSettled([
-      loadWithFallback('/api/dates', ['/data/dates.json'], { ...opt, accept: isArray }),
+      index,
       loadWithFallback('/api/stats', ['/data/stats.json'], { ...opt, accept: isStats }),
       loadHealth(opt),
     ]).then(([d, s, h]) => {
@@ -92,13 +112,15 @@ export function useAppData(date) {
   }, [reloadKey])
 
   useEffect(() => {
-    const key = date || 'latest'
+    // Results: which day is not known yet, so nothing is asked for (today's slate would be a wasted download).
+    if (autoDay === undefined) return undefined
+    const key = wanted || 'latest'
     const hit = cache.current.get(key)
     if (hit) { setSlate({ status: 'ready', ...hit, error: null }); return undefined }
     const ctrl = new AbortController()
     setSlate((s) => ({ ...s, status: 'loading', error: null }))
-    const { api, statics } = slateUrls(date)
-    loadWithFallback(api, statics, { signal: ctrl.signal, accept: /** @returns {d is Slate} */ (d) => isSlate(d) && (!date || d.slateDate === date) })
+    const { api, statics } = slateUrls(wanted)
+    loadWithFallback(api, statics, { signal: ctrl.signal, accept: /** @returns {d is Slate} */ (d) => isSlate(d) && (!wanted || d.slateDate === wanted) })
       .then(({ data, origin }) => {
         const entry = { data: normalizeSlate(data), origin }
         cache.current.set(key, entry)
@@ -109,12 +131,17 @@ export function useAppData(date) {
         setSlate({ status: 'error', data: null, origin: null, error: e })
       })
     return () => ctrl.abort()
-  }, [date, reloadKey])
+  }, [wanted, autoDay, reloadKey])
 
   const refresh = useCallback(() => {
     cache.current.clear()
     setReloadKey((k) => k + 1)
   }, [])
 
-  return { ...meta, metaStatus: meta.status, slate, upcoming: ahead.upcoming, aheadSlates: ahead.slates, refresh }
+  // With no date in the address, moving to or from Results changes the day: show the loading state,
+  // never another page's day in between.
+  const shown = slate.data?.slateDate
+  const otherDay = !date && slate.status !== 'error' && shown != null
+    && (settledFirst ? autoDay === undefined || (autoDay != null && shown !== autoDay) : shown === settledDay)
+  return { ...meta, metaStatus: meta.status, autoDay, slate: otherDay ? /** @type {SlateState} */ ({ status: 'loading', data: null, origin: null, error: null }) : slate, upcoming: ahead.upcoming, aheadSlates: ahead.slates, refresh }
 }
