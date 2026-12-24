@@ -465,3 +465,18 @@ test('on a phone the accumulator ticket starts in the upper part of the screen, 
     await noSideways(page)
   }
 })
+
+// UX review X-8 (2026-12-22): sign-in and the assistant arrived late and pushed the rest of the bar 86 px left.
+test('on a phone the top bar\'s buttons do not move while the page loads', async ({ page }) => {
+  await adult(page)
+  await page.setViewportSize({ width: 375, height: 740 })
+  for (const url of [/\/api\/assistant/, /\/api\/auth/]) await page.route(url, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue() })
+  await page.goto('/predictions')
+  const at = () => page.locator('.palette-trigger, .slip-link').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().x)))
+  await expect(page.locator('.slip-link')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0) // still loading
+  const before = await at()
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ask the assistant' })).toBeVisible()
+  expect(await at()).toEqual(before)
+})

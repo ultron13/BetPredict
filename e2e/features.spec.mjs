@@ -321,3 +321,20 @@ test('P-6: a wide screen shows three filters and keeps the rest behind "More fil
   await page.getByRole('button', { name: 'Reset filters' }).last().click()
   await expect(page.getByRole('button', { name: 'More filters', exact: true })).toBeVisible()
 })
+
+test('O-7: the Overview grid has no empty cell at two and at three columns', async ({ page }) => {
+  await adult(page)
+  for (const width of [1280, 1720]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Recently settled' })).toBeVisible()
+    // Every row of cells reaches the grid's right edge.
+    const short = await page.locator('.overview-grid').evaluate((grid) => {
+      /** @type {Map<number, number>} */
+      const rows = new Map()
+      for (const c of grid.children) { const r = c.getBoundingClientRect(); const y = Math.round(r.top); rows.set(y, Math.max(rows.get(y) ?? 0, r.right)) }
+      return [...rows.values()].filter((right) => right < grid.getBoundingClientRect().right - 1).length
+    })
+    expect(short, `${width} px`).toBe(0)
+  }
+})

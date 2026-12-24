@@ -58,6 +58,8 @@ export default function AccountMenu() {
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
   }, [menu])
 
+  // Keeps the button's room until the account answers, or the top bar jumps (X-8).
+  if (auth?.status === 'loading') return <span className="btn account-signin is-placeholder" aria-hidden="true"><LogIn {...ICON} /> <span className="account-label">Sign in</span></span>
   if (!auth || auth.status !== 'ready' || !auth.available) return null
   if (!auth.user) {
     return (
