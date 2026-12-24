@@ -32,4 +32,6 @@ A wrong grade goes into the public track record and is never revisited, so the r
 - Reproduction scripts for the 2026-12-22 code-review findings are in
   `docs/research/2026-12-22-code-review-repro/` (`node lookup.mjs` etc.); turn the one you fix
   into a regression test.
+- The public "How we grade" page (`src/pages/HowWeGrade.jsx`) states these rules in plain words:
+  update its text and examples with any rule it covers.
 - Old stored data keeps its grades unless a migration is deliberate and recorded.

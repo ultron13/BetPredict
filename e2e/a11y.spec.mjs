@@ -7,7 +7,7 @@ import { axeViolations } from './axe.mjs'
 import { adult, openSignIn, pick } from './helpers.mjs'
 import { obscuredFocus } from './focus-obscured.mjs'
 
-const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/sources', '/health', '/responsible-gambling']
+const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/health', '/responsible-gambling']
 
 const settled = async (page) => {
   await expect(page.locator('[aria-busy="true"], .skeleton')).toHaveCount(0)

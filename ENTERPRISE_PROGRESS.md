@@ -72,8 +72,7 @@ the football-data.org credit are built (iteration 121). Code that can be built n
 scaffolding,
 a check that keeps third-party scripts out.
 
-**Product (PRODUCT_FEATURES, top of its backlog):** a "how we grade and verify" page with a
-published-at time on every pick; an odds-format switch; favourite teams; a per-source record
+**Product (PRODUCT_FEATURES, top of its backlog):** an odds-format switch; favourite teams; a per-source record
 page; mixed tickets in the track record.
 
 ### Decisions for the owner
@@ -1430,6 +1429,13 @@ running fully in production. Not out of scope; not to be started early.
   Data sources credits football-data.org (its terms, 7.1). Tests: `account-export.test.mjs`,
   `account.test.jsx`, `app.test.jsx`, `journeys.spec.mjs`. Limits: logs and backups are named but
   not included; a request without sign-in still needs the owner's contact address.
+- [x] **"How we grade" page, and when each pick was first seen (iteration 122, 2026-12-25).** Top
+  of PRODUCT_FEATURES. `/how-we-grade` states the publishing, settlement and record rules; its
+  examples are graded by `gradeTip` itself. An opened match shows each tip's first-seen time
+  (marked when after kick-off) and its `tipHistory`. Tests: `how-we-grade.test.jsx`.
+  - Debt found: **picks are not locked at kick-off.** Until a match settles, a fetch may replace
+    a tip or add a new one after the start, and it is graded (`mergeTipHistory`). The page says
+    so; locking them would make the record stronger.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

@@ -151,6 +151,7 @@
     "src/pages/Insights.jsx",
     "src/pages/Overview.jsx",
     "src/pages/Predictions.jsx",
+    "src/pages/HowWeGrade.jsx",
     "src/pages/ResponsibleGambling.jsx",
     "src/pages/Results.jsx",
     "src/pages/Sources.jsx",

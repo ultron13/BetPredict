@@ -78,7 +78,7 @@ const FLOOR = [
   'src/pages/Builder.jsx',
   // The Admin page, the Responsible gambling page, the App shell and the entry file: all of src/
   // (iteration 45).
-  'src/pages/Admin.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
+  'src/pages/Admin.jsx', 'src/pages/HowWeGrade.jsx', 'src/pages/ResponsibleGambling.jsx', 'src/App.jsx', 'src/main.jsx',
   // The server entry points and the slate repack script, already strict-clean (iteration 45).
   'server/index.mjs', 'server/vercel.mjs', 'api/index.mjs', 'scripts/repack-slates.mjs',
   // The football-data.co.uk loader and the history, backtest and model scripts (iteration 46).

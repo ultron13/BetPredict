@@ -13,7 +13,7 @@
       "destination": "/api?__path=:path*"
     },
     {
-      "source": "/(predictions|sports|insights|accumulators|builder|tracker|results|analytics|sources|health|admin|responsible-gambling)",
+      "source": "/(predictions|sports|insights|accumulators|builder|tracker|results|analytics|how-we-grade|sources|health|admin|responsible-gambling)",
       "destination": "/index.html"
     },
     {
