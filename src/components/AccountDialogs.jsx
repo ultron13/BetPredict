@@ -141,6 +141,27 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
 }
 
 /**
+ * The break form on its own, for the support page (RG-2): Account settings opens on the password.
+ * @param {{ onClose: () => void }} props
+ */
+export function TakeABreakDialog({ onClose }) {
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const id = useId()
+  useFocusTrap(ref, true, onClose)
+  return (
+    <div className="palette-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} ref={ref}>
+        <div className="auth-head">
+          <h2 id={`${id}-title`}>Take a break from BetPredict</h2>
+          <IconButton icon={X} label="Close" onClick={onClose} />
+        </div>
+        <TakeABreakSection labelledBy={`${id}-title`} />
+      </div>
+    </div>
+  )
+}
+
+/**
  * Change password and delete account (B-21, B-22). Mounted only while open.
  * @param {{ onClose: () => void }} props
  */

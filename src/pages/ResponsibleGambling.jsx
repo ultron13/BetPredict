@@ -1,8 +1,12 @@
 // Responsible gambling: what BetPredict is and is not, warning signs, tools, and where
 // to get free help (backlog B3). Organisations are listed with their own websites so
 // readers can confirm current numbers there.
-import { Phone } from 'lucide-react'
-import { Panel, TableScroll } from '../components/ui.jsx'
+import { useState } from 'react'
+import { CirclePause, Phone } from 'lucide-react'
+import { Panel, TableScroll, ICON } from '../components/ui.jsx'
+import { AuthDialog, TakeABreakDialog } from '../components/AccountMenu.jsx'
+import { useAuth } from '../hooks/useAuth.js'
+import { activeExclusion } from '../../shared/self-exclusion.mjs'
 
 const ext = { target: '_blank', rel: 'noreferrer noopener' }
 
@@ -16,6 +20,31 @@ export const HELP = [
   { region: 'United States', name: 'National Problem Gambling Helpline', what: 'Free, 24/7', phone: '1-800-GAMBLER', tel: '18004262537', url: 'https://www.ncpgambling.org' },
   { region: 'Australia', name: 'Gambling Help Online', what: 'Free, 24/7', phone: '1800 858 858', tel: '1800858858', url: 'https://www.gamblinghelponline.org.au' },
 ]
+
+/**
+ * BetPredict's own break (RG-2, 2026-12-22): the page named only the bookmakers' tools. Left out
+ * where there are no accounts (static hosting); its room is kept while the account loads.
+ */
+function OwnBreak() {
+  const auth = useAuth()
+  const [open, setOpen] = useState(/** @type {'break' | 'sign-in' | null} */ (null))
+  if (!auth || (auth.status === 'ready' && !auth.available)) return null
+  const running = activeExclusion(auth.user)
+  const close = () => setOpen(null)
+  return (
+    <>
+      <p className="dash-note">
+        <strong>A break from BetPredict.</strong> Close predictions, statistics, accumulators and the assistant to your account, and on
+        this browser, for between 24 hours and a year. It cannot be ended early, and it does not block your bookmaker.
+      </p>
+      <button type="button" className="btn" disabled={auth.status !== 'ready'} onClick={() => setOpen(auth.user ? 'break' : 'sign-in')}>
+        <CirclePause {...ICON} /> {running ? 'Make my break longer' : auth.user || auth.status !== 'ready' ? 'Take a break' : 'Sign in to take a break'}
+      </button>
+      {open === 'break' && <TakeABreakDialog onClose={close} />}
+      {open === 'sign-in' && <AuthDialog onClose={close} />}
+    </>
+  )
+}
 
 export default function ResponsibleGambling() {
   return (
@@ -43,6 +72,7 @@ export default function ResponsibleGambling() {
           <li>Take breaks, and don't bet when you are upset, under pressure or have been drinking.</li>
           <li>Self-exclusion blocks your accounts for a period you choose. Ask your bookmaker, or use a national scheme where one exists.</li>
         </ul>
+        <OwnBreak />
       </Panel>
 
       <Panel title="Signs it may be a problem" id="rg-3">

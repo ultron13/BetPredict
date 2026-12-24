@@ -1,10 +1,12 @@
 // Phase 4: the self-exclusion form and the break screen (src/components/SelfExclusion.jsx).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within, cleanup } from '@testing-library/react'
 import App from '../../src/App.jsx'
 import { TakeABreakSection } from '../../src/components/SelfExclusion.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
+import ResponsibleGambling from '../../src/pages/ResponsibleGambling.jsx'
 import { slate } from '../fixtures.mjs'
+import { authState } from './contexts.js'
 
 const json = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
 const UNTIL = new Date(Date.now() + 3 * 864e5).toISOString()
@@ -99,5 +101,39 @@ describe('TakeABreakSection', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /cannot be ended early/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Start my break' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts.')
+  })
+})
+
+describe('the break on the support page (RG-2)', () => {
+  const open = (user, breakUntil) => {
+    stubServer(user, breakUntil)
+    window.history.replaceState(null, '', '/responsible-gambling')
+    render(<App />)
+  }
+
+  it('opens the break form for a signed-in account, and closes back to the button', async () => {
+    open(USER)
+    const button = await screen.findByRole('button', { name: 'Take a break' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    const dialog = await screen.findByRole('dialog', { name: 'Take a break from BetPredict' })
+    expect(within(dialog).getByRole('button', { name: 'Start my break' })).toBeDisabled()
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(5)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('offers sign-in when signed out, and a longer break while one runs', async () => {
+    open(null)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to take a break' }))
+    expect(await screen.findByRole('dialog', { name: 'Sign in' })).toBeInTheDocument()
+    cleanup()
+    open({ ...USER, excludedUntil: UNTIL })
+    expect(await screen.findByRole('button', { name: 'Make my break longer' })).toBeInTheDocument()
+  })
+
+  it('leaves it out where there are no accounts', () => {
+    render(<AuthContext.Provider value={authState({ status: 'ready', available: false, user: null })}><ResponsibleGambling /></AuthContext.Provider>)
+    expect(screen.queryByText('A break from BetPredict.')).toBeNull()
   })
 })

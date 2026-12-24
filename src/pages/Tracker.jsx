@@ -3,6 +3,7 @@
 // own daily accumulators, with the winners.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Ticket, ListChecks, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { RgLink } from '../components/rg.jsx'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
@@ -664,8 +665,7 @@ export default function Tracker({ slate, go }) {
       <p className="acca-notice">
         <Info {...ICON} />
         <span>
-          Past results do not predict future ones. An accumulator loses if any leg loses. 18+. Help at{' '}
-          <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+          Past results do not predict future ones. An accumulator loses if any leg loses. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
       </p>
     </div>

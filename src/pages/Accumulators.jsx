@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, TIER_LABEL, probFromLabel, hasModelOn, shownTier } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
-import { RgNotice } from '../components/rg.jsx'
+import { RgLink, RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
@@ -479,7 +479,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
           use, and tickets mix sports when more than one sport has predictions. Only games a results source covers become legs, so every ticket can be graded. Legs without a probability estimate are real expert picks; a
           ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
           come from those estimates and are not bookmaker prices. An accumulator loses if any leg loses, so more legs means a much lower chance. Past
-          results do not predict future ones. 18+. Help at <a href="https://www.begambleaware.org" target="_blank" rel="noreferrer noopener">BeGambleAware.org</a>.
+          results do not predict future ones. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
       </p>
     </div>
