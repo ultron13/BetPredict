@@ -32,4 +32,4 @@ everyone, before the 18+ question and during a break too, with links at the foot
 
 - A PAIA manual, which South African law asks for separately. The Information Regulator has a template.
 - Asking people to accept the terms when they sign up, and again when they change.
-- A tool to correct an account's email address, and a time limit for accounts nobody uses.
+- A time limit for accounts nobody uses.

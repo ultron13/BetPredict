@@ -108,7 +108,7 @@ export function Privacy({ go }) {
       <Panel title="Your rights">
         <ul className="prose-list">
           <li><strong>See it.</strong> Open your account settings from the account menu and choose &ldquo;Download my data&rdquo;. Your password is needed.</li>
-          <li><strong>Correct it.</strong> You can edit your saved accumulators. To correct your email address, write to us.</li>
+          <li><strong>Correct it.</strong> You can change your email address in your account settings, and edit your saved accumulators.</li>
           <li><strong>Delete it.</strong> You can delete your account in your account settings. It goes at once, except a break that is still running and what is in logs and older backups.</li>
           <li><strong>Object.</strong> You can write to us to object to how we use your information, or if you cannot sign in.</li>
           <li><strong>Complain.</strong> You can complain to South Africa&apos;s <a href="https://inforegulator.org.za/" target="_blank" rel="noreferrer">Information Regulator</a>.</li>

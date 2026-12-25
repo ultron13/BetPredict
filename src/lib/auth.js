@@ -80,6 +80,9 @@ export const logout = () => post('/api/auth/logout')
 /** B-21: needs the current password; other sessions end, this one is renewed. */
 /** @param {string} currentPassword @param {string} newPassword @returns {Promise<AuthUser>} */
 export const changePassword = async (currentPassword, newPassword) => (await post('/api/auth/password', { currentPassword, newPassword })).user
+/** Needs the password, and a code with two-step sign-in on; other sessions end, this one is renewed. */
+/** @param {string} email @param {string} password @param {string} [code] @returns {Promise<AuthUser>} */
+export const changeEmail = async (email, password, code) => (await post('/api/auth/email', code ? { email, password, code } : { email, password })).user
 /** B-22: deletes the account and everything saved to it. */
 /** @param {string} password */
 export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { password })

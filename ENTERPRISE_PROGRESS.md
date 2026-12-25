@@ -70,8 +70,8 @@ non-South-African-licensed bookmakers may count as promotion under the National 
 s15; POPIA registration, privacy notice and PAIA manual. The data export and
 the football-data.org credit are built (iteration 121). The draft privacy, terms and cookies pages are
 built (iteration 134) and need the 13 details in `shared/legal.mjs` and a lawyer's approval; a PAIA
-manual is not drafted. Two promises in the drafts have no tool behind them yet: correcting an
-account's email address (no screen or admin action does it), and a time limit for unused accounts.
+manual is not drafted. One promise in the drafts has no tool behind it yet: a time limit for unused
+accounts. (People can change their email address since iteration 135.)
 (The check that keeps third-party scripts out is built, iteration 133.)
 
 **Product (PRODUCT_FEATURES, top of its backlog):** the per-source record page (iteration 131) and
@@ -1535,6 +1535,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Change an account's email address (iteration 135, 2026-12-25; from the draft privacy page).**
+  `POST /api/auth/email` and a form in Account settings: the password, and a code with two-step sign-in
+  on. Every other session ends. A taken address is refused before a code is spent. A running break
+  stays with the account and is kept for the old address; an address kept by someone's break is
+  refused, except going back to one's own.
+  Fixed on the way: `updateUser` read and wrote the whole record with nothing between, so two updates
+  at once lost one (reproduced: a break lost to an email change) and one landing after a deletion
+  brought the account back. It now writes only over the version it read (`setJsonIfVer`, as saved
+  accumulators do) and tries again. `getUserByEmail` ignores an address its account has left.
+  - Debt: an address left by a change cut off between its two writes stays reserved (it signs nobody
+    in) until that account takes it again; the address is not verified, and the old one is not told
+    (B-12, email delivery).
 - [x] **Draft legal pages (iteration 134, 2026-12-25; GO_LIVE_COMPLIANCE "can be built now" 1 to 3).**
   Privacy, Terms of use, and Cookies and browser storage, in `src/pages/Legal.jsx`. The facts come
   from one module, `shared/legal.mjs`; `tests/scripts/legal.test.mjs` fails when the code gains a browser

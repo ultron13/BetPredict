@@ -300,3 +300,21 @@ describe('B-41 renewing recovery codes', () => {
     expect((await request(t.app).post('/api/auth/mfa/recovery').set(H).send({ password: PW, code: '123456' })).status).toBe(401)
   })
 })
+
+describe('change email with two-step sign-in on (iteration 135)', () => {
+  it('needs a code, and does not use one up on a taken address', async () => {
+    const t = await setup()
+    const { recovery } = await enrol(t)
+    await request(t.app).post('/api/auth/register').set(H).send({ email: 'bob@example.com', password: PW })
+    const change = (/** @type {string} */ email, /** @type {string | undefined} */ code) => t.post('/api/auth/email', { email, password: PW, code })
+    for (const code of [undefined, '000000']) {
+      const r = await change('new@example.com', code)
+      expect([r.status, r.body.type, r.body.field]).toEqual([400, problemType('invalid_code'), 'code'])
+    }
+    expect((await change('bob@example.com', recovery[0])).body.type).toBe(problemType('email_taken'))
+    const ok = await change('new@example.com', recovery[0])
+    expect(ok.status).toBe(200)
+    expect(ok.body.user).toMatchObject({ email: 'new@example.com', mfaEnabled: true, mfaRecoveryLeft: 7 })
+    expect((await t.login({ email: 'new@example.com' })).body.type).toBe(problemType('mfa_required'))
+  })
+})

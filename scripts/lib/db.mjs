@@ -58,7 +58,7 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
 /**
  * A stored account (`user:<id>`).
  * @typedef {{ secret: string, enabledAt: string, lastStep: number, recovery: string[] }} UserMfa
- * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, createdAt: string, updatedAt: string }} DbUser
+ * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, ver?: number, createdAt: string, updatedAt: string }} DbUser
  * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
  * @typedef {{ id: string, ownerId: string, title: string, messages: { role: string, content: string, at: string }[], slip: unknown, ver?: number, createdAt: string, updatedAt: string }} DbConversation a stored assistant conversation (`conv:<id>`)
  * @typedef {{ id: string, type: string, status: string, meta: Record<string, unknown>, error: string | null, startedAt: string, finishedAt: string | null, durationMs: number | null }} DbJob
@@ -362,7 +362,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   /** @param {unknown} email */
   async function getUserByEmail(email) {
     const id = await kv.get(`user:email:${normEmail(email)}`)
-    return id ? getUser(id) : null
+    const user = await getUser(id)
+    // An address the account has left (a change cut off half-way) signs nobody in.
+    return user?.email === normEmail(email) ? user : null
   }
   /**
    * The end of a break kept for this address after its account went (ISO), or null.
@@ -394,15 +396,61 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await kv.zAdd('users:index', Date.parse(t), id)
     return user
   }
+  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown }} UserPatch */
   /**
-   * @param {string} id
-   * @param {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown }} [patch]
-   * @returns {Promise<DbUser | null>}
+   * Apply `patch` to an account; null when there is none. Read, check and write as one step, on
+   * one server process or several (iteration 135): two updates at once (say a break and a new
+   * address) both stay, and one landing after a deletion does not bring the account back.
+   * @param {string} id @param {UserPatch} [patch] @returns {Promise<DbUser | null>}
    */
-  async function updateUser(id, patch = {}) {
-    const user = await getUser(id)
-    if (!user) return null
+  const updateUser = (id, patch = {}) => withLock(`user:${id}`, async () => {
     if ('id' in patch && patch.id !== id) throw invalid('a user id cannot change')
+    let claimed = '' // the new address, once its index entry is this account's
+    for (let attempt = 0; ; attempt++) {
+      const user = await getUser(id)
+      if (!user) return releaseEmail(claimed, id)
+      const next = nextUser(user, patch)
+      const moved = next.email !== user.email
+      if (moved && !claimed) claimed = await claimEmail(user, next.email)
+      const keep = moved ? keepExclusion(user) : []
+      if (keep.length) await batch(keep)
+      const ver = user.ver ?? 0
+      next.ver = ver + 1
+      const out = kv.setJsonIfVer
+        ? await kv.setJsonIfVer(`user:${id}`, ver, JSON.stringify(next), 'users:index', Date.parse(user.createdAt), id)
+        : (await writeJson(`user:${id}`, next), 'ok')
+      if (out === 'missing') return releaseEmail(claimed, id)
+      if (out === 'ok') {
+        if (moved) await kv.del(`user:email:${user.email}`)
+        // A disabled account is signed out everywhere at once.
+        if (next.disabled && !user.disabled) await revokeUserSessions(id)
+        return next
+      }
+      if (attempt >= 4) {
+        await releaseEmail(claimed, id)
+        throw new DbError('conflict', 'too many concurrent edits; try again')
+      }
+    }
+  })
+  /**
+   * Take the index entry of `email` for this account, or throw. An address kept by a break is
+   * refused, unless the account's own break lasts as long (it is going back to its old address).
+   * @param {DbUser} user @param {string} email
+   */
+  async function claimEmail(user, email) {
+    const until = await emailExclusion(email)
+    if (until && until > (activeExclusion(user) ?? '')) throw new DbError('email_excluded', 'that email is on a self-exclusion break')
+    const key = `user:email:${email}`
+    if (!(await kv.setNX(key, user.id)) && (await kv.get(key)) !== user.id) throw new DbError('email_taken', 'that email is already registered')
+    return email
+  }
+  /** Give back an address claimed for a change that did not happen. @param {string} email @param {string} id */
+  async function releaseEmail(email, id) {
+    if (email && (await getUser(id))?.email !== email) await kv.del(`user:email:${email}`)
+    return null
+  }
+  /** The account with `patch` applied and checked. @param {DbUser} user @param {UserPatch} patch @returns {DbUser} */
+  function nextUser(user, patch) {
     /** @type {DbUser} */
     const next = { ...user }
     if (patch.role !== undefined) {
@@ -440,19 +488,12 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (typeof patch.passwordHash !== 'string' || !patch.passwordHash) throw invalid('a password hash is required')
       next.passwordHash = patch.passwordHash
     }
-    if (patch.email !== undefined && normEmail(patch.email) !== user.email) {
+    if (patch.email !== undefined) {
       const e = normEmail(patch.email)
-      if (!EMAIL.test(e)) throw invalid('a valid email address is required')
-      if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
-      await kv.del(`user:email:${user.email}`)
-      const keep = keepExclusion(user)
-      if (keep.length) await batch(keep)
+      if (e !== user.email && (!EMAIL.test(e) || e.length > 254)) throw invalid('a valid email address is required')
       next.email = e
     }
     next.updatedAt = now()
-    await writeJson(`user:${id}`, next)
-    // A disabled account is signed out everywhere at once.
-    if (next.disabled && !user.disabled) await revokeUserSessions(id)
     return next
   }
   async function listUsers(limit = 500) {

@@ -7,12 +7,18 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- Two changes to one account at the same moment could undo each other, a self-exclusion break
+  included; both now stay.
 - The live site had no matches (25 December): with bettingexpert's fixture lists off since
   22 December, the slate dropped every match the remaining sources named. They now make the
   slate on their own.
 - Escape pressed the moment a dialog, the phone menu, the search palette or the assistant opens
   closes it; on a busy device it could be lost. The search palette also closes with Escape when
   focus has left its search box.
+
+**Added**
+- *Account settings* can change the account's email address (`POST /api/auth/email`): password, and a
+  code with two-step sign-in on. Other devices are signed out; a break stays in force.
 
 **Changed**
 - Draft *Privacy*, *Terms of use* and *Cookies and browser storage* pages, for administrators only until they are
