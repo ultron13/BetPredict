@@ -1,4 +1,4 @@
-// The privacy, terms and cookies pages (iteration 134): drafts for the owner and their lawyer. The
+// The privacy, terms, cookies and PAIA manual pages (iterations 134, 137): drafts for the owner and their lawyer. The
 // facts and the gaps are in shared/legal.mjs. App.jsx shows them to administrators only until
 // LEGAL_PUBLISHED (shared/pages.mjs) is true; docs/LEGAL_PAGES.md says how to publish them.
 import { Panel, TableScroll } from '../components/ui.jsx'
@@ -26,7 +26,7 @@ function LegalPage({ children }) {
     <div className="page legal">
       {!LEGAL_PUBLISHED && (
         <p className="legal-draft" role="note">
-          <strong>Draft, not legal advice.</strong> Only administrators can see this page. {missingDetails().length} details are still missing across the three pages, and a lawyer must approve the text before it is published.
+          <strong>Draft, not legal advice.</strong> Only administrators can see this page. {missingDetails().length} details are still missing across the legal pages, and a lawyer must approve the text before it is published.
         </p>
       )}
       <p className="muted">Last changed {fmtDateLong(LEGAL_UPDATED)}.</p>
@@ -47,6 +47,44 @@ function Contact() {
   )
 }
 
+/** What we keep about people: the privacy page and the PAIA manual. */
+function RecordsTable() {
+  return (
+    <TableScroll className="table-scroll">
+      <table className="data-table legal-table">
+        <caption className="sr-only">Information kept on our servers</caption>
+        <thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">Until</th></tr></thead>
+        <tbody>
+          {SERVER_RECORDS.map((r) => (
+            <tr key={r.what}>
+              <td>{r.what}</td>
+              <td data-label="Why">{r.why}</td>
+              <td data-label="Until">{r.until}{r.until && r.detail ? '; ' : ''}{r.detail && <Detail id={r.detail} />}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
+  )
+}
+
+/** Who receives it: the same two pages. */
+function RecipientsTable() {
+  return (
+    <TableScroll className="table-scroll">
+      <table className="data-table legal-table">
+        <caption className="sr-only">Companies that handle information for us</caption>
+        <thead><tr><th scope="col">Company</th><th scope="col">What it handles</th><th scope="col">Where</th></tr></thead>
+        <tbody>
+          {RECIPIENTS.map((r) => (
+            <tr key={r.who}><td>{r.who}</td><td data-label="Handles">{r.what}</td><td data-label="Where">{r.where}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </TableScroll>
+  )
+}
+
 /** @param {PageProps} props */
 export function Privacy({ go }) {
   const link = linker(go)
@@ -64,21 +102,7 @@ export function Privacy({ go }) {
       <Contact />
 
       <Panel title="What we keep and why" meta="We get this from you or your browser, never from other companies.">
-        <TableScroll className="table-scroll">
-          <table className="data-table legal-table">
-            <caption className="sr-only">Information kept on our servers</caption>
-            <thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">Until</th></tr></thead>
-            <tbody>
-              {SERVER_RECORDS.map((r) => (
-                <tr key={r.what}>
-                  <td>{r.what}</td>
-                  <td data-label="Why">{r.why}</td>
-                  <td data-label="Until">{r.until}{r.until && r.detail ? '; ' : ''}{r.detail && <Detail id={r.detail} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+        <RecordsTable />
         <ul className="prose-list">
           <li>An email address and a password are needed for an account. Without them we cannot open one, and everything else is optional.</li>
           <li>Our legal ground for this: <Detail id="basis" />.</li>
@@ -87,17 +111,7 @@ export function Privacy({ go }) {
       </Panel>
 
       <Panel title="Who else handles it">
-        <TableScroll className="table-scroll">
-          <table className="data-table legal-table">
-            <caption className="sr-only">Companies that handle information for us</caption>
-            <thead><tr><th scope="col">Company</th><th scope="col">What it handles</th><th scope="col">Where</th></tr></thead>
-            <tbody>
-              {RECIPIENTS.map((r) => (
-                <tr key={r.who}><td>{r.who}</td><td data-label="Handles">{r.what}</td><td data-label="Where">{r.where}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+        <RecipientsTable />
         <ul className="prose-list">
           <li>Your information therefore leaves South Africa. Our legal ground for that: <Detail id="transfer" />.</li>
           <li>What the assistant&apos;s AI companies may do with your questions: <Detail id="aiTerms" />. Do not type personal details into the assistant.</li>
@@ -229,7 +243,115 @@ export function Cookies({ go }) {
   )
 }
 
+const REGULATOR = 'https://inforegulator.org.za'
+/** @param {{ path: string, children: import('react').ReactNode }} props */
+const Official = ({ path, children }) => <a href={REGULATOR + path} target="_blank" rel="noreferrer">{children}</a>
+
+/**
+ * The manual PAIA section 51 asks of a private body. It follows the Information Regulator's template
+ * for private bodies (its parts 2 to 10); docs/LEGAL_PAGES.md says where each rule and fee was read.
+ * @param {PageProps} props
+ */
+export function Paia({ go }) {
+  const link = linker(go)
+  return (
+    <LegalPage>
+      <Panel title="What this is">
+        <ul className="prose-list">
+          <li>This is our manual under section 51 of South Africa&apos;s Promotion of Access to Information Act 2 of 2000 (PAIA).</li>
+          <li>It says which records we hold, which you can see without asking, and how to ask for the others.</li>
+          <li>It also says how we handle personal information under the Protection of Personal Information Act 4 of 2013 (POPIA).</li>
+        </ul>
+      </Panel>
+
+      <Panel title="Who to contact">
+        <ul className="prose-list">
+          <li>Private body: <Detail id="operator" />.</li>
+          <li>Information officer: <Detail id="officer" />.</li>
+          <li>Email: <Detail id="email" />.</li>
+          <li>Phone: <Detail id="phone" />.</li>
+          <li>Physical address: <Detail id="address" />.</li>
+          <li>Postal address: <Detail id="postal" />.</li>
+        </ul>
+      </Panel>
+
+      <Panel title="The Regulator's guide to PAIA">
+        <ul className="prose-list">
+          <li>The Information Regulator publishes a guide to using PAIA, <Official path="/paia-guidelines/">free on its website</Official> in South Africa&apos;s official languages.</li>
+          <li>You can also ask our information officer for it, or read it at our physical address in office hours, in <Detail id="guideLanguages" />.</li>
+        </ul>
+      </Panel>
+
+      <Panel title="What you can see without asking">
+        <ul className="prose-list">
+          <li>Predictions and matches: {link('/predictions', 'Predictions')}.</li>
+          <li>Past predictions and how they did: {link('/results', 'Results & history')} and {link('/analytics', 'Performance')}.</li>
+          <li>How we decide whether a prediction was right: {link('/how-we-grade', 'How we grade')}.</li>
+          <li>Where our information comes from: {link('/sources', 'Data sources')}.</li>
+          <li>Our policies: {link('/privacy', 'Privacy')}, {link('/terms', 'Terms of use')}, {link('/cookies', 'Cookies and browser storage')} and this manual.</li>
+          <li>What your own account holds: choose &ldquo;Download my data&rdquo; in your account settings. It is free and needs no form.</li>
+        </ul>
+      </Panel>
+
+      <Panel title="Records available under other laws">
+        <p><Detail id="otherLaws" /></p>
+      </Panel>
+
+      <Panel title="What records we hold">
+        <ul className="prose-list">
+          <li><strong>Accounts and visitors:</strong> the records listed under Personal information below.</li>
+          <li><strong>Predictions:</strong> matches, predictions, odds, results, accumulators we post and their summaries.</li>
+          <li><strong>Running the service:</strong> settings, records of updates and checks, and counts of how often the assistant&apos;s tools are used.</li>
+          <li><strong>The business:</strong> <Detail id="ownRecords" />.</li>
+        </ul>
+        <p className="dash-note">A record being listed does not mean that every request for it is granted.</p>
+      </Panel>
+
+      <Panel title="Personal information">
+        <p>It is about people who visit the site, people with an account, and our administrators. We use it only for the reasons given here.</p>
+        <RecordsTable />
+        <p>These companies receive it, and some of it leaves South Africa:</p>
+        <RecipientsTable />
+        <p>How we protect it:</p>
+        <ul className="prose-list">
+          <li>The connection to the site is encrypted, and passwords are stored only as hashes.</li>
+          <li>People can turn on two-step sign-in, and repeated wrong passwords and codes are limited.</li>
+          <li>Only administrators can see the list of accounts, and what they change is recorded.</li>
+          <li>There is a backup every day.</li>
+        </ul>
+      </Panel>
+
+      <Panel title="How to ask for a record">
+        <ol className="prose-list">
+          <li>Fill in <Official path="/paia-forms/">Form 2</Official>, from the Information Regulator. Say which record you want, which right you need it for and why.</li>
+          <li>Send it to our information officer at the email or an address above. If you ask for someone else, add proof that you may.</li>
+          <li>We may ask for the request fee of R140 first. If we grant the request, copying (R2 a page) and long searches can cost more; the Regulator lists <Official path="/paia-fees-structure-2/">all fees for private bodies</Official>.</li>
+          <li>We answer within 30 days. We can extend that once, by at most 30 days, and tell you why.</li>
+        </ol>
+        <p>We can refuse a request only for a reason that PAIA gives, such as protecting someone else&apos;s privacy.</p>
+      </Panel>
+
+      <Panel title="If you disagree with our answer">
+        <ul className="prose-list">
+          <li>You can complain to the Information Regulator on Form 5 within 180 days: PAIAComplaints@inforegulator.org.za, or 010 023 5200.</li>
+          <li>You can apply to a court within 180 days.</li>
+          <li>PAIA has no internal appeal against a private body, so you need not appeal to us first.</li>
+        </ul>
+      </Panel>
+
+      <Panel title="Getting this manual">
+        <ul className="prose-list">
+          <li>It is on this page, and at our physical address to read in office hours.</li>
+          <li>Ask us for a paper copy; we may charge the fee for each page. We give it to the Information Regulator when asked.</li>
+          <li>We update it when what we keep or who receives it changes. The date at the top shows when it last changed.</li>
+          <li>Issued by the information officer: <Detail id="officer" />.</li>
+        </ul>
+      </Panel>
+    </LegalPage>
+  )
+}
+
 /** The legal page at `path`. @param {PageProps & { path?: string }} props */
 export default function Legal({ path, go }) {
-  return path === '/terms' ? <Terms go={go} /> : path === '/cookies' ? <Cookies go={go} /> : <Privacy go={go} />
+  return path === '/terms' ? <Terms go={go} /> : path === '/cookies' ? <Cookies go={go} /> : path === '/paia' ? <Paia go={go} /> : <Privacy go={go} />
 }

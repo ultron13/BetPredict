@@ -497,7 +497,7 @@ function AuditPanel() {
 }
 
 /** @type {Array<[string, string]>} */
-const LEGAL_PAGES = [['/privacy', 'Privacy'], ['/terms', 'Terms of use'], ['/cookies', 'Cookies and browser storage']]
+const LEGAL_PAGES = [['/privacy', 'Privacy'], ['/terms', 'Terms of use'], ['/cookies', 'Cookies and browser storage'], ['/paia', 'Access to information (PAIA manual)']]
 
 /** The legal pages and what they still need (iteration 134). @param {{ go?: (path: string) => void }} props */
 function LegalPanel({ go }) {

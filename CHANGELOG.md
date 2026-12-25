@@ -17,6 +17,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- Draft PAIA manual (how to ask for our records), for administrators only until the legal pages are
+  published. It names what the owner and their lawyer still have to supply.
 - Accepting the terms of use: a box to tick at sign-up, and a question to existing accounts, also when
   the terms change (`POST /api/auth/terms`). Off until the legal pages are published.
 - *Account settings* can change the account's email address (`POST /api/auth/email`): password, and a

@@ -1,4 +1,4 @@
-// The facts and the gaps behind the privacy, terms and cookies pages (iteration 134;
+// The facts and the gaps behind the privacy, terms, cookies and PAIA manual pages (iterations 134, 137;
 // GO_LIVE_COMPLIANCE, "Can be built in code now" 1 to 3). The pages (src/pages/Legal.jsx) are
 // drafts: only administrators see them until `LEGAL_PUBLISHED` (shared/pages.mjs) is true.
 //
@@ -14,22 +14,27 @@ export const LEGAL_UPDATED = '2026-12-25'
  * keeps the pages from being published.
  * @typedef {{ ask: string, who: 'owner' | 'lawyer', value: string | null }} Detail
  * @typedef {'operator' | 'address' | 'email' | 'officer' | 'countries' | 'logRetention' | 'unusedAccounts' | 'aiTerms'
- *   | 'basis' | 'transfer' | 'liability' | 'law' | 'approval'} DetailId
+ *   | 'phone' | 'postal' | 'guideLanguages' | 'ownRecords' | 'basis' | 'transfer' | 'liability' | 'law' | 'otherLaws' | 'approval'} DetailId
  */
 /** @type {Record<DetailId, Detail>} */
 export const DETAILS = {
   operator: { who: 'owner', ask: 'the registered name of the person or company that runs BetPredict', value: null },
   address: { who: 'owner', ask: 'its physical address', value: null },
   email: { who: 'owner', ask: 'an email address for questions and privacy requests', value: null },
-  officer: { who: 'owner', ask: 'the information officer registered with the Information Regulator', value: null },
+  officer: { who: 'owner', ask: 'the information officer registered with the Information Regulator, and any deputy', value: null },
   countries: { who: 'owner', ask: 'the countries BetPredict is offered in', value: null },
   logRetention: { who: 'owner', ask: 'how long server logs are kept', value: null },
   unusedAccounts: { who: 'owner', ask: 'when an account nobody uses is deleted', value: null },
   aiTerms: { who: 'owner', ask: 'what OpenRouter and the companies behind its models may keep or reuse', value: null },
+  phone: { who: 'owner', ask: 'a phone number for requests for records', value: null },
+  postal: { who: 'owner', ask: 'its postal address', value: null },
+  guideLanguages: { who: 'owner', ask: 'the two official languages in which you keep a paper copy of the Regulator\'s guide', value: null },
+  ownRecords: { who: 'owner', ask: 'the records the business itself keeps, such as registration, accounts, tax, contracts and staff', value: null },
   basis: { who: 'lawyer', ask: 'the legal ground for each use of personal information', value: null },
   transfer: { who: 'lawyer', ask: 'the legal ground for keeping information in the United States and France', value: null },
   liability: { who: 'lawyer', ask: 'the limits of our responsibility to you, as the law allows', value: null },
   law: { who: 'lawyer', ask: 'which country\'s law applies and where disputes are settled', value: null },
+  otherLaws: { who: 'lawyer', ask: 'the records we must make available under other laws, and which laws', value: null },
   approval: { who: 'lawyer', ask: 'the lawyer who approved these pages, and the date', value: null },
 }
 

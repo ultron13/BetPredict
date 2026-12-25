@@ -20,7 +20,7 @@ it.each([[null], ['2099-01-01T00:00:00.000Z']])('a visitor who has not confirmed
   expect(await screen.findByRole('heading', { name: 'Your rights' })).toBeInTheDocument()
   expect(screen.queryByText(/Draft, not legal advice/)).toBeNull()
   const foot = within(screen.getByRole('contentinfo'))
-  for (const name of ['Privacy', 'Terms of use', 'Cookies and browser storage']) expect(foot.getByRole('link', { name })).toBeInTheDocument()
+  for (const name of ['Privacy', 'Terms of use', 'Cookies and browser storage', 'Access to information']) expect(foot.getByRole('link', { name })).toBeInTheDocument()
 })
 
 /**

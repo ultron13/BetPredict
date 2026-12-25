@@ -68,9 +68,9 @@ replacement fixture and tip sources) bettingexpert (§12 forbids all
 scraping), SoccerVital and SportsMole terms forbid this use without written permission; showing
 non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
 s15; POPIA registration, privacy notice and PAIA manual. The data export and
-the football-data.org credit are built (iteration 121). The draft privacy, terms and cookies pages are
-built (iteration 134) and need the 13 details in `shared/legal.mjs` and a lawyer's approval; a PAIA
-manual is not drafted. One promise in the drafts has no tool behind it yet: a time limit for unused
+the football-data.org credit are built (iteration 121). The draft privacy, terms and cookies pages
+(iteration 134) and the draft PAIA manual (iteration 137) are built and need the 18 details in
+`shared/legal.mjs` and a lawyer's approval. One promise in the drafts has no tool behind it yet: a time limit for unused
 accounts. (People can change their email address since iteration 135.)
 (The check that keeps third-party scripts out is built, iteration 133.)
 
@@ -1535,6 +1535,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Draft PAIA manual (iteration 137, 2026-12-25), for administrators only until the legal pages are published.**
+  - `/paia` (`Paia` in `src/pages/Legal.jsx`) follows the Information Regulator's template for private bodies. The template,
+    guide, forms and fees were read on the Regulator's site; `docs/LEGAL_PAGES.md` lists where each rule comes from and what
+    the lawyer should check. The small-company exemption ended on 31 December 2021 (guide 9.2.3, 9.2.4).
+  - The tables of records and recipients are shared with the privacy page. Five new gaps in `DETAILS`: phone, postal address,
+    guide languages and the business's own records (owner), records under other laws (lawyer); 18 in all.
+  - Publishing rehearsed: only the missing-details test fails. The main JS was then 31 B over its budget, so the footer
+    now builds all its links from one list (`FOOT_LINKS`).
 - [x] **Accepting the terms of use (iteration 136, 2026-12-25), off until the legal pages are published.**
   `LEGAL_PUBLISHED` switches it on with the pages; `TERMS_VERSION` (`shared/pages.mjs`) is the version
   asked for. Sign-up then needs a ticked box, checked by the server too. Any other account sees the
