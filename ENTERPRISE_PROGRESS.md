@@ -1537,6 +1537,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Review of the nine changes merged without one (iteration 140, 2026-12-25).** Pull requests 352, 354, 356, 357, 358,
+  360, 361, 363 and 365, read by the same author; the accounts and terms code (363, 365) had no fault found.
+  - Fixed: the bot guard compared addresses exactly, so `/api/stats/` and `/api/STATS` passed it and its burst limit
+    (`server/bot-guard.mjs`). 358 put `/api/source-record` behind it with the same gap. The automated review had reported
+    this on pull request 270 on 2026-12-18 and it was missed; its other two line comments (289, 311) were fixed at the time.
+  - Fixed: Escape with one dialog over another closed both (`src/hooks/useFocusTrap.js`; seen live: palette over sign-in).
+  - Fixed: a source whose picks are all in the archive was headed "The last 0, newest first".
+  - Checked by script: fractional and American odds for every price from 1.01 to 50.00 are within a cent of the decimal one.
+  - Debt: when Statarea's page for a later day fails, `aheadError` is in the source's report but no page shows it; only the log does.
 - [x] **A green review check means a review was posted (iteration 139, 2026-12-25).**
   - Found: 9 of the pull requests 352 to 365 had a green `claude-review` and no review (352, 354, 356, 357, 358, 360, 361, 363,
     365). The review plugin first asks a small model whether a review is needed, and ends without a word if it says no.

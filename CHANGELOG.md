@@ -7,6 +7,10 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- The bot protection and its burst limit could be avoided by adding a slash or a capital letter to an address
+  (`/api/slate/`); both forms are now protected.
+- Escape with the search palette open over another dialog closed both, losing what was typed in the dialog. Only the one
+  on top closes now.
 - Two changes to one account at the same moment could undo each other, a self-exclusion break
   included; both now stay.
 - The live site had no matches (25 December): with bettingexpert's fixture lists off since

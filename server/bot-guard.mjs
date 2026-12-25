@@ -29,7 +29,7 @@ export const BOT_REASONS = /** @type {const} */ (['no_user_agent', 'automation_l
 export const BURST_WINDOW_MS = 10_000
 export const DEFAULT_BURST_LIMIT = 40
 
-/** The public prediction reads (exact paths under /api; query strings do not matter). */
+/** The public prediction reads (paths under /api; query strings do not matter). */
 export const PROTECTED_PATHS = new Set(['/api/slate', '/api/sports', '/api/dates', '/api/stats', '/api/backtest', '/api/source-record', '/api/accumulators/history'])
 
 // HTTP client libraries and command-line tools, matched at the start of the User-Agent or as a
@@ -62,6 +62,13 @@ const MESSAGES = {
  */
 
 /**
+ * A path as Express matches it: capitals and a slash at the end make no difference. Compared exactly,
+ * `/api/slate/` and `/api/SLATE` answered with the slate and passed the guard (iteration 140).
+ * @param {string} path
+ */
+const pathKey = (path) => path.toLowerCase().replace(/\/$/, '')
+
+/**
  * @param {{
  *   mode?: BotGuardMode,
  *   burstLimit?: number,
@@ -74,7 +81,7 @@ const MESSAGES = {
 export function botGuard({ mode = 'block', burstLimit = DEFAULT_BURST_LIMIT, store, log = () => {}, onRefuse = () => {} } = {}) {
   if (mode === 'off') return []
   const enforce = mode === 'block'
-  const isProtected = (/** @type {Req} */ req) => (req.method === 'GET' || req.method === 'HEAD') && PROTECTED_PATHS.has(req.path)
+  const isProtected = (/** @type {Req} */ req) => (req.method === 'GET' || req.method === 'HEAD') && PROTECTED_PATHS.has(pathKey(req.path))
 
   /** @param {Req} req @param {Res} res @param {BotReason} reason @returns {boolean} true when refused */
   const refuse = (req, res, reason) => {

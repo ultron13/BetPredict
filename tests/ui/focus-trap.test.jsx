@@ -55,6 +55,32 @@ describe('useFocusTrap', () => {
     expect(opener).toHaveFocus()
   })
 
+  it('only the dialog opened last answers the keyboard (iteration 140: Escape closed both)', async () => {
+    const outer = vi.fn()
+    const inner = vi.fn()
+    /** @param {{ label: string, onClose: () => void }} props */
+    function Layer({ label, onClose }) {
+      const ref = useRef(null)
+      useFocusTrap(ref, true, onClose)
+      return <div ref={ref} role="dialog" aria-label={label}><button type="button">{label} first</button><button type="button">{label} last</button></div>
+    }
+    function Host() {
+      const [top, setTop] = useState(false)
+      const [, redraw] = useState(0)
+      return <><button type="button" onClick={() => setTop(true)}>Open top</button><button type="button" onClick={() => redraw((n) => n + 1)}>Redraw</button><Layer label="Outer" onClose={outer} />{top && <Layer label="Inner" onClose={() => { inner(); setTop(false) }} />}</>
+    }
+    render(<Host />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open top' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Redraw' })) // a redraw does not change which is on top
+    screen.getByRole('button', { name: 'Inner last' }).focus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Inner first' })).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect([inner.mock.calls.length, outer.mock.calls.length]).toEqual([1, 0])
+    await userEvent.keyboard('{Escape}')
+    expect(outer).toHaveBeenCalledTimes(1)
+  })
+
   it('calls onEscape and pulls stray focus back in', async () => {
     const onEscape = vi.fn()
     render(<Trap onEscape={onEscape}><button type="button">Inside</button></Trap>)

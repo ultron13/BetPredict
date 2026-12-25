@@ -59,6 +59,17 @@ describe('bot guard on the API', () => {
     expect((await request(a).get('/api/slate?date=2026-12-02').set('User-Agent', HEADLESS)).status).toBe(200)
   })
 
+  // Iteration 140: Express answers /api/stats/ and /api/STATS as /api/stats, but the guard compared the address exactly.
+  it('guards the same read written with a trailing slash or capitals', async () => {
+    const a = app({ burstLimit: 3 })
+    for (const path of ['/api/stats/', '/api/STATS', '/API/Stats/', '/api/source-record/?source=sa']) {
+      expect((await request(a).get(path).set('User-Agent', 'curl/8.5.0')).status, path).toBe(403)
+    }
+    const b = app({ burstLimit: 3 })
+    for (const path of ['/api/stats', '/api/stats/', '/api/STATS']) expect((await request(b).get(path).set('User-Agent', BROWSER)).status, path).toBe(200)
+    expect((await request(b).get('/api/Stats/').set('User-Agent', BROWSER)).status).toBe(429)
+  })
+
   it('never checks health, liveness, auth or other routes, so monitors and schedulers keep working', async () => {
     const a = app()
     expect((await request(a).get('/api/health').set('User-Agent', 'curl/8.5.0')).status).not.toBe(403)
