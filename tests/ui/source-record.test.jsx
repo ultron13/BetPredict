@@ -67,6 +67,13 @@ describe('SourceRecord', () => {
     expect(await screen.findByText('No graded picks from Statarea yet')).toBeInTheDocument()
   })
 
+  it('does not speak of "the last 0" when only archived days have picks (iteration 140)', async () => {
+    serve({ ...report([settled(1, 'won')]), recent: [] })
+    show()
+    expect(await screen.findByText(/None of the days we still keep in full/)).toBeInTheDocument()
+    expect(screen.queryByText(/The last 0/)).toBeNull()
+  })
+
   it('asks for a source without one, and names an unknown one, without calling the API', () => {
     const fn = serve({})
     const go = show('source=nope')

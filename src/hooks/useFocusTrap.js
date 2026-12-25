@@ -1,6 +1,7 @@
 // Modal focus handling: while `active`, focus moves into the container, Tab and
 // Shift+Tab cycle inside it, Escape calls onEscape, and focus returns to where it
-// was when the trap ends.
+// was when the trap ends. With one trap open over another (the command palette over a
+// dialog), only the one opened last answers the keyboard.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -9,6 +10,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export function focusables(root) {
   return Array.from(root.querySelectorAll(FOCUSABLE)).filter((el) => el instanceof HTMLElement || el instanceof SVGElement).filter((el) => !el.closest('[hidden], [inert]') && el.getAttribute('aria-hidden') !== 'true')
 }
+
+/** The containers of the traps now active, the last opened last. @type {HTMLElement[]} */
+const layers = []
 
 /**
  * @param {{ current: HTMLElement | null }} ref the container
@@ -34,7 +38,9 @@ export function useFocusTrap(ref, active, onEscape) {
     restoreRef.current = root.contains(document.activeElement) ? opener : document.activeElement
     if (!root.contains(document.activeElement)) focusables(root)[0]?.focus()
 
+    layers.push(root)
     const onKey = (/** @type {KeyboardEvent} */ e) => {
+      if (layers.at(-1) !== root) return
       if (e.key === 'Escape' && escRef.current) { e.preventDefault(); escRef.current(); return }
       if (e.key !== 'Tab') return
       const els = focusables(root)
@@ -46,7 +52,10 @@ export function useFocusTrap(ref, active, onEscape) {
       else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      layers.splice(layers.indexOf(root), 1)
+    }
   }, [ref, active, opener])
 
   // Focus goes back in a plain effect's cleanup, after the change is in the page: during it, React

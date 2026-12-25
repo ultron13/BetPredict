@@ -76,7 +76,7 @@ function Report({ data, name, go }) {
           intervals, so the true figure could be anywhere inside them. Past results do not predict future ones.
         </p>
       </Panel>
-      <Panel title="Latest graded picks" meta={`The last ${fmtInt(data.recent.length)}, newest first, wrong ones included.`}><RecentPicks picks={data.recent} go={go} /></Panel>
+      <Panel title="Latest graded picks" meta={data.recent.length ? `The last ${fmtInt(data.recent.length)}, newest first, wrong ones included.` : undefined}><RecentPicks picks={data.recent} go={go} /></Panel>
       <Panel title="Where its picks were" meta="The same record, split up. Small groups say little.">
         <div className="bt-grid">
           <BreakdownTable title="By market" rows={data.byMarket} money={money} />
