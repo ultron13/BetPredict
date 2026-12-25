@@ -176,7 +176,7 @@ export function Terms({ go }) {
       <Panel title="Your account">
         <ul className="prose-list">
           <li>Give an email address that is yours, and keep your password to yourself.</li>
-          <li>You can delete your account at any time.</li>
+          <li>You can delete your account at any time. We delete accounts that nobody uses; {link('/privacy', 'Privacy')} says when.</li>
           <li>We may close an account that breaks these terms or puts others at risk.</li>
           <li>A break you start cannot be ended early, not even by deleting your account. See {link('/responsible-gambling', 'Responsible gambling')}.</li>
         </ul>

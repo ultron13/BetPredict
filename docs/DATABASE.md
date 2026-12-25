@@ -19,6 +19,7 @@ until they are deleted.
 | `user:email:{email}` | string | until deleted | `db.mjs` | user id; uniqueness claimed with `SET NX` |
 | `exclusion:email:{sha256}` | string | until the break ends (TTL) | `db.mjs` | end of a self-exclusion break kept when its account is deleted or changes email during it; the key is the SHA-256 of the address, never the address; `createUser` refuses that address until it expires |
 | `users:index` | sorted set | permanent | `db.mjs` | user ids by creation time |
+| `users:lastused` | sorted set | permanent; an entry goes with its account | `db.mjs` | user ids by last sign-in (iteration 138); where none was recorded, by the first daily check. Read by the job that deletes unused accounts |
 | `session:{sha256(token)}` | string (JSON) | key TTL, 30 days | `db.mjs` | session; only the token's hash is stored |
 | `user:{id}:sessions` | sorted set | until deleted; expired entries dropped on each new session | `db.mjs` | session hashes by expiry |
 | `acca:{id}` | string (JSON) | until deleted | `db.mjs` | saved accumulator with `rev` and `audit` |

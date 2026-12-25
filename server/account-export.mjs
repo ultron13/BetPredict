@@ -24,15 +24,16 @@ const own = ({ ownerId: _owner, ver: _ver, ...rest }) => rest
  * @param {Db} db @param {DbUser} user @param {Record<string, unknown> | null} account the account as its owner sees it
  */
 export async function accountExport(db, user, account) {
-  const [sessions, accumulators, actions] = await Promise.all([
+  const [sessions, accumulators, actions, lastUsedAt] = await Promise.all([
     db.listSessions(user.id),
     db.listAccumulators(user.id),
     /** @type {Promise<AdminAction[]>} */ (db.listAdminActions(AUDIT_KEEP)),
+    db.lastUsedAt(user.id),
   ])
   const head = {
     exportedAt: new Date().toISOString(),
     leftOut: LEFT_OUT,
-    account: { ...account, updatedAt: user.updatedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
+    account: { ...account, updatedAt: user.updatedAt, lastUsedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
     sessions: sessions.map(({ createdAt, expiresAt }) => ({ createdAt, expiresAt })),
     accumulators: accumulators.map(own),
     // Who the administrator was is that person's data, unless it was this account.

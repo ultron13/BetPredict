@@ -10,6 +10,16 @@
 export const LEGAL_UPDATED = '2026-12-25'
 
 /**
+ * After how many whole months (12 or more) an account nobody uses is deleted; null until the owner
+ * chooses. The daily job (server/unused-accounts.mjs) and the pages both read it, so the pages
+ * cannot promise a period the job does not keep. Setting it starts the deleting.
+ */
+export const UNUSED_ACCOUNT_MONTHS = /** @type {number | null} */ (null)
+/** That period in words, after "You delete your account; ". @param {number | null} months */
+export const unusedAccountsText = (months) => (months === null ? null
+  : `or nobody has used it for ${months} months. Accounts of administrators, accounts on a break and accounts we have blocked stay`)
+
+/**
  * What the owner and their lawyer must supply. `value` null shows a marked gap on the page and
  * keeps the pages from being published.
  * @typedef {{ ask: string, who: 'owner' | 'lawyer', value: string | null }} Detail
@@ -24,7 +34,7 @@ export const DETAILS = {
   officer: { who: 'owner', ask: 'the information officer registered with the Information Regulator, and any deputy', value: null },
   countries: { who: 'owner', ask: 'the countries BetPredict is offered in', value: null },
   logRetention: { who: 'owner', ask: 'how long server logs are kept', value: null },
-  unusedAccounts: { who: 'owner', ask: 'when an account nobody uses is deleted', value: null },
+  unusedAccounts: { who: 'owner', ask: 'when an account nobody uses is deleted', value: unusedAccountsText(UNUSED_ACCOUNT_MONTHS) },
   aiTerms: { who: 'owner', ask: 'what OpenRouter and the companies behind its models may keep or reuse', value: null },
   phone: { who: 'owner', ask: 'a phone number for requests for records', value: null },
   postal: { who: 'owner', ask: 'its postal address', value: null },
@@ -64,7 +74,7 @@ export const BROWSER_ITEMS = [
  * @type {Array<{ what: string, why: string, until: string, detail?: DetailId, keys: string[] }>}
  */
 export const SERVER_RECORDS = [
-  { what: 'Your account: email address, a scrambled (hashed) form of your password that we cannot read, when it was created and last changed, which versions of the terms you accepted and when, and your two-step sign-in key if you turn that on', why: 'To let you sign in, keep others out and know what you agreed to', until: 'You delete your account', detail: 'unusedAccounts', keys: ['user:', 'user:email:', 'users:index', 'mfa:used:'] },
+  { what: 'Your account: email address, a scrambled (hashed) form of your password that we cannot read, when it was created, last changed and last signed in to, which versions of the terms you accepted and when, and your two-step sign-in key if you turn that on', why: 'To let you sign in, keep others out, know what you agreed to and find accounts nobody uses', until: 'You delete your account', detail: 'unusedAccounts', keys: ['user:', 'user:email:', 'users:index', 'users:lastused', 'mfa:used:'] },
   { what: 'Your sign-ins: when each one began and when it ends', why: 'To keep you signed in, and to sign you out everywhere when your password changes', until: '30 days, or when you sign out', keys: ['session:'] },
   { what: 'Accumulators you save while signed in: selections, stakes, cash-outs and the changes you made', why: 'To show your bets, their results and your profit or loss', until: 'You delete them or your account', keys: ['acca:'] },
   { what: 'Your conversations with the assistant while signed in, up to the last 100 messages of each', why: 'To let you open them again', until: 'You delete them or your account', keys: ['conv:'] },

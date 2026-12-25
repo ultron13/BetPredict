@@ -127,7 +127,7 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
   const entries = Object.entries(config.schedules ?? {})
 
   it('call only existing cron endpoints, in the slate time zone, with the defaults Hobby allows', () => {
-    expect(entries.length).toBe(5)
+    expect(entries.length).toBe(6)
     for (const [, s] of entries) {
       expect(Object.keys(s).sort()).toEqual(['path', 'schedule', 'timezone'])
       expect(s.timezone).toBe('Africa/Johannesburg')
@@ -174,9 +174,15 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
     expect(f.every((m) => m % 1440 === 4 * 60 + 15)).toBe(true)
   })
 
+  it('unused accounts are checked once a day, half an hour after the backup, more than either can drift', () => {
+    const f = firings(config.schedules['accounts-daily'].schedule)
+    expect(f).toHaveLength(31)
+    expect(f.every((m) => m % 1440 === 4 * 60 + 45)).toBe(true)
+  })
+
   it('all runs in a 31-day month stay under the 5,000 runs per billing period', () => {
     const total = entries.reduce((n, [, s]) => n + firings(s.schedule).length, 0)
-    expect(total).toBe(744 + 744 + 496 + 620 + 31)
+    expect(total).toBe(744 + 744 + 496 + 620 + 31 + 31)
     expect(total).toBeLessThan(5000)
   })
 })

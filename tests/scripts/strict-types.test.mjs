@@ -42,7 +42,7 @@ const FLOOR = [
   'scripts/lib/providers.mjs', 'scripts/lib/statarea-results.mjs', 'scripts/lib/soccervital-results.mjs',
   'scripts/lib/results.mjs', 'scripts/lib/settlement.mjs', 'scripts/lib/acca-ai.mjs',
   'scripts/lib/slate.mjs', 'scripts/settle.mjs', 'scripts/fetch-predictions.mjs',
-  'server/refresh.mjs', 'server/cron.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
+  'server/refresh.mjs', 'server/cron.mjs', 'server/unused-accounts.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
   'scripts/lib/bettingexpert-tips.mjs',
   // iterations 31 and 32: the frontend helpers and the React hooks
   'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',

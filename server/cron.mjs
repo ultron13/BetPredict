@@ -15,7 +15,7 @@ import { createHash, timingSafeEqual, randomUUID } from 'node:crypto'
 import express from 'express'
 import { decideSteps } from './auto-update.mjs'
 
-export const CRON_TASKS = ['fetch', 'settle']
+export const CRON_TASKS = ['fetch', 'settle', 'accounts']
 // On Vercel the fetch defers the AI summaries to their own step (V-5); the container route
 // writes them during the fetch, so it has no such task.
 // It also has `backup` (V-12): a daily copy of Redis into the private Blob store.

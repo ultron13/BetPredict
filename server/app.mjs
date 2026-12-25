@@ -301,7 +301,7 @@ export function createApp({
   // After a scheduled run: drop this instance's copies and store freshly computed summaries, so
   // readers on cold instances find them instead of waiting 2-3 s to compute them.
   const warmSummaries = async (/** @type {string} */ task) => {
-    if (task === 'backup') return
+    if (task === 'backup' || task === 'accounts') return // neither changes a slate
     cache.clear()
     await Promise.all([statsFor(RETAIN_DAYS, { fresh: true }), datesIndex({ fresh: true })])
   }

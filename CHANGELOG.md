@@ -17,6 +17,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- A daily check that deletes accounts nobody has used for a set time (`POST /api/cron/accounts`). Off until
+  the owner chooses the period; "Download my data" now shows when the account was last used.
 - Draft PAIA manual (how to ask for our records), for administrators only until the legal pages are
   published. It names what the owner and their lawyer still have to supply.
 - Accepting the terms of use: a box to tick at sign-up, and a question to existing accounts, also when
