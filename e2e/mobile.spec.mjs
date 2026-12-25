@@ -329,6 +329,7 @@ test('at 320 and 375 px each accumulator in the history is a card that fits the 
     legs: [{ home: 'Borussia Mönchengladbach', away: 'Wolverhampton Wanderers', market: 'Match Result', pick: 'Borussia Mönchengladbach to win', prob: 0.6, result: 'won' }],
   }))
   await page.route('**/api/accumulators/history', (r) => r.fulfill({ json: rows }))
+  await page.route('**/api/accumulators/history?kind=mixed', (r) => r.fulfill({ json: rows.map(({ legs: _legs, ...a }) => ({ ...a, batch: 2 })) }))
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/tracker')
@@ -343,6 +344,9 @@ test('at 320 and 375 px each accumulator in the history is a card that fits the 
     expect(wide, `${width} px`).toEqual({ scrolls: 0, cut: 0 })
     const size = table.getByText('10 legs · ticket 2', { exact: true })
     expect((await size.boundingBox()).height, `${width} px: one line`).toBeLessThan(32)
+    await page.getByRole('button', { name: 'Mixed', exact: true }).click()
+    await expect(table.getByText('10 legs · batch 2 · ticket 2', { exact: true })).toBeVisible()
+    expect(await table.evaluate((t) => t.parentElement.scrollWidth - t.parentElement.clientWidth), `${width} px: mixed`).toBe(0)
   }
 })
 

@@ -11,7 +11,7 @@
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
  *   GET /api/source-record?source=  one source's graded record and its latest picks
  *   GET /api/sports?date=  lightweight sport list + counts for a date
- *   GET  /api/accumulators/history?status=  BetPredict accumulators in the retained window, graded
+ *   GET  /api/accumulators/history?status=&kind=  BetPredict accumulators in the retained window, graded; kind=mixed: the mixed tickets
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
  *   POST /api/assistant    { messages, date?, focusId?, slip?, conversationId? } → grounded reply via OpenRouter;
  *                          the assistant may change the slip with tools and return it.
@@ -50,7 +50,7 @@ import { createAssistant, validateConversation, contextMessages, AssistantError 
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
 import { addDays, localDate, slateZone } from '../shared/dates.mjs'
-import { MIXED_DAYS } from '../shared/mixed.mjs'
+import { MIXED_DAYS, MAX_BATCHES } from '../shared/mixed.mjs'
 import { createAuth, csrfGuard, deviceExclusion } from './auth.mjs'
 import { pipelineSlo } from './slo.mjs'
 import { loadFootballModel } from '../scripts/lib/models/football-model.mjs'
@@ -579,8 +579,17 @@ export function createApp({
   app.get('/api/accumulators/history', route(async (req, res) => {
     const status = req.query.status
     if (status !== undefined && (typeof status !== 'string' || !HISTORY_STATUS.has(status))) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
+    // kind=mixed: the mixed batches' tickets, without legs; with date and batch, that batch's with legs.
+    const { kind = 'daily', date, batch } = req.query
+    if (kind !== 'daily' && kind !== 'mixed') return res.status(400).json({ error: 'invalid_kind', message: 'kind must be daily or mixed' })
+    const n = batch === undefined ? undefined : Number(batch)
+    const oneBatch = date !== undefined || batch !== undefined
+    if (oneBatch && !(kind === 'mixed' && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAX_BATCHES)) {
+      return res.status(400).json({ error: 'invalid_batch', message: `one mixed batch needs kind=mixed, date as YYYY-MM-DD and batch from 1 to ${MAX_BATCHES}` })
+    }
     const wanted = /** @type {string | undefined} */ (status)
-    const body = await cached(`history:${wanted ?? 'all'}`, async () => jsonBody(accumulatorHistory((await loadRetained()).slates, { status: wanted })))
+    const body = await cached(`history:${kind}:${wanted ?? 'all'}${oneBatch ? `:${date}:${n}` : ''}`, async () =>
+      jsonBody(accumulatorHistory((await loadRetained()).slates, { status: wanted, kind, ...(oneBatch ? { date: /** @type {string} */ (date), batch: n } : {}) })))
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
 

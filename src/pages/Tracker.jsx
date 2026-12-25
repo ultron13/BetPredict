@@ -1,7 +1,7 @@
 // Bet tracker: the user's placed accumulators (saved slips marked as placed), graded
 // from the settlement ledger, with profit/loss and ROI; and the history of BetPredict's
-// own daily accumulators, with the winners.
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+// own accumulators, daily and mixed, wins and losses.
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ticket, ListChecks, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { RgLink } from '../components/rg.jsx'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
@@ -23,13 +23,14 @@ import './tracker.css'
  * @typedef {ReturnType<typeof useTrackedBets>[number]} Bet
  */
 /**
- * A leg of a daily BetPredict accumulator in /api/accumulators/history.
- * @typedef {{ home?: string | null, away?: string | null, market?: string | null, pick?: unknown, result: string, prob?: number | null }} HistoryLeg
+ * A leg of a BetPredict accumulator in /api/accumulators/history; `date`: a mixed ticket's leg's day.
+ * @typedef {{ date?: string, home?: string | null, away?: string | null, market?: string | null, pick?: unknown, result: string, prob?: number | null }} HistoryLeg
  */
 /**
- * A daily BetPredict accumulator in /api/accumulators/history, graded leg by leg.
- * @typedef {{ date: string, size: number, ticket?: number | null, status: string, fairOdds?: number | null, combinedProb?: number | null,
- *   won: number, lost: number, void: number, pending: number, legs: HistoryLeg[] }} HistoryAcca
+ * A BetPredict accumulator in /api/accumulators/history, graded leg by leg. A mixed one has its
+ * `batch`, and its legs only when that batch is asked for.
+ * @typedef {{ date: string, batch?: number, size: number, ticket?: number | null, status: string, fairOdds?: number | null, combinedProb?: number | null,
+ *   won: number, lost: number, void: number, pending: number, legs?: HistoryLeg[] }} HistoryAcca
  */
 /** Filter counts: every row, then per status. @typedef {{ all: number } & Record<string, number>} Counts */
 
@@ -57,13 +58,15 @@ export function betsCsv(bets) {
 export function historyCsv(rows) {
   return toCsv(rows, [
     ['Date', (a) => a.date],
+    ...(rows.some((a) => a.batch) ? [/** @type {[string, (a: HistoryAcca) => unknown]} */ (['Mixed batch', (a) => a.batch])] : []),
     ['Size', (a) => a.size],
     ['Ticket', (a) => a.ticket ?? 1],
     ['Status', (a) => a.status],
     ['Fair odds', (a) => a.fairOdds],
     ['Estimated chance', (a) => (a.combinedProb == null ? '' : round2(a.combinedProb * 100))],
     ['Won', (a) => a.won], ['Lost', (a) => a.lost], ['Void', (a) => a.void], ['Pending', (a) => a.pending],
-    ['Legs', (a) => a.legs.map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick} (${l.result})`).join(' | ')],
+    // The mixed list comes without its selections.
+    ...(rows.some((a) => a.legs) ? [/** @type {[string, (a: HistoryAcca) => unknown]} */ (['Legs', (a) => (a.legs ?? []).map((l) => `${l.home} v ${l.away}: ${l.market} ${l.pick} (${l.result})`).join(' | ')])] : []),
   ])
 }
 
@@ -495,35 +498,57 @@ function SizeBreakdown({ bets, currency }) {
   )
 }
 
-/** @param {{ a: HistoryAcca }} props */
-function HistoryRow({ a }) {
+/** @param {{ legs: HistoryLeg[] }} props */
+function HistoryLegs({ legs }) {
+  return (
+    <ol>
+      {legs.map((l, i) => (
+        <li key={i}>
+          <span>{l.date && <span className="muted num">{fmtDateShort(l.date)}: </span>}{l.home} v {l.away}: <span className="muted">{l.market}</span> {String(l.pick ?? '')} <span className="muted num">({fmtProb(l.prob)})</span></span>
+          <ResultBadge status={l.result} />
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * A mixed ticket's selections, fetched with its batch when the row is opened.
+ * @param {{ a: HistoryAcca, loadLegs: (a: HistoryAcca) => Promise<HistoryLeg[]> }} props
+ */
+function LazyLegs({ a, loadLegs }) {
+  const [legs, setLegs] = useState(/** @type {HistoryLeg[] | 'loading' | 'error'} */ ('loading'))
+  useEffect(() => {
+    let live = true
+    loadLegs(a).then((l) => { if (live) setLegs(l) }, () => { if (live) setLegs('error') })
+    return () => { live = false }
+  }, [a, loadLegs])
+  if (legs === 'loading') return <p className="muted" role="status">Loading the selections…</p>
+  if (legs === 'error') return <p className="muted" role="alert">The selections could not be loaded. Close this ticket and open it again.</p>
+  return <HistoryLegs legs={legs} />
+}
+
+/** @param {{ a: HistoryAcca, loadLegs: (a: HistoryAcca) => Promise<HistoryLeg[]> }} props */
+function HistoryRow({ a, loadLegs }) {
   const fmtOdds = useFmtOdds()
   const [open, setOpen] = useState(false)
+  const which = `${a.ticket ? `ticket ${a.ticket} of ` : ''}${a.batch ? `mixed batch ${a.batch}, ` : ''}the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`
   return (
     <>
       <tr className={a.status === 'won' ? 'is-won' : ''}>
         <td className="num">{fmtDateShort(a.date)}</td>
-        <td className="num">{a.size} legs{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
+        <td className="num">{a.size} legs{a.batch ? ` · batch ${a.batch}` : ''}{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
         <td><ResultBadge status={a.status} /></td>
         <td className="ta-r num" data-label="Fair odds">{fmtOdds(a.fairOdds)}</td>
         <td className="num" data-label="Chance">{oneIn(a.combinedProb)}</td>
         <td className="num">{a.won} won · {a.lost} lost{a.void ? ` · ${a.void} void` : ''}{a.pending ? ` · ${a.pending} pending` : ''}</td>
         <td>
-          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${a.ticket ? `ticket ${a.ticket} of ` : ''}the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`} data-tip={open ? 'Hide legs' : 'Show legs'} aria-expanded={open} onClick={() => setOpen(!open)} />
+          <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${which}`} data-tip={open ? 'Hide legs' : 'Show legs'} aria-expanded={open} onClick={() => setOpen(!open)} />
         </td>
       </tr>
       {open && (
         <tr className="history-legs">
-          <td colSpan={7}>
-            <ol>
-              {a.legs.map((l, i) => (
-                <li key={i}>
-                  <span>{l.home} v {l.away}: <span className="muted">{l.market}</span> {String(l.pick ?? '')} <span className="muted num">({fmtProb(l.prob)})</span></span>
-                  <ResultBadge status={l.result} />
-                </li>
-              ))}
-            </ol>
-          </td>
+          <td colSpan={7}>{a.legs ? <HistoryLegs legs={a.legs} /> : <LazyLegs a={a} loadLegs={loadLegs} />}</td>
         </tr>
       )}
     </>
@@ -533,7 +558,29 @@ function HistoryRow({ a }) {
 /** Accumulators listed at a time: the 31-day window holds 700 or more (T-2, 2026-12-22). */
 export const HISTORY_PAGE = 50
 
+/** @typedef {'daily' | 'mixed'} HistoryKind */
+
+/** The daily accumulators and the mixed ones, listed apart: mixed batches reuse selections, so one count would mislead. */
 function AccaHistory() {
+  const [kind, setKind] = useState(/** @type {HistoryKind} */ ('daily'))
+  return (
+    <>
+      <div className="toolbar">
+        <div className="segmented" role="group" aria-label="Kind of accumulator">
+          <button type="button" aria-pressed={kind === 'daily'} className={kind === 'daily' ? 'is-on' : ''} onClick={() => setKind('daily')}>Daily</button>
+          <button type="button" aria-pressed={kind === 'mixed'} className={kind === 'mixed' ? 'is-on' : ''} onClick={() => setKind('mixed')}>Mixed</button>
+        </div>
+        <p className="toolbar-note">
+          {kind === 'daily' ? 'Built from one day\u2019s matches.' : 'Built from up to three days\u2019 matches, listed under the day they were posted. Batches often share selections, so many win or lose together.'}
+        </p>
+      </div>
+      <HistoryList key={kind} kind={kind} />
+    </>
+  )
+}
+
+/** @param {{ kind: HistoryKind }} props */
+function HistoryList({ kind }) {
   const [limit, setLimit] = useState(HISTORY_PAGE)
   const shownRef = useRef(/** @type {HTMLParagraphElement | null} */ (null))
   const [state, setState] = useState(/** @type {{ status: 'loading' | 'ready' | 'error', rows: HistoryAcca[] }} */ ({ status: 'loading', rows: [] }))
@@ -541,10 +588,25 @@ function AccaHistory() {
   const [filter, setFilter] = useState('all')
   useEffect(() => {
     const ctrl = new AbortController()
-    fetchJson('/api/accumulators/history', { signal: ctrl.signal })
+    fetchJson(kind === 'mixed' ? '/api/accumulators/history?kind=mixed' : '/api/accumulators/history', { signal: ctrl.signal })
       .then((rows) => { if (!ctrl.signal.aborted) setState({ status: Array.isArray(rows) ? 'ready' : 'error', rows: Array.isArray(rows) ? /** @type {HistoryAcca[]} */ (rows) : [] }) })
       .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setState({ status: 'error', rows: [] }) })
     return () => ctrl.abort()
+  }, [kind])
+  // One request per mixed batch, however many of its tickets are opened; a failed one is asked again.
+  const batches = useRef(/** @type {Map<string, Promise<HistoryAcca[]>>} */ (new Map()))
+  const loadLegs = useCallback(async (/** @type {HistoryAcca} */ a) => {
+    const url = `/api/accumulators/history?kind=mixed&date=${a.date}&batch=${a.batch}`
+    const asked = batches.current.get(url) ?? /** @type {Promise<HistoryAcca[]>} */ (fetchJson(url))
+    batches.current.set(url, asked)
+    try {
+      const legs = (await asked).find((x) => x.size === a.size && x.ticket === a.ticket)?.legs
+      if (!legs) throw new Error('ticket not found')
+      return legs
+    } catch (e) {
+      batches.current.delete(url)
+      throw e
+    }
   }, [])
 
   if (state.status === 'loading') return <LoadingSkeleton rows={4} label="Loading accumulator history" />
@@ -559,9 +621,9 @@ function AccaHistory() {
     <>
       <div className="toolbar">
         <Filter label="Filter accumulator history" value={filter} onChange={(v) => { setFilter(v); setLimit(HISTORY_PAGE) }} counts={counts} />
-        <ExportButton label="Export CSV" onClick={() => downloadText('betpredict-accumulator-history.csv', historyCsv(rows))} />
+        <ExportButton label="Export CSV" onClick={() => downloadText(`betpredict-${kind === 'mixed' ? 'mixed-' : ''}accumulator-history.csv`, historyCsv(rows))} />
         <p className="toolbar-note">
-          {counts.won} of {settled} settled accumulators won{settled ? ` (${ratePct({ won: counts.won, lost: counts.lost })}, ${nText(settled)})` : ''}.
+          {counts.won} of {settled} settled {kind} accumulators won{settled ? ` (${ratePct({ won: counts.won, lost: counts.lost })}, ${nText(settled)})` : ''}.
         </p>
       </div>
       {rows.length === 0 ? (
@@ -577,7 +639,7 @@ function AccaHistory() {
                   <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
                 </tr>
               </thead>
-              <tbody>{rows.slice(0, limit).map((a) => <HistoryRow key={`${a.date}|${a.size}|${a.ticket ?? 1}`} a={a} />)}</tbody>
+              <tbody>{rows.slice(0, limit).map((a) => <HistoryRow key={`${a.date}|${a.batch ?? ''}|${a.size}|${a.ticket ?? 1}`} a={a} loadLegs={loadLegs} />)}</tbody>
             </table>
           </TableScroll>
           {rows.length > HISTORY_PAGE && (
@@ -663,7 +725,7 @@ export default function Tracker({ slate, go }) {
       <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
         <SavedOutcomes slate={slate} />
       </Panel>
-      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every daily BetPredict accumulator in the 31-day window, graded leg by leg." id="history-title">
+      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every accumulator BetPredict posted in the last 31 days, daily and mixed, won or lost, graded leg by leg." id="history-title">
         <AccaHistory />
       </Panel>
       <p className="acca-notice">

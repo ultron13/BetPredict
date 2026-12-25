@@ -112,7 +112,7 @@ describe('FeaturedAccaPanel', () => {
     const panel = screen.getByRole('region', { name: 'BetPredict accumulator' })
     expect(panel).toHaveTextContent('6 selections')
     expect(panel).toHaveTextContent('0 of 6 0 lost · 6 pending')
-    expect(panel).toHaveTextContent('Last 31 days: 3 of 120 settled accumulators won (2.5%, n = 120)')
+    expect(panel).toHaveTextContent('Last 31 days: 3 of 120 settled daily accumulators won (2.5%, n = 120)')
     expect(panel).not.toHaveTextContent(/latest winner/i)
     await userEvent.click(within(panel).getByRole('button', { name: /Open in builder/ }))
     expect(go).toHaveBeenCalledWith('/builder')

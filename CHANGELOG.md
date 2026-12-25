@@ -15,6 +15,9 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Changed**
+- *Bet tracker* lists every mixed accumulator too (*Mixed*), lost ones included, and the Overview's
+  record line counts daily and mixed accumulators apart.
+  `GET /api/accumulators/history?kind=mixed` serves them.
 - Source record: a page for each source with its hit rate, its yield where it gave real prices, its
   latest graded picks (wrong ones too) with when each was first seen, and the split by market and
   league. Open it from *Data sources*. `GET /api/source-record?source=` serves it.

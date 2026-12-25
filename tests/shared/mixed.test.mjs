@@ -90,4 +90,27 @@ describe('IMP-23 mixed tickets have their own track record', () => {
     // The daily record is untouched by mixed tickets.
     expect(accumulatorStats([today])).toEqual({})
   })
+
+  it('accumulatorHistory lists mixed tickets, lost ones too, and gives legs for one batch (iteration 132)', async () => {
+    const { accumulatorHistory, accumulatorStats, mixedTickets } = await import('../../scripts/lib/stats.mjs')
+    const today = day('2026-12-08', ids('a', 6))
+    const tomorrow = day('2026-12-09', ids('b', 6))
+    const { added } = addMixedBatch([], [today, tomorrow])
+    today.mixed = { batches: [added, { ...structuredClone(added), id: '2026-12-08-mix2', batch: 2 }] }
+    for (const [s, r] of /** @type {const} */ ([[today, 'won'], [tomorrow, 'lost']])) for (const g of s.sports[0].matches) g.result = { status: r, score: '1-0', tipResults: g.tips.map(() => r) }
+    stampMixedResults(today, new Map([['2026-12-09', tomorrow]]))
+    const all = accumulatorHistory([today, tomorrow], { kind: 'mixed' })
+    const stats = Object.values(accumulatorStats([today, tomorrow], undefined, { tickets: mixedTickets }))
+    // The same tickets as the record by size.
+    for (const k of /** @type {const} */ (['won', 'lost'])) expect(all.filter((a) => a.status === k)).toHaveLength(stats.reduce((n, r) => n + r[k], 0))
+    expect(all.some((a) => a.status === 'lost')).toBe(true)
+    expect(all[0]).toMatchObject({ date: '2026-12-08', batch: 2 })
+    expect(all.every((a) => !('legs' in a))).toBe(true)
+    const one = accumulatorHistory([today, tomorrow], { kind: 'mixed', date: '2026-12-08', batch: 1 })
+    expect(one).toHaveLength(all.length / 2)
+    const lost = /** @type {{ legs: Array<{ date: string, result: string }> } | undefined} */ (/** @type {unknown} */ (one.find((a) => a.status === 'lost')))
+    expect(lost?.legs.every((l) => l.result === (l.date === '2026-12-08' ? 'won' : 'lost'))).toBe(true)
+    // The daily history is as before.
+    expect(accumulatorHistory([today, tomorrow])).toEqual([])
+  })
 })
