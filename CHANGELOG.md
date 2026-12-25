@@ -15,6 +15,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Changed**
+- Draft *Privacy*, *Terms of use* and *Cookies and browser storage* pages, for administrators only until they are
+  complete and approved. *Admin* lists what is still missing.
 - `npm run third-party` (part of `verify` and CI) fails when the built site would load anything
   from another site or carries an analytics or advertising script; the daily live check fails
   when a page contacts another site.

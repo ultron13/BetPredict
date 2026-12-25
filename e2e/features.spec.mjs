@@ -2,6 +2,8 @@
 // picker and ticket switcher, Results with settled matches, the stale-slate notice and the
 // admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
 import { test, expect } from './test.mjs'
+import { AxeBuilder } from '@axe-core/playwright'
+import { LEGAL_PATHS } from '../shared/pages.mjs'
 import { E2E_NOW } from './now.mjs'
 import { adult, signIn } from './helpers.mjs'
 import { ADMIN, SETTLED, YESTERDAY, TODAY } from './server.mjs'
@@ -408,4 +410,28 @@ test('Data sources opens a source’s record, and a graded pick opens its match 
   await expect(page).toHaveURL(/\/predictions\?.*match=/)
   await page.goBack()
   await expect(table).toBeVisible()
+})
+
+// Iteration 134: the legal pages are drafts until the owner and their lawyer complete them.
+test('the draft legal pages: a 404 for visitors; for an administrator readable, accessible and never too wide', async ({ page }) => {
+  await adult(page)
+  for (const path of LEGAL_PATHS) expect((await page.goto(path))?.status(), path).toBe(404)
+  await expect(page.getByText("This page doesn't exist")).toBeVisible()
+  await signIn(page, ADMIN)
+  await page.goto('/admin')
+  const panel = page.getByRole('region', { name: 'Legal pages' })
+  await expect(panel.getByText('You still need to supply')).toBeVisible()
+  await panel.getByRole('link', { name: 'Terms of use' }).click()
+  await expect(page.getByText('Draft, not legal advice.')).toBeVisible()
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const path of LEGAL_PATHS) {
+      await page.goto(path)
+      await expect(page.getByText('Draft, not legal advice.')).toBeVisible()
+      const wide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('.table-scroll')].filter((e) => e.scrollWidth > e.clientWidth + 1).length)
+      expect(wide, `${path} at ${width} px`).toBe(0)
+      const { violations } = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`), `${path} at ${width} px`).toEqual([])
+    }
+  }
 })

@@ -109,3 +109,9 @@ export async function loadHealth({ signal } = {}) {
     return { reachable: false, checkedAt: new Date().toISOString() }
   }
 }
+
+/** Whether a slate load failed because the API answered that the date has no slate or is not a date. @param {unknown} error */
+export const isMissingSlate = (error) => {
+  const e = /** @type {{ code?: unknown, status?: unknown } | null} */ (error && typeof error === 'object' ? error : null)
+  return Boolean(e?.code) && (e?.status === 404 || e?.status === 400)
+}

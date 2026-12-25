@@ -46,6 +46,9 @@ only describes legs; it never picks, adds or removes a selection, and never give
   do not add affiliate links or new bookmaker promotion without the owner's go-ahead.
 - POPIA/GDPR: personal data stays out of logs and metric labels; no third-party scripts,
   analytics or trackers without the owner's decision (they would need a consent notice).
+- A new browser key, cookie, stored record or company that receives data must be added to
+  `shared/legal.mjs` (the privacy and cookies pages); a test checks the first three. Never fill in a
+  gap in `DETAILS` by guessing: the owner or their lawyer supplies it (`docs/LEGAL_PAGES.md`).
 - A new kind of per-user record must be added to `deleteUser` (`scripts/lib/db.mjs`) and to
   "Download my data" (`server/account-export.mjs`), secrets excepted.
 - Free vs Pro tiers wait for go-live (`betpredict-iteration`).

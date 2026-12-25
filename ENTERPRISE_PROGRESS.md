@@ -68,11 +68,19 @@ replacement fixture and tip sources) bettingexpert (§12 forbids all
 scraping), SoccerVital and SportsMole terms forbid this use without written permission; showing
 non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
 s15; POPIA registration, privacy notice and PAIA manual. The data export and
-the football-data.org credit are built (iteration 121). Code that can be built now: legal-page
-scaffolding. (The check that keeps third-party scripts out is built, iteration 133.)
+the football-data.org credit are built (iteration 121). The draft privacy, terms and cookies pages are
+built (iteration 134) and need the 13 details in `shared/legal.mjs` and a lawyer's approval; a PAIA
+manual is not drafted. Two promises in the drafts have no tool behind them yet: correcting an
+account's email address (no screen or admin action does it), and a time limit for unused accounts.
+(The check that keeps third-party scripts out is built, iteration 133.)
 
 **Product (PRODUCT_FEATURES, top of its backlog):** the per-source record page (iteration 131) and
 the mixed tickets' history (iteration 132) are built.
+
+**Test debt (iteration 133, PR 360):** one CI run failed after all 2,606 tests passed: Vitest was
+closing the worker of `tests/server/assistant-tools.test.mjs` while a console line was still on its
+way ("Closing rpc while onUserConsoleLog was pending"). The other run and a re-run passed; what
+wrote the line is not known.
 
 ### Decisions for the owner
 
@@ -1527,6 +1535,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Draft legal pages (iteration 134, 2026-12-25; GO_LIVE_COMPLIANCE "can be built now" 1 to 3).**
+  Privacy, Terms of use, and Cookies and browser storage, in `src/pages/Legal.jsx`. The facts come
+  from one module, `shared/legal.mjs`; `tests/scripts/legal.test.mjs` fails when the code gains a browser
+  key, a cookie or a Redis key family that is not listed. What only the owner or their lawyer can say
+  is a marked gap, never a guess. Until `LEGAL_PUBLISHED` is true the pages are for administrators and
+  "not found" for everyone else (a real 404 from the server); a test refuses publishing with a gap
+  left. Found on the way: backups are in France (`cdg1`), not the US as the review said, and a
+  deleted account stays in them for about 30 days; both are in the draft.
+  The main script was 176 B over its budget with the new routes, so the "no predictions for this
+  date" screen (`MissingSlate.jsx`) now loads on demand; the budget is unchanged.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

@@ -4,6 +4,7 @@ import {
   LifeBuoy, LayoutDashboard, Scale, ListChecks, Trophy, Users, History, ChartNoAxesCombined, Database, Activity, RefreshCw, Menu, X, Layers, Sparkles, Calculator, Ticket, Sun, Moon, Search, Palette, RotateCw, Bot, ShieldCheck,
 } from 'lucide-react'
 import { useRouter } from './hooks/useRouter.js'
+import { LEGAL_PUBLISHED } from '../shared/pages.mjs'
 import { useAppData, daysAhead } from './hooks/useAppData.js'
 import { useFocusTrap } from './hooks/useFocusTrap.js'
 import { enrichSlate, filtersFromParams, FILTER_DEFAULTS, visibleMatches } from './lib/matches.js'
@@ -11,7 +12,7 @@ import { fmtDateLong, fmtAgo } from './lib/format.js'
 import { useSlateToday } from './hooks/useSlateToday.js'
 import { useAutoRefresh } from './hooks/useAutoRefresh.js'
 import StaleSlateNotice from './components/StaleSlateNotice.jsx'
-import MissingSlate, { isMissingSlate } from './components/MissingSlate.jsx'
+import { isMissingSlate } from './lib/api.js'
 import { SlateContext } from './components/predictions.jsx'
 import { IconButton, ErrorState, LoadingSkeleton, EmptyState, ICON } from './components/ui.jsx'
 import Overview from './pages/Overview.jsx'
@@ -24,6 +25,10 @@ const Sports = lazyPage(() => import('./pages/Sports.jsx'))
 const Insights = lazyPage(() => import('./pages/Insights.jsx'))
 const Results = lazyPage(() => import('./pages/Results.jsx'))
 const Analytics = lazyPage(() => import('./pages/Analytics.jsx'))
+// Shown only for a date without a slate, so not in the main chunk (iteration 134).
+/** @type {import('./lib/lazyPage.js').LazyPage<Parameters<typeof import('./components/MissingSlate.jsx').default>[0]>} */
+const MissingSlate = lazyPage(() => import('./components/MissingSlate.jsx'))
+const Legal = lazyPage(() => import('./pages/Legal.jsx'))
 const HowWeGrade = lazyPage(() => import('./pages/HowWeGrade.jsx'))
 const Sources = lazyPage(() => import('./pages/Sources.jsx'))
 const SourceRecord = lazyPage(() => import('./pages/SourceRecord.jsx'))
@@ -93,6 +98,16 @@ export const ROUTES = [
   { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true, group: 'Administration' },
   { path: RG_PATH, label: 'Responsible gambling', Icon: LifeBuoy, Page: ResponsibleGambling, description: 'Staying in control, warning signs and free support', standalone: true },
 ]
+
+/** The legal pages: drafts for administrators until published, then open to all, before the 18+ question too. */
+const LEGAL_ROUTES = [['/privacy', 'Privacy', 'What we keep about you, and why'], ['/terms', 'Terms of use', 'The rules for using BetPredict'], ['/cookies', 'Cookies and browser storage', 'What the site keeps in your browser']]
+  .map(([path = '', label = '', description = '']) => ({ path, label, description, Page: Legal, Icon: Scale, standalone: LEGAL_PUBLISHED, noSlate: true, requires: LEGAL_PUBLISHED ? undefined : 'admin', draft: !LEGAL_PUBLISHED }))
+/**
+ * @typedef {{ path: string, label: string, Icon: typeof Scale, Page: unknown, description: string, group?: string, requires?: string,
+ *   draft?: boolean, noSlate?: boolean, standalone?: boolean, slateOptional?: boolean, slateLater?: boolean }} Route
+ * @type {Route[]}
+ */
+const ALL_ROUTES = [...ROUTES, ...LEGAL_ROUTES]
 
 // Query params that survive moving between sections.
 const CARRY = ['date']
@@ -266,7 +281,8 @@ export default function App() {
     navigate(p, { ...keep, ...extra })
   }, [navigate, params, isNewest])
 
-  const route = ROUTES.find((r) => r.path === path)
+  // A draft page does not exist for anyone but an administrator.
+  const route = ALL_ROUTES.find((r) => r.path === path && (!r.draft || allowed.admin))
   // The router hands every page the same props bag; each page reads the ones it needs.
   // Undefined when no route matches: it is rendered only after the `!route` branch below.
   const Page = /** @type {import('react').ComponentType<Record<string, unknown>> & { preload?: () => Promise<unknown> }} */ (/** @type {unknown} */ (route?.Page))
@@ -294,7 +310,7 @@ export default function App() {
   useEffect(() => { Page?.preload?.().catch(() => {}) }, [Page])
 
   const commands = useMemo(() => [
-    ...ROUTES.filter((r) => !r.requires || allowed[/** @type {'admin'} */ (r.requires)]).map((r) => ({
+    ...ALL_ROUTES.filter((r) => !r.requires || allowed[/** @type {'admin'} */ (r.requires)]).map((r) => ({
       id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
@@ -313,7 +329,7 @@ export default function App() {
   // Signed out, a break this browser carries (authApi.breakUntil) applies the same way.
   const breakUntil = authApi.user?.excludedUntil ?? authApi.breakUntil ?? null
   let body
-  if (breakUntil && route?.path !== RG_PATH) {
+  if (breakUntil && !route?.standalone) {
     body = <BreakScreen until={breakUntil} go={go} onSignOut={authApi.user ? authApi.signOut : undefined} />
   } else if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
@@ -326,7 +342,7 @@ export default function App() {
       : <EmptyState title="Administrators only">{authApi.user ? 'Your account does not have access to this page.' : 'Sign in with an administrator account to open this page.'}</EmptyState>
   } else if (route.standalone || route.noSlate) {
     // Pages that need no slate (support information) render even while data loads or fails.
-    body = <Page go={go} params={params} />
+    body = <Page go={go} params={params} path={path} />
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error))) {
     body = <MissingSlate date={date} error={/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error)} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setParams({ date: null })} />
   } else if (route.slateOptional && data.slate.status === 'error' && !slate) {
@@ -445,6 +461,7 @@ export default function App() {
               results. Bookmaker probabilities are market prices, not expert views; model picks come from a transparent algorithm. 18+.{' '}
               <RgLink go={go}>Responsible gambling and free support</RgLink>.{' '}
               <a href="/health" onClick={(e) => { e.preventDefault(); go('/health') }}>Service status</a>.
+              {LEGAL_PUBLISHED && LEGAL_ROUTES.map((r) => <Fragment key={r.path}>{' '}<a href={r.path} onClick={(e) => { e.preventDefault(); go(r.path) }}>{r.label}</a>.</Fragment>)}
             </p>
           </footer>
         </div>
