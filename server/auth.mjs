@@ -163,9 +163,10 @@ export function csrfGuard(req, res, next) {
  *   registerLimitPerWindow?: number, registerWindowMs?: number, log?: import('../shared/logger.mjs').LogFn,
  *   sharedStore?: (name: string) => Partial<import('express-rate-limit').Options>, mfaKey?: Buffer | null,
  *   adminRequireMfa?: boolean, onAuthFailure?: (reason: string) => void, mfaFailLimit?: number, mfaFailWindowMs?: number,
- * }} deps
+ *   termsVersion?: string | null,
+ * }} deps `termsVersion`: the terms every account must accept; null (not published yet) asks nobody
  */
-export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {}, sharedStore = () => ({}), mfaKey = null, adminRequireMfa = false, onAuthFailure = () => {}, mfaFailLimit = 10, mfaFailWindowMs = 60 * 60_000 }) {
+export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 10, loginWindowMs = 15 * 60_000, registerLimitPerWindow = 5, registerWindowMs = 60 * 60_000, log = () => {}, sharedStore = () => ({}), mfaKey = null, adminRequireMfa = false, onAuthFailure = () => {}, mfaFailLimit = 10, mfaFailWindowMs = 60 * 60_000, termsVersion = null }) {
   /** @param {number | null} maxAgeMs @returns {import('express').CookieOptions} */
   const cookieOpts = (maxAgeMs) => ({ httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/', ...(maxAgeMs != null ? { maxAge: maxAgeMs } : {}) })
   /** @param {Res} res @param {{ token: string, expiresAt: string }} s */
@@ -219,8 +220,10 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   }
   /** The public view of an account, flagged when the admin pages are closed to it until it turns two-step sign-in on. */
   // The account's own view also says how many recovery codes are left (B-41); the admin user
-  // list (publicUser) does not.
-  const userView = (/** @type {ViewUser | null | undefined} */ u) => (u ? { ...publicUser(u), ...(u.mfa?.enabledAt ? { mfaRecoveryLeft: u.mfa.recovery?.length ?? 0 } : {}), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}) } : null)
+  // list (publicUser) does not. `termsDue` (iteration 136): the current terms are not accepted yet;
+  // `changed` when an earlier version was.
+  const termsDue = (/** @type {ViewUser} */ u) => (termsVersion && u.terms?.at(-1)?.version !== termsVersion ? { termsDue: u.terms?.length ? 'changed' : 'first' } : {})
+  const userView = (/** @type {ViewUser | null | undefined} */ u) => (u ? { ...publicUser(u), ...(u.mfa?.enabledAt ? { mfaRecoveryLeft: u.mfa.recovery?.length ?? 0 } : {}), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}), ...termsDue(u) } : null)
 
   // Routes after requireUser read the account through me(req): it is always set there.
   const me = (/** @type {Req} */ req) => /** @type {DbUser} */ (req.user)
@@ -266,14 +269,28 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many sign-ups from this network. Try again later.' }),
   })
 
+  /**
+   * Why `given` does not accept the current terms, or null. The app sends the version it showed, so
+   * a page opened before the terms changed can never record a version its reader did not see.
+   * @param {unknown} given
+   */
+  const termsProblem = (given) => {
+    if (given === termsVersion) return null
+    return typeof given === 'string' && given
+      ? { status: 409, body: { error: 'terms_changed', field: 'acceptTerms', message: 'The terms have changed. Reload the page to read the current ones.' } }
+      : { status: 400, body: { error: 'invalid_request', field: 'acceptTerms', message: 'Accept the terms of use to continue.' } }
+  }
+
   router.post('/register', registerLimit, route(async (req, res) => {
     const v = validateCredentials(req.body)
     if (!('email' in v)) return res.status(400).json({ error: 'invalid_request', field: v.field, message: v.message })
+    const refused = termsVersion ? termsProblem(req.body?.acceptTerms) : null
+    if (refused) return res.status(refused.status).json(refused.body)
     const db = await getDb()
     let user
     try {
       // `role` in the body is ignored: sign-up can never create an admin.
-      user = await db.createUser({ email: v.email, passwordHash: await hashPassword(v.password) })
+      user = await db.createUser({ email: v.email, passwordHash: await hashPassword(v.password), terms: termsVersion })
     } catch (e) {
       if (e instanceof DbError && e.code === 'email_taken') return res.status(409).json({ error: 'email_taken', field: 'email', message: 'That email is already registered. Sign in instead.' })
       // A self-exclusion break kept after its account was deleted (scripts/lib/db.mjs
@@ -480,6 +497,16 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   }))
 
   router.get('/me', requireUser, (req, res) => res.json({ user: userView(me(req)) }))
+
+  // Accept the current terms (iteration 136): for an account made before them, or before they changed.
+  router.post('/terms', requireUser, route(async (req, res) => {
+    if (!termsVersion) return res.status(409).json({ error: 'terms_not_published', message: 'There are no terms to accept yet.' })
+    const refused = termsProblem(req.body?.acceptTerms)
+    if (refused) return res.status(refused.status).json(refused.body)
+    const user = await (await getDb()).updateUser(me(req).id, { acceptTerms: termsVersion })
+    log('info', 'terms_accepted', { userId: me(req).id, version: termsVersion })
+    res.json({ user: userView(user) })
+  }))
 
   // Self-exclusion (Phase 4): a break from every prediction, statistic, accumulator and
   // assistant route for a chosen period, enforced in server/app.mjs. It can be lengthened, never

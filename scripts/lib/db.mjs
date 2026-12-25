@@ -58,7 +58,7 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
 /**
  * A stored account (`user:<id>`).
  * @typedef {{ secret: string, enabledAt: string, lastStep: number, recovery: string[] }} UserMfa
- * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, ver?: number, createdAt: string, updatedAt: string }} DbUser
+ * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, terms?: { version: string, at: string }[], ver?: number, createdAt: string, updatedAt: string }} DbUser
  * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
  * @typedef {{ id: string, ownerId: string, title: string, messages: { role: string, content: string, at: string }[], slip: unknown, ver?: number, createdAt: string, updatedAt: string }} DbConversation a stored assistant conversation (`conv:<id>`)
  * @typedef {{ id: string, type: string, status: string, meta: Record<string, unknown>, error: string | null, startedAt: string, finishedAt: string | null, durationMs: number | null }} DbJob
@@ -381,8 +381,9 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const until = activeExclusion(user)
     return until ? [['set', exclusionKey(user.email), until, { ttlSec: Math.ceil((Date.parse(until) - Date.now()) / 1000) }]] : []
   }
-  /** @param {{ email?: unknown, passwordHash?: unknown, role?: string }} [input] @returns {Promise<DbUser>} */
-  async function createUser({ email = undefined, passwordHash = undefined, role = 'user' } = {}) {
+  /** `terms`: the version of the terms accepted at sign-up, if any. */
+  /** @param {{ email?: unknown, passwordHash?: unknown, role?: string, terms?: string | null }} [input] @returns {Promise<DbUser>} */
+  async function createUser({ email = undefined, passwordHash = undefined, role = 'user', terms = null } = {}) {
     const e = normEmail(email)
     if (!EMAIL.test(e) || e.length > 254) throw invalid('a valid email address is required')
     if (typeof passwordHash !== 'string' || !passwordHash) throw invalid('a password hash is required')
@@ -391,12 +392,12 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     const id = randomUUID()
     if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
     const t = now()
-    const user = { id, email: e, passwordHash, role, createdAt: t, updatedAt: t }
+    const user = { id, email: e, passwordHash, role, ...(terms ? { terms: [{ version: terms, at: t }] } : {}), createdAt: t, updatedAt: t }
     await writeJson(`user:${id}`, user)
     await kv.zAdd('users:index', Date.parse(t), id)
     return user
   }
-  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown }} UserPatch */
+  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown, acceptTerms?: unknown }} UserPatch */
   /**
    * Apply `patch` to an account; null when there is none. Read, check and write as one step, on
    * one server process or several (iteration 135): two updates at once (say a break and a new
@@ -492,6 +493,13 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       const e = normEmail(patch.email)
       if (e !== user.email && (!EMAIL.test(e) || e.length > 254)) throw invalid('a valid email address is required')
       next.email = e
+    }
+    // The versions of the terms accepted, oldest first, each with when. Only added to, so what
+    // someone accepted before stays on record; accepting the latest again changes nothing.
+    if (patch.acceptTerms !== undefined) {
+      if (typeof patch.acceptTerms !== 'string' || !patch.acceptTerms) throw invalid('a version of the terms is required')
+      const past = user.terms ?? []
+      if (past.at(-1)?.version !== patch.acceptTerms) next.terms = [...past, { version: patch.acceptTerms, at: now() }]
     }
     next.updatedAt = now()
     return next

@@ -6,6 +6,7 @@
 //     scheduled work moves to protected endpoints (docs/vercel/PLAN.md V-2 to V-6).
 // Building never listens, never registers signal handlers and never starts a timer: the
 // caller decides (server/index.mjs listens and starts the updater after this returns).
+import { LEGAL_PUBLISHED, TERMS_VERSION } from '../shared/pages.mjs'
 import { join } from 'node:path'
 import { createApp } from './app.mjs'
 import { loadServerConfig } from './config.mjs'
@@ -70,6 +71,8 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
     mfaKey: config.mfaKey,
     // Admins must have it on to use /api/admin (ADMIN_REQUIRE_MFA=1); off for now (owner, 2026-12-12).
     adminRequireMfa: config.adminRequireMfa,
+    // Nobody is asked to accept the terms until they are published (docs/LEGAL_PAGES.md).
+    termsVersion: LEGAL_PUBLISHED ? TERMS_VERSION : null,
     // /api/cron/* with CRON_SECRET; without a secret the routes answer 503.
     cron: { secret: config.cronSecret, runStep: stepRunner(cronRefresher), tasks: server ? CRON_TASKS : CRON_TASKS_DEFERRED },
   })

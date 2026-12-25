@@ -4,7 +4,7 @@ import { readProblem } from '../../shared/problem.mjs'
 /**
  * The signed-in account as the server describes it (server/auth.mjs `publicUser` and `userView`).
  * @typedef {{ id: string, email: string, role?: string, mfaEnabled?: boolean, mfaRecoveryLeft?: number,
- *   adminMfaRequired?: boolean, createdAt?: string, excludedUntil?: string }} AuthUser
+ *   adminMfaRequired?: boolean, termsDue?: 'first' | 'changed', createdAt?: string, excludedUntil?: string }} AuthUser
  */
 
 export class AuthError extends Error {
@@ -74,8 +74,9 @@ export async function fetchMe({ signal } = {}) {
 /** With two-step sign-in on, the first call (no code) fails with code `mfa_required` (B-31-b-2). */
 /** @param {string} email @param {string} password @param {string} [code] @returns {Promise<AuthUser>} */
 export const login = async (email, password, code) => (await post('/api/auth/login', code ? { email, password, code } : { email, password })).user
-/** @param {string} email @param {string} password @returns {Promise<AuthUser>} */
-export const register = async (email, password) => (await post('/api/auth/register', { email, password })).user
+/** `acceptTerms`: the version of the terms accepted, once they are published (AuthDialog). */
+/** @param {string} email @param {string} password @param {string} [acceptTerms] @returns {Promise<AuthUser>} */
+export const register = async (email, password, acceptTerms) => (await post('/api/auth/register', { email, password, acceptTerms })).user
 export const logout = () => post('/api/auth/logout')
 /** B-21: needs the current password; other sessions end, this one is renewed. */
 /** @param {string} currentPassword @param {string} newPassword @returns {Promise<AuthUser>} */

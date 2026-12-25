@@ -181,7 +181,7 @@ export function Terms({ go }) {
           <li>BetPredict can change, stop working or close. We do not promise it will always be available.</li>
           <li>Our responsibility: <Detail id="liability" />.</li>
           <li>Law and disputes: <Detail id="law" />.</li>
-          <li>We may change these terms. The date at the top shows when they last changed.</li>
+          <li>You accept these terms when you create an account. We may change them; the date at the top shows when they last changed. If a change affects you, we ask you to accept them again.</li>
           <li>Approved by: <Detail id="approval" />.</li>
         </ul>
       </Panel>

@@ -99,7 +99,7 @@ const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
  *   corsOrigin?: boolean | string | string[], cacheTtlMs?: number, rateLimitPerMin?: number,
  *   botGuardMode?: 'block' | 'log' | 'off', burstLimit?: number,
  *   rateLimitStore?: ((name: string) => import('express-rate-limit').Store) | null,
- *   idempotencyStore?: import('./idempotency.mjs').IdemStore, mfaKey?: Buffer | null, adminRequireMfa?: boolean,
+ *   idempotencyStore?: import('./idempotency.mjs').IdemStore, mfaKey?: Buffer | null, adminRequireMfa?: boolean, termsVersion?: string | null,
  *   healthTimeoutMs?: number, sloCacheMs?: number,
  *   loadModel?: (opts: { warn: (detail: string) => void }) => ReturnType<typeof loadFootballModel>,
  *   backupScheduled?: boolean, assistant?: ReturnType<typeof createAssistant>, assistantRatePerMin?: number,
@@ -201,6 +201,7 @@ export function createApp({
   mfaKey = /** @type {Buffer | null} */ (null),
   // Administrators must have two-step sign-in on to use /api/admin (ADMIN_REQUIRE_MFA); off by default.
   adminRequireMfa = false,
+  termsVersion = null, // the terms accounts must accept (server/build.mjs); null asks nobody
   healthTimeoutMs = 2000,
   sloCacheMs = 60_000,
   loadModel = (opts) => loadFootballModel(undefined, opts),
@@ -385,7 +386,7 @@ export function createApp({
 
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
-  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, onAuthFailure: (reason) => metrics.authFailure(reason) })
+  const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, termsVersion, onAuthFailure: (reason) => metrics.authFailure(reason) })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
   // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every

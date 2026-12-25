@@ -17,6 +17,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- Accepting the terms of use: a box to tick at sign-up, and a question to existing accounts, also when
+  the terms change (`POST /api/auth/terms`). Off until the legal pages are published.
 - *Account settings* can change the account's email address (`POST /api/auth/email`): password, and a
   code with two-step sign-in on. Other devices are signed out; a break stays in force.
 

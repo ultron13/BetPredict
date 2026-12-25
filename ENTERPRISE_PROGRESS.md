@@ -1535,6 +1535,17 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Accepting the terms of use (iteration 136, 2026-12-25), off until the legal pages are published.**
+  `LEGAL_PUBLISHED` switches it on with the pages; `TERMS_VERSION` (`shared/pages.mjs`) is the version
+  asked for. Sign-up then needs a ticked box, checked by the server too. Any other account sees the
+  question (`HoldScreen.jsx`) in place of the pages on its next visit, after a running break. Each
+  account keeps every version it accepted with the time (in "Download my data"). The app sends the version it
+  showed, so a page opened before a change cannot accept terms its reader never saw.
+  Dress rehearsal with the switch on (all unit tests, and the desktop and phone browser tests): it
+  first broke five older tests and four browser journeys, and put the main script 47 B over budget. All
+  fixed, so now only the test for the 13 missing details fails on publishing.
+  - Debt: the API does not refuse an account that has not accepted (signed-out visitors can read the
+    same data). With the pages published the main script is about 10 B under its budget.
 - [x] **Change an account's email address (iteration 135, 2026-12-25; from the draft privacy page).**
   `POST /api/auth/email` and a form in Account settings: the password, and a code with two-step sign-in
   on. Every other session ends. A taken address is refused before a code is spent. A running break

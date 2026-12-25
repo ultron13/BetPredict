@@ -29,8 +29,8 @@ export function useAuthState() {
     setState((s) => ({ ...s, user }))
     return user
   }, [])
-  const signUp = useCallback(async (/** @type {string} */ email, /** @type {string} */ password) => {
-    const user = await register(email, password)
+  const signUp = useCallback(async (/** @type {string} */ email, /** @type {string} */ password, /** @type {string | undefined} */ acceptTerms = undefined) => {
+    const user = await register(email, password, acceptTerms)
     setState((s) => ({ ...s, user }))
     return user
   }, [])

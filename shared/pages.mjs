@@ -9,5 +9,12 @@
  */
 export const LEGAL_PATHS = ['/privacy', '/terms', '/cookies']
 export const LEGAL_PUBLISHED = /** @type {boolean} */ (false)
+/**
+ * The version of the terms people accept, by date (iteration 136). Once the pages are published a new
+ * account must accept it, and an account that accepted another version, or none, is asked on its next
+ * visit. Change it only when the terms change in a way that people must accept again: every account
+ * is then asked. The date shown on the pages is `LEGAL_UPDATED` (shared/legal.mjs).
+ */
+export const TERMS_VERSION = '2026-12-25'
 
 export const PAGE_PATHS = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/source-record', '/health', '/admin', '/responsible-gambling', ...(LEGAL_PUBLISHED ? LEGAL_PATHS : [])]

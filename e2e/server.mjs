@@ -10,6 +10,7 @@
 //   refresher  a stand-in for the fetch + settle child processes: a run takes about a second
 //   assistant  a scripted model that answers in OpenRouter's streamed (SSE) format
 // Usage: node e2e/server.mjs   (after `npm run build`; port E2E_PORT, default 4317)
+import { LEGAL_PUBLISHED, TERMS_VERSION } from '../shared/pages.mjs'
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { createApp } from '../server/app.mjs'
@@ -183,7 +184,7 @@ export async function startE2eServer({ port = PORT } = {}) {
   const retained = [...byDate.keys()]
   AHEAD_DAYS.forEach((d, i) => { if (!byDate.has(d)) byDate.set(d, aheadSlate(d, AHEAD[i])) })
   const db = createDb(memoryKv(), { log: { warn: () => {} } })
-  await db.createUser({ email: ADMIN.email, passwordHash: await hashPassword(ADMIN.password), role: 'admin' })
+  await db.createUser({ email: ADMIN.email, passwordHash: await hashPassword(ADMIN.password), role: 'admin', terms: TERMS_VERSION })
   const job = await db.createJob('fetch', {})
   await db.finishJob(job.id, { status: 'ok', meta: { sources: { model: { status: 'ok', count: 12 }, sm: { status: 'ok', count: 2 } } } })
   const store = { listDates: async () => retained, getSlate: async (d) => byDate.get(d) ?? null, getSlates: async (ds) => ds.map((d) => byDate.get(d)).filter(Boolean), ping: async () => true }
@@ -193,6 +194,7 @@ export async function startE2eServer({ port = PORT } = {}) {
     rateLimitPerMin: 100_000, assistantRatePerMin: 1000, loginLimitPerWindow: 1000, registerLimitPerWindow: 1000,
     assistant: createAssistant({ apiKey: 'e2e', fetchImpl: scriptedModel }),
     refresher: fakeRefresher(), refreshLimitPerWindow: 1000,
+    termsVersion: LEGAL_PUBLISHED ? TERMS_VERSION : null, // as server/build.mjs
     mfaKey: randomBytes(32), // two-step sign-in (B-31-b-2); a fresh key each run
   })
   return new Promise((ok) => { const srv = app.listen(port, () => ok(srv)) })

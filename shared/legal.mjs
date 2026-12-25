@@ -59,7 +59,7 @@ export const BROWSER_ITEMS = [
  * @type {Array<{ what: string, why: string, until: string, detail?: DetailId, keys: string[] }>}
  */
 export const SERVER_RECORDS = [
-  { what: 'Your account: email address, a scrambled (hashed) form of your password that we cannot read, when it was created and last changed, and your two-step sign-in key if you turn that on', why: 'To let you sign in and keep others out', until: 'You delete your account', detail: 'unusedAccounts', keys: ['user:', 'user:email:', 'users:index', 'mfa:used:'] },
+  { what: 'Your account: email address, a scrambled (hashed) form of your password that we cannot read, when it was created and last changed, which versions of the terms you accepted and when, and your two-step sign-in key if you turn that on', why: 'To let you sign in, keep others out and know what you agreed to', until: 'You delete your account', detail: 'unusedAccounts', keys: ['user:', 'user:email:', 'users:index', 'mfa:used:'] },
   { what: 'Your sign-ins: when each one began and when it ends', why: 'To keep you signed in, and to sign you out everywhere when your password changes', until: '30 days, or when you sign out', keys: ['session:'] },
   { what: 'Accumulators you save while signed in: selections, stakes, cash-outs and the changes you made', why: 'To show your bets, their results and your profit or loss', until: 'You delete them or your account', keys: ['acca:'] },
   { what: 'Your conversations with the assistant while signed in, up to the last 100 messages of each', why: 'To let you open them again', until: 'You delete them or your account', keys: ['conv:'] },

@@ -644,7 +644,7 @@ describe('page titles (WCAG 2.4.2)', () => {
 describe('page paths', () => {
   it('the server\'s and Vercel\'s page list is exactly the app\'s routes', async () => {
     const { ROUTES } = await import('../../src/App.jsx')
-    const { PAGE_PATHS } = await import('../../shared/pages.mjs')
-    expect([...PAGE_PATHS].sort()).toEqual(ROUTES.map((r) => r.path).sort())
+    const { PAGE_PATHS, LEGAL_PATHS, LEGAL_PUBLISHED } = await import('../../shared/pages.mjs')
+    expect([...PAGE_PATHS].sort()).toEqual([...ROUTES.map((r) => r.path), ...(LEGAL_PUBLISHED ? LEGAL_PATHS : [])].sort())
   })
 })

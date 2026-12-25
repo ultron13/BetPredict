@@ -1,4 +1,5 @@
 // Shared steps for the end-to-end specs.
+import { LEGAL_PUBLISHED } from '../shared/pages.mjs'
 import { expect } from '@playwright/test'
 
 /** Answer the 18+ gate in advance (every spec but the first-visit one). */
@@ -27,6 +28,8 @@ export async function register(page, { email, password }) {
   await dlg.getByRole('button', { name: 'Create an account' }).click()
   await dlg.getByLabel('Email').fill(email)
   await dlg.getByLabel('Password').fill(password)
+  // There once the legal pages are published (iteration 136).
+  if (LEGAL_PUBLISHED) await dlg.getByRole('checkbox', { name: 'I accept the terms of use.' }).check()
   await dlg.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('button', { name: `Account: ${email}` })).toBeVisible()
 }

@@ -127,6 +127,7 @@
     "src/components/MatchStats.jsx",
     "src/components/MissingSlate.jsx",
     "src/components/ProviderStatus.jsx",
+    "src/components/HoldScreen.jsx",
     "src/components/SelfExclusion.jsx",
     "src/components/SettledBanner.jsx",
     "src/components/StaleSlateNotice.jsx",
