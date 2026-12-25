@@ -1092,10 +1092,11 @@ npm test           # Vitest: node project (pipeline, API, shared) + jsdom projec
 npm run coverage   # coverage report; fails below 85% statements/branches/functions/lines
 npm run lint       # ESLint (flat config, React hooks rules)
 npm run build      # production build to dist/
-npm run verify     # lint + coverage + build (what CI runs)
+npm run verify     # lint, types, coverage, build, budget, third-party (what CI runs)
 npm run e2e        # Playwright end-to-end journeys and the per-page LCP/CLS ceilings (not part of verify)
 npm run smoke:prod # read-only smoke test of production (SMOKE_URL to point it elsewhere)
 npm run budget     # main JS and CSS against config/budgets.json (verify runs it after the build)
+npm run third-party # fails if the built site loads anything from another site or has analytics
 ```
 
 External providers are mocked in tests with URL-routed fetch stubs; Redis is mocked in unit

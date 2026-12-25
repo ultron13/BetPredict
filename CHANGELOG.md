@@ -15,6 +15,9 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Changed**
+- `npm run third-party` (part of `verify` and CI) fails when the built site would load anything
+  from another site or carries an analytics or advertising script; the daily live check fails
+  when a page contacts another site.
 - *Bet tracker* lists every mixed accumulator too (*Mixed*), lost ones included, and the Overview's
   record line counts daily and mixed accumulators apart.
   `GET /api/accumulators/history?kind=mixed` serves them.
