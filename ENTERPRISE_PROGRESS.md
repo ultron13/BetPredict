@@ -1537,6 +1537,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The automated review has its own instructions (iteration 141, 2026-12-25).** The ready-made plugin posted "No issues
+  found" after seconds. `.github/workflows/claude-code-review.yml` now tells the reviewer what BetPredict is, to read the
+  whole diff, open every changed code file and look up its users, and where to look hardest; it always ends with a summary of
+  what it checked. `scripts/ci/check-review.mjs` also reads the run's own record and fails when the diff or a changed code
+  file was not opened. The instructions stay in the workflow because the review app only accepts that file as it is on `main`.
+  - Not proven until the first pull request after this one: a change to the workflow cannot be tried on its own pull request.
 - [x] **Review of the nine changes merged without one (iteration 140, 2026-12-25).** Pull requests 352, 354, 356, 357, 358,
   360, 361, 363 and 365, read by the same author; the accounts and terms code (363, 365) had no fault found.
   - Fixed: the bot guard compared addresses exactly, so `/api/stats/` and `/api/STATS` passed it and its burst limit
