@@ -10,7 +10,9 @@ description: Verify a BetPredict change the way CI does - npm run verify (lint, 
 `npm run verify > <scratch>/verify.log 2>&1; echo exit $?` then read the summary lines
 (`Tests ...`, `budget: ...`, any `error TS` or `✖`). It runs lint, `tsc` on `tsconfig.json`,
 `tsconfig.strict.json` and `tsconfig.tests.json`, the unit tests with coverage thresholds, the
-build and `npm run budget` (main JS and CSS gzip sizes in `config/budgets.json`). Exit 0 is
+build and `npm run budget` (main JS and CSS gzip sizes in `config/budgets.json`) and
+`npm run third-party` (the built site loads nothing from other sites; a new outbound link's host
+goes in `LINK_HOSTS`, an outside script or analytics needs the owner's decision). Exit 0 is
 required before committing. Never lower a threshold or raise a budget without a recorded reason
 (the budget file's `reason` and `ENTERPRISE_PROGRESS.md`).
 
@@ -37,8 +39,6 @@ npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2
 - Text can wrap differently here than in CI's browser, so a target-size or overflow check can pass
   here and fail there (iteration 131: stacked 17 px links hidden by wrapped names). Give small
   stacked links `ext-link` (24 px high) rather than trusting the local pass.
-- Known local-only failure: `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's older
-  Chromium and passes on CI (register, "Code and test debt").
 - A long e2e run may be moved to the background; wait for its completion notice before
   committing.
 

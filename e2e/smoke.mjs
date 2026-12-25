@@ -15,7 +15,8 @@ export const PAGE_PAUSE_MS = 5_000
 /**
  * Loads `path` in `page` and returns what is wrong with it, as short strings (empty: fine):
  * a console error or uncaught exception, a same-origin request that failed or answered
- * 4xx/5xx, a non-2xx document, and (at phone widths) content wider than the viewport.
+ * 4xx/5xx, a request to another site (iteration 133: BetPredict loads nothing from anyone
+ * else, so it needs no consent banner), a non-2xx document, and (at phone widths) content wider than the viewport.
  * An aborted request (`net::ERR_ABORTED`) is not a failure: navigation and unmounts cancel them.
  */
 export async function pageProblems(page, baseURL, path, { width = 1280, overflowBelow = 600 } = {}) {
@@ -23,6 +24,10 @@ export async function pageProblems(page, baseURL, path, { width = 1280, overflow
   const problems = []
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console error: ${m.text().slice(0, 160)}`) })
   page.on('pageerror', (e) => problems.push(`uncaught: ${e.message.slice(0, 160)}`))
+  page.on('request', (q) => {
+    const u = new URL(q.url())
+    if (/^(?:https?|wss?):$/.test(u.protocol) && u.origin !== origin) problems.push(`request to another site: ${u.origin}${u.pathname.slice(0, 80)}`)
+  })
   page.on('requestfailed', (q) => {
     const err = q.failure()?.errorText ?? ''
     if (new URL(q.url()).origin === origin && !err.includes('ERR_ABORTED')) problems.push(`request failed: ${q.method()} ${new URL(q.url()).pathname} ${err}`)

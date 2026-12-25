@@ -35,6 +35,7 @@ jobs:
           REDIS_TEST_URL: redis://127.0.0.1:6380/15
       - run: npm run build
       - run: npm run budget # S-13
+      - run: npm run third-party # no outside scripts or analytics (iteration 133)
       - run: npm audit --omit=dev --audit-level=high
 
   e2e:

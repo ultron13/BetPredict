@@ -69,8 +69,7 @@ scraping), SoccerVital and SportsMole terms forbid this use without written perm
 non-South-African-licensed bookmakers may count as promotion under the National Gambling Act
 s15; POPIA registration, privacy notice and PAIA manual. The data export and
 the football-data.org credit are built (iteration 121). Code that can be built now: legal-page
-scaffolding,
-a check that keeps third-party scripts out.
+scaffolding. (The check that keeps third-party scripts out is built, iteration 133.)
 
 **Product (PRODUCT_FEATURES, top of its backlog):** the per-source record page (iteration 131) and
 the mixed tickets' history (iteration 132) are built.
@@ -114,7 +113,6 @@ the mixed tickets' history (iteration 132) are built.
 | Item | From |
 |---|---|
 | The 8 Dec history lists 9 Dec games without a date (counted once by the dedupe); it leaves the 31-day window on 8 Jan 2027 | B-14 |
-| `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's Chromium 158 and passes on CI; not investigated | iteration 71 |
 | A manual screen-reader pass has not been done (the automated axe, reflow and target-size checks pass) | TECHNICAL_DEBT P2 |
 
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
@@ -1518,6 +1516,17 @@ running fully in production. Not out of scope; not to be started early.
   Live on 2026-12-25: 764 daily tickets (1.39 MB of JSON) and 1,694 mixed ones over 12 days, so the
   mixed list loads only when chosen and without its selections; opening a ticket fetches its batch.
   The two are never added together: batches share selections, so their results are not independent.
+- [x] **A check that keeps outside scripts and trackers off the site (iteration 133, 2026-12-25;
+  GO_LIVE_COMPLIANCE item 15).** The site needs no consent banner only while it loads nothing from
+  others. Four layers now hold that: the CSP (a test fails if either copy, `vercel.json` or the
+  server's, allows another origin, inline script or eval); `scripts/check-third-party.mjs` on the
+  build, in `verify` and CI (outside scripts, styles, fonts, images and frames; hosts not on the
+  list of known links; known analytics even when served from our own address, which the CSP would
+  allow, as with Vercel Analytics); the e2e run (no page contacts another site or sets a cookie);
+  and the daily live check. Limits: a tracker not on the name list, served from our own address,
+  would pass; Vercel's own build does not run the check, CI does, before a merge.
+  Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
+  answered Chromium's favicon request with a 404; it serves one now.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

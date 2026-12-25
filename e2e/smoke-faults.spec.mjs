@@ -14,8 +14,10 @@ const PAGES = {
   '/http404': [200, html('<script>fetch("/missing")</script>')],
   '/dropped': [200, html('<script>fetch("/drop").catch(() => {})</script>')],
   '/wide': [200, html('<div style="width:900px">too wide</div>')],
+  '/tracker': [200, html('<img src="http://tracker.invalid/pixel.gif" alt="">')],
   '/broken': [500, html('<p>server error</p>')],
   '/data': [200, '{}'],
+  '/favicon.ico': [200, ''], // some Chromium builds ask for it, and a 404 is a console error
   '/health-ok': [200, JSON.stringify({ status: 'ok', slo: { status: 'warn', objectives: { slate: { status: 'warn' } } } })],
   '/health-breach': [200, JSON.stringify({ status: 'ok', slo: { status: 'breach', objectives: { slate: { status: 'ok' }, settlement: { status: 'breach' } } } })],
   '/health-down': [503, JSON.stringify({ status: 'degraded', redis: false })],
@@ -44,6 +46,7 @@ test('S02-2 the smoke checks pass a clean page and catch each page fault', async
     ['/http404', 1280, /^HTTP 404: GET \/missing/],
     ['/dropped', 1280, /^request failed: GET \/drop /],
     ['/wide', 375, /^wider than the 375 px viewport by \d+ px/],
+    ['/tracker', 1280, /^request to another site: http:\/\/tracker\.invalid\/pixel\.gif$/],
     ['/broken', 1280, /^document 500: \/broken/],
   ]
   for (const [path, width, want] of cases) {
@@ -64,12 +67,15 @@ test('S02-2 the health check passes ok and warn, and fails on a breach or a down
 })
 
 // Iteration 130: the pace of the production run, against the live site's own limits.
-test('the smoke run stays within the rate limits, with every answer uncached', async ({ page, context, baseURL }) => {
+test('the smoke run stays within the rate limits, and no page contacts another site', async ({ page, context, baseURL }) => {
   await confirmAge(context)
   let api = 0
   let reads = 0
+  /** @type {string[]} */
+  const foreign = []
   page.on('request', (r) => {
     const { origin, pathname } = new URL(r.url())
+    if (/^http/.test(origin) && origin !== new URL(baseURL).origin) foreign.push(r.url())
     if (origin !== new URL(baseURL).origin || !pathname.startsWith('/api/')) return
     api++
     if (PROTECTED_PATHS.has(pathname)) reads++
@@ -81,6 +87,9 @@ test('the smoke run stays within the rate limits, with every answer uncached', a
     most.api = Math.max(most.api, api)
     most.reads = Math.max(most.reads, reads)
   }
+  // Iteration 133: a visit asks nothing of another site and leaves no cookie, so it needs no consent.
+  expect(foreign).toEqual([])
+  expect(await context.cookies()).toEqual([])
   expect(most.api).toBeGreaterThan(0)
   const pagesIn = (/** @type {number} */ ms) => Math.ceil(ms / PAGE_PAUSE_MS)
   expect(most.api * pagesIn(60_000), 'API requests a minute (RATE_LIMIT_PER_MIN, 120)').toBeLessThanOrEqual(120)
