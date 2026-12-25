@@ -14,7 +14,8 @@ import { accaToSlipLegs } from '../lib/accaLegs.js'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 import { trackerSummary, slipSummary, gradeSlip } from '../../shared/slip.mjs'
 import { TIER_LABEL, gradeAccumulator, oneIn, hasModelOn, probFromLabel, strongestPicks } from '../../shared/accumulators.mjs'
-import { fmtDateShort, fmtOdds, fmtPct, slateToday } from '../lib/format.js'
+import { fmtDateShort, fmtPct, slateToday } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { noTicketText } from '../lib/ticketText.js'
 import { nText, ratePct } from '../lib/analytics.js'
 import TicketsPosted from './TicketsPosted.jsx'
@@ -172,6 +173,7 @@ export const DASH_SAVED = 3
  */
 /** @param {{ slip: import('../hooks/useSlip.js').SlipState, slate: ViewSlate, go: Go }} props */
 function SavedAccumulators({ slip, slate, go }) {
+  const fmtOdds = useFmtOdds()
   const auth = useAuth()
   const [signIn, setSignIn] = useState(false)
   const open = (slip.saved || []).filter((s) => !s.placedAt)
@@ -227,6 +229,7 @@ function AccaRecord({ stats }) {
 
 /** @param {{ slate: ViewSlate, stats?: AccaRecordStats | null, go: Go }} props */
 export function FeaturedAccaPanel({ slate, stats, go }) {
+  const fmtOdds = useFmtOdds()
   const slip = useSlipContext()
   // A built ticket as the pipeline stored it (ticketEntry, shared/accumulators.mjs); `legacy`
   // marks one from the retired placeholder model.

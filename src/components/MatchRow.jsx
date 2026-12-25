@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useId, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useContext, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
@@ -7,11 +7,14 @@ import {
 import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
-import { MatchStats } from './MatchStats.jsx'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { evText } from '../../shared/value.mjs'
 import { sourceKind } from '../../shared/predictions.mjs'
 
 /** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
+
+// Loads with the first opened match, not with the app (as the EV figures do).
+const MatchStats = lazy(() => import('./MatchStats.jsx').then((m) => ({ default: m.MatchStats })))
 
 /** @type {Record<string, string>} */
 const OUTCOME_WORD = { home: 'home win', draw: 'draw', away: 'away win' }
@@ -21,10 +24,11 @@ const OUTCOME_WORD = { home: 'home win', draw: 'draw', away: 'away win' }
  * @param {{ match: ViewMatch }} props
  */
 function ValueMark({ match: m }) {
+  const fmtOdds = useFmtOdds()
   const v = m.value
   if (!v) return null
   const who = v.outcome === 'home' ? m.home : v.outcome === 'away' ? m.away : 'Draw'
-  const text = `+EV: ${who} (${OUTCOME_WORD[v.outcome]}) at ${v.odds.toFixed(2)}${v.book ? ` with ${v.book}` : ''}, ${evText(v.ev)} per unit staked, positive across the 95% range of the bookmakers' estimates. An estimate, not a guarantee.`
+  const text = `+EV: ${who} (${OUTCOME_WORD[v.outcome]}) at ${fmtOdds(v.odds)}${v.book ? ` with ${v.book}` : ''}, ${evText(v.ev)} per unit staked, positive across the 95% range of the bookmakers' estimates. An estimate, not a guarantee.`
   return (
     <span className="ev-badge is-pos" title={text}>
       <span aria-hidden="true">+EV</span>
@@ -141,7 +145,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
             </p>
           )}
           <PredictionBreakdown match={m} />
-          <MatchStats match={m} />
+          <Suspense fallback={null}><MatchStats match={m} /></Suspense>
         </div>
       )}
     </article>

@@ -557,6 +557,9 @@ Code layout:
 - `shared/predictions.mjs` — the single implementation of headline selection, outcome mapping,
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
+- `shared/odds-format.mjs` — a decimal price shown as fractional or American odds. Components take
+  their formatter from `useFmtOdds` (`src/hooks/useOddsFormat.js`; the choice is kept in
+  `localStorage`). Storage, sums, price inputs, CSV files and the assistant's replies stay decimal.
 - `shared/odds.mjs` — bookmaker-margin removal (`demargin`: proportional, additive, power, Shin, odds ratio).
 - `shared/value.mjs` — EV, edge, implied probability and fair odds, with 95 % intervals across bookmakers.
 - `shared/ratings/elo.mjs`, `shared/ratings/glicko2.mjs`, `shared/ratings/pi.mjs` — rating engines

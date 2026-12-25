@@ -11,6 +11,7 @@ import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../component
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { shortfallText } from '../lib/ticketText.js'
 import { legStart, legDate } from '../lib/matches.js'
 import { legsAsShown } from '../lib/legsShown.js'
@@ -160,6 +161,7 @@ function noSummaryText(acca, slate, batch) {
  * @param {{ acca: Ticket, slate: Slate, go?: Go, others?: Map<string, Slate> | null, batch?: MixedBatch | null }} props
  */
 export function AccumulatorCard({ acca, slate, go, others = null, batch = null }) {
+  const fmtOdds = useFmtOdds()
   const grade = useMemo(() => gradeAccumulator(acca, slate), [acca, slate])
   // `others`: the other days' slates by date (a mixed ticket's legs).
   const slates = useMemo(() => [slate, ...(others?.values ? [...others.values()] : [])], [slate, others])
@@ -201,7 +203,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
       )}
       <dl className="acca-figures">
         <div><dt>Estimated chance</dt><dd className="num">{chance && acca.combinedProb != null ? chanceText(acca.combinedProb) : 'Not available'}</dd></div>
-        <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? acca.fairOdds.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : 'Not available'}</dd></div>
+        <div><dt>Fair odds</dt><dd className="num">{chance && acca.fairOdds ? fmtOdds(acca.fairOdds) : 'Not available'}</dd></div>
         <div><dt>Expert-backed legs</dt><dd className="num">{acca.expertLegs} of {acca.size}</dd></div>
         <div><dt>Expert and model agree</dt><dd className="num">{acca.legacy ? '—' : hasModel ? `${acca.agreeLegs} of ${acca.size}` : 'No model yet'}</dd></div>
       </dl>

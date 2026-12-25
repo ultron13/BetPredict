@@ -17,7 +17,8 @@ import {
 import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
-import { fmtDateTime, fmtOdds, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
+import { fmtDateTime, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
+import { useFmtOdds, useOddsFormat } from '../hooks/useOddsFormat.js'
 import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js'
 
 /**
@@ -102,6 +103,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
     return m && !m.result ? dedupeByOutcome(selectionOptions(m, sport, slate.slateDate), key) : []
   }, [slate, leg, key, sport])
   const own = isValidOdds(leg.userOdds)
+  const format = useOddsFormat()
   const start = legStart(leg, [slate])
   return (
     <li className="leg">
@@ -129,7 +131,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
         <span className="leg-figure"><span className="muted">Slate price</span> <OddsDisplay odds={leg.odds} kind={leg.oddsKind} /></span>
         <span className="leg-figure"><span className="muted">Est. chance</span> <span className="num">{fmtProb(leg.prob)}</span></span>
         <NumberField
-          label="Your price"
+          label={format === 'decimal' ? 'Your price' : 'Your price (decimal)'}
           className={own ? 'is-set' : ''}
           value={leg.userOdds}
           placeholder="Optional"
@@ -142,6 +144,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
 
 /** @param {{ slate: Slate | null, slipApi: SlipApi, slates: Slates, go?: (path: string) => void }} props */
 function SlipPanel({ slate, slipApi, slates, go }) {
+  const fmtOdds = useFmtOdds()
   const { slip } = slipApi
   const base = slipSummary(slip)
   const { grades, status } = gradeSlip(slip, slates)
@@ -171,7 +174,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
         </div>
         <div className="panel-actions">
           <IconButton icon={Undo2} label="Undo last change" onClick={slipApi.undo} disabled={!slipApi.canUndo} />
-          <IconButton icon={msg === 'Copied' ? Check : Copy} label="Copy selections" onClick={() => copy(slipText(slip, slip))} disabled={!slip.legs.length} />
+          <IconButton icon={msg === 'Copied' ? Check : Copy} label="Copy selections" onClick={() => copy(slipText(slip, { currency: slip.currency, fmtOdds }))} disabled={!slip.legs.length} />
           <IconButton icon={Trash2} label="Clear accumulator" onClick={slipApi.clear} disabled={!slip.legs.length} />
         </div>
       </header>
@@ -372,6 +375,7 @@ const CURRENT = '__current__'
 
 /** @param {{ slipApi: SlipApi, slates: Slates }} props */
 function SavedList({ slipApi, slates }) {
+  const fmtOdds = useFmtOdds()
   const { saved, slip } = slipApi
   const [picked, setPicked] = useState(/** @type {string[]} */ ([]))
   const [open, setOpen] = useState(false)

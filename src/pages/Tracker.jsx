@@ -12,7 +12,8 @@ import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
-import { fmtDateTime, fmtDateShort, fmtInt, fmtOdds, fmtPct, fmtProb } from '../lib/format.js'
+import { fmtDateTime, fmtDateShort, fmtInt, fmtPct, fmtProb } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { nText, ratePct } from '../lib/analytics.js'
 import { toCsv, downloadText } from '../lib/csv.js'
 import './tracker.css'
@@ -190,6 +191,7 @@ import { useTrackedBets } from '../hooks/useTrackedBets.js'
 
 /** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null, go: (path: string) => void }} props */
 function MyBets({ slate, go }) {
+  const fmtOdds = useFmtOdds()
   const allBets = useTrackedBets(slate)
   const slipApi = useSlipContext()
   const where = slipApi?.sync && slipApi.sync.status !== 'local' ? 'in your account' : 'in this browser'
@@ -357,6 +359,7 @@ function MyBets({ slate, go }) {
 /** Win highlights: shown once a bet in the period has won or lost. */
 /** @param {{ bets: Bet[], mixed: boolean }} props */
 function Highlights({ bets, mixed }) {
+  const fmtOdds = useFmtOdds()
   const h = betHighlights(bets)
   if (!h.current) return null
   const plural = (/** @type {number} */ n, /** @type {string} */ one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -494,6 +497,7 @@ function SizeBreakdown({ bets, currency }) {
 
 /** @param {{ a: HistoryAcca }} props */
 function HistoryRow({ a }) {
+  const fmtOdds = useFmtOdds()
   const [open, setOpen] = useState(false)
   return (
     <>

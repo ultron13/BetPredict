@@ -352,3 +352,15 @@ test('AS-1: with the assistant open, the page title and every top bar button sta
     expect(over, `${width} px`).toEqual([])
   }
 })
+
+test('the odds format chosen in the menu changes the prices and is kept', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  await page.locator('.match button[aria-expanded]').first().click()
+  const prices = page.locator('.odds .num')
+  await expect(prices.first()).toHaveText(/^\d+\.\d\d$/)
+  await page.getByLabel('Odds format').selectOption('american')
+  await expect(prices.first()).toHaveText(/^[+−][\d,]+$/)
+  await page.reload()
+  await expect(page.getByLabel('Odds format')).toHaveValue('american')
+})

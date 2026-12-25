@@ -38,6 +38,7 @@ import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
 import { useTheme } from './hooks/useTheme.js'
+import { useOddsFormat, setOddsFormat } from './hooks/useOddsFormat.js'
 import { assistantStatus } from './lib/assistantStatus.js'
 import { AssistantFocusContext } from './lib/assistantFocus.js'
 import { usePaletteShortcut } from './hooks/usePaletteShortcut.js'
@@ -99,6 +100,7 @@ const CARRY = ['date']
  *   features: Features & { admin?: boolean } }} props
  */
 function Sidebar({ path, go, open, onClose, features }) {
+  const oddsFormat = useOddsFormat()
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
   useFocusTrap(ref, open, onClose)
@@ -138,6 +140,14 @@ function Sidebar({ path, go, open, onClose, features }) {
         </div>
         <ul className="nav">{ROUTES.filter((r) => r.path === RG_PATH).map(item)}</ul>
       </nav>
+      <label className="sidebar-odds">
+        Odds format
+        <select value={oddsFormat} onChange={(e) => setOddsFormat(e.target.value)}>
+          <option value="decimal">Decimal (2.50)</option>
+          <option value="fractional">Fractional (6/4)</option>
+          <option value="american">American (+150)</option>
+        </select>
+      </label>
       <p className="sidebar-foot">18+ · Predictions are opinions, not guarantees. <RgLink go={(p) => { go(p); onClose() }}>Get support</RgLink></p>
     </aside>
   )

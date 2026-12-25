@@ -80,8 +80,6 @@ export const fmtProb = (/** @type {number | null | undefined} */ p) => (typeof p
 /** Accuracy already in percent (e.g. 61.5) → "61.5%". */
 export const fmtPct = (/** @type {number | null | undefined} */ v) => (typeof v === 'number' && Number.isFinite(v) ? `${v < 0 ? '−' : ''}${Number.isInteger(v) ? Math.abs(v) : Math.abs(v).toFixed(1)}%` : '—')
 
-export const fmtOdds = (/** @type {number | null | undefined} */ o) => (typeof o === 'number' && Number.isFinite(o) ? o.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—')
-
 export const fmtInt = (/** @type {number | null | undefined} */ n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-GB') : '—')
 
 /** Local calendar date as YYYY-MM-DD. */

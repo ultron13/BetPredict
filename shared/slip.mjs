@@ -884,14 +884,14 @@ export const INDEPENDENCE_NOTE = 'Combined odds multiply the prices as if the se
 
 /**
  * Plain-text accumulator for copying: legs, combined odds, stake and return, and the independence note.
- * @param {Slip} slip @param {{ currency?: string }} [opts]
+ * @param {Slip} slip @param {{ currency?: string, fmtOdds?: (o: number) => string }} [opts] `fmtOdds` writes the prices (decimal by default)
  */
-export function slipText(slip, { currency = '' } = {}) {
+export function slipText(slip, { currency = '', fmtOdds = (o) => o.toFixed(2) } = {}) {
   const sum = slipSummary(slip)
-  const head = `BetPredict accumulator — ${sum.legs} selection${sum.legs === 1 ? '' : 's'}${sum.combinedOdds ? `, combined odds ${sum.combinedOdds.toFixed(2)}` : ''}`
+  const head = `BetPredict accumulator — ${sum.legs} selection${sum.legs === 1 ? '' : 's'}${sum.combinedOdds ? `, combined odds ${fmtOdds(sum.combinedOdds)}` : ''}`
   const legs = (slip.legs || []).map((l, i) => {
     const o = legOdds(l)
-    return `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}${isValidOdds(o) ? ` @ ${o.toFixed(2)}` : ''}`
+    return `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}${isValidOdds(o) ? ` @ ${fmtOdds(o)}` : ''}`
   })
   const money = sum.returns != null ? [`Stake ${fmtMoney(sum.stake, currency)} → potential return ${fmtMoney(sum.returns, currency)}`] : []
   return [head, ...legs, ...money, ...(sum.combinedOdds != null ? [INDEPENDENCE_NOTE] : [])].join('\n')

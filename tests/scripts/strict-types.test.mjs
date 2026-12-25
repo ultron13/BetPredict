@@ -20,7 +20,7 @@ const files = config.include.flatMap(expand)
 
 // The floor: the prediction, odds, EV and money core made strict in iteration 3. Add, never remove.
 const FLOOR = [
-  'shared/money.mjs', 'shared/odds.mjs', 'shared/acca-math.mjs', 'shared/dates.mjs', 'shared/sources.mjs',
+  'shared/money.mjs', 'shared/odds.mjs', 'shared/odds-format.mjs', 'shared/acca-math.mjs', 'shared/dates.mjs', 'shared/sources.mjs',
   'shared/logger.mjs', 'shared/models/dc-file.mjs', 'shared/models/evalue.mjs', 'shared/models/implied-goals.mjs',
   'shared/models/margin.mjs', 'shared/models/score-matrix.mjs', 'shared/ratings/elo.mjs', 'shared/ratings/glicko2.mjs',
   'shared/ratings/index.mjs', 'shared/ratings/pi.mjs', 'scripts/lib/feed-validation.mjs', 'scripts/lib/step-log.mjs',
@@ -51,7 +51,7 @@ const FLOOR = [
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
-  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/hooks/useTheme.js',
+  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
   // The shared components (iteration 37).
   'src/components/AgeGate.jsx',
