@@ -1491,6 +1491,17 @@ running fully in production. Not out of scope; not to be started early.
   focus moves the same way. The search palette ignored Escape once focus had left its box; the
   trap handles it now. `tests/ui/escape-at-once.test.jsx` presses Escape in the gap itself: all
   five cases failed on the old code.
+- [x] **A daily live-site check that fails only for real problems (iteration 130, 2026-12-25).**
+  The run of 24 Dec met the site's own rate limit (120 API requests a minute): 22 pages in 45 s,
+  with 404s the CDN does not cache. It now waits 5 s before each page, and a browser test measures
+  the requests every public page makes and fails if that pace could pass either limit (most:
+  9 a page, 108 a minute). A failed check gets one more try, the run stops after five failures,
+  and GitHub shows each reason on the run's page. The slate size check sent no User-Agent and did
+  not look at the status, so a refusal by the bot guard passed as a small slate: it must be a 200,
+  compressed. The schedule moved off the hour; GitHub was starting it 6 to 7 hours late. Run
+  against the live site: 28 of 28.
+  Debt: GitHub's schedule stays late at busy times, so an outage can go unreported for hours; an
+  uptime monitor on `/api/health` is the owner's to set up.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

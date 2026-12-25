@@ -11,8 +11,12 @@ export default defineConfig({
   // One page at a time: a light, sequential read of production (PROMPT_SOLID.md load rule).
   workers: 1,
   fullyParallel: false,
-  retries: 0,
-  reporter: [['list']],
+  // One more try, so a dropped connection is not an alarm; a fault that stays still fails.
+  retries: 1,
+  // When the whole site is down every page fails alike: five say it.
+  maxFailures: 5,
+  // On GitHub each failure's reason is also shown on the run's own page.
+  reporter: [['list'], ...(process.env.GITHUB_ACTIONS ? [/** @type {[string]} */ (['github'])] : [])],
   timeout: 60_000,
   use: { baseURL: process.env.SMOKE_URL || PRODUCTION_URL, ...devices['Desktop Chrome'], trace: 'retain-on-failure' },
 })

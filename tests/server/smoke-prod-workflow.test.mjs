@@ -12,7 +12,7 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 describe('daily production smoke workflow', () => {
   it('runs once a day and can be started by hand', () => {
     const crons = [...wf.matchAll(/^\s*-\s*cron:\s*'([^']+)'/gm)].map((m) => m[1])
-    expect(crons).toEqual(['0 4 * * *'])
+    expect(crons).toEqual(['23 4 * * *'])
     expect(wf).toMatch(/^\s*workflow_dispatch:/m)
   })
 

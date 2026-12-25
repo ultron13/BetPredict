@@ -53,12 +53,14 @@ at 1280 and 375 px, one page at a time, and reads `/api/health`. It fails on:
 It also checks the live headers (S-12), and `/api/slate`'s size against its budget in
 `config/budgets.json` (S-13).
 
-It is read-only: page loads and GETs, no sign-in and no writes. It takes about a minute
-(23 checks).
+It is read-only: page loads and GETs, no sign-in and no writes. It takes about three
+minutes (28 checks): it waits 5 s before each page, to stay within the site's own rate limits.
+A check that fails is tried once more; one that then passes is listed as `flaky` and is no
+alarm. It stops after five failures.
 - **To check another deployment,** for example a preview: `SMOKE_URL=https://<preview>
   npm run smoke:prod`.
-- **When it runs:** daily at 04:00 UTC (`.github/workflows/smoke-prod.yml`; GitHub emails a
-  failure), after a deploy, and whenever something looks wrong.
+- **When it runs:** daily, set for 04:23 UTC (`.github/workflows/smoke-prod.yml`; GitHub emails
+  a failure, and often starts it hours late: 09:48 to 11:26 from 18 to 24 December 2026), after a deploy, and whenever something looks wrong.
 - **The checks are tested themselves:** `e2e/smoke-faults.spec.mjs`, in the normal e2e run,
   serves one broken page per fault and shows that each check catches its fault and passes a
   clean page.
