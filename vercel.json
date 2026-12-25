@@ -114,6 +114,11 @@
       "schedule": "15 4 * * *",
       "timezone": "Africa/Johannesburg",
       "path": "/api/cron/backup"
+    },
+    "accounts-daily": {
+      "schedule": "45 4 * * *",
+      "timezone": "Africa/Johannesburg",
+      "path": "/api/cron/accounts"
     }
   },
   "git": {

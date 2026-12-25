@@ -67,6 +67,18 @@ For the lawyer to check:
 After publishing: keep a printed copy, and the guide in two official languages, at the business address
 for reading in office hours. The manual promises both.
 
-## Not covered
+## Accounts nobody uses
 
-- A time limit for accounts nobody uses.
+The privacy page must say when an unused account is deleted. **You choose the period:** set
+`UNUSED_ACCOUNT_MONTHS` in `shared/legal.mjs` to a whole number of months, 12 or more. The pages then state it, and
+the daily job starts deleting. While it is `null` the job deletes nobody.
+
+- **What counts:** the last sign-in, plus the 30 days a sign-in lasts. With 24 months, an account goes about
+  25 months after its last sign-in. An account whose sign-ins were not recorded yet counts from the job's first run.
+- **Never deleted:** administrators, blocked accounts (their address could otherwise register again), accounts
+  on a break, and accounts still signed in.
+- **What goes:** the account and everything it saved, at once. It stays in the daily backups for about 30 days.
+- **Nobody is warned:** BetPredict cannot send email yet. That is why the period should be long; 24 months is
+  the suggestion.
+- **At most 50 a day**, longest unused first, so a mistake cannot empty the site in one night. Each deletion is
+  logged as `account_deleted` with `reason: unused` and the account number.

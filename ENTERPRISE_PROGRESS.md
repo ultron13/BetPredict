@@ -70,8 +70,10 @@ non-South-African-licensed bookmakers may count as promotion under the National 
 s15; POPIA registration, privacy notice and PAIA manual. The data export and
 the football-data.org credit are built (iteration 121). The draft privacy, terms and cookies pages
 (iteration 134) and the draft PAIA manual (iteration 137) are built and need the 18 details in
-`shared/legal.mjs` and a lawyer's approval. One promise in the drafts has no tool behind it yet: a time limit for unused
-accounts. (People can change their email address since iteration 135.)
+`shared/legal.mjs` and a lawyer's approval. The time limit for unused accounts is
+built (iteration 138) and starts when the owner sets `UNUSED_ACCOUNT_MONTHS` (24 suggested). Blocked accounts are never
+deleted, and an administrator has no way to delete one; whether that should change is a question for the lawyer.
+(People can change their email address since iteration 135.)
 (The check that keeps third-party scripts out is built, iteration 133.)
 
 **Product (PRODUCT_FEATURES, top of its backlog):** the per-source record page (iteration 131) and
@@ -1535,6 +1537,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Time limit for unused accounts (iteration 138, 2026-12-25), off until the owner chooses the period.**
+  - `createSession` records each sign-in in `users:lastused`. Sessions end after 30 days, so that is enough to know when an
+    account was last used, without a write on every request; the 30 days are added to the period.
+  - `deleteUnusedUsers` (`scripts/lib/db.mjs`) never deletes administrators, blocked accounts, accounts on a break or
+    signed-in ones; at most 50 a run; a period under 12 months is refused. Run by the `accounts-daily` schedule (04:45,
+    after the backup), `POST /api/cron/accounts`.
+  - The period is one constant, `UNUSED_ACCOUNT_MONTHS` (`shared/legal.mjs`), read by the job and by the privacy page and
+    PAIA manual, so they cannot disagree. Null: nobody is deleted.
+  - Tests: `tests/server/unused-accounts.test.mjs`.
 - [x] **Draft PAIA manual (iteration 137, 2026-12-25), for administrators only until the legal pages are published.**
   - `/paia` (`Paia` in `src/pages/Legal.jsx`) follows the Information Regulator's template for private bodies. The template,
     guide, forms and fees were read on the Regulator's site; `docs/LEGAL_PAGES.md` lists where each rule comes from and what

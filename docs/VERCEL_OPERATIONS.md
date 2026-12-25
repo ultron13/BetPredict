@@ -10,7 +10,7 @@ POST with `Authorization: Bearer $CRON_SECRET`.
 > - **Deploys:** Vercel docs say "A static schedule keeps the state you set across later
 >   deployments", so merges and redeploys do not change that state.
 > - **To pause again:** `vercel schedules disable <name> --scope belo-s-projects` for
->   `fetch-hourly`, `settle-hourly`, `summaries-overnight`, `summaries-daytime` and `backup-daily`. While paused,
+>   `fetch-hourly`, `settle-hourly`, `summaries-overnight`, `summaries-daytime`, `backup-daily` and `accounts-daily`. While paused,
 >   the site serves the data it has but gets no new matches, settlements, midnight tickets,
 >   AI summaries or daily backups.
 
@@ -21,8 +21,9 @@ POST with `Authorization: Bearer $CRON_SECRET`.
 | `summaries-overnight` | `*/15 0-3 * * *` | `/api/cron/summaries` | writes pending AI ticket summaries, 150 s at a time |
 | `summaries-daytime` | `46 4-23 * * *` | `/api/cron/summaries` | hourly retry for tickets rebuilt after 04:00 (added 2026-12-12); a no-op when no summary is pending |
 | `backup-daily` | `15 4 * * *` | `/api/cron/backup` | dumps Redis into the private Blob store `betpredict-backups` (cdg1), keeps 30 |
+| `accounts-daily` | `45 4 * * *` | `/api/cron/accounts` | deletes accounts nobody uses (iteration 138). Off until `UNUSED_ACCOUNT_MONTHS` is set ([LEGAL_PAGES.md](LEGAL_PAGES.md)); until then it only notes from when an account without a recorded sign-in counts |
 
-- **Runs (when active):** 2,635 in a 31-day month, against 5,000 allowed on Hobby.
+- **Runs (when active):** 2,666 in a 31-day month, against 5,000 allowed on Hobby.
 - **Timing:** Hobby adds up to 15 minutes of jitter. Production schedules start Active,
   preview ones Inactive.
 - **Repeats are safe:**

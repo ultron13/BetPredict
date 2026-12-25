@@ -58,6 +58,7 @@
     "scripts/fetch-predictions.mjs",
     "server/refresh.mjs",
     "server/cron.mjs",
+    "server/unused-accounts.mjs",
     "server/auto-update.mjs",
     "server/app.mjs",
     "server/build.mjs",

@@ -44,6 +44,7 @@ describe('POST /api/auth/export', () => {
     expect(res.headers['content-disposition']).toBe('attachment; filename="betpredict-my-data.json"')
     expect(res.headers['cache-control']).toBe('no-store')
     expect(res.body.account).toMatchObject({ id: ann.id, email: 'ann@example.com', mfaEnabled: true, twoStepSince: '2026-12-20T10:00:00.000Z', break: null })
+    expect(Math.abs(Date.parse(res.body.account.lastUsedAt) - Date.parse(res.body.sessions[0].createdAt))).toBeLessThan(5000)
     expect(res.body.sessions).toEqual([{ createdAt: expect.any(String), expiresAt: expect.any(String) }])
     expect(res.body.accumulators.map((a) => a.name)).toEqual(['Ann slip'])
     expect(res.body.conversations).toHaveLength(55)

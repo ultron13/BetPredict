@@ -8,6 +8,7 @@
 //   user:{id}                 JSON user { id, email (lower-case), passwordHash, role, mfa?, mfaPending?, createdAt, updatedAt }
 //   user:email:{email}        user id (unique index, claimed with SET NX)
 //   users:index               zset createdAt → user id
+//   users:lastused            zset time of the last sign-in → user id (iteration 138; the first daily check, where none is recorded)
 //   session:{sha256(token)}   JSON { userId, createdAt, expiresAt }, Redis TTL = session life
 //   user:{id}:sessions        zset expiresAt → session hash
 //   acca:{id}                 JSON saved accumulator { id, ownerId, name, legs, stake, currency, placedAt, cashOut, results, audit, rev, createdAt, updatedAt }
@@ -70,6 +71,8 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
 const isRec = (v) => v != null && typeof v === 'object'
 
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60
+/** The shortest period after which an unused account may be deleted, so a typing error cannot set days. */
+export const UNUSED_MONTHS_MIN = 12
 export const MAX_MESSAGES = 100
 export const JOB_KEEP = 200
 export const FAILURE_KEEP = 500
@@ -519,14 +522,56 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
       `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
     ]
-    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id], ...keepExclusion(user)])
+    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id], ['zRem', 'users:lastused', id], ...keepExclusion(user)])
     return true
+  }
+  /** When the account last signed in, or was first checked without a recorded sign-in (ISO); null: neither yet. @param {string} id */
+  async function lastUsedAt(id) {
+    const e = (await kv.zEntries('users:lastused')).find((x) => x.member === id)
+    return e ? new Date(e.score).toISOString() : null
+  }
+  /**
+   * Delete the accounts nobody has used for `months` (iteration 138), longest unused first, at most
+   * `limit` a run, so that a mistake cannot empty the site in one night. A session lasts up to
+   * SESSION_TTL_SECONDS after a sign-in and is not recorded as it is used, so that is added to the
+   * period. Never deleted: administrators, disabled accounts (the address would be free to register
+   * again), accounts on a break and accounts still signed in somewhere. An account with no recorded
+   * sign-in starts counting now. `months` null: the period is not chosen, so nobody is deleted.
+   * @param {{ months: number | null, limit?: number }} opts
+   * @returns {Promise<{ deleted: string[], started: number, kept: number, left: number }>} `kept`: due, but never deleted
+   */
+  async function deleteUnusedUsers({ months, limit = 50 }) {
+    if (months !== null && !(Number.isInteger(months) && months >= UNUSED_MONTHS_MIN)) throw invalid(`months must be a whole number, ${UNUSED_MONTHS_MIN} or more`)
+    // The dates first: an account made in between is then in the index but has no date, never the reverse.
+    const used = (await kv.zEntries('users:lastused')).reverse() // longest ago first
+    const ids = new Set(await kv.zRangeRev('users:index', 0, -1))
+    const known = new Set(used.map((e) => e.member))
+    const out = { deleted: /** @type {string[]} */ ([]), started: 0, kept: 0, left: 0 }
+    for (const id of ids) {
+      if (known.has(id)) continue
+      await kv.zAdd('users:lastused', Date.now(), id)
+      out.started++
+    }
+    for (const id of known) if (!ids.has(id)) await kv.zRem('users:lastused', id) // the account is gone
+    if (months === null) return out
+    const cutoff = new Date(Date.now() - SESSION_TTL_SECONDS * 1000)
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - months)
+    for (const { member: id, score } of used) {
+      if (score >= cutoff.getTime()) break
+      const user = ids.has(id) ? await getUser(id) : null
+      if (!user) continue
+      if (user.role !== 'user' || user.disabled || activeExclusion(user) || (await listSessions(id)).length) out.kept++
+      else if (out.deleted.length >= limit) out.left++
+      else if (await deleteUser(id)) out.deleted.push(id)
+    }
+    return out
   }
 
   // ---- sessions
   /** @param {string} userId @param {{ ttlSec?: number }} [opts] */
   async function createSession(userId, { ttlSec = SESSION_TTL_SECONDS } = {}) {
     if (!(await getUser(userId))) throw notFound('no such user')
+    await kv.zAdd('users:lastused', Date.now(), userId)
     const token = randomBytes(32).toString('base64url')
     const h = hashToken(token)
     const expiresAt = new Date(Date.now() + ttlSec * 1000).toISOString()
@@ -903,7 +948,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
 
   return {
     schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures, claimMfaUse,
-    getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, emailExclusion,
+    getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, deleteUnusedUsers, lastUsedAt, emailExclusion,
     createSession, getSession, revokeSession, revokeUserSessions, listSessions,
     getAccumulator, saveAccumulator, updateAccumulator, deleteAccumulator, listAccumulators,
     createConversation, getConversation, appendMessages, listConversations, eachConversation, deleteConversation, renameConversation,
