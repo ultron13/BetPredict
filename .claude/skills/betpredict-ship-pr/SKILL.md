@@ -22,8 +22,8 @@ Only `gh api` (REST) works in this environment; `gh pr` and GraphQL are refused.
    foreground command (about 5-8 minutes; timeout 600000):
    poll `repos/ultron13/BetPredict/commits/$(git rev-parse HEAD)/check-runs?per_page=100`
    until no run is in a state other than `completed`, sleeping about 30 s between polls.
-   A red `claude-review` whose last step is *Check that a review was posted* means nobody reviewed the
-   change (iteration 139): run the failed job again once
+   A red `claude-review` whose last step is *Check that the change was reviewed* means there is no
+   summary, or changed files were not opened (iterations 139, 141; the error names them): run the failed job again once
    (`gh api -X POST repos/ultron13/BetPredict/actions/runs/<run id>/rerun-failed-jobs`). A pull request that changes
    `claude-code-review.yml` always ends like this, because the review app accepts only the version on `main`: review the diff
    yourself, tell the user, and merge only if they say so knowing it is red.
