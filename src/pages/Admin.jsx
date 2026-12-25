@@ -9,6 +9,8 @@ import { admin } from '../lib/admin.js'
 import { assistantStatus } from '../lib/assistantStatus.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { fmtDateTime, fmtInt } from '../lib/format.js'
+import { LEGAL_PUBLISHED } from '../../shared/pages.mjs'
+import { missingDetails } from '../../shared/legal.mjs'
 
 /**
  * A panel's load: its state, the last data (kept through a failed reload) and the error.
@@ -494,7 +496,34 @@ function AuditPanel() {
   )
 }
 
-export default function Admin() {
+/** @type {Array<[string, string]>} */
+const LEGAL_PAGES = [['/privacy', 'Privacy'], ['/terms', 'Terms of use'], ['/cookies', 'Cookies and browser storage']]
+
+/** The legal pages and what they still need (iteration 134). @param {{ go?: (path: string) => void }} props */
+function LegalPanel({ go }) {
+  const missing = missingDetails()
+  return (
+    <Panel title="Legal pages" id="admin-legal" meta={LEGAL_PUBLISHED ? 'Published: linked from the foot of every page.' : 'Drafts: only administrators can see them.'}>
+      <ul className="prose-list">
+        {LEGAL_PAGES.map(([path, label]) => (
+          <li key={path}><a className="ext-link" href={path} onClick={go && ((e) => { e.preventDefault(); go(path) })}>{label}</a></li>
+        ))}
+      </ul>
+      {/** @type {const} */ ([['owner', 'You still need to supply'], ['lawyer', 'Your lawyer still needs to supply']]).map(([who, title]) => {
+        const items = missing.filter((d) => d.who === who)
+        return items.length > 0 && (
+          <div key={who}>
+            <h3>{title}</h3>
+            <ul className="prose-list">{items.map((d) => <li key={d.id}>{d.ask.charAt(0).toUpperCase() + d.ask.slice(1)}</li>)}</ul>
+          </div>
+        )
+      })}
+    </Panel>
+  )
+}
+
+/** @param {{ go?: (path: string) => void }} props */
+export default function Admin({ go }) {
   const quality = useLoad(admin.quality)
   const [runs, setRuns] = useState(0)
   const { reload: reloadQuality } = quality
@@ -511,6 +540,7 @@ export default function Admin() {
         <UsagePanel />
       </div>
       <AuditPanel />
+      <LegalPanel go={go} />
     </div>
   )
 }

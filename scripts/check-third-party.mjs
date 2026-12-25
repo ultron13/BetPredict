@@ -26,6 +26,7 @@ export const LINK_HOSTS = new Set([
   // Gambling support services
   'www.gamblingtherapy.org', 'www.ncpgambling.org', 'www.gamstop.co.uk', 'www.gamcare.org.uk', 'www.gamblinghelponline.org.au',
   'www.gamblersanonymous.org', 'responsiblegambling.org.za',
+  'inforegulator.org.za', // the privacy regulator, on Privacy
   // Never requested: the SVG namespace, and React's error-message link
   'www.w3.org', 'reactjs.org',
 ])

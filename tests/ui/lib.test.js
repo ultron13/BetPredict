@@ -304,7 +304,8 @@ describe('api', () => {
   })
 
   it('says what is missing instead of an outage', async () => {
-    const { missingSlateText, isMissingSlate } = await import('../../src/components/MissingSlate.jsx')
+    const { missingSlateText } = await import('../../src/components/MissingSlate.jsx')
+    const { isMissingSlate } = await import('../../src/lib/api.js')
     const dates = [{ date: '2026-12-14' }, { date: '2026-12-10' }]
     expect(missingSlateText('2026-11-01', partial({ status: 404, code: 'not_found' }), dates, '2026-12-14')).toEqual({
       title: 'No predictions for Sunday, 1 November 2026',

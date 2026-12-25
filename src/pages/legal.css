@@ -1,0 +1,16 @@
+/* The legal pages only: loaded with them, so the main stylesheet stays inside its budget. */
+.legal-draft { margin: 0; padding: 12px 14px; border-radius: 6px; background: var(--pending-bg); color: var(--ink); max-width: 80ch; }
+.legal-gap { padding: 1px 5px; border-radius: 3px; background: var(--pending-bg); color: var(--pending); font-weight: 600; }
+.legal-table td { vertical-align: top; white-space: normal; }
+.legal-table code { overflow-wrap: anywhere; }
+.legal .prose-list { margin-top: 12px; }
+
+/* Phones: each row is a card, so no column is cut off. */
+@media (max-width: 700px) {
+  .legal-table, .legal-table tbody, .legal-table tr, .legal-table td { display: block; }
+  .legal-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .legal-table tr { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); }
+  .legal-table tbody tr > td { padding: 0; border: 0; background: none; }
+  .legal-table td + td { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+  .legal-table td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-3); }
+}

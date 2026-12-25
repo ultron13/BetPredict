@@ -1,9 +1,12 @@
 // First-visit 18+ confirmation (backlog B3). Content is not rendered until the visitor
 // confirms they are 18 or older; the confirmation is remembered in this browser.
+import { LEGAL_PATHS, LEGAL_PUBLISHED } from '../../shared/pages.mjs'
 import { createContext, useState } from 'react'
 import { RG_PATH } from './rg.jsx'
 
 export const AGE_KEY = 'bp.age18'
+/** Pages open without the 18+ question: support, and the legal pages once published. */
+const OPEN_PATHS = [RG_PATH, ...(LEGAL_PUBLISHED ? LEGAL_PATHS : [])]
 /** { confirmed, confirm } for the app, so leaving the support page re-checks the gate. */
 export const AgeContext = createContext(/** @type {{ confirmed: boolean, confirm: () => void } | null} */ (null))
 
@@ -52,6 +55,6 @@ export function AgeGated({ children }) {
   const confirm = () => setOk(true)
   // The support page is always reachable, confirmed or not; the app shows the gate
   // again (via AgeContext) as soon as an unconfirmed visitor navigates elsewhere.
-  if (ok || window.location.pathname === RG_PATH) return <AgeContext.Provider value={{ confirmed: ok, confirm }}>{children}</AgeContext.Provider>
+  if (ok || OPEN_PATHS.includes(window.location.pathname)) return <AgeContext.Provider value={{ confirmed: ok, confirm }}>{children}</AgeContext.Provider>
   return <AgeGate onConfirm={confirm} />
 }

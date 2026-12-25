@@ -158,6 +158,7 @@
     "src/pages/Overview.jsx",
     "src/pages/Predictions.jsx",
     "src/pages/HowWeGrade.jsx",
+    "src/pages/Legal.jsx",
     "src/pages/SourceRecord.jsx",
     "src/pages/ResponsibleGambling.jsx",
     "src/pages/Results.jsx",

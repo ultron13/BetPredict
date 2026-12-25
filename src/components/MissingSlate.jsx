@@ -5,12 +5,6 @@
 import { EmptyState } from './ui.jsx'
 import { fmtDateLong, fmtDateShort, slateToday } from '../lib/format.js'
 
-/** Whether a slate load failed because the API answered that the date has no slate or is not a date. */
-/** @param {unknown} error */
-export const isMissingSlate = (error) => {
-  const e = /** @type {{ code?: unknown, status?: unknown } | null} */ (error && typeof error === 'object' ? error : null)
-  return Boolean(e?.code) && (e?.status === 404 || e?.status === 400)
-}
 /** @typedef {{ status?: unknown } | null | undefined} LoadError */
 
 // `upcoming` are the next days' slates ([{ date }]), saved outside the dated list `dates`.
