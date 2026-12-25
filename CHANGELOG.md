@@ -6,6 +6,11 @@ top of `ENTERPRISE_PROGRESS.md`.
 
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
+**Fixed**
+- The live site had no matches (25 December): with bettingexpert's fixture lists off since
+  22 December, the slate dropped every match the remaining sources named. They now make the
+  slate on their own.
+
 **Changed**
 - Follow teams: *Follow* on an opened match, a *My teams* filter on Predictions and a panel on
   Overview. The list is kept in the browser.

@@ -374,8 +374,10 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
   const sportsOut = []
   for (const sport of SPORTS) {
     const fixtures = fixturesBySport[sport.key]
-    if (!Array.isArray(fixtures) || !fixtures.length) continue
-    const matches = buildSportMatches(sport, fixtures, extras[sport.key], dateISO, startedAt ?? now.toISOString(), model)
+    // No fixture list (its source off, empty or failing) still leaves the matches the other sources
+    // name (live 2026-12-25: they were dropped, and the site had no match at all).
+    const matches = buildSportMatches(sport, Array.isArray(fixtures) ? fixtures : [], extras[sport.key], dateISO, startedAt ?? now.toISOString(), model)
+    if (!matches.length) continue
     sportsOut.push({ key: sport.key, name: sport.name, icon: sport.icon, count: matches.length, matches })
   }
   const totalMatches = sportsOut.reduce((s, x) => s + x.matches.length, 0)

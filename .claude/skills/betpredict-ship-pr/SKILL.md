@@ -31,5 +31,10 @@ Only `gh api` (REST) works in this environment; `gh pr` and GraphQL are refused.
    fix, push, and wait again. Never skip or disable a test to get green.
 7. **Reset the branch** to the merged main:
    `git fetch -q origin main && git checkout -q -B <branch> origin/main && git push -q --force-with-lease -u origin <branch>`
-8. **Report** the PR as a full markdown link, the merge commit, what CI ran, and suggest the
+8. **Look at the live site** (25 Dec 2026: every merge deployed, and the site had been empty for a
+   day). Vercel deploys `main`: `gh api repos/ultron13/BetPredict/commits/<merge sha>/status`.
+   Then open https://betpredict-xi.vercel.app/predictions with Playwright (the bot guard refuses
+   curl) and check that today has matches. Read the last `smoke-prod.yml` run too; a red one is
+   the first thing to report. A pipeline fix shows only after the next hourly fetch (:01).
+9. **Report** the PR as a full markdown link, the merge commit, what CI ran, and suggest the
    next item from the register as a closing question.

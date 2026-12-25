@@ -1455,6 +1455,15 @@ running fully in production. Not out of scope; not to be started early.
   now loads with the EV figures, which keeps the main script in budget.
   Limits: kept in the browser, not the account; a team spelt in a way `teamKey` does not join
   ("Lakers", "Los Angeles Lakers") counts as two; no notifications.
+- [x] **The live site was empty (iteration 126, 2026-12-25).** `buildSlate` skipped every sport
+  without a bettingexpert fixture list, so iteration 79, which turned that source off, also
+  dropped the permitted sources' matches: Statarea (40) and Sportskeeda (24) had entries on
+  25 Dec and the slate had 0 matches. 22-24 Dec lived on what was already stored. A sport is now
+  built from the other sources' matches when it has no list. Iteration 79's test checked only
+  that Statarea was asked, not that its matches arrived; it does now.
+  Debt found: `/api/health` reads `ok` with an empty slate; the daily smoke run failed on 23 and
+  24 Dec (404 for the days ahead) and nobody acted on it; Statarea is read only for the day
+  itself, so the days ahead hold only dated Sportskeeda previews and may have no slate.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
