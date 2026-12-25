@@ -178,14 +178,14 @@ function RefreshPanel({ onFinished }) {
 const SLO_WORD = { ok: 'Met', warn: 'Missed (look soon)', breach: 'Missed', unknown: 'Unknown', off: 'Off' }
 /** @type {Record<string, 'won' | 'lost' | 'warn'>} */
 const SLO_TONE = { ok: 'won', breach: 'lost', warn: 'warn', off: 'warn' }
-const ageText = (/** @type {import('../lib/admin.js').SloObjective} */ o) => (o.days != null ? `${o.days} d` : o.minutes == null ? null : o.minutes < 120 ? `${o.minutes} min` : `${Math.round(o.minutes / 60)} h`)
+const ageText = (/** @type {import('../lib/admin.js').SloObjective} */ o) => (o.count != null ? String(o.count) : o.days != null ? `${o.days} d` : o.minutes == null ? null : o.minutes < 120 ? `${o.minutes} min` : `${Math.round(o.minutes / 60)} h`)
 
 /** The pipeline's objectives (M-34): each one's status in words, its measure and its target. */
 /** @param {{ slo?: import('../lib/admin.js').SloReport | null }} props */
 export function PipelineObjectives({ slo }) {
   if (!slo) return <p className="muted">Pipeline objectives are unavailable from this server.</p>
   /** @type {Array<[string, import('../lib/admin.js').SloObjective | null | undefined]>} */
-  const all = [['Slate freshness', slo.objectives.slate], ['Settlement', slo.objectives.settlement], ['Backup', slo.objectives.backup], ['Model refit', slo.objectives.model]]
+  const all = [['Slate freshness', slo.objectives.slate], ['Matches listed', slo.objectives.matches], ['Settlement', slo.objectives.settlement], ['Backup', slo.objectives.backup], ['Model refit', slo.objectives.model]]
   const rows = all.flatMap(([label, o]) => (o ? [/** @type {[string, import('../lib/admin.js').SloObjective]} */ ([label, o])] : []))
   return (
     <dl className="figures" aria-label={`Pipeline objectives: ${SLO_WORD[slo.status] ?? slo.status}`}>

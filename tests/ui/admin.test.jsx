@@ -387,8 +387,9 @@ describe('PipelineObjectives (M34-3)', () => {
   it('says so when the server reports no objectives, and shows days for the model', () => {
     const { rerender } = render(<PipelineObjectives slo={null} />)
     expect(screen.getByText(/Pipeline objectives are unavailable/)).toBeInTheDocument()
-    rerender(<PipelineObjectives slo={{ status: 'breach', objectives: { slate: { status: 'breach', minutes: 300 }, settlement: { status: 'unknown', note: 'job records unavailable' }, backup: { status: 'ok', minutes: 1200, target: 'a successful backup within 26 h' }, model: { status: 'warn', days: 12, target: 'refitted within 10 days' } } }} />)
+    rerender(<PipelineObjectives slo={{ status: 'breach', objectives: { slate: { status: 'breach', minutes: 300 }, matches: { status: 'breach', count: 0, target: 'at least 10 matches on the latest slate' }, settlement: { status: 'unknown', note: 'job records unavailable' }, backup: { status: 'ok', minutes: 1200, target: 'a successful backup within 26 h' }, model: { status: 'warn', days: 12, target: 'refitted within 10 days' } } }} />)
     expect(screen.getByText('Missed · 5 h')).toBeInTheDocument()
+    expect(screen.getByText('Missed · 0')).toBeInTheDocument()
     expect(screen.getByText('Unknown')).toBeInTheDocument()
     expect(screen.getByText('Missed (look soon) · 12 d')).toBeInTheDocument()
     // S10-3: the backup objective, in hours

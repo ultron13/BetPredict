@@ -1461,9 +1461,20 @@ running fully in production. Not out of scope; not to be started early.
   25 Dec and the slate had 0 matches. 22-24 Dec lived on what was already stored. A sport is now
   built from the other sources' matches when it has no list. Iteration 79's test checked only
   that Statarea was asked, not that its matches arrived; it does now.
-  Debt found: `/api/health` reads `ok` with an empty slate; the daily smoke run failed on 23 and
-  24 Dec (404 for the days ahead) and nobody acted on it; Statarea is read only for the day
-  itself, so the days ahead hold only dated Sportskeeda previews and may have no slate.
+  Debt found: an empty slate read as healthy and Statarea covered only the day itself (both fixed
+  in iteration 127); the daily smoke run failed on 23 and 24 Dec and nobody acted on it.
+- [x] **An empty site is reported, and the days ahead fill up (iteration 127, 2026-12-25).**
+  `server/slo.mjs` has a `matches` objective: the latest slate's match count, 0 a breach, under
+  10 a warning. `/api/health`, the status page and the admin console show it, and the daily smoke
+  run fails on the breach; the fetch log names each source's count when a slate is empty.
+  `scrapeStatarea(date, { ahead })` also reads the next two days' pages, each page once a run
+  (two more requests); entries go to their own day by start, or by date when the page names no
+  zone. A failed page costs only its day and is recorded as `aheadError`. Tests: thresholds and
+  the endpoint, both screens, the pages read, a page with no zone, a failed page, and a full run
+  saving all three days (each failed on the old code, the screens' aside).
+  Debt: nothing alerts between daily smoke runs (an uptime monitor on `/api/health` is the
+  owner's to set up); a day ahead with no slate still answers 404 to the app, which fails the
+  smoke run.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

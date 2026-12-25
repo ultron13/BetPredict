@@ -643,9 +643,16 @@ describe('ingestion jobs and source switches (B10)', () => {
   it('go-live review (2026-12-22): under SOURCE_TERMS=enforce the sources whose terms forbid this use are never contacted, unless permitted', async () => {
     const db = createDb(memoryKv(), { log: { warn: () => {} } })
     const side = (cls, name) => `<div class='${cls}'><div class='goals'>-</div><div class='name'><a href='#'>${name}</a></div></div>`
-    const saTips = `<div class='competition'><div class='name'>ENGLAND - PREMIER LEAGUE</div><div class='match' id='1'><div class='date'><div class='marker'>&nbsp;</div>2026-12-04 19:30</div><div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='typeb'>1</div></div></div>${side('hostteam', 'Fulham')}${side('guestteam', 'Everton')}</div></div>`
-    const fetchFn = stubNetwork([['https://www.statarea.com/', saTips]])
-    const p = await go(db, { env: { SOURCE_TERMS: 'enforce' } })
+    const HOSTS = { '04': 'Fulham', '05': 'Everton', '06': 'Burnley' }
+    const saTips = (/** @type {'04' | '05' | '06'} */ day) => `<div class='competition'><div class='name'>ENGLAND - PREMIER LEAGUE</div><div class='match' id='1'><div class='date'><div class='marker'>&nbsp;</div>2026-12-${day} 19:30</div><div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='typeb'>1</div></div></div>${side('hostteam', HOSTS[day])}${side('guestteam', `${HOSTS[day]} Rivals`)}</div></div>`
+    const saPages = /** @type {const} */ (['05', '06', '04']).map((d) => [`https://www.statarea.com/predictions/date/2026-12-${d}`, saTips(d)])
+    const fetchFn = stubNetwork(saPages)
+    const save = vi.fn()
+    const p = await go(db, { env: { SOURCE_TERMS: 'enforce' }, save })
+    // Iteration 127: Statarea's pages for the next two days fill those days' slates.
+    expect(save.mock.calls.map(([d, s]) => [d, s.sports.flatMap((x) => x.matches.map((m) => m.home))])).toEqual([
+      ['2026-12-05', ['Everton']], ['2026-12-06', ['Burnley']], ['2026-12-04', ['Fulham']],
+    ])
     const hosts = fetchFn.mock.calls.map(([u]) => new URL(u).hostname)
     for (const h of ['bettingexpert', 'sportsmole', 'soccervital']) expect(hosts.some((x) => x.includes(h))).toBe(false)
     // Sources whose terms allow this use still run.

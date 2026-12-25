@@ -9,7 +9,7 @@ import { useAuth } from '../hooks/useAuth.js'
 // slate fine until it was 26 h old, and did not show settlement or the backup at all).
 const STALE_HOURS = 26
 /**
- * @typedef {{ status: string, minutes?: number | null, note?: string | null, target?: string }} Objective one of server/slo.mjs's objectives
+ * @typedef {{ status: string, minutes?: number | null, count?: number | null, note?: string | null, target?: string }} Objective one of server/slo.mjs's objectives
  * @typedef {{ reachable: boolean, checkedAt: string, httpStatus?: number, status?: string, redis?: boolean | null,
  *   slo?: { objectives?: Record<string, Objective | undefined> } | null }} HealthReport what loadHealth returns
  * @typedef {'ok' | 'warn' | 'bad' | 'unknown'} CheckState
@@ -62,7 +62,7 @@ function Check({ state, label, detail }) {
 /** @type {Record<CheckState, string>} */
 const SUMMARY = {
   ok: 'Everything is working.',
-  warn: 'BetPredict is working, but some data is later than usual.',
+  warn: 'BetPredict is working, but some data is late or missing.',
   bad: 'BetPredict has a problem right now. It is usually brief: try again in a few minutes.',
   unknown: 'Checking…',
 }
@@ -82,6 +82,7 @@ export function visitorStatus({ health, slate, slateOrigin, now: nowProp }) {
   const slo = down ? null : health.slo?.objectives
   const minutes = slo?.slate?.minutes ?? (slate?.generatedAt ? Math.max(0, Math.round((now - Date.parse(slate.generatedAt)) / 60_000)) : null)
   const slateLate = slo?.slate?.minutes != null ? ['warn', 'breach'].includes(slo.slate.status) : minutes != null && minutes > STALE_HOURS * 60
+  const empty = slo?.matches?.count === 0
   const settled = slo?.settlement
   const ago = (/** @type {number} */ min) => (min < 1 ? 'just now' : `${fmtMinutes(min)} ago`)
   const settleLate = settled?.status === 'warn' || settled?.status === 'breach'
@@ -89,12 +90,12 @@ export function visitorStatus({ health, slate, slateOrigin, now: nowProp }) {
   /** @type {CheckState[]} */
   const states = [
     down || failing ? 'bad' : 'ok',
-    minutes == null ? 'unknown' : slateLate ? 'warn' : 'ok',
+    empty ? 'warn' : minutes == null ? 'unknown' : slateLate ? 'warn' : 'ok',
     settled?.minutes == null ? 'unknown' : settleLate ? 'warn' : 'ok',
   ]
   const details = [
     down ? `Cannot be reached.${saved}` : failing ? `Not working properly.${saved}` : 'Working',
-    minutes == null ? 'Not known right now' : `Updated ${ago(minutes)}${slateLate ? ', later than usual' : ''}`,
+    empty ? 'No matches are listed right now' : minutes == null ? 'Not known right now' : `Updated ${ago(minutes)}${slateLate ? ', later than usual' : ''}`,
     settled?.minutes == null ? 'Not known right now' : `Checked ${ago(settled.minutes)}${settleLate ? ', later than usual: finished matches may still show as pending' : ''}`,
   ]
   const state = states.includes('bad') ? 'bad' : states.includes('warn') ? 'warn' : 'ok'

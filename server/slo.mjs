@@ -4,6 +4,8 @@
 //   slate       how long ago the latest slate was built. Fetches run hourly (Vercel schedule
 //               `1 * * * *`); a run that finds the slate fresh is skipped, so the slate's own
 //               build time is the measure, not the job log.
+//   matches     how many matches the latest slate lists. A build can be on time and empty (live
+//               2026-12-25: "ok" all day with none). None is a breach; under ten, look soon.
 //   settlement  how long ago a settle run last succeeded (job `cron:settle`, hourly at :31).
 //   backup      how long ago the daily backup (job `cron:backup`, 04:15 local) last succeeded
 //               (S-10). Only where a backup is scheduled (the Blob store is connected); elsewhere
@@ -19,6 +21,7 @@
 
 export const SLO_TARGETS = {
   slate: { okMinutes: 90, warnMinutes: 240 },
+  matches: { okCount: 10, warnCount: 1 },
   settlement: { okMinutes: 90, warnMinutes: 240 },
   model: { okDays: 10, warnDays: 14 },
   backup: { okHours: 26, warnHours: 50 },
@@ -51,17 +54,21 @@ const lastOk = (jobs, type) => {
 }
 
 /**
- * The objectives from what the server can read cheaply: the latest slate's build time, job
+ * The objectives from what the server can read cheaply: the latest slate's build time and match count, job
  * records (the last success of each type plus recent jobs, any order), the loaded model file
  * (or null), and whether a backup is scheduled here.
- * @param {{ slateGeneratedAt?: string | null, jobs?: JobRecord[] | null, model?: { divisions?: Record<string, { fitDate?: string }> } | null, backups?: boolean, now?: number }} [input]
+ * @param {{ slateGeneratedAt?: string | null, slateMatches?: number | null, jobs?: JobRecord[] | null, model?: { divisions?: Record<string, { fitDate?: string }> } | null, backups?: boolean, now?: number }} [input]
  */
-export function pipelineSlo({ slateGeneratedAt = null, jobs = null, model = null, backups = false, now = Date.now() } = {}) {
+export function pipelineSlo({ slateGeneratedAt = null, slateMatches = null, jobs = null, model = null, backups = false, now = Date.now() } = {}) {
   const t = SLO_TARGETS
   const slateAge = minutesSince(slateGeneratedAt, now)
   const slate = slateAge == null
     ? { status: 'unknown', note: 'no slate stored' }
     : { status: grade(slateAge, t.slate.okMinutes, t.slate.warnMinutes), minutes: slateAge, target: `built within ${t.slate.okMinutes} min` }
+
+  const matches = slateMatches == null
+    ? { status: 'unknown', note: 'no slate stored' }
+    : { status: slateMatches >= t.matches.okCount ? 'ok' : slateMatches >= t.matches.warnCount ? 'warn' : 'breach', count: slateMatches, target: `at least ${t.matches.okCount} matches on the latest slate` }
 
   let settlement
   if (!Array.isArray(jobs)) settlement = { status: 'unknown', note: 'job records unavailable' }
@@ -94,7 +101,7 @@ export function pipelineSlo({ slateGeneratedAt = null, jobs = null, model = null
       : { status: grade(age, t.backup.okHours * 60, t.backup.warnHours * 60), minutes: age, target: `a successful backup within ${t.backup.okHours} h` }
   }
 
-  const objectives = { slate, settlement, backup, model: modelObj }
+  const objectives = { slate, matches, settlement, backup, model: modelObj }
   const status = Object.values(objectives).reduce((w, o) => ((RANK[o.status] ?? 0) > (RANK[w] ?? 0) ? o.status : w), 'ok')
   return { status: status === 'off' ? 'ok' : status, objectives }
 }

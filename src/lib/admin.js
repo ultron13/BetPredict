@@ -19,8 +19,8 @@ import { apiCall } from './http.js'
  *   dailyBuildAt?: string | null }} AutoState the in-process updater (server/auto-update.mjs)
  * @typedef {{ available?: boolean, running?: { startedAt?: string } | null,
  *   last?: { by?: string, exitCode?: number | null, endedAt?: string } | null, auto?: AutoState | null }} RefreshState
- * @typedef {{ status: string, days?: number | null, minutes?: number | null, target?: string | null, note?: string | null }} SloObjective
- * @typedef {{ status: string, objectives: Partial<Record<'slate' | 'settlement' | 'backup' | 'model', SloObjective | null>> }} SloReport
+ * @typedef {{ status: string, days?: number | null, minutes?: number | null, count?: number | null, target?: string | null, note?: string | null }} SloObjective
+ * @typedef {{ status: string, objectives: Partial<Record<'slate' | 'matches' | 'settlement' | 'backup' | 'model', SloObjective | null>> }} SloReport
  * @typedef {{ slateDate?: string | null, generatedAt?: string | null, slo?: SloReport | null, slateAgeMinutes?: number | null,
  *   matches?: number, unlisted?: number, unpriced?: number, withoutProbabilities?: number, withoutPredictions?: number,
  *   unsettledPast?: number, pastMatches?: number, retainedDays?: number, noResultSource?: number | null,
