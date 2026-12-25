@@ -399,7 +399,7 @@ export function createApp({
   /** @type {(fn: (req: Request, res: Response) => unknown) => import('express').RequestHandler} */
   const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 
-  // M-34: the pipeline's objectives, from the latest slate's build time, the recent job records
+  // M-34: the pipeline's objectives, from the latest slate's build time and match count, the recent job records
   // and the model file. Cached for a minute: a health check must stay cheap.
   /** @type {{ at: number, value: ReturnType<typeof pipelineSlo> | null }} */
   let sloCache = { at: 0, value: null }
@@ -418,7 +418,7 @@ export function createApp({
       // called on every page load, 200 reads.
       jobs = last.length && last.every(Boolean) ? last : [...last.filter(Boolean), ...(await db.listJobs(200))]
     } catch { /* unknown */ }
-    const value = pipelineSlo({ slateGeneratedAt: latest?.generatedAt ?? null, jobs, model: await loadModel({ warn: () => {} }), backups: backupScheduled, now: Date.now() })
+    const value = pipelineSlo({ slateGeneratedAt: latest?.generatedAt ?? null, slateMatches: latest ? (latest.sports ?? []).reduce((/** @type {number} */ n, /** @type {{ matches?: unknown[] }} */ s) => n + (s.matches?.length ?? 0), 0) : null, jobs, model: await loadModel({ warn: () => {} }), backups: backupScheduled, now: Date.now() })
     sloCache = { at: Date.now(), value }
     return value
   }

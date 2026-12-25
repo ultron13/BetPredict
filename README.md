@@ -654,7 +654,7 @@ No site's terms of use had been reviewed before 2026-12-07; the registry says so
 **Statarea** (added 2026-12-07, I-04): robots.txt is `User-agent: * / Allow: /` and blocks no
 AI crawler; its terms (`/help/terms`) forbid sharing or reproducing *purchased* information and
 say nothing about the free predictions page or automated reading. BetPredict reads only
-`/predictions/date/{date}` once a run and keeps only the published tip: **1** → "<home> to win",
+`/predictions/date/{date}`, for the day and the next two (each page once a run), and keeps only the published tip: **1** → "<home> to win",
 **X** → "Draw", **2** → "<away> to win", as a Match Result pick with no price and no
 confidence. Its percentages are Statarea's own model, not market odds, and are not used;
 Double Chance tips (1X, X2) are skipped because settlement does not grade that market; played

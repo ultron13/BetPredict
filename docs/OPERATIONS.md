@@ -57,8 +57,8 @@ It is read-only: page loads and GETs, no sign-in and no writes. It takes about a
 (23 checks).
 - **To check another deployment,** for example a preview: `SMOKE_URL=https://<preview>
   npm run smoke:prod`.
-- **When it runs:** after a deploy, and whenever something looks wrong. It is not on a
-  schedule; that needs the owner's request.
+- **When it runs:** daily at 04:00 UTC (`.github/workflows/smoke-prod.yml`; GitHub emails a
+  failure), after a deploy, and whenever something looks wrong.
 - **The checks are tested themselves:** `e2e/smoke-faults.spec.mjs`, in the normal e2e run,
   serves one broken page per fault and shows that each check catches its fault and passes a
   clean page.
@@ -70,6 +70,7 @@ health status code: a stale pipeline must not fail a deploy check.
 | Objective | Met | Missed, look soon | Missed |
 |---|---|---|---|
 | Slate freshness: the latest slate's build time | ≤ 90 min | ≤ 4 h | > 4 h |
+| Matches listed: the latest slate's match count (iteration 127) | ≥ 10 | 1 to 9 | none |
 | Settlement: the last successful `cron:settle` run | ≤ 90 min | ≤ 4 h | > 4 h |
 | Backup (S-10): the last successful `cron:backup` (daily, 04:15 local) | ≤ 26 h | ≤ 50 h | > 50 h |
 | Model refit: the newest fit date in `config/models/football-dc.json` | ≤ 10 days | ≤ 14 days | > 14 days (the gate is off) |
@@ -82,6 +83,9 @@ health status code: a stale pipeline must not fail a deploy check.
 - An objective that can't be measured is **unknown**: no slate stored, no successful settle
   among the last 30 jobs, or job records unavailable.
 - Alert on `slo.status` = `breach`. A paused schedule, as on 2026-12-10, shows up here first.
+  So does an empty site (2026-12-25), as `objectives.matches`. The daily smoke run fails on it;
+  for an alert within the hour, point an uptime monitor at `/api/health` and match on
+  `"breach"`.
 
 The admin console's **Data quality** panel (`GET /api/admin/quality`) shows slate age, unpriced
 matches, matches without probabilities, unsettled past matches and failing sources, and its

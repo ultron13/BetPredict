@@ -348,6 +348,8 @@ export async function run({
   // Kick-offs are checked against the slate's own day, not the wall clock (a back-fill run
   // for an old date is still valid).
   const slateNoon = new Date(`${dateISO}T12:00:00Z`)
+  // The days saved ahead with today's slate (I-20, I-21).
+  const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
   // Feed validation (scripts/lib/feed-validation.mjs): each scraper's entries are checked before
   // they are merged; quarantined entries and removed tips show in the source's report.
   /**
@@ -363,7 +365,7 @@ export async function run({
     gate('sk') === 'enabled' ? timed('sk', scrapeSportskeeda) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('basketball', ['https://www.sportskeeda.com/basketball', 'https://www.sportskeeda.com/basketball/nba'])) : none('sk'),
     gate('sk') === 'enabled' ? timed('sk', () => scrapeSportskeedaSport('cricket', ['https://www.sportskeeda.com/cricket'])) : none('sk'),
-    gate('sa') === 'enabled' ? timed('sa', () => scrapeStatarea(dateISO)) : none('sa'),
+    gate('sa') === 'enabled' ? timed('sa', () => scrapeStatarea(dateISO, { ahead })) : none('sa'),
     gate('sv') === 'enabled' ? timed('sv', () => scrapeSoccerVital(dateISO)) : none('sv'),
   ])
   const sm = checked('sm', smR)
@@ -466,7 +468,6 @@ export async function run({
   if (otherDay.removed.length) plog.log(`[fetch] ${otherDay.removed.length} game(s) dated another day left the ${dateISO} slate`)
   // Those dated tomorrow and the day after make those days' slates (I-20, I-21), cut before
   // statistics and tickets.
-  const ahead = Array.from({ length: MIXED_DAYS - 1 }, (_, i) => addDays(dateISO, i + 1))
   const aheadFresh = ahead.map((iso) => /** @type {FetchSlate | null} */ (nextDaySlate(structuredClone(payload), otherDay.taken, iso)))
   const onNoSlate = gamesOnNoSlate(otherDay.taken, ahead)
   if (onNoSlate.length) plog.log(`[fetch] ${onNoSlate.length} game(s) dated another day are on no slate: ${onNoSlate.slice(0, 12).join('; ')}`)
@@ -572,6 +573,7 @@ export async function run({
   } finally {
     await close().catch(() => {})
   }
+  if (!payload.totals.matches) plog.warn(`[fetch] the ${dateISO} slate has no matches; sources: ${Object.entries(reports).map(([id, r]) => `${id} ${r.status} ${r.count}`).join(', ')}`, { date: dateISO })
   plog.log(`[fetch] ${payload.totals.sports} sports, ${payload.totals.matches} matches, ${payload.totals.tips} tips${next ? `; tomorrow ${next.totals.matches} matches` : ''}`, { date: dateISO, sports: payload.totals.sports, matches: payload.totals.matches, tips: payload.totals.tips, ...(next ? { tomorrowMatches: next.totals.matches } : {}) })
   return payload
 }

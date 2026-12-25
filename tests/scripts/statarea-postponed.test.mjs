@@ -364,6 +364,39 @@ describe('a page in a far-off zone (production is served New York time)', () => 
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   }, 15000)
+
+  it('reads the days ahead too, each page once; a failed page is reported and costs only its own day', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const side = (cls, name) => `<div class='${cls}'><div class='goals'>-</div><div class='name'><a href='#'>${name}</a></div></div>`
+    const row = (id, home, date) => `<div class='match' id='${id}'><div class='date'><div class='marker'>&nbsp;</div>${date} 12:00</div><div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='type1'>1</div></div></div>${side('hostteam', home)}${side('guestteam', `${home} Rivals`)}</div>`
+    const page = (zone, rows) => `${zone ? `<div class='zoneastext'>${zone}</div>` : ''}<div class='competition'><div class='name'>X</div>${rows}</div>`
+    const url = (d) => `${STATAREA_URL}/date/2026-12-${d}`
+    const pages = (zone) => [
+      [url(12), page(zone, '')], [url(13), page(zone, row(1, 'Today FC', '2026-12-13'))],
+      [url(14), page(zone, row(2, 'Tomorrow FC', '2026-12-14'))], [url(15), page(zone, row(3, 'Later FC', '2026-12-15'))],
+    ]
+    const ahead = ['2026-12-14', '2026-12-15']
+    const f = stubNetwork(pages('America/New_York'))
+    const out = await scrapeStatarea('2026-12-13', { ahead })
+    expect([...out.map.values()].map((e) => [e.home, e.kickoffUtc, e.link.slice(-2)])).toEqual([
+      ['Today FC', '2026-12-13T17:00:00.000Z', '13'], ['Tomorrow FC', '2026-12-14T17:00:00.000Z', '14'], ['Later FC', '2026-12-15T17:00:00.000Z', '15'],
+    ])
+    expect(out.report).toMatchObject({ status: 'ok', count: 1, ahead: { '2026-12-14': 1, '2026-12-15': 1 } }) // the count stays the day's
+    expect(out.starts.map((r) => r.home)).toEqual(['Today FC'])
+    expect(f.mock.calls.map(([u]) => String(u).slice(-2)).sort()).toEqual(['12', '13', '14', '15'])
+
+    // A page naming no zone gives dates only: the date routes the match.
+    stubNetwork(pages(null))
+    const dated = [...(await scrapeStatarea('2026-12-13', { ahead })).map.values()]
+    expect(dated.map((e) => [e.home, e.matchDate])).toEqual([['Today FC', undefined], ['Tomorrow FC', '2026-12-14'], ['Later FC', '2026-12-15']])
+
+    stubNetwork([...pages('America/New_York').slice(0, 3), [url(15), { status: 404, body: '' }]])
+    const part = await scrapeStatarea('2026-12-13', { ahead })
+    expect(part.report).toMatchObject({ status: 'ok', count: 1, ahead: { '2026-12-14': 1, '2026-12-15': 0 }, aheadError: expect.stringMatching(/2026-12-15/) })
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  }, 15000)
 })
 
 describe('settlement reads the results pages that cover the slate\'s day (New York pages)', () => {

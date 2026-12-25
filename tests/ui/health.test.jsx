@@ -123,6 +123,11 @@ describe('H-1: the status page for visitors', () => {
     expect(screen.getByText('Updated just now')).toBeInTheDocument()
     expect(row('Results')).toHaveTextContent('Not known right now')
   })
+  it('says when no match is listed, however fresh the update (live 2026-12-25)', () => {
+    const empty = visitorStatus({ health: { ...health, slo: { objectives: { ...objectives, matches: { status: 'breach', count: 0 } } } }, slate, slateOrigin: 'live' })
+    expect(empty.state).toBe('warn')
+    expect(empty.checks[1]).toMatchObject({ state: 'warn', detail: 'No matches are listed right now' })
+  })
   it('says what is late, and what a late settlement means', () => {
     const late = visitorStatus({ health: { ...health, slo: { objectives: { ...objectives, settlement: { status: 'breach', minutes: 300 } } } }, slate, slateOrigin: 'live' })
     expect(late.state).toBe('warn')

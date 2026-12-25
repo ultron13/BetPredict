@@ -566,40 +566,75 @@ export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
  * Statarea's tips for one slate date, as football extras ({ map, report, postponed, starts }).
  * A row belongs to the slate when its start falls on the slate's day in the slate's zone (the
  * page's own dates are in the visitor's zone); a row with no stated instant, by the page's date.
- * `postponed` lists the day page's postponed matches; `starts` every listed match's start.
+ * `postponed` lists the day page's postponed matches; `starts` every match of the day's start.
+ *
+ * `ahead` dates (iteration 127) are read too, their entries joining the same map: the run routes
+ * each to its own day by its start, or by `matchDate` when the page names no zone. The report's
+ * status and `count` stay the day's, so drift is judged on it alone; `ahead` holds the others'
+ * counts and `aheadError` the pages that failed. Pages are shared between days, each read once.
  * @param {string} dateISO
+ * @param {{ ahead?: string[] }} [opts]
  */
-export async function scrapeStatarea(dateISO) {
+export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
   /** @type {Map<string, ProviderEntry>} */
   const map = new Map()
-  const link = `${STATAREA_URL}/date/${dateISO}`
-  try {
-    const html = await getHtml(link)
-    const zone = statareaZone(html)
-    const pages = [{ html, link }]
-    for (const d of statareaPageDates(dateISO, zone)) {
-      if (d === dateISO) continue
-      const other = `${STATAREA_URL}/date/${d}`
-      try { pages.push({ html: await getHtml(other), link: other }) } catch (e) { logger('warn', 'source_page_failed', { source: 'statarea', url: other, error: /** @type {Error} */ (e).message }) }
+  /** @type {Map<string, Promise<string>>} */
+  const read = new Map()
+  const linkOf = (/** @type {string} */ d) => `${STATAREA_URL}/date/${d}`
+  const page = (/** @type {string} */ d) => {
+    const got = read.get(d) ?? getHtml(linkOf(d))
+    read.set(d, got)
+    return got
+  }
+  /** @type {Set<string>} */
+  const failed = new Set()
+  /** The pages covering `day`; its own page may be the only one that throws. @param {string} day */
+  const pagesFor = async (day) => {
+    const html = await page(day)
+    const pages = [{ html, link: linkOf(day) }]
+    for (const d of statareaPageDates(day, statareaZone(html))) {
+      if (d === day) continue
+      try { pages.push({ html: await page(d), link: linkOf(d) }) } catch (e) { pageFailed(d, e) }
     }
-    const onSlate = (/** @type {{ kickoffUtc?: string, date: string }} */ r) => (r.kickoffUtc ? localDate(r.kickoffUtc, slateZone()) === dateISO : r.date === dateISO)
-    /** @type {Array<{ home: string, away: string, date: string, kickoffUtc: string }>} */
-    const starts = []
+    return pages
+  }
+  const pageFailed = (/** @type {string} */ d, /** @type {unknown} */ e) => {
+    if (!failed.has(d)) logger('warn', 'source_page_failed', { source: 'statarea', url: linkOf(d), error: /** @type {Error} */ (e).message })
+    failed.add(d)
+  }
+  /** Adds the tips of `day` to the map; returns how many. @param {string} day @param {Array<{ html: string, link: string }>} pages */
+  const addDay = (day, pages) => {
+    let added = 0
     for (const p of pages) {
-      for (const r of parseStatarea(p.html).filter(onSlate)) {
+      for (const r of parseStatarea(p.html)) {
+        if ((r.kickoffUtc ? localDate(r.kickoffUtc, slateZone()) : r.date) !== day) continue
         const key = `${norm(r.home)}|${norm(r.away)}`
         if (map.has(key)) continue
+        added++
         map.set(key, {
           source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link: p.link, league: r.league,
-          ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : {}),
+          ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : day !== dateISO ? { matchDate: day } : {}),
           extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
         })
       }
-      starts.push(...parseStatareaStarts(p.html).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO })))
     }
-    const postponed = parseStatareaPostponed(html).map((r) => ({ ...r, date: dateISO }))
-    logger('info', 'source_fetched', { source: 'statarea', tips: map.size, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length })
-    return { map, report: report(map.size), postponed, starts }
+    return added
+  }
+  try {
+    const pages = await pagesFor(dateISO)
+    const zone = statareaZone(pages[0].html)
+    const count = addDay(dateISO, pages)
+    const starts = pages.flatMap((p) => parseStatareaStarts(p.html)).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO }))
+    const postponed = parseStatareaPostponed(pages[0].html).map((r) => ({ ...r, date: dateISO }))
+    /** @type {Record<string, number>} */
+    const later = {}
+    for (const d of ahead) {
+      later[d] = 0
+      try { later[d] = addDay(d, await pagesFor(d)) } catch (e) { pageFailed(d, e) }
+    }
+    const lost = [...failed].filter((d) => ahead.includes(d))
+    logger('info', 'source_fetched', { source: 'statarea', tips: count, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length, ...(ahead.length ? { ahead: later } : {}) })
+    return { map, report: { ...report(count), ...(ahead.length ? { ahead: later } : {}), ...(lost.length ? { aheadError: `not read: ${lost.join(', ')}` } : {}) }, postponed, starts }
   } catch (e) {
     logger('warn', 'source_failed', { source: 'statarea', error: /** @type {Error} */ (e).message })
     return { map, report: report(map.size, /** @type {Error} */ (e).message), postponed: [], starts: [] }

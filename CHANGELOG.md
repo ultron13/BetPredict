@@ -12,6 +12,9 @@ top of `ENTERPRISE_PROGRESS.md`.
   slate on their own.
 
 **Changed**
+- Statarea's tips for the next two days are read as well, so tomorrow and the day after list
+  its matches too.
+- The health check, the status page and the admin console report a slate with no matches.
 - Follow teams: *Follow* on an opened match, a *My teams* filter on Predictions and a panel on
   Overview. The list is kept in the browser.
 - Prices can be shown as decimal, fractional or American odds (*Odds format*, at the foot of the

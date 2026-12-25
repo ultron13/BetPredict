@@ -12,7 +12,7 @@ const model = (fitDate) => ({ divisions: { E0: { fitDate }, I2: { fitDate: '2026
 describe('pipelineSlo thresholds (M34-1)', () => {
   it('grades each objective ok, warn or breach at its targets', () => {
     expect(SLO_TARGETS.slate).toEqual({ okMinutes: 90, warnMinutes: 240 })
-    const at = (slateMin, settleMin, fit) => pipelineSlo({ slateGeneratedAt: ago(slateMin), jobs: [{ type: 'cron:settle', status: 'ok', finishedAt: ago(settleMin) }], model: model(fit), now: NOW })
+    const at = (slateMin, settleMin, fit) => pipelineSlo({ slateGeneratedAt: ago(slateMin), slateMatches: 40, jobs: [{ type: 'cron:settle', status: 'ok', finishedAt: ago(settleMin) }], model: model(fit), now: NOW })
     const ok = at(30, 40, '2026-12-07')
     expect(ok.status).toBe('ok')
     expect(ok.objectives).toMatchObject({ slate: { status: 'ok', minutes: 30 }, settlement: { status: 'ok', minutes: 40 }, model: { status: 'ok', days: 4 } })
@@ -22,6 +22,14 @@ describe('pipelineSlo thresholds (M34-1)', () => {
     expect(at(30, 200, '2026-12-07')).toMatchObject({ status: 'warn', objectives: { settlement: { status: 'warn' } } })
     expect(at(30, 40, '2026-11-29').objectives.model).toMatchObject({ status: 'warn', days: 12 }) // the newest fit counts
     expect(at(30, 40, '2026-11-20')).toMatchObject({ status: 'breach', objectives: { model: { status: 'breach' } } })
+  })
+
+  it('live 2026-12-25: a fresh slate with no matches is a breach, a nearly empty one a warning', () => {
+    const at = (slateMatches) => pipelineSlo({ slateGeneratedAt: ago(5), slateMatches, jobs: [{ type: 'cron:settle', status: 'ok', finishedAt: ago(5) }], now: NOW })
+    expect(at(0)).toMatchObject({ status: 'breach', objectives: { slate: { status: 'ok' }, matches: { status: 'breach', count: 0 } } })
+    expect(at(8)).toMatchObject({ status: 'warn', objectives: { matches: { status: 'warn', count: 8 } } })
+    expect(at(10)).toMatchObject({ status: 'ok', objectives: { matches: { status: 'ok', count: 10 } } })
+    expect(at(null).objectives.matches.status).toBe('unknown')
   })
 
   it('no model file is off, not a problem; what cannot be measured is unknown', () => {
@@ -44,7 +52,7 @@ describe('/api/health carries the objectives without changing its status code (M
     const res = await request(app).get('/api/health')
     expect(res.status).toBe(200)
     expect(res.body.status).toBe('ok')
-    expect(res.body.slo).toMatchObject({ status: 'breach', objectives: { slate: { status: 'breach' }, settlement: { status: 'ok' }, model: { status: 'off' } } })
+    expect(res.body.slo).toMatchObject({ status: 'breach', objectives: { slate: { status: 'breach' }, matches: { status: 'breach', count: 0 }, settlement: { status: 'ok' }, model: { status: 'off' } } })
   })
 
   it('caches the objectives briefly, and reports null when they cannot be read', async () => {
@@ -77,7 +85,7 @@ describe('the backup objective (S10-1, S10-3)', () => {
     expect(at(null).objectives.backup).toMatchObject({ status: 'unknown', note: expect.stringMatching(/no successful backup/) })
     const failedOnly = at(null, { jobs: [settle, { type: 'cron:backup', status: 'error', finishedAt: ago(5) }] })
     expect(failedOnly.objectives.backup.status).toBe('unknown')
-    const container = pipelineSlo({ slateGeneratedAt: ago(10), jobs: [settle], backups: false, now: NOW })
+    const container = pipelineSlo({ slateGeneratedAt: ago(10), slateMatches: 40, jobs: [settle], backups: false, now: NOW })
     expect(container.objectives.backup).toMatchObject({ status: 'off', note: expect.stringMatching(/no scheduled backup/) })
     expect(container.status).toBe('ok')
   })
