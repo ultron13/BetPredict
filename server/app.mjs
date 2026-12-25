@@ -47,7 +47,8 @@ import { trackRecordLedger, backtestReport, parseBacktestQuery, withArchive } fr
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
-import { addDays } from '../shared/dates.mjs'
+import { addDays, localDate, slateZone } from '../shared/dates.mjs'
+import { MIXED_DAYS } from '../shared/mixed.mjs'
 import { createAuth, csrfGuard, deviceExclusion } from './auth.mjs'
 import { pipelineSlo } from './slo.mjs'
 import { loadFootballModel } from '../scripts/lib/models/football-model.mjs'
@@ -486,6 +487,14 @@ export function createApp({
     const packed = req.query.legs === 'packed'
     if (req.query.legs !== undefined && !packed) return res.status(400).json({ error: 'invalid_legs', message: 'legs must be "packed" or absent' })
     const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
+    // The app asks for each coming day on every load. One with nothing saved yet is no error:
+    // a 404 put an error in every visitor's console and failed the daily smoke run (2026-12-25).
+    if (!slate && ticketCount) {
+      const today = /** @type {string} */ (localDate(new Date(), slateZone()))
+      if (date > today && date < addDays(today, MIXED_DAYS)) {
+        return res.set(PUBLIC_CACHE).json({ slateDate: date, sports: [], totals: { sports: 0, matches: 0, tips: 0 }, accumulators: [], ticketCount: 0 })
+      }
+    }
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
     const body = ticketCount

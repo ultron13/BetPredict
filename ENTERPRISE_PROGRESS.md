@@ -1473,8 +1473,18 @@ running fully in production. Not out of scope; not to be started early.
   the endpoint, both screens, the pages read, a page with no zone, a failed page, and a full run
   saving all three days (each failed on the old code, the screens' aside).
   Debt: nothing alerts between daily smoke runs (an uptime monitor on `/api/health` is the
-  owner's to set up); a day ahead with no slate still answers 404 to the app, which fails the
-  smoke run.
+  owner's to set up). A day ahead with no slate answered 404 to the app: fixed in 128.
+- [x] **An honest empty day, and no error for a day not saved yet (iteration 128, 2026-12-25).**
+  Predictions blamed filters for a day with no match; it now says none is listed and offers the
+  next day that has some (or links to Results when today's are all finished), and a sport with none offers all sports (Reset kept the sport). The app
+  asks for the next two days on every load and got a 404 when one had no slate, a console error
+  that helped fail the smoke runs of 23 and 24 Dec: `/api/slate?tickets=count` now answers 200
+  with no matches for those two days only; every other missing day is still 404. The app treats
+  such a day as absent, so its button stays off. Live check after iteration 127: 43 matches on
+  26 Dec (20 before) and 8 on 27 Dec (2 before).
+  Debt: twice on 25 Dec, only under load, Escape pressed right after a dialog opened did not close
+  it (`e2e/a11y.spec.mjs` focus test, `tests/ui/self-exclusion.test.jsx`; both pass alone).
+  Check whether the dialog takes focus before it listens for Escape.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

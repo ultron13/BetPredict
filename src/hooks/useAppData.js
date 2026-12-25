@@ -21,15 +21,16 @@ const isSlate = (d) => {
 }
 
 /**
- * What the "Tomorrow" section needs to know of tomorrow's slate (I-20): null when there is none.
+ * What the "Tomorrow" section needs to know of tomorrow's slate (I-20): null when there is none,
+ * or none with a match (the API answers an empty one for a day with nothing saved yet).
  * @param {(Partial<Slate> & { ticketCount?: number }) | null | undefined} s
  * @returns {Upcoming | null}
  */
 export function upcomingSummary(s) {
-  if (!s?.slateDate) return null
+  if (!s?.slateDate || !s.totals?.matches) return null
   // S-14: the API sends the next days without their tickets, with `ticketCount`; a static file
   // is whole, so count its tickets.
-  return { date: s.slateDate, matches: s.totals?.matches ?? 0, tickets: s.ticketCount ?? (s.accumulators || []).filter((/** @type {{ status?: string }} */ a) => a.status === 'built').length }
+  return { date: s.slateDate, matches: s.totals.matches, tickets: s.ticketCount ?? (s.accumulators || []).filter((/** @type {{ status?: string }} */ a) => a.status === 'built').length }
 }
 
 /** The `n` slate dates after today's (in the slates' zone): tomorrow and the day after (I-20, I-21). */
@@ -105,7 +106,7 @@ export function useAppData(date, { settledFirst = false } = {}) {
       return loadWithFallback(api, statics, { signal: ctrl.signal, accept: /** @returns {d is Slate} */ (d) => isSlate(d) && d.slateDate === day })
     })).then((rs) => {
       if (ctrl.signal.aborted) return
-      const found = rs.filter((r) => r.status === 'fulfilled').map((r) => normalizeSlate(r.value.data))
+      const found = rs.filter((r) => r.status === 'fulfilled').map((r) => normalizeSlate(r.value.data)).filter(upcomingSummary)
       setAhead({ upcoming: found.map(upcomingSummary), slates: new Map(found.map((s) => [s.slateDate, s])) })
     })
     return () => ctrl.abort()

@@ -133,6 +133,21 @@ describe('S-14 /api/slate?tickets=count: the slate without its tickets, for the 
     expect(n).toBe(0) // served from the cached body
   })
 
+  it('a coming day with nothing saved yet is an empty list, not an error (the app asks on every load)', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-02T10:00:00Z'), toFake: ['Date'] })
+    try {
+      const app = createApp({ store: partial(s()), distDir: '/nonexistent', log: () => {} })
+      const get = (/** @type {string} */ q) => request(app).get(`/api/slate?date=${q}`)
+      for (const day of ['2026-12-03', '2026-12-04']) {
+        const res = await get(`${day}&tickets=count`)
+        expect(res.status, day).toBe(200)
+        expect(res.body).toEqual({ slateDate: day, sports: [], totals: { sports: 0, matches: 0, tips: 0 }, accumulators: [], ticketCount: 0 })
+      }
+      // Any other day without a slate, and the full slate of a coming one, are still not found.
+      for (const q of ['2026-12-05&tickets=count', '2026-12-01&tickets=count', '2026-12-03']) expect((await get(q)).status, q).toBe(404)
+    } finally { vi.useRealTimers() }
+  })
+
   it('S14-3 refuses any other tickets= value', async () => {
     const app = createApp({ store: partial(s()), distDir: '/nonexistent', log: () => {} })
     const res = await request(app).get(`/api/slate?date=${D}&tickets=none`)
