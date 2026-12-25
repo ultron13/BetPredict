@@ -135,6 +135,20 @@ test('S-14 the next days load without their tickets; the day switch still has th
   expect(slateCalls).toContain('?legs=packed') // today's slate is whole: this page shows its tickets
 })
 
+// Iteration 128: finished games leave today's list; once all are over the page links to that day's results.
+test('when every match of today is finished, Predictions links to today\'s results', async ({ page }) => {
+  await adult(page)
+  await page.route(/\/api\/slate\?legs=packed/, async (route) => {
+    const slate = await (await route.fetch()).json()
+    for (const s of slate.sports) for (const m of s.matches) m.result = { status: 'void', score: '1-0' }
+    await route.fulfill({ json: slate })
+  })
+  await page.goto('/predictions')
+  await expect(page.getByRole('heading', { name: 'Today\'s matches are all finished' })).toBeVisible()
+  await page.getByRole('button', { name: 'See today\'s results' }).click()
+  await expect(page).toHaveURL(/\/results\?date=\d{4}-\d{2}-\d{2}$/)
+})
+
 // 2026-12-14: /api/slate started only once the app's script had run (1.5 s on a throttled
 // phone). public/preload-slate.js starts it with the HTML, for undated URLs only.
 test('today\'s slate is requested once, early, and reused by the app; a dated link preloads nothing', async ({ page }) => {

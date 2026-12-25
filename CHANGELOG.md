@@ -12,6 +12,10 @@ top of `ENTERPRISE_PROGRESS.md`.
   slate on their own.
 
 **Changed**
+- Predictions says when a day has no matches at all, and offers the next day that has some,
+  instead of blaming filters nobody set. A sport with none that day offers all sports.
+- `GET /api/slate?tickets=count` answers 200 with no matches, not 404, for one of the next two
+  days with nothing saved yet.
 - Statarea's tips for the next two days are read as well, so tomorrow and the day after list
   its matches too.
 - The health check, the status page and the admin console report a slate with no matches.

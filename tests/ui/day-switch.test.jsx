@@ -54,6 +54,7 @@ describe('IMP-20 Today / Tomorrow', () => {
     expect(upcomingSummary(partial({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [{ status: 'built' }, { status: 'insufficient' }] })))
       .toEqual({ date: '2026-12-09', matches: 5, tickets: 1 })
     expect(upcomingSummary(null)).toBeNull()
+    expect(upcomingSummary(partial({ slateDate: '2026-12-09', totals: { matches: 0 }, accumulators: [], ticketCount: 0 }))).toBeNull() // nothing saved yet
     // S14-4: the next days come without their tickets, with the count the server made
     expect(upcomingSummary(partial({ slateDate: '2026-12-09', totals: { matches: 5 }, accumulators: [], ticketCount: 66 }))).toEqual({ date: '2026-12-09', matches: 5, tickets: 66 })
     expect(slateUrls('2026-12-09', { ticketCount: true }).api).toBe('/api/slate?date=2026-12-09&tickets=count')
