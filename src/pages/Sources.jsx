@@ -139,9 +139,12 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
                   <td>
                     <TrackRecord sources={p.tipSources} stats={stats} loading={statsLoading} />
                     {p.tipSources.map((id) => (
-                      <a key={id} className="cell-note" href={`${RECORD_PATH}?source=${id}`} onClick={go && ((e) => { e.preventDefault(); go(RECORD_PATH, { source: id }) })}>
-                        {p.tipSources.length > 1 ? `${recordName(id)} record` : <>Full record<span className="sr-only"> of {recordName(id)}</span></>}
-                      </a>
+                      <span key={id} className="cell-note">
+                        {/* ext-link: at least 24 px high, as these links stack (WCAG 2.5.8). */}
+                        <a className="ext-link" href={`${RECORD_PATH}?source=${id}`} onClick={go && ((e) => { e.preventDefault(); go(RECORD_PATH, { source: id }) })}>
+                          {p.tipSources.length > 1 ? `${recordName(id)} record` : <span>Full record<span className="sr-only"> of {recordName(id)}</span></span>}
+                        </a>
+                      </span>
                     ))}
                   </td>
                   <td><KindTag kind={p.kind} /></td>
