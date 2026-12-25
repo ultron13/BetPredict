@@ -1482,9 +1482,15 @@ running fully in production. Not out of scope; not to be started early.
   with no matches for those two days only; every other missing day is still 404. The app treats
   such a day as absent, so its button stays off. Live check after iteration 127: 43 matches on
   26 Dec (20 before) and 8 on 27 Dec (2 before).
-  Debt: twice on 25 Dec, only under load, Escape pressed right after a dialog opened did not close
-  it (`e2e/a11y.spec.mjs` focus test, `tests/ui/self-exclusion.test.jsx`; both pass alone).
-  Check whether the dialog takes focus before it listens for Escape.
+  Found: twice on 25 Dec, under load, Escape right after a dialog opened was lost (fixed in 129).
+- [x] **Escape works the moment a dialog opens (iteration 129, 2026-12-25).** `useFocusTrap` set
+  its key listener in a plain effect, which runs after the paint, while a field with autoFocus had
+  focus already: keys in between were lost. The listener and the move of focus are now in a layout
+  effect, before the paint; focus is still returned in a plain effect, because React would undo it
+  during the update where the old element stays in the page (the phone menu). The assistant's
+  focus moves the same way. The search palette ignored Escape once focus had left its box; the
+  trap handles it now. `tests/ui/escape-at-once.test.jsx` presses Escape in the gap itself: all
+  five cases failed on the old code.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

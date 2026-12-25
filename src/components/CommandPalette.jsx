@@ -63,8 +63,8 @@ function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
   const items = useMemo(() => paletteItems(commands, matches, query), [commands, matches, query])
 
   // Focus starts in the search box, Tab stays in the dialog, and focus returns on close.
-  // Escape is handled by the search box itself.
-  useFocusTrap(dialogRef, true)
+  // Escape closes it wherever focus is.
+  useFocusTrap(dialogRef, true, onClose)
 
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
@@ -80,7 +80,6 @@ function PaletteDialog({ onClose, commands, matches = [], onTeam }) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (items.length ? (i + 1) % items.length : 0)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (items.length ? (i - 1 + items.length) % items.length : 0)) }
     else if (e.key === 'Enter') { e.preventDefault(); run(items[active]) }
-    else if (e.key === 'Escape') { e.preventDefault(); onClose() }
   }
 
   return (

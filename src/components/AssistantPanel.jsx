@@ -1,7 +1,7 @@
 // The AI assistant: a companion panel beside the board (a resizable bottom sheet
 // on small screens). It answers about the slate on screen, and about the match
 // the user last expanded.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2, History, Copy, Save, ArrowRight } from 'lucide-react'
 import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
@@ -159,11 +159,17 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
 
   // Focus goes to the input on open, and back to what opened the panel on close (live
   // 2026-12-14: closing it left focus on <body>). Not if the user has moved focus elsewhere.
+  // Focus moves in before the panel is painted, so an Escape right away closes it (iteration 129).
+  const openerRef = useRef(/** @type {Element | null} */ (null))
+  useLayoutEffect(() => {
+    if (!open) return
+    openerRef.current = document.activeElement
+    inputRef.current?.focus()
+  }, [open])
   useEffect(() => {
     if (!open) return undefined
-    const opener = document.activeElement
-    inputRef.current?.focus()
     return () => {
+      const opener = openerRef.current
       const lost = !document.activeElement || document.activeElement === document.body
       if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }

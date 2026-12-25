@@ -1,7 +1,7 @@
 // Modal focus handling: while `active`, focus moves into the container, Tab and
 // Shift+Tab cycle inside it, Escape calls onEscape, and focus returns to where it
 // was when the trap ends.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -17,17 +17,21 @@ export function focusables(root) {
  */
 export function useFocusTrap(ref, active, onEscape) {
   const escRef = useRef(onEscape)
-  useEffect(() => { escRef.current = onEscape })
+  useLayoutEffect(() => { escRef.current = onEscape })
 
   // A control with autoFocus inside the container takes focus before this effect runs, so
   // the element focused when the trap first rendered is kept too (live 2026-12-14: closing the
   // sign-in dialog left focus on <body>, not on its Sign in button).
   const [opener] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
 
-  useEffect(() => {
+  const restoreRef = useRef(/** @type {Element | null} */ (null))
+
+  // A layout effect: it runs before the dialog is painted. In a plain effect, keys pressed between
+  // the paint and the effect (a busy device) were lost, Escape among them (iteration 129).
+  useLayoutEffect(() => {
     const root = ref.current
     if (!active || !root) return undefined
-    const restore = root.contains(document.activeElement) ? opener : document.activeElement
+    restoreRef.current = root.contains(document.activeElement) ? opener : document.activeElement
     if (!root.contains(document.activeElement)) focusables(root)[0]?.focus()
 
     const onKey = (/** @type {KeyboardEvent} */ e) => {
@@ -42,9 +46,16 @@ export function useFocusTrap(ref, active, onEscape) {
       else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [ref, active, opener])
+
+  // Focus goes back in a plain effect's cleanup, after the change is in the page: during it, React
+  // would put focus back on the element it was on, if that is still there (the phone menu's is).
+  useEffect(() => {
+    if (!active) return undefined
     return () => {
-      document.removeEventListener('keydown', onKey)
+      const restore = restoreRef.current
       if (restore instanceof HTMLElement && restore.isConnected) restore.focus()
     }
-  }, [ref, active, opener])
+  }, [active])
 }
