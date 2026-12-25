@@ -113,6 +113,7 @@
     "src/hooks/useRouter.js",
     "src/hooks/useSlateToday.js",
     "src/hooks/useSlip.js",
+    "src/hooks/useOddsFormat.js",
     "src/hooks/useTheme.js",
     "src/hooks/useTrackedBets.js",
     "src/components/AgeGate.jsx",

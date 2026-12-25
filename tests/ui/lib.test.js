@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { formatOdds as fmtOdds } from '../../shared/odds-format.mjs'
 import {
-  fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtOdds, fmtInt, localISODate, slateToday,
+  fmtDateLong, fmtDateShort, fmtDayMonth, fmtDateTime, fmtAgo, fmtProb, fmtPct, fmtInt, localISODate, slateToday,
 } from '../../src/lib/format.js'
 import {
   matchStatus, kickoffDay, enrichSlate, filterMatches, matchesQuery, filtersFromParams, activeFilterCount, filterFacets, slateKpis, disagrees, FILTER_DEFAULTS,

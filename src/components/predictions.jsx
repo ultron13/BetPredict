@@ -5,7 +5,8 @@ import {
   CircleCheck, CircleX, CircleMinus, Clock, Hourglass, CalendarClock, Split, Users, Sigma, Landmark, User, Scale, Plus, Check, Banknote, CircleSlash, CalendarX,
 } from 'lucide-react'
 import { ICON, ExternalAnchor, TableScroll, SectionHeading } from './ui.jsx'
-import { fmtOdds, fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
+import { fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText, ratePct } from '../lib/analytics.js'
@@ -134,6 +135,7 @@ export function ProbabilityBar({ probs, source, draws, home, away, compact = fal
 
 /** @param {{ odds?: number | null, kind?: string | null }} props */
 export function OddsDisplay({ odds, kind }) {
+  const fmtOdds = useFmtOdds()
   if (typeof odds !== 'number' || !Number.isFinite(odds)) return <span className="odds odds--none" title="No odds published by this source">—</span>
   return (
     <span className={`odds odds--${kind}`} title={(kind && /** @type {Record<string, string>} */ (ODDS_KIND_LABEL)[kind]) || 'Odds'}>

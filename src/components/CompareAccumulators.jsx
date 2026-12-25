@@ -4,7 +4,7 @@
 import { AlertTriangle, X } from 'lucide-react'
 import { compareSlips } from '../../shared/compare.mjs'
 import { fmtMoney as money } from '../../shared/slip.mjs'
-import { fmtOdds } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { IconButton, ICON, TableScroll } from './ui.jsx'
 
 /** A chance as a percentage with two significant figures (0.0012 → 0.12%; 1 → 100%). */
@@ -25,6 +25,7 @@ function sharedLabel(m) {
 
 /** @param {{ slips: Array<Parameters<typeof compareSlips>[0][number] & { currency?: string }>, onClose: () => void }} props */
 export default function CompareAccumulators({ slips, onClose }) {
+  const fmtOdds = useFmtOdds()
   const r = compareSlips(slips)
   const name = (/** @type {number} */ i) => r.items[i].name
   /** @type {Array<[string, (s: ReturnType<typeof compareSlips>['items'][number]['summary'], i: number) => import('react').ReactNode]>} */

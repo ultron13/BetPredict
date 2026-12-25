@@ -4,7 +4,7 @@
 import { pctRange } from '../lib/analytics.js'
 import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
-import { fmtOdds } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
 /** @param {string} o @param {string | null | undefined} home @param {string | null | undefined} away */
 const outcomeName = (o, home, away) => (o === 'home' ? home : o === 'away' ? away : o === 'draw' ? 'Draw' : '—')
@@ -48,6 +48,7 @@ export function EvCell({ value }) {
  */
 /** @param {{ match: ValueViewMatch }} props */
 export function MarketValue({ match }) {
+  const fmtOdds = useFmtOdds()
   const { market, probs, home, away } = match
   const outcomes = match.draws ? ['home', 'draw', 'away'] : ['home', 'away']
   const rows = outcomes.map((k) => {

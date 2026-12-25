@@ -9,7 +9,8 @@ import { toBlocks, toInline, errorText, stepText, mentionedFixtures } from '../l
 import { useSlipContext } from '../hooks/useSlip.js'
 import { slipSummary, legOdds, slipText, INDEPENDENCE_NOTE } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
-import { fmtOdds, fmtProb } from '../lib/format.js'
+import { fmtProb } from '../lib/format.js'
+import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { RgLink } from './rg.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import ConversationHistory from './ConversationHistory.jsx'
@@ -57,13 +58,14 @@ const sameLegs = (a, b) => Boolean(a && b) && a?.legs.length === b?.legs.length 
  *   current?: AssistantSlip | null, onSave?: (() => unknown) | null }} props
  */
 export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave }) {
+  const fmtOdds = useFmtOdds()
   const sum = slipSummary(slip)
   const [note, setNote] = useState('')
   const canSave = onSave != null && sum.legs > 0 && sameLegs(slip, current)
   const copy = async () => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
-      await navigator.clipboard.writeText(slipText(slip, { currency: slip.currency }))
+      await navigator.clipboard.writeText(slipText(slip, { currency: slip.currency, fmtOdds }))
       setNote('Copied the selections.')
     } catch {
       setNote('Copying is not available in this browser.')

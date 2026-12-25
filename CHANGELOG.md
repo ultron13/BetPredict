@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Changed**
+- Prices can be shown as decimal, fractional or American odds (*Odds format*, at the foot of the
+  menu). The choice is remembered in the browser.
 - Picks are locked at kick-off, with their prices. A pick first seen after the stated start is
   listed with the match but never graded or counted.
 - New page "How we grade": when picks are published, where results come from, how each pick is

@@ -72,7 +72,7 @@ the football-data.org credit are built (iteration 121). Code that can be built n
 scaffolding,
 a check that keeps third-party scripts out.
 
-**Product (PRODUCT_FEATURES, top of its backlog):** an odds-format switch; favourite teams; a per-source record
+**Product (PRODUCT_FEATURES, top of its backlog):** favourite teams; a per-source record
 page; mixed tickets in the track record.
 
 ### Decisions for the owner
@@ -120,8 +120,7 @@ page; mixed tickets in the track record.
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
 Favourite teams and competitions; notifications (ticket posted, bet settled; never urgency or
-loss-chasing prompts); per-source calibration reports; i18n and an odds-format toggle
-(decimal, fractional, American); a PWA with an offline last slate; SEO pages for predictions;
+loss-chasing prompts); per-source calibration reports; i18n; a PWA with an offline last slate; SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
 
@@ -1441,6 +1440,14 @@ running fully in production. Not out of scope; not to be started early.
   grades. Shown on the match as "Picks that are not graded". Tests: `pick-lock.test.mjs`.
   Limits: a match with no stated start cannot be locked; grades given before this stand; the
   live share of late tips is not measured (it needs the stored slates).
+- [x] **Odds-format switch (iteration 124, 2026-12-25).** Decimal, fractional or American, chosen
+  at the foot of the menu and kept in the browser (`shared/odds-format.mjs`,
+  `src/hooks/useOddsFormat.js`). Every price on screen and in copied slips takes its formatter from
+  `useFmtOdds`; `odds-format.test.jsx` fails if a component formats a price itself.
+  The match statistics now load with the first opened match, which keeps the main script in budget.
+  Fractions are the simplest one equal to the price at two decimals, so they never change it.
+  Limits: the "Your price" box takes decimals only (its label says so in the other formats); CSV
+  files, the assistant's replies and written ticket summaries stay decimal.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.
