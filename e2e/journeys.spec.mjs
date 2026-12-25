@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { test, expect } from './test.mjs'
 import * as OTPAuth from 'otpauth'
+import { axeViolations } from './axe.mjs'
 import { adult, newAccount, openSignIn, register, signIn, signOut, pick } from './helpers.mjs'
 import { ADMIN, HOME_ODDS } from './server.mjs'
 
@@ -220,6 +221,25 @@ test('E2E-07 two-step sign-in: set up, sign in with a code and with a recovery c
   await page.keyboard.press('Escape')
   await signOut(page, user.email)
   await signIn(page, user)
+})
+
+test('account: change the email address, then sign in with the new one', async ({ page }) => {
+  const user = newAccount()
+  const email = `new-${user.email}`
+  await adult(page)
+  await page.goto('/')
+  await register(page, user)
+  await page.getByRole('button', { name: `Account: ${user.email}` }).click()
+  await page.getByRole('button', { name: 'Account settings' }).click()
+  const form = page.getByRole('form', { name: 'Change email address' })
+  await form.getByLabel('New email address').fill(email)
+  await form.getByLabel('Password to change email').fill(user.password)
+  await form.getByRole('button', { name: 'Change email address' }).click()
+  await expect(form.getByRole('status')).toContainText(`sign in with ${email}`)
+  expect(await axeViolations(page)).toEqual([])
+  await page.keyboard.press('Escape')
+  await signOut(page, email)
+  await signIn(page, { ...user, email })
 })
 
 // UX review O-3 (2026-12-22): the Overview opened with six counters and no pick.

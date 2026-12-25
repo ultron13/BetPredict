@@ -94,6 +94,37 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
       expect(await db.updateUser(u.id, { passwordHash: 'h2', email: 'A@B.co' })).toMatchObject({ passwordHash: 'h2', email: 'a@b.co' }) // same address: no re-index
       expect(await db.getUser('')).toBeNull()
     })
+    // Iteration 135: updateUser wrote back the whole record it had read, with nothing between.
+    it('two updates to one account at once both stay, on one server process or two', async () => {
+      const db2 = createDb(kv, { log: { warn } })
+      const until = new Date(Date.now() + 86_400_000).toISOString()
+      for (const [i, second] of [db, db2].entries()) {
+        const u = await db.createUser({ email: `r${i}@b.co`, passwordHash: 'h' })
+        await Promise.all([db.updateUser(u.id, { email: `new${i}@b.co` }), second.updateUser(u.id, { excludedUntil: until })])
+        expect(await db.getUserByEmail(`new${i}@b.co`)).toMatchObject({ id: u.id, email: `new${i}@b.co`, excludedUntil: until })
+        // Two addresses at once: one wins, and the other is free again.
+        await Promise.all([db.updateUser(u.id, { email: `x${i}@b.co` }), second.updateUser(u.id, { email: `y${i}@b.co` })])
+        const { email } = await db.getUser(u.id)
+        const lost = [`x${i}@b.co`, `y${i}@b.co`].find((e) => e !== email) ?? ''
+        expect((await db.getUserByEmail(email)).id).toBe(u.id)
+        expect(await kv.get(`user:email:${lost}`)).toBeNull()
+        expect(await kv.get(`user:email:new${i}@b.co`)).toBeNull()
+      }
+    })
+    it('an update landing after the account is deleted does not bring it back', async () => {
+      const db2 = createDb(kv, { log: { warn } })
+      const u = await db.createUser({ email: 'gone@b.co', passwordHash: 'h' })
+      await Promise.all([db.deleteUser(u.id), db2.updateUser(u.id, { email: 'late@b.co' })])
+      expect(await db.getUser(u.id)).toBeNull()
+      expect(await kv.get('user:email:late@b.co')).toBeNull()
+    })
+    it('an address its account has left signs nobody in', async () => {
+      const u = await db.createUser({ email: 'now@b.co', passwordHash: 'h' })
+      await kv.set('user:email:before@b.co', u.id) // a change cut off between its two writes
+      expect(await db.getUserByEmail('before@b.co')).toBeNull()
+      await expect(db.createUser({ email: 'before@b.co', passwordHash: 'h' })).rejects.toMatchObject({ code: 'email_taken' })
+      expect(await db.updateUser(u.id, { email: 'before@b.co' })).toMatchObject({ email: 'before@b.co' }) // its own account may
+    })
   })
 
   describe('DB-02 sessions', () => {

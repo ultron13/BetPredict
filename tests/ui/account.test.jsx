@@ -187,6 +187,46 @@ describe('B-21 / B-22 account settings', () => {
     expect(within(dialog).getByLabelText('Current password')).toHaveValue('') // fields cleared
   })
 
+  it('changes the email address: the server\'s error on its field, then the new address everywhere', async () => {
+    const user = userEvent.setup()
+    const fn = signedIn({
+      'POST /api/auth/email': (b) => (b.email === 'bob@example.com'
+        ? json({ error: 'email_taken', field: 'email', message: 'That email is already registered to another account.' }, 409)
+        : json({ user: { ...USER, email: b.email } })),
+    })
+    const dialog = await open(user)
+    const form = within(within(dialog).getByRole('form', { name: 'Change email address' }))
+    const go = form.getByRole('button', { name: 'Change email address' })
+    expect(form.queryByLabelText('Code to change email')).toBeNull()
+    await user.type(form.getByLabelText('New email address'), 'bob@example.com')
+    expect(go).toBeDisabled()
+    await user.type(form.getByLabelText('Password to change email'), 'correct horse battery')
+    await user.click(go)
+    expect(await form.findByRole('alert')).toHaveTextContent('already registered to another account')
+    expect(form.getByLabelText('New email address')).toHaveAttribute('aria-invalid', 'true')
+    await user.clear(form.getByLabelText('New email address'))
+    await user.type(form.getByLabelText('New email address'), 'new@example.com')
+    await user.click(go)
+    expect(await form.findByRole('status')).toHaveTextContent('From now on, sign in with new@example.com.')
+    expect(within(dialog).getByText('Signed in as new@example.com.')).toBeInTheDocument()
+    expect(form.getByLabelText('Password to change email')).toHaveValue('')
+    expect(JSON.parse(fn.mock.calls.filter(([u]) => u === '/api/auth/email').at(-1)[1].body)).toEqual({ email: 'new@example.com', password: 'correct horse battery' })
+  })
+
+  it('asks for a code to change the email address with two-step sign-in on', async () => {
+    const user = userEvent.setup()
+    const fn = stub({ 'GET /api/auth/session': () => json({ user: { ...USER, mfaEnabled: true } }), 'POST /api/auth/email': () => json({ error: 'invalid_code', field: 'code', message: 'That code is not valid.' }, 400) })
+    const form = within(within(await open(user)).getByRole('form', { name: 'Change email address' }))
+    await user.type(form.getByLabelText('New email address'), 'new@example.com')
+    await user.type(form.getByLabelText('Password to change email'), 'correct horse battery')
+    expect(form.getByRole('button', { name: 'Change email address' })).toBeDisabled()
+    await user.type(form.getByLabelText('Code to change email'), '123456')
+    await user.click(form.getByRole('button', { name: 'Change email address' }))
+    expect(await form.findByRole('alert')).toHaveTextContent('That code is not valid.')
+    expect(form.getByLabelText('Code to change email')).toHaveValue('')
+    expect(JSON.parse(fn.mock.calls.filter(([u]) => u === '/api/auth/email').at(-1)[1].body).code).toBe('123456')
+  })
+
   it('B-22-3 deletes the account only after the box is ticked and the password given; then signed out', async () => {
     const user = userEvent.setup()
     const fn = signedIn({

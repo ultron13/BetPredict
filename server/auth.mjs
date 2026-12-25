@@ -232,7 +232,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   // never the email, password or code. A wrong password and an unknown email share the reason
   // `credentials` and carry no user id, so the log does not tell which emails are registered.
   /** @type {Record<string, string>} */
-  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'DELETE /me': 'account_delete', 'POST /export': 'account_export', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable', 'POST /mfa/recovery': 'mfa_recovery_renew' }
+  const ACTIONS = { 'POST /login': 'login', 'POST /password': 'password_change', 'POST /email': 'email_change', 'DELETE /me': 'account_delete', 'POST /export': 'account_export', 'POST /mfa/setup': 'mfa_setup', 'POST /mfa/enable': 'mfa_enable', 'POST /mfa/disable': 'mfa_disable', 'POST /mfa/recovery': 'mfa_recovery_renew' }
   /** @param {Req} req @param {string} reason @param {string | null} [userId] */
   const authFailed = (req, reason, userId = null) => {
     onAuthFailure(reason)
@@ -413,6 +413,39 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     await db.revokeUserSessions(me(req).id)
     setSession(res, await db.createSession(me(req).id))
     log('info', 'password_changed', { userId: me(req).id })
+    res.json({ user: userView(user) })
+  }))
+
+  // Change email (iteration 135): the password, and a code with two-step sign-in on. The address
+  // is not verified, as at sign-up (no email delivery, B-12). Every session ends, then this
+  // browser gets a new one. Open during a break, which stays in force for both addresses.
+  router.post('/email', requireUser, accountLimit, route(async (req, res) => {
+    if (!(await confirmPassword(req, res, 'password'))) return
+    const given = req.body?.email
+    const email = typeof given === 'string' ? given.trim().toLowerCase() : ''
+    const refuse = (/** @type {number} */ status, /** @type {string} */ error, /** @type {string} */ message) => res.status(status).json({ error, field: 'email', message })
+    if (!EMAIL.test(email) || email.length > 254) return refuse(400, 'invalid_request', 'Enter a valid email address.')
+    if (email === me(req).email) return refuse(400, 'invalid_request', 'That is already your email address.')
+    const taken = () => refuse(409, 'email_taken', 'That email is already registered to another account.')
+    const db = await getDb()
+    // Checked before the code, so a taken address does not use one up.
+    if (await db.getUserByEmail(email)) return taken()
+    if (me(req).mfa?.enabledAt) {
+      const second = await useSecondFactor(db, me(req), req.body?.code)
+      if (second === 'locked') return mfaLocked(req, res, me(req).id)
+      if (!second) return badCode(req, res)
+    }
+    let user
+    try {
+      user = await db.updateUser(me(req).id, { email })
+    } catch (e) {
+      if (e instanceof DbError && e.code === 'email_taken') return taken()
+      if (e instanceof DbError && e.code === 'email_excluded') return refuse(409, 'email_unavailable', 'That email cannot be used right now.')
+      throw e
+    }
+    await db.revokeUserSessions(me(req).id)
+    setSession(res, await db.createSession(me(req).id))
+    log('info', 'email_changed', { userId: me(req).id })
     res.json({ user: userView(user) })
   }))
 

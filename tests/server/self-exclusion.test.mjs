@@ -197,3 +197,25 @@ describe('sign-up with the email of an account deleted during a break', () => {
     expect(await db.emailExclusion('dan@example.com')).toEqual(expect.any(String))
   })
 })
+
+describe('changing the email address during a break (iteration 135)', () => {
+  const change = (/** @type {ReturnType<typeof createApp>} */ app, /** @type {string} */ cookie, /** @type {string} */ email) => request(app).post('/api/auth/email').set(H).set('Cookie', cookie).send({ email, password: PW })
+  const sessionOf = (/** @type {import('supertest').Response} */ res) => String([res.headers['set-cookie']].flat().find((c) => c?.startsWith(`${SESSION_COOKIE}=`))).split(';')[0]
+  it('the break goes with the account, is kept for the old address, and lets the owner go back', async () => {
+    const { app, as, cookie } = await signedIn()
+    await as(request(app).post('/api/auth/self-exclusion')).send({ period: '7d', confirm: true })
+    const moved = await change(app, cookie, 'typo@example.com')
+    expect(moved.status).toBe(200)
+    expect(moved.body.user.excludedUntil).toBeTruthy()
+    const now = sessionOf(moved)
+    expect((await request(app).get('/api/slate').set('Cookie', now)).body.type).toBe(problemType('self_excluded'))
+    const signUp = (/** @type {string} */ email) => request(app).post('/api/auth/register').set(H).send({ email, password: PW })
+    expect((await signUp('ann@example.com')).body.type).toBe(problemType('email_unavailable'))
+    // Another account cannot take the address either, and is told of no break.
+    const bob = await signUp('bob@example.com')
+    const refused = await change(app, sessionOf(bob), 'ann@example.com')
+    expect([refused.status, refused.body.type]).toEqual([409, problemType('email_unavailable')])
+    expect(refused.body.detail).not.toMatch(/break|exclu/i)
+    expect((await change(app, now, 'ann@example.com')).status).toBe(200)
+  })
+})

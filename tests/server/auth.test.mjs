@@ -275,6 +275,56 @@ describe('B-21 change password', () => {
   })
 })
 
+describe('change email (iteration 135)', () => {
+  const change = (app, cookie, body) => request(app).post('/api/auth/email').set(H).set('Cookie', cookie).send(body)
+  const login = (app, email) => request(app).post('/api/auth/login').set(H).send({ email, password: PW })
+
+  it('needs the password; the new address signs in, the old one does not; other devices are signed out', async () => {
+    const { app, logs } = setup()
+    const reg = await register(app)
+    const here = cookiePair(reg)
+    const phone = cookiePair(await login(app, 'ann@example.com'))
+    expect((await request(app).post('/api/auth/email').set(H).send({ email: 'new@example.com', password: PW })).status).toBe(401)
+    expect((await request(app).post('/api/auth/email').set('Cookie', here).send({ email: 'new@example.com', password: PW })).status).toBe(403) // CSRF header
+    expect((await change(app, here, { email: 'new@example.com', password: 'not the password' })).body).toMatchObject({ type: problemType('invalid_credentials'), field: 'password' })
+
+    const ok = await change(app, here, { email: ' New@Example.com ', password: PW, role: 'admin', id: 'x' })
+    expect(ok.status).toBe(200)
+    expect(ok.body.user).toMatchObject({ id: reg.body.user.id, email: 'new@example.com', role: 'user' })
+    const me = (cookie) => request(app).get('/api/auth/me').set('Cookie', cookie)
+    expect((await me(cookiePair(ok))).body.user.email).toBe('new@example.com')
+    expect((await me(here)).status).toBe(401)
+    expect((await me(phone)).status).toBe(401)
+    expect((await login(app, 'ann@example.com')).status).toBe(401)
+    expect((await login(app, 'new@example.com')).status).toBe(200)
+    expect((await register(app)).status).toBe(201) // the old address is free
+    expect(logs.some((l) => l.includes('email_changed'))).toBe(true)
+    expect(logs.join('\n')).not.toMatch(/@example\.com/i) // no address in the logs
+  })
+
+  it('refuses an address that is not one, the same one, or another account\'s, and changes nothing', async () => {
+    const { app } = setup()
+    const here = cookiePair(await register(app))
+    await register(app, { email: 'bob@example.com', password: PW })
+    for (const email of ['', 'nope', 42, ['a@b.co'], undefined, `${'a'.repeat(250)}@b.co`, 'ANN@example.com']) {
+      const r = await change(app, here, { email, password: PW })
+      expect([r.status, r.body.field], String(email)).toEqual([400, 'email'])
+    }
+    const taken = await change(app, here, { email: 'Bob@example.com', password: PW })
+    expect(taken.status).toBe(409)
+    expect(taken.body).toMatchObject({ type: problemType('email_taken'), field: 'email' })
+    expect((await request(app).get('/api/auth/me').set('Cookie', here)).body.user.email).toBe('ann@example.com')
+  })
+
+  it('is throttled like sign-in', async () => {
+    const { app } = setup({ loginLimitPerWindow: 2 })
+    const here = cookiePair(await register(app))
+    const codes = []
+    for (let i = 0; i < 3; i++) codes.push((await change(app, here, { email: 'n@b.co', password: 'a wrong password' })).status)
+    expect(codes).toEqual([401, 401, 429])
+  })
+})
+
 describe('B-22 delete my account', () => {
   it('B-22-1 needs the password; removes the account and everything it owns; signs out everywhere', async () => {
     const { app, db, logs } = setup()

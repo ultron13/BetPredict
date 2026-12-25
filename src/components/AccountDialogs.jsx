@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
-import { exportAccount } from '../lib/auth.js'
+import { changeEmail, exportAccount } from '../lib/auth.js'
 import { downloadText } from '../lib/csv.js'
 import { IconButton, ICON } from './ui.jsx'
 import { TakeABreakSection } from './SelfExclusion.jsx'
@@ -262,6 +262,8 @@ export function AccountSettingsDialog({ onClose }) {
           <button type="submit" className="btn btn--primary auth-submit" disabled={pwBusy}>{pwBusy ? 'Please wait…' : 'Change password'}</button>
         </form>
 
+        <ChangeEmailSection />
+
         <TwoStepSection />
 
         <TakeABreakSection />
@@ -282,6 +284,63 @@ export function AccountSettingsDialog({ onClose }) {
         </form>
       </div>
     </div>
+  )
+}
+
+/** Change the account's email address (iteration 135). */
+function ChangeEmailSection() {
+  const auth = useAuth()
+  const id = useId()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(/** @type {FieldError | null} */ (null))
+  const [done, setDone] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!auth?.user) return null
+  const twoStep = Boolean(auth.user.mfaEnabled)
+  const ready = Boolean(email.trim() && password && (!twoStep || code.trim()))
+  const submit = async (/** @type {Submit} */ e) => {
+    e.preventDefault()
+    if (busy || !ready) return
+    setBusy(true)
+    setError(null)
+    setDone('')
+    try {
+      const user = await changeEmail(email.trim(), password, twoStep ? code.trim() : undefined)
+      auth.setUser(user)
+      setEmail('')
+      setPassword('')
+      setDone(user.email)
+    } catch (err) {
+      const f = failure(err)
+      setError({ field: f.field ?? null, message: f.message })
+    } finally {
+      setCode('') // a code works once, right or wrong
+      setBusy(false)
+    }
+  }
+  const invalid = (/** @type {string} */ f) => (error?.field === f ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})
+  return (
+    <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
+      <h3 id={`${id}-title`} className="auth-section">Change email address</h3>
+      <input type="text" name="username" autoComplete="username" value={auth.user.email} readOnly hidden />
+      <p className="muted">You sign in with this address. Check it carefully: BetPredict does not send emails, so it cannot confirm the address for you. Other devices are signed out.</p>
+      <label className="auth-field">
+        <span>New email address</span>
+        <input type="email" autoComplete="email" autoCapitalize="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} {...invalid('email')} />
+      </label>
+      <PasswordField label="Password to change email" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid('password')} />
+      {twoStep && (
+        <label className="auth-field">
+          <span>Code to change email</span>
+          <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid('code')} />
+        </label>
+      )}
+      {error && <p id={`${id}-error`} role="alert" className="auth-error">{error.message}</p>}
+      {done && <p role="status" className="auth-ok">Email address changed. From now on, sign in with {done}.{twoStep && ' Your authenticator app may still show the old address; its codes keep working.'}</p>}
+      <button type="submit" className="btn auth-submit" disabled={busy || !ready}>{busy ? 'Please wait…' : 'Change email address'}</button>
+    </form>
   )
 }
 
