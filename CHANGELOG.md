@@ -10,6 +10,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 - The live site had no matches (25 December): with bettingexpert's fixture lists off since
   22 December, the slate dropped every match the remaining sources named. They now make the
   slate on their own.
+- Escape pressed the moment a dialog, the phone menu, the search palette or the assistant opens
+  closes it; on a busy device it could be lost. The search palette also closes with Escape when
+  focus has left its search box.
 
 **Changed**
 - Predictions says when a day has no matches at all, and offers the next day that has some,
