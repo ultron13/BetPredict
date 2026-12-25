@@ -7,6 +7,7 @@ import {
 import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
+import { FollowMark, FollowButtons } from './follow.jsx'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { evText } from '../../shared/value.mjs'
 import { sourceKind } from '../../shared/predictions.mjs'
@@ -96,8 +97,8 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
             <Icon {...ICON} size={13} />
             {showSport ? m.sportName : (m.league || m.sportName)}
           </span>
-          <span className="team team--home">{m.home}</span>
-          <span className="team team--away">{m.away}</span>
+          <span className="team team--home"><FollowMark sport={m.sportKey} name={m.home} />{m.home}</span>
+          <span className="team team--away"><FollowMark sport={m.sportKey} name={m.away} />{m.away}</span>
         </div>
 
         <div className="match-prob">
@@ -144,6 +145,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
               {m.postponed.source} lists this match as {m.postponed.abandoned ? 'abandoned' : 'postponed'}{m.postponed.rescheduledTo ? `, now dated ${fmtDateShort(m.postponed.rescheduledTo)}` : ''}. Its tips stay unsettled: none is graded until a result is published.
             </p>
           )}
+          <FollowButtons match={m} />
           <PredictionBreakdown match={m} />
           <Suspense fallback={null}><MatchStats match={m} /></Suspense>
         </div>

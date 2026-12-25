@@ -1,7 +1,8 @@
 // M-13: where the model's probabilities come from, on the match panel and the Sources page.
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { SignalComparison, ModelProvenance, modelProbs } from '../../src/components/predictions.jsx'
+import { SignalComparison, modelProbs } from '../../src/components/predictions.jsx'
+import { ModelProvenance } from '../../src/components/value.jsx'
 import { ModelDataSources } from '../../src/pages/Sources.jsx'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate, buildConsensus } from '../../shared/predictions.mjs'
@@ -16,12 +17,12 @@ function viewMatch(over = {}) {
 }
 
 describe('model provenance (M13-1)', () => {
-  it('the model panel shows the model forecast, its fit, its backtest and the data credit', () => {
+  it('the model panel shows the model forecast, its fit, its backtest and the data credit', async () => {
     const m = viewMatch({ probsSource: 'model', probs: { home: 0.55, draw: 0.25, away: 0.2 }, modelInfo: info, forecasts, tips: [] })
     render(<SignalComparison match={m} />)
     expect(screen.getByText(/Backs/)).toHaveTextContent(`Backs ${m.home}`)
     expect(screen.getByRole('img', { name: /Model estimate: .*55%/ })).toBeInTheDocument()
-    const note = screen.getByText(/Dixon–Coles model fitted to Premier League results/)
+    const note = await screen.findByText(/Dixon–Coles model fitted to Premier League results/)
     expect(note).toHaveTextContent(/beat the closing market in a 2025\/26 backtest \(380 matches; log-loss skill 1\.2%\)/)
     expect(screen.getByRole('link', { name: 'football-data.co.uk' })).toHaveAttribute('href', 'https://www.football-data.co.uk')
   })

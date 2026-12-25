@@ -7,7 +7,6 @@ import {
 import { ICON, ExternalAnchor, TableScroll, SectionHeading } from './ui.jsx'
 import { fmtProb, fmtDateTime, fmtDateShort } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
-import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
 import { isHighUncertainty } from '../../shared/slip.mjs'
 import { nText, ratePct } from '../lib/analytics.js'
 import { ODDS_KIND_LABEL, KIND_LABEL } from '../lib/catalog.js'
@@ -280,33 +279,11 @@ export function modelProbs(match) {
   return v.length === 3 ? { home: v[0], draw: v[1], away: v[2] } : { home: v[0], draw: 0, away: v[1] }
 }
 
-/** @param {number | null | undefined} y */
-const seasonLabel = (y) => (typeof y === 'number' && Number.isInteger(y) ? `${y}/${String((y + 1) % 100).padStart(2, '0')}` : null)
-
-/**
- * Where a model forecast comes from (M-13): the fit, the backtest that let it on the site, and
- * the data credit.
- */
-/** @param {{ info: ModelInfo }} props */
-export function ModelProvenance({ info }) {
-  const league = /** @type {Record<string, string>} */ (FDUK_DIVISIONS)[info.div] ?? info.div
-  const season = seasonLabel(info.testSeason)
-  return (
-    <p className="note model-provenance">
-      {info.blend
-        ? <>A {Math.round(info.blend * 100)}/{Math.round((1 - info.blend) * 100)} blend of the market and a Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>
-        : <>Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>}
-      {typeof info.skill === 'number' && Number.isFinite(info.skill) && season && <> {info.blend ? 'The blend' : 'It'} beat the closing market in a {season} backtest ({info.n} matches; log-loss skill {(info.skill * 100).toFixed(1)}%).</>}
-      {info.intervals && typeof info.draws === 'number' && <> Its 95% ranges come from {info.draws} refits on resampled matches: how far the fit could move with other matches like these, not with changes to the teams since.</>}
-      {' '}Data: <a href="https://www.football-data.co.uk" target="_blank" rel="noreferrer">football-data.co.uk</a>.
-    </p>
-  )
-}
-
 // The EV figures (Phase 3) load with the first opened match details, not with the app:
 // src/components/value.jsx.
 const loadValue = () => import('./value.jsx')
 const LazyTipEv = lazy(() => loadValue().then((m) => ({ default: m.TipEv })))
+const LazyProvenance = lazy(() => loadValue().then((m) => ({ default: m.ModelProvenance })))
 const LazyMarketValue = lazy(() => loadValue().then((m) => ({ default: m.MarketValue })))
 /** @param {import('react').ComponentProps<typeof LazyTipEv>} p */
 const TipEv = (p) => <Suspense fallback={<span className="muted">…</span>}><LazyTipEv {...p} /></Suspense>
@@ -366,7 +343,7 @@ export function SignalComparison({ match }) {
             <p>Backs <strong>{outcomeName(c.model, home, away)}</strong>{c.modelDisagrees && <span className="cons-flag">differs</span>}</p>
             {mp && <ProbabilityBar probs={mp} source="model" draws={match.draws} home={home} away={away} compact />}
             {mp && <FrequencyGrid probs={mp} draws={match.draws} home={home} away={away} />}
-            {match.modelInfo ? <ModelProvenance info={/** @type {ModelInfo} */ (match.modelInfo)} /> : null}
+            {match.modelInfo ? <Suspense fallback={null}><LazyProvenance info={/** @type {ModelInfo} */ (match.modelInfo)} /></Suspense> : null}
           </>
         ) : (
           <p className="muted">The model does not cover this match.</p>

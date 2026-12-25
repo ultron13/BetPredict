@@ -11,6 +11,7 @@ import { toRows, recentlySettled, ciText, nText, windowText, ratePct, rateValue,
 import { fmtInt, fmtDateTime, fmtAgo } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { TopPicksPanel, QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
+import { MyTeamsPanel } from '../components/follow.jsx'
 import { RgNotice } from '../components/rg.jsx'
 
 /**
@@ -49,6 +50,8 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
   return (
     <div className="page page--overview">
       <TopPicksPanel matches={matches} date={slate.slateDate} go={go} />
+
+      <MyTeamsPanel matches={allMatches} go={go} />
 
       {/* One line, opening to the full tiles (O-3): they were the first thing on the page. */}
       <details className="chart-table">

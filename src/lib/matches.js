@@ -179,6 +179,7 @@ export const FILTER_DEFAULTS = {
   agreement: 'all',
   odds: 'all',
   value: 'all',
+  teams: 'all', // 'followed': only the reader's teams (applied on the page: src/hooks/useFollowed.js)
 }
 
 export const STATUS_OPTIONS = [
@@ -235,6 +236,7 @@ const CHOICES = () => ({
   agreement: AGREEMENT_OPTIONS.map(([v]) => v),
   odds: ODDS_OPTIONS.map(([v]) => v),
   value: VALUE_OPTIONS.map(([v]) => v),
+  teams: ['all', 'followed'],
 })
 
 /** @param {URLSearchParams} params @returns {Filters} */
@@ -251,7 +253,7 @@ export function filtersFromParams(params) {
 
 /** @param {Filters} f */
 export function activeFilterCount(f) {
-  return /** @type {Array<keyof Filters>} */ (Object.keys(FILTER_DEFAULTS)).filter((k) => k !== 'sport' && k !== 'q' && f[k] !== FILTER_DEFAULTS[k]).length
+  return /** @type {Array<keyof Filters>} */ (Object.keys(FILTER_DEFAULTS)).filter((k) => k !== 'sport' && k !== 'q' && k !== 'teams' && f[k] !== FILTER_DEFAULTS[k]).length
 }
 
 /** @param {ViewMatch[]} matches @param {Filters} f */

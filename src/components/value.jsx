@@ -4,6 +4,8 @@
 import { pctRange } from '../lib/analytics.js'
 import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
+import { FDUK_DIVISIONS } from '../../shared/models/fduk-names.mjs'
+import { fmtDateShort } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
 /** @param {string} o @param {string | null | undefined} home @param {string | null | undefined} away */
@@ -104,4 +106,27 @@ export function TipEv({ tip, match }) {
   const real = tip.oddsKind === 'bookmaker' || tip.oddsKind === 'quoted'
   const value = real ? tipValue(tip, match, pickOutcome(tip, match.home, match.away)) : null
   return <EvCell value={value} />
+}
+
+/** @param {number | null | undefined} y */
+const seasonLabel = (y) => (typeof y === 'number' && Number.isInteger(y) ? `${y}/${String((y + 1) % 100).padStart(2, '0')}` : null)
+
+/**
+ * Where a model forecast comes from (M-13): the fit, the backtest that let it on the site, and
+ * the data credit.
+ */
+/** @param {{ info: import('./predictions.jsx').ModelInfo }} props */
+export function ModelProvenance({ info }) {
+  const league = /** @type {Record<string, string>} */ (FDUK_DIVISIONS)[info.div] ?? info.div
+  const season = seasonLabel(info.testSeason)
+  return (
+    <p className="note model-provenance">
+      {info.blend
+        ? <>A {Math.round(info.blend * 100)}/{Math.round((1 - info.blend) * 100)} blend of the market and a Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>
+        : <>Dixon–Coles model fitted to {league} results up to {fmtDateShort(info.fitDate)}.</>}
+      {typeof info.skill === 'number' && Number.isFinite(info.skill) && season && <> {info.blend ? 'The blend' : 'It'} beat the closing market in a {season} backtest ({info.n} matches; log-loss skill {(info.skill * 100).toFixed(1)}%).</>}
+      {info.intervals && typeof info.draws === 'number' && <> Its 95% ranges come from {info.draws} refits on resampled matches: how far the fit could move with other matches like these, not with changes to the teams since.</>}
+      {' '}Data: <a href="https://www.football-data.co.uk" target="_blank" rel="noreferrer">football-data.co.uk</a>.
+    </p>
+  )
 }
