@@ -72,7 +72,7 @@ the football-data.org credit are built (iteration 121). Code that can be built n
 scaffolding,
 a check that keeps third-party scripts out.
 
-**Product (PRODUCT_FEATURES, top of its backlog):** favourite teams; a per-source record
+**Product (PRODUCT_FEATURES, top of its backlog):** a per-source record
 page; mixed tickets in the track record.
 
 ### Decisions for the owner
@@ -119,7 +119,7 @@ page; mixed tickets in the track record.
 
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
-Favourite teams and competitions; notifications (ticket posted, bet settled; never urgency or
+Followed competitions (teams: done, iteration 125); notifications (ticket posted, bet settled; never urgency or
 loss-chasing prompts); per-source calibration reports; i18n; a PWA with an offline last slate; SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
@@ -1448,6 +1448,22 @@ running fully in production. Not out of scope; not to be started early.
   Fractions are the simplest one equal to the price at two decimals, so they never change it.
   Limits: the "Your price" box takes decimals only (its label says so in the other formats); CSV
   files, the assistant's replies and written ticket summaries stay decimal.
+- [x] **Favourite teams (iteration 125, 2026-12-25).** Follow a team from an opened match; its
+  matches carry a star, the *My teams* filter (`?teams=followed`) lists them on any day, and
+  Overview shows them. `src/hooks/useFollowed.js`, `src/components/follow.jsx`; the browser
+  storage shared with the odds format is `src/lib/browserStore.js`. The model's provenance note
+  now loads with the EV figures, which keeps the main script in budget.
+  Limits: kept in the browser, not the account; a team spelt in a way `teamKey` does not join
+  ("Lakers", "Los Angeles Lakers") counts as two; no notifications.
+- [x] **The live site was empty (iteration 126, 2026-12-25).** `buildSlate` skipped every sport
+  without a bettingexpert fixture list, so iteration 79, which turned that source off, also
+  dropped the permitted sources' matches: Statarea (40) and Sportskeeda (24) had entries on
+  25 Dec and the slate had 0 matches. 22-24 Dec lived on what was already stored. A sport is now
+  built from the other sources' matches when it has no list. Iteration 79's test checked only
+  that Statarea was asked, not that its matches arrived; it does now.
+  Debt found: `/api/health` reads `ok` with an empty slate; the daily smoke run failed on 23 and
+  24 Dec (404 for the days ahead) and nobody acted on it; Statarea is read only for the day
+  itself, so the days ahead hold only dated Sportskeeda previews and may have no slate.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

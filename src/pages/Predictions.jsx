@@ -5,6 +5,8 @@ import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../compone
 import { EmptyState, ICON } from '../components/ui.jsx'
 import { filterMatches, filterFacets, FILTER_DEFAULTS, hasPick } from '../lib/matches.js'
 import { RgNotice } from '../components/rg.jsx'
+import { MyTeamsFilter } from '../components/follow.jsx'
+import { useFollowed, hasFollowed } from '../hooks/useFollowed.js'
 
 /**
  * @typedef {import('../lib/matches.js').Filters} Filters
@@ -25,7 +27,12 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
     for (const m of matches) c[m.sportKey] = (c[m.sportKey] || 0) + 1
     return c
   }, [matches])
-  const visible = useMemo(() => filterMatches(matches, deferred), [matches, deferred])
+  const teams = useFollowed()
+  const mine = deferred.teams === 'followed'
+  const visible = useMemo(() => {
+    const list = filterMatches(matches, deferred)
+    return mine ? list.filter((m) => hasFollowed(teams, m)) : list
+  }, [matches, deferred, mine, teams])
   const reset = () => setFilters(Object.fromEntries(Object.entries(FILTER_DEFAULTS).filter(([k]) => k !== 'sport')))
   const inSport = filters.sport === 'all' ? matches.length : counts[filters.sport] || 0
   // Live 2026-12-13: about half of a slate's matches have no tip, and the list opened on one.
@@ -41,6 +48,7 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
         <SearchBar value={filters.q} onChange={(q) => setFilters({ q })} />
         <FilterPanel filters={filters} facets={facets} sourceNames={sourcesMap} onChange={setFilters} onReset={reset} />
       </div>
+      <MyTeamsFilter matches={matches} on={filters.teams === 'followed'} onChange={(on) => setFilters({ teams: on ? 'followed' : 'all' })} />
       <p className="result-count" aria-live="polite">
         Showing <strong className="num">{visible.length}</strong> of <span className="num">{inSport}</span> matches
         {filters.type === 'all' && noPick > 0 && (
@@ -56,10 +64,10 @@ export default function Predictions({ matches, filters, setFilters, dates, date,
         <MatchList matches={visible} showSport={filters.sport === 'all'} target={target} />
       ) : (
         <EmptyState
-          title={filters.q ? `No team matches “${filters.q}”` : 'No matches fit these filters'}
+          title={filters.q ? `No team matches “${filters.q}”` : mine ? 'No match for your teams' : 'No matches fit these filters'}
           action={<button type="button" className="btn" onClick={reset}><RotateCcw {...ICON} size={14} /> Reset filters</button>}
         >
-          Try another sport or day, or clear the search and filters.
+          {mine && !teams.length ? 'You follow no team yet. Open a match and press Follow beside a team.' : 'Try another sport or day, or clear the search and filters.'}
         </EmptyState>
       )}
       <RgNotice go={go}>Predictions are opinions and estimates, not guarantees.</RgNotice>

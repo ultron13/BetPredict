@@ -364,3 +364,17 @@ test('the odds format chosen in the menu changes the prices and is kept', async 
   await page.reload()
   await expect(page.getByLabel('Odds format')).toHaveValue('american')
 })
+
+test('a followed team is listed under My teams and on Overview, and is kept', async ({ page }) => {
+  await adult(page)
+  await page.goto('/predictions')
+  const row = page.getByRole('article').first()
+  const home = String(await row.getAttribute('aria-label')).split(' vs ')[0]
+  await row.locator('button[aria-expanded]').click()
+  await page.getByRole('button', { name: `Follow ${home}`, exact: true }).click()
+  await page.getByRole('button', { name: /^My teams/ }).click()
+  await expect(page).toHaveURL(/teams=followed/)
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'My teams' })).toContainText(home)
+})

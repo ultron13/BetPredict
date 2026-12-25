@@ -141,6 +141,24 @@ describe('slate assembly', () => {
   })
 })
 
+describe('a slate without fixture lists (live 2026-12-25: 0 matches from 64 source entries)', () => {
+  const ex = { home: 'Arsenal', away: 'Chelsea', tips: [tip('sa', 'Match Result', 'Arsenal to win')], kickoffUtc: '2026-12-04T15:00:00.000Z' }
+  const build = (fixturesBySport, extras = { football: new Map([['arsenal|chelsea', ex]]) }) => buildSlate({
+    dateISO: '2026-12-04', now: new Date('2026-12-04T06:00:00Z'), fixturesBySport, extras, providers: {},
+  })
+  it('is built from the sources\' own matches: no list, an empty one or a failed one', () => {
+    for (const football of [undefined, [], { error: 'down' }]) {
+      const p = build({ football })
+      expect(p.sports.map((s) => [s.key, s.count])).toEqual([['football', 1]])
+      expect(p.sports[0].matches[0]).toMatchObject({ home: 'Arsenal', away: 'Chelsea', kickoffUtc: ex.kickoffUtc })
+      expect(p.totals).toEqual({ sports: 1, matches: 1, tips: 1 })
+    }
+  })
+  it('lists no sport whose sources have no tips', () => {
+    expect(build({}, { football: new Map([['a|b', { ...ex, tips: [] }]]) }).sports).toEqual([])
+  })
+})
+
 describe('carryForward: a refetch never rewrites the day', () => {
   const m = (id, extra = {}) => ({ id, home: id, away: 'x', tips: [tip('model', 'Match Result', 'x to win')], ...extra })
   /** @type {() => import('../../scripts/lib/slate.mjs').SlSlate} */
@@ -624,7 +642,9 @@ describe('ingestion jobs and source switches (B10)', () => {
 
   it('go-live review (2026-12-22): under SOURCE_TERMS=enforce the sources whose terms forbid this use are never contacted, unless permitted', async () => {
     const db = createDb(memoryKv(), { log: { warn: () => {} } })
-    const fetchFn = net()
+    const side = (cls, name) => `<div class='${cls}'><div class='goals'>-</div><div class='name'><a href='#'>${name}</a></div></div>`
+    const saTips = `<div class='competition'><div class='name'>ENGLAND - PREMIER LEAGUE</div><div class='match' id='1'><div class='date'><div class='marker'>&nbsp;</div>2026-12-04 19:30</div><div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='typeb'>1</div></div></div>${side('hostteam', 'Fulham')}${side('guestteam', 'Everton')}</div></div>`
+    const fetchFn = stubNetwork([['https://www.statarea.com/', saTips]])
     const p = await go(db, { env: { SOURCE_TERMS: 'enforce' } })
     const hosts = fetchFn.mock.calls.map(([u]) => new URL(u).hostname)
     for (const h of ['bettingexpert', 'sportsmole', 'soccervital']) expect(hosts.some((x) => x.includes(h))).toBe(false)
@@ -632,6 +652,11 @@ describe('ingestion jobs and source switches (B10)', () => {
     expect(hosts.some((x) => x.includes('statarea'))).toBe(true)
     for (const id of ['bettingexpert', 'bet', 'sm', 'sv']) expect(p.ingest.providers[id]).toMatchObject({ status: 'restricted', count: 0 })
     expect(p.ingest.providers.sa.status).not.toBe('restricted')
+    // Live 2026-12-25: with the fixture lists off, the permitted sources' matches were dropped
+    // and the site was empty.
+    expect(p.ingest.providers.sa.count).toBeGreaterThan(0)
+    expect(p.totals.matches).toBeGreaterThan(0)
+    expect(p.sports.flatMap((s) => s.matches.flatMap((m) => m.tips.map((t) => t.source)))).toContain('sa')
 
     // Written permission recorded in SOURCES_PERMITTED turns a source back on.
     const again = net()
