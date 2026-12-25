@@ -32,7 +32,7 @@ export async function accountExport(db, user, account) {
   const head = {
     exportedAt: new Date().toISOString(),
     leftOut: LEFT_OUT,
-    account: { ...account, updatedAt: user.updatedAt, twoStepSince: user.mfa?.enabledAt ?? null, break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
+    account: { ...account, updatedAt: user.updatedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
     sessions: sessions.map(({ createdAt, expiresAt }) => ({ createdAt, expiresAt })),
     accumulators: accumulators.map(own),
     // Who the administrator was is that person's data, unless it was this account.

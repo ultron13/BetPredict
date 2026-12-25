@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
+import { LEGAL_PUBLISHED, TERMS_VERSION } from '../../shared/pages.mjs'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
 import { changeEmail, exportAccount } from '../lib/auth.js'
 import { downloadText } from '../lib/csv.js'
@@ -69,6 +70,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
+  const [accepted, setAccepted] = useState(false)
   const [step, setStep] = useState('password') // 'code' once the server asks for a second step (B-31-b-2)
   const [error, setError] = useState(/** @type {FieldError | null} */ (null))
   const [busy, setBusy] = useState(false)
@@ -87,10 +89,11 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
     e.preventDefault()
     if (busy) return
     if (signup && password.length < MIN_PASSWORD) { setError({ field: 'password', message: `Use a password of at least ${MIN_PASSWORD} characters.` }); return }
+    if (signup && LEGAL_PUBLISHED && !accepted) { setError({ field: 'acceptTerms', message: 'Tick the box to accept the terms of use.' }); return }
     setBusy(true)
     setError(null)
     try {
-      await (signup ? auth.signUp(email, password) : auth.signIn(email, password, codeStep ? code.trim() : undefined))
+      await (signup ? auth.signUp(email, password, LEGAL_PUBLISHED ? TERMS_VERSION : undefined) : auth.signIn(email, password, codeStep ? code.trim() : undefined))
       onClose()
     } catch (err) {
       const f = failure(err)
@@ -141,6 +144,13 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
           </label>
           <PasswordField label="Password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? MIN_PASSWORD : undefined} value={password} onChange={(e) => setPassword(e.target.value)} {...described('password')} />
           {signup && <small id={hintId} className="muted auth-hint">At least {MIN_PASSWORD} characters.</small>}
+          {signup && LEGAL_PUBLISHED && (
+            <div className="auth-check">
+              <input id={`${id}-terms`} type="checkbox" required checked={accepted} onChange={(e) => setAccepted(e.target.checked)} {...described('acceptTerms')} />
+              {/* Both open in a new tab, so what is typed here stays. */}
+              <span><label htmlFor={`${id}-terms`}>I accept the terms of use.</label> Read the <a href="/terms" target="_blank" rel="noopener">terms of use</a> and the <a href="/privacy" target="_blank" rel="noopener">privacy page</a> (new tab).</span>
+            </div>
+          )}
           </>)}
           {error && <p id={errId} role="alert" className="auth-error">{error.message}</p>}
           <button type="submit" className="btn btn--primary auth-submit" disabled={busy}>

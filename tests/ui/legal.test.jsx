@@ -6,6 +6,9 @@ import App from '../../src/App.jsx'
 import { Privacy, Terms, Cookies } from '../../src/pages/Legal.jsx'
 import { BROWSER_ITEMS, DETAILS } from '../../shared/legal.mjs'
 
+// The state before publishing, whatever shared/pages.mjs says; legal-published.test.jsx has the other.
+vi.mock('../../shared/pages.mjs', async (load) => ({ .../** @type {object} */ (await load()), LEGAL_PUBLISHED: false }))
+
 const user = (/** @type {string} */ role) => ({ id: 'u1', email: `${role}@example.com`, role, mfaEnabled: false, createdAt: '2026-12-01T00:00:00Z' })
 /** @param {string | null} role @param {string} path */
 function open(role, path) {

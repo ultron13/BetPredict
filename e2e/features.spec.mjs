@@ -3,7 +3,7 @@
 // admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
 import { test, expect } from './test.mjs'
 import { AxeBuilder } from '@axe-core/playwright'
-import { LEGAL_PATHS } from '../shared/pages.mjs'
+import { LEGAL_PATHS, LEGAL_PUBLISHED } from '../shared/pages.mjs'
 import { E2E_NOW } from './now.mjs'
 import { adult, signIn } from './helpers.mjs'
 import { ADMIN, SETTLED, YESTERDAY, TODAY } from './server.mjs'
@@ -414,6 +414,7 @@ test('Data sources opens a source’s record, and a graded pick opens its match 
 
 // Iteration 134: the legal pages are drafts until the owner and their lawyer complete them.
 test('the draft legal pages: a 404 for visitors; for an administrator readable, accessible and never too wide', async ({ page }) => {
+  test.skip(LEGAL_PUBLISHED, 'published: no longer drafts')
   await adult(page)
   for (const path of LEGAL_PATHS) expect((await page.goto(path))?.status(), path).toBe(404)
   await expect(page.getByText("This page doesn't exist")).toBeVisible()

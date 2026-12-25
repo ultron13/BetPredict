@@ -15,7 +15,7 @@ until they are deleted.
 |---|---|---|---|---|
 | `schema:version` | string | permanent | `scripts/migrate.mjs` | last applied migration |
 | `settings` | string (JSON) | permanent | `db.mjs` | validated settings; defaults fill gaps |
-| `user:{id}` | string (JSON) | until deleted | `db.mjs` | account: lower-case email, password hash, role, MFA, self-exclusion end |
+| `user:{id}` | string (JSON) | until deleted | `db.mjs` | account: lower-case email, password hash, role, MFA, self-exclusion end, accepted versions of the terms |
 | `user:email:{email}` | string | until deleted | `db.mjs` | user id; uniqueness claimed with `SET NX` |
 | `exclusion:email:{sha256}` | string | until the break ends (TTL) | `db.mjs` | end of a self-exclusion break kept when its account is deleted or changes email during it; the key is the SHA-256 of the address, never the address; `createUser` refuses that address until it expires |
 | `users:index` | sorted set | permanent | `db.mjs` | user ids by creation time |

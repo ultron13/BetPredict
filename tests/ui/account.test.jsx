@@ -6,6 +6,9 @@ import AccountMenu from '../../src/components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from '../../src/hooks/useAuth.js'
 import { fetchMe, login, logout, AuthError } from '../../src/lib/auth.js'
 
+// The state before publishing, whatever shared/pages.mjs says; legal-published.test.jsx has the other.
+vi.mock('../../shared/pages.mjs', async (load) => ({ .../** @type {object} */ (await load()), LEGAL_PUBLISHED: false }))
+
 const json = (body, status = 200) => new Response(body == null ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const USER = { id: 'u1', email: 'ann@example.com', role: 'user', createdAt: '2026-12-05T10:00:00.000Z' }
 

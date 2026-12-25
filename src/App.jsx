@@ -55,10 +55,10 @@ const CommandPalette = lazyPage(() => import('./components/CommandPalette.jsx').
 import { SettledBanner } from './components/SettledBanner.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from './hooks/useAuth.js'
-// Loaded only while an account's break runs (Phase 4 self-exclusion).
-/** @typedef {Parameters<typeof import('./components/SelfExclusion.jsx').BreakScreen>[0]} BreakProps */
-/** @type {import('./lib/lazyPage.js').LazyPage<BreakProps>} */
-const BreakScreen = lazyPage(() => import('./components/SelfExclusion.jsx').then((m) => ({ default: m.BreakScreen })))
+// Loaded only while an account's break runs (Phase 4 self-exclusion), its terms are not accepted,
+// or an administrator must turn on two-step sign-in.
+/** @type {import('./lib/lazyPage.js').LazyPage<import('./components/HoldScreen.jsx').HoldProps>} */
+const HoldScreen = lazyPage(() => import('./components/HoldScreen.jsx'))
 
 /**
  * What /api/assistant says while an assistant is configured (src/lib/assistant.js assistantStatus).
@@ -328,14 +328,16 @@ export default function App() {
   // left open past the end shows the screen until the next reload.
   // Signed out, a break this browser carries (authApi.breakUntil) applies the same way.
   const breakUntil = authApi.user?.excludedUntil ?? authApi.breakUntil ?? null
+  // Terms not accepted yet (iteration 136) hold the account's pages in the same way, after a break.
+  const held = breakUntil || authApi.user?.termsDue
   let body
-  if (breakUntil && !route?.standalone) {
-    body = <BreakScreen until={breakUntil} go={go} onSignOut={authApi.user ? authApi.signOut : undefined} />
+  if (held && !route?.standalone) {
+    body = <HoldScreen until={breakUntil} user={authApi.user} go={go} onSignOut={authApi.signOut} onAccepted={authApi.setUser} />
   } else if (!route) {
     body = <EmptyState title="This page doesn't exist" action={<button type="button" className="btn" onClick={() => go('/')}>Go to overview</button>} />
   } else if (route.requires === 'admin' && allowed.admin && authApi.user?.adminMfaRequired) {
     // ADMIN_REQUIRE_MFA on (off for now, owner 2026-12-12): the API refuses this admin until two-step sign-in is on.
-    body = <EmptyState title="Turn on two-step sign-in">Administrators must use two-step sign-in to open this page. Open your account menu (top right), choose Two-step sign-in, then come back.</EmptyState>
+    body = <HoldScreen twoStep go={go} onSignOut={authApi.signOut} onAccepted={authApi.setUser} />
   } else if (route.requires === 'admin' && !allowed.admin) {
     body = authApi.status === 'loading'
       ? <LoadingSkeleton rows={4} label="Checking your account" />
@@ -436,8 +438,8 @@ export default function App() {
                 <Calculator {...ICON} /> <span className="num">{slipApi.slip.legs.length}</span>
               </a>
               <AccountMenu />
-              {features.assistant === undefined && !breakUntil && <span className="icon-btn is-placeholder" aria-hidden="true" />}
-              {features.assistant && !breakUntil && (
+              {features.assistant === undefined && !held && <span className="icon-btn is-placeholder" aria-hidden="true" />}
+              {features.assistant && !held && (
                 <IconButton icon={Sparkles} label={assistantOpen ? 'Close assistant' : 'Ask the assistant'} active={assistantOpen} aria-expanded={assistantOpen} onClick={() => setAssistantOpen((o) => !o)} />
               )}
             </div>
@@ -465,7 +467,7 @@ export default function App() {
             </p>
           </footer>
         </div>
-        {features.assistant && assistantUsed && !breakUntil && (
+        {features.assistant && assistantUsed && !held && (
           <Suspense fallback={null}>
           <AssistantPanel
             open={assistantOpen}

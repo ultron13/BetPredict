@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { DETAILS, BROWSER_ITEMS, SERVER_RECORDS, NOT_PERSONAL_KEYS, missingDetails, LEGAL_UPDATED } from '../../shared/legal.mjs'
-import { LEGAL_PUBLISHED, LEGAL_PATHS, PAGE_PATHS } from '../../shared/pages.mjs'
+import { LEGAL_PUBLISHED, LEGAL_PATHS, PAGE_PATHS, TERMS_VERSION } from '../../shared/pages.mjs'
 import { SESSION_TTL_SECONDS } from '../../scripts/lib/db.mjs'
 import { BACKUP_KEEP } from '../../server/backup.mjs'
 import { DONE_TTL_MS } from '../../server/idempotency.mjs'
@@ -55,6 +55,8 @@ describe('the privacy page', () => {
 describe('publishing', () => {
   it('needs every detail; until then no server or crawler sees the pages', () => {
     expect(LEGAL_UPDATED).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(TERMS_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(TERMS_VERSION <= LEGAL_UPDATED, 'terms cannot be newer than the text').toBe(true)
     if (LEGAL_PUBLISHED) expect(missingDetails()).toEqual([])
     expect(PAGE_PATHS.filter((p) => LEGAL_PATHS.includes(p))).toEqual(LEGAL_PUBLISHED ? LEGAL_PATHS : [])
     const source = JSON.parse(read('vercel.json')).rewrites.find((/** @type {{ destination: string }} */ r) => r.destination === '/index.html').source
