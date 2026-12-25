@@ -386,6 +386,11 @@ describe('API', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual([expect.objectContaining({ date: '2026-12-02', size: 1, status: 'pending', pending: 1 })])
     expect((await request(app).get('/api/accumulators/history?status=won')).body).toEqual([])
+    expect((await request(app).get('/api/accumulators/history?kind=mixed')).body).toEqual([])
+    expect((await request(app).get('/api/accumulators/history?kind=mixed&date=2026-12-01&batch=1')).status).toBe(200)
+    for (const q of ['kind=weekly', 'kind=mixed&batch=1', 'kind=mixed&date=2026-12-01', 'kind=mixed&date=2026-12-01&batch=99', 'kind=mixed&date=2026-12-01&batch=1.5', 'date=2026-12-01&batch=1', 'kind=mixed&date=x&batch=1']) {
+      expect((await request(app).get(`/api/accumulators/history?${q}`)).status, q).toBe(400)
+    }
     const bad = await request(app).get('/api/accumulators/history?status=banker')
     expect(bad.status).toBe(400)
     expect(bad.body.type).toBe(problemType('invalid_status'))

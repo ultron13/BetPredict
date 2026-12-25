@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import Tracker, { sortBets } from '../../src/pages/Tracker.jsx'
+import Tracker, { sortBets, historyCsv } from '../../src/pages/Tracker.jsx'
 import Builder from '../../src/pages/Builder.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
@@ -338,7 +338,7 @@ describe('Bet tracker', () => {
     const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
     expect(within(hist).getByRole('status', { name: 'Loading accumulator history' })).toBeInTheDocument()
     const table = await within(hist).findByRole('table', { name: 'BetPredict accumulator history' })
-    expect(within(hist).getByText(/1 of 2 settled accumulators won \(50%, n = 2 · small sample\)/)).toBeInTheDocument()
+    expect(within(hist).getByText(/1 of 2 settled daily accumulators won \(50%, n = 2 · small sample\)/)).toBeInTheDocument()
     expect(within(hist).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
     expect(within(table).getAllByRole('row')).toHaveLength(4)
     await userEvent.click(within(hist).getByRole('button', { name: /^Won/ }))
@@ -369,6 +369,43 @@ describe('Bet tracker', () => {
     await userEvent.click(within(table).getByRole('button', { name: /Show legs of ticket 3 of the 6-selection/ }))
     expect(within(table).getByText(/H3 v A3/)).toBeInTheDocument()
     expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
+  })
+
+  it('lists the mixed tickets, losses included, and fetches a ticket’s selections when it is opened (iteration 132)', async () => {
+    const row = (batch, ticket, status) => ({ date: '2026-12-03', batch, size: 2, ticket, status, combinedProb: 0.3, fairOdds: 3.3, won: 1, lost: status === 'lost' ? 1 : 0, void: 0, pending: 0 })
+    const list = [row(2, 1, 'lost'), row(1, 1, 'won'), row(1, 2, 'lost')]
+    const legs = (n) => [{ date: '2026-12-04', home: `H${n}`, away: `A${n}`, market: 'Match Result', pick: `H${n} to win`, prob: 0.6, result: 'won' }]
+    let fail = true
+    const fetchMock = vi.fn(async (url) => {
+      const q = new URL(String(url), 'http://x').searchParams
+      if (q.get('batch')) {
+        if (fail) { fail = false; return json({ error: 'down' }, 500) }
+        return json(list.filter((r) => r.batch === Number(q.get('batch'))).map((r) => ({ ...r, legs: legs(`${r.batch}${r.ticket}`) })))
+      }
+      return json(q.get('kind') === 'mixed' ? list : HISTORY)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
+    await within(hist).findByRole('table')
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('kind=mixed'))).toBe(false) // only when asked for
+    await userEvent.click(within(hist).getByRole('button', { name: 'Mixed' }))
+    expect(await within(hist).findByText(/1 of 3 settled mixed accumulators won/)).toBeInTheDocument()
+    expect(within(hist).getByText('2 legs · batch 1 · ticket 2')).toBeInTheDocument()
+    // The first request fails: the row says so, and opening it again asks again.
+    const open = () => within(hist).getByRole('button', { name: /(Show|Hide) legs of ticket 1 of mixed batch 1/ })
+    await userEvent.click(open())
+    expect(await within(hist).findByText(/could not be loaded/)).toBeInTheDocument()
+    await userEvent.click(open())
+    await userEvent.click(open())
+    expect(await within(hist).findByText(/H11 v A11/)).toHaveTextContent('Fri 4 Dec: H11 v A11')
+    // Another ticket of the batch needs no other request.
+    const asked = fetchMock.mock.calls.length
+    await userEvent.click(within(hist).getByRole('button', { name: /Show legs of ticket 2 of mixed batch 1/ }))
+    expect(await within(hist).findByText(/H12 v A12/)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.length).toBe(asked)
+    expect(historyCsv(list).split(/\r?\n/)[0]).toBe('Date,Mixed batch,Size,Ticket,Status,Fair odds,Estimated chance,Won,Lost,Void,Pending')
   })
 
   it('T-2: lists 50 accumulators at a time, and a new filter starts again from 50', async () => {

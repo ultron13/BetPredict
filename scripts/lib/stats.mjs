@@ -32,7 +32,7 @@ import { realPrice } from './track-record.mjs'
  * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result'> & { result?: StatsResult | null, forecasts?: Partial<Record<'market' | 'model', Partial<import('../../shared/forecasts.mjs').FrozenForecast>>> | null }} StatsMatch
  * @typedef {import('../../shared/accumulators.mjs').LegRef & { prob?: number | null }} TicketLeg
  * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null, fairOdds?: number | null, legs: TicketLeg[] }} Ticket
- * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: StatsMatch[] }>, accumulators?: Ticket[], mixed?: { batches?: Array<{ tickets?: Ticket[] }> } }} StatsSlate
+ * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: StatsMatch[] }>, accumulators?: Ticket[], mixed?: { batches?: Array<{ batch?: number, tickets?: Ticket[] }> } }} StatsSlate
  */
 
 /** @returns {Tally} */
@@ -174,30 +174,41 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
 /**
  * Every BetPredict accumulator built in the retained window, newest first, each graded
  * from its slate's ledger with per-leg results. `status` filters ('won', 'lost', …).
- * @param {StatsSlate[]} slates @param {{ status?: string }} [opts]
+ * `kind: 'mixed'` lists the mixed batches' tickets instead (iteration 132), each with its
+ * `batch`. There are twice as many of those as daily ones, so their legs come only when one
+ * batch is asked for (`date` and `batch`), each with its own day.
+ * @param {StatsSlate[]} slates
+ * @param {{ status?: string, kind?: 'daily' | 'mixed', date?: string, batch?: number }} [opts]
  */
-export function accumulatorHistory(slates, { status = undefined } = {}) {
-  /** @type {Array<Record<string, unknown> & { date: string, size: number, ticket: number }>} */
+export function accumulatorHistory(slates, { status = undefined, kind = 'daily', date = undefined, batch = undefined } = {}) {
+  const mixed = kind === 'mixed'
+  const withLegs = !mixed || batch !== undefined
+  /** @type {Array<Record<string, unknown> & { date: string, size: number, ticket: number, batch?: number }>} */
   const out = []
   const seen = new Set()
   for (const slate of slates) {
     if (seen.has(slate.slateDate)) continue
     seen.add(slate.slateDate)
-    for (const a of slate.accumulators || []) {
-      if (a.status !== 'built') continue
+    if (date && slate.slateDate !== date) continue
+    /** @type {Array<{ a: Ticket, n?: number }>} */
+    const tickets = mixed
+      ? (slate.mixed?.batches || []).flatMap((b, i) => (b.tickets || []).map((a) => ({ a, n: b.batch ?? i + 1 })))
+      : (slate.accumulators || []).map((a) => ({ a }))
+    for (const { a, n } of tickets) {
+      if (a.status !== 'built' || (batch !== undefined && n !== batch)) continue
       const g = gradeAccumulator(a, slate)
       if (status && g.status !== status) continue
       out.push({
-        date: slate.slateDate, size: a.size, ticket: a.ticket ?? 1, status: g.status,
+        date: slate.slateDate, ...(mixed ? { batch: n } : {}), size: a.size, ticket: a.ticket ?? 1, status: g.status,
         // Accumulators built from the retired placeholder model: their chance and fair
         // odds came from seeded numbers, so they are withheld (shared/predictions.mjs).
         ...(a.legacy ? { legacy: true, combinedProb: null, fairOdds: null } : { combinedProb: a.combinedProb, fairOdds: a.fairOdds }),
         won: g.won, lost: g.lost, void: g.void, pending: g.pending,
-        legs: a.legs.map((l, i) => ({ sport: l.sport, home: l.home, away: l.away, market: l.market, pick: l.pick, prob: l.prob, result: g.legResults[i] })),
+        ...(withLegs ? { legs: a.legs.map((l, i) => ({ ...(mixed ? { date: l.date ?? slate.slateDate } : {}), sport: l.sport, home: l.home, away: l.away, market: l.market, pick: l.pick, prob: l.prob, result: g.legResults[i] })) } : {}),
       })
     }
   }
-  return out.sort((x, y) => y.date.localeCompare(x.date) || x.size - y.size || x.ticket - y.ticket)
+  return out.sort((x, y) => y.date.localeCompare(x.date) || (y.batch ?? 0) - (x.batch ?? 0) || x.size - y.size || x.ticket - y.ticket)
 }
 
 // ---------------------------------------------------------------------------

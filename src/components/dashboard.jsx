@@ -24,7 +24,7 @@ import TicketsPosted from './TicketsPosted.jsx'
  * @typedef {import('../../scripts/lib/slate.mjs').SlSlate} ViewSlate the stored slate
  * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
  * @typedef {(path: string) => void} Go
- * @typedef {{ accumulators?: Record<string, { won: number, lost: number }> }} AccaRecordStats the part of /api/stats the record line reads
+ * @typedef {{ accumulators?: Record<string, { won: number, lost: number }>, mixedAccumulators?: Record<string, { won: number, lost: number }> }} AccaRecordStats the part of /api/stats the record line reads
  */
 
 /** @param {number} n @param {string | undefined} c */
@@ -213,18 +213,21 @@ function SavedAccumulators({ slip, slate, go }) {
 }
 
 /**
- * The daily accumulators' record in the retained window, wins and losses together (iteration
- * 89: this line showed only the latest winner, with a trophy).
+ * The accumulators' record in the retained window, wins and losses together (iteration 89: this
+ * line showed only the latest winner, with a trophy), the mixed ones named apart (iteration 132).
  * @param {{ stats?: AccaRecordStats | null }} props
  */
 function AccaRecord({ stats }) {
   const { statsLoading } = useSlateContext()
   if (!stats) return statsLoading ? 'Loading the accumulator record…' : 'The accumulator record could not be loaded.'
-  const rows = Object.values(stats.accumulators ?? {})
-  const won = rows.reduce((n, r) => n + r.won, 0)
-  const settled = rows.reduce((n, r) => n + r.won + r.lost, 0)
-  if (!settled) return 'No BetPredict accumulator has settled in the last 31 days.'
-  return `Last 31 days: ${won} of ${settled} settled accumulators won (${ratePct({ won, lost: settled - won })}, ${nText(settled)}).`
+  const text = (/** @type {AccaRecordStats['accumulators'] | undefined} */ bySize, /** @type {string} */ name) => {
+    const rows = Object.values(bySize ?? {})
+    const won = rows.reduce((n, r) => n + r.won, 0)
+    const settled = rows.reduce((n, r) => n + r.won + r.lost, 0)
+    return settled ? `${won} of ${settled} settled ${name} accumulators won (${ratePct({ won, lost: settled - won })}, ${nText(settled)})` : null
+  }
+  const parts = [text(stats.accumulators, 'daily'), text(stats.mixedAccumulators, 'mixed')].filter(Boolean)
+  return parts.length ? `Last 31 days: ${parts.join('; ')}.` : 'No BetPredict accumulator has settled in the last 31 days.'
 }
 
 /** @param {{ slate: ViewSlate, stats?: AccaRecordStats | null, go: Go }} props */

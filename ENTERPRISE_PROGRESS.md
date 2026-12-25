@@ -72,8 +72,8 @@ the football-data.org credit are built (iteration 121). Code that can be built n
 scaffolding,
 a check that keeps third-party scripts out.
 
-**Product (PRODUCT_FEATURES, top of its backlog):** mixed tickets in the track record. (The
-per-source record page is built, iteration 131.)
+**Product (PRODUCT_FEATURES, top of its backlog):** the per-source record page (iteration 131) and
+the mixed tickets' history (iteration 132) are built.
 
 ### Decisions for the owner
 
@@ -1511,6 +1511,13 @@ running fully in production. Not out of scope; not to be started early.
   `scripts/lib/track-record.mjs`), so they count the same picks. It is behind the bot guard and
   closed during a self-exclusion break, like the backtest. The list covers the retained days only:
   the archive keeps no team names. Left open: calibration per source (few sources give a probability).
+- [x] **Mixed accumulators in the history (iteration 132, 2026-12-25).** Their record by size was
+  already on Accumulators (*Mixed track record*, I-23; the README said otherwise), but Bet
+  tracker's history listed daily tickets only, and the Overview's record line said "accumulators"
+  while counting the daily ones. Bet tracker now has *Daily* and *Mixed*; the line names both.
+  Live on 2026-12-25: 764 daily tickets (1.39 MB of JSON) and 1,694 mixed ones over 12 days, so the
+  mixed list loads only when chosen and without its selections; opening a ticket fetches its batch.
+  The two are never added together: batches share selections, so their results are not independent.
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

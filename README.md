@@ -323,8 +323,9 @@ code or an outbound bet action.
   (`stampMixedResults` → `leg.result`).
 - UI: *Predictions* and *Accumulators* have a **Today · Tomorrow · {day after}** switch. A day
   is offered once previews exist for it. *Accumulators* adds **Mixed**, which has a batch
-  picker and shows later days' kick-offs with their date. Mixed tickets are not yet counted
-  in the *Track record* table.
+  picker and shows later days' kick-offs with their date. Mixed tickets have their own
+  record by size there, and *Bet tracker* lists every one of them under **Mixed**, lost ones
+  too; they are counted apart from the daily ones because batches share selections.
 
 ## Accumulator builder and the assistant's tools
 
@@ -895,7 +896,7 @@ npm run server   # http://localhost:3001  (also serves the built SPA from dist/)
 | `GET /api/backtest?sport=&league=&market=&source=&from=&to=` | The backtesting dashboard over the retained history and the archived days before it (each settle run stores every retained day's graded predictions under `archive:ledger:{date}`, kept as last graded once the day leaves the window): every graded prediction (each fixture once, each source / market / pick once per match), filtered by exact `sport`, `league`, `market` group and `source` and by slate dates `from`–`to` (`YYYY-MM-DD`; 400 `invalid_date` / `invalid_date_range` / `invalid_filter`). Returns `overall`, `bySource`, `byMarket`, `byLeague`, `bySport` (each: `won`, `lost`, `void`, `n`, `hitRate` with 95 % Wilson `ci`, `staked`, `profit` and `yield` with a 95 % t-interval `yieldCi`, at one unit per pick with a bookmaker or quoted price; `clv`, the mean closing-line value of priced result picks, and of over/under picks on the closing totals line, against the margin-free consensus in the last odds snapshot before kick-off, `beatClose`, the share above zero, and `clvN`), `daily` (profit and running total) `facets` (the values each filter can take) and `history` (`archive`: `ok`, `none` or `unavailable`; `archivedDays`; `windowFrom`, the oldest retained date) |
 | `GET /api/source-record?source=` | One source's record: the backtest report over its own graded picks (retained and archived days), plus its latest 20 graded picks with match, price, grade, score and when each was first seen. 404 for an id that is not a source of picks |
 | `GET /api/sports?date=` | Sport list + counts for a date |
-| `GET /api/accumulators/history?status=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise) |
+| `GET /api/accumulators/history?status=&kind=` | BetPredict accumulators in the retained window, newest first, graded with per-leg results; `status` = won, lost, void or pending (400 otherwise). `kind=mixed`: the mixed tickets instead, each with its `batch` and without its legs; add `date=YYYY-MM-DD&batch=1..6` for one batch with its legs, each with its own `date` |
 | `GET /api/assistant` | Whether the AI assistant is configured, and which model it uses |
 | `POST /api/assistant` | `{ messages, date?, focusId?, slip? }` → a reply grounded in that slate; with tool calls the assistant may return a changed `slip` and the `actions` it took (`ASSISTANT_RATE_PER_MIN`, default 10; 64 KB body limit). With `Accept: text/event-stream` the answer is Server-Sent Events: `delta` events (`{ round, text }`) as the model writes, a `step` event (`{ tool, ok }`) for each tool the assistant runs, then `done` (the same body as the JSON reply) or `error` (`{ error }`). Invalid requests still get JSON errors before any streaming |
 | `POST /api/assistant/stop` | `{ askId }` (the UUID sent with the question) ends that answer: 204. The app sends it when the assistant is closed |
