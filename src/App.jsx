@@ -100,14 +100,16 @@ export const ROUTES = [
 ]
 
 /** The legal pages: drafts for administrators until published, then open to all, before the 18+ question too. */
-const LEGAL_ROUTES = [['/privacy', 'Privacy', 'What we keep about you, and why'], ['/terms', 'Terms of use', 'The rules for using BetPredict'], ['/cookies', 'Cookies and browser storage', 'What the site keeps in your browser']]
-  .map(([path = '', label = '', description = '']) => ({ path, label, description, Page: Legal, Icon: Scale, standalone: LEGAL_PUBLISHED, noSlate: true, requires: LEGAL_PUBLISHED ? undefined : 'admin', draft: !LEGAL_PUBLISHED }))
+const LEGAL_ROUTES = /** @type {Array<[string, string, string]>} */ ([['/privacy', 'Privacy', 'What we keep about you, and why'], ['/terms', 'Terms of use', 'The rules for using BetPredict'], ['/cookies', 'Cookies and browser storage', 'What the site keeps in your browser'], ['/paia', 'Access to information', 'How to ask for our records']])
+  .map(([path, label, description]) => ({ path, label, description, Page: Legal, Icon: Scale, standalone: LEGAL_PUBLISHED, noSlate: true, requires: LEGAL_PUBLISHED ? undefined : 'admin', draft: !LEGAL_PUBLISHED }))
 /**
  * @typedef {{ path: string, label: string, Icon: typeof Scale, Page: unknown, description: string, group?: string, requires?: string,
  *   draft?: boolean, noSlate?: boolean, standalone?: boolean, slateOptional?: boolean, slateLater?: boolean }} Route
  * @type {Route[]}
  */
 const ALL_ROUTES = [...ROUTES, ...LEGAL_ROUTES]
+/** Linked from the foot of every page; the legal pages once they are published. */
+const FOOT_LINKS = [{ path: '/health', label: 'Service status' }, ...(LEGAL_PUBLISHED ? LEGAL_ROUTES : [])]
 
 // Query params that survive moving between sections.
 const CARRY = ['date']
@@ -461,9 +463,8 @@ export default function App() {
             <p>
               Gambling involves financial risk. Predictions are aggregated opinions, not guarantees, and past accuracy does not predict future
               results. Bookmaker probabilities are market prices, not expert views; model picks come from a transparent algorithm. 18+.{' '}
-              <RgLink go={go}>Responsible gambling and free support</RgLink>.{' '}
-              <a href="/health" onClick={(e) => { e.preventDefault(); go('/health') }}>Service status</a>.
-              {LEGAL_PUBLISHED && LEGAL_ROUTES.map((r) => <Fragment key={r.path}>{' '}<a href={r.path} onClick={(e) => { e.preventDefault(); go(r.path) }}>{r.label}</a>.</Fragment>)}
+              <RgLink go={go}>Responsible gambling and free support</RgLink>.
+              {FOOT_LINKS.map((r) => <span key={r.path}> <a href={r.path} onClick={(e) => { e.preventDefault(); go(r.path) }}>{r.label}</a>.</span>)}
             </p>
           </footer>
         </div>

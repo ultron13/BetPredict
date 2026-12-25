@@ -65,9 +65,10 @@ Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme,
 | **Service status** | Is the service up, are predictions fresh and results coming in (linked from the footer); the API, Redis, backup, statistics and retention checks for administrators |
 | **Admin** | Administrators only: refresh now, data quality, source switches, fetch runs, users and assistant settings (see *Admin console* below) |
 | **Responsible gambling** | What BetPredict is and is not, staying in control, warning signs and free support; reachable without the 18+ gate |
-| **Privacy** | Draft, for administrators only (linked from **Admin**; not found for anyone else): what is kept about a person, why, for how long, who receives it, and their rights. Completing and publishing the three legal pages: [docs/LEGAL_PAGES.md](docs/LEGAL_PAGES.md) |
+| **Privacy** | Draft, for administrators only (linked from **Admin**; not found for anyone else): what is kept about a person, why, for how long, who receives it, and their rights. Completing and publishing the four legal pages: [docs/LEGAL_PAGES.md](docs/LEGAL_PAGES.md) |
 | **Terms of use** | Draft, as above: what BetPredict is and is not, who may use it, and the rules |
 | **Cookies and browser storage** | Draft, as above: every cookie and storage key, checked against the code by a test |
+| **Access to information** | Draft, as above: the PAIA manual, which South African law asks of every private body. Which records are held, how to ask for one, the fees and time limits, and what to do if refused |
 
 ## Global product experience & visual language
 

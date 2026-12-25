@@ -7,7 +7,7 @@
  * administrator sees them, and to everyone else they are not found. docs/LEGAL_PAGES.md lists what
  * publishing needs; tests/scripts/legal.test.mjs refuses it while a detail is missing.
  */
-export const LEGAL_PATHS = ['/privacy', '/terms', '/cookies']
+export const LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/paia']
 export const LEGAL_PUBLISHED = /** @type {boolean} */ (false)
 /**
  * The version of the terms people accept, by date (iteration 136). Once the pages are published a new

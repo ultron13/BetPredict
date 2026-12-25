@@ -4,6 +4,7 @@
 .legal-table td { vertical-align: top; white-space: normal; }
 .legal-table code { overflow-wrap: anywhere; }
 .legal .prose-list { margin-top: 12px; }
+.legal ol.prose-list { list-style: decimal; }
 
 /* Phones: each row is a card, so no column is cut off. */
 @media (max-width: 700px) {

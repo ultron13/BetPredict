@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import App from '../../src/App.jsx'
-import { Privacy, Terms, Cookies } from '../../src/pages/Legal.jsx'
-import { BROWSER_ITEMS, DETAILS } from '../../shared/legal.mjs'
+import { Privacy, Terms, Cookies, Paia } from '../../src/pages/Legal.jsx'
+import { BROWSER_ITEMS, DETAILS, SERVER_RECORDS, RECIPIENTS } from '../../shared/legal.mjs'
 
 // The state before publishing, whatever shared/pages.mjs says; legal-published.test.jsx has the other.
 vi.mock('../../shared/pages.mjs', async (load) => ({ .../** @type {object} */ (await load()), LEGAL_PUBLISHED: false }))
@@ -29,7 +29,7 @@ describe('who sees a draft', () => {
     if (role) await screen.findByRole('button', { name: /^Account:/ })
     expect(await screen.findByText("This page doesn't exist")).toBeInTheDocument()
     expect(document.title).toBe('Not found · BetPredict')
-    expect(document.querySelector('a[href="/privacy"], a[href="/terms"], a[href="/cookies"]')).toBeNull()
+    expect(document.querySelector('a[href="/privacy"], a[href="/terms"], a[href="/cookies"], a[href="/paia"]')).toBeNull()
   })
   it('an administrator reads it, marked as a draft, and follows its links', async () => {
     open('admin', '/privacy')
@@ -42,7 +42,7 @@ describe('who sees a draft', () => {
 
 describe('the text', () => {
   it('shows every missing detail as a marked gap on one of the pages', () => {
-    const { container } = render(<><Privacy /><Terms /></>)
+    const { container } = render(<><Privacy /><Terms /><Paia /></>)
     const gaps = [...container.querySelectorAll('mark')].map((m) => m.textContent)
     for (const d of Object.values(DETAILS).filter((x) => !x.value)) expect(gaps).toContain(`[${d.who === 'lawyer' ? 'Lawyer' : 'Owner'} to add: ${d.ask}]`)
   })
@@ -53,6 +53,15 @@ describe('the text', () => {
       render(<Terms />)
       expect(screen.getByText(/BetPredict is run by Example \(Pty\) Ltd/)).toBeInTheDocument()
     } finally { DETAILS.operator.value = was }
+  })
+  it('the PAIA manual names each part the Regulator asks for, and the same records and companies as Privacy', () => {
+    render(<Paia />)
+    for (const name of ['Who to contact', "The Regulator's guide to PAIA", 'What you can see without asking', 'Records available under other laws', 'What records we hold', 'Personal information', 'How to ask for a record', 'If you disagree with our answer', 'Getting this manual']) expect(screen.getByRole('heading', { name })).toBeInTheDocument()
+    const kept = within(screen.getByRole('table', { name: 'Information kept on our servers' }))
+    for (const r of SERVER_RECORDS) expect(kept.getByText(r.what)).toBeInTheDocument()
+    const who = within(screen.getByRole('table', { name: 'Companies that handle information for us' }))
+    for (const r of RECIPIENTS) expect(who.getByText(r.who)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Form 2' })).toHaveAttribute('href', 'https://inforegulator.org.za/paia-forms/')
   })
   it('lists each cookie and storage key', () => {
     render(<Cookies />)
