@@ -30,7 +30,7 @@ import { closingValue } from '../../shared/closing.mjs'
  * The slate fields the ledger reads (stored slates carry more).
  * @typedef {import('../../shared/predictions.mjs').Tip} Tip
  * @typedef {{ id: string, home?: string | null, away?: string | null, league?: unknown, tips?: Tip[],
- *   result?: { tipResults?: unknown } | null, closing?: import('../../shared/closing.mjs').Closing | null }} TrMatch
+ *   kickoffUtc?: string | null, result?: { tipResults?: unknown, score?: string | null } | null, closing?: import('../../shared/closing.mjs').Closing | null }} TrMatch
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
  * @typedef {import('../../shared/predictions.mjs').TipGrade} Grade
  * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
@@ -54,19 +54,16 @@ const r4 = (/** @type {number} */ x) => Math.round(x * 1e4) / 1e4
 const r2 = (/** @type {number} */ x) => Math.round(x * 100) / 100
 
 /**
- * One row per graded prediction: { date, sport, league, source, market, grade, odds, fixture },
- * `odds` null when the pick has no real price.
+ * Every graded prediction with its match: the one walk behind the ledger and `recentPicks`, so
+ * a source's list of picks and its totals count the same ones.
  * @param {Array<TrSlate | null | undefined>} allSlates
- * @returns {LedgerRow[]}
+ * @returns {Generator<{ date: string, sport: string, match: TrMatch, tip: Tip, grade: Grade, fixture: string }>}
  */
-export function trackRecordLedger(allSlates) {
+function* gradedPicks(allSlates) {
   const present = allSlates.filter(/** @returns {s is TrSlate} */ (s) => Boolean(s))
   const ids = fixtureIdentities(/** @type {import('../../shared/identity.mjs').Slate[]} */ (/** @type {unknown} */ (present)))
-  const slates = dedupeSlates(present, ids)
-  /** @type {LedgerRow[]} */
-  const rows = []
   const seenMatches = new Set()
-  for (const slate of slates) {
+  for (const slate of dedupeSlates(present, ids)) {
     for (const sport of slate.sports ?? []) {
       for (const m of sport.matches ?? []) {
         const mk = occurrenceKey(slate.slateDate, sport.key, m.id)
@@ -75,28 +72,63 @@ export function trackRecordLedger(allSlates) {
         const grades = m.result?.tipResults
         if (!Array.isArray(grades)) continue
         const seenTips = new Set()
-        ;(m.tips ?? []).forEach((t, i) => {
+        for (const [i, t] of (m.tips ?? []).entries()) {
           const grade = /** @type {Grade} */ (grades[i])
-          if (!TIP_GRADES.has(grade) || t.retired) return
+          if (!TIP_GRADES.has(grade) || t.retired) continue
           const tk = `${t.source}|${t.market}|${t.pick}`.toLowerCase()
-          if (seenTips.has(tk)) return
+          if (seenTips.has(tk)) continue
           seenTips.add(tk)
-          rows.push({
-            date: slate.slateDate,
-            sport: sport.key,
-            league: typeof m.league === 'string' && m.league.trim() ? m.league.trim() : UNKNOWN_LEAGUE,
-            source: /** @type {string} */ (t.source),
-            market: marketGroup(t, m.home, m.away),
-            grade,
-            odds: realPrice(t),
-            fixture: ids.idOf.get(mk) ?? mk,
-            clv: closingValue(t, m),
-          })
-        })
+          yield { date: slate.slateDate, sport: sport.key, match: m, tip: t, grade, fixture: ids.idOf.get(mk) ?? mk }
+        }
       }
     }
   }
-  return rows
+}
+
+/** How many picks a source's record page lists. */
+export const RECENT_PICKS = 20
+
+/**
+ * Each source's latest graded picks, newest first (the source record page, iteration 131). From
+ * the retained slates only: the archive keeps no team names.
+ * @param {Array<TrSlate | null | undefined>} allSlates @param {number} [limit]
+ */
+export function recentPicks(allSlates, limit = RECENT_PICKS) {
+  const all = [...gradedPicks(allSlates)].map(({ date, sport, match: m, tip, grade }) => {
+    const t = /** @type {Tip & { firstSeenAt?: string | null, retrievedAt?: string | null }} */ (tip)
+    return {
+      source: /** @type {string} */ (t.source), date, sport, id: m.id, home: m.home ?? null, away: m.away ?? null,
+      kickoffUtc: m.kickoffUtc ?? null, market: t.market ?? null, pick: String(t.pick ?? ''), odds: realPrice(t), grade,
+      score: m.result?.score ?? null, firstSeenAt: t.firstSeenAt ?? t.retrievedAt ?? null,
+    }
+  }).sort((a, b) => b.date.localeCompare(a.date) || String(b.kickoffUtc ?? '').localeCompare(String(a.kickoffUtc ?? '')))
+  /** @type {Map<string, typeof all>} */
+  const out = new Map()
+  for (const p of all) {
+    const list = out.get(p.source) ?? []
+    if (list.length < limit) out.set(p.source, [...list, p])
+  }
+  return out
+}
+
+/**
+ * One row per graded prediction: { date, sport, league, source, market, grade, odds, fixture },
+ * `odds` null when the pick has no real price.
+ * @param {Array<TrSlate | null | undefined>} allSlates
+ * @returns {LedgerRow[]}
+ */
+export function trackRecordLedger(allSlates) {
+  return [...gradedPicks(allSlates)].map(({ date, sport, match: m, tip: t, grade, fixture }) => ({
+    date,
+    sport,
+    league: typeof m.league === 'string' && m.league.trim() ? m.league.trim() : UNKNOWN_LEAGUE,
+    source: /** @type {string} */ (t.source),
+    market: marketGroup(t, m.home, m.away),
+    grade,
+    odds: realPrice(t),
+    fixture,
+    clv: closingValue(t, m),
+  }))
 }
 
 /**

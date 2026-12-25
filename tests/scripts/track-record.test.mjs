@@ -1,6 +1,6 @@
 // Phase 3: the backtesting ledger and report (scripts/lib/track-record.mjs).
 import { describe, it, expect } from 'vitest'
-import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate } from '../../scripts/lib/track-record.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate, recentPicks } from '../../scripts/lib/track-record.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
 const football = (matches) => ({ key: 'football', name: 'Football', icon: '⚽', count: matches.length, matches })
@@ -185,5 +185,30 @@ describe('closing-line value in the backtest (iteration 51)', () => {
     expect(isLedgerRow({ ...old, clv: null })).toBe(true)
     expect(isLedgerRow({ ...old, clv: '0.1' })).toBe(false)
     expect(isLedgerRow({ ...old, clv: Infinity })).toBe(false)
+  })
+})
+
+describe('recentPicks (iteration 131)', () => {
+  it('lists each source’s graded picks, newest first, with the match and when the pick was first seen', () => {
+    const at = '2026-12-01T06:00:00Z'
+    const seen = slate('2026-12-03', [football([
+      graded('d', 'Leeds', 'Hull', [tip('sm', 'Match Result', 'Leeds to win', { firstSeenAt: at, retrievedAt: '2026-12-02T06:00:00Z' })], ['won'], { kickoffUtc: '2026-12-03T15:00:00Z' }),
+    ])])
+    const recent = recentPicks([...slates, seen])
+    const sm = recent.get('sm') ?? []
+    expect(sm.map((p) => [p.date, p.home, p.pick, p.grade])).toEqual([
+      ['2026-12-03', 'Leeds', 'Leeds to win', 'won'],
+      ['2026-12-02', 'Fulham', 'Draw', 'void'],
+      ['2026-12-01', 'Arsenal', 'Arsenal to win', 'won'],
+    ])
+    expect(sm[0]).toMatchObject({ id: 'd', sport: 'football', away: 'Hull', market: 'Match Result', score: '1-0', firstSeenAt: at, kickoffUtc: '2026-12-03T15:00:00Z', odds: null })
+    expect(sm[1].odds).toBe(3.2)
+    expect(recent.get('model')?.map((p) => p.date)).toEqual(['2026-12-01']) // the retired pick is not listed
+    expect(recent.get('model')?.[0].odds).toBeNull() // never the model's own fair price
+    expect(recentPicks([...slates, seen], 1).get('sm')).toHaveLength(1)
+  })
+  it('counts the same picks as the ledger', () => {
+    const n = [...recentPicks(slates, 1000).values()].reduce((s, l) => s + l.length, 0)
+    expect(n).toBe(trackRecordLedger(slates).length)
   })
 })

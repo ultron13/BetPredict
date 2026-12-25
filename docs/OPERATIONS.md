@@ -54,7 +54,7 @@ It also checks the live headers (S-12), and `/api/slate`'s size against its budg
 `config/budgets.json` (S-13).
 
 It is read-only: page loads and GETs, no sign-in and no writes. It takes about three
-minutes (28 checks): it waits 5 s before each page, to stay within the site's own rate limits.
+minutes (30 checks): it waits 5 s before each page, to stay within the site's own rate limits.
 A check that fails is tried once more; one that then passes is listed as `flaky` and is no
 alarm. It stops after five failures.
 - **To check another deployment,** for example a preview: `SMOKE_URL=https://<preview>

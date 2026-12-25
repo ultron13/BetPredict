@@ -65,7 +65,7 @@ describe('bot guard on the API', () => {
     expect((await request(a).get('/api/live').set('User-Agent', 'curl/8.5.0')).status).toBe(200)
     expect((await request(a).get('/api/auth/me').set('User-Agent', 'curl/8.5.0')).status).toBe(401)
     expect((await request(a).post('/api/stats').set('User-Agent', 'curl/8.5.0')).body.type).not.toBe(problemType('automated_client')) // not a read
-    expect([...PROTECTED_PATHS]).toEqual(expect.arrayContaining(['/api/slate', '/api/stats', '/api/backtest', '/api/dates']))
+    expect([...PROTECTED_PATHS]).toEqual(expect.arrayContaining(['/api/slate', '/api/stats', '/api/backtest', '/api/source-record', '/api/dates']))
   })
 
   it('limits bursts of prediction reads per client with a 429 and RateLimit headers', async () => {

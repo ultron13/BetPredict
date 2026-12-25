@@ -174,6 +174,30 @@ describe('API', () => {
     expect(plain.body.history).toMatchObject({ archive: 'none', archivedDays: 0, windowFrom: '2026-12-01' })
   })
 
+  it('GET /api/source-record gives one source’s record and latest picks, and knows its sources (iteration 131)', async () => {
+    const tips = [
+      { source: 'sa', market: 'Match Result', pick: 'Lyon to win', firstSeenAt: '2026-12-02T06:00:00Z' },
+      { source: 'oddsapi', market: 'Match Result', pick: 'Lyon to win', odds: 2.5, oddsKind: 'bookmaker' },
+    ]
+    const m = match({ id: 'bt', home: 'Lyon', away: 'Nice', league: 'Ligue 1', tips, result: { status: 'won', score: '1-0', tip: tips[0], tipResults: ['won', 'won'] } })
+    const row = { date: '2026-11-20', sport: 'football', league: 'Serie A', source: 'sa', market: 'Match Result', grade: 'lost', odds: null, fixture: 'f' }
+    const store = fakeStore({ '2026-12-03': slate('2026-12-03', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [m] }]) }, { getLedgerArchive: async () => [{ date: '2026-11-20', rows: [row] }] })
+    const app = createApp({ store })
+    const res = await request(app).get('/api/source-record?source=sa')
+    expect(res.status).toBe(200)
+    expect(res.headers['cache-control']).toMatch(/max-age/)
+    expect(res.body).toMatchObject({ source: 'sa', windowDays: 31, overall: { won: 1, lost: 1, n: 2, staked: 0 }, history: { archivedDays: 1 }, facets: { from: '2026-11-20', to: '2026-12-03', sources: ['sa'] } })
+    expect(res.body.recent).toEqual([expect.objectContaining({ home: 'Lyon', away: 'Nice', pick: 'Lyon to win', grade: 'won', score: '1-0', firstSeenAt: '2026-12-02T06:00:00Z' })])
+    // The same numbers as the backtest filtered to the source.
+    expect((await request(app).get('/api/backtest?source=sa')).body.overall).toEqual(res.body.overall)
+    // A source that never had a graded pick is a real page with an empty record.
+    const empty = await request(app).get('/api/source-record?source=model')
+    expect(empty.body).toMatchObject({ source: 'model', overall: { n: 0 }, recent: [] })
+    expect((await request(app).get('/api/source-record?source=nope')).status).toBe(404)
+    expect((await request(app).get('/api/source-record')).status).toBe(404)
+    expect((await request(app).get('/api/source-record?source=sa&source=sm')).status).toBe(404)
+  })
+
   it('GET /api/stats?days= limits the window and rejects other periods', async () => {
     const app = createApp({ store: fakeStore(data) })
     const week = await request(app).get('/api/stats?days=7')

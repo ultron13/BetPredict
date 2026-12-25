@@ -9,6 +9,7 @@
  *   GET /api/dates         retained dates (last ~31d) with W/L/void/pending counts
  *   GET /api/slate?date=   slate for a date (defaults to the most recent); &tickets=count: without its tickets, with their count (S-14); &legs=packed: legs' match details sent once
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
+ *   GET /api/source-record?source=  one source's graded record and its latest picks
  *   GET /api/sports?date=  lightweight sport list + counts for a date
  *   GET  /api/accumulators/history?status=  BetPredict accumulators in the retained window, graded
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
@@ -43,7 +44,8 @@ import { join } from 'node:path'
 import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
-import { trackRecordLedger, backtestReport, parseBacktestQuery, withArchive } from '../scripts/lib/track-record.mjs'
+import { SOURCES } from '../shared/sources.mjs'
+import { trackRecordLedger, recentPicks, backtestReport, parseBacktestQuery, withArchive } from '../scripts/lib/track-record.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
 import { normalizeSlate } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
@@ -520,6 +522,29 @@ export function createApp({
     res.set(PUBLIC_CACHE).json(await statsFor(days))
   }))
 
+  // Every graded prediction with each source's latest ones, built once per cache period.
+  const loadLedger = () => cached('backtest:ledger', async () => {
+    const { dates, slates } = await loadRetained()
+    const live = trackRecordLedger(slates)
+    const windowFrom = dates.length ? [...dates].sort()[0] : null
+    /** @type {'ok' | 'none' | 'unavailable'} */
+    let archive = 'none'
+    /** @type {Array<{ date: string, rows: unknown[] }>} */
+    let archived = []
+    if (store.getLedgerArchive) {
+      try {
+        archived = await store.getLedgerArchive(windowFrom ? { before: windowFrom } : {})
+        archive = 'ok'
+      } catch (e) {
+        archive = 'unavailable'
+        log('warn', 'ledger_archive_failed', { error: e instanceof Error ? e.message : String(e) })
+      }
+    }
+    const merged = withArchive(archived, live, windowFrom)
+    if (merged.dropped) log('warn', 'ledger_archive_rows_dropped', { dropped: merged.dropped })
+    return { rows: merged.rows, recent: recentPicks(slates), history: { archive, archivedDays: merged.archivedDays, windowFrom } }
+  })
+
   // The backtesting dashboard (Phase 3): every graded prediction over the retained history and
   // the archived days before it (written at settlement), filtered by sport, league, market,
   // source and slate dates, with hit rate and flat-stake yield (scripts/lib/track-record.mjs).
@@ -531,28 +556,21 @@ export function createApp({
     const filters = /** @type {import('../scripts/lib/track-record.mjs').BacktestFilters} */ (q.filters)
     const key = `backtest:${JSON.stringify(Object.entries(filters).sort())}`
     const body = await cached(key, async () => {
-      const { rows, history } = await cached('backtest:ledger', async () => {
-        const { dates, slates } = await loadRetained()
-        const live = trackRecordLedger(slates)
-        const windowFrom = dates.length ? [...dates].sort()[0] : null
-        /** @type {'ok' | 'none' | 'unavailable'} */
-        let archive = 'none'
-        /** @type {Array<{ date: string, rows: unknown[] }>} */
-        let archived = []
-        if (store.getLedgerArchive) {
-          try {
-            archived = await store.getLedgerArchive(windowFrom ? { before: windowFrom } : {})
-            archive = 'ok'
-          } catch (e) {
-            archive = 'unavailable'
-            log('warn', 'ledger_archive_failed', { error: e instanceof Error ? e.message : String(e) })
-          }
-        }
-        const merged = withArchive(archived, live, windowFrom)
-        if (merged.dropped) log('warn', 'ledger_archive_rows_dropped', { dropped: merged.dropped })
-        return { rows: merged.rows, history: { archive, archivedDays: merged.archivedDays, windowFrom } }
-      })
+      const { rows, history } = await loadLedger()
       return jsonBody({ updatedAt: new Date().toISOString(), windowDays: RETAIN_DAYS, history, ...backtestReport(rows, filters) })
+    })
+    sendBody(req, res.set(PUBLIC_CACHE), body)
+  }))
+
+  // One source's public record (iteration 131): the backtest report over its own picks, and its
+  // latest graded picks with when each was first seen.
+  const RECORD_SOURCES = new Set([...SOURCES.flatMap((x) => x.tipSources), 'model'])
+  app.get('/api/source-record', route(async (req, res) => {
+    const source = req.query.source
+    if (typeof source !== 'string' || !RECORD_SOURCES.has(source)) return res.status(404).json({ error: 'not_found', message: 'source must be the id of a source that gives picks' })
+    const body = await cached(`source-record:${source}`, async () => {
+      const { rows, recent, history } = await loadLedger()
+      return jsonBody({ updatedAt: new Date().toISOString(), source, windowDays: RETAIN_DAYS, history, ...backtestReport(rows.filter((r) => r.source === source)), recent: recent.get(source) ?? [] })
     })
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))

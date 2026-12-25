@@ -30,7 +30,7 @@ export const BURST_WINDOW_MS = 10_000
 export const DEFAULT_BURST_LIMIT = 40
 
 /** The public prediction reads (exact paths under /api; query strings do not matter). */
-export const PROTECTED_PATHS = new Set(['/api/slate', '/api/sports', '/api/dates', '/api/stats', '/api/backtest', '/api/accumulators/history'])
+export const PROTECTED_PATHS = new Set(['/api/slate', '/api/sports', '/api/dates', '/api/stats', '/api/backtest', '/api/source-record', '/api/accumulators/history'])
 
 // HTTP client libraries and command-line tools, matched at the start of the User-Agent or as a
 // product token. Kept to clients that announce themselves; anything posing as a browser passes

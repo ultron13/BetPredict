@@ -3,7 +3,7 @@
 // e2e run, that each check fails on the fault it is for). Read-only: page loads and GETs only.
 
 /** Every public page (App.jsx routes without `requires`; /admin only shows its sign-in notice). */
-export const PUBLIC_PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/health']
+export const PUBLIC_PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/source-record?source=sa', '/health']
 export const SMOKE_WIDTHS = [1280, 375]
 /**
  * The wait before each page. The pages one after another made more API requests than the live
