@@ -1537,6 +1537,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Admin names the coming days a source could not be read for (iteration 142, 2026-12-25).** Statarea is read for today and
+  the days ahead; a failed page for a coming day was in the run's report as text no page read, under a green "Retrieved".
+  `scrapeStatarea` now reports the dates (`aheadFailed`), and Admin shows "Partial" and "Coming days not read: ..." in Sources,
+  Data quality and a run's details. The stored status stays the source's own day's, which drift detection compares.
+  - Debt: when validation drops an entry, `withCheck` (`scripts/lib/feed-validation.mjs`) counts every accepted entry, so
+    Statarea's item count then includes the coming days'.
 - [x] **The automated review has its own instructions (iteration 141, 2026-12-25).** The ready-made plugin posted "No issues
   found" after seconds. `.github/workflows/claude-code-review.yml` now tells the reviewer what BetPredict is, to read the
   whole diff, open every changed code file and look up its users, and where to look hardest; it always ends with a summary of
@@ -1551,7 +1557,7 @@ running fully in production. Not out of scope; not to be started early.
   - Fixed: Escape with one dialog over another closed both (`src/hooks/useFocusTrap.js`; seen live: palette over sign-in).
   - Fixed: a source whose picks are all in the archive was headed "The last 0, newest first".
   - Checked by script: fractional and American odds for every price from 1.01 to 50.00 are within a cent of the decimal one.
-  - Debt: when Statarea's page for a later day fails, `aheadError` is in the source's report but no page shows it; only the log does.
+  - Debt found: a failed read of Statarea's page for a coming day showed only in the log (closed, iteration 142).
 - [x] **A green review check means a review was posted (iteration 139, 2026-12-25).**
   - Found: 9 of the pull requests 352 to 365 had a green `claude-review` and no review (352, 354, 356, 357, 358, 360, 361, 363,
     365). The review plugin first asks a small model whether a review is needed, and ends without a word if it says no.

@@ -4,12 +4,12 @@ import { apiCall } from './http.js'
 
 // What each admin endpoint answers, as far as the Admin page reads it (server/admin.mjs).
 /**
- * @typedef {{ status?: string, count?: number | null, error?: string | null }} SourceRun a source's last fetch
+ * @typedef {{ status?: string, count?: number | null, error?: string | null, aheadFailed?: string[] }} SourceRun a source's last fetch; `aheadFailed`: coming days it could not be read for
  * @typedef {{ id: string, name: string, kind?: string, configured?: boolean, envVar?: string | null, enabled: boolean,
  *   lastRun?: SourceRun | null }} AdminSource
  * @typedef {{ id: string, type?: string, status?: string, startedAt?: string | null, durationMs?: number | null,
  *   error?: string | null }} AdminJob a fetch run
- * @typedef {{ status?: string, count?: number | null, retries?: number, ms?: number | null, error?: string | null }} JobSourceReport
+ * @typedef {{ status?: string, count?: number | null, retries?: number, ms?: number | null, error?: string | null, aheadFailed?: string[] }} JobSourceReport
  * @typedef {{ rejected: number, conflicts: number, reasons?: string[] }} JobValidation results validation in a settle run
  * @typedef {{ settled?: number, backfilled?: number, days?: number, finals?: number, sources?: Record<string, number>,
  *   validation?: JobValidation, sourceErrors?: number, archivedDays?: number | null }} SettleJobMeta a settle run's totals (scripts/settle.mjs)
@@ -25,7 +25,7 @@ import { apiCall } from './http.js'
  *   matches?: number, unlisted?: number, unpriced?: number, withoutProbabilities?: number, withoutPredictions?: number,
  *   unsettledPast?: number, pastMatches?: number, retainedDays?: number, noResultSource?: number | null,
  *   coverageGaps?: Array<{ sport: string, competition: string, noSource: number, tipped: number }>,
- *   sourcesWithProblems: Array<{ id: string, status?: string, error?: string | null }> }} Quality
+ *   sourcesWithProblems: Array<{ id: string } & SourceRun> }} Quality
  * @typedef {{ id: string, email: string, role: string, disabled?: boolean, excludedUntil?: string | null,
  *   mfaEnabled?: boolean, createdAt?: string }} AdminUser
  * @typedef {{ 'assistant.enabled'?: boolean, 'assistant.model'?: string | null, 'assistant.ratePerMin'?: number | null,

@@ -393,7 +393,8 @@ describe('a page in a far-off zone (production is served New York time)', () => 
 
     stubNetwork([...pages('America/New_York').slice(0, 3), [url(15), { status: 404, body: '' }]])
     const part = await scrapeStatarea('2026-12-13', { ahead })
-    expect(part.report).toMatchObject({ status: 'ok', count: 1, ahead: { '2026-12-14': 1, '2026-12-15': 0 }, aheadError: expect.stringMatching(/2026-12-15/) })
+    expect(part.report).toMatchObject({ status: 'ok', count: 1, ahead: { '2026-12-14': 1, '2026-12-15': 0 }, aheadFailed: ['2026-12-15'] })
+    expect((await (stubNetwork(pages('America/New_York')), scrapeStatarea('2026-12-13', { ahead }))).report).not.toHaveProperty('aheadFailed')
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   }, 15000)

@@ -8,7 +8,7 @@ import { ProviderStatus } from '../components/ProviderStatus.jsx'
 import { admin } from '../lib/admin.js'
 import { assistantStatus } from '../lib/assistantStatus.js'
 import { useAuth } from '../hooks/useAuth.js'
-import { fmtDateTime, fmtInt } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtInt } from '../lib/format.js'
 import { LEGAL_PUBLISHED } from '../../shared/pages.mjs'
 import { missingDetails } from '../../shared/legal.mjs'
 
@@ -88,6 +88,26 @@ function useAction(after) {
   return { busy, notice, run }
 }
 
+/**
+ * How a source's run went: its status, "Partial" when its own day was read but not every coming one
+ * (iteration 142: only the log said so), and what went wrong in words.
+ * @param {import('../lib/admin.js').SourceRun} run
+ */
+function runView(run) {
+  const days = run.aheadFailed ?? []
+  return {
+    status: run.status === 'ok' && days.length ? 'partial' : run.status ?? 'unreported',
+    problem: [run.error, days.length ? `Coming days not read: ${days.map((d) => fmtDateShort(d)).join(', ')}` : null].filter(Boolean).join('. '),
+  }
+}
+
+/** @param {{ run?: import('../lib/admin.js').SourceRun | null }} props */
+function LastRun({ run }) {
+  if (!run) return <span className="muted">No run recorded</span>
+  const { status, problem } = runView(run)
+  return <><ProviderStatus status={status} />{problem && <> <span className="muted">{problem}</span></>}</>
+}
+
 function SourcesPanel() {
   const load = useLoad(admin.sources)
   const act = useAction(load.reload)
@@ -103,7 +123,7 @@ function SourcesPanel() {
                 <tr key={s.id}>
                   <th scope="row">{s.name}{!s.configured && <span className="muted"> · needs {s.envVar}</span>}</th>
                   <td>{s.kind}</td>
-                  <td>{s.lastRun ? <><ProviderStatus status={s.lastRun.status ?? 'unreported'} />{s.lastRun.error && <span className="muted"> {s.lastRun.error}</span>}</> : <span className="muted">No run recorded</span>}</td>
+                  <td><LastRun run={s.lastRun} /></td>
                   <td className="num">{s.lastRun ? fmtInt(s.lastRun.count) : '—'}</td>
                   <td>
                     <button
@@ -227,7 +247,10 @@ function QualityPanel({ load }) {
             )}
             {q.sourcesWithProblems.length > 0 && (
               <ul className="admin-list">
-                {q.sourcesWithProblems.map((s) => <li key={s.id}><ProviderStatus status={s.status ?? 'unreported'} /> {s.id}{s.error ? `: ${s.error}` : ''}</li>)}
+                {q.sourcesWithProblems.map((s) => {
+                  const { status, problem } = runView(s)
+                  return <li key={s.id}><ProviderStatus status={status} /> {s.id}{problem ? `: ${problem}` : ''}</li>
+                })}
               </ul>
             )}
           </>
@@ -303,8 +326,8 @@ function JobRow({ job }) {
               : settle ? <SettleDetail meta={settle} />
               : sources.length ? (
                 <ul className="admin-list">
-                  {sources.map(([id, r]) => (
-                    <li key={id}><ProviderStatus status={r.status ?? 'unreported'} /> {id}: {fmtInt(r.count)} items{r.retries ? `, ${r.retries} retries` : ''}{r.ms != null ? `, ${(r.ms / 1000).toFixed(1)} s` : ''}{r.error ? ` (${r.error})` : ''}</li>
+                  {sources.map(([id, r]) => ({ id, r, ...runView(r) })).map(({ id, r, status, problem }) => (
+                    <li key={id}><ProviderStatus status={status} /> {id}: {fmtInt(r.count)} items{r.retries ? `, ${r.retries} retries` : ''}{r.ms != null ? `, ${(r.ms / 1000).toFixed(1)} s` : ''}{problem ? ` (${problem})` : ''}</li>
                   ))}
                 </ul>
               ) : <span className="muted">No per-source report on this run.</span>}

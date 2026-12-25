@@ -20,7 +20,8 @@ import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mj
  *   link: string, league?: string | null, kickoffUtc?: string, kickoff?: string, matchDate?: string }} ProviderEntry
  *   one source's verdict on a match, keyed by `normName(home)|normName(away)`
  * @typedef {{ status: 'ok' | 'empty' | 'error' | 'partial', count: number, error?: string, at: string,
- *   listed?: number, note?: string }} ProviderReport (listed and note: what a dated list held, e.g. SoccerVital)
+ *   listed?: number, note?: string, ahead?: Record<string, number>, aheadFailed?: string[] }} ProviderReport
+ *   (listed and note: what a dated list held, e.g. SoccerVital; ahead: items per coming day; aheadFailed: coming days not read)
  * @typedef {{ slug: string, home: string, away: string, kickoff: string, kickoffUtc?: string, league?: string, link: string }} Fixture
  * @typedef {{ key: string, name: string, icon: string, draws: boolean }} SportDef
  * @typedef {{ path: string, home: string, away: string }} ArticleLink
@@ -571,7 +572,7 @@ export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
  * `ahead` dates (iteration 127) are read too, their entries joining the same map: the run routes
  * each to its own day by its start, or by `matchDate` when the page names no zone. The report's
  * status and `count` stay the day's, so drift is judged on it alone; `ahead` holds the others'
- * counts and `aheadError` the pages that failed. Pages are shared between days, each read once.
+ * counts and `aheadFailed` the days whose page failed (shown on Admin). Pages are shared between days, each read once.
  * @param {string} dateISO
  * @param {{ ahead?: string[] }} [opts]
  */
@@ -634,7 +635,7 @@ export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
     }
     const lost = [...failed].filter((d) => ahead.includes(d))
     logger('info', 'source_fetched', { source: 'statarea', tips: count, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length, ...(ahead.length ? { ahead: later } : {}) })
-    return { map, report: { ...report(count), ...(ahead.length ? { ahead: later } : {}), ...(lost.length ? { aheadError: `not read: ${lost.join(', ')}` } : {}) }, postponed, starts }
+    return { map, report: { ...report(count), ...(ahead.length ? { ahead: later } : {}), ...(lost.length ? { aheadFailed: lost.sort() } : {}) }, postponed, starts }
   } catch (e) {
     logger('warn', 'source_failed', { source: 'statarea', error: /** @type {Error} */ (e).message })
     return { map, report: report(map.size, /** @type {Error} */ (e).message), postponed: [], starts: [] }
