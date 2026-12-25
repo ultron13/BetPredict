@@ -4,13 +4,14 @@
 # on the live site. It needs no secrets and writes nothing. GitHub emails the repository's
 # watchers on a failed scheduled run, and the Playwright traces are kept for 14 days.
 #
-# 04:00 UTC = 06:00 Africa/Johannesburg: after the 00:01 build, the hourly settle and the
-# 04:15 backup, so a missed overnight run shows up in the SLO check. GitHub may start a
-# scheduled run late; that is harmless here.
+# 04:23 UTC = 06:23 Africa/Johannesburg: after the 00:01 build, the hourly settle and the
+# 04:15 backup, so a missed overnight run shows up in the SLO check. GitHub starts scheduled
+# runs late when busy, most of all on the hour: set to 04:00, this ran between 09:48 and 11:26
+# from 18 to 24 December 2026. Off the hour is meant to help; it is no guarantee.
 name: Production smoke test
 on:
   schedule:
-    - cron: '0 4 * * *'
+    - cron: '23 4 * * *'
   workflow_dispatch:
 
 permissions:

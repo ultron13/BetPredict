@@ -3,7 +3,8 @@
 // production. Runs in the normal `npm run e2e` (TEST.md S02-2).
 import { test, expect } from './test.mjs'
 import http from 'node:http'
-import { pageProblems, healthProblems } from './smoke.mjs'
+import { PUBLIC_PAGES, PAGE_PAUSE_MS, pageProblems, healthProblems, confirmAge } from './smoke.mjs'
+import { DEFAULT_BURST_LIMIT, BURST_WINDOW_MS, PROTECTED_PATHS } from '../server/bot-guard.mjs'
 
 const html = (body) => `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body><h1>t</h1>${body}</body></html>`
 const PAGES = {
@@ -60,4 +61,29 @@ test('S02-2 the health check passes ok and warn, and fails on a breach or a down
   expect(await check('/health-ok')).toEqual([])
   expect(await check('/health-breach')).toEqual(['service-level objective missed: settlement'])
   expect(await check('/health-down')).toEqual(['/api/health answered 503', '/api/health status is "degraded"'])
+})
+
+// Iteration 130: the pace of the production run, against the live site's own limits.
+test('the smoke run stays within the rate limits, with every answer uncached', async ({ page, context, baseURL }) => {
+  await confirmAge(context)
+  let api = 0
+  let reads = 0
+  page.on('request', (r) => {
+    const { origin, pathname } = new URL(r.url())
+    if (origin !== new URL(baseURL).origin || !pathname.startsWith('/api/')) return
+    api++
+    if (PROTECTED_PATHS.has(pathname)) reads++
+  })
+  const most = { api: 0, reads: 0 }
+  for (const path of PUBLIC_PAGES) {
+    api = reads = 0
+    await page.goto(path, { waitUntil: 'networkidle' })
+    most.api = Math.max(most.api, api)
+    most.reads = Math.max(most.reads, reads)
+  }
+  expect(most.api).toBeGreaterThan(0)
+  const pagesIn = (/** @type {number} */ ms) => Math.ceil(ms / PAGE_PAUSE_MS)
+  expect(most.api * pagesIn(60_000), 'API requests a minute (RATE_LIMIT_PER_MIN, 120)').toBeLessThanOrEqual(120)
+  expect(most.reads * pagesIn(BURST_WINDOW_MS), 'prediction reads in a burst window').toBeLessThanOrEqual(DEFAULT_BURST_LIMIT)
+  console.log('smoke pace', JSON.stringify(most))
 })

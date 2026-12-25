@@ -5,6 +5,12 @@
 /** Every public page (App.jsx routes without `requires`; /admin only shows its sign-in notice). */
 export const PUBLIC_PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/health']
 export const SMOKE_WIDTHS = [1280, 375]
+/**
+ * The wait before each page. The pages one after another made more API requests than the live
+ * site allows one visitor (120 a minute), so on 2026-12-24 the check met its own 429s once
+ * answers stopped coming from the CDN. `e2e/smoke-faults.spec.mjs` checks the pace is enough.
+ */
+export const PAGE_PAUSE_MS = 5_000
 
 /**
  * Loads `path` in `page` and returns what is wrong with it, as short strings (empty: fine):
