@@ -4,6 +4,7 @@ import { pickHeadline, settleTip, gradeTip, normalizeMatch, normName } from '../
 import { sameFixture, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
 import { addDays } from '../../shared/dates.mjs'
 import { nearDates } from './results.mjs'
+import { setAsideLate } from './pick-lock.mjs'
 
 export { pickHeadline, settleTip }
 
@@ -86,6 +87,7 @@ export function settleMatch(match, score, now = new Date().toISOString()) {
     return true
   }
   if (!score) return false
+  setAsideLate(match) // no pick first seen after kick-off is graded, whatever stored it
   const headline = pickHeadline(normalizeMatch(match).tips)
   if (!headline) return false
   match.result = {

@@ -1433,9 +1433,14 @@ running fully in production. Not out of scope; not to be started early.
   of PRODUCT_FEATURES. `/how-we-grade` states the publishing, settlement and record rules; its
   examples are graded by `gradeTip` itself. An opened match shows each tip's first-seen time
   (marked when after kick-off) and its `tipHistory`. Tests: `how-we-grade.test.jsx`.
-  - Debt found: **picks are not locked at kick-off.** Until a match settles, a fetch may replace
-    a tip or add a new one after the start, and it is graded (`mergeTipHistory`). The page says
-    so; locking them would make the record stronger.
+  - Debt found: picks were not locked at kick-off (done, iteration 123).
+- [x] **Picks locked at kick-off (iteration 123, 2026-12-25).** Until a match settled, a fetch
+  could replace a tip, its price included, or add one after the start, and it was graded. Now
+  `carryForward` keeps a started match's tips as they were, and a tip first seen at or after
+  `kickoffUtc` moves to `tipHistory` (`lateAt`); `settleMatch` applies the same rule before it
+  grades. Shown on the match as "Picks that are not graded". Tests: `pick-lock.test.mjs`.
+  Limits: a match with no stated start cannot be locked; grades given before this stand; the
+  live share of late tips is not measured (it needs the stored slates).
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

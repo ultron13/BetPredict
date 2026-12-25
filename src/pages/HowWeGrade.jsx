@@ -31,8 +31,9 @@ export default function HowWeGrade({ go }) {
       <Panel title="When a pick is published">
         <ul className="prose-list">
           <li>Open any match on {link('/predictions', 'Predictions')} to see when BetPredict first had each pick, next to the pick itself.</li>
-          <li>If a source changes or removes a pick before the result is in, the match lists the old one with the time. The old pick is not graded; the new one is.</li>
-          <li>Picks are not locked at kick-off. A pick that first reached us after kick-off says so, and it still counts in the source&apos;s record.</li>
+          <li>If a source changes or removes a pick before kick-off, the match lists the old one with the time. The old pick is not graded; the new one is.</li>
+          <li>Picks are locked at kick-off, with their prices. A pick we first see after that is listed with the match but not graded, and it does not count in any record.</li>
+          <li>We can only do this when a source states the kick-off time. Matches graded before this rule began, in late December 2026, were not locked, so some of their picks may be marked &ldquo;after kick-off&rdquo;.</li>
           <li>The model&apos;s chances are fixed the first time the match is listed. They are never recalculated for the record.</li>
           <li>Our accumulators for the day are posted once, with the time shown. They change only if a match in them turns out to be wrong, and the page then says so.</li>
         </ul>

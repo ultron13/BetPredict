@@ -414,7 +414,7 @@ const retiredNote = (n) => (n === 0 ? null
   : n === 1 ? ' One pick from the retired placeholder model is hidden: it was not a real prediction.'
     : ` ${n} picks from the retired placeholder model are hidden: they were not real predictions.`)
 
-/** @typedef {Tip & { firstSeenAt?: string | null, retrievedAt?: string | null, replacedAt?: string, withdrawnAt?: string }} SeenTip */
+/** @typedef {Tip & { firstSeenAt?: string | null, retrievedAt?: string | null, replacedAt?: string, withdrawnAt?: string, lateAt?: string }} SeenTip */
 
 /**
  * When BetPredict first had a tip (iteration 122), and whether that was after kick-off. The
@@ -431,7 +431,8 @@ function TipSeen({ tip, kickoffUtc }) {
 }
 
 /**
- * Picks their source changed or removed before the result (`tipHistory`, scripts/lib/slate.mjs).
+ * Picks their source changed or removed before kick-off, or first gave after it (`tipHistory`,
+ * scripts/lib/slate.mjs and pick-lock.mjs).
  * @param {{ tips?: SeenTip[] }} props
  */
 function TipChanges({ tips = [] }) {
@@ -439,11 +440,11 @@ function TipChanges({ tips = [] }) {
   if (!tips.length) return null
   return (
     <div>
-      <SectionHeading className="detail-title">Changed or removed by the source</SectionHeading>
+      <SectionHeading className="detail-title">Picks that are not graded</SectionHeading>
       <ul className="prose-list">
         {tips.map((t, i) => (
           <li key={i}>
-            {sources[t.source ?? '']?.name ?? t.source}: {t.market}, {String(t.pick ?? '')}. {t.replacedAt ? 'Changed' : 'Removed'} {fmtDateTime(t.replacedAt ?? t.withdrawnAt)}, not graded.
+            {sources[t.source ?? '']?.name ?? t.source}: {t.market}, {String(t.pick ?? '')}. {t.lateAt ? `First seen ${fmtDateTime(t.lateAt)}, after kick-off` : `${t.replacedAt ? 'Changed' : 'Removed'} by the source ${fmtDateTime(t.replacedAt ?? t.withdrawnAt)}`}.
           </li>
         ))}
       </ul>
