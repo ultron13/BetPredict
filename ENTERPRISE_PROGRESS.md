@@ -1537,6 +1537,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A green review check means a review was posted (iteration 139, 2026-12-25).**
+  - Found: 9 of the pull requests 352 to 365 had a green `claude-review` and no review (352, 354, 356, 357, 358, 360, 361, 363,
+    365). The review plugin first asks a small model whether a review is needed, and ends without a word if it says no.
+  - `scripts/ci/check-review.mjs` runs after the review and fails unless the review app posted a summary or a line comment
+    during that run. Tried on real pull requests: 364 passes, 365 fails.
+  - The prompt now tells the plugin not to skip, and a newer commit cancels the review of the older one.
+  - Limit: it proves that a review was posted, not that it was thorough.
 - [x] **Time limit for unused accounts (iteration 138, 2026-12-25), off until the owner chooses the period.**
   - `createSession` records each sign-in in `users:lastused`. Sessions end after 30 days, so that is enough to know when an
     account was last used, without a write on every request; the 30 days are added to the period.

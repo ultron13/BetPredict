@@ -85,7 +85,7 @@ const FLOOR = [
   'scripts/lib/data/football-data-uk.mjs', 'scripts/load-history.mjs', 'scripts/backtest.mjs',
   'scripts/model-names.mjs', 'scripts/model-fit.mjs',
   // Every other command-line script (iteration 47): all of scripts/ is strict.
-  'scripts/rebuild-accas.mjs', 'scripts/check-budgets.mjs', 'scripts/check-third-party.mjs', 'scripts/unsettle.mjs', 'scripts/with-refresh-lock.mjs', 'scripts/lib/route-preload.mjs',
+  'scripts/rebuild-accas.mjs', 'scripts/check-budgets.mjs', 'scripts/check-third-party.mjs', 'scripts/ci/check-review.mjs', 'scripts/unsettle.mjs', 'scripts/with-refresh-lock.mjs', 'scripts/lib/route-preload.mjs',
   'scripts/rollback-drill.mjs', 'scripts/loop-ship.mjs', 'scripts/create-admin.mjs', 'scripts/loop-branch.mjs',
   'scripts/migrate.mjs', 'scripts/backup-fetch.mjs', 'scripts/drop-static-data.mjs',
 ]
