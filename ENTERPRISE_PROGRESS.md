@@ -72,8 +72,8 @@ the football-data.org credit are built (iteration 121). Code that can be built n
 scaffolding,
 a check that keeps third-party scripts out.
 
-**Product (PRODUCT_FEATURES, top of its backlog):** a per-source record
-page; mixed tickets in the track record.
+**Product (PRODUCT_FEATURES, top of its backlog):** mixed tickets in the track record. (The
+per-source record page is built, iteration 131.)
 
 ### Decisions for the owner
 
@@ -1502,6 +1502,15 @@ running fully in production. Not out of scope; not to be started early.
   against the live site: 28 of 28.
   Debt: GitHub's schedule stays late at busy times, so an outage can go unreported for hours; an
   uptime monitor on `/api/health` is the owner's to set up.
+- [x] **A track record page for each source (iteration 131, 2026-12-25).** `/source-record?source=sa`,
+  opened from Data sources: hit rate with its range, yield, profit and closing line where the source
+  gave real prices, a plain "too early to judge" note under 20 graded picks, the latest 20 graded
+  picks (wrong ones included) with when each was first seen and a link to the match, and the split
+  by market, sport and league. `GET /api/source-record` serves it from the backtest's cached ledger;
+  the ledger and the list of picks come from one walk (`gradedPicks`,
+  `scripts/lib/track-record.mjs`), so they count the same picks. It is behind the bot guard and
+  closed during a self-exclusion break, like the backtest. The list covers the retained days only:
+  the archive keeps no team names. Left open: calibration per source (few sources give a probability).
 - No automated Web Vitals regression check: the iteration 11 numbers come from a one-off
   Playwright measurement. A CI job (Lighthouse CI or a Playwright spec with CLS/LCP ceilings
   on the throttled profile) would keep them; it needs a stable runner to avoid flaky timing.

@@ -400,7 +400,7 @@ const retiredNote = (n) => (n === 0 ? null
  * hand-collected tips carry only a day.
  * @param {{ tip: SeenTip, kickoffUtc?: string | null }} props
  */
-function TipSeen({ tip, kickoffUtc }) {
+export function TipSeen({ tip, kickoffUtc }) {
   const at = tip.firstSeenAt ?? tip.retrievedAt ?? ''
   const t = Date.parse(at)
   if (!Number.isFinite(t)) return null

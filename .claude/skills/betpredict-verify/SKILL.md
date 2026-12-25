@@ -34,6 +34,9 @@ npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2
 - Run the specs that touch the changed pages (`grep -ln "/builder" e2e/*.spec.mjs`), not the
   whole suite, unless the change is cross-cutting. The page-speed check is its own project:
   `--project vitals e2e/vitals.spec.mjs`.
+- Text can wrap differently here than in CI's browser, so a target-size or overflow check can pass
+  here and fail there (iteration 131: stacked 17 px links hidden by wrapped names). Give small
+  stacked links `ext-link` (24 px high) rather than trusting the local pass.
 - Known local-only failure: `e2e/smoke-faults.spec.mjs` S02-2 fails in this container's older
   Chromium and passes on CI (register, "Code and test debt").
 - A long e2e run may be moved to the background; wait for its completion notice before

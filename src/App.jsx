@@ -26,6 +26,7 @@ const Results = lazyPage(() => import('./pages/Results.jsx'))
 const Analytics = lazyPage(() => import('./pages/Analytics.jsx'))
 const HowWeGrade = lazyPage(() => import('./pages/HowWeGrade.jsx'))
 const Sources = lazyPage(() => import('./pages/Sources.jsx'))
+const SourceRecord = lazyPage(() => import('./pages/SourceRecord.jsx'))
 const Health = lazyPage(() => import('./pages/Health.jsx'))
 const Accumulators = lazyPage(() => import('./pages/Accumulators.jsx'))
 const Builder = lazyPage(() => import('./pages/Builder.jsx'))
@@ -70,7 +71,7 @@ export const pageTitle = (/** @type {string | null | undefined} */ label) => (la
 /**
  * The menu's sections (X-3, 2026-12-22: it was one flat list). A route's `group` puts it under one;
  * a route without a group is not in them: Responsible gambling is pinned below, Service status is
- * linked from the footer.
+ * linked from the footer, Source record from Data sources.
  */
 const NAV_GROUPS = ['Today', 'Your bets', 'Track record', 'Administration']
 
@@ -86,6 +87,7 @@ export const ROUTES = [
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
   { path: '/how-we-grade', label: 'How we grade', Icon: Scale, Page: HowWeGrade, description: 'When picks are published, where results come from and how each pick is marked', noSlate: true, group: 'Track record' },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed", group: 'Track record' },
+  { path: '/source-record', label: 'Source record', Icon: Database, Page: SourceRecord, description: "How one source's picks have done, right and wrong", noSlate: true },
   { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true },
   // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.
   { path: '/admin', label: 'Admin', Icon: ShieldCheck, Page: Admin, description: 'Sources, fetch runs, refresh, data quality, users and assistant settings', requires: 'admin', noSlate: true, group: 'Administration' },
@@ -324,7 +326,7 @@ export default function App() {
       : <EmptyState title="Administrators only">{authApi.user ? 'Your account does not have access to this page.' : 'Sign in with an administrator account to open this page.'}</EmptyState>
   } else if (route.standalone || route.noSlate) {
     // Pages that need no slate (support information) render even while data loads or fails.
-    body = <Page go={go} />
+    body = <Page go={go} params={params} />
   } else if (data.slate.status === 'error' && !slate && date && isMissingSlate(/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error))) {
     body = <MissingSlate date={date} error={/** @type {import('./components/MissingSlate.jsx').LoadError} */ (data.slate.error)} dates={data.metaStatus === 'loading' ? null : data.dates} upcoming={data.upcoming} onToday={() => setParams({ date: null })} />
   } else if (route.slateOptional && data.slate.status === 'error' && !slate) {

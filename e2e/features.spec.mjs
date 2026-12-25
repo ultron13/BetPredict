@@ -392,3 +392,20 @@ test('a followed team is listed under My teams and on Overview, and is kept', as
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'My teams' })).toContainText(home)
 })
+
+test('Data sources opens a source’s record, and a graded pick opens its match (iteration 131)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/sources')
+  await page.getByRole('link', { name: 'Full record of SportsMole' }).click()
+  await expect(page).toHaveURL(/\/source-record\?.*source=sm/)
+  await expect(page.getByRole('heading', { name: 'SportsMole' })).toBeVisible()
+  const table = page.getByRole('table', { name: 'Latest graded picks' })
+  await expect(table).toBeVisible()
+  // On a phone the result is in view without scrolling the table sideways.
+  await page.setViewportSize({ width: 375, height: 800 })
+  expect(await table.evaluate((t) => t.scrollWidth <= (t.parentElement?.clientWidth ?? 0))).toBe(true)
+  await table.getByRole('link').first().click()
+  await expect(page).toHaveURL(/\/predictions\?.*match=/)
+  await page.goBack()
+  await expect(table).toBeVisible()
+})

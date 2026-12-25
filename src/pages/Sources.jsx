@@ -4,6 +4,7 @@ import { PROVIDERS, sportMeta } from '../lib/catalog.js'
 import { fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
 import { SMALL_SAMPLE, ciText, nText, pricedText, rateValue, sumRates, windowText } from '../lib/analytics.js'
 import { DATA_SOURCES } from '../../shared/sources.mjs'
+import { RECORD_PATH, recordName } from './SourceRecord.jsx'
 
 export { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { ProviderStatus, providerRows, ATTEMPTED } from '../components/ProviderStatus.jsx'
@@ -97,7 +98,7 @@ export function TrackRecord({ sources, stats, loading = false }) {
 
 /**
  * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, matches: import('../lib/matches.js').ViewMatch[], origin?: string | null,
- *   stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string>, go?: (path: string) => void }} props
+ *   stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string>, go?: (path: string, extra?: Record<string, string | null>) => void }} props
  */
 export default function Sources({ slate, matches, origin, stats, origins, go }) {
   // No origin for the statistics yet: they are still loading (one is set when they load or fail).
@@ -135,7 +136,17 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
                   <th scope="row" className="strong">
                     {p.url ? <ExternalAnchor href={p.url} label={`Open ${p.name}`}>{p.name}</ExternalAnchor> : p.name}
                   </th>
-                  <td><TrackRecord sources={p.tipSources} stats={stats} loading={statsLoading} /></td>
+                  <td>
+                    <TrackRecord sources={p.tipSources} stats={stats} loading={statsLoading} />
+                    {p.tipSources.map((id) => (
+                      <span key={id} className="cell-note">
+                        {/* ext-link: at least 24 px high, as these links stack (WCAG 2.5.8). */}
+                        <a className="ext-link" href={`${RECORD_PATH}?source=${id}`} onClick={go && ((e) => { e.preventDefault(); go(RECORD_PATH, { source: id }) })}>
+                          {p.tipSources.length > 1 ? `${recordName(id)} record` : <span>Full record<span className="sr-only"> of {recordName(id)}</span></span>}
+                        </a>
+                      </span>
+                    ))}
+                  </td>
                   <td><KindTag kind={p.kind} /></td>
                   <td>{p.supplies}<span className="cell-note">{[p.sports, p.method].filter((x) => x !== '—').join(' · ')}</span></td>
                   <td>

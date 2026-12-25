@@ -101,7 +101,7 @@ nothing written, the latest version in `current`) if someone else changed it fir
 
 ## Caching
 
-Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/backtest`, `/api/sports`,
+Public reads (`/api/slate`, `/api/dates`, `/api/stats`, `/api/backtest`, `/api/source-record`, `/api/sports`,
 `/api/accumulators/history`) send `Cache-Control: public, max-age=30` and, for the Vercel CDN,
 `CDN-Cache-Control: max-age=60, stale-while-revalidate=300` (only on 200 responses), and the server keeps a
 15 s in-process cache. `/api/slate` and `/api/accumulators/history` also send a strong `ETag`
@@ -122,7 +122,7 @@ sharing that Redis (B-29). If Redis cannot be reached, each process counts in me
 | Password change, account deletion | 10 per 15 minutes per account and IP |
 | Assistant | `ASSISTANT_RATE_PER_MIN` (10) a minute, adjustable in the admin console |
 | Admin refresh | 3 per 10 minutes per admin |
-| Public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/accumulators/history`) | `BOT_BURST_LIMIT` (40) per 10 s, on top of the per-minute limit |
+| Public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/source-record`, `/api/accumulators/history`) | `BOT_BURST_LIMIT` (40) per 10 s, on top of the per-minute limit |
 
 ### Bot protection
 

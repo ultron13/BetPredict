@@ -15,6 +15,9 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Changed**
+- Source record: a page for each source with its hit rate, its yield where it gave real prices, its
+  latest graded picks (wrong ones too) with when each was first seen, and the split by market and
+  league. Open it from *Data sources*. `GET /api/source-record?source=` serves it.
 - Predictions says when a day has no matches at all, and offers the next day that has some,
   instead of blaming filters nobody set. A sport with none that day offers all sports.
 - `GET /api/slate?tickets=count` answers 200 with no matches, not 404, for one of the next two

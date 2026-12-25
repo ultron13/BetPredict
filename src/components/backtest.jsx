@@ -142,9 +142,10 @@ export function ProfitLine({ daily }) {
 
 /**
  * One breakdown (by provider, market, league or sport) as a table of hit rate and yield.
- * @param {{ title: string, rows?: BreakdownRow[] | null, labelOf?: (key: string) => string }} props
+ * `money` false leaves out the price columns, for a source that gives no prices.
+ * @param {{ title: string, rows?: BreakdownRow[] | null, labelOf?: (key: string) => string, money?: boolean }} props
  */
-export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
+export function BreakdownTable({ title, rows, labelOf = (k) => k, money = true }) {
   if (!rows?.length) return null
   return (
     <TableScroll className="table-scroll">
@@ -155,10 +156,12 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
             <th scope="col">Group</th>
             <th scope="col" className="ta-r">Graded</th>
             <th scope="col" className="ta-r">Hit rate (95%)</th>
-            <th scope="col" className="ta-r">Priced bets</th>
-            <th scope="col" className="ta-r">Profit</th>
-            <th scope="col" className="ta-r">Yield (95%)</th>
-            <th scope="col" className="ta-r">Closing line</th>
+            {money && <>
+              <th scope="col" className="ta-r">Priced bets</th>
+              <th scope="col" className="ta-r">Profit</th>
+              <th scope="col" className="ta-r">Yield (95%)</th>
+              <th scope="col" className="ta-r">Closing line</th>
+            </>}
           </tr>
         </thead>
         <tbody>
@@ -167,15 +170,30 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k }) {
               <th scope="row">{labelOf(r.key)}</th>
               <td className="num ta-r">{fmtInt(r.n)}{r.small && r.n > 0 && <span className="muted"> small</span>}</td>
               <td className="num ta-r">{r.hitRate == null ? '—' : ratePct({ settled: r.n, accuracy: r.hitRate * 100 })}{r.ci && <span className="value-range">{hitRange(r)}</span>}</td>
-              <td className="num ta-r">{fmtInt(r.staked)}</td>
-              <td className="num ta-r">{r.staked ? unitsText(r.profit) : '—'}</td>
-              <td className="num ta-r">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>
-              <td className="num ta-r">{yieldText(r.clv)}{r.clvN > 0 && <span className="value-range">{clvNote(r)}</span>}</td>
+              {money && <>
+                <td className="num ta-r">{fmtInt(r.staked)}</td>
+                <td className="num ta-r">{r.staked ? unitsText(r.profit) : '—'}</td>
+                <td className="num ta-r">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>
+                <td className="num ta-r">{yieldText(r.clv)}{r.clvN > 0 && <span className="value-range">{clvNote(r)}</span>}</td>
+              </>}
             </tr>
           ))}
         </tbody>
       </table>
     </TableScroll>
+  )
+}
+
+/** Hit rate, yield, profit, closing line and counts of one record. @param {{ o: BacktestReport['overall'] }} props */
+export function RecordFigures({ o }) {
+  return (
+    <dl className="figures">
+      <Figure label="Hit rate" value={o.hitRate == null ? '—' : ratePct({ settled: o.n, accuracy: o.hitRate * 100 })} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${hitRange(o)}` : ''}`} tone={rateTone({ settled: o.n })} />
+      <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? ((o.yieldCi[0] ?? 0) > 0 ? 'won' : (o.yieldCi[1] ?? 0) < 0 ? 'lost' : undefined) : undefined} />
+      <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
+      <Figure label="Closing line" value={yieldText(o.clv)} note={o.clvN ? clvNote(o) : 'No closing prices yet'} tone={o.clvN && !o.small ? ((o.clv ?? 0) > 0 ? 'won' : (o.clv ?? 0) < 0 ? 'lost' : undefined) : undefined} />
+      <Figure label="Won · lost · void" value={`${fmtInt(o.won)} · ${fmtInt(o.lost)} · ${fmtInt(o.void)}`} />
+    </dl>
   )
 }
 
@@ -211,13 +229,7 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
       {status === 'ready' && o && !o.n && !o.void && <EmptyState title="No graded predictions match these filters">Widen the date range or clear a filter.</EmptyState>}
       {status === 'ready' && data && o && (o.n > 0 || o.void > 0) && (
         <>
-          <dl className="figures">
-            <Figure label="Hit rate" value={o.hitRate == null ? '—' : ratePct({ settled: o.n, accuracy: o.hitRate * 100 })} note={`${nText(o.n)}${o.ci ? ` · 95% CI ${hitRange(o)}` : ''}`} tone={rateTone({ settled: o.n })} />
-            <Figure label="Yield" value={yieldText(o.yield)} note={o.staked ? `${fmtInt(o.staked)} priced bets${o.yieldCi ? ` · 95% CI ${rangeText(o.yieldCi, yieldText)}` : ''}` : 'No priced picks'} tone={o.yieldCi ? ((o.yieldCi[0] ?? 0) > 0 ? 'won' : (o.yieldCi[1] ?? 0) < 0 ? 'lost' : undefined) : undefined} />
-            <Figure label="Profit" value={o.staked ? unitsText(o.profit) : '—'} note="One unit per priced pick" />
-            <Figure label="Closing line" value={yieldText(o.clv)} note={o.clvN ? clvNote(o) : 'No closing prices yet'} tone={o.clvN && !o.small ? ((o.clv ?? 0) > 0 ? 'won' : (o.clv ?? 0) < 0 ? 'lost' : undefined) : undefined} />
-            <Figure label="Won · lost · void" value={`${fmtInt(o.won)} · ${fmtInt(o.lost)} · ${fmtInt(o.void)}`} />
-          </dl>
+          <RecordFigures o={o} />
           <ProfitLine daily={data.daily} />
           <div className="bt-grid">
             <BreakdownTable title="By provider" rows={data.bySource} labelOf={srcName} />

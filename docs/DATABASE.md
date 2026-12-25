@@ -93,7 +93,7 @@ through `scripts/lib/store.mjs`.
 | Data | Kept | How |
 |---|---|---|
 | Slates and results | 31 days | key TTL + `slate:index` trimmed; stored Brotli-packed (`br1:` + base64) since 2026-12-17 |
-| Graded-prediction archive | permanent | one packed key per slate date, written at settlement (about 4.5 KB packed for the 421 graded predictions of 10 Dec 2026, so roughly 2 MB a year); read by `/api/backtest` for the days before the retained window |
+| Graded-prediction archive | permanent | one packed key per slate date, written at settlement (about 4.5 KB packed for the 421 graded predictions of 10 Dec 2026, so roughly 2 MB a year); read by `/api/backtest` and `/api/source-record` for the days before the retained window |
 | Admin audit trail | newest 1000 entries | trimmed on write |
 | Rate-limit counters | one window (1 minute to 1 hour) | key TTL |
 | Sessions | 30 days | key TTL; revoked on sign-out, password change, disable or delete; expired entries leave the user's session index when a new session starts (before 2026-12-19 they stayed until sign-out) |

@@ -12,7 +12,7 @@ import { E2E_NOW } from './now.mjs'
 const budgets = JSON.parse(readFileSync(new URL('../config/budgets.json', import.meta.url), 'utf8'))
 const { lcpMs: LCP_MS, cls: CLS } = budgets.webVitals
 
-const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/health', '/responsible-gambling']
+const PAGES = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/source-record?source=sm', '/health', '/responsible-gambling']
 
 /** @typedef {{ at: number, value: number, nodes: string[] }} Shift */
 /** @typedef {{ lcp: number, cls: number, shifts?: Shift[], fontsAt?: number }} Vitals */
