@@ -25,7 +25,17 @@ const messageOf = (e) => (e instanceof Error ? e.message : String(e))
  * @param {{ signal?: AbortSignal }} [opts]
  * @returns {Promise<unknown>} the parsed body, unchecked: callers check its shape
  */
-export async function fetchJson(url, { signal } = {}) {
+export async function fetchJson(url, opts) {
+  return (await fetchWithTime(url, opts)).data
+}
+
+/**
+ * `savedAt`: when the offline worker saved this answer (scripts/lib/service-worker.mjs); null when it is from the network.
+ * @param {string} url
+ * @param {{ signal?: AbortSignal }} [opts]
+ * @returns {Promise<{ data: unknown, savedAt: string | null }>}
+ */
+async function fetchWithTime(url, { signal } = {}) {
   const res = await fetch(url, { signal, headers: { Accept: 'application/json' }, cache: 'no-store' })
   if (!res.ok) {
     /** @type {unknown} */
@@ -39,26 +49,27 @@ export async function fetchJson(url, { signal } = {}) {
   const type = res.headers.get('content-type') || ''
   // Static hosts answer unknown /api paths with index.html — that is not data.
   if (!type.includes('json')) throw new Error(`Not JSON: ${url}`)
-  return res.json()
+  return { data: await res.json(), savedAt: res.headers.get('X-BetPredict-Saved') }
 }
 
 /**
  * Try the live API, then each static URL in order.
  * `accept(data)` can reject a structurally valid but wrong snapshot.
- * Resolves { data, origin: 'live' | 'static' }; rejects if every source fails, with the
+ * Resolves { data, origin: 'live' | 'static' }, or origin 'saved' with `savedAt` when there is no
+ * connection and the offline worker answered; rejects if every source fails, with the
  * reasons in `err.details`. `accept` is a type guard, so `data` has the shape it checked.
  * @template T
  * @param {string} apiUrl
  * @param {string[]} [staticUrls]
  * @param {{ signal?: AbortSignal, accept?: (data: unknown) => data is T }} [opts] without `accept`, any JSON is taken
- * @returns {Promise<{ data: T, origin: 'live' | 'static' }>}
+ * @returns {Promise<{ data: T, origin: 'live' | 'static' | 'saved', savedAt?: string }>}
  */
 export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept = /** @type {(data: unknown) => data is T} */ (/** @type {unknown} */ (() => true)) } = {}) {
   /** @type {string[]} */
   const errors = []
   try {
-    const data = await fetchJson(apiUrl, { signal })
-    if (accept(data)) return { data, origin: 'live' }
+    const { data, savedAt } = await fetchWithTime(apiUrl, { signal })
+    if (accept(data)) return savedAt ? { data, origin: 'saved', savedAt } : { data, origin: 'live' }
     errors.push(`${apiUrl}: unexpected payload`)
   } catch (e) {
     if (isAbort(e)) throw e

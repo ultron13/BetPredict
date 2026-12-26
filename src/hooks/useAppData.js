@@ -38,7 +38,7 @@ export const daysAhead = (n = 2, now = new Date()) => Array.from({ length: n }, 
 
 /**
  * @typedef {{ date: string, matches: number, tickets: number }} Upcoming
- * @typedef {{ status: 'loading' | 'ready' | 'error', data: Slate | null, origin: string | null, error: unknown }} SlateState
+ * @typedef {{ status: 'loading' | 'ready' | 'error', data: Slate | null, origin: string | null, savedAt?: string, error: unknown }} SlateState
  */
 
 /**
@@ -70,7 +70,7 @@ export function useAppData(date, { settledFirst = false } = {}) {
   // The next days' slates, saved ahead outside the dated index: [{ date, matches, tickets }]
   // for the day switch, and the slates themselves for mixed tickets' legs on those days.
   const [ahead, setAhead] = useState(/** @type {{ upcoming: Array<Upcoming | null>, slates: Map<string, Slate> }} */ ({ upcoming: [], slates: new Map() }))
-  const cache = useRef(/** @type {Map<string, { data: Slate, origin: string }>} */ (new Map()))
+  const cache = useRef(/** @type {Map<string, { data: Slate, origin: string, savedAt?: string }>} */ (new Map()))
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -122,8 +122,8 @@ export function useAppData(date, { settledFirst = false } = {}) {
     setSlate((s) => ({ ...s, status: 'loading', error: null }))
     const { api, statics } = slateUrls(wanted)
     loadWithFallback(api, statics, { signal: ctrl.signal, accept: /** @returns {d is Slate} */ (d) => isSlate(d) && (!wanted || d.slateDate === wanted) })
-      .then(({ data, origin }) => {
-        const entry = { data: normalizeSlate(data), origin }
+      .then(({ data, origin, savedAt }) => {
+        const entry = { data: normalizeSlate(data), origin, savedAt }
         cache.current.set(key, entry)
         setSlate({ status: 'ready', ...entry, error: null })
       })

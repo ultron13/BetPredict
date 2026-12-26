@@ -163,6 +163,14 @@ means credential stuffing; one `ip` across many requests means one source guessi
 
 ## Routine tasks
 
+### Taking out the offline worker
+
+Visitors' browsers keep a small worker (`/sw.js`, iteration 148) that opens the site without a
+connection. It asks the network first, so a normal deploy reaches everyone at once. If it ever has
+to go, do not delete the file: browsers would keep the old one. In `vite.config.js` change
+`offlineWorker()` to `offlineWorker({ retired: true })` and deploy. Each browser then removes the
+worker and what it saved on its next visit. Keep that deployed for as long as visitors may return.
+
 | Task | How | How often |
 |---|---|---|
 | Restore drill | BACKUP_AND_RECOVERY.md | quarterly, and after changing the scripts or the Redis version |

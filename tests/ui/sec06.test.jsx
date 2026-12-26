@@ -21,7 +21,7 @@ const LINK = '<a href="javascript:window.__sec06=1">click</a>'
 const NAME = `${SCRIPT}Acca`
 const D = '2026-12-04'
 
-const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: (/** @type {string} */ h) => (/type/i.test(h) ? 'application/json' : null) }, json: async () => body })
 /** Nothing the payload could create is in `root`, and no handler ran. */
 function inert(root) {
   expect(root.querySelector('script')).toBeNull()

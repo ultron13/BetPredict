@@ -5,7 +5,7 @@ import { assistantStatus, askAssistant, toBlocks, toInline, errorText, ERROR_TEX
 import AssistantPanel, { Reply } from '../../src/components/AssistantPanel.jsx'
 import { SlipContext, useSlipState } from '../../src/hooks/useSlip.js'
 
-const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: (/** @type {string} */ h) => (/type/i.test(h) ? 'application/json' : null) }, json: async () => body })
 const html = (status = 200) => ({ ok: status < 400, status, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html') } })
 const brokenJson = (status) => ({ ok: false, status, headers: { get: () => 'application/json' }, json: async () => { throw new Error('bad') } })
 /** @param {(url: string, init: RequestInit & { headers: Record<string, string> }) => unknown} impl */

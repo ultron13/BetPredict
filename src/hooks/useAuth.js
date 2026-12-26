@@ -11,6 +11,15 @@ import { changePassword as changePasswordApi, deleteAccount as deleteAccountApi,
 export const AuthContext = createContext(/** @type {AuthState | null} */ (null))
 export const useAuth = () => useContext(AuthContext)
 
+export const BREAK_KEY = 'betpredict.break'
+/** The break this browser last knew of, while it still runs. */
+function storedBreak() {
+  try {
+    const until = window.localStorage.getItem(BREAK_KEY)
+    return until && Date.parse(until) > Date.now() ? until : null
+  } catch { return null }
+}
+
 export function useAuthState() {
   // `breakUntil`: a self-exclusion break this browser keeps while signed out (owner decision,
   // 2026-12-20). The server sets it on load; signing out or deleting the account during a
@@ -20,10 +29,20 @@ export function useAuthState() {
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe({ signal: ctrl.signal }).then((r) => {
-      if (!ctrl.signal.aborted) setState({ status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.breakUntil ?? null })
+      if (ctrl.signal.aborted) return
+      // The server cannot be asked (offline, or down): saved matches must not get round a break (iteration 148).
+      setState({ status: 'ready', available: r.available, user: r.user ?? null, breakUntil: r.available ? r.breakUntil ?? null : storedBreak() })
     })
     return () => ctrl.abort()
   }, [])
+  const onBreak = state.user?.excludedUntil ?? state.breakUntil
+  useEffect(() => {
+    if (!state.available) return
+    try {
+      if (onBreak) window.localStorage.setItem(BREAK_KEY, onBreak)
+      else window.localStorage.removeItem(BREAK_KEY)
+    } catch { /* storage off: nothing is saved to open offline either */ }
+  }, [state.available, onBreak])
   const signIn = useCallback(async (/** @type {string} */ email, /** @type {string} */ password, /** @type {string | undefined} */ code) => {
     const user = await login(email, password, code)
     setState((s) => ({ ...s, user }))

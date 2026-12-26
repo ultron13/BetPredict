@@ -29,7 +29,7 @@ const latest = slate('2026-12-04', [
 const older = slate('2026-12-03', [{ key: 'football', name: 'Football', count: 1, matches: [match({ id: 'old', home: 'Derby', away: 'Stoke', result: { status: 'lost', score: '0-1', tip: { source: 'model', market: 'Match Result', pick: 'Derby to win' }, settledAt: '2026-12-03T22:00:00Z' } })] }])
 const SLATES = { '2026-12-04': latest, '2026-12-03': older }
 
-const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: (/** @type {string} */ h) => (/type/i.test(h) ? 'application/json' : null) }, json: async () => body })
 const html = () => ({ ok: true, status: 200, headers: { get: () => 'text/html' }, json: async () => { throw new Error('html') } })
 
 function mockServer(mode = 'live', { stats = true } = {}) {

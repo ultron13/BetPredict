@@ -63,6 +63,7 @@ import { AuthContext, useAuthState } from './hooks/useAuth.js'
 // or an administrator must turn on two-step sign-in.
 /** @type {import('./lib/lazyPage.js').LazyPage<import('./components/HoldScreen.jsx').HoldProps>} */
 const HoldScreen = lazyPage(() => import('./components/HoldScreen.jsx'))
+const InstallApp = lazyParts(() => import('./components/InstallApp.jsx'), () => false)((m) => m.default)
 
 /**
  * What /api/assistant says while an assistant is configured (src/lib/assistant.js assistantStatus).
@@ -120,9 +121,9 @@ const CARRY = ['date']
 
 /**
  * @param {{ path: string, go: (path: string) => void, open: boolean, onClose: () => void,
- *   features: Features & { admin?: boolean } }} props
+ *   features: Features & { admin?: boolean }, install: boolean }} props `install`: may offer to install the app
  */
-function Sidebar({ path, go, open, onClose, features }) {
+function Sidebar({ path, go, open, onClose, features, install }) {
   const oddsFormat = useOddsFormat()
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
@@ -171,6 +172,7 @@ function Sidebar({ path, go, open, onClose, features }) {
           <option value="american">American (+150)</option>
         </select>
       </label>
+      {install && <InstallApp />}
       <p className="sidebar-foot">18+ · Predictions are opinions, not guarantees. <RgLink go={(p) => { go(p); onClose() }}>Get support</RgLink></p>
     </aside>
   )
@@ -405,7 +407,7 @@ export default function App() {
     <AssistantFocusContext.Provider value={features.assistant ? focusMatch : null}>
       <a href="#main" className="skip-link">Skip to content</a>
       <div className={`shell ${assistantOpen ? 'has-assistant' : ''}`}>
-        <Sidebar path={path} go={go} open={menuOpen} onClose={() => setMenuOpen(false)} features={allowed} />
+        <Sidebar path={path} go={go} open={menuOpen} onClose={() => setMenuOpen(false)} features={allowed} install={!held} />
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <div className="workspace">
           <header className="topbar">
@@ -422,9 +424,9 @@ export default function App() {
             <div className="topbar-status">
               {data.slate.status === 'loading' && slate && <span className="muted">Loading…</span>}
               {data.slate.origin && (
-                <span className={`origin origin--${data.slate.origin}`} title={data.slate.origin === 'live' ? 'Served live from the API (Redis)' : 'Served from the static JSON snapshot'}>
+                <span className={`origin origin--${data.slate.origin}`} title={data.slate.origin === 'live' ? 'Served live from the API (Redis)' : data.slate.origin === 'saved' ? 'Saved on this device; you are offline' : 'Served from the static JSON snapshot'}>
                   <span className="origin-dot" aria-hidden="true" />
-                  <span className="origin-label">{data.slate.origin === 'live' ? 'Live' : 'Snapshot'}</span>
+                  <span className="origin-label">{data.slate.origin === 'live' ? 'Live' : data.slate.origin === 'saved' ? 'Offline' : 'Snapshot'}</span>
                 </span>
               )}
               {slate && <span className="muted updated">Updated {fmtAgo(slate.generatedAt)}</span>}
@@ -454,7 +456,7 @@ export default function App() {
           {slate && !held && <Notices slate={slate} today={today} aheadSlates={data.aheadSlates} go={go} path={path} quiet={route?.standalone} />}
           <main id="main" className="content" tabIndex={-1}>
             {/* Results opens on an earlier day on purpose; a saved copy still says so. */}
-            {!date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} onRefresh={data.refresh} />}
+            {!date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} savedAt={data.slate.savedAt} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>

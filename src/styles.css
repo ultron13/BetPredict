@@ -218,6 +218,7 @@ code { font-size: 0.92em; background: var(--line-soft); padding: 0 4px; border-r
 .nav-item.is-active::before { content: ''; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--lamp); }
 .sidebar-foot { margin-top: auto; padding: 12px 10px 0; font-size: 12px; color: var(--navy-300); border-top: 1px solid var(--navy-700); }
 .sidebar-foot a { color: #dbe3ee; }
+.sidebar-install { margin: 4px 10px 12px; font-size: 13px; color: #dbe3ee; }
 .sidebar-odds { display: grid; gap: 4px; padding: 10px; font-size: 12px; color: var(--navy-300); }
 .sidebar-odds select { padding: 6px 8px; border: 1px solid var(--navy-700); border-radius: var(--r-sm); background: var(--navy-800); color: #dbe3ee; }
 
@@ -236,7 +237,7 @@ html { scroll-padding-top: 104px; }
 .icon-btn.menu-btn { display: none; }
 .origin { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid var(--line); }
 .origin-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--won); }
-.origin--static .origin-dot { background: var(--lamp); }
+.origin--static .origin-dot, .origin--saved .origin-dot { background: var(--lamp); }
 .content { flex: 1; padding: 24px 28px 40px; max-width: 1480px; width: 100%; }
 /* The footer starts below the fold, so a short page that fills in (or the footer's own font
    swap) never moves it on screen (CLS 0.11–0.16 on /sports, 2026-12-18). */
