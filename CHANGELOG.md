@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- Admin's item count for Statarea no longer includes the coming days when some of its entries are dropped as malformed.
 - The bot protection and its burst limit could be avoided by adding a slash or a capital letter to an address
   (`/api/slate/`); both forms are now protected.
 - Escape with the search palette open over another dialog closed both, losing what was typed in the dialog. Only the one

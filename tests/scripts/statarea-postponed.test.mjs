@@ -383,6 +383,7 @@ describe('a page in a far-off zone (production is served New York time)', () => 
       ['Today FC', '2026-12-13T17:00:00.000Z', '13'], ['Tomorrow FC', '2026-12-14T17:00:00.000Z', '14'], ['Later FC', '2026-12-15T17:00:00.000Z', '15'],
     ])
     expect(out.report).toMatchObject({ status: 'ok', count: 1, ahead: { '2026-12-14': 1, '2026-12-15': 1 } }) // the count stays the day's
+    expect([...out.later]).toEqual([[[...out.map.keys()][1], '2026-12-14'], [[...out.map.keys()][2], '2026-12-15']]) // for counting by day after validation
     expect(out.starts.map((r) => r.home)).toEqual(['Today FC'])
     expect(f.mock.calls.map(([u]) => String(u).slice(-2)).sort()).toEqual(['12', '13', '14', '15'])
 

@@ -1537,6 +1537,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Statarea's item count is its own day's (iteration 144, 2026-12-26).** `scrapeStatarea` puts today's and the coming
+  days' entries in one map; when validation dropped or trimmed any entry, `withCheck` counted everything accepted, so Admin's
+  "Items" and the drift check (which compares it with the last run) read too high. And a day whose every entry was malformed
+  still read "Retrieved" when a coming day was fine. The scraper now says which entries belong to a coming day (`later`),
+  and `checkFeed` (`scripts/lib/feed-validation.mjs`) counts each day alone; a day that lost all its entries is an error.
 - [x] **The automated review cannot post its summary before it opened every changed file (iteration 143, 2026-12-26).** The three
   review runs on pull request 369 each left changed files unopened, so the check was red with nobody sent back to read them.
   `check-review.mjs before-summary` now runs inside the review as a PreToolUse hook (`settings` in `claude-code-review.yml`):
@@ -1550,8 +1555,7 @@ running fully in production. Not out of scope; not to be started early.
   `scrapeStatarea` now reports the dates (`daysMissed`), and Admin shows "Partial" and "Not fully read for: ..." in Sources,
   Data quality and a run's details. A page also lists some matches of a neighbouring day when the site's zone differs (production is
   served New York time), so each day that lost any page is named, today included (found in the pull request's review). The stored status stays the source's own day's, which drift detection compares.
-  - Debt: when validation drops an entry, `withCheck` (`scripts/lib/feed-validation.mjs`) counts every accepted entry, so
-    Statarea's item count then includes the coming days'.
+  - Debt found: when validation drops an entry, Statarea's item count then included the coming days' (closed, iteration 144).
 - [x] **The automated review has its own instructions (iteration 141, 2026-12-25).** The ready-made plugin posted "No issues
   found" after seconds. `.github/workflows/claude-code-review.yml` now tells the reviewer what BetPredict is, to read the
   whole diff, open every changed code file and look up its users, and where to look hardest; it always ends with a summary of
