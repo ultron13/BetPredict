@@ -176,10 +176,10 @@ describe('API', () => {
 
   it('GET /api/source-record gives one source’s record and latest picks, and knows its sources (iteration 131)', async () => {
     const tips = [
-      { source: 'sa', market: 'Match Result', pick: 'Lyon to win', firstSeenAt: '2026-12-02T06:00:00Z' },
+      { source: 'sa', market: 'Match Result', pick: 'Lyon to win', firstSeenAt: '2026-12-02T06:00:00Z', statedChance: 0.61 },
       { source: 'oddsapi', market: 'Match Result', pick: 'Lyon to win', odds: 2.5, oddsKind: 'bookmaker' },
     ]
-    const m = match({ id: 'bt', home: 'Lyon', away: 'Nice', league: 'Ligue 1', tips, result: { status: 'won', score: '1-0', tip: tips[0], tipResults: ['won', 'won'] } })
+    const m = match({ id: 'bt', home: 'Lyon', away: 'Nice', league: 'Ligue 1', tips, result: { status: 'won', score: '1-0', tip: { source: 'sa', market: 'Match Result', pick: 'Lyon to win' }, tipResults: ['won', 'won'] } })
     const row = { date: '2026-11-20', sport: 'football', league: 'Serie A', source: 'sa', market: 'Match Result', grade: 'lost', odds: null, fixture: 'f' }
     const store = fakeStore({ '2026-12-03': slate('2026-12-03', [{ key: 'football', name: 'Football', icon: '⚽', count: 1, matches: [m] }]) }, { getLedgerArchive: async () => [{ date: '2026-11-20', rows: [row] }] })
     const app = createApp({ store })
@@ -188,6 +188,14 @@ describe('API', () => {
     expect(res.headers['cache-control']).toMatch(/max-age/)
     expect(res.body).toMatchObject({ source: 'sa', windowDays: 31, overall: { won: 1, lost: 1, n: 2, staked: 0 }, history: { archivedDays: 1 }, facets: { from: '2026-11-20', to: '2026-12-03', sources: ['sa'] } })
     expect(res.body.recent).toEqual([expect.objectContaining({ home: 'Lyon', away: 'Nice', pick: 'Lyon to win', grade: 'won', score: '1-0', firstSeenAt: '2026-12-02T06:00:00Z' })])
+    // The source's own percentage is checked in total, never published for a match (iteration 147).
+    expect(res.body.chances).toMatchObject({ statesChance: true, overall: { n: 1, won: 1, stated: 0.61 }, bands: [{ from: 60, n: 1 }] })
+    for (const q of ['', '&legs=packed', '&tickets=count']) {
+      const s = await request(app).get(`/api/slate?date=2026-12-03${q}`)
+      expect(s.status).toBe(200)
+      expect(s.text).toContain('Lyon to win')
+      expect(s.text).not.toContain('statedChance')
+    }
     // The same numbers as the backtest filtered to the source.
     expect((await request(app).get('/api/backtest?source=sa')).body.overall).toEqual(res.body.overall)
     // A source that never had a graded pick is a real page with an empty record.

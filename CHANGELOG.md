@@ -23,6 +23,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- A source's record page shows whether its percentages come true: the chance it gave its picks against how
+  often they won, with sample sizes. Statarea is the only source that gives them; the others say so.
 - Notices you can turn on: when a match you follow starts within the hour (Overview, *Following*), and when
   the day's accumulators are posted (*Accumulators*). Off by default, and silent during a break.
 - Follow a competition from an opened match, as you can a team. *My teams* is now *Following* and lists both.

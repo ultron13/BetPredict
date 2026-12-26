@@ -128,7 +128,7 @@ wrote the line is not known.
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
 Notices outside the site (email, push; in-app ones: done, iteration 146; never urgency or
-loss-chasing prompts); per-source calibration reports; i18n; a PWA with an offline last slate; SEO pages for predictions;
+loss-chasing prompts); per-source calibration reports (done where a source states a chance, iteration 147); i18n; a PWA with an offline last slate; SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
 
@@ -1537,6 +1537,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Do a source's percentages come true? (iteration 147, 2026-12-26).** The source record page compares the chance a
+  source gave its picks with how often they won: overall in a sentence, then in ten-point bands with counts, 95%
+  intervals and "small" below 30 picks (`chanceReport`, `sourceReport`; `chances` in `/api/source-record`).
+  - Found first: none of the 2,221 live tips of ten days stated a chance. Only Statarea publishes one, on the page already
+    read; it is now kept with its tip (`statedChance`) when the page's 1, X and 2 boxes add up to about 100. The other
+    sources' pages say there is nothing to check.
+  - Not republished per match: `withoutStatedChances` drops it from `/api/slate` and the static snapshots. The archive
+    keeps it (`chance` on a ledger row; older rows have none). Statarea's `terms` record says what is kept.
+  - Limits: counting starts with the first run after deployment, so it reads "none has a result yet" at first; the parser
+    was tested on the page saved 2026-12-07, not on the live site.
 - [x] **In-app notices (iteration 146, 2026-12-26).** Two, each off until turned on beside what it is about: a followed match
   starting within the hour (switch in Overview's "Following"), and the day's accumulators posted (switch on Accumulators).
   They sit under the top bar like the settled-bets notice, name the facts only (no price, chance or pick), and stay closed

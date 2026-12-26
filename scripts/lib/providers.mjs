@@ -15,7 +15,8 @@ import { ratingMethod } from '../../shared/ratings/index.mjs'
 import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mjs'
 
 /**
- * @typedef {{ market: string, pick: string, odds: number | null, oddsKind: string | null, confidence: number | null }} ScrapedTip
+ * @typedef {{ market: string, pick: string, odds: number | null, oddsKind: string | null, confidence: number | null, statedChance?: number }} ScrapedTip
+ *   `statedChance`: the chance (0–1) the source itself gives its pick
  * @typedef {{ source: string, hg: number | null, ag: number | null, extra: ScrapedTip[], home: string, away: string,
  *   link: string, league?: string | null, kickoffUtc?: string, kickoff?: string, matchDate?: string }} ProviderEntry
  *   one source's verdict on a match, keyed by `normName(home)|normName(away)`
@@ -438,7 +439,8 @@ export async function scrapeSportsMole() {
 // ---------- Statarea: free football predictions, "TIP" 1 / X / 2 (I-04) ----------
 // www.statarea.com, checked 2026-12-07: robots.txt allows everything for every agent and
 // blocks no AI crawler; the terms restrict sharing *purchased* information only. The page
-// also shows Statarea's own percentages (its model, not market odds): not used. Double
+// also shows Statarea's own percentages for 1, X and 2 (its model, not market odds): the one for its
+// tip is kept only to check how often such picks win (iteration 147). Double
 // Chance tips (1X, X2, 12) are not taken: settlement does not grade that market. The page
 // shows its clock times in the zone it detected for the visitor and names it in its zone menu
 // (<div class='zoneastext'>Africa/Johannesburg</div>). Read in that zone, all 43 of its 13–14
@@ -468,11 +470,25 @@ export function statareaZone(html) {
 }
 
 /**
+ * The chance (0–1) a Statarea match gives its own tip: of the first three boxes, headed 1, X and 2.
+ * Undefined unless they are whole percentages that add up to about 100, so a changed page gives none.
+ * @param {string} chunk one match's markup @param {string} tip
+ */
+function statareaChance(chunk, tip) {
+  const boxes = /<div class='coefrow'>([\s\S]*?)<div class='userrow'>/.exec(chunk)?.[1] ?? ''
+  if (!/^<div class='ownheader'><div class='coefbox[^']*'>1<\/div><div class='coefbox[^']*'>X<\/div><div class='coefbox[^']*'>2<\/div>/.test(boxes)) return undefined
+  const three = [...boxes.matchAll(/<div class='coefbox[^']*'><div class='value[^']*'>(\d{1,3})<\/div>/g)].slice(0, 3).map((m) => Number(m[1]))
+  if (three.length < 3 || Math.abs(three[0] + three[1] + three[2] - 100) > 2) return undefined
+  const p = three[['1', 'X', '2'].indexOf(tip)]
+  return p > 0 && p < 100 ? p / 100 : undefined
+}
+
+/**
  * Upcoming matches with a 1 / X / 2 tip on a Statarea predictions page.
  * @param {unknown} html
  */
 export function parseStatarea(html) {
-  /** @type {Array<{ home: string, away: string, date: string, kickoffUtc?: string, league: string | null, tip: string, pick: string }>} */
+  /** @type {Array<{ home: string, away: string, date: string, kickoffUtc?: string, league: string | null, tip: string, pick: string, chance?: number }>} */
   const out = []
   const zone = statareaZone(html)
   const blocks = String(html).split("<div class='competition").slice(1)
@@ -492,7 +508,8 @@ export function parseStatarea(html) {
       const away = oneWomenMark(decode(guest[2]).slice(0, 80))
       const pick = tip === '1' ? `${home} to win` : tip === '2' ? `${away} to win` : 'Draw'
       const kickoffUtc = zone ? zonedToUtc(date, when[2], zone) : null
-      out.push({ home, away, date, ...(kickoffUtc ? { kickoffUtc } : {}), league: league ? decode(league).slice(0, 80) : null, tip, pick })
+      const chance = statareaChance(chunk, tip)
+      out.push({ home, away, date, ...(kickoffUtc ? { kickoffUtc } : {}), league: league ? decode(league).slice(0, 80) : null, tip, pick, ...(chance ? { chance } : {}) })
     }
   }
   return out
@@ -620,7 +637,7 @@ export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
         map.set(key, {
           source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link: p.link, league: r.league,
           ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : day !== dateISO ? { matchDate: day } : {}),
-          extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null }],
+          extra: [{ market: 'Match Result', pick: r.pick, odds: null, oddsKind: null, confidence: null, ...(r.chance ? { statedChance: r.chance } : {}) }],
         })
       }
     }

@@ -8,7 +8,7 @@ import { GradeBadge, KindTag, OddsDisplay, TipSeen } from '../components/predict
 import { BreakdownTable, ProfitLine, RecordFigures, historyText } from '../components/backtest.jsx'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateShort, fmtInt } from '../lib/format.js'
-import { SMALL_SAMPLE } from '../lib/analytics.js'
+import { SMALL_SAMPLE, ciPct, pctRange, ratePct } from '../lib/analytics.js'
 import { PROVIDERS, sportMeta } from '../lib/catalog.js'
 
 export const RECORD_PATH = '/source-record'
@@ -25,7 +25,8 @@ export const recordName = (id) => RECORD_SOURCES.find((s) => s.id === id)?.name 
  * @typedef {import('../components/backtest.jsx').BacktestReport} BacktestReport
  * @typedef {{ date: string, sport: string, id: string, home: string | null, away: string | null, kickoffUtc: string | null, market: string | null,
  *   pick: string, odds: number | null, grade: string, score: string | null, firstSeenAt: string | null }} RecentPick
- * @typedef {BacktestReport & { source: string, recent: RecentPick[] }} SourceReport what /api/source-record returns
+ * @typedef {BacktestReport & { source: string, recent: RecentPick[],
+ *   chances?: ReturnType<typeof import('../../scripts/lib/track-record.mjs').sourceReport>['chances'] }} SourceReport what /api/source-record returns
  * @typedef {{ source: string | null, data?: SourceReport, error?: unknown }} Loaded
  * @typedef {(path: string, extra?: Record<string, string | null>) => void} Go
  */
@@ -60,6 +61,64 @@ function RecentPicks({ picks, go }) {
   )
 }
 
+/** @typedef {NonNullable<SourceReport['chances']>['bands'][number]} ChanceBand */
+const whole = (/** @type {number} */ p) => `${Math.round(p * 100)}%`
+const wonText = (/** @type {Omit<ChanceBand, 'from'>} */ c) => ratePct({ settled: c.n, won: c.won, lost: c.n - c.won, accuracy: c.rate * 100 })
+const rangeOf = (/** @type {Omit<ChanceBand, 'from'>} */ c) => pctRange(...(ciPct({ ci: c.ci }) ?? [0, 0]))
+
+/** What the overall figures say, in a sentence. @param {Omit<ChanceBand, 'from'>} c */
+function verdict(c) {
+  if (c.small) return `Too early to judge: with fewer than ${SMALL_SAMPLE} picks, luck decides most of this.`
+  if (c.stated > c.ci[1]) return 'So far its picks have won less often than it says.'
+  if (c.stated < c.ci[0]) return 'So far its picks have won more often than it says.'
+  return 'That is close enough that luck could explain the difference.'
+}
+
+/** Do the source's own percentages come true (iteration 147)? @param {{ chances: NonNullable<SourceReport['chances']>, name: string }} props */
+function StatedChances({ chances, name }) {
+  const o = chances.overall
+  if (!o) {
+    return (
+      <p className="muted">
+        {chances.statesChance
+          ? `${name} gives each pick a percentage. We started keeping them in December 2026, and none of those picks has a result yet.`
+          : `${name} gives picks without saying how likely they are, so there is no percentage to check.`}
+      </p>
+    )
+  }
+  return (
+    <>
+      <p>
+        On average {name} gave its picks a <strong className="num">{whole(o.stated)}</strong> chance, and{' '}
+        <strong className="num">{fmtInt(o.won)} of {fmtInt(o.n)}</strong> won ({wonText(o)}; 95% interval {rangeOf(o)}). {verdict(o)}
+      </p>
+      <TableScroll className="table-scroll">
+        <table className="data-table" aria-label="Stated chance against how often the picks won">
+          <thead>
+            <tr>
+              <th scope="col">Chance it gave</th>
+              <th scope="col" className="ta-r">Picks</th>
+              <th scope="col" className="ta-r">Average</th>
+              <th scope="col" className="ta-r">Won (95%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chances.bands.map((b) => (
+              <tr key={b.from}>
+                <th scope="row" className="num">{pctRange(b.from, b.from + 9)}</th>
+                <td className="num ta-r">{fmtInt(b.n)}{b.small && <span className="muted"> small</span>}</td>
+                <td className="num ta-r">{whole(b.stated)}</td>
+                <td className="num ta-r">{wonText(b)}<span className="value-range">{rangeOf(b)}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
+      <p className="note">If its percentages are right, the last two columns are close. The percentages are {name}&apos;s own, for the result it tipped; we only check them. Only picks made since we started keeping them, in December 2026, are counted.</p>
+    </>
+  )
+}
+
 /** @param {{ data: SourceReport, name: string, go?: Go }} props */
 function Report({ data, name, go }) {
   const o = data.overall
@@ -76,6 +135,8 @@ function Report({ data, name, go }) {
           intervals, so the true figure could be anywhere inside them. Past results do not predict future ones.
         </p>
       </Panel>
+      {/* Absent from an answer cached before iteration 147. */}
+      {data.chances && <Panel id="chances" title="Do its percentages come true?"><StatedChances chances={data.chances} name={name} /></Panel>}
       <Panel title="Latest graded picks" meta={data.recent.length ? `The last ${fmtInt(data.recent.length)}, newest first, wrong ones included.` : undefined}><RecentPicks picks={data.recent} go={go} /></Panel>
       <Panel title="Where its picks were" meta="The same record, split up. Small groups say little.">
         <div className="bt-grid">

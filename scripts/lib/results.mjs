@@ -17,7 +17,7 @@
 import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { normName } from '../../shared/predictions.mjs'
+import { normName, withoutStatedChances } from '../../shared/predictions.mjs'
 import { listActiveSports, getScores, apiKey } from './odds-api.mjs'
 import { getJson } from './http.mjs'
 import { openLigaResults } from './openligadb.mjs'
@@ -289,7 +289,8 @@ export async function materialise(slates, dates, dataDir) {
   const today = dates[0]
   // Each fixture counted on one date only (I-01).
   const index = summariseSlates(slates)
-  for (const slate of slates) {
+  // The web server serves these files as they are.
+  for (const slate of slates.map(withoutStatedChances)) {
     await writeFile(join(history, `${slate.slateDate}.json`), JSON.stringify(slate))
     if (slate.slateDate === today) await writeFile(join(dataDir, 'predictions.json'), JSON.stringify(slate, null, 2))
   }

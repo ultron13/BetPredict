@@ -1,6 +1,6 @@
 // Phase 3: the backtesting ledger and report (scripts/lib/track-record.mjs).
 import { describe, it, expect } from 'vitest'
-import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate, recentPicks } from '../../scripts/lib/track-record.mjs'
+import { trackRecordLedger, backtestReport, parseBacktestQuery, summarise, UNKNOWN_LEAGUE, isLedgerRow, withArchive, rowsByDate, recentPicks, chanceReport, sourceReport } from '../../scripts/lib/track-record.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
 const football = (matches) => ({ key: 'football', name: 'Football', icon: '⚽', count: matches.length, matches })
@@ -210,5 +210,36 @@ describe('recentPicks (iteration 131)', () => {
   it('counts the same picks as the ledger', () => {
     const n = [...recentPicks(slates, 1000).values()].reduce((s, l) => s + l.length, 0)
     expect(n).toBe(trackRecordLedger(slates).length)
+  })
+})
+
+describe('chances a source states for its picks (iteration 147)', () => {
+  /** @param {import('../../scripts/lib/track-record.mjs').LedgerRow['grade']} grade @param {number} [chance] @param {string} [source] @returns {import('../../scripts/lib/track-record.mjs').LedgerRow} */
+  const row = (grade, chance, source = 'sa') => ({ date: '2026-12-01', sport: 'football', league: 'L', source, market: 'Match Result', grade, odds: null, fixture: 'f', ...(chance === undefined ? {} : { chance }) })
+
+  it('counts won and lost picks in bands, leaving out voids and picks without a chance', () => {
+    const r = chanceReport([row('won', 0.49), row('lost', 0.4), row('lost', 0.29), row('won', 0.5), row('void', 0.45), row('won')])
+    expect(r.overall).toMatchObject({ n: 4, won: 2, rate: 0.5, stated: 0.42, small: true })
+    expect(r.bands.map((b) => [b.from, b.n, b.won])).toEqual([[20, 1, 0], [40, 2, 1], [50, 1, 1]])
+    expect(r.bands[1].stated).toBe(0.445)
+    expect(r.overall?.ci[0]).toBeLessThan(0.5)
+    expect(chanceReport([row('won'), row('void', 0.5)])).toEqual({ overall: null, bands: [] })
+  })
+
+  it('is not small from thirty picks', () => {
+    expect(chanceReport(Array.from({ length: 30 }, () => row('won', 0.6))).overall?.small).toBe(false)
+  })
+
+  it('reports one source only, and whether it states chances at all', () => {
+    const rows = [row('won', 0.6), row('lost', undefined, 'sk')]
+    expect(sourceReport(rows, 'sa')).toMatchObject({ overall: { n: 1 }, chances: { statesChance: true, overall: { n: 1 } } })
+    expect(sourceReport(rows, 'sk')).toMatchObject({ overall: { n: 1 }, chances: { statesChance: false, overall: null, bands: [] } })
+  })
+
+  it('archives a sound chance and reads rows from before it was kept', () => {
+    expect(isLedgerRow(row('won'))).toBe(true)
+    expect(isLedgerRow(row('won', 0.49))).toBe(true)
+    expect(isLedgerRow(row('won', 49))).toBe(false)
+    expect(isLedgerRow({ ...row('won'), chance: '0.49' })).toBe(false)
   })
 })

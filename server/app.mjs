@@ -45,9 +45,9 @@ import * as defaultStore from '../scripts/lib/store.mjs'
 import { computeStats, summariseSlates, accumulatorHistory, STATS_PERIODS } from '../scripts/lib/stats.mjs'
 import { RETAIN_DAYS } from '../scripts/lib/store.mjs'
 import { SOURCES } from '../shared/sources.mjs'
-import { trackRecordLedger, recentPicks, backtestReport, parseBacktestQuery, withArchive } from '../scripts/lib/track-record.mjs'
+import { trackRecordLedger, recentPicks, backtestReport, parseBacktestQuery, withArchive, sourceReport } from '../scripts/lib/track-record.mjs'
 import { createAssistant, validateConversation, contextMessages, AssistantError } from './assistant.mjs'
-import { normalizeSlate } from '../shared/predictions.mjs'
+import { normalizeSlate, withoutStatedChances } from '../shared/predictions.mjs'
 import { packLegs } from '../shared/legPack.mjs'
 import { addDays, localDate, slateZone } from '../shared/dates.mjs'
 import { MIXED_DAYS, MAX_BATCHES } from '../shared/mixed.mjs'
@@ -472,6 +472,11 @@ export function createApp({
     }))
   }
 
+  const publicSlate = async (/** @type {string} */ date) => {
+    const slate = normalizeSlate(await store.getSlate(date))
+    return slate && withoutStatedChances(slate)
+  }
+
   app.get('/api/dates', route(async (_req, res) => {
     const index = await datesIndex()
     res.set(PUBLIC_CACHE).json(index)
@@ -489,7 +494,7 @@ export function createApp({
     // tab still running the previous bundle keeps getting the legs it can read.
     const packed = req.query.legs === 'packed'
     if (req.query.legs !== undefined && !packed) return res.status(400).json({ error: 'invalid_legs', message: 'legs must be "packed" or absent' })
-    const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
+    const slate = await cached(`slate:${date}`, () => publicSlate(date))
     // The app asks for each coming day on every load. One with nothing saved yet is no error:
     // a 404 put an error in every visitor's console and failed the daily smoke run (2026-12-25).
     if (!slate && ticketCount) {
@@ -511,7 +516,7 @@ export function createApp({
   app.get('/api/sports', route(async (req, res) => {
     const date = await resolveDate(req, res)
     if (!date) return
-    const slate = await cached(`slate:${date}`, async () => normalizeSlate(await store.getSlate(date)))
+    const slate = await cached(`slate:${date}`, () => publicSlate(date))
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     res.set(PUBLIC_CACHE)
       .json(slate.sports.map((/** @type {{ key: string, name?: string, icon?: string, count?: number }} */ s) => ({ key: s.key, name: s.name, icon: s.icon, count: s.count })))
@@ -571,7 +576,7 @@ export function createApp({
     if (typeof source !== 'string' || !RECORD_SOURCES.has(source)) return res.status(404).json({ error: 'not_found', message: 'source must be the id of a source that gives picks' })
     const body = await cached(`source-record:${source}`, async () => {
       const { rows, recent, history } = await loadLedger()
-      return jsonBody({ updatedAt: new Date().toISOString(), source, windowDays: RETAIN_DAYS, history, ...backtestReport(rows.filter((r) => r.source === source)), recent: recent.get(source) ?? [] })
+      return jsonBody({ updatedAt: new Date().toISOString(), source, windowDays: RETAIN_DAYS, history, ...sourceReport(rows, source), recent: recent.get(source) ?? [] })
     })
     sendBody(req, res.set(PUBLIC_CACHE), body)
   }))
