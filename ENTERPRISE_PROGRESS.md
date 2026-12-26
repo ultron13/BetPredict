@@ -1544,6 +1544,8 @@ running fully in production. Not out of scope; not to be started early.
   `shared/competition.mjs` `competitionKey` joins the ones seen live (country, organiser, group or round left out).
   The main script was 544 B over budget: the Follow controls (`following.jsx`) and the settled-bets notice now load on demand
   through `src/lib/lazyPart.jsx`, early for those who use them; the script is a little smaller than before.
+  - The review of its pull request found two faults, fixed before the merge: names without Latin letters all had one key,
+    and a part that failed to load stayed away for the visit (it now offers to try again).
   - Limits: a match whose source names no competition (more than half of nine live days) has no such button and is not found;
     a name not known to be the same counts as another ("Romania Liga I", "ROMANIA - SUPERLIGA").
 - [x] **Statarea's item count is its own day's (iteration 144, 2026-12-26).** `scrapeStatarea` puts today's and the coming

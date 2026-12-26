@@ -25,7 +25,7 @@ export function competitionKey(name) {
   const s = name ?? ''
   let key = seen.get(s)
   if (key === undefined) {
-    key = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+    key = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
       .replace(/^(international|uefa) /, '').replace(/^scottish /, 'scotland ').replace(/\bla liga\b ?/, 'laliga')
       .replace(/ (group|grp|zona|knockout|play ?offs?|league phase|main round)\b.*/, '')
     key = ALIAS[key] ?? key

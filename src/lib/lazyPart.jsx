@@ -1,7 +1,8 @@
 // Parts of a page that few visits need, loaded apart from the main script (iteration 145). For
 // those who do need one it is asked for as the app starts (`early`), and drawn at once if it has
-// arrived, so it does not push the page down later. One that cannot load is left out.
-import { createElement, lazy, Suspense, useState } from 'react'
+// arrived, so it does not push the page down later. A failed load is never kept: a part with a
+// `room` offers to try again there, and any part is tried again when it is next shown.
+import { createElement, useCallback, useEffect, useState } from 'react'
 
 /**
  * @template {Record<string, unknown>} M
@@ -13,14 +14,13 @@ export function lazyParts(load, early) {
   /** @type {M | null} */
   let ready = null
   const get = () => load().then((m) => (ready = m))
-  if (early()) get().catch(() => {}) // tried again where it is shown
-  return (pick, room = null) => {
-    /** @typedef {ReturnType<typeof pick>} C */
-    const Later = lazy(() => get().then((m) => ({ default: pick(m) }), () => ({ default: /** @type {C} */ (() => null) })))
-    return function Part(props) {
-      // Chosen once: another component under the reader would drop the keyboard's focus.
-      const [Shown] = useState(() => (ready ? pick(ready) : /** @type {C} */ (/** @type {unknown} */ (Later))))
-      return <Suspense fallback={room}>{createElement(Shown, props)}</Suspense>
-    }
+  if (early()) get().catch(() => {})
+  return (pick, room = null) => function Part(props) {
+    const [m, setM] = useState(ready)
+    const [failed, setFailed] = useState(false)
+    const fetch = useCallback(() => { get().then(setM, () => setFailed(true)) }, [])
+    useEffect(() => { if (!m) fetch() }, [m, fetch])
+    if (m) return createElement(pick(m), props)
+    return failed && room ? <button type="button" className="btn" onClick={fetch}>Could not load this. Try again</button> : room
   }
 }

@@ -17,7 +17,8 @@ export const anyFollowed = () => store.get().length > 0
 
 /** @param {Followed[]} list @param {string} sport @param {string | null | undefined} name @param {'competition'} [kind] */
 export function isFollowed(list, sport, name, kind) {
-  const key = kind ? competitionKey : teamKey
+  // teamKey knows Latin letters only: a name without any has no key and stands for itself.
+  const key = (/** @type {string | null | undefined} */ n) => (kind ? competitionKey(n) : teamKey(n) || n)
   return Boolean(name) && list.some((t) => t.sport === sport && t.kind === kind && key(t.name) === key(name))
 }
 /** @param {Followed[]} list @param {{ sportKey: string, home?: string | null, away?: string | null, league?: string | null }} m */

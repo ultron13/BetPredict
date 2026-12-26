@@ -34,6 +34,11 @@ describe('competitionKey', () => {
       'PORTUGAL - LIGA PORTUGAL', 'PORTUGAL - LIGA PORTUGAL 2', 'UNITED ARAB EMIRATES - PRO LEAGUE', 'UNITED ARAB EMIRATES - U23 PRO LEAGUE', 'CAF Champions League', 'Serie A', 'Serie B', 'ALGERIA - LIGUE 1']
     expect(new Set(names.map(competitionKey)).size).toBe(names.length)
   })
+  it('keeps names in other alphabets apart', () => {
+    const names = ['Премьер-лига', 'Первая лига', '中超', 'Ελλάδα Σούπερ Λίγκα']
+    expect(new Set(names.map(competitionKey)).size).toBe(names.length)
+    expect(names.map(competitionKey)).not.toContain('')
+  })
   it('has no key for no name', () => {
     expect([null, undefined, '', ' - '].map(competitionKey)).toEqual(['', '', '', ''])
   })

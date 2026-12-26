@@ -134,6 +134,11 @@ describe('following a competition (iteration 145)', () => {
     expect(isFollowed(list, 'handball', 'Superliga', 'competition')).toBe(false)
     expect(isFollowed(list, 'football', null, 'competition')).toBe(false)
   })
+  it('names in another alphabet are not all one (review of iteration 145)', () => {
+    expect(isFollowed([{ sport: 'football', name: 'Премьер-лига', kind: 'competition' }], 'football', '中超', 'competition')).toBe(false)
+    expect(isFollowed([{ sport: 'football', name: 'Зенит' }], 'football', 'Спартак')).toBe(false)
+    expect(isFollowed([{ sport: 'football', name: 'Зенит' }], 'football', 'Зенит')).toBe(true)
+  })
   it('the Overview shows the first matches of a busy day and how many more there are', async () => {
     followLeague('Premier League')
     const many = Array.from({ length: PANEL_MATCHES + 3 }, (_, i) => ({ ...city, id: `m${i}` }))
