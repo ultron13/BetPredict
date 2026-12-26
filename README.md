@@ -563,8 +563,9 @@ Code layout:
 - `shared/predictions.mjs` — the single implementation of headline selection, outcome mapping,
   grading, provenance normalisation and consensus, used by the pipeline, API and UI alike.
 - `shared/accumulators.mjs` — accumulator leg selection and grading (pipeline, stats and UI).
-- `src/hooks/useFollowed.js` — the teams the reader follows (`localStorage`), matched by `teamKey`
-  within a sport. `?teams=followed` on `/predictions` lists only their matches.
+- `src/hooks/useFollowed.js` — the teams and competitions the reader follows (`localStorage`), matched
+  within a sport by `teamKey` and `competitionKey` (`shared/competition.mjs`). `?teams=followed` on
+  `/predictions` lists only their matches. `src/components/following.jsx` loads on demand.
 - `shared/odds-format.mjs` — a decimal price shown as fractional or American odds. Components take
   their formatter from `useFmtOdds` (`src/hooks/useOddsFormat.js`; the choice is kept in
   `localStorage`). Storage, sums, price inputs, CSV files and the assistant's replies stay decimal.

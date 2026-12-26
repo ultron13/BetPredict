@@ -40,6 +40,10 @@ const ResponsibleGambling = lazyPage(() => import('./pages/ResponsibleGambling.j
 const Admin = lazyPage(() => import('./pages/Admin.jsx'))
 const loadAssistant = () => import('./components/AssistantPanel.jsx')
 const AssistantPanel = lazy(loadAssistant)
+// Only people who track bets ever see it: "{}" is what it stores for the rest.
+const SettledBanner = lazyParts(() => import('./components/SettledBanner.jsx'), () => {
+  try { return (window.localStorage.getItem('betpredict.seen.v1')?.length ?? 0) > 2 } catch { return false }
+})((m) => m.SettledBanner)
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
@@ -52,7 +56,7 @@ import { usePaletteShortcut } from './hooks/usePaletteShortcut.js'
 /** @typedef {Parameters<typeof import('./components/CommandPalette.jsx').CommandPalette>[0]} PaletteProps */
 /** @type {import('./lib/lazyPage.js').LazyPage<PaletteProps>} */
 const CommandPalette = lazyPage(() => import('./components/CommandPalette.jsx').then((m) => ({ default: m.CommandPalette })))
-import { SettledBanner } from './components/SettledBanner.jsx'
+import { lazyParts } from './lib/lazyPart.jsx'
 import AccountMenu from './components/AccountMenu.jsx'
 import { AuthContext, useAuthState } from './hooks/useAuth.js'
 // Loaded only while an account's break runs (Phase 4 self-exclusion), its terms are not accepted,

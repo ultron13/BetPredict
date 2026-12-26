@@ -51,7 +51,7 @@ const FLOOR = [
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
-  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/lib/browserStore.js', 'src/hooks/useFollowed.js', 'src/components/follow.jsx', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
+  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/lib/browserStore.js', 'src/hooks/useFollowed.js', 'src/components/follow.jsx', 'src/components/following.jsx', 'src/lib/lazyPart.jsx', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
   // The shared components (iteration 37).
   'src/components/AgeGate.jsx',
