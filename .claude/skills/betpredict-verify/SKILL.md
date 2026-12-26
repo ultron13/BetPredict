@@ -39,6 +39,9 @@ npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2
 - Text can wrap differently here than in CI's browser, so a target-size or overflow check can pass
   here and fail there (iteration 131: stacked 17 px links hidden by wrapped names). Give small
   stacked links `ext-link` (24 px high) rather than trusting the local pass.
+- The offline worker (`/sw.js`) answers requests before `page.route` sees them, so the config blocks workers;
+  a spec that needs it sets `test.use({ serviceWorkers: 'allow' })`. `context.setOffline` does not reach the
+  worker's own requests: cut the connection with the relay in `e2e/offline.spec.mjs`.
 - A long e2e run may be moved to the background; wait for its completion notice before
   committing.
 

@@ -260,7 +260,7 @@ describe('analytics', () => {
 
 describe('api', () => {
   const res = (body, { status = 200, type = 'application/json' } = {}) => ({
-    ok: status < 400, status, headers: { get: () => type }, json: async () => body,
+    ok: status < 400, status, headers: { get: (/** @type {string} */ h) => (/type/i.test(h) ? type : null) }, json: async () => body,
   })
 
   it('fetchJson rejects errors and non-JSON (SPA HTML) responses', async () => {

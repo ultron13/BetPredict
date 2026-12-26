@@ -52,7 +52,7 @@ export const DETAILS = {
 export const missingDetails = (details = DETAILS) => Object.entries(details).filter(([, d]) => !d.value?.trim()).map(([id, d]) => ({ id, ...d }))
 
 /**
- * Everything the site keeps in a visitor's browser. `name` ends in `*` where the account's id follows.
+ * Everything the site keeps in a visitor's browser. `name` ends in `*` where the account's id, or the site's version, follows.
  * @type {Array<{ name: string, kind: 'cookie' | 'storage', when: string, why: string, until: string }>}
  */
 export const BROWSER_ITEMS = [
@@ -63,6 +63,9 @@ export const BROWSER_ITEMS = [
   { name: 'betpredict.odds', kind: 'storage', when: 'You choose an odds format', why: 'Remembers your choice', until: 'You clear it' },
   { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser and are not sent to us', until: 'You clear it' },
   { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for and which you have seen', until: 'You clear it' },
+  { name: 'betpredict.break', kind: 'storage', when: 'You start a break from BetPredict', why: 'Keeps your break in force when there is no connection', until: 'Your next visit after the break ends' },
+  { name: 'bp-matches', kind: 'storage', when: 'You open the site', why: 'Holds the last matches you loaded, to show without a connection', until: 'You clear it' },
+  { name: 'bp-files-*', kind: 'storage', when: 'You open the site', why: 'Holds the site\'s own files, so it opens without a connection', until: 'The site is updated, or you clear it' },
   { name: 'betpredict.slip.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulator you are building', until: 'You clear it' },
   { name: 'betpredict.saved.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulators you save while signed out', until: 'You clear it' },
   { name: 'betpredict.seen.v1', kind: 'storage', when: 'One of your bets is settled', why: 'Avoids showing the same result notice twice', until: 'You clear it' },

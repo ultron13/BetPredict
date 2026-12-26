@@ -6,7 +6,8 @@ import { useEffect } from 'react'
 export const AUTO_REFRESH_MS = 15 * 60 * 1000
 
 /**
- * Calls `refresh` every `every` ms while the tab is in view, and on return to a tab hidden for longer.
+ * Calls `refresh` every `every` ms while the tab is in view, on return to a tab hidden for longer, and
+ * when the connection comes back.
  * @param {() => void} refresh
  */
 export function useAutoRefresh(refresh, every = AUTO_REFRESH_MS) {
@@ -16,6 +17,7 @@ export function useAutoRefresh(refresh, every = AUTO_REFRESH_MS) {
     const timer = setInterval(() => { if (document.visibilityState !== 'hidden') run() }, every)
     const onShow = () => { if (document.visibilityState === 'visible' && Date.now() - last >= every) run() }
     document.addEventListener('visibilitychange', onShow)
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onShow) }
+    window.addEventListener('online', run)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onShow); window.removeEventListener('online', run) }
   }, [refresh, every])
 }

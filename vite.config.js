@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { routePreload } from './scripts/lib/route-preload.mjs'
+import { offlineWorker } from './scripts/lib/service-worker-plugin.mjs'
 import { PAGE_PATHS } from './shared/pages.mjs'
 
 // dist/404.html: the app shell, which Vercel serves with status 404 for any path that is not a
@@ -20,7 +21,7 @@ const notFoundPage = () => {
 }
 
 export default defineConfig({
-  plugins: [react(), notFoundPage(), routePreload(PAGE_PATHS)],
+  plugins: [react(), notFoundPage(), routePreload(PAGE_PATHS), offlineWorker()],
   server: {
     host: true,
     port: 5173,

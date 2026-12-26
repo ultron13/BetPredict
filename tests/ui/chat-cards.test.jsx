@@ -22,7 +22,7 @@ function testSlate() {
   ] }])
 }
 const sel = (s, m, market, pick) => findSelection(s, `${D}|football|${m}|${market}|${pick}`)
-const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: (/** @type {string} */ h) => (/type/i.test(h) ? 'application/json' : null) }, json: async () => body })
 
 let api
 function Providers({ s, children }) {

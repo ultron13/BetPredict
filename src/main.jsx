@@ -9,11 +9,13 @@ import App from './App.jsx'
 import './styles.css'
 import { applyTheme, storedTheme } from './hooks/useTheme.js'
 import { AgeGated } from './components/AgeGate.jsx'
+import { watchInstall } from './lib/install.js'
 import { watchClientErrors } from './lib/clientErrors.js'
 
 applyTheme(storedTheme())
 // Uncaught errors and rejections go to the server log too (src/lib/clientErrors.js).
 watchClientErrors()
+watchInstall()
 
 const root = document.getElementById('root')
 // index.html always has it; createRoot would throw on null anyway, this says why.

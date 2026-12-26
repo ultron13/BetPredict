@@ -177,7 +177,7 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
         <Panel title="How this slate reached you">
           <dl className="kv">
             <dt>Served from</dt>
-            <dd>{origin === 'live' ? 'Live API, read from Redis (the source of truth)' : 'Static JSON snapshot (API unavailable)'}</dd>
+            <dd>{origin === 'live' ? 'Live API, read from Redis (the source of truth)' : origin === 'saved' ? 'Saved on this device (you are offline)' : 'Static JSON snapshot (API unavailable)'}</dd>
             <dt>Slate built</dt>
             <dd>{fmtDateTime(slate.generatedAt)} <span className="muted">({fmtAgo(slate.generatedAt)})</span></dd>
             <dt>Retention</dt>

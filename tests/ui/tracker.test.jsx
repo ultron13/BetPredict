@@ -32,7 +32,7 @@ function Providers({ s, children }) {
     </SlateContext.Provider>
   )
 }
-const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body })
+const json = (body, status = 200) => ({ ok: status < 400, status, headers: { get: (/** @type {string} */ h) => (/type/i.test(h) ? 'application/json' : null) }, json: async () => body })
 const HISTORY = [
   { date: '2026-12-03', size: 6, status: 'won', combinedProb: 0.05, fairOdds: 20, won: 6, lost: 0, void: 0, pending: 0, legs: [{ home: 'A', away: 'B', market: 'Match Result', pick: 'A to win', prob: 0.6, result: 'won' }] },
   { date: '2026-12-02', size: 8, status: 'lost', combinedProb: 0.01, fairOdds: 100, won: 5, lost: 1, void: 1, pending: 0, legs: [] },

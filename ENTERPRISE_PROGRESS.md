@@ -128,7 +128,7 @@ wrote the line is not known.
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
 Notices outside the site (email, push; in-app ones: done, iteration 146; never urgency or
-loss-chasing prompts); per-source calibration reports (done where a source states a chance, iteration 147); i18n; a PWA with an offline last slate; SEO pages for predictions;
+loss-chasing prompts); per-source calibration reports (done where a source states a chance, iteration 147); i18n; a PWA with an offline last slate (done, iteration 148); SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
 
@@ -1537,6 +1537,18 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Installable, and opens offline (iteration 148, 2026-12-26).** A web app manifest with icons, "Install the app" in the
+  menu (the browser's own offer, kept until asked for; steps for iPhone and iPad; not shown during a break), and a worker
+  the build writes to `dist/sw.js` (`scripts/lib/service-worker.mjs`, started 5 s after a page has loaded).
+  - The network always comes first. Only when a request cannot be made are the page and today's matches read from what was
+    saved; then the top bar reads "Offline" and a notice gives the day and the time saved (origin `saved`). They are read
+    again when the connection returns. No account data is ever saved: other `/api` requests are left alone.
+  - A break holds offline: this browser now remembers its end (`betpredict.break`), also when the server is down.
+  - Taking it out again: `offlineWorker({ retired: true })` in `vite.config.js` (docs/OPERATIONS.md).
+  - Tests: worker unit tests, and `e2e/offline.spec.mjs` through a relay that is really cut (Playwright's offline switch
+    does not reach a worker's requests). Other specs block workers, which would answer before `page.route`.
+  - Limits: a very slow connection still waits rather than showing the saved copy; a break begun on another device is not
+    known offline; not tried on a real phone. The main script has about 170 B of its budget left. Push notices (iteration 146's note) can now be built on this.
 - [x] **Do a source's percentages come true? (iteration 147, 2026-12-26).** The source record page compares the chance a
   source gave its picks with how often they won: overall in a sentence, then in ten-point bands with counts, 95%
   intervals and "small" below 30 picks (`chanceReport`, `sourceReport`; `chances` in `/api/source-record`).

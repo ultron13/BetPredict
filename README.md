@@ -70,6 +70,14 @@ Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme,
 | **Cookies and browser storage** | Draft, as above: every cookie and storage key, checked against the code by a test |
 | **Access to information** | Draft, as above: the PAIA manual, which South African law asks of every private body. Which records are held, how to ask for one, the fees and time limits, and what to do if refused |
 
+### Installing it, and using it offline
+
+BetPredict can be installed from the menu (*Install the app*) or the browser's own menu; on an
+iPhone or iPad, with Share, then Add to Home Screen. Without a connection it opens with the last
+day of matches loaded, marked "Offline" with the time they were saved. Accounts, statistics and
+the assistant need a connection. The worker behind this is written by the build
+(`scripts/lib/service-worker.mjs`); `npm run dev` has none.
+
 ## Global product experience & visual language
 
 The product should feel like a calm sports-intelligence service, not a casino: fast to scan,

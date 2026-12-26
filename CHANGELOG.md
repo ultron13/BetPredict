@@ -23,6 +23,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- BetPredict can be installed on a phone or computer like an app (*Install the app* in the menu). Without a connection
+  it opens with the last matches you loaded, and says you are offline and when they were saved.
 - A source's record page shows whether its percentages come true: the chance it gave its picks against how
   often they won, with sample sizes. Statarea is the only source that gives them; the others say so.
 - Notices you can turn on: when a match you follow starts within the hour (Overview, *Following*), and when
