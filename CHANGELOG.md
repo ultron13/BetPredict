@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- The notice about settled bets no longer shows on the break screen.
 - Admin's item count for Statarea no longer includes the coming days when some of its entries are dropped as malformed.
 - The bot protection and its burst limit could be avoided by adding a slash or a capital letter to an address
   (`/api/slate/`); both forms are now protected.
@@ -22,6 +23,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- Notices you can turn on: when a match you follow starts within the hour (Overview, *Following*), and when
+  the day's accumulators are posted (*Accumulators*). Off by default, and silent during a break.
 - Follow a competition from an opened match, as you can a team. *My teams* is now *Following* and lists both.
 - Admin shows when a source was not fully read for today or a coming day, and which.
 - A daily check that deletes accounts nobody has used for a set time (`POST /api/cron/accounts`). Off until

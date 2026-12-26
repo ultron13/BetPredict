@@ -62,6 +62,7 @@ export const BROWSER_ITEMS = [
   { name: 'betpredict.theme', kind: 'storage', when: 'You open the site', why: 'Remembers the light or dark theme', until: 'You clear it' },
   { name: 'betpredict.odds', kind: 'storage', when: 'You choose an odds format', why: 'Remembers your choice', until: 'You clear it' },
   { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser and are not sent to us', until: 'You clear it' },
+  { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for and which you have seen', until: 'You clear it' },
   { name: 'betpredict.slip.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulator you are building', until: 'You clear it' },
   { name: 'betpredict.saved.v1', kind: 'storage', when: 'You open the site', why: 'Holds the accumulators you save while signed out', until: 'You clear it' },
   { name: 'betpredict.seen.v1', kind: 'storage', when: 'One of your bets is settled', why: 'Avoids showing the same result notice twice', until: 'You clear it' },

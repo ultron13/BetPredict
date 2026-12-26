@@ -5,14 +5,16 @@ import { ArrowUpRight } from 'lucide-react'
 import { Panel, Figure, EmptyState, ICON } from '../components/ui.jsx'
 import { AccuracyBars } from '../components/AccuracyBars.jsx'
 import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '../components/predictions.jsx'
-import { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
+import { lazyParts } from '../lib/lazyPart.jsx'
 import { slateKpis, countedMatches } from '../lib/matches.js'
 import { toRows, recentlySettled, ciText, nText, windowText, ratePct, rateValue, rateTone, pricedText, SMALL_SAMPLE } from '../lib/analytics.js'
-import { fmtInt, fmtDateTime, fmtAgo } from '../lib/format.js'
+import { fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { TopPicksPanel, QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { FollowingPanel } from '../components/follow.jsx'
 import { RgNotice } from '../components/rg.jsx'
+
+const SyncList = lazyParts(() => import('../components/SyncList.jsx'), () => window.location.pathname === '/')((m) => m.SyncList, <p className="muted">Loading…</p>)
 
 /**
  * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], slate: import('../../scripts/lib/slate.mjs').SlSlate, stats: Stats | null,
@@ -44,8 +46,6 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
   const barsEmpty = statsLoading ? 'Loading the record…' : origins?.stats === 'unavailable' ? 'Statistics could not be loaded.' : undefined
   const settledRecent = recentlySettled(matches, 6)
   const expertMatches = matches.filter((m) => m.consensus.n > 0).slice(0, 8)
-  // Most recently updated first; providers with no run on this slate last.
-  const providers = providerRows(slate, matches).sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))
 
   return (
     <div className="page page--overview">
@@ -109,15 +109,7 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
         </Panel>
 
         <Panel title="Recently updated sources" meta={`Each provider's last run for ${slate.slateDate}, newest first`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
-          <ul className="sync-list">
-            {providers.map((p) => (
-              <li key={p.id}>
-                <span className="sync-who"><span className="sync-name">{p.name}</span> <ProviderStatus status={p.status} /></span>
-                <span className="num muted">{p.items != null ? fmtInt(p.items) : '—'}</span>
-                <span className="muted sync-at">{p.at ? <time dateTime={p.at} title={fmtDateTime(p.at)}>{fmtAgo(p.at)}</time> : p.status === 'unrecorded' ? '—' : 'not run'}</span>
-              </li>
-            ))}
-          </ul>
+          <SyncList slate={slate} matches={matches} />
         </Panel>
 
         {/* Two short panels beside the tall list above (O-7: they left holes in the grid). */}

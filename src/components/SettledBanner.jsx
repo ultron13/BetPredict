@@ -63,18 +63,20 @@ function describe(b) {
 }
 
 /**
- * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null | undefined, go: (path: string) => void }} props
+ * @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate | null | undefined, go: (path: string) => void, onLoss?: () => void }} props
+ *   `onLoss`: called when a lost bet is among them
  */
-export function SettledBanner({ slate, go }) {
+export function SettledBanner({ slate, go, onLoss }) {
   const bets = useTrackedBets(slate)
   const [news, setNews] = useState(/** @type {TrackedBet[]} */ ([]))
   useEffect(() => {
     const { settled, next } = diffSettled(bets, readSeen())
     try { window.localStorage.setItem(SEEN_KEY, JSON.stringify(next)) } catch { /* storage blocked: notices may repeat */ }
     // Notices arrive with data that loads asynchronously (graded slates); merge them in.
+    if (settled.some((b) => b.status === 'lost')) onLoss?.()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (settled.length) setNews((n) => [...n.filter((x) => !settled.some((s) => s.id === x.id)), ...settled])
-  }, [bets])
+  }, [bets, onLoss])
   if (!news.length) return null
   const won = news.filter((b) => b.status === 'won').length
   return (

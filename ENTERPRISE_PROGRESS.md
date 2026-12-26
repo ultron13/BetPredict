@@ -127,7 +127,7 @@ wrote the line is not known.
 
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
-Notifications (ticket posted, bet settled; never urgency or
+Notices outside the site (email, push; in-app ones: done, iteration 146; never urgency or
 loss-chasing prompts); per-source calibration reports; i18n; a PWA with an offline last slate; SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
@@ -1537,6 +1537,16 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **In-app notices (iteration 146, 2026-12-26).** Two, each off until turned on beside what it is about: a followed match
+  starting within the hour (switch in Overview's "Following"), and the day's accumulators posted (switch on Accumulators).
+  They sit under the top bar like the settled-bets notice, name the facts only (no price, chance or pick), and stay closed
+  once closed. Rules from the product review: none during a break or on the support page, and neither in a visit that
+  reports a lost bet (an account's bets are waited for first). `useNotices.js` keeps the choices (`betpredict.notices`).
+  - Fixed on the way: the settled-bets notice could still show on the break screen in a tab open when the break began.
+  - Overview's list of recently updated sources loads on demand, which left the main script about 1.1 kB of room.
+  - Limits: only while the site is open; a start without a stated time zone cannot be timed, so it is never announced;
+    a visit opened directly on another day knows today's slate only once today is shown. Email and push need a mail
+    service (B-12) and the PWA.
 - [x] **Follow a competition (iteration 145, 2026-12-26).** An opened match has a third Follow button where a source names the
   competition. "My teams" is now "Following": one filter (still `?teams=followed`) and one Overview panel (the first 8 matches)
   for teams and competitions; a followed competition's name and star show in the row. Kept in the browser beside the teams
