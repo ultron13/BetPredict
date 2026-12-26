@@ -5,7 +5,7 @@ import App from '../../src/App.jsx'
 import { TakeABreakSection } from '../../src/components/SelfExclusion.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
 import ResponsibleGambling from '../../src/pages/ResponsibleGambling.jsx'
-import { slate } from '../fixtures.mjs'
+import { slate, match } from '../fixtures.mjs'
 import { authState } from './contexts.js'
 
 const json = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -15,8 +15,7 @@ const USER = { id: 'u1', email: 'ann@example.com', role: 'user', mfaEnabled: fal
 beforeEach(() => { window.scrollTo = vi.fn(); Element.prototype.scrollIntoView = vi.fn() })
 afterEach(() => vi.unstubAllGlobals())
 
-function stubServer(user, breakUntil = null) {
-  const s = slate('2026-12-04')
+function stubServer(user, breakUntil = null, s = slate('2026-12-04')) {
   vi.stubGlobal('fetch', vi.fn((url) => {
     const u = new URL(url, 'http://localhost')
     if (u.pathname === '/api/auth/session') return json({ user, ...(breakUntil ? { breakUntil } : {}) })
@@ -42,6 +41,27 @@ describe('the break screen', () => {
     render(<App />)
     await waitFor(() => expect(screen.getAllByText(/GAMSTOP/).length).toBeGreaterThan(0))
     expect(screen.queryByRole('heading', { name: 'You are taking a break' })).toBeNull()
+  })
+
+  it('hides the notices too: a tab open when the break began still holds its slate (iteration 146)', async () => {
+    const news = { id: 'b', name: 'Mine', stake: 10, currency: 'R', savedAt: 'x', placedAt: '2026-12-04T01:00:00Z',
+      legs: [{ date: '2026-12-04', sport: 'football', matchId: 'w', home: 'Arsenal', away: 'Chelsea', market: 'Match Result', pick: 'Arsenal to win', odds: 2 }] }
+    const won = slate('2026-12-04', [{ key: 'football', name: 'Football', matches: [match({ id: 'w', home: 'Arsenal', away: 'Chelsea', result: { status: 'won', score: '2-0' } })] }])
+    const visit = async (/** @type {string | null} */ until) => {
+      window.localStorage.setItem('betpredict.saved.v1', JSON.stringify([news]))
+      window.localStorage.setItem('betpredict.seen.v1', JSON.stringify({ b: 'pending' }))
+      stubServer(null, until, won)
+      window.history.replaceState(null, '', '/')
+      return render(<App />)
+    }
+    const { unmount } = await visit(null)
+    expect(await screen.findByText(/A tracked bet settled/)).toBeInTheDocument()
+    unmount()
+    await visit(UNTIL)
+    await screen.findByRole('heading', { name: 'You are taking a break' })
+    await screen.findByText(/^Updated /) // the slate is there
+    expect(screen.queryByText(/A tracked bet settled/)).toBeNull()
+    window.localStorage.clear()
   })
 
   it('holds on this browser after sign-out (owner decision 2026-12-20)', async () => {

@@ -419,6 +419,43 @@ test('a followed competition is listed however a source writes it, by keyboard t
   await expect(page.getByRole('region', { name: 'Following' }).getByRole('listitem')).toHaveCount(2)
 })
 
+test('notices: asked for on Overview and Accumulators, shown on the next visit, closed for good (iteration 146)', async ({ page }) => {
+  await adult(page)
+  // A followed match half an hour away, by the run's clock.
+  const at = new Date(E2E_NOW.getTime() + 30 * 60_000).toISOString()
+  await page.route('**/api/slate*', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const m = body.sports?.find((/** @type {{ key: string }} */ s) => s.key === 'football')?.matches[0]
+    if (m && body.slateDate === TODAY) Object.assign(m, { home: 'Sampleton', kickoffUtc: at })
+    await route.fulfill({ response: res, json: body })
+  })
+  await page.addInitScript(() => { if (!localStorage.getItem('betpredict.teams')) localStorage.setItem('betpredict.teams', JSON.stringify([{ sport: 'football', name: 'Sampleton' }])) })
+  await page.goto('/')
+  const soon = page.getByRole('status').filter({ hasText: 'A match you follow starts within the hour: Sampleton v' })
+  await expect(page.getByRole('region', { name: 'Following' })).toContainText('Sampleton')
+  await expect(soon).toHaveCount(0)
+  await page.getByRole('checkbox', { name: /in the hour before a match I follow starts/ }).check()
+  await expect(soon).toBeVisible()
+  await page.goto('/accumulators')
+  await page.getByRole('checkbox', { name: /when the day's accumulators are posted/ }).check()
+  await expect(page.getByRole('status').filter({ hasText: 'accumulators are posted' })).toHaveCount(0) // today's are on screen
+  // As if last seen yesterday.
+  await page.evaluate((d) => { const v = JSON.parse(localStorage.getItem('betpredict.notices') ?? '{}'); localStorage.setItem('betpredict.notices', JSON.stringify({ ...v, ticketsSeen: d })) }, YESTERDAY)
+  await page.goto('/')
+  const posted = page.getByRole('status').filter({ hasText: "Today's accumulators are posted" })
+  await expect(posted).toBeVisible()
+  await expect(soon).toBeVisible()
+  expect(await axeViolations(page)).toEqual([])
+  await soon.getByRole('button', { name: 'Dismiss' }).click()
+  await posted.getByRole('button', { name: 'See accumulators' }).click()
+  await expect(page).toHaveURL(/\/accumulators/)
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Following' })).toContainText('Sampleton')
+  await expect(soon).toHaveCount(0)
+  await expect(posted).toHaveCount(0)
+})
+
 test('Data sources opens a source’s record, and a graded pick opens its match (iteration 131)', async ({ page }) => {
   await adult(page)
   await page.goto('/sources')

@@ -107,7 +107,8 @@ function MarketMix({ markets }) {
 
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
-import TicketsPosted from '../components/TicketsPosted.jsx'
+import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
+import NoticeSwitch from '../components/NoticeSwitch.jsx'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
 import { DaySwitch } from '../components/filters.jsx'
 import './accumulators.css'
@@ -481,6 +482,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       )}
 
       {!mixedView && !provisional && <TicketsPosted slate={slate} className="toolbar-note" />}
+      {!mixedView && <NoticeSwitch kind="tickets" seen={slate.slateDate === today && !provisional && postedTickets(slate).count ? today : null} />}
 
       <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from the settlement ledger over the last 31 days.`} id="acca-record">
         <TrackRecord rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />

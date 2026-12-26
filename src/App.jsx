@@ -40,10 +40,10 @@ const ResponsibleGambling = lazyPage(() => import('./pages/ResponsibleGambling.j
 const Admin = lazyPage(() => import('./pages/Admin.jsx'))
 const loadAssistant = () => import('./components/AssistantPanel.jsx')
 const AssistantPanel = lazy(loadAssistant)
-// Only people who track bets ever see it: "{}" is what it stores for the rest.
-const SettledBanner = lazyParts(() => import('./components/SettledBanner.jsx'), () => {
-  try { return (window.localStorage.getItem('betpredict.seen.v1')?.length ?? 0) > 2 } catch { return false }
-})((m) => m.SettledBanner)
+// Only people who track bets ("{}" is stored for the rest) or asked for notices ever see it.
+const Notices = lazyParts(() => import('./components/Notices.jsx'), () => {
+  try { return Boolean(window.localStorage['betpredict.notices'] || window.localStorage['betpredict.seen.v1']?.length > 2) } catch { return false }
+})((m) => m.Notices)
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
@@ -450,7 +450,8 @@ export default function App() {
               )}
             </div>
           </header>
-          {slate && <SettledBanner slate={slate} go={go} />}
+          {/* Nothing during a break: a tab open when it began still holds its slate. */}
+          {slate && !held && <Notices slate={slate} today={today} aheadSlates={data.aheadSlates} go={go} path={path} quiet={route?.standalone} />}
           <main id="main" className="content" tabIndex={-1}>
             {/* Results opens on an earlier day on purpose; a saved copy still says so. */}
             {!date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} onRefresh={data.refresh} />}

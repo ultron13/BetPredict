@@ -2,6 +2,7 @@
 // Overview panel. Loaded by follow.jsx when one is needed.
 import { Star, X } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
+import NoticeSwitch from './NoticeSwitch.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { useFollowed, isFollowed, hasFollowed, toggleFollow } from '../hooks/useFollowed.js'
 
@@ -64,6 +65,7 @@ export function FollowingPanel({ matches, go }) {
           {mine.length > PANEL_MATCHES && <li className="muted">and {mine.length - PANEL_MATCHES} more under Predictions</li>}
         </ul>
       ) : <EmptyState title="No match you follow">None of the teams and competitions you follow is listed for this day.</EmptyState>}
+      <NoticeSwitch kind="matches" />
     </Panel>
   )
 }

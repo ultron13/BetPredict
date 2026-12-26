@@ -404,7 +404,7 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     // O-5: nothing has kicked off, so the tile does not say that 0 matches have.
     expect(screen.getByText('Upcoming', { selector: 'dt' }).parentElement).toHaveTextContent('Not started yet')
     // Sources with no run on this slate say so instead of showing a time or a count.
-    for (const li of within(section('Recently updated sources')).getAllByRole('listitem')) expect(li).toHaveTextContent('not run')
+    for (const li of await within(section('Recently updated sources')).findAllByRole('listitem')) expect(li).toHaveTextContent('not run')
     const hit = screen.getByText(/Hit rate, 31 days/).closest('.figure')
     expect(hit).toHaveTextContent('—')
     expect(hit).toHaveTextContent('No settled sample yet')
@@ -457,7 +457,7 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     expect(within(section('Strongest source agreement')).getByText(/agreement is not a probability|not a probability/i)).toBeInTheDocument()
     expect(within(section('BetPredict accumulator')).getByText(/selections/)).toBeInTheDocument()
     expect(within(section('Recently settled')).getByText(/Homeb/)).toBeInTheDocument()
-    expect(within(section('Recently updated sources')).getAllByRole('listitem')[0]).toHaveTextContent('SportsMole')
+    expect((await within(section('Recently updated sources')).findAllByRole('listitem'))[0]).toHaveTextContent('SportsMole')
     expect(screen.getByText(/Hit rate, 31 days/).closest('.figure')).toHaveTextContent('60%')
   })
   it('names the days that hold graded picks while history is shorter than the window (live 2026-12-15)', async () => {

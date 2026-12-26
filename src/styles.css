@@ -976,7 +976,7 @@ kbd {
 .settled-banner.has-win { border-left-color: var(--won); }
 .settled-banner > svg { flex-shrink: 0; color: var(--pending); }
 .settled-banner p { flex: 1; margin: 0; }
-@media (max-width: 860px) { .settled-banner { margin: 12px 16px 0; flex-wrap: wrap; } }
+@media (max-width: 860px) { .settled-banner { margin: 12px 16px 0; flex-wrap: wrap; justify-content: flex-end; } .settled-banner p { flex-basis: 70%; } }
 
 /* ---------- Print (Bet tracker report and any page) ---------- */
 .print-only { display: none; }

@@ -566,6 +566,10 @@ Code layout:
 - `src/hooks/useFollowed.js` — the teams and competitions the reader follows (`localStorage`), matched
   within a sport by `teamKey` and `competitionKey` (`shared/competition.mjs`). `?teams=followed` on
   `/predictions` lists only their matches. `src/components/following.jsx` loads on demand.
+- `src/hooks/useNotices.js`, `src/components/Notices.jsx` — in-app notices, each off until the reader turns it
+  on: a followed match starting within the hour (only with a stated time zone), and the day's accumulators
+  posted. They show only while the site is open, never during a break or on the support page, and not in a
+  visit that reports a lost bet. The choice and what was seen are kept in `localStorage`.
 - `shared/odds-format.mjs` — a decimal price shown as fractional or American odds. Components take
   their formatter from `useFmtOdds` (`src/hooks/useOddsFormat.js`; the choice is kept in
   `localStorage`). Storage, sums, price inputs, CSV files and the assistant's replies stay decimal.
