@@ -1,7 +1,7 @@
 // Iterations 139 and 141: a green claude-review check means a review was posted and the changed files were opened.
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { postedReview, findReview, openedFiles, notOpened, REVIEWER, DIFF_FILE } from '../../scripts/ci/check-review.mjs'
+import { postedReview, findReview, openedFiles, notOpened, refuseSummary, REVIEWER, DIFF_FILE } from '../../scripts/ci/check-review.mjs'
 
 const SINCE = '2026-12-25T14:24:34Z'
 const by = (/** @type {string} */ login, /** @type {string} */ body, at = '2026-12-25T14:25:00Z') => ({ user: { login }, body, created_at: at })
@@ -63,14 +63,42 @@ describe('what the review opened', () => {
   })
 })
 
+describe('refuseSummary (iteration 143): the summary waits until every changed file was opened', () => {
+  const line = (/** @type {unknown} */ m) => JSON.stringify(m)
+  const read = (/** @type {string} */ id, /** @type {string} */ file) => [
+    line({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Read', input: { file_path: file } }] } }),
+    line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id }] } }),
+  ]
+  const post = { tool_name: 'Bash', tool_input: { command: 'gh pr comment 7 --body "## Code review"' } }
+  const changed = ['server/app.mjs', 'src/a.css', 'README.md']
+  it('names the files still to open, and lets the summary through once they are', () => {
+    const some = [...read('1', '/w/review.diff'), ...read('2', '/w/server/app.mjs')]
+    expect(refuseSummary(post, some.join('\n'), changed, '/w')).toMatch(/src\/a\.css/)
+    expect(refuseSummary(post, some.join('\n'), changed, '/w')).not.toMatch(/server\/app|README/)
+    expect(refuseSummary(post, [...some, ...read('3', 'src/a.css')].join('\n'), changed, '/w')).toBeNull()
+  })
+  it('leaves other commands alone, and reads past a half-written last line', () => {
+    expect(refuseSummary({ tool_name: 'Bash', tool_input: { command: 'gh pr view 7' } }, '', changed, '/w')).toBeNull()
+    expect(refuseSummary({}, '', changed, '/w')).toBeNull()
+    expect(refuseSummary(post, [...read('1', '/w/review.diff'), '{"type":"assi'].join('\n'), [], '/w')).toBeNull()
+  })
+})
+
 describe('the workflow', () => {
   const wf = readFileSync(new URL('../../.github/workflows/claude-code-review.yml', import.meta.url), 'utf8')
   it('checks for the review after it, from a start noted before it, and cannot be told to pass anyway', () => {
-    const order = ['id: start', 'uses: anthropics/claude-code-action@v1', 'run: node scripts/ci/check-review.mjs'].map((s) => wf.indexOf(s))
+    const order = ['id: start', 'uses: anthropics/claude-code-action@v1', 'run: node "$RUNNER_TEMP/check-review.mjs"'].map((s) => wf.indexOf(s))
     expect(order.every((i) => i > 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(wf).toContain('SINCE: ${{ steps.start.outputs.at }}')
     expect(wf).not.toMatch(/continue-on-error|if: *always|\|\| true/)
+  })
+  it('holds the summary back with the same script, taken from main so a change cannot rewrite its own check', () => {
+    expect(wf).toContain('git show HEAD^1:scripts/ci/check-review.mjs > "$RUNNER_TEMP/check-review.mjs"')
+    const text = /^ {10}settings: \|\n((?: {12}.*\n)+)/m.exec(wf)?.[1] ?? ''
+    const [hook] = JSON.parse(text).hooks.PreToolUse
+    expect(hook.matcher).toBe('Bash')
+    expect(hook.hooks[0].command).toBe("CHANGED='${{ runner.temp }}/changed-files' GITHUB_WORKSPACE='${{ github.workspace }}' node '${{ runner.temp }}/check-review.mjs' before-summary")
   })
   it('gives the check the run\'s record and the changed files, and the reviewer tools that cannot change the code', () => {
     expect(wf).toContain('RECORD: ${{ steps.claude-review.outputs.execution_file }}')

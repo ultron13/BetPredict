@@ -6,6 +6,12 @@
 //   - the run's own record shows that the diff and every changed code file were opened.
 // It cannot tell how well they were read.
 //
+// Asking for it in the instructions was not enough: none of the first three runs opened every
+// file with Read (iteration 143; it can also print a file with cat, whole or not, which does not
+// count: the record would not tell how much it saw). So the same script also runs inside the
+// review, before each command (`before-summary`, a PreToolUse hook): it refuses the summary while a
+// file is unopened, and names the files. The check afterwards stays, in case the hook did not run.
+//
 //   REPO=owner/name PR=123 SINCE=2026-12-25T14:24:34Z GITHUB_TOKEN=... RECORD=<the action's
 //   execution file> CHANGED=<git diff --name-only -z> node scripts/ci/check-review.mjs
 import { readFile } from 'node:fs/promises'
@@ -79,9 +85,32 @@ export function openedFiles(record, root) {
  */
 export const notOpened = (changed, opened) => [DIFF_FILE, ...changed.filter((f) => MUST_OPEN.test(f) && !NOT_WRITTEN_BY_HAND.test(f))].filter((f) => !opened.has(f))
 
+/**
+ * Why the reviewer may not post its summary yet, or null when it may.
+ * @param {{ tool_name?: string, tool_input?: { command?: unknown } }} call the command it is about to run
+ * @param {string} transcript the session so far, one JSON message per line
+ * @param {string[]} changed @param {string} root the checkout
+ */
+export function refuseSummary(call, transcript, changed, root) {
+  if (call.tool_name !== 'Bash' || !/\bgh\s+pr\s+comment\b/.test(String(call.tool_input?.command ?? ''))) return null
+  const record = transcript.split('\n').flatMap((l) => { try { return [JSON.parse(l)] } catch { return [] } }) // the last line may be half written
+  const missed = notOpened(changed, openedFiles(record, root))
+  if (!missed.length) return null
+  return `Not posted: you have not opened every changed file yet. Open each of these with Read, whole or in parts, look for problems in them, then post the summary again, updated with what you found: ${missed.join(', ')}`
+}
+
 /* c8 ignore start -- the command line around the functions above */
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { REPO: repo = '', PR: pr = '', SINCE: since = '', GITHUB_TOKEN: token = '', RECORD: record = '', CHANGED: changed = '', GITHUB_WORKSPACE: root = process.cwd() } = process.env
+  if (process.argv[2] === 'before-summary') {
+    let input = ''
+    for await (const part of process.stdin) input += part
+    const call = JSON.parse(input)
+    const list = (await readFile(changed, 'utf8')).split('\0').filter(Boolean)
+    const why = refuseSummary(call, await readFile(call.transcript_path, 'utf8'), list, root)
+    if (why) process.stderr.write(`${why}\n`)
+    process.exit(why ? 2 : 0) // 2 stops the command and shows the reviewer the reason
+  }
   if (!repo || !/^\d+$/.test(pr) || !since || !token || !changed) {
     process.stderr.write('check-review: set REPO, PR (a number), SINCE, GITHUB_TOKEN, RECORD and CHANGED\n')
     process.exit(2)
