@@ -1541,6 +1541,7 @@ running fully in production. Not out of scope; not to be started early.
   - The break screen waited for `/api/auth/session`; with a 1 s answer the matches showed meanwhile. The end of a break this
     browser remembers (`betpredict.break`) is now the starting state, lifted when the server says there is none. The first
     visit after a break begun on another device still waits for the answer.
+  - CI found that offline the notice about the saved matches still stood above the break screen; it no longer does.
   - `/api/slate` (or `/api/dates` on Results) was asked for twice whenever the app started before `preload-slate.js`: usual on
     return visits, as only that script is asked for again. Older than iteration 148 and the same without its worker. The
     script now does nothing once the app is on the page. Measured at the server through a relay: 2 requests before, 1 after.

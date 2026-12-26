@@ -456,7 +456,7 @@ export default function App() {
           {slate && !held && <Notices slate={slate} today={today} aheadSlates={data.aheadSlates} go={go} path={path} quiet={route?.standalone} />}
           <main id="main" className="content" tabIndex={-1}>
             {/* Results opens on an earlier day on purpose; a saved copy still says so. */}
-            {!date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} savedAt={data.slate.savedAt} onRefresh={data.refresh} />}
+            {!held && !date && slate && !(data.autoDay && data.slate.origin === 'live') && <StaleSlateNotice slateDate={slate.slateDate} today={today} origin={data.slate.origin} savedAt={data.slate.savedAt} onRefresh={data.refresh} />}
             <ErrorBoundary key={path} onHome={() => go('/')}>
               <Suspense fallback={<LoadingSkeleton rows={8} label="Loading the page" />}>{body}</Suspense>
             </ErrorBoundary>

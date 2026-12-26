@@ -27,7 +27,7 @@ export function useAuthState() {
   // own value, the later one, applies from the next load).
   // The remembered break holds from the first paint: with a slow answer the matches showed until it
   // came (iteration 149). An answer that there is none lifts it.
-  const [state, setState] = useState(/** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: storedBreak() }))
+  const [state, setState] = useState(() => /** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: storedBreak() }))
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe({ signal: ctrl.signal }).then((r) => {
