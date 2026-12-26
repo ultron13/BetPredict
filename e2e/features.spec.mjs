@@ -175,6 +175,45 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   expect(warnings).toEqual([])
 })
 
+// Iteration 149: on a return visit the app's script comes from the browser's cache and runs before
+// preload-slate.js, which is asked for again; the day's matches were then downloaded twice.
+test('the day is requested once when the app starts before the preload script', async ({ page }) => {
+  await adult(page)
+  /** @type {string[]} */
+  const asked = []
+  page.on('request', (r) => { if (/\/api\/(?:slate\?legs|dates)/.test(r.url())) asked.push(new URL(r.url()).pathname) })
+  for (const [path, first] of [['/predictions', '/api/slate'], ['/results', '/api/dates']]) {
+    asked.length = 0
+    let ran = false
+    await page.route('**/preload-slate.js', async (r) => {
+      await expect.poll(() => asked).toContain(first)
+      await r.continue()
+      ran = true
+    })
+    await page.goto(path)
+    await expect.poll(() => ran).toBe(true)
+    await page.waitForTimeout(1000)
+    expect(asked.filter((p) => p === first), path).toHaveLength(1)
+    await page.unroute('**/preload-slate.js')
+  }
+})
+
+// Iteration 149: the matches showed until the account check answered, a break or not.
+test('during a break no match is shown while the account check is slow', async ({ page }) => {
+  await adult(page)
+  await page.addInitScript((until) => {
+    window.localStorage.setItem('betpredict.break', until)
+    new MutationObserver(() => { if (document.querySelector('.match')) document.documentElement.dataset.sawMatch = 'yes' }).observe(document, { subtree: true, childList: true })
+  }, new Date(Date.now() + 7 * 86_400_000).toISOString())
+  await page.route('**/api/auth/session', async (r) => { await new Promise((done) => { setTimeout(done, 1500) }); await r.abort() })
+  const slate = page.waitForResponse(/\/api\/slate\?legs/)
+  await page.goto('/predictions')
+  await slate
+  await expect(page.getByRole('main')).toContainText(/break/i)
+  await page.waitForTimeout(2000)
+  await expect(page.locator('html')).not.toHaveAttribute('data-saw-match', 'yes')
+})
+
 // Live 2026-12-14: unknown paths were the app with status 200 (a soft 404).
 test('an unknown address is a real 404 that still shows the app\'s Not found page', async ({ page }) => {
   await adult(page)

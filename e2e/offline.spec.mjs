@@ -67,8 +67,11 @@ test('a break holds offline too', async ({ page, context }) => {
   await context.setOffline(true)
   await page.addInitScript((until) => window.localStorage.setItem('betpredict.break', until), new Date(Date.now() + 7 * 86_400_000).toISOString())
   await page.goto(line.url + '/predictions')
-  await expect(page.getByText('You are offline.')).toHaveCount(0)
   await expect(page.getByRole('main')).toContainText(/break/i)
+  // The saved matches are in by now (the top bar says so): neither they nor their notice show.
+  await expect(page.getByRole('banner').getByText('Offline')).toBeVisible()
+  await expect(page.getByText('You are offline.')).toHaveCount(0)
+  await expect(page.locator('.match')).toHaveCount(0)
 })
 
 test('the browser finds an installable app, and it is offered in the menu, not over the page', async ({ page }) => {

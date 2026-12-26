@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- During a break, matches could show for a moment while the account check was slow; the break now holds from the start.
+  Offline, the notice about saved matches no longer stands above the break screen.
+- On return visits the day's matches were often downloaded twice.
 - The notice about settled bets no longer shows on the break screen.
 - Admin's item count for Statarea no longer includes the coming days when some of its entries are dropped as malformed.
 - The bot protection and its burst limit could be avoided by adding a slash or a capital letter to an address

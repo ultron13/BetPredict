@@ -4,6 +4,9 @@
 // starts at once; same-origin, so the CSP (script-src 'self') allows it.
 ;(() => {
   if (new URLSearchParams(window.location.search).has('date')) return
+  // The app is up already and has asked for itself: on a return visit its script comes from the
+  // browser's cache, before this one, and the day was downloaded twice (iteration 149).
+  if (document.getElementById('root')?.hasChildNodes()) return
   const link = document.createElement('link')
   link.rel = 'preload'
   link.as = 'fetch'

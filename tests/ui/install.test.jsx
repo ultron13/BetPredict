@@ -110,6 +110,18 @@ describe('without a connection', () => {
       expect((await load()).breakUntil).toBe(until)
     })
 
+    it('holds before the server has answered (iteration 149), and is lifted when it says there is none', async () => {
+      window.localStorage.setItem(BREAK_KEY, until)
+      /** @type {(r: Response) => void} */
+      let answer = () => {}
+      vi.stubGlobal('fetch', () => new Promise((done) => { answer = done }))
+      const { result } = renderHook(() => useAuthState())
+      expect(result.current).toMatchObject({ status: 'loading', breakUntil: until })
+      expect(window.localStorage.getItem(BREAK_KEY)).toBe(until)
+      answer(new Response('{"user":null}', { headers: { 'Content-Type': 'application/json' } }))
+      await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', breakUntil: null }))
+    })
+
     it('ends on time, or when the server says there is none', async () => {
       window.localStorage.setItem(BREAK_KEY, new Date(Date.now() - 1000).toISOString())
       expect((await load()).breakUntil).toBeNull()
