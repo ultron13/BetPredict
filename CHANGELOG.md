@@ -22,6 +22,7 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- Follow a competition from an opened match, as you can a team. *My teams* is now *Following* and lists both.
 - Admin shows when a source was not fully read for today or a coming day, and which.
 - A daily check that deletes accounts nobody has used for a set time (`POST /api/cron/accounts`). Off until
   the owner chooses the period; "Download my data" now shows when the account was last used.

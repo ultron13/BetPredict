@@ -119,6 +119,8 @@
     "src/lib/browserStore.js",
     "src/hooks/useFollowed.js",
     "src/components/follow.jsx",
+    "src/components/following.jsx",
+    "src/lib/lazyPart.jsx",
     "src/hooks/useOddsFormat.js",
     "src/hooks/useTheme.js",
     "src/hooks/useTrackedBets.js",

@@ -127,7 +127,7 @@ wrote the line is not known.
 
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
-Followed competitions (teams: done, iteration 125); notifications (ticket posted, bet settled; never urgency or
+Notifications (ticket posted, bet settled; never urgency or
 loss-chasing prompts); per-source calibration reports; i18n; a PWA with an offline last slate; SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
@@ -1537,6 +1537,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Follow a competition (iteration 145, 2026-12-26).** An opened match has a third Follow button where a source names the
+  competition. "My teams" is now "Following": one filter (still `?teams=followed`) and one Overview panel (the first 8 matches)
+  for teams and competitions; a followed competition's name and star show in the row. Kept in the browser beside the teams
+  (`betpredict.teams`, entries with `kind: 'competition'`). Sources write one competition in several ways, so
+  `shared/competition.mjs` `competitionKey` joins the ones seen live (country, organiser, group or round left out).
+  The main script was 544 B over budget: the Follow controls (`following.jsx`) and the settled-bets notice now load on demand
+  through `src/lib/lazyPart.jsx`, early for those who use them; the script is a little smaller than before.
+  - Limits: a match whose source names no competition (more than half of nine live days) has no such button and is not found;
+    a name not known to be the same counts as another ("Romania Liga I", "ROMANIA - SUPERLIGA").
 - [x] **Statarea's item count is its own day's (iteration 144, 2026-12-26).** `scrapeStatarea` puts today's and the coming
   days' entries in one map; when validation dropped or trimmed any entry, `withCheck` counted everything accepted, so Admin's
   "Items" and the drift check (which compares it with the last run) read too high. And a day whose every entry was malformed

@@ -179,7 +179,7 @@ export const FILTER_DEFAULTS = {
   agreement: 'all',
   odds: 'all',
   value: 'all',
-  teams: 'all', // 'followed': only the reader's teams (applied on the page: src/hooks/useFollowed.js)
+  teams: 'all', // 'followed': only the teams and competitions the reader follows (applied on the page: src/hooks/useFollowed.js)
 }
 
 export const STATUS_OPTIONS = [
