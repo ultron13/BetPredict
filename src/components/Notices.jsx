@@ -57,8 +57,12 @@ function Asked({ slate, today, aheadSlates, go, path }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!on.matches) return undefined
-    const t = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(t)
+    const tick = () => setNow(Date.now())
+    // At once when turned on, and when the tab is shown again: its timers may have been held back.
+    const first = setTimeout(tick)
+    const t = setInterval(tick, 60_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearTimeout(first); clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [on.matches])
 
   const soon = on.matches ? startingSoon([current, ...(aheadSlates?.values() ?? [])], followed, on.matchesSeen, now) : []

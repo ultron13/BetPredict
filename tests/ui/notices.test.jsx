@@ -52,6 +52,17 @@ describe('a followed match about to start', () => {
     act(() => { vi.advanceTimersByTime(60 * 60_000) })
     expect(screen.queryByRole('status')).toBeNull()
   })
+  it('goes by the clock of the moment it is turned on, and of a tab shown again (review of iteration 146)', () => {
+    follow('Arsenal')
+    render(<Shown slate={day(TODAY, [game('a', 'Arsenal', 'Chelsea', 30), game('b', 'Arsenal', 'Spurs', 200)])} />)
+    vi.setSystemTime(NOW + 180 * 60_000) // no timer has run meanwhile
+    ask('matches')
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(screen.getByRole('status')).toHaveTextContent('A match you follow starts within the hour: Arsenal v Spurs at 20:30.')
+    vi.setSystemTime(NOW + 210 * 60_000)
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(screen.queryByRole('status')).toBeNull()
+  })
   it('counts today\'s and the next days\' slates, one entry a match, and nothing it cannot time', () => {
     const list = [{ sport: 'football', name: 'Arsenal' }, { sport: 'football', name: 'Ligue 1', kind: /** @type {const} */ ('competition') }]
     const slates = [
@@ -90,8 +101,14 @@ describe('the day\'s accumulators', () => {
       unmount()
     }
   })
+  it('turned on before the day\'s are posted, start with those', () => {
+    const { rerender } = render(<><Shown slate={day(TODAY, [])} /><NoticeSwitch kind="tickets" /></>)
+    fireEvent.click(screen.getByRole('checkbox'))
+    rerender(<><Shown slate={day(TODAY, [], posted)} /><NoticeSwitch kind="tickets" /></>)
+    expect(screen.getByRole('status')).toHaveTextContent('accumulators are posted')
+  })
   it('turned on today, start with tomorrow\'s; the switch says what it does and is remembered', () => {
-    render(<><Shown slate={day(TODAY, [], posted)} /><NoticeSwitch kind="tickets" today={TODAY} /></>)
+    render(<><Shown slate={day(TODAY, [], posted)} /><NoticeSwitch kind="tickets" seen={TODAY} /></>)
     const box = screen.getByRole('checkbox', { name: "Show a notice when the day's accumulators are posted" })
     expect(box).not.toBeChecked()
     fireEvent.click(box)

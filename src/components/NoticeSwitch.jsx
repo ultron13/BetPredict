@@ -6,15 +6,18 @@ const LABEL = {
   tickets: "Show a notice when the day's accumulators are posted",
 }
 
-/** @param {{ kind: import('../hooks/useNotices.js').NoticeKind, today?: string | null }} props */
-export default function NoticeSwitch({ kind, today }) {
+/**
+ * @param {{ kind: import('../hooks/useNotices.js').NoticeKind, seen?: string | null }} props
+ *   `seen`: the day whose posted accumulators are on screen
+ */
+export default function NoticeSwitch({ kind, seen }) {
   const on = useNotices()[kind]
   return (
     <label className="auth-check toolbar-note">
       <input type="checkbox" style={{ accentColor: 'var(--accent)' }} checked={on} onChange={(e) => {
         setNotice(kind, e.target.checked)
-        // From the next ones on: today's are not news to someone who asks for this now.
-        if (kind === 'tickets' && today) seeTickets(today)
+        // From the next ones on: those on screen are not news.
+        if (seen) seeTickets(seen)
       }} />
       <span>{LABEL[kind]}</span>
     </label>
