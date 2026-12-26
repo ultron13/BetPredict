@@ -33,6 +33,8 @@ jobs:
           echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           git diff HEAD^1 HEAD -- . ':(exclude)package-lock.json' > review.diff
           git diff --name-only -z --diff-filter=d HEAD^1 HEAD > "$RUNNER_TEMP/changed-files"
+          # As it is on main, so a change cannot rewrite the check it has to pass.
+          git show HEAD^1:scripts/ci/check-review.mjs > "$RUNNER_TEMP/check-review.mjs"
 
       # Our own instructions (iteration 141): the ready-made review plugin decided by itself whether a
       # change needed a review, and its runs took seconds. They stand here, not in a file of their
@@ -53,7 +55,8 @@ jobs:
             1. Read the title and description: gh pr view ${{ github.event.pull_request.number }}
             2. Read review.diff in the working folder to its last line, in parts if it is long.
             3. Open every changed code, style, test and settings file with Read, not only its changed lines: a bug is often in how the
-               change meets the lines around it. A later step checks that you opened each of them.
+               change meets the lines around it. Your summary is refused until you have opened each of
+               them with the Read tool, tests included; printing a file with cat or sed does not count.
             4. For each function, setting or stored field that changed, use Grep to find who else uses it, and check they still work.
             5. Read .claude/skills/betpredict-settlement/SKILL.md if the change touches grading or results, and
                .claude/skills/betpredict-data-rules/SKILL.md if it touches sources, AI use or people's data.
@@ -79,6 +82,19 @@ jobs:
                Use plain text in it, without backticks, dollar signs or double quotes, which the shell would change. Start it with the
                line "## Code review", then "Problems found: N". Then list what you checked, in a line or two for each part of the
                change: what you looked for and why it holds. End with what you could not check or are not sure of.
+          # Before a summary is posted: refused while a changed file is unopened (iteration 143).
+          settings: |
+            {
+              "hooks": {
+                "PreToolUse": [{
+                  "matcher": "Bash",
+                  "hooks": [{
+                    "type": "command",
+                    "command": "CHANGED='${{ runner.temp }}/changed-files' GITHUB_WORKSPACE='${{ github.workspace }}' node '${{ runner.temp }}/check-review.mjs' before-summary"
+                  }]
+                }]
+              }
+            }
           claude_args: |
             --max-turns 150
             --allowedTools "Read,Grep,Glob,Bash(gh pr view:*),Bash(gh pr comment:*),mcp__github_inline_comment__create_inline_comment"
@@ -87,7 +103,7 @@ jobs:
       # A green check must mean that a review was posted and the changed files were opened
       # (scripts/ci/check-review.mjs).
       - name: Check that the change was reviewed
-        run: node scripts/ci/check-review.mjs
+        run: node "$RUNNER_TEMP/check-review.mjs"
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

@@ -1537,6 +1537,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The automated review cannot post its summary before it opened every changed file (iteration 143, 2026-12-26).** The three
+  review runs on pull request 369 each left changed files unopened, so the check was red with nobody sent back to read them.
+  `check-review.mjs before-summary` now runs inside the review as a PreToolUse hook (`settings` in `claude-code-review.yml`):
+  it refuses `gh pr comment` and names the unopened files. The hook and the check after it run the script as it is on `main`,
+  so a pull request cannot rewrite its own check. Tried with a real reviewer in a scratch repository: refused twice, it opened
+  the rest, then posted. That run also read files with `cat`, which the record check does not count, so the runs on 369 may
+  have read some files that way.
+  - Debt: opening is not reading: a Read of a few lines counts. The first real pull request after this one shows cost and time.
 - [x] **Admin names the days a source was not fully read for (iteration 142, 2026-12-25).** Statarea is read for today and
   the days ahead; a failed page for a coming day was in the run's report as text no page read, under a green "Retrieved".
   `scrapeStatarea` now reports the dates (`daysMissed`), and Admin shows "Partial" and "Not fully read for: ..." in Sources,
