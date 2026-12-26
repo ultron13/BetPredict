@@ -20,8 +20,8 @@ import { zonedToUtc, localDate, addDays, slateZone } from '../../shared/dates.mj
  *   link: string, league?: string | null, kickoffUtc?: string, kickoff?: string, matchDate?: string }} ProviderEntry
  *   one source's verdict on a match, keyed by `normName(home)|normName(away)`
  * @typedef {{ status: 'ok' | 'empty' | 'error' | 'partial', count: number, error?: string, at: string,
- *   listed?: number, note?: string, ahead?: Record<string, number>, aheadFailed?: string[] }} ProviderReport
- *   (listed and note: what a dated list held, e.g. SoccerVital; ahead: items per coming day; aheadFailed: coming days not read)
+ *   listed?: number, note?: string, ahead?: Record<string, number>, daysMissed?: string[] }} ProviderReport
+ *   (listed and note: what a dated list held, e.g. SoccerVital; ahead: items per coming day; daysMissed: days not fully read)
  * @typedef {{ slug: string, home: string, away: string, kickoff: string, kickoffUtc?: string, league?: string, link: string }} Fixture
  * @typedef {{ key: string, name: string, icon: string, draws: boolean }} SportDef
  * @typedef {{ path: string, home: string, away: string }} ArticleLink
@@ -572,7 +572,7 @@ export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
  * `ahead` dates (iteration 127) are read too, their entries joining the same map: the run routes
  * each to its own day by its start, or by `matchDate` when the page names no zone. The report's
  * status and `count` stay the day's, so drift is judged on it alone; `ahead` holds the others'
- * counts and `aheadFailed` the days whose page failed (shown on Admin). Pages are shared between days, each read once.
+ * counts and `daysMissed` every day, the slate's own included, that lost one of its pages (shown on Admin). Pages are shared between days, each read once.
  * @param {string} dateISO
  * @param {{ ahead?: string[] }} [opts]
  */
@@ -589,13 +589,15 @@ export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
   }
   /** @type {Set<string>} */
   const failed = new Set()
+  /** Days that lost a page: their own, or a neighbour's that also lists some of their matches. @type {Set<string>} */
+  const missed = new Set()
   /** The pages covering `day`; its own page may be the only one that throws. @param {string} day */
   const pagesFor = async (day) => {
     const html = await page(day)
     const pages = [{ html, link: linkOf(day) }]
     for (const d of statareaPageDates(day, statareaZone(html))) {
       if (d === day) continue
-      try { pages.push({ html: await page(d), link: linkOf(d) }) } catch (e) { pageFailed(d, e) }
+      try { pages.push({ html: await page(d), link: linkOf(d) }) } catch (e) { missed.add(day); pageFailed(d, e) }
     }
     return pages
   }
@@ -631,11 +633,10 @@ export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
     const later = {}
     for (const d of ahead) {
       later[d] = 0
-      try { later[d] = addDay(d, await pagesFor(d)) } catch (e) { pageFailed(d, e) }
+      try { later[d] = addDay(d, await pagesFor(d)) } catch (e) { missed.add(d); pageFailed(d, e) }
     }
-    const lost = [...failed].filter((d) => ahead.includes(d))
     logger('info', 'source_fetched', { source: 'statarea', tips: count, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length, ...(ahead.length ? { ahead: later } : {}) })
-    return { map, report: { ...report(count), ...(ahead.length ? { ahead: later } : {}), ...(lost.length ? { aheadFailed: lost.sort() } : {}) }, postponed, starts }
+    return { map, report: { ...report(count), ...(ahead.length ? { ahead: later } : {}), ...(missed.size ? { daysMissed: [...missed].sort() } : {}) }, postponed, starts }
   } catch (e) {
     logger('warn', 'source_failed', { source: 'statarea', error: /** @type {Error} */ (e).message })
     return { map, report: report(map.size, /** @type {Error} */ (e).message), postponed: [], starts: [] }

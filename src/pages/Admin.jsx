@@ -89,15 +89,15 @@ function useAction(after) {
 }
 
 /**
- * How a source's run went: its status, "Partial" when its own day was read but not every coming one
+ * How a source's run went: its status, "Partial" when it ran but a page of some day failed
  * (iteration 142: only the log said so), and what went wrong in words.
  * @param {import('../lib/admin.js').SourceRun} run
  */
 function runView(run) {
-  const days = run.aheadFailed ?? []
+  const days = run.daysMissed ?? []
   return {
     status: run.status === 'ok' && days.length ? 'partial' : run.status ?? 'unreported',
-    problem: [run.error, days.length ? `Coming days not read: ${days.map((d) => fmtDateShort(d)).join(', ')}` : null].filter(Boolean).join('. '),
+    problem: [run.error, days.length ? `Not fully read for: ${days.map((d) => fmtDateShort(d)).join(', ')}` : null].filter(Boolean).join('. '),
   }
 }
 

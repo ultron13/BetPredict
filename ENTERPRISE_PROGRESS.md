@@ -1537,10 +1537,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
-- [x] **Admin names the coming days a source could not be read for (iteration 142, 2026-12-25).** Statarea is read for today and
+- [x] **Admin names the days a source was not fully read for (iteration 142, 2026-12-25).** Statarea is read for today and
   the days ahead; a failed page for a coming day was in the run's report as text no page read, under a green "Retrieved".
-  `scrapeStatarea` now reports the dates (`aheadFailed`), and Admin shows "Partial" and "Coming days not read: ..." in Sources,
-  Data quality and a run's details. The stored status stays the source's own day's, which drift detection compares.
+  `scrapeStatarea` now reports the dates (`daysMissed`), and Admin shows "Partial" and "Not fully read for: ..." in Sources,
+  Data quality and a run's details. A page also lists some matches of a neighbouring day when the site's zone differs (production is
+  served New York time), so each day that lost any page is named, today included (found in the pull request's review). The stored status stays the source's own day's, which drift detection compares.
   - Debt: when validation drops an entry, `withCheck` (`scripts/lib/feed-validation.mjs`) counts every accepted entry, so
     Statarea's item count then includes the coming days'.
 - [x] **The automated review has its own instructions (iteration 141, 2026-12-25).** The ready-made plugin posted "No issues

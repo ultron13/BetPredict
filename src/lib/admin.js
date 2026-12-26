@@ -4,12 +4,12 @@ import { apiCall } from './http.js'
 
 // What each admin endpoint answers, as far as the Admin page reads it (server/admin.mjs).
 /**
- * @typedef {{ status?: string, count?: number | null, error?: string | null, aheadFailed?: string[] }} SourceRun a source's last fetch; `aheadFailed`: coming days it could not be read for
+ * @typedef {{ status?: string, count?: number | null, error?: string | null, daysMissed?: string[] }} SourceRun a source's last fetch; `daysMissed`: days it was not fully read for
  * @typedef {{ id: string, name: string, kind?: string, configured?: boolean, envVar?: string | null, enabled: boolean,
  *   lastRun?: SourceRun | null }} AdminSource
  * @typedef {{ id: string, type?: string, status?: string, startedAt?: string | null, durationMs?: number | null,
  *   error?: string | null }} AdminJob a fetch run
- * @typedef {{ status?: string, count?: number | null, retries?: number, ms?: number | null, error?: string | null, aheadFailed?: string[] }} JobSourceReport
+ * @typedef {{ status?: string, count?: number | null, retries?: number, ms?: number | null, error?: string | null, daysMissed?: string[] }} JobSourceReport
  * @typedef {{ rejected: number, conflicts: number, reasons?: string[] }} JobValidation results validation in a settle run
  * @typedef {{ settled?: number, backfilled?: number, days?: number, finals?: number, sources?: Record<string, number>,
  *   validation?: JobValidation, sourceErrors?: number, archivedDays?: number | null }} SettleJobMeta a settle run's totals (scripts/settle.mjs)

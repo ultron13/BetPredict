@@ -28,7 +28,7 @@ import { activeExclusion } from '../shared/self-exclusion.mjs'
  * @typedef {import('express').Request} Req
  * @typedef {import('express').Response} Res
  * @typedef {import('express').RequestHandler} Handler
- * @typedef {{ status?: string, error?: string | null, aheadFailed?: string[] } | null | undefined} ProviderRun
+ * @typedef {{ status?: string, error?: string | null, daysMissed?: string[] } | null | undefined} ProviderRun
  * @typedef {import('../shared/coverage.mjs').CovSlate & { generatedAt?: string, ingest?: { providers?: Record<string, ProviderRun> } }} QualitySlate
  * @typedef {{ start: (by: string) => ({ done?: Promise<unknown> } | null), running: () => unknown, last: () => unknown }} Refresher
  */
@@ -75,8 +75,8 @@ export function dataQuality({ dates = [], slates = [] }, now = new Date()) {
     // I-03: tipped matches no result source lists (48 h past kick-off), and where.
     noResultSource: coverage.totals.noSourceFinal,
     coverageGaps: coverage.rows.filter((r) => r.noSource > 0),
-    sourcesWithProblems: Object.entries(providers).filter(([, r]) => ['error', 'degraded', 'partial'].includes(r?.status ?? '') || r?.aheadFailed?.length)
-      .map(([id, r]) => ({ id, status: r?.status, error: r?.error ?? null, ...(r?.aheadFailed?.length ? { aheadFailed: r.aheadFailed } : {}) })),
+    sourcesWithProblems: Object.entries(providers).filter(([, r]) => ['error', 'degraded', 'partial'].includes(r?.status ?? '') || r?.daysMissed?.length)
+      .map(([id, r]) => ({ id, status: r?.status, error: r?.error ?? null, ...(r?.daysMissed?.length ? { daysMissed: r.daysMissed } : {}) })),
   }
 }
 

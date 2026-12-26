@@ -112,21 +112,21 @@ describe('ADM-08 admin console', () => {
   })
 
   it('names the coming days a source could not be read for, in Sources, Data quality and the run (iteration 142)', async () => {
-    const run = { status: 'ok', count: 40, aheadFailed: ['2026-12-06', '2026-12-07'] }
+    const run = { status: 'ok', count: 40, daysMissed: ['2026-12-06', '2026-12-07'] }
     server({
       'GET /api/admin/sources': () => json([{ ...SOURCES[0], lastRun: run }]),
-      'GET /api/admin/quality': () => json({ ...QUALITY, sourcesWithProblems: [{ id: 'sa', status: 'ok', error: null, aheadFailed: ['2026-12-06'] }] }),
+      'GET /api/admin/quality': () => json({ ...QUALITY, sourcesWithProblems: [{ id: 'sa', status: 'ok', error: null, daysMissed: ['2026-12-06'] }] }),
       'GET /api/admin/jobs/j1': () => json({ ...JOBS[0], meta: { sources: { sa: { ...run, error: 'HTTP 503' }, sm: { status: 'ok', count: 12 } } } }),
     })
     renderAdmin()
-    const both = 'Coming days not read: Sun 6 Dec, Mon 7 Dec'
+    const both = 'Not fully read for: Sun 6 Dec, Mon 7 Dec'
     expect(await within(panel('Sources')).findByText(both)).toBeInTheDocument()
     expect(within(panel('Sources')).getByText('Partial')).toBeInTheDocument()
-    expect(panel('Data quality')).toHaveTextContent('Partial sa: Coming days not read: Sun 6 Dec')
+    expect(panel('Data quality')).toHaveTextContent('Partial sa: Not fully read for: Sun 6 Dec')
     await userEvent.click((await screen.findAllByRole('button', { name: /^Details of the run/ }))[0])
     const jobs = panel('Fetch runs')
     expect(await within(jobs).findByText(/40 items/)).toHaveTextContent(`(HTTP 503. ${both})`)
-    expect(within(jobs).getByText(/12 items/)).not.toHaveTextContent('Coming days')
+    expect(within(jobs).getByText(/12 items/)).not.toHaveTextContent('Not fully')
   })
 
   it('shows each panel\'s empty state', async () => {

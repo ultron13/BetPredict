@@ -243,8 +243,8 @@ describe('ADM-05 data quality', () => {
   })
   it('lists a source whose own day was read but not a coming one (iteration 142)', () => {
     const today = slate(D, [])
-    today.ingest = { providers: { sm: { status: 'ok' }, sa: { status: 'ok', count: 9, aheadFailed: ['2026-12-05'] }, sk: { status: 'ok', aheadFailed: [] } } }
-    expect(dataQuality({ dates: [D], slates: [partial(today)] }).sourcesWithProblems).toEqual([{ id: 'sa', status: 'ok', error: null, aheadFailed: ['2026-12-05'] }])
+    today.ingest = { providers: { sm: { status: 'ok' }, sa: { status: 'ok', count: 9, daysMissed: ['2026-12-05'] }, sk: { status: 'ok', daysMissed: [] } } }
+    expect(dataQuality({ dates: [D], slates: [partial(today)] }).sourcesWithProblems).toEqual([{ id: 'sa', status: 'ok', error: null, daysMissed: ['2026-12-05'] }])
   })
   it('IMP-03-7 reports tipped matches with no result source, per competition', () => {
     const old = slate('2026-12-01', [{ key: 'football', name: 'Football', matches: [
