@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import SourceRecord, { RECORD_SOURCES } from '../../src/pages/SourceRecord.jsx'
-import { trackRecordLedger, backtestReport, recentPicks } from '../../scripts/lib/track-record.mjs'
+import { trackRecordLedger, sourceReport, recentPicks } from '../../scripts/lib/track-record.mjs'
 import { SOURCES } from '../../shared/sources.mjs'
 import { slate, match, tip } from '../fixtures.mjs'
 
@@ -13,7 +13,7 @@ const settled = (/** @type {number} */ i, /** @type {string} */ grade, tipExtra 
 })
 const report = (/** @type {ReturnType<typeof settled>[]} */ matches) => {
   const s = [slate('2026-12-01', [{ key: 'football', name: 'Football', matches }])]
-  return { source: 'sa', windowDays: 31, history: { archive: 'ok', archivedDays: 0, windowFrom: '2026-12-01' }, ...backtestReport(trackRecordLedger(s)), recent: recentPicks(s).get('sa') ?? [] }
+  return { source: 'sa', windowDays: 31, history: { archive: 'ok', archivedDays: 0, windowFrom: '2026-12-01' }, ...sourceReport(trackRecordLedger(s), 'sa'), recent: recentPicks(s).get('sa') ?? [] }
 }
 const serve = (/** @type {unknown} */ body, status = 200) => {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -90,5 +90,46 @@ describe('SourceRecord', () => {
     serve(report([settled(1, 'won')]))
     fireEvent.click(retry)
     expect(await screen.findByRole('table', { name: 'Latest graded picks' })).toBeInTheDocument()
+  })
+
+  describe('Do its percentages come true? (iteration 147)', () => {
+    const many = (/** @type {number} */ won, /** @type {number} */ n, statedChance = 0.6) => report(Array.from({ length: n }, (_, i) => settled(i, i < won ? 'won' : 'lost', { statedChance })))
+    const panel = async () => screen.findByRole('region', { name: 'Do its percentages come true?' })
+
+    it('says when there is nothing to check, and why', async () => {
+      serve(report([settled(1, 'won')]))
+      show()
+      expect(await panel()).toHaveTextContent('none of those picks has a result yet')
+    })
+
+    it('says when the source gives no percentages', async () => {
+      const r = report([settled(1, 'won')])
+      serve({ ...r, chances: { ...r.chances, statesChance: false } })
+      show()
+      expect(await panel()).toHaveTextContent('Statarea gives picks without saying how likely they are')
+    })
+
+    it('does not judge a few picks', async () => {
+      serve(many(1, 4))
+      show()
+      const p = await panel()
+      expect(p).toHaveTextContent('a 60% chance, and 1 of 4 won')
+      expect(p).toHaveTextContent('Too early to judge')
+      expect(within(p).getByRole('row', { name: /60–69%/ })).toHaveTextContent('small')
+    })
+
+    it.each([[10, 'less often than it says'], [36, 'luck could explain the difference'], [58, 'more often than it says']])('%i of 60 won at a stated 60%%: %s', async (won, words) => {
+      serve(many(won, 60))
+      show()
+      expect(await panel()).toHaveTextContent(words)
+    })
+
+    it('leaves the panel out of an answer without the figures', async () => {
+      const { chances: _, ...old } = report([settled(1, 'won')])
+      serve(old)
+      show()
+      await screen.findByRole('table', { name: 'Latest graded picks' })
+      expect(screen.queryByText('Do its percentages come true?')).toBeNull()
+    })
   })
 })

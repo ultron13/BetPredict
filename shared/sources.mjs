@@ -41,8 +41,8 @@ export const SOURCES = [
     id: 'sa', name: 'Statarea', role: 'expert', kind: 'scrape', sports: ['football'],
     url: 'https://www.statarea.com', paths: ['/predictions/date/{date}'],
     robots: 'Checked 2026-12-07: "User-agent: * / Allow: /"; no AI crawler is blocked.',
-    terms: 'Read 2026-12-07 (www.statarea.com/help/terms): users may not share or reproduce *purchased* information; nothing is said about the free predictions page or automated reading. Only the free page is read, and only its published 1 / X / 2 tip is kept.',
-    envVar: null, tipSources: ['sa'],
+    terms: 'Read 2026-12-07 (www.statarea.com/help/terms): users may not share or reproduce *purchased* information; nothing is said about the free predictions page or automated reading. Only the free page is read, and only its published 1 / X / 2 tip is kept, with the percentage it gives that tip (from iteration 147: to check how often such tips win; only totals are shown).',
+    envVar: null, tipSources: ['sa'], statesChance: true,
   },
   {
     id: 'sv', name: 'SoccerVital', role: 'expert', kind: 'scrape', sports: ['football'],

@@ -16,6 +16,7 @@
  *
  * Sources & provenance: see README.md. The model is an opinion, not a guarantee.
  */
+import { withoutStatedChances } from '../shared/predictions.mjs'
 import { writeFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -545,7 +546,7 @@ export async function run({
   // Iteration 76: AI summaries for mixed tickets too (summariseMixed).
   await summariseMixed(payload.mixed?.batches ?? [], mixed.added, { summarise, aiKey, aiModel, sources: payload.sources, deferSummaries, env: process.env })
   if (out) {
-    await writeFile(out, JSON.stringify(payload, null, 2))
+    await writeFile(out, JSON.stringify(withoutStatedChances(payload), null, 2))
     plog.log(`[fetch] wrote ${out}`)
   }
 
@@ -616,7 +617,7 @@ export async function saveNextDay({ fresh, nextISO, load, save, excluded = [], f
   next.accumulators = buildAccumulators(next, { now })
   next.accumulatorsMeta = { builtAt: now.toISOString(), provisional: true, ai: { status: 'skipped', count: 0, note: 'Summaries are written for the final tickets at 00:01' } }
   const built = next.accumulators.filter((a) => a.status === 'built').length
-  if (file) await writeFile(file, JSON.stringify(next, null, 2))
+  if (file) await writeFile(file, JSON.stringify(withoutStatedChances(next), null, 2))
   try {
     await save(nextISO, next, { index: false })
     plog.log(`[fetch] saved the ${nextISO} slate ahead: ${next.totals.matches} matches, ${built} provisional tickets`, { date: nextISO, matches: next.totals.matches, tickets: built })

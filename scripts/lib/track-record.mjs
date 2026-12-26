@@ -24,6 +24,7 @@ import { dedupeSlates, fixtureIdentities, occurrenceKey } from '../../shared/ide
 import { wilson, SMALL_SAMPLE } from '../../shared/metrics.mjs'
 import { tCritical95 } from '../../shared/value.mjs'
 import { isValidOdds } from '../../shared/slip.mjs'
+import { SOURCES } from '../../shared/sources.mjs'
 import { closingValue } from '../../shared/closing.mjs'
 
 /**
@@ -34,10 +35,11 @@ import { closingValue } from '../../shared/closing.mjs'
  * @typedef {{ slateDate: string, sports?: Array<{ key: string, matches?: TrMatch[] }> }} TrSlate
  * @typedef {import('../../shared/predictions.mjs').TipGrade} Grade
  * @typedef {{ date: string, sport: string, league: string, source: string, market: string, grade: Grade,
- *   odds: number | null, fixture: string, clv?: number | null }} LedgerRow `fixture`: the fixture's identity
+ *   odds: number | null, fixture: string, clv?: number | null, chance?: number }} LedgerRow `fixture`: the fixture's identity
  *   across slates (shared/identity.mjs), so an archived day and the retained window never count a
  *   match twice; `clv`: closing-line value of a priced result pick (shared/closing.mjs), null
- *   without one (absent on rows archived before iteration 51)
+ *   without one (absent on rows archived before iteration 51); `chance`: the chance (0–1) the source itself gave
+ *   the pick, on the rows that have one (from iteration 147)
  * @typedef {{ sport?: string, league?: string, market?: string, source?: string, from?: string, to?: string }} BacktestFilters
  * @typedef {{ won: number, lost: number, void: number, priced: number, staked: number, profit: number,
  *   sum: number, sumSq: number, clvN: number, clvSum: number, clvBeat: number }} Acc
@@ -47,6 +49,8 @@ import { closingValue } from '../../shared/closing.mjs'
 const REAL_PRICE = new Set(/** @type {Array<string | null | undefined>} */ (['bookmaker', 'quoted']))
 /** A tip's real price (a bookmaker's or one its source quoted), or null: never a model's fair odds. @param {Tip | null | undefined} t */
 export const realPrice = (t) => (t && REAL_PRICE.has(t.oddsKind) && isValidOdds(t.odds) ? Number(t.odds) : null)
+/** @param {unknown} p @returns {p is number} */
+const isChance = (p) => typeof p === 'number' && p > 0 && p < 1
 export const UNKNOWN_LEAGUE = 'Unknown league'
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const FILTER_KEYS = /** @type {const} */ (['sport', 'league', 'market', 'source'])
@@ -128,6 +132,7 @@ export function trackRecordLedger(allSlates) {
     odds: realPrice(t),
     fixture,
     clv: closingValue(t, m),
+    ...(isChance(t.statedChance) ? { chance: t.statedChance } : {}),
   }))
 }
 
@@ -143,6 +148,7 @@ export function isLedgerRow(r) {
     && ['sport', 'league', 'source', 'market', 'fixture'].every((k) => typeof o[k] === 'string' && o[k] !== '')
     && TIP_GRADES.has(/** @type {Grade} */ (o.grade))
     && (o.odds === null || isValidOdds(o.odds))
+    && (o.chance === undefined || isChance(o.chance))
     && (o.clv == null || (typeof o.clv === 'number' && Number.isFinite(o.clv)))
 }
 
@@ -312,4 +318,42 @@ export function backtestReport(rows, filters = {}) {
     bySport: table(groups.bySport),
     daily,
   }
+}
+
+/** @typedef {{ n: number, won: number, stated: number, rate: number, ci: [number, number], small: boolean }} ChanceCheck `stated`: the mean chance the source gave */
+
+/**
+ * How often a source's picks won against the chances it gave them: overall, and in bands ten
+ * points wide ("40 to 49%"). Only won or lost picks with a stated chance; a void says nothing.
+ * @param {LedgerRow[]} rows one source's
+ * @returns {{ overall: ChanceCheck | null, bands: Array<ChanceCheck & { from: number }> }}
+ */
+export function chanceReport(rows) {
+  /** @type {Map<number, { n: number, won: number, sum: number }>} */
+  const bands = new Map()
+  const all = { n: 0, won: 0, sum: 0 }
+  for (const r of rows) {
+    if (r.chance === undefined || r.grade === 'void') continue
+    // Whole points first: 0.29 * 100 is 28.999999999999996.
+    const from = Math.floor(Math.round(r.chance * 100) / 10) * 10
+    const band = bands.get(from) ?? { n: 0, won: 0, sum: 0 }
+    bands.set(from, band)
+    for (const a of [all, band]) {
+      a.n++
+      a.sum += r.chance
+      if (r.grade === 'won' || r.grade === 'half-won') a.won++
+    }
+  }
+  const check = (/** @type {typeof all} */ a) => {
+    const [lo, hi] = /** @type {[number, number]} */ (wilson(a.won, a.n))
+    return { n: a.n, won: a.won, stated: r4(a.sum / a.n), rate: r4(a.won / a.n), ci: /** @type {[number, number]} */ ([r4(lo), r4(hi)]), small: a.n < SMALL_SAMPLE }
+  }
+  return { overall: all.n ? check(all) : null, bands: [...bands].sort((a, b) => a[0] - b[0]).map(([from, a]) => ({ from, ...check(a) })) }
+}
+
+/** One source's record: the backtest over its own picks, and its stated chances checked. @param {LedgerRow[]} rows @param {string} source */
+export function sourceReport(rows, source) {
+  const own = rows.filter((r) => r.source === source)
+  const statesChance = SOURCES.some((s) => /** @type {{ statesChance?: boolean }} */ (s).statesChance && s.tipSources.some((id) => id === source))
+  return { ...backtestReport(own), chances: { statesChance, ...chanceReport(own) } }
 }

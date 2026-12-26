@@ -54,7 +54,7 @@ export const PROVIDERS = [
   },
   {
     id: 'sa', name: 'Statarea', url: 'https://www.statarea.com', kind: 'expert',
-    method: 'Scraped (HTML)', sports: 'Football', supplies: 'Published 1 / X / 2 tips (its percentages are not used)',
+    method: 'Scraped (HTML)', sports: 'Football', supplies: 'Published 1 / X / 2 tips (its percentages are kept only to check them)',
     reportKey: 'sa', tipSources: ['sa'],
   },
   {

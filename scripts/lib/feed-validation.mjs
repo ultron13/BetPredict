@@ -72,6 +72,7 @@ export function tipProblem(tip) {
   if (text) return text
   if (tip.odds != null && !(isNum(tip.odds) && tip.odds > LIMITS.oddsMin && tip.odds <= LIMITS.oddsMax)) return `tip odds ${JSON.stringify(tip.odds)} are not a decimal price in (1, ${LIMITS.oddsMax}]`
   if (tip.confidence != null && !(isNum(tip.confidence) && tip.confidence >= 0 && tip.confidence <= 100)) return `tip confidence ${JSON.stringify(tip.confidence)} is outside 0–100`
+  if (tip.statedChance != null && !(isNum(tip.statedChance) && tip.statedChance > 0 && tip.statedChance < 1)) return `tip statedChance ${JSON.stringify(tip.statedChance)} is not between 0 and 1`
   return null
 }
 

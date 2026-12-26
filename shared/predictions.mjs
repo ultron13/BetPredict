@@ -12,9 +12,9 @@ import { settleScore } from './models/score-matrix.mjs'
 /**
  * The fields this module reads. Callers pass their own wider tip, match and slate objects.
  * @typedef {'home' | 'draw' | 'away'} Outcome
- * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, note?: string | null, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null,
+ * @typedef {{ source?: string, market?: string | null, pick?: unknown, side?: string, retired?: boolean, note?: string | null, confidence?: number | null, odds?: number | null, oddsKind?: string | null, modelVersion?: unknown, prob?: number | null, statedChance?: number | null,
  *   period?: string, overtimeMargin?: number }} Tip `period: 'regulation'`: decided in regulation time, without overtime or
- *   a shootout; `overtimeMargin`: the most that overtime or a shootout adds to the winning margin (1 in ice hockey)
+ *   a shootout; `statedChance`: the chance (0–1) the source gave its own pick, kept for its record and never served; `overtimeMargin`: the most that overtime or a shootout adds to the winning margin (1 in ice hockey)
  * @typedef {{ home?: number, draw?: number, away?: number }} ResultProbs
  * @typedef {{ home?: string | null, away?: string | null, tips?: Tip[], probs?: ResultProbs | null, probsSource?: string | null, link?: string | null, league?: string | null, modelVersion?: unknown, modelInfo?: unknown, forecasts?: { model?: { probs?: number[] } } | null }} PredMatch
  * @typedef {{ source: string, outcome: Outcome, tip: Tip }} Vote
@@ -454,6 +454,27 @@ function legacyOddsKind(tip) {
   if (tip.source === 'sk' && /moneyline/i.test(tip.market ?? '')) return 'quoted'
   if (['fw', 'ds', 'jb'].includes(tip.source ?? '')) return 'quoted'
   return null
+}
+
+/**
+ * A slate without the chances sources stated for their picks. They are read to check them (the
+ * source's record shows totals), not to republish them match by match.
+ * @template {{ sports?: Array<{ matches?: Array<{ tips?: Tip[], tipHistory?: Tip[] }> }> }} S
+ * @param {S} slate @returns {S}
+ */
+export function withoutStatedChances(slate) {
+  const drop = (/** @type {Tip[]} */ tips) => tips.map((t) => {
+    if (t.statedChance === undefined) return t
+    const { statedChance: _, ...rest } = t
+    return rest
+  })
+  return {
+    ...slate,
+    sports: slate.sports?.map((s) => ({
+      ...s,
+      matches: s.matches?.map((m) => ({ ...m, ...(m.tips ? { tips: drop(m.tips) } : {}), ...(m.tipHistory ? { tipHistory: drop(m.tipHistory) } : {}) })),
+    })),
+  }
 }
 
 /**

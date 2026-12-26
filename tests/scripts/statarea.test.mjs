@@ -2,7 +2,8 @@
 // (www.statarea.com, checked 2026-12-07): robots.txt "User-agent: * / Allow: /", no AI
 // crawler blocked; its terms restrict sharing *purchased* information only and say nothing
 // against automated reading of the free predictions page. Only its published 1 / X / 2 tip
-// is used: no percentages (its own model, not market odds), no Double Chance (not graded).
+// is used, with the percentage it gives that tip (iteration 147: to check it, not as odds or as our
+// confidence); no Double Chance (not graded).
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { parseStatarea, scrapeStatarea, STATAREA_URL } from '../../scripts/lib/providers.mjs'
@@ -20,7 +21,7 @@ describe('I-04 Statarea', () => {
   it('IMP-04-1 parses the saved page: upcoming matches with a 1 / X / 2 tip, their competition and date', () => {
     const rows = parseStatarea(PAGE)
     const by = (h) => rows.find((r) => r.home === h)
-    expect(by('Fiorentina')).toEqual({ home: 'Fiorentina', away: 'Cagliari', date: '2026-12-07', league: 'ITALY - SERIE A', tip: '1', pick: 'Fiorentina to win' })
+    expect(by('Fiorentina')).toEqual({ home: 'Fiorentina', away: 'Cagliari', date: '2026-12-07', league: 'ITALY - SERIE A', tip: '1', pick: 'Fiorentina to win', chance: 0.49 })
     expect(by('Hibernian')).toMatchObject({ away: 'Rangers', tip: '2', pick: 'Rangers to win', league: 'SCOTLAND - PREMIERSHIP' })
     expect(by('Kasimpasa')).toMatchObject({ tip: 'X', pick: 'Draw' })
     // not taken: a played match (Penarol, already graded on the page), Double Chance tips (X2, 1X)
@@ -41,13 +42,31 @@ describe('I-04 Statarea', () => {
     expect(report).toMatchObject({ status: 'ok', count: 5 })
     const e = [...map.values()].find((x) => x.home === 'Fiorentina')
     expect(e).toMatchObject({ source: 'sa', league: 'ITALY - SERIE A', link: `${STATAREA_URL}/date/2026-12-07` })
-    expect(e.extra).toEqual([{ market: 'Match Result', pick: 'Fiorentina to win', odds: null, oddsKind: null, confidence: null }])
+    expect(e.extra).toEqual([{ market: 'Match Result', pick: 'Fiorentina to win', odds: null, oddsKind: null, confidence: null, statedChance: 0.49 }])
     // another day's page lists nothing for this date
     stubNetwork([[STATAREA_URL, PAGE]])
     expect((await scrapeStatarea('2026-12-08')).report).toMatchObject({ status: 'empty', count: 0 })
     stubNetwork([[STATAREA_URL, { status: 503, body: '' }]])
     expect((await scrapeStatarea('2026-12-07')).report.status).toBe('error')
   }, 15000)
+
+  it('reads the chance of the tip itself, and none when the boxes are not a 1 / X / 2 split (iteration 147)', () => {
+    const chanceOf = (/** @type {string} */ html, home = 'Fiorentina') => {
+      const row = parseStatarea(html).find((r) => r.home === home)
+      expect(row).toBeDefined()
+      return row?.chance
+    }
+    expect(parseStatarea(PAGE).every((r) => r.chance && r.chance > 0 && r.chance < 1)).toBe(true)
+    const first = (/** @type {string} */ from, /** @type {string} */ to) => { expect(PAGE).toContain(from); return PAGE.replaceAll(from, to) }
+    expect(chanceOf(first("<div class='value r49'>49</div>", "<div class='value r49'>79</div>"))).toBeUndefined()
+    expect(chanceOf(first("<div class='value r49'>49</div>", "<div class='value r49'>-</div>"))).toBeUndefined()
+    expect(chanceOf(first("<div class='coefrow'><div class='ownheader'><div class='coefbox'>1</div>", "<div class='coefrow'><div class='ownheader'><div class='coefbox'>H1</div>"))).toBeUndefined()
+    // An away tip and a draw tip read their own box.
+    for (const [tip, chance] of [['X', 0.27], ['2', 0.24]]) {
+      const html = PAGE.replace("<div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='type1'>1</div>", `<div class='tip'><div class='ownheader'>TIP</div><div class='value'><div class='type1'>${tip}</div>`)
+      expect(chanceOf(html)).toBe(chance)
+    }
+  })
 
   it('IMP-04-3 is registered with what was checked, labelled as a source, and shown on Data sources', () => {
     const s = sourceById('sa')
