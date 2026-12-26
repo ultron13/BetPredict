@@ -579,6 +579,8 @@ export function statareaPageDates(dateISO, pageZone, tz = slateZone()) {
 export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
   /** @type {Map<string, ProviderEntry>} */
   const map = new Map()
+  /** The coming day of each entry that is not the slate's own, so what validation drops is counted per day. @type {Map<string, string>} */
+  const later = new Map()
   /** @type {Map<string, Promise<string>>} */
   const read = new Map()
   const linkOf = (/** @type {string} */ d) => `${STATAREA_URL}/date/${d}`
@@ -614,6 +616,7 @@ export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
         const key = `${norm(r.home)}|${norm(r.away)}`
         if (map.has(key)) continue
         added++
+        if (day !== dateISO) later.set(key, day)
         map.set(key, {
           source: 'sa', hg: null, ag: null, home: r.home, away: r.away, link: p.link, league: r.league,
           ...(r.kickoffUtc ? { kickoffUtc: r.kickoffUtc, kickoff: r.kickoffUtc.slice(11, 16) } : day !== dateISO ? { matchDate: day } : {}),
@@ -630,16 +633,16 @@ export async function scrapeStatarea(dateISO, { ahead = [] } = {}) {
     const starts = pages.flatMap((p) => parseStatareaStarts(p.html)).filter((r) => localDate(r.kickoffUtc, slateZone()) === dateISO).map((r) => ({ ...r, date: dateISO }))
     const postponed = parseStatareaPostponed(pages[0].html).map((r) => ({ ...r, date: dateISO }))
     /** @type {Record<string, number>} */
-    const later = {}
+    const aheadCounts = {}
     for (const d of ahead) {
-      later[d] = 0
-      try { later[d] = addDay(d, await pagesFor(d)) } catch (e) { missed.add(d); pageFailed(d, e) }
+      aheadCounts[d] = 0
+      try { aheadCounts[d] = addDay(d, await pagesFor(d)) } catch (e) { missed.add(d); pageFailed(d, e) }
     }
-    logger('info', 'source_fetched', { source: 'statarea', tips: count, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length, ...(ahead.length ? { ahead: later } : {}) })
-    return { map, report: { ...report(count), ...(ahead.length ? { ahead: later } : {}), ...(missed.size ? { daysMissed: [...missed].sort() } : {}) }, postponed, starts }
+    logger('info', 'source_fetched', { source: 'statarea', tips: count, starts: starts.length, pages: pages.length, pageZone: zone ?? null, postponed: postponed.length, ...(ahead.length ? { ahead: aheadCounts } : {}) })
+    return { map, report: { ...report(count), ...(ahead.length ? { ahead: aheadCounts } : {}), ...(missed.size ? { daysMissed: [...missed].sort() } : {}) }, later, postponed, starts }
   } catch (e) {
     logger('warn', 'source_failed', { source: 'statarea', error: /** @type {Error} */ (e).message })
-    return { map, report: report(map.size, /** @type {Error} */ (e).message), postponed: [], starts: [] }
+    return { map, report: report(map.size, /** @type {Error} */ (e).message), later, postponed: [], starts: [] }
   }
 }
 

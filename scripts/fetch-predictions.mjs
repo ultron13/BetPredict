@@ -42,7 +42,7 @@ import { DEFAULT_MODEL } from './lib/openrouter.mjs'
 import { createStatsClient, addMatchStats, memoryCache, FD_PROVIDER } from './lib/match-stats.mjs'
 import { localDate, slateZone, addDays } from '../shared/dates.mjs'
 import { logger } from '../shared/logger.mjs'
-import { validateEntries, validateList, validateOddsEvent, withCheck, LIMITS } from './lib/feed-validation.mjs'
+import { validateList, validateOddsEvent, withCheck, checkFeed, LIMITS } from './lib/feed-validation.mjs'
 import { parseTipCounts, scrapeBettingexpertTips } from './lib/bettingexpert-tips.mjs'
 import { stepLog } from './lib/step-log.mjs'
 
@@ -353,13 +353,10 @@ export async function run({
   // Feed validation (scripts/lib/feed-validation.mjs): each scraper's entries are checked before
   // they are merged; quarantined entries and removed tips show in the source's report.
   /**
-   * @template {{ map: Map<string, unknown>, report: { status: string, count: number, error?: string } }} T
+   * @template {Parameters<typeof checkFeed>[1]} T
    * @param {string} id @param {T} r @returns {T} the same result with the checked entries and the check in its report
    */
-  const checked = (id, r) => {
-    const { map, check } = validateEntries(id, r.map, { host: sourceHost(/** @type {{ url?: string }} */ (REGISTRY.find((s) => s.id === id))), now: slateNoon })
-    return /** @type {T} */ ({ ...r, map, report: withCheck(r.report, check) })
-  }
+  const checked = (id, r) => checkFeed(id, r, { host: sourceHost(/** @type {{ url?: string }} */ (REGISTRY.find((s) => s.id === id))), now: slateNoon })
   const [smR, skR, skBasketR, skCricketR, saR, svR] = await Promise.all([
     gate('sm') === 'enabled' ? timed('sm', scrapeSportsMole) : none('sm'),
     gate('sk') === 'enabled' ? timed('sk', scrapeSportskeeda) : none('sk'),

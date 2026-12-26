@@ -1,7 +1,7 @@
 // Ingestion validation (scripts/lib/feed-validation.mjs): corrupted feed entries are quarantined
 // or pruned before they reach a slate, and the source's report says so.
 import { describe, it, expect, vi } from 'vitest'
-import { validateEntries, validateList, validateOddsEvent, withCheck, textProblem, tipProblem, probsProblem, LIMITS } from '../../scripts/lib/feed-validation.mjs'
+import { validateEntries, validateList, validateOddsEvent, withCheck, checkFeed, textProblem, tipProblem, probsProblem, LIMITS } from '../../scripts/lib/feed-validation.mjs'
 import { eventToEntry } from '../../scripts/lib/odds-api.mjs'
 
 const NOW = new Date('2026-12-18T12:00:00Z')
@@ -157,5 +157,36 @@ describe('withCheck', () => {
   it('a source whose every entry failed is an error', () => {
     expect(withCheck({ status: 'ok', count: 2, at: 't' }, { accepted: 0, rejected: 2, pruned: 0, reasons: ['k: bad'] })).toMatchObject({ status: 'error', count: 0, error: 'All 2 entries failed validation (k: bad)' })
     expect(withCheck({ status: 'error', count: 0, error: 'HTTP 500', at: 't' }, { accepted: 0, rejected: 1, pruned: 0, reasons: [] })).toMatchObject({ status: 'error', error: 'HTTP 500' })
+  })
+})
+
+describe('checkFeed: a source read for the coming days too (iteration 144)', () => {
+  const bad = { home: '<b>Arsenal</b>' }
+  const feed = (/** @type {Record<string, object>} */ today, /** @type {Record<string, object>} */ tomorrow, status = 'ok') => ({
+    map: new Map(Object.entries({ ...today, ...tomorrow })),
+    later: new Map(Object.keys(tomorrow).map((k) => [k, '2026-12-19'])),
+    report: { status, count: Object.keys(today).length, at: 't', ahead: { '2026-12-19': Object.keys(tomorrow).length, '2026-12-20': 0 } },
+    starts: ['kept'],
+  })
+  const check = (/** @type {ReturnType<typeof feed>} */ r) => checkFeed('sa', r, { host: 'sportsmole.co.uk', now: NOW, log: vi.fn() })
+  it('counts the day alone, and each coming day by itself, when an entry is dropped or trimmed', () => {
+    const out = check(feed({ a: good(), b: good(bad) }, { c: good(), d: good(), e: good(bad) }))
+    expect([...out.map.keys()]).toEqual(['a', 'c', 'd'])
+    expect(out.report).toMatchObject({ status: 'ok', count: 1, rejected: 2, ahead: { '2026-12-19': 2, '2026-12-20': 0 } })
+    expect(out.starts).toEqual(['kept'])
+    const trimmed = check(feed({ a: good({ probs: { home: 9, draw: 0, away: 0 } }) }, { c: good() }))
+    expect(trimmed.report).toMatchObject({ count: 1, rejected: 0, ahead: { '2026-12-19': 1 } })
+  })
+  it('is an error when the day itself lost every entry, though the coming days are fine', () => {
+    expect(check(feed({ a: good(bad), b: good(bad) }, { c: good(), d: good(bad) })).report).toMatchObject({ status: 'error', count: 0, error: expect.stringMatching(/^All 2 entries of the day failed validation \(a: /), ahead: { '2026-12-19': 1 } })
+  })
+  it('stays as it was when the day had none and only a coming day lost some', () => {
+    const out = check(feed({}, { c: good(), d: good(bad) }, 'empty')).report
+    expect(out).toMatchObject({ status: 'empty', count: 0, rejected: 1 })
+    expect(out).not.toHaveProperty('error')
+  })
+  it('a source read for one day counts what was accepted, as before', () => {
+    const { later: _later, ...r } = feed({ a: good(), b: good(bad) }, {})
+    expect(checkFeed('sm', r, { host: 'sportsmole.co.uk', now: NOW, log: vi.fn() }).report).toMatchObject({ count: 1, rejected: 1 })
   })
 })

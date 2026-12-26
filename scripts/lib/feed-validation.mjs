@@ -243,15 +243,41 @@ export function validateOddsEvent(event, { now = new Date() } = {}) {
  * @template {{ status: string, count: number, error?: string }} R
  * @param {R} report
  * @param {FeedCheck} check
+ * @param {{ count: number, ahead?: Record<string, number> }} [kept] accepted entries of the slate's own
+ *   day, and per coming day, for a source read for more than one: `count` and the status are the day's
  * @returns {R & { rejected?: number, pruned?: number, rejectReasons?: string[] }}
  */
-export function withCheck(report, check) {
+export function withCheck(report, check, kept = { count: check.accepted }) {
   if (!check.rejected && !check.pruned) return report
-  const out = { ...report, count: check.accepted, rejected: check.rejected, pruned: check.pruned, rejectReasons: check.reasons }
+  const out = { ...report, ...kept, rejected: check.rejected, pruned: check.pruned, rejectReasons: check.reasons }
   if (check.rejected && !check.accepted && report.status !== 'error') {
     return { ...out, status: 'error', error: `All ${check.rejected} entries failed validation (${check.reasons[0] ?? 'see the log'})`.slice(0, 200) }
   }
+  if (report.count > 0 && !kept.count && report.status !== 'error') {
+    return { ...out, status: 'error', error: `All ${report.count} entries of the day failed validation (${check.reasons[0] ?? 'see the log'})`.slice(0, 200) }
+  }
   return out
+}
+
+/**
+ * A scraper's result with its entries checked and the outcome in its report. `later` says which
+ * entries belong to a coming day (Statarea, iteration 144); the rest are the slate's own day's.
+ * @template {{ map: Map<string, unknown>, report: { status: string, count: number, error?: string, ahead?: Record<string, number> }, later?: Map<string, string> }} T
+ * @param {string} id @param {T} r
+ * @param {{ host?: string | null, now?: Date, log?: import('../../shared/logger.mjs').LogFn }} [options]
+ * @returns {T}
+ */
+export function checkFeed(id, r, options) {
+  const { map, check } = validateEntries(id, r.map, options)
+  const { later } = r
+  if (!later) return { ...r, map, report: withCheck(r.report, check) }
+  const kept = { count: 0, ahead: Object.fromEntries(Object.keys(r.report.ahead ?? {}).map((d) => [d, 0])) }
+  for (const key of map.keys()) {
+    const day = later.get(key)
+    if (day) kept.ahead[day] = (kept.ahead[day] ?? 0) + 1
+    else kept.count++
+  }
+  return { ...r, map, report: withCheck(r.report, check, kept) }
 }
 
 /**
