@@ -25,7 +25,9 @@ export function useAuthState() {
   // 2026-12-20). The server sets it on load; signing out or deleting the account during a
   // break carries the account's break over to it, as the server's cookie does (the server's
   // own value, the later one, applies from the next load).
-  const [state, setState] = useState(/** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: null }))
+  // The remembered break holds from the first paint: with a slow answer the matches showed until it
+  // came (iteration 149). An answer that there is none lifts it.
+  const [state, setState] = useState(/** @type {{ status: string, available: boolean, user: AuthUser | null, breakUntil: string | null }} */ ({ status: 'loading', available: false, user: null, breakUntil: storedBreak() }))
   useEffect(() => {
     const ctrl = new AbortController()
     fetchMe({ signal: ctrl.signal }).then((r) => {
