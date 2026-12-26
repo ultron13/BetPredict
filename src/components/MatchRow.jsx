@@ -7,7 +7,7 @@ import {
 import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
-import { FollowMark, FollowButtons } from './follow.jsx'
+import { FollowMark, FollowButtons, MatchHeading } from './follow.jsx'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { evText } from '../../shared/value.mjs'
 import { sourceKind } from '../../shared/predictions.mjs'
@@ -95,7 +95,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
         <div className="match-teams">
           <span className="match-sport">
             <Icon {...ICON} size={13} />
-            {showSport ? m.sportName : (m.league || m.sportName)}
+            <MatchHeading match={m} showSport={showSport} />
           </span>
           <span className="team team--home"><FollowMark sport={m.sportKey} name={m.home} />{m.home}</span>
           <span className="team team--away"><FollowMark sport={m.sportKey} name={m.away} />{m.away}</span>

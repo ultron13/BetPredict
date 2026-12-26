@@ -1,5 +1,5 @@
 // A small choice kept in this browser (localStorage) and shared by every component that reads it:
-// the odds format, the followed teams. A change redraws them all, here and in the other tabs.
+// the odds format, the followed teams and competitions. A change redraws them all, here and in the other tabs.
 import { useSyncExternalStore } from 'react'
 
 /**

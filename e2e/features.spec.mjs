@@ -2,6 +2,7 @@
 // picker and ticket switcher, Results with settled matches, the stale-slate notice and the
 // admin Refresh panel. Mobile (375 px) versions are in mobile.spec.mjs.
 import { test, expect } from './test.mjs'
+import { axeViolations } from './axe.mjs'
 import { AxeBuilder } from '@axe-core/playwright'
 import { LEGAL_PATHS, LEGAL_PUBLISHED } from '../shared/pages.mjs'
 import { E2E_NOW } from './now.mjs'
@@ -381,18 +382,41 @@ test('the odds format chosen in the menu changes the prices and is kept', async 
   await expect(page.getByLabel('Odds format')).toHaveValue('american')
 })
 
-test('a followed team is listed under My teams and on Overview, and is kept', async ({ page }) => {
+test('a followed team is listed under Following and on Overview, and is kept', async ({ page }) => {
   await adult(page)
   await page.goto('/predictions')
   const row = page.getByRole('article').first()
   const home = String(await row.getAttribute('aria-label')).split(' vs ')[0]
   await row.locator('button[aria-expanded]').click()
   await page.getByRole('button', { name: `Follow ${home}`, exact: true }).click()
-  await page.getByRole('button', { name: /^My teams/ }).click()
+  await page.getByRole('button', { name: /^Following/ }).click()
   await expect(page).toHaveURL(/teams=followed/)
   await expect(page.getByRole('article')).toHaveCount(1)
   await page.goto('/')
-  await expect(page.getByRole('region', { name: 'My teams' })).toContainText(home)
+  await expect(page.getByRole('region', { name: 'Following' })).toContainText(home)
+})
+
+test('a followed competition is listed however a source writes it, by keyboard too (iteration 145)', async ({ page }) => {
+  await adult(page)
+  // The same slate, with two of its football matches in one competition under two names.
+  await page.route('**/api/slate*', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    const football = body.sports?.find((/** @type {{ key: string }} */ s) => s.key === 'football')
+    football?.matches.slice(0, 2).forEach((/** @type {{ league: string }} */ m, /** @type {number} */ i) => { m.league = ['Premier League', 'ENGLAND - PREMIER LEAGUE'][i] })
+    await route.fulfill({ response: res, json: body })
+  })
+  await page.goto('/predictions?sport=football')
+  await page.getByRole('article').filter({ hasText: 'Premier League' }).first().locator('button[aria-expanded]').click()
+  const follow = page.getByRole('button', { name: 'Follow Premier League', exact: true })
+  await follow.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Unfollow Premier League' })).toBeFocused()
+  await page.getByRole('button', { name: /^Following/ }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  expect(await axeViolations(page)).toEqual([])
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Following' }).getByRole('listitem')).toHaveCount(2)
 })
 
 test('Data sources opens a source’s record, and a graded pick opens its match (iteration 131)', async ({ page }) => {
