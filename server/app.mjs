@@ -65,6 +65,7 @@ import { pushRouter } from './push.mjs'
 import { runPushNotices } from './push-notices.mjs'
 import { problemDetails } from './problem.mjs'
 import { botGuard, DEFAULT_BURST_LIMIT } from './bot-guard.mjs'
+import { shareRoute } from './share.mjs'
 import { activeExclusion } from '../shared/self-exclusion.mjs'
 import { idempotency, memoryIdempotencyStore } from './idempotency.mjs'
 import { logger } from '../shared/logger.mjs'
@@ -204,7 +205,7 @@ export function createApp({
   // Administrators must have two-step sign-in on to use /api/admin (ADMIN_REQUIRE_MFA); off by default.
   adminRequireMfa = false,
   pushNotices = true, // notices to phones (server/push-notices.mjs); each person asks for them
-  siteUrl = 'https://betpredict-xi.vercel.app', // where a push service can reach the sender; APP_URL replaces it
+  siteUrl = 'https://betpredict-xi.vercel.app', // the site's address, for share previews and for push services to reach the sender; APP_URL replaces it
   termsVersion = null, // the terms accounts must accept (server/build.mjs); null asks nobody
   healthTimeoutMs = 2000,
   sloCacheMs = 60_000,
@@ -396,6 +397,9 @@ export function createApp({
   const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, termsVersion, onAuthFailure: (reason) => metrics.authFailure(reason) })
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
+  // An accumulator's share link; on Vercel /share is rewritten to /api/share. Before the break check: it
+  // shows no prediction, and the app it opens keeps the break.
+  app.get(['/share', '/api/share'], shareRoute({ siteUrl }))
   // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every
   // other /api route refuses it, except the service checks. The break also holds in a browser
   // the account used, signed out or not (the bp_break cookie, server/auth.mjs; owner decision

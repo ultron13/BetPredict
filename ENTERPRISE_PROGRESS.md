@@ -1541,6 +1541,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Share link for accumulators (iteration 156, 2026-12-27).** PRODUCT_FEATURES 10. *Share link* on a posted ticket (not a
+  provisional one, which still changes) gives `/share?date&size&ticket[&batch]`: `server/share.mjs` answers with a title and the
+  site's picture for a chat preview, and `public/share.js` opens the ticket. No pick, price or chance in the preview, and no
+  database read. A link whose ticket or batch is not there says so instead of showing another silently. Also: the data
+  download lists the monthly limit once. Left out: a picture drawn per ticket. Tests: `share` in tests/server and tests/ui.
 - [x] **A person's own monthly limit in the bet tracker (iteration 155, 2026-12-27).** PRODUCT_FEATURES 9. A chosen amount and
   currency, shown beside every stake placed this calendar month; the bets the sum leaves out are counted. It blocks nothing,
   never shows an amount "left", offers help past the limit, and asks again after 30 days. In the account
