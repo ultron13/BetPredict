@@ -73,6 +73,8 @@ export function buildApp({ env, root, runtime, log = defaultLog, store = default
     adminRequireMfa: config.adminRequireMfa,
     // Nobody is asked to accept the terms until they are published (docs/LEGAL_PAGES.md).
     termsVersion: LEGAL_PUBLISHED ? TERMS_VERSION : null,
+    pushNotices: config.pushNotices,
+    ...(config.siteUrl ? { siteUrl: config.siteUrl } : {}),
     // /api/cron/* with CRON_SECRET; without a secret the routes answer 503.
     cron: { secret: config.cronSecret, runStep: stepRunner(cronRefresher), tasks: server ? CRON_TASKS : CRON_TASKS_DEFERRED },
   })

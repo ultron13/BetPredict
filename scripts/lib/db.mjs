@@ -20,6 +20,11 @@
 //   job:{id}                  JSON job { id, type, status, meta, error, startedAt, finishedAt, durationMs }
 //   jobs:index / jobs:failures zsets startedAt → job id (successes trimmed, failures kept longer)
 //   jobs:lastok:<type>        the last job of that type that finished ok (S-10), never trimmed
+//   push:keys                 JSON { publicKey, privateKey }: the site's key pair for notices to devices, made on first use (iteration 151)
+//   push:device:{sha256(address)}  JSON device that gets notices { id, userId, session, endpoint, keys, matches, tickets, follow, ... }, Redis TTL = its session's life
+//   user:{id}:push            zset expiresAt → device id
+//   push:index                zset expiresAt → device id, over all accounts
+//   push:sent:{device}:{sha256(notice)}  claimed with SET NX when a notice is sent, 2 days
 //   settings                  JSON object of validated settings (defaults fill the gaps)
 //   admin_audit:{id}          JSON admin action { id, at, by, action, target, before, after } (B-31-a)
 //   admin_audit:index         zset at → audit id (newest AUDIT_KEEP kept)
@@ -61,6 +66,9 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
  * @typedef {{ secret: string, enabledAt: string, lastStep: number, recovery: string[] }} UserMfa
  * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, terms?: { version: string, at: string }[], ver?: number, createdAt: string, updatedAt: string }} DbUser
  * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
+ * @typedef {{ endpoint: string, keys: { p256dh: string, auth: string }, matches: boolean, tickets: boolean, ticketsSeen: string | null,
+ *   follow: import('../../shared/following.mjs').Followed[], timeZone: string | null }} PushChoice what a browser asks for: where to send, and what
+ * @typedef {PushChoice & { id: string, userId: string, session: string, createdAt: string, updatedAt: string }} PushDevice (`push:device:<id>`)
  * @typedef {{ id: string, ownerId: string, title: string, messages: { role: string, content: string, at: string }[], slip: unknown, ver?: number, createdAt: string, updatedAt: string }} DbConversation a stored assistant conversation (`conv:<id>`)
  * @typedef {{ id: string, type: string, status: string, meta: Record<string, unknown>, error: string | null, startedAt: string, finishedAt: string | null, durationMs: number | null }} DbJob
  * @typedef {{ type: 'boolean' | 'string' | 'string[]' | 'number', default: unknown, min?: number, max?: number, int?: boolean, nullable?: boolean }} SettingDef
@@ -80,6 +88,8 @@ export const AUDIT_KEEP = 1000
 /** @type {string[]} */
 export const ROLES = ['user', 'admin']
 export const MAX_SAVED_PER_USER = 200
+/** Devices of one account that get notices; one more replaces the one whose sign-in ends first. */
+export const MAX_PUSH_DEVICES = 10
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
 /** @type {string[]} */
 export const AUDITED_FIELDS = ['stake', 'cashOut', 'currency', 'placedAt']
@@ -516,13 +526,15 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (!user) return false
     // Every key gathered first, then one transaction (B-18): a failure part-way left the user
     // half deleted, with the email still claimed.
+    const pushIds = await kv.zRangeRev(`user:${id}:push`, 0, -1)
     const keys = [
       ...(await kv.zRangeRev(`user:${id}:sessions`, 0, -1)).map((h) => `session:${h}`),
       ...(await kv.zRangeRev(`user:${id}:accas`, 0, -1)).map((a) => `acca:${a}`),
       ...(await kv.zRangeRev(`user:${id}:convs`, 0, -1)).map((c) => `conv:${c}`),
+      ...pushIds.map((d) => `push:device:${d}`), `user:${id}:push`,
       `user:${id}:sessions`, `user:${id}:accas`, `user:${id}:convs`, `user:${id}:mfafail`, `user:email:${user.email}`, `user:${id}`,
     ]
-    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ['zRem', 'users:index', id], ['zRem', 'users:lastused', id], ...keepExclusion(user)])
+    await batch([...keys.map((k) => /** @type {BatchOp} */ (['del', k])), ...pushIds.map((d) => /** @type {BatchOp} */ (['zRem', 'push:index', d])), ['zRem', 'users:index', id], ['zRem', 'users:lastused', id], ...keepExclusion(user)])
     return true
   }
   /** When the account last signed in, or was first checked without a recorded sign-in (ISO); null: neither yet. @param {string} id */
@@ -946,6 +958,72 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     return kv.setNX(`mfa:used:${userId}:${kind}:${id}`, '1', { ttlSec })
   }
 
+  // ---- notices to a device (iteration 151, server/push-notices.mjs)
+  /** The site's key pair; the first caller makes it. A push service accepts only notices signed with it. @returns {Promise<{ publicKey: string, privateKey: string }>} */
+  async function pushKeys() {
+    if (!(await kv.get('push:keys'))) {
+      const { default: webpush } = await import('web-push') // once in the site's life
+      await kv.setNX('push:keys', JSON.stringify(webpush.generateVAPIDKeys()))
+    }
+    const keys = await readJson('push:keys')
+    if (!keys?.publicKey || !keys.privateKey) throw new DbError('unavailable', 'the keys for notices cannot be read')
+    return keys
+  }
+  const pushDeviceId = (/** @type {string} */ endpoint) => hashToken(endpoint)
+  /** Turn notices on for a device, or change what it gets. It lasts as long as the sign-in it was turned on in. */
+  /** @param {string} userId @param {unknown} token the session's @param {PushChoice} choice */
+  async function savePushDevice(userId, token, choice) {
+    const session = await getSession(token)
+    if (session?.userId !== userId) throw notFound('no such session')
+    const id = pushDeviceId(choice.endpoint)
+    const before = /** @type {PushDevice | null} */ (await readJson(`push:device:${id}`))
+    if (before && before.userId !== userId) await kv.zRem(`user:${before.userId}:push`, id) // another account used this browser
+    const until = Date.parse(session.expiresAt)
+    /** @type {PushDevice} */
+    const device = { ...choice, id, userId, session: hashToken(token), createdAt: before?.userId === userId ? before.createdAt : now(), updatedAt: now() }
+    await batch([
+      ['set', `push:device:${id}`, JSON.stringify(device), { ttlSec: Math.max(1, Math.ceil((until - Date.now()) / 1000)) }],
+      ['zAdd', `user:${userId}:push`, until, id], ['zAdd', 'push:index', until, id],
+    ])
+    await kv.zRemByScore(`user:${userId}:push`, 0, Date.now())
+    for (const old of (await kv.zRangeRev(`user:${userId}:push`, 0, -1)).filter((d) => d !== id).slice(MAX_PUSH_DEVICES - 1)) await deletePushDevice(userId, old)
+    return device
+  }
+  /** Only the account's own device. @param {string} userId @param {string} id */
+  async function deletePushDevice(userId, id) {
+    const device = /** @type {PushDevice | null} */ (await readJson(`push:device:${id}`))
+    if (device && device.userId !== userId) return false
+    await batch([['del', `push:device:${id}`], ['zRem', `user:${userId}:push`, id], ['zRem', 'push:index', id]])
+    return Boolean(device)
+  }
+  /** Those of `ids` still signed in; the others are deleted. @param {string[]} ids @returns {Promise<PushDevice[]>} */
+  async function livePushDevices(ids) {
+    /** @type {PushDevice[]} */
+    const out = []
+    for (let i = 0; i < ids.length; i += 200) {
+      const part = ids.slice(i, i + 200)
+      const found = (await kv.mGet(part.map((d) => `push:device:${d}`))).flatMap((raw, n) => parseJson(`push:device:${part[n]}`, raw) ?? [])
+      const sessions = found.length ? await kv.mGet(found.map((d) => `session:${d.session}`)) : []
+      for (const [n, d] of found.entries()) {
+        if (sessions[n]) out.push(d)
+        else await deletePushDevice(d.userId, d.id)
+      }
+    }
+    return out
+  }
+  /** Every device that gets notices. */
+  async function allPushDevices() {
+    await kv.zRemByScore('push:index', 0, Date.now())
+    return livePushDevices(await kv.zRangeRev('push:index', 0, -1))
+  }
+  /** @param {string} userId */
+  const listPushDevices = async (userId) => livePushDevices(await kv.zRangeRev(`user:${userId}:push`, 0, -1))
+  const sentKey = (/** @type {string} */ device, /** @type {string} */ notice) => `push:sent:${device}:${hashToken(notice)}`
+  /** True for the first to send this notice to this device. @param {string} device @param {string} notice @param {number} ttlSec */
+  const claimPushNotice = (device, notice, ttlSec) => kv.setNX(sentKey(device, notice), '1', { ttlSec })
+  /** It could not be sent after all. @param {string} device @param {string} notice */
+  const releasePushNotice = (device, notice) => kv.del(sentKey(device, notice))
+
   return {
     schemaVersion, mfaFailures, noteMfaFailure, clearMfaFailures, claimMfaUse,
     getUser, getUserByEmail, createUser, updateUser, listUsers, deleteUser, deleteUnusedUsers, lastUsedAt, emailExclusion,
@@ -956,6 +1034,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     getSettings, getSetting, setSetting,
     recordToolUse, toolUsage,
     recordAdminAction, listAdminActions,
+    pushKeys, pushDeviceId, savePushDevice, deletePushDevice, allPushDevices, listPushDevices, claimPushNotice, releasePushNotice,
   }
 }
 

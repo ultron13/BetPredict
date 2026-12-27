@@ -119,6 +119,11 @@
       "schedule": "45 4 * * *",
       "timezone": "Africa/Johannesburg",
       "path": "/api/cron/accounts"
+    },
+    "notices-half-hourly": {
+      "schedule": "11,41 * * * *",
+      "timezone": "Africa/Johannesburg",
+      "path": "/api/cron/notices"
     }
   },
   "git": {

@@ -26,6 +26,9 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- The two notices can also come to your phone or computer while BetPredict is closed: tick *Also notify this device* under a
+  notice you turned on (signed in; on an iPhone, install the app first). None at night, during a break, or on the day a
+  tracked bet loses or the day after.
 - BetPredict can be installed on a phone or computer like an app (*Install the app* in the menu). Without a connection
   it opens with the last matches you loaded, and says you are offline and when they were saved.
 - A source's record page shows whether its percentages come true: the chance it gave its picks against how

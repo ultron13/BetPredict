@@ -7,15 +7,15 @@ import { Bell, X } from 'lucide-react'
 import { ICON, IconButton } from './ui.jsx'
 import { SettledBanner } from './SettledBanner.jsx'
 import { postedTickets } from './TicketsPosted.jsx'
+import { startingSoon, NAMED } from '../../shared/notices.mjs'
+import { usePushSync } from '../hooks/usePushSync.js'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFollowed } from '../hooks/useFollowed.js'
-import { useNotices, startingSoon, seeMatches, seeTickets } from '../hooks/useNotices.js'
+import { useNotices, seeMatches, seeTickets } from '../hooks/useNotices.js'
 import { fmtDateTime, fmtKickoff } from '../lib/format.js'
 
 /** @typedef {import('../../scripts/lib/slate.mjs').SlSlate} Slate */
 /** @typedef {(path: string, params?: Record<string, string | null>) => void} Go */
-
-const NAMED = 3
 
 /** @param {{ children: import('react').ReactNode, action: string, onAction: () => void, onClose: () => void }} props */
 function Notice({ children, action, onAction, onClose }) {
@@ -34,6 +34,7 @@ function Notice({ children, action, onAction, onClose }) {
  *   `quiet`: a page where nothing about matches belongs (support)
  */
 export function Notices({ slate, today, aheadSlates, go, path, quiet = false }) {
+  usePushSync()
   const [lost, setLost] = useState(false)
   const onLoss = useCallback(() => setLost(true), [])
   // An account's bets arrive after the page: until then it is not known whether one lost.

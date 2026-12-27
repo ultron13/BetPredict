@@ -157,6 +157,15 @@ export function loadServerConfig(env = process.env) {
   if (set(env.APP_URL)) {
     try { new URL(String(env.APP_URL)) } catch { errors.push('APP_URL must be an absolute URL') }
   }
+  // Push services want an address to reach the sender at: the site's own, when it is a public one.
+  const siteUrl = set(env.APP_URL) && /^https:\/\/[^/]+\.[^/]+/.test(String(env.APP_URL)) ? String(env.APP_URL).trim() : null
+  // Notices to phones (iteration 151): on, but each person has to ask for them; 0 stops all of them.
+  let pushNotices = true
+  if (set(env.PUSH_NOTICES)) {
+    const v = String(env.PUSH_NOTICES).trim()
+    if (v === '0') pushNotices = false
+    else if (v !== '1') errors.push('PUSH_NOTICES must be 1 or 0 (unset means 1)')
+  }
   if (set(env.SLATE_TZ) && !validZone(String(env.SLATE_TZ))) {
     errors.push(`SLATE_TZ must be an IANA time zone such as Africa/Johannesburg (got "${env.SLATE_TZ}")`)
   }
@@ -209,7 +218,7 @@ export function loadServerConfig(env = process.env) {
   if (!set(env.OPENROUTER_API_KEY)) warnings.push('OPENROUTER_API_KEY is not set: the assistant is off')
 
   return {
-    config: { port, rateLimitPerMin, botGuardMode, burstLimit, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, adminRequireMfa, cronSecret },
+    config: { port, rateLimitPerMin, botGuardMode, burstLimit, assistantRatePerMin, autoUpdateMinutes, redisUrl, trustProxy, corsOrigin, secureCookie, production, metricsToken, mfaKey, adminRequireMfa, cronSecret, siteUrl, pushNotices },
     errors,
     warnings,
   }

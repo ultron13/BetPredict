@@ -31,7 +31,7 @@ import { DbError, MAX_SAVED_PER_USER } from '../scripts/lib/db.mjs'
 export const CATEGORIES = ['low-leg', 'medium', 'high-variance', 'daily', 'weekend', 'custom', 'betpredict']
 export const MAX_IMPORT = 50
 
-// Categories now live in shared/slip.mjs (the Tracker uses them too); re-exported here.
+// Categories now live in shared/bet-history.mjs (the Tracker uses them too); re-exported here.
 export { sizeCategory, accaCategories as categories } from '../shared/bet-history.mjs'
 
 /**

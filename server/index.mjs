@@ -29,6 +29,8 @@ const PORT = config.port
 const server = app.listen(PORT, () => {
   log('info', 'server_listening', { port: PORT })
   autoUpdater?.start() // always built for runtime 'server'
+  // Notices to phones, which Vercel's schedule sends there (iteration 151); not where updates run elsewhere.
+  if (config.autoUpdateMinutes > 0) setInterval(() => { app.locals.sendNotices().catch((/** @type {Error} */ e) => log('error', 'push_notices_failed', { error: e.message })) }, 15 * 60_000).unref()
 })
 server.requestTimeout = 15_000
 server.headersTimeout = 10_000

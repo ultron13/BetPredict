@@ -42,6 +42,8 @@ only describes legs; it never picks, adds or removes a selection, and never give
 
 - No urgency, "dropping odds" prompts, loss-chasing nudges, guaranteed-outcome wording or stake
   suggestions. Respect self-exclusion breaks everywhere (UI and API).
+- Notices (`shared/notices.mjs`; to a phone, `server/push-notices.mjs`): facts only, off until asked for, none during a
+  break, at night or after a tracked bet lost. A new kind keeps every one of these, in the app and on the phone.
 - Showing named bookmakers is a legal question in South Africa (National Gambling Act s15):
   do not add affiliate links or new bookmaker promotion without the owner's go-ahead.
 - POPIA/GDPR: personal data stays out of logs and metric labels; no third-party scripts,

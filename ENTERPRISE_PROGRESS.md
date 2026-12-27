@@ -127,7 +127,7 @@ wrote the line is not known.
 
 ### Product ideas, not started (ROADMAP §5–7, ENTERPRISE_ROADMAP P3)
 
-Notices outside the site (email, push; in-app ones: done, iteration 146; never urgency or
+Notices by email (in-app: done, iteration 146; to a phone: done, iteration 151; never urgency or
 loss-chasing prompts); per-source calibration reports (done where a source states a chance, iteration 147); i18n; a PWA with an offline last slate (done, iteration 148); SEO pages for predictions;
 an OpenAPI contract with `/api/v1`. Not recommended (ENTERPRISE_ROADMAP): placing bets or
 holding funds, and microservices or a message broker at this scale.
@@ -1537,6 +1537,20 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Opt-in notices to a phone while the site is closed (iteration 151, 2026-12-27).** The two in-app notices of iteration
+  146, by Web Push. One box under a notice that is on; the browser is asked only when it is ticked.
+  - Signed in only: a break then holds on every device, and each device belongs to its sign-in, so signing out, a changed
+    password or a deleted account ends it. On an iPhone the switch says to install the app first (Apple's rule).
+  - Not sent: to an account on a break or blocked, from 23:00 to 08:00 by the device's clock, or while a tracked bet with a
+    selection today or yesterday is lost. The text names matches, times and a count; no price, chance or pick.
+  - `POST /api/cron/notices` runs at :11 and :41 (4,154 runs a month of 5,000), outside the refresh lock. A notice is claimed
+    with SET NX before it is sent, released if sending fails; a dropped subscription is deleted. Only the four browser makers'
+    push hosts are ever called (the address comes from the visitor), without redirects. Logs hold counts and hosts only.
+  - The signing keys are made on first use and kept in Redis, so there is nothing to set up; `PUSH_NOTICES=0` stops it all.
+    `deleteUser`, "Download my data", the key registry and the privacy draft (a new recipient: the browser makers) cover it.
+  - Tests: `push.test.mjs`, `push-switch.test.jsx`, the worker's, and an e2e in which the real worker shows a delivered message.
+    Not tested: a message through a real push service to a real phone. Limits: with Vercel's delay of up to 15 minutes a
+    match may be announced only minutes before it starts; turning a break on does not take back a notice already delivered.
 - [x] **Main script trimmed: 118.3 to 114.2 kB gzipped (iteration 150, 2026-12-27).** About 4.3 kB of its 118.5 kB budget is free again (190 B before).
   - An opened match's contents (`MatchDetails.jsx`, 6.9 kB with the EV figures and statistics, which were two more
     downloads) are fetched as soon as a match list is on the page, so they are there when a match is opened; a failed

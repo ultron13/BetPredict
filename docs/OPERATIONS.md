@@ -11,6 +11,7 @@ what to do when something breaks. Backups and restore are in
 | Fetch (sources → today's and the next two days' slates → tickets) | when the newest slate is from an earlier local day or older than `AUTO_UPDATE_MINUTES` (default 60), and at 00:01 local time | API process, `server/auto-update.mjs`, as a child process | yes; tickets already posted keep their legs |
 | Settle (final scores → grades → static snapshots) | every tick (hourly by default) | same | yes, idempotent (B-09 tests): a settled result is never flipped |
 | Failed run retry | 5 min after a failure | same | yes |
+| Notices to phones (`server/push-notices.mjs`) | every 15 min; not with `AUTO_UPDATE_MINUTES=0` | API process | yes: each notice is claimed in Redis before it is sent |
 | Manual refresh | admin console, 3 per 10 min | `POST /api/admin/refresh` | one at a time (409 while running) |
 | Backups | your cron (see BACKUP_AND_RECOVERY.md) | host | yes |
 
@@ -34,6 +35,8 @@ fetch at a time.
 | `auth_failed` | warn | a sign-in or password check failed: `reason` (`credentials`, `code`, `disabled`, `throttled`), `action` (`login`, `password_change`, `account_delete`, `mfa_setup`, `mfa_enable`, `mfa_disable`), `ip`, `requestId`, and `userId` when the account is known (never for a wrong password or an unknown email). Counted in `bp_auth_failures_total{reason}` (B-40) |
 | `admin_audit_failed` | error | an admin change was applied but its audit entry could not be stored; the `entry` is in the log line. Alert on it |
 | `rate_limit_store_fallback` | warn | Redis failed during a rate-limit check, so that check was counted in this process only (each later check tries Redis again). Logged once per limiter per process (`prefix`, `error`). Alert on it |
+| `push_notices_run` | info | a run of the notices to phones: counts of `devices`, `sent`, `failed`, `removed` (the browser dropped it), `held` (break, or a bet lost), `left` (accounts not reached in time). Never who |
+| `push_refused` / `push_failed` | warn | a push service answered with an error (`host`, `status`) or could not be reached. The next run tries again. `status` 401 or 400 for every device means the key pair or `APP_URL` is wrong |
 | `config_invalid` / `config_warning` | error / warn | startup configuration (the process exits on `config_invalid`) |
 
 **Metrics.** Set `METRICS_TOKEN` and scrape `GET /api/metrics` with `Authorization: Bearer <token>`
@@ -178,6 +181,11 @@ worker and what it saved on its next visit. Keep that deployed for as long as vi
 | Image rebuild (OS fixes) | `docker build` (runs `apk upgrade`); CI's Trivy step fails on fixable HIGH/CRITICAL | monthly, or when CI flags one |
 | Review the source registry | admin console → Sources | when a source changes its layout (jobs show failures) |
 | Refit the football model | "Weekly model refit" below | weekly, and after each `history:load` |
+
+### Stopping the notices to phones
+
+Set `PUSH_NOTICES=0` and restart or redeploy: nothing is sent and nobody can turn them on. People's choices are
+kept. Do not delete `push:keys` in Redis: every device would stop getting notices until its owner next opens the site.
 
 ### Weekly model refit (M-14)
 
