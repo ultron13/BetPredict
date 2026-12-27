@@ -49,6 +49,8 @@ test('opens offline with the saved matches, on any page, and goes back to live o
   await expect(page.getByRole('heading', { level: 1, name: 'Predictions' })).toBeVisible()
   await expect(page.getByText('You are offline.')).toBeVisible()
   await expect(page.getByRole('banner').getByText('Offline')).toBeVisible()
+  await page.getByRole('button', { name: /^Show all \d+ predictions$/ }).first().click()
+  await expect(page.getByRole('table', { name: /^All predictions/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   expect(await axeViolations(page)).toEqual([])
   // Support information needs no matches and no connection.

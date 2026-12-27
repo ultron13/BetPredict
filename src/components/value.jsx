@@ -1,6 +1,5 @@
 // Expected value in the match details (ENTERPRISE_PROGRESS.md, Phase 3): the EV of each priced
-// tip with its verdict, and the best-price table of the market panel. Loaded on demand by
-// predictions.jsx with the first opened match details.
+// tip with its verdict, and the best-price table of the market panel. Part of MatchDetails.jsx.
 import { pctRange } from '../lib/analytics.js'
 import { pickOutcome } from '../../shared/predictions.mjs'
 import { tipValue, valueAt, evText } from '../../shared/value.mjs'
@@ -115,7 +114,7 @@ const seasonLabel = (y) => (typeof y === 'number' && Number.isInteger(y) ? `${y}
  * Where a model forecast comes from (M-13): the fit, the backtest that let it on the site, and
  * the data credit.
  */
-/** @param {{ info: import('./predictions.jsx').ModelInfo }} props */
+/** @param {{ info: import('./MatchDetails.jsx').ModelInfo }} props */
 export function ModelProvenance({ info }) {
   const league = /** @type {Record<string, string>} */ (FDUK_DIVISIONS)[info.div] ?? info.div
   const season = seasonLabel(info.testSeason)

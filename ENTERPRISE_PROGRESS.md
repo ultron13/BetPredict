@@ -1537,6 +1537,14 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Main script trimmed: 118.3 to 114.2 kB gzipped (iteration 150, 2026-12-27).** About 4.3 kB of its 118.5 kB budget is free again (190 B before).
+  - An opened match's contents (`MatchDetails.jsx`, 6.9 kB with the EV figures and statistics, which were two more
+    downloads) are fetched as soon as a match list is on the page, so they are there when a match is opened; a failed
+    download offers "Try again". `lazyParts` gained `load` for this.
+  - The Tracker's reports moved from `shared/slip.mjs` to `shared/bet-history.mjs`: a module is never split between
+    chunks, so the main script carried them for one page.
+  - No behaviour changed. The size analysis is now a script in the betpredict-web-vitals skill. Next candidates: the
+    backup file functions in `useSlip.js`, `DaySwitch`.
 - [x] **A break holds from the first paint, and one download of the day (iteration 149, 2026-12-26).** Both found checking 148 live.
   - The break screen waited for `/api/auth/session`; with a 1 s answer the matches showed meanwhile. The end of a break this
     browser remembers (`betpredict.break`) is now the starting state, lifted when the server says there is none. The first

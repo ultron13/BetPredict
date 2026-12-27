@@ -620,7 +620,8 @@ describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measur
   const consensus = partial({ status: 'unanimous', counts: { home: 3, draw: 0, away: 0 }, n: 3, outcome: 'home', conflicted: [] })
   const matches = partial([{ id: 'b', sportKey: 'football', home: 'Derby', away: 'Stoke', consensus: { n: 3, counts: { home: 0, draw: 0, away: 3 }, outcome: 'away', agreement: 1 } }])
   it('the dashboard, the consensus indicator and the note show it (3 sources at ρ 0.6 → 3 / 2.2 ≈ 1.4)', async () => {
-    const { SlateContext, ConsensusIndicator, IndependenceNote } = await import('../../src/components/predictions.jsx')
+    const { SlateContext, ConsensusIndicator } = await import('../../src/components/predictions.jsx')
+    const { IndependenceNote } = await import('../../src/components/MatchDetails.jsx')
     const wrap = (ui, dep = dependence) => render(<SlateContext.Provider value={slateCtx({ dependence: dep })}>{ui}</SlateContext.Provider>)
     let r = wrap(<ConsensusPanel matches={matches} go={vi.fn()} />)
     expect(screen.getAllByRole('listitem')[0].textContent).toBe('Derby v StokeStoke 3 of 3 sources (≈ 1.4 independent)')
@@ -641,7 +642,8 @@ describe('ALG-AGG-04 "≈ n independent" once the sources\' dependence is measur
 
 describe('the consensus probability in the expert panel (A10 slice 2)', () => {
   it('shows the market updated by the experts with its basis, and nothing when an input is missing', async () => {
-    const { SlateContext, SignalComparison } = await import('../../src/components/predictions.jsx')
+    const { SlateContext } = await import('../../src/components/predictions.jsx')
+    const { SignalComparison } = await import('../../src/components/MatchDetails.jsx')
     const { buildConsensus } = await import('../../shared/predictions.mjs')
     const { match, tip, slate } = await import('../fixtures.mjs')
     const m0 = match({ probs: { home: 0.45, draw: 0.28, away: 0.27 }, probsSource: 'market', draws: true, tips: [tip('sm', 'Match Result', 'Arsenal to win'), tip('sk', 'Match Result', 'Arsenal to win')] })

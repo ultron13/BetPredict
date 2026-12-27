@@ -44,6 +44,7 @@ top of `ENTERPRISE_PROGRESS.md`.
   code with two-step sign-in on. Other devices are signed out; a break stays in force.
 
 **Changed**
+- The script every page loads first is 4 kB smaller: a match's details and the Tracker's reports load on their own.
 - Draft *Privacy*, *Terms of use* and *Cookies and browser storage* pages, for administrators only until they are
   complete and approved. *Admin* lists what is still missing.
 - `npm run third-party` (part of `verify` and CI) fails when the built site would load anything

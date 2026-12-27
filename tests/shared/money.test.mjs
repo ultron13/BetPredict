@@ -3,7 +3,8 @@
 // profit and ROI from these figures.
 import { describe, it, expect } from 'vitest'
 import { toUnits, decimals, toCents, fromCents, payoutCents, sumMoney, subMoney, normalizeMoney } from '../../shared/money.mjs'
-import { slipSummary, settleSlip, settleTracked, trackerSummary, profitSeries, sanitizeSlip } from '../../shared/slip.mjs'
+import { slipSummary, settleSlip, settleTracked, trackerSummary, sanitizeSlip } from '../../shared/slip.mjs'
+import { profitSeries } from '../../shared/bet-history.mjs'
 
 const leg = (odds, i = 0) => ({ date: '2026-12-09', sport: 'football', matchId: `m${i}`, market: 'Match Result', pick: 'H', home: 'H', away: 'A', odds })
 

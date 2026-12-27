@@ -13,7 +13,8 @@
 // slipSummary over the stored legs, and leg grades from the retained slates.
 import express from 'express'
 import { noIdempotency } from './idempotency.mjs'
-import { slipSummary, gradeWithStored, slipStatus, settleTracked, accaCategories } from '../shared/slip.mjs'
+import { slipSummary, gradeWithStored, slipStatus, settleTracked } from '../shared/slip.mjs'
+import { accaCategories } from '../shared/bet-history.mjs'
 import { DbError, MAX_SAVED_PER_USER } from '../scripts/lib/db.mjs'
 
 /**
@@ -31,7 +32,7 @@ export const CATEGORIES = ['low-leg', 'medium', 'high-variance', 'daily', 'weeke
 export const MAX_IMPORT = 50
 
 // Categories now live in shared/slip.mjs (the Tracker uses them too); re-exported here.
-export { sizeCategory, accaCategories as categories } from '../shared/slip.mjs'
+export { sizeCategory, accaCategories as categories } from '../shared/bet-history.mjs'
 
 /**
  * The API view: stored fields plus server-computed summary, grades and status.

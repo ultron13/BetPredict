@@ -1,7 +1,7 @@
 // M-35: probabilities as "x in 10" (TEST.md M35-1..2).
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { frequencyCounts, FrequencyGrid, SignalComparison } from '../../src/components/predictions.jsx'
+import { frequencyCounts, FrequencyGrid, SignalComparison } from '../../src/components/MatchDetails.jsx'
 import { enrichSlate } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match } from '../fixtures.mjs'

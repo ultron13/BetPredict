@@ -480,7 +480,7 @@ describe('B13 markets', () => {
 
 describe('TRK-03 outcome history by status and category', () => {
   it('counts each status overall and per category; the win rate leaves out void, cashed and pending', async () => {
-    const { outcomeHistory, accaCategories, CATEGORY_LABELS } = await import('../../shared/slip.mjs')
+    const { outcomeHistory, accaCategories, CATEGORY_LABELS } = await import('../../shared/bet-history.mjs')
     const leg = (date) => ({ date })
     const sat = '2026-12-05' // a Saturday
     const items = [
