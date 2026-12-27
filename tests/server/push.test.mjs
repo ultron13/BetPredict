@@ -17,7 +17,7 @@ const log = vi.fn()
 const browserKeys = () => { const e = createECDH('prime256v1'); e.generateKeys(); return { p256dh: e.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') } }
 const address = (/** @type {string} */ id) => `https://fcm.googleapis.com/fcm/send/${id}`
 const choice = (/** @type {string} */ id, over = {}) => ({
-  endpoint: address(id), keys: browserKeys(), matches: true, tickets: true, ticketsSeen: null,
+  endpoint: address(id), keys: browserKeys(), matches: true, tickets: true, ticketsSeen: null, matchesSeen: {},
   follow: [{ sport: 'football', name: 'Arsenal' }], timeZone: 'Africa/Johannesburg', ...over,
 })
 const game = (over = {}) => match({ id: 'arsenal-vs-chelsea', home: 'Arsenal', away: 'Chelsea', kickoffUtc: '2026-12-27T11:00:00.000Z', result: null, ...over })
@@ -97,6 +97,32 @@ describe('a run', () => {
     const again = await person()
     await db.saveAccumulator(again.user.id, { name: 'Mine', legs: [leg], stake: 10, placedAt: '2026-12-27T06:00:00.000Z' })
     expect(await run()).toMatchObject({ sent: 0, held: 1 })
+  })
+  it('nor the day after one lost, but again the day after that', async () => {
+    const { user } = await person()
+    /** @param {string} date */
+    const lostOn = async (date) => {
+      days[date] = slate(date, /** @type {never} */ ([{ key: 'football', label: 'Football', matches: [match({ id: 'leeds-vs-wolves', home: 'Leeds', away: 'Wolves', result: { status: 'finished', score: '0-1', home: 0, away: 1 } })] }]))
+      return db.saveAccumulator(user.id, { name: 'Mine', legs: [{ date, sport: 'football', matchId: 'leeds-vs-wolves', market: 'Match Result', pick: 'Leeds to win', home: 'Leeds', away: 'Wolves', odds: 2 }], stake: 10, placedAt: `${date}T06:00:00.000Z` })
+    }
+    const recent = await lostOn('2026-12-26')
+    expect(await run()).toMatchObject({ sent: 0, held: 1 })
+    await db.deleteAccumulator(user.id, recent.id)
+    await lostOn('2026-12-25')
+    expect((await run()).sent).toBe(2)
+  })
+  it('is dropped by the push service once its first match has started, so none arrives late', async () => {
+    days[TODAY] = day([game(), game({ id: 'arsenal-women-vs-x', home: 'Leeds', kickoffUtc: '2026-12-27T10:40:00.000Z' })])
+    await person('ann', { tickets: false, follow: [{ sport: 'football', name: 'Arsenal' }, { sport: 'football', name: 'Leeds' }] })
+    await run()
+    expect(send.mock.calls.map((c) => [c[1].title, c[2]])).toEqual([['2 matches you follow start soon', 20 * 60]])
+  })
+  it('leaves out a match whose notice was closed in the app, unless it moved since', async () => {
+    const key = 'football|arsenal-vs-chelsea'
+    await person('a', { tickets: false, matchesSeen: { [key]: '2026-12-27T11:00:00.000Z' } })
+    expect((await run()).sent).toBe(0)
+    await person('b', { tickets: false, matchesSeen: { [key]: '2026-12-27T10:00:00.000Z' } })
+    expect((await run()).sent).toBe(1)
   })
   it('tries again after a failure, and forgets a device its browser dropped', async () => {
     await person()
@@ -221,6 +247,13 @@ describe('the API', () => {
   it('keeps no followed names for someone who wants no match notices, and no unknown time zone', () => {
     expect(readDevice({ ...body(), matches: false, timeZone: 'Mars/Base', ticketsSeen: 'soon' })).toMatchObject({ follow: [], timeZone: null, ticketsSeen: null })
     expect(readDevice({ ...body(), follow: [null, { sport: 'football', name: 'Premier League', kind: 'competition' }, { sport: 1 }] })?.follow).toEqual([{ sport: 'football', name: 'Premier League', kind: 'competition' }])
+  })
+  it('keeps which match notices were closed, checked, and only for match notices', () => {
+    const at = '2026-12-27T11:00:00.000Z'
+    expect(readDevice({ ...body(), matchesSeen: { 'football|a': at, 'football|b': 'soon', 'football|c': 5, ['x'.repeat(301)]: at } })?.matchesSeen).toEqual({ 'football|a': at })
+    expect(readDevice({ ...body(), matchesSeen: null })?.matchesSeen).toEqual({})
+    expect(readDevice({ ...body(), matches: false, matchesSeen: { 'football|a': at } })?.matchesSeen).toEqual({})
+    expect(Object.keys(readDevice({ ...body(), matchesSeen: Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`football|${i}`, at])) })?.matchesSeen ?? {})).toHaveLength(100)
   })
   it('the schedule sends without the refresh lock, and says how many', async () => {
     const auth = { Authorization: 'Bearer a-long-enough-secret' }

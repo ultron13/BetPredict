@@ -25,7 +25,7 @@ export default function PushSwitch() {
     setProblem('')
     try {
       if (!want) await pushOff()
-      else if (!(await pushOn(user.id, { matches: notices.matches, tickets: notices.tickets, ticketsSeen: notices.ticketsSeen, follow }))) {
+      else if (!(await pushOn(user.id, { matches: notices.matches, tickets: notices.tickets, ticketsSeen: notices.ticketsSeen, matchesSeen: notices.matchesSeen, follow }))) {
         setProblem(pushBlocked() ? 'Your browser blocks notifications from this site. Allow them in its settings, then try again.' : 'Your browser did not allow notifications, so this stays off.')
       }
     } catch {
@@ -41,7 +41,7 @@ export default function PushSwitch() {
         <input type="checkbox" style={{ accentColor: 'var(--accent)' }} checked={on} disabled={busy} aria-describedby="push-note" onChange={(e) => { change(e.target.checked) }} />
         <span>Also notify this device when BetPredict is closed</span>
       </label>
-      <p className="note" id="push-note">For every notice you turned on. Match notices also keep the teams and competitions you follow with your account. None between 23:00 and 08:00, during a break, on the day a tracked bet loses or the day after, or while you are signed out.</p>
+      <p className="note" id="push-note">For every notice you turned on. Match notices also keep the teams and competitions you follow with your account. None between 23:00 and 08:00, during a break, on the day a tracked bet loses or the day after, or while you are signed out. Signing in here again turns them back on.</p>
       {problem && <p className="note" role="alert">{problem}</p>}
     </>
   )

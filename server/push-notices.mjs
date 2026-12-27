@@ -143,7 +143,7 @@ export async function runPushNotices({ getDb, store, contact, send = null, now =
     }
     if (activeExclusion(user, at.getTime())) { out.held += own.length; return }
     const due = own.filter((d) => !isNight(d.timeZone, at)).map((d) => ({
-      d, soon: d.matches ? startingSoon([todays, tomorrows], d.follow, {}, at.getTime()) : [],
+      d, soon: d.matches ? startingSoon([todays, tomorrows], d.follow, d.matchesSeen ?? {}, at.getTime()) : [],
       tickets: d.tickets && count > 0 && (d.ticketsSeen ?? '') < today,
     })).filter((x) => x.soon.length || x.tickets)
     if (!due.length) return
@@ -156,8 +156,9 @@ export async function runPushNotices({ getDb, store, contact, send = null, now =
         if (await db.claimPushNotice(d.id, claim, CLAIM_SEC)) fresh.push({ m, claim })
       }
       if (fresh.length) {
-        const last = Math.max(...fresh.map((f) => Date.parse(f.m.at)))
-        const outcome = await tell(d, fresh.map((f) => f.claim), matchesMessage(fresh.map((f) => f.m), today, d.timeZone ?? slateZone()), Math.max(60, Math.round((last - at.getTime()) / 1000)))
+        // Kept for an unreachable phone only until the first of them starts: after that it would be wrong.
+        const first = Math.min(...fresh.map((f) => Date.parse(f.m.at)))
+        const outcome = await tell(d, fresh.map((f) => f.claim), matchesMessage(fresh.map((f) => f.m), today, d.timeZone ?? slateZone()), Math.max(60, Math.round((first - at.getTime()) / 1000)))
         if (outcome === 'gone') continue
       }
       const claim = `tickets|${today}`

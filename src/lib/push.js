@@ -4,7 +4,7 @@
 import { apiCall } from './http.js'
 import { setPush } from '../hooks/useNotices.js'
 
-/** @typedef {{ matches: boolean, tickets: boolean, ticketsSeen: string, follow: import('../../shared/following.mjs').Followed[] }} Wanted */
+/** @typedef {{ matches: boolean, tickets: boolean, ticketsSeen: string, matchesSeen: Record<string, string>, follow: import('../../shared/following.mjs').Followed[] }} Wanted */
 
 export const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 /** The visitor has told the browser never to show ours; only the browser's settings can undo it. */
