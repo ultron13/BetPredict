@@ -86,7 +86,7 @@ wrote the line is not known.
 
 **What to do before launch, in order: [docs/GO_LIVE.md](docs/GO_LIVE.md)** (iteration 153). Tick a step there and close its row here in the
 same commit. Found while writing it, and not in this register before: Vercel's Hobby plan is for personal or non-commercial
-use (3.1); production's Redis keeps nothing across a restart, breaks included (3.2, OA-11); a data-leak procedure is not written (5.3).
+use (3.1); production's Redis keeps nothing across a restart, breaks included (3.2, OA-11; the owner chose on 2026-12-27 to wait until the app is fully built, so do not propose it before then); a data-leak procedure is not written (5.3).
 
 ### Decisions for the owner
 
@@ -1541,6 +1541,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **"What the numbers mean" page (iteration 154, 2026-12-27).** PRODUCT_FEATURES 6. `/numbers` explains chance, the
+  bookmaker's margin, fair odds and EV, accumulators, ranges and small samples, and the closing price. Every figure is
+  computed by the app's own functions (`demargin`, `valueAt`, `compoundedMargin`, `wilson`), and prices follow the odds-format
+  switch. No betting advice, and it links to help. The file is named after its path so that the build preloads it (review of the
+  pull request; now tested for every page). `tests/ui/numbers.test.jsx` checks the sums and the claims made of them.
 - [x] **One go-live checklist (iteration 153, 2026-12-27).** `docs/GO_LIVE.md`: seven stages in order, each step with who does
   it, what it holds up and whether it blocks the launch; gathered from this register, the compliance research, LEGAL_PAGES,
   OWNER_ACTIONS and the code. `tests/scripts/go-live.test.mjs` fails when a source becomes restricted, a legal gap is
