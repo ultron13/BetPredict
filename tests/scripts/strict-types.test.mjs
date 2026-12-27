@@ -56,7 +56,7 @@ const FLOOR = [
   // The shared components (iteration 37).
   'src/components/AgeGate.jsx',
   'src/components/CommandPalette.jsx', 'src/components/CompareAccumulators.jsx',
-  'src/components/ErrorBoundary.jsx', 'src/components/MatchStats.jsx', 'src/components/MissingSlate.jsx',
+  'src/components/ErrorBoundary.jsx', 'src/components/MatchDetails.jsx', 'src/components/MatchStats.jsx', 'src/components/TipSeen.jsx', 'src/components/MissingSlate.jsx',
   'src/components/ProviderStatus.jsx', 'src/components/HoldScreen.jsx', 'src/components/SelfExclusion.jsx', 'src/components/SettledBanner.jsx',
   'src/components/StaleSlateNotice.jsx', 'src/components/SyncNotice.jsx', 'src/components/TicketsPosted.jsx',
   'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',

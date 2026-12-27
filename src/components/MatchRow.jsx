@@ -1,12 +1,13 @@
-import { lazy, memo, Suspense, useContext, useEffect, useId, useRef, useState } from 'react'
+import { memo, useContext, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
-  SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator, PredictionBreakdown,
+  SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator,
 } from './predictions.jsx'
 import { kickoffDetail, fmtDateShort } from '../lib/format.js'
 import { sportMeta, linkLabel } from '../lib/catalog.js'
 import { AssistantFocusContext } from '../lib/assistantFocus.js'
+import { lazyParts } from '../lib/lazyPart.jsx'
 import { FollowMark, FollowButtons, MatchHeading } from './follow.jsx'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { evText } from '../../shared/value.mjs'
@@ -14,8 +15,9 @@ import { sourceKind } from '../../shared/predictions.mjs'
 
 /** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
 
-// Loads with the first opened match, not with the app (as the EV figures do).
-const MatchStats = lazy(() => import('./MatchStats.jsx').then((m) => ({ default: m.MatchStats })))
+// Asked for once a list is on the page, not with the app, so an opened match has it at hand.
+const details = lazyParts(() => import('./MatchDetails.jsx'), () => false)
+const MatchDetails = details((m) => m.MatchDetails, <p className="muted" aria-busy="true">Loading details…</p>)
 
 /** @type {Record<string, string>} */
 const OUTCOME_WORD = { home: 'home win', draw: 'draw', away: 'away win' }
@@ -146,8 +148,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
             </p>
           )}
           <FollowButtons match={m} />
-          <PredictionBreakdown match={m} />
-          <Suspense fallback={null}><MatchStats match={m} /></Suspense>
+          <MatchDetails match={m} />
         </div>
       )}
     </article>
@@ -163,6 +164,7 @@ export const MATCH_PAGE = 60
 
 /** @param {{ matches: ViewMatch[], showSport?: boolean, target?: string | null }} props */
 export function MatchList({ matches, showSport, target = null }) {
+  useEffect(() => { details.load() }, [])
   // A linked match (?match=) is always drawn, however far down the list it is.
   const targetAt = target == null ? -1 : matches.findIndex((m) => m.id === target)
   const first = Math.max(MATCH_PAGE, targetAt + 1)

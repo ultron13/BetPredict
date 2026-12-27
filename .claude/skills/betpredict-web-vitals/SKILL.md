@@ -30,3 +30,10 @@ and each named shift with the elements that moved.
 
 Local Chromium is older than CI's: CI figures differ (fonts draw at other widths; iteration 71).
 Record both when they matter.
+
+## The main script is near its budget
+
+`node .claude/skills/betpredict-web-vitals/scripts/main-script.mjs` lists what fills it and which
+exports only on-demand pages use. Move those to a file of their own (a module is never split between
+chunks), or load a part with `lazyParts` (`src/lib/lazyPart.jsx`); its `load` fetches it ahead of need,
+so nothing waits on a tap. Done so far: match details and the Tracker's reports (iteration 150).

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { settleSlip, betHighlights, betsInPeriod, BET_PERIODS, settleTracked, isValidCashOut, trackerSummary, profitSeries, summaryBySize, cleanResults, gradeWithStored, selectionKey } from '../../shared/slip.mjs'
+import { betHighlights, betsInPeriod, BET_PERIODS, profitSeries, summaryBySize } from '../../shared/bet-history.mjs'
+import { settleSlip, settleTracked, isValidCashOut, trackerSummary, cleanResults, gradeWithStored, selectionKey } from '../../shared/slip.mjs'
 import { accumulatorHistory } from '../../scripts/lib/stats.mjs'
 import { buildAccumulators } from '../../shared/accumulators.mjs'
 import { tip, match, slate } from '../fixtures.mjs'

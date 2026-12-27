@@ -1,7 +1,7 @@
 // M-13: where the model's probabilities come from, on the match panel and the Sources page.
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { SignalComparison, modelProbs } from '../../src/components/predictions.jsx'
+import { SignalComparison, modelProbs } from '../../src/components/MatchDetails.jsx'
 import { ModelProvenance } from '../../src/components/value.jsx'
 import { ModelDataSources } from '../../src/pages/Sources.jsx'
 import { enrichSlate } from '../../src/lib/matches.js'

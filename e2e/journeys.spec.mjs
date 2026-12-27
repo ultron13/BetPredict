@@ -41,6 +41,29 @@ test('E2E-02 predictions: filter by sport, expand a match, add a selection; the 
   await expect(slipLink).toHaveAccessibleName('Accumulator builder, 1 selection')
 })
 
+// Iteration 150: the details are a file of their own, fetched once a list is on the page.
+test('an opened match shows its details at once, and a failed download can be tried again', async ({ page, browser, baseURL }) => {
+  await adult(page)
+  const file = page.waitForResponse(/\/assets\/MatchDetails-/)
+  await page.goto('/predictions')
+  await (await file).finished()
+  const open = (/** @type {import('@playwright/test').Page} */ p) => p.locator('.match', { hasText: 'Arsenal' }).first().getByRole('button', { name: /^Show all \d+ predictions$/ }).click()
+  await open(page)
+  await expect(page.getByRole('table', { name: /^All predictions/ })).toBeVisible({ timeout: 1000 })
+
+  const other = await browser.newPage({ baseURL })
+  await adult(other)
+  await other.route(/\/assets\/MatchDetails-/, (r) => r.abort())
+  await other.goto('/predictions')
+  await open(other)
+  const again = other.getByRole('button', { name: 'Could not load this. Try again' })
+  await expect(again).toBeVisible()
+  await other.unroute(/\/assets\/MatchDetails-/)
+  await again.click()
+  await expect(other.getByRole('table', { name: /^All predictions/ })).toBeVisible()
+  await other.close()
+})
+
 test('E2E-M13 model provenance and frequency framing (M-35): where model numbers come from, as x in 10; Sources credits the data', async ({ page }) => {
   await adult(page)
   await page.goto('/predictions')

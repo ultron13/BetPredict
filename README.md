@@ -602,6 +602,7 @@ Code layout:
 - `server/assistant.mjs` — the grounded OpenRouter assistant behind `/api/assistant`, with a tool loop.
 - `server/slip-tools.mjs` — the assistant's tools (fixtures, match predictions and statistics, search selections, build / edit / calculate the accumulator, stake, saved accumulators), with schema validation of every call.
 - `shared/slip.mjs` — the accumulator builder's selections, odds, returns, grading and rule-based auto-build.
+- `shared/bet-history.mjs` — the Tracker's reports: periods, highlights, running profit, record by size and category.
 - `src/` — React app: `lib/` (pure derivations), `hooks/` (data + routing), `components/`, `pages/`.
 
 ### Sources and provenance (honest accounting)

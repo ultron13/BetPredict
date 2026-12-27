@@ -5,8 +5,8 @@ import { RefreshCw } from 'lucide-react'
 import { IconButton, ExternalAnchor, Panel, EmptyState, ErrorState, LoadingSkeleton, Figure, AccuracyText } from '../../src/components/ui.jsx'
 import {
   SlateContext, SourceBadge, KindTag, ResultBadge, GradeBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator,
-  SignalComparison, PredictionBreakdown,
 } from '../../src/components/predictions.jsx'
+import { SignalComparison, PredictionBreakdown } from '../../src/components/MatchDetails.jsx'
 import { MatchRow, MatchList } from '../../src/components/MatchRow.jsx'
 import { DateNavigator, SportSelector, SearchBar, FilterPanel } from '../../src/components/filters.jsx'
 import { AccuracyBars } from '../../src/components/AccuracyBars.jsx'

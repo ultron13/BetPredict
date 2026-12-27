@@ -23,6 +23,16 @@ describe('lazyParts', () => {
     render(<Part name="Ann" />)
     expect(screen.getByText('Hello Ann')).toBeTruthy()
   })
+  it('asked for ahead of need, it is there when first shown (iteration 150)', async () => {
+    const load = vi.fn(async () => ({ Hello }))
+    const parts = lazyParts(load, () => false)
+    const Part = parts((m) => m.Hello, <p>room</p>)
+    parts.load()
+    await act(async () => {})
+    render(<Part name="Ann" />)
+    expect(screen.getByText('Hello Ann')).toBeTruthy()
+    expect(load).toHaveBeenCalledTimes(1)
+  })
   it('offers to try again where it failed, and a second load that works shows it', async () => {
     const load = vi.fn(async () => ({ Hello })).mockRejectedValueOnce(new Error('gone'))
     const Part = lazyParts(load, () => false)((m) => m.Hello, <p>room</p>)
