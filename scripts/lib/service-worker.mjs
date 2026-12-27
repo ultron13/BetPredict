@@ -5,6 +5,8 @@
 // when the request cannot be made at all. Saved matches carry the time they were saved
 // (SAVED_HEADER), so the app says they are old. Nothing about an account is ever saved: /api
 // requests other than the day's public matches are left alone.
+//
+// It also shows the notices a visitor asked to get while the site is closed (iteration 151).
 
 export const WORKER_FILE = 'sw.js'
 /** On a saved answer: when it was saved (ISO). Read by src/lib/api.js. */
@@ -18,9 +20,11 @@ export const SAVED_URL = '/api/slate?legs=packed'
  * @typedef {{
  *   addEventListener(type: 'install' | 'activate', fn: (e: LifeEvent) => void): void,
  *   addEventListener(type: 'fetch', fn: (e: WorkerFetchEvent) => void): void,
+ *   addEventListener(type: 'push', fn: (e: LifeEvent & { data?: { json: () => unknown } | null }) => void): void,
+ *   addEventListener(type: 'notificationclick', fn: (e: LifeEvent & { notification: { close: () => void, data?: { url?: string } | null } }) => void): void,
  *   location: { origin: string }, caches: CacheStorage, fetch: (r: Request | string, init?: RequestInit) => Promise<Response>,
- *   skipWaiting: () => Promise<void>, clients: { claim: () => Promise<void> },
- *   registration: { navigationPreload?: { enable: () => Promise<void> }, unregister: () => Promise<boolean> } }} WorkerScope
+ *   skipWaiting: () => Promise<void>, clients: { claim: () => Promise<void>, matchAll: (o: { type: 'window' }) => Promise<Array<{ focus: () => Promise<unknown>, navigate: (url: string) => Promise<unknown> }>>, openWindow: (url: string) => Promise<unknown> },
+ *   registration: { showNotification: (title: string, o: NotificationOptions) => Promise<void>, navigationPreload?: { enable: () => Promise<void> }, unregister: () => Promise<boolean> } }} WorkerScope
  * @typedef {{ version: string, files: string[], savedUrl: string, savedHeader: string }} WorkerConfig
  */
 
@@ -93,6 +97,25 @@ export function worker(self, { version, files, savedUrl, savedHeader }) {
         }
       })())
     }
+  })
+
+  self.addEventListener('push', (e) => {
+    /** @type {{ title?: string, body?: string, url?: string, tag?: string }} */
+    let m = {}
+    try { m = /** @type {typeof m} */ (e.data?.json() ?? {}) } catch { /* shown without details: a browser wants every push shown */ }
+    e.waitUntil(self.registration.showNotification(m.title || 'BetPredict', { body: m.body || 'Open BetPredict to see your notice.', tag: m.tag, icon: '/icon-192.png', data: { url: m.url } }))
+  })
+
+  self.addEventListener('notificationclick', (e) => {
+    e.notification.close()
+    e.waitUntil((async () => {
+      const to = new URL(e.notification.data?.url || '/', self.location.origin)
+      const url = to.origin === self.location.origin ? to.href : self.location.origin
+      const [open] = await self.clients.matchAll({ type: 'window' })
+      if (!open) return self.clients.openWindow(url)
+      await open.focus()
+      return open.navigate(url)
+    })())
   })
 }
 

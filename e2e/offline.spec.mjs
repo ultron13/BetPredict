@@ -1,7 +1,8 @@
 // Iteration 148: installed or not, BetPredict opens without a connection and says its matches are old.
 import http from 'node:http'
 import { test, expect } from './test.mjs'
-import { adult } from './helpers.mjs'
+import { adult, signIn } from './helpers.mjs'
+import { ADMIN } from './server.mjs'
 import { axeViolations } from './axe.mjs'
 
 // Playwright's own offline switch does not reach the worker's requests, so the site is opened
@@ -87,4 +88,36 @@ test('the browser finds an installable app, and it is offered in the menu, not o
   await page.getByRole('button', { name: 'Open menu' }).click()
   await page.getByRole('button', { name: 'Install the app' }).click()
   await expect(page).toHaveTitle('asked')
+})
+
+test('a notice sent while the site is closed is asked for, kept with the account and shown (iteration 151)', async ({ page, context }) => {
+  await context.grantPermissions(['notifications'], { origin: line.url })
+  // No push service can be reached from a test: the browser's subscription is made up, the rest is real.
+  await page.addInitScript(() => {
+    const point = { x: 'BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU', auth: 'AAAAAAAAAAAAAAAAAAAAAA' }
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/e2e'
+    PushManager.prototype.subscribe = async () => /** @type {PushSubscription} */ (/** @type {unknown} */ ({ endpoint, toJSON: () => ({ endpoint, keys: { p256dh: point.x, auth: point.auth } }) }))
+  })
+  await ready(page)
+  await signIn(page, ADMIN)
+  await page.goto(`${line.url}/accumulators`)
+  const closed = page.getByRole('checkbox', { name: 'Also notify this device when BetPredict is closed' })
+  await expect(closed).toHaveCount(0)
+  await page.getByRole('checkbox', { name: /when the day's accumulators are posted/ }).check()
+  await expect(closed).not.toBeChecked()
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/push/device'))
+  await closed.click()
+  expect((await saved).status()).toBe(204)
+  await expect(closed).toBeChecked()
+  expect(await axeViolations(page)).toEqual([])
+
+  // Delivered to the real worker, as a push service would.
+  const cdp = await context.newCDPSession(page)
+  /** @type {string} */
+  const registrationId = await new Promise((found) => {
+    cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => { if (registrations[0]) found(registrations[0].registrationId) })
+    cdp.send('ServiceWorker.enable')
+  })
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: line.url, registrationId, data: JSON.stringify({ title: 'Arsenal v Chelsea', body: 'A match you follow starts at 13:00.', url: '/predictions', tag: 'matches' }) })
+  await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.url]))).toEqual([['Arsenal v Chelsea', 'A match you follow starts at 13:00.', '/predictions']])
 })

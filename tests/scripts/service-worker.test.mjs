@@ -41,13 +41,13 @@ function browser(net) {
       },
     },
     skipWaiting: vi.fn(async () => {}),
-    clients: { claim: vi.fn(async () => {}) },
-    registration: { navigationPreload: { enable: vi.fn(async () => {}) }, unregister: async () => (state.unregistered = true) },
+    clients: { claim: vi.fn(async () => {}), matchAll: vi.fn(async () => /** @type {unknown[]} */ ([])), openWindow: vi.fn(async () => {}) },
+    registration: { navigationPreload: { enable: vi.fn(async () => {}) }, unregister: async () => (state.unregistered = true), showNotification: vi.fn(async () => {}) },
   }
-  const life = async (/** @type {string} */ type) => {
+  const life = async (/** @type {string} */ type, /** @type {object} */ event = {}) => {
     /** @type {Promise<unknown>[]} */
     const waits = []
-    handlers[type]({ waitUntil: (/** @type {Promise<unknown>} */ p) => waits.push(p) })
+    handlers[type]({ ...event, waitUntil: (/** @type {Promise<unknown>} */ p) => waits.push(p) })
     await Promise.all(waits)
   }
   /** Null when the worker leaves the request to the browser. @param {string} path */
@@ -191,5 +191,30 @@ describe('the build', () => {
     expect(await run('one')).toBe(one)
     expect(await run('two')).not.toBe(one)
     expect(await run('two', { retired: true })).toBe(retiredSource())
+  })
+})
+
+describe('a notice sent while the site is closed (iteration 151)', () => {
+  const worked = () => { const b = browser(site); worker(b.self, config()); return b }
+  it('is shown, also when it cannot be read: a browser wants every one shown', async () => {
+    const b = worked()
+    await b.life('push', { data: { json: () => ({ title: 'Arsenal v Chelsea', body: 'Soon.', url: '/predictions', tag: 'matches' }) } })
+    expect(b.raw.registration.showNotification).toHaveBeenLastCalledWith('Arsenal v Chelsea', { body: 'Soon.', tag: 'matches', icon: '/icon-192.png', data: { url: '/predictions' } })
+    await b.life('push', { data: { json: () => { throw new SyntaxError('x') } } })
+    expect(b.raw.registration.showNotification).toHaveBeenLastCalledWith('BetPredict', expect.objectContaining({ body: 'Open BetPredict to see your notice.' }))
+  })
+  it('opens its page when pressed, in the open tab if there is one, and never another site', async () => {
+    const b = worked()
+    const press = (/** @type {string} */ url) => b.life('notificationclick', { notification: { close: vi.fn(), data: { url } } })
+    await press('/accumulators')
+    expect(b.raw.clients.openWindow).toHaveBeenLastCalledWith(`${ORIGIN}/accumulators`)
+    await press('https://evil.test/')
+    expect(b.raw.clients.openWindow).toHaveBeenLastCalledWith(ORIGIN)
+    const tab = { focus: vi.fn(async () => {}), navigate: vi.fn(async () => {}) }
+    b.raw.clients.matchAll.mockResolvedValue([tab])
+    await press('/predictions?teams=followed')
+    expect(tab.focus).toHaveBeenCalled()
+    expect(tab.navigate).toHaveBeenCalledWith(`${ORIGIN}/predictions?teams=followed`)
+    expect(b.raw.clients.openWindow).toHaveBeenCalledTimes(2)
   })
 })

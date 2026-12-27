@@ -20,6 +20,9 @@ export const CRON_TASKS = ['fetch', 'settle', 'accounts']
 // writes them during the fetch, so it has no such task.
 // It also has `backup` (V-12): a daily copy of Redis into the private Blob store.
 export const CRON_TASKS_DEFERRED = [...CRON_TASKS, 'summaries', 'backup']
+// Run by themselves (iteration 151): they change no slate, so they neither wait for the refresh lock nor
+// hold it up, and twice an hour they would crowd the other runs out of the job list. Each run is logged.
+export const CRON_DIRECT = ['notices']
 // A slate younger than this is fresh: the call is skipped. Below the hourly interval, because
 // Schedules on Hobby add up to 15 minutes of jitter (FACTS.md): with 60, a run 50 minutes after
 // the last would be skipped and the slate would reach two hours old. Duplicate deliveries come
@@ -53,22 +56,32 @@ export function bearerMatches(header, secret) {
  *   store: import('./auto-update.mjs').SlateStore & { acquireLock(name: string, owner: string, ttlMs: number): Promise<boolean>, releaseLock(name: string, owner: string): Promise<unknown> },
  *   getDb: () => Promise<CronDb>,
  *   runStep: (task: string) => Promise<{ exitCode: number, error?: string }>,
- *   tasks?: string[],
+ *   tasks?: string[], direct?: Record<string, () => Promise<object>>,
  *   now?: () => Date, minutes?: number, lockTtlMs?: number,
  *   log?: import('../shared/logger.mjs').LogFn,
  *   afterRun?: ((task: string) => unknown) | null,
  * }} options
  */
-export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {}, afterRun = null }) {
+export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, direct = {}, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {}, afterRun = null }) {
   const r = express.Router()
   r.post('/:task', async (req, res) => {
     const task = req.params.task
-    if (!tasks.includes(task)) return res.status(404).json({ error: 'not_found' })
+    const alone = Object.hasOwn(direct, task) ? direct[task] : null
+    if (!alone && !tasks.includes(task)) return res.status(404).json({ error: 'not_found' })
     res.set('Cache-Control', 'no-store')
     if (!secret) return res.status(503).json({ error: 'cron_unavailable', message: 'CRON_SECRET is not set.' })
     if (!bearerMatches(req.get('authorization'), secret)) {
       log('warn', 'cron_unauthorized', { task, ip: req.ip, requestId: req.id })
       return res.status(401).json({ error: 'unauthorized' })
+    }
+
+    if (alone) {
+      try {
+        return res.json({ task, status: 'ok', ...await alone() })
+      } catch (e) {
+        log('error', 'cron_failed', { task, error: /** @type {Error} */ (e).message })
+        return res.status(500).json({ task, status: 'error', error: 'cron_failed' })
+      }
     }
 
     const owner = randomUUID()

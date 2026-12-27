@@ -7,7 +7,7 @@
 // lawyer can say is in DETAILS, empty until they give it: never fill one in by guessing.
 
 /** The date of the current text, shown on every page. Change it with the text. */
-export const LEGAL_UPDATED = '2026-12-25'
+export const LEGAL_UPDATED = '2026-12-27'
 
 /**
  * After how many whole months (12 or more) an account nobody uses is deleted; null until the owner
@@ -61,8 +61,8 @@ export const BROWSER_ITEMS = [
   { name: 'bp.age18', kind: 'storage', when: 'You confirm you are 18 or older', why: 'Remembers that, and when, so we do not ask on every visit', until: 'You clear it' },
   { name: 'betpredict.theme', kind: 'storage', when: 'You open the site', why: 'Remembers the light or dark theme', until: 'You clear it' },
   { name: 'betpredict.odds', kind: 'storage', when: 'You choose an odds format', why: 'Remembers your choice', until: 'You clear it' },
-  { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser and are not sent to us', until: 'You clear it' },
-  { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for and which you have seen', until: 'You clear it' },
+  { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser, unless you ask for notices about them on this device when the site is closed', until: 'You clear it' },
+  { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for, which you have seen, and which account gets them on this device', until: 'You clear it' },
   { name: 'betpredict.break', kind: 'storage', when: 'You start a break from BetPredict', why: 'Keeps your break in force when there is no connection', until: 'Your next visit after the break ends' },
   { name: 'bp-matches', kind: 'storage', when: 'You open the site', why: 'Holds the last matches you loaded, to show without a connection', until: 'You clear it' },
   { name: 'bp-files-*', kind: 'storage', when: 'You open the site', why: 'Holds the site\'s own files, so it opens without a connection', until: 'The site is updated, or you clear it' },
@@ -82,6 +82,7 @@ export const SERVER_RECORDS = [
   { what: 'Your sign-ins: when each one began and when it ends', why: 'To keep you signed in, and to sign you out everywhere when your password changes', until: '30 days, or when you sign out', keys: ['session:'] },
   { what: 'Accumulators you save while signed in: selections, stakes, cash-outs and the changes you made', why: 'To show your bets, their results and your profit or loss', until: 'You delete them or your account', keys: ['acca:'] },
   { what: 'Your conversations with the assistant while signed in, up to the last 100 messages of each', why: 'To let you open them again', until: 'You delete them or your account', keys: ['conv:'] },
+  { what: 'If you ask for notices on a device when the site is closed: the address your browser gives us to reach it, which notices you want, the teams and competitions you follow if they are about those, the device\'s time zone, and which notices were sent', why: 'To send the notices you asked for, and each only once', until: 'You turn them off, your sign-in on that device ends or you delete your account. The marks of what was sent: two days', keys: ['push:device:', 'push:index', 'push:sent:'] },
   { what: 'A break you take: when it started and when it ends. If you delete your account or change its email address during it, a one-way code made from the address you left', why: 'To keep your break in force, and to stop a new account with that address from ending it', until: 'The break ends', keys: ['exclusion:email:'] },
   { what: 'Counters of recent requests and wrong sign-in codes, by internet (IP) address or account', why: 'To stop password guessing and overload', until: 'At most an hour', keys: ['rl:'] },
   { what: 'The answer to a request that saves something, under a one-way code', why: 'So that a repeated click does not save it twice', until: '24 hours', keys: ['idem:'] },
@@ -91,11 +92,12 @@ export const SERVER_RECORDS = [
 ]
 
 /** Key families of the registry that hold nothing about a visitor. */
-export const NOT_PERSONAL_KEYS = ['schema:version', 'settings', 'job:', 'jobs:index', 'jobs:failures', 'jobs:lastok:', 'usage:tools:calls', 'usage:tools:errors', 'cache:', 'slate:', 'slate:index', 'slate:rev', 'summary:', 'archive:ledger:', 'archive:ledger:dates', 'lock:']
+export const NOT_PERSONAL_KEYS = ['push:keys', 'schema:version', 'settings', 'job:', 'jobs:index', 'jobs:failures', 'jobs:lastok:', 'usage:tools:calls', 'usage:tools:errors', 'cache:', 'slate:', 'slate:index', 'slate:rev', 'summary:', 'archive:ledger:', 'archive:ledger:dates', 'lock:']
 
 /** Companies that receive personal information in running BetPredict. */
 export const RECIPIENTS = [
   { who: 'Vercel', what: 'Runs the website, so every request and the server logs pass through it. Also holds the backups', where: 'United States; backups in France' },
   { who: 'Redis', what: 'Runs the database: everything kept on the server except logs and backups', where: 'United States' },
+  { who: 'The company behind your browser or phone, such as Google, Apple, Mozilla or Microsoft', what: 'Only if you ask for notices on a device when the site is closed: it delivers them. They are encrypted, so it cannot read them, but it knows that BetPredict sent one and when', where: 'United States or elsewhere' },
   { who: 'OpenRouter, and the company behind the AI model it uses', what: 'Only when you use the assistant: your question, the conversation so far, the accumulator you are building and any saved ones you ask about. Not your email address or account number, unless you type them', where: 'United States or elsewhere' },
 ]

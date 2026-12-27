@@ -42,6 +42,8 @@ npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2
 - The offline worker (`/sw.js`) answers requests before `page.route` sees them, so the config blocks workers;
   a spec that needs it sets `test.use({ serviceWorkers: 'allow' })`. `context.setOffline` does not reach the
   worker's own requests: cut the connection with the relay in `e2e/offline.spec.mjs`.
+- No push service can be reached from a test: replace `PushManager.prototype.subscribe`, and hand the real worker a
+  message with CDP's `ServiceWorker.deliverPushMessage` (last test of `e2e/offline.spec.mjs`).
 - A long e2e run may be moved to the background; wait for its completion notice before
   committing.
 

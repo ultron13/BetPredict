@@ -28,6 +28,10 @@ until they are deleted.
 | `user:{id}:convs` | sorted set | until deleted | `db.mjs` | conversation ids by last update |
 | `user:{id}:mfafail` | sorted set | trimmed to the last hour on read; deleted with the account | `db.mjs` | wrong second-factor codes, for the per-account limit (iteration 80) |
 | `mfa:used:{id}:t:{step}`, `mfa:used:{id}:r:{hash}` | string | 3 minutes (time step) or 1 day (recovery code) | `db.mjs` | a spent code, claimed with SET NX so it works once (iteration 81) |
+| `push:keys` | string (JSON) | permanent | `db.mjs` | the site's key pair for notices to devices, made on first use (iteration 151). If it is lost, a browser subscribes again at its owner's next visit |
+| `push:device:{sha256(address)}` | string (JSON) | key TTL: its sign-in's life | `db.mjs` | a device that gets notices: account, session, push address and keys, choices, followed names, time zone; removed when the session is gone |
+| `user:{id}:push`, `push:index` | sorted sets | until deleted; expired entries dropped on use; at most 10 an account | `db.mjs` | device ids by expiry, for the account and over all |
+| `push:sent:{device}:{sha256(notice)}` | string | 2 days (TTL) | `db.mjs` | a notice claimed with SET NX before it is sent, so each goes once |
 | `job:{id}` | string (JSON) | while indexed | `db.mjs` | a job run (fetch, settle, cron steps, backup) |
 | `jobs:index`, `jobs:failures` | sorted sets | latest 200 / up to 500 failures, trimmed on write | `db.mjs` | job ids by start time |
 | `jobs:lastok:{type}` | string (JSON) | permanent, one per job type | `db.mjs` | the last successful job of that type (S-10) |

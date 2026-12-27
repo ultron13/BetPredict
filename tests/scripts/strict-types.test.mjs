@@ -42,7 +42,7 @@ const FLOOR = [
   'scripts/lib/providers.mjs', 'scripts/lib/statarea-results.mjs', 'scripts/lib/soccervital-results.mjs',
   'scripts/lib/results.mjs', 'scripts/lib/settlement.mjs', 'scripts/lib/acca-ai.mjs',
   'scripts/lib/slate.mjs', 'scripts/settle.mjs', 'scripts/fetch-predictions.mjs',
-  'server/refresh.mjs', 'server/cron.mjs', 'server/unused-accounts.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
+  'server/refresh.mjs', 'server/cron.mjs', 'server/push.mjs', 'server/push-notices.mjs', 'server/unused-accounts.mjs', 'server/auto-update.mjs', 'server/app.mjs', 'server/build.mjs',
   'scripts/lib/bettingexpert-tips.mjs',
   // iterations 31 and 32: the frontend helpers and the React hooks
   'src/lib/accaLegs.js', 'src/lib/accumulators.js', 'src/lib/admin.js', 'src/lib/analytics.js',
@@ -51,7 +51,7 @@ const FLOOR = [
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
   'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
-  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/lib/browserStore.js', 'src/hooks/useFollowed.js', 'src/components/follow.jsx', 'src/components/following.jsx', 'src/lib/lazyPart.jsx', 'src/hooks/useNotices.js', 'src/components/Notices.jsx', 'src/components/SyncList.jsx', 'src/components/NoticeSwitch.jsx', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
+  'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/lib/browserStore.js', 'src/hooks/useFollowed.js', 'src/components/follow.jsx', 'src/components/following.jsx', 'src/lib/lazyPart.jsx', 'src/hooks/useNotices.js', 'src/hooks/usePushSync.js', 'src/lib/push.js', 'src/components/PushSwitch.jsx', 'src/components/Notices.jsx', 'src/components/SyncList.jsx', 'src/components/NoticeSwitch.jsx', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
   // The shared components (iteration 37).
   'src/components/AgeGate.jsx',

@@ -61,6 +61,8 @@ import { accumulatorsRouter } from './accumulators.mjs'
 import { conversationsRouter, titleFrom } from './conversations.mjs'
 import { createMetrics, routeLabel } from './metrics.mjs'
 import { cronRouter } from './cron.mjs'
+import { pushRouter } from './push.mjs'
+import { runPushNotices } from './push-notices.mjs'
 import { problemDetails } from './problem.mjs'
 import { botGuard, DEFAULT_BURST_LIMIT } from './bot-guard.mjs'
 import { activeExclusion } from '../shared/self-exclusion.mjs'
@@ -107,7 +109,7 @@ const BROTLI = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 6 } }
  *   refresher?: import('./refresh.mjs').Refresher | null,
  *   autoUpdater?: ReturnType<typeof import('./auto-update.mjs').createAutoUpdater> | null,
  *   refreshLimitPerWindow?: number, accessLog?: boolean, metricsToken?: string | null,
- *   metrics?: ReturnType<typeof createMetrics>, cron?: CronOptions | null, log?: import('../shared/logger.mjs').LogFn,
+ *   metrics?: ReturnType<typeof createMetrics>, cron?: CronOptions | null, pushNotices?: boolean, siteUrl?: string, log?: import('../shared/logger.mjs').LogFn,
  * }} AppOptions
  */
 
@@ -201,6 +203,8 @@ export function createApp({
   mfaKey = /** @type {Buffer | null} */ (null),
   // Administrators must have two-step sign-in on to use /api/admin (ADMIN_REQUIRE_MFA); off by default.
   adminRequireMfa = false,
+  pushNotices = true, // notices to phones (server/push-notices.mjs); each person asks for them
+  siteUrl = 'https://betpredict-xi.vercel.app', // where a push service can reach the sender; APP_URL replaces it
   termsVersion = null, // the terms accounts must accept (server/build.mjs); null asks nobody
   healthTimeoutMs = 2000,
   sloCacheMs = 60_000,
@@ -376,11 +380,14 @@ export function createApp({
   const sharedStore = (/** @type {string} */ name) => (rateLimitStore ? { store: rateLimitStore(name) } : {})
   app.use('/api', rateLimit({ windowMs: 60_000, limit: rateLimitPerMin, standardHeaders: 'draft-7', legacyHeaders: false, ...sharedStore('api') }))
   for (const mw of botGuard({ mode: botGuardMode, burstLimit, ...sharedStore('burst'), log, onRefuse: (reason) => metrics.botRefusal(reason) })) app.use(mw)
+  // Notices to phones (iteration 151). The container's own timer calls this too (server/index.mjs).
+  const sendNotices = async () => (pushNotices ? runPushNotices({ getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), store, contact: siteUrl, log }) : { status: 'skipped', reason: 'off' })
+  app.locals.sendNotices = sendNotices
   // Before the CSRF guard: a scheduler has no browser or cookies, only its bearer token (V-4).
   if (cron) {
     const { acquireLock, releaseLock } = store
     if (!acquireLock || !releaseLock) throw new Error('createApp: the cron routes need a store with acquireLock and releaseLock')
-    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store: { ...store, acquireLock, releaseLock }, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))
+    app.use('/api/cron', cronRouter({ secret: cron.secret, runStep: cron.runStep, direct: { notices: sendNotices }, ...(cron.tasks ? { tasks: cron.tasks } : {}), ...(cron.minutes ? { minutes: cron.minutes } : {}), store: { ...store, acquireLock, releaseLock }, getDb: () => (db ? Promise.resolve(db) : defaultGetDb()), log, afterRun: warmSummaries }))
   }
   app.use('/api', csrfGuard)
 
@@ -604,6 +611,7 @@ export function createApp({
   const loadSlates = async () => new Map((await loadRetained()).slates.map((s) => [s.slateDate, s]))
   const idempotent = idempotency({ store: idempotencyStore, log })
   app.use('/api/accumulators', accumulatorsRouter({ getDb, requireUser: auth.requireUser, loadSlates, idempotent }))
+  app.use('/api/push', pushRouter({ getDb, requireUser: auth.requireUser, enabled: pushNotices }))
   app.use('/api/conversations', conversationsRouter({ getDb, requireUser: auth.requireUser, idempotent }))
 
   // Assistant settings an admin can change (ADM-07), read per request (cached briefly).
