@@ -84,6 +84,10 @@ closing the worker of `tests/server/assistant-tools.test.mjs` while a console li
 way ("Closing rpc while onUserConsoleLog was pending"). The other run and a re-run passed; what
 wrote the line is not known.
 
+**What to do before launch, in order: [docs/GO_LIVE.md](docs/GO_LIVE.md)** (iteration 153). Tick a step there and close its row here in the
+same commit. Found while writing it, and not in this register before: Vercel's Hobby plan is for personal or non-commercial
+use (3.1); production's Redis keeps nothing across a restart, breaks included (3.2, OA-11); a data-leak procedure is not written (5.3).
+
 ### Decisions for the owner
 
 | Item | From | Needs |
@@ -1537,6 +1541,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **One go-live checklist (iteration 153, 2026-12-27).** `docs/GO_LIVE.md`: seven stages in order, each step with who does
+  it, what it holds up and whether it blocks the launch; gathered from this register, the compliance research, LEGAL_PAGES,
+  OWNER_ACTIONS and the code. `tests/scripts/go-live.test.mjs` fails when a source becomes restricted, a legal gap is
+  added, or a step is ticked that the code contradicts. The terms of Vercel, football-data.org, TheSportsDB and OpenRouter
+  were seen only through a web search, not read in full; the checklist asks the owner to confirm them.
 - [x] **Three follow-ups on notices to a phone (iteration 152, 2026-12-27).** From the review of iteration 151.
   - A notice naming several matches was kept by the push service until the last one started, so a phone that was offline
     could get it after the first had. It is now dropped when the first starts; such a phone gets none for the later ones.

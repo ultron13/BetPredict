@@ -36,6 +36,7 @@ marked `[x]`.
    - `ENTERPRISE_PROGRESS.md`: a `[x]` entry with what was measured, the cause, the change and
      the tests; move the item out of the register into "Closed since ..."; add any new debt to
      the register, in the right group.
+   - `docs/GO_LIVE.md`, the owner's checklist, when the change settles or adds something the launch waits for.
    - `CHANGELOG.md` (user-facing line, newest first), and README / `docs/*` where behaviour or a
      setting changed (every setting the code reads must be in `.env.example`: a test checks).
    - If the iteration established a new repeatable workflow, add or update a skill here
