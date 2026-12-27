@@ -1541,6 +1541,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A person's own monthly limit in the bet tracker (iteration 155, 2026-12-27).** PRODUCT_FEATURES 9. A chosen amount and
+  currency, shown beside every stake placed this calendar month; the bets the sum leaves out are counted. It blocks nothing,
+  never shows an amount "left", offers help past the limit, and asks again after 30 days. In the account
+  (`user:{id}.spendLimit`, `POST /api/auth/spend-limit`) when signed in, else in this browser (`betpredict.limit`); the two are
+  never mixed. In the data download, the privacy draft and `deleteUser` (part of the account record); not in logs or the
+  administrators' list. Tests: `spend-limit` in tests/shared, tests/server and tests/ui.
 - [x] **"What the numbers mean" page (iteration 154, 2026-12-27).** PRODUCT_FEATURES 6. `/numbers` explains chance, the
   bookmaker's margin, fair odds and EV, accumulators, ranges and small samples, and the closing price. Every figure is
   computed by the app's own functions (`demargin`, `valueAt`, `compoundedMargin`, `wilson`), and prices follow the odds-format

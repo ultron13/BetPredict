@@ -28,6 +28,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- Bet tracker: set the most you want to stake in a month and see your tracked stakes against it. It blocks nothing, and asks
+  every 30 days whether it still suits you. Kept in your account when signed in, otherwise in this browser.
 - New page "What the numbers mean": chance, the bookmaker's margin, value (EV), accumulators, small samples and closing
   prices, in plain words with worked examples.
 - The two notices can also come to your phone or computer while BetPredict is closed: tick *Also notify this device* under a

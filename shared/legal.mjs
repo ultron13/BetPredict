@@ -63,6 +63,7 @@ export const BROWSER_ITEMS = [
   { name: 'betpredict.odds', kind: 'storage', when: 'You choose an odds format', why: 'Remembers your choice', until: 'You clear it' },
   { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser, unless you ask for notices about them on this device when the site is closed', until: 'You clear it' },
   { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for, which you have seen, and which account gets them on this device', until: 'You clear it' },
+  { name: 'betpredict.limit', kind: 'storage', when: 'You set a monthly limit in the bet tracker while signed out', why: 'Remembers your limit and when you last looked at it', until: 'You remove the limit, or clear it' },
   { name: 'betpredict.break', kind: 'storage', when: 'You start a break from BetPredict', why: 'Keeps your break in force when there is no connection', until: 'Your next visit after the break ends' },
   { name: 'bp-matches', kind: 'storage', when: 'You open the site', why: 'Holds the last matches you loaded, to show without a connection', until: 'You clear it' },
   { name: 'bp-files-*', kind: 'storage', when: 'You open the site', why: 'Holds the site\'s own files, so it opens without a connection', until: 'The site is updated, or you clear it' },
@@ -78,7 +79,7 @@ export const BROWSER_ITEMS = [
  * @type {Array<{ what: string, why: string, until: string, detail?: DetailId, keys: string[] }>}
  */
 export const SERVER_RECORDS = [
-  { what: 'Your account: email address, a scrambled (hashed) form of your password that we cannot read, when it was created, last changed and last signed in to, which versions of the terms you accepted and when, and your two-step sign-in key if you turn that on', why: 'To let you sign in, keep others out, know what you agreed to and find accounts nobody uses', until: 'You delete your account', detail: 'unusedAccounts', keys: ['user:', 'user:email:', 'users:index', 'users:lastused', 'mfa:used:'] },
+  { what: 'Your account: email address, a scrambled (hashed) form of your password that we cannot read, when it was created, last changed and last signed in to, which versions of the terms you accepted and when, the monthly limit you set for yourself if you do, and your two-step sign-in key if you turn that on', why: 'To let you sign in, keep others out, know what you agreed to and find accounts nobody uses', until: 'You delete your account', detail: 'unusedAccounts', keys: ['user:', 'user:email:', 'users:index', 'users:lastused', 'mfa:used:'] },
   { what: 'Your sign-ins: when each one began and when it ends', why: 'To keep you signed in, and to sign you out everywhere when your password changes', until: '30 days, or when you sign out', keys: ['session:'] },
   { what: 'Accumulators you save while signed in: selections, stakes, cash-outs and the changes you made', why: 'To show your bets, their results and your profit or loss', until: 'You delete them or your account', keys: ['acca:'] },
   { what: 'Your conversations with the assistant while signed in, up to the last 100 messages of each', why: 'To let you open them again', until: 'You delete them or your account', keys: ['conv:'] },

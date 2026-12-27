@@ -35,6 +35,7 @@ import { normalizeMoney } from '../../shared/money.mjs'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { sanitizeSlip, cleanResults, isValidCashOut } from '../../shared/slip.mjs'
 import { activeExclusion } from '../../shared/self-exclusion.mjs'
+import { makeLimit } from '../../shared/spend-limit.mjs'
 
 /**
  * A write that batch() can hold: one MULTI/EXEC transaction on Redis (B-02).
@@ -64,7 +65,7 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
 /**
  * A stored account (`user:<id>`).
  * @typedef {{ secret: string, enabledAt: string, lastStep: number, recovery: string[] }} UserMfa
- * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, terms?: { version: string, at: string }[], ver?: number, createdAt: string, updatedAt: string }} DbUser
+ * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, terms?: { version: string, at: string }[], spendLimit?: import('../../shared/spend-limit.mjs').SpendLimit, ver?: number, createdAt: string, updatedAt: string }} DbUser
  * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
  * @typedef {{ endpoint: string, keys: { p256dh: string, auth: string }, matches: boolean, tickets: boolean, ticketsSeen: string | null,
  *   matchesSeen?: Record<string, string>, follow: import('../../shared/following.mjs').Followed[], timeZone: string | null }} PushChoice what a browser asks for: where to send, and what
@@ -410,7 +411,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     await kv.zAdd('users:index', Date.parse(t), id)
     return user
   }
-  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown, acceptTerms?: unknown }} UserPatch */
+  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown, acceptTerms?: unknown, spendLimit?: unknown }} UserPatch */
   /**
    * Apply `patch` to an account; null when there is none. Read, check and write as one step, on
    * one server process or several (iteration 135): two updates at once (say a break and a new
@@ -513,6 +514,15 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       if (typeof patch.acceptTerms !== 'string' || !patch.acceptTerms) throw invalid('a version of the terms is required')
       const past = user.terms ?? []
       if (past.at(-1)?.version !== patch.acceptTerms) next.terms = [...past, { version: patch.acceptTerms, at: now() }]
+    }
+    // Their own monthly limit (shared/spend-limit.mjs): { amount, currency }, 'reviewed' when they
+    // looked at it again and kept it, null to remove it.
+    if (patch.spendLimit === null) delete next.spendLimit
+    else if (patch.spendLimit === 'reviewed') { if (user.spendLimit) next.spendLimit = { ...user.spendLimit, reviewedAt: now() } }
+    else if (patch.spendLimit !== undefined) {
+      const l = isRec(patch.spendLimit) ? makeLimit(patch.spendLimit.amount, patch.spendLimit.currency, now()) : null
+      if (!l) throw invalid('a limit needs an amount above 0 and a known currency')
+      next.spendLimit = l
     }
     next.updatedAt = now()
     return next

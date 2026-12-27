@@ -18,6 +18,7 @@ import { DbError } from '../scripts/lib/db.mjs'
 import { newSecret, checkCode, encryptSecret, decryptSecret, newRecoveryCodes, hashRecoveryCode, looksLikeRecoveryCode } from './mfa.mjs'
 import { accountExport } from './account-export.mjs'
 import { EXCLUSION_PERIODS, isExclusionPeriod, exclusionEnd, activeExclusion } from '../shared/self-exclusion.mjs'
+import { MAX_LIMIT, isCurrency, isValidLimit } from '../shared/spend-limit.mjs'
 
 /** @typedef {import('../scripts/lib/db.mjs').DbUser} DbUser */
 /** @typedef {import('../scripts/lib/db.mjs').UserMfa} UserMfa */
@@ -223,7 +224,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   // list (publicUser) does not. `termsDue` (iteration 136): the current terms are not accepted yet;
   // `changed` when an earlier version was.
   const termsDue = (/** @type {ViewUser} */ u) => (termsVersion && u.terms?.at(-1)?.version !== termsVersion ? { termsDue: u.terms?.length ? 'changed' : 'first' } : {})
-  const userView = (/** @type {ViewUser | null | undefined} */ u) => (u ? { ...publicUser(u), ...(u.mfa?.enabledAt ? { mfaRecoveryLeft: u.mfa.recovery?.length ?? 0 } : {}), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}), ...termsDue(u) } : null)
+  const userView = (/** @type {ViewUser | null | undefined} */ u) => (u ? { ...publicUser(u), ...(u.mfa?.enabledAt ? { mfaRecoveryLeft: u.mfa.recovery?.length ?? 0 } : {}), ...(needsAdminMfa(u) ? { adminMfaRequired: true } : {}), ...(u.spendLimit ? { spendLimit: u.spendLimit } : {}), ...termsDue(u) } : null)
 
   // Routes after requireUser read the account through me(req): it is always set there.
   const me = (/** @type {Req} */ req) => /** @type {DbUser} */ (req.user)
@@ -506,6 +507,18 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     const user = await (await getDb()).updateUser(me(req).id, { acceptTerms: termsVersion })
     log('info', 'terms_accepted', { userId: me(req).id, version: termsVersion })
     res.json({ user: userView(user) })
+  }))
+
+  // The person's own monthly limit (iteration 155). The amount is theirs alone: never logged, and
+  // not in the administrators' list (publicUser).
+  router.post('/spend-limit', requireUser, accountLimit, route(async (req, res) => {
+    const { amount, currency, remove, reviewed } = req.body ?? {}
+    const spendLimit = remove === true ? null : reviewed === true ? 'reviewed' : { amount, currency }
+    if (typeof spendLimit === 'object' && spendLimit) {
+      if (!isValidLimit(amount)) return res.status(400).json({ error: 'invalid_request', field: 'amount', message: `amount must be a number above 0 and up to ${MAX_LIMIT}` })
+      if (!isCurrency(currency)) return res.status(400).json({ error: 'invalid_request', field: 'currency', message: 'currency must be one the tracker offers' })
+    }
+    res.json({ user: userView(await (await getDb()).updateUser(me(req).id, { spendLimit })) })
   }))
 
   // Self-exclusion (Phase 4): a break from every prediction, statistic, accumulator and
