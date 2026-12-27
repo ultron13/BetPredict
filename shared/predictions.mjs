@@ -401,6 +401,10 @@ export function settleTip(input, hg, ag, home, away) {
   const p = String(tip.pick || '').toLowerCase()
   const total = hg + ag
 
+  if (m === 'double chance') {
+    const dc = doubleChance(tip.pick, home, away)
+    return !dc ? 'void' : dc.includes(hg > ag ? '1' : ag > hg ? '2' : 'X') ? 'won' : 'lost'
+  }
   if (isResultMarket(m)) {
     // "Arsenal to win or draw", "Draw or Arsenal": a double chance written as a result pick
     // (iteration 86; the word "draw" made it a draw pick, lost on an Arsenal win).

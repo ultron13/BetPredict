@@ -218,6 +218,24 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     vi.restoreAllMocks()
   })
 
+  it('a run posts the day\'s combos from the season\'s results, and later runs keep them (iteration 157)', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    stubNetwork([['https://www.bettingexpert.com/football', bettingexpertHtml('football', [['arsenal-vs-chelsea', '15:00', 'Arsenal', 'Chelsea'], ['liverpool-vs-man-city', '20:00', 'Liverpool', 'Man City']])]])
+    const { run } = await import('../../scripts/fetch-predictions.mjs')
+    const teams = [ARS, CHE, LIV, MCI]
+    const season = (/** @type {number} */ goals) => ({ matches: Array.from({ length: 3 }, (_, r) => teams.flatMap((h, i) => teams.flatMap((a, j) => (i === j ? [] : [fin(`2026-${9 + r}-0${i + 1}`.replace('-9-', '-09-'), h, a, i < j ? goals : 1, i < j ? 0 : 1)])))).flat() })
+    const routes = (/** @type {number} */ goals) => ({ ...ROUTES, [fdSeasonPath('PL')]: season(goals), [fdSeasonPath('CL')]: season(goals) })
+    const dir = await mkdtemp(join(tmpdir(), 'bp-'))
+    const go = async (/** @type {number} */ goals, /** @type {unknown} */ prev, now = `${D}T06:00:00Z`) => run({ dateISO: D, out: join(dir, 'p.json'), save: vi.fn(), load: partial(async (/** @type {string} */ d) => (d === D ? structuredClone(prev) : null)), aiKey: '', env: { FOOTBALL_DATA_API_KEY: 'key' }, db: async () => createDb(memoryKv(), { log: { warn: () => {} } }), statsFetch: fakeApi(routes(goals)), clock: () => new Date(now) })
+    const first = await go(2, null)
+    expect(first.combos?.tickets.map((t) => t.id)).toEqual([`${D}-combo2-1`])
+    const later = await go(5, first, `${D}T16:00:00Z`)
+    expect(later.combos).toEqual(first.combos) // other results and a match under way change nothing posted
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
   it('the tool explains other reasons a match has none', async () => {
     const s = testSlate()
     s.statsMeta = { provider: 'football-data.org', status: 'ok' }

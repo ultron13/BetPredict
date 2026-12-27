@@ -1541,6 +1541,17 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Same-match combos from the season's results (iteration 157, 2026-12-27).** Owner's request, with a bookmaker's "Build
+  a Bet" as the example. `shared/match-combos.mjs`: attack and defence from this season's results (14 average games mixed
+  in), a score matrix, and three non-redundant selections per match by their lift over an average match; two or three
+  matches a ticket, up to three tickets a size, posted once a day.
+  Walk-forward test on 1,049 Premier League matches (2023 to Dec 2026, only earlier results of the same season): combos
+  estimated 40.7 %, won 41.5 %; quarters 36→33, 39→35, 42→45, 46→52 %; Brier 0.2377 against 0.2427 for always saying the
+  average. A small edge over the average, no evidence of beating bookmakers' prices; other competitions are untested.
+  Not included: cards, corners and "2 up". On the same data a team-history model for cards hardly beat the league average
+  (over 2.5 cards: 0.1872 against 0.1892; both teams carded: 0.1777 against 0.1746, worse), and the live site has no
+  permitted source to estimate or grade them. Found on the way: `settleTip` voided every Double Chance pick; fixed.
+  New debt: a combo cannot be tracked as placed, shared by link or listed in the tracker's history; cards need a data source.
 - [x] **Share link for accumulators (iteration 156, 2026-12-27).** PRODUCT_FEATURES 10. *Share link* on a posted ticket (not a
   provisional one, which still changes) gives `/share?date&size&ticket[&batch]`: `server/share.mjs` answers with a title and the
   site's picture for a chat preview, and `public/share.js` opens the ticket. No pick, price or chance in the preview, and no

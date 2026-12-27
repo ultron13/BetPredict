@@ -37,6 +37,7 @@ import { mayHaveResultSource } from '../shared/coverage.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, fillKickoffs, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
+import { buildCombos } from '../shared/match-combos.mjs'
 import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate, gamesOnNoSlate } from './lib/exclusions.mjs'
 import { summariseAccumulators, ACCA_AI_TRIES, MIXED_AI_MAX } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
@@ -73,7 +74,7 @@ const ENV_FILE = join(ROOT, '.env')
  * @typedef {ReturnType<typeof import('../shared/accumulators.mjs').buildAccumulators>[number] & { aiSkipped?: boolean,
  *   ai?: { summary: string, model: string } | null, aiTries?: number }} Ticket a published ticket, with its AI summary once written
  * @typedef {ReturnType<typeof buildSlate> & { ingest: { jobId?: string }, accumulators?: Ticket[], accumulatorsMeta?: AccMeta,
- *   mixed?: { batches: ReturnType<typeof addMixedBatch>['batches'] }, statsMeta?: { provider: string, status: string } }} FetchSlate
+ *   combos?: import('../shared/match-combos.mjs').Combos, mixed?: { batches: ReturnType<typeof addMixedBatch>['batches'] }, statsMeta?: { provider: string, status: string } }} FetchSlate
  */
 
 /** Today's slate date: the local date in SLATE_TZ (default Africa/Johannesburg), not UTC (FRESH-01). */
@@ -484,6 +485,9 @@ export async function run({
     delete payload.accumulatorsMeta
   }
 
+  // A combo that lost a match goes; the others stay as posted.
+  if (payload.combos) payload.combos = { ...payload.combos, tickets: payload.combos.tickets.filter((t) => !ticketsNeedRebuild({ sports: payload.sports, accumulators: [{ status: t.status, size: t.size, legs: t.parts }] })) }
+
   // Match statistics (B12): only with FOOTBALL_DATA_API_KEY; otherwise every match's
   // statistics are reported unavailable, never estimated.
   if (gate('footballdata') === 'enabled') {
@@ -519,6 +523,12 @@ export async function run({
     // ones beyond ACCA_AI_MAX as skipped) without calling the model.
     const aiReport = await summarise(payload.accumulators, { apiKey: aiKey, model: aiModel, sources: payload.sources, log: plog.log, ...(Number.isInteger(aiMax) ? { max: aiMax } : {}), ...(deferSummaries ? { deadline: 0 } : {}) })
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}), ...(rebuilt?.previousBuiltAt ? { rebuilt } : {}) }
+  }
+  // Same-match combos (iteration 157), from the statistics above; posted once a day, like the tickets.
+  if (!payload.combos?.tickets.length) {
+    const tickets = buildCombos(payload, { now: clock() })
+    payload.combos = { builtAt: clock().toISOString(), tickets }
+    plog.log(`[fetch] same-match combos built: ${tickets.length}`, { combos: tickets.length })
   }
   const built = payload.accumulators.filter((a) => a.status === 'built')
   const perSize = ACCA_SIZES.map((n) => `${n}×${built.filter((a) => a.size === n).length}`)

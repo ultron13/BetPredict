@@ -32,7 +32,7 @@ import { realPrice } from './track-record.mjs'
  * @typedef {Omit<import('../../shared/accumulators.mjs').AccMatch, 'result'> & { result?: StatsResult | null, forecasts?: Partial<Record<'market' | 'model', Partial<import('../../shared/forecasts.mjs').FrozenForecast>>> | null }} StatsMatch
  * @typedef {import('../../shared/accumulators.mjs').LegRef & { prob?: number | null }} TicketLeg
  * @typedef {{ status?: string, size: number, ticket?: number, legacy?: boolean, combinedProb?: number | null, fairOdds?: number | null, legs: TicketLeg[] }} Ticket
- * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: StatsMatch[] }>, accumulators?: Ticket[], mixed?: { batches?: Array<{ batch?: number, tickets?: Ticket[] }> } }} StatsSlate
+ * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: StatsMatch[] }>, accumulators?: Ticket[], mixed?: { batches?: Array<{ batch?: number, tickets?: Ticket[] }> }, combos?: { tickets: Ticket[] } }} StatsSlate
  */
 
 /** @returns {Tally} */
@@ -496,6 +496,7 @@ export function computeStats(allSlates, now = new Date(), { days = RETAIN_DAYS }
     // Tickets are graded on their own slate, so they use every slate; legs count once.
     accumulators: accumulatorStats(windowed, ids),
     mixedAccumulators: accumulatorStats(windowed, ids, { tickets: mixedTickets }),
+    comboAccumulators: accumulatorStats(windowed, ids, { tickets: (s) => s.combos?.tickets ?? [] }), // by matches, not legs (iteration 157)
     scores: forecastScores(scored),
     // How alike the expert sources pick (A10): ρ for "≈ n independent", or null until measured.
     dependence: sourceDependence(expertPicks),

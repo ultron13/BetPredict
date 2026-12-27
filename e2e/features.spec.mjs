@@ -553,3 +553,17 @@ test('a share link opens its own ticket, and Back does not return to the empty p
   await page.goBack()
   await expect(page).toHaveURL(/how-we-grade/)
 })
+
+test('combos: three selections per match, no sideways scroll, no accessibility faults (iteration 157)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/accumulators')
+  await page.getByRole('button', { name: 'Combos' }).click()
+  await expect(page).toHaveURL(/view=combos/)
+  const card = page.getByRole('article', { name: '2-match combo · Ticket 1' })
+  await expect(card.getByRole('listitem')).toHaveCount(6)
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+    expect(await axeViolations(page)).toEqual([])
+  }
+})

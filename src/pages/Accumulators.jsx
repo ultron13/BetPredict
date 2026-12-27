@@ -107,10 +107,12 @@ function MarketMix({ markets }) {
 
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
+import MatchCombos from '../components/MatchCombos.jsx'
 import ShareTicket from '../components/ShareTicket.jsx'
 import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
 import NoticeSwitch from '../components/NoticeSwitch.jsx'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
+import { COMBO_MATCHES } from '../../shared/match-combos.mjs'
 import { DaySwitch } from '../components/filters.jsx'
 import './accumulators.css'
 
@@ -297,9 +299,9 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
   )
 }
 
-/** @param {{ rows?: import('../hooks/useAppData.js').Stats['accumulators'] | null }} props */
-function TrackRecord({ rows }) {
-  const sizes = ACCA_SIZES.filter((s) => rows?.[s])
+/** @param {{ rows?: import('../hooks/useAppData.js').Stats['accumulators'] | null, sizes?: number[], unit?: string }} props */
+function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'legs' }) {
+  const sizes = all.filter((s) => rows?.[s])
   if (!sizes.length) return <p className="muted panel-pad">No accumulators have been graded in the 31-day window yet.</p>
   return (
     <TableScroll className="table-wrap">
@@ -316,7 +318,7 @@ function TrackRecord({ rows }) {
             if (!r) return null
             return (
               <tr key={s}>
-                <td className="nowrap">{s} legs</td>
+                <td className="nowrap">{s} {unit}</td>
                 <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
                 <td>{r.settled ? <AccuracyText row={r} /> : <span className="muted">Not settled yet</span>}</td>
                 <td>{r.legs.settled ? <>{ratePct(r.legs)} <span className="muted">n = {fmtInt(r.legs.settled)}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
@@ -396,6 +398,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
   // I-21: the mixed view shows today's batches of tickets over today and the next days.
   const batches = /** @type {MixedBatch[]} */ (slate.mixed?.batches || [])
   const mixedView = params.get('view') === 'mixed'
+  const comboView = params.get('view') === 'combos'
   const batch = batches.find((b) => b.batch === Number(params.get('batch'))) ?? batches.at(-1)
   const accas = /** @type {Ticket[]} */ ((mixedView ? batch?.tickets : slate.accumulators) || [])
   const asked = Number(params.get('size'))
@@ -414,8 +417,8 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
 
   const provisional = Boolean(slate.accumulatorsMeta?.provisional)
   const reset = { size: null, ticket: null, view: null, batch: null }
-  const mixedButton = (
-    <button
+  const viewButtons = (
+    <><button
       type="button"
       aria-pressed={mixedView}
       className={mixedView ? 'is-on' : ''}
@@ -424,10 +427,26 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
     >
       Mixed <span className="muted">3 days</span>
     </button>
+    <button type="button" aria-pressed={comboView} className={comboView ? 'is-on' : ''} title="Three linked selections per match, from this season's results" onClick={() => { if (today && slate.slateDate > today) setDate?.(today); setParams({ ...reset, view: comboView ? null : 'combos' }) }}>
+      Combos
+    </button></>
   )
   const daySwitch = today && setDate
-    ? <div className="toolbar"><DaySwitch today={today} value={mixedView ? null : slate.slateDate} days={days} upcoming={upcoming} onChange={(d) => { setParams(reset); setDate(d) }} extra={mixedButton} /></div>
+    ? <div className="toolbar"><DaySwitch today={today} value={mixedView ? null : slate.slateDate} days={days} upcoming={upcoming} onChange={(d) => { setParams({ ...reset, view: comboView ? 'combos' : null }); setDate(d) }} extra={viewButtons} /></div>
     : null
+
+  if (comboView) {
+    return (
+      <div className="page">
+        {daySwitch}
+        <MatchCombos key={slate.slateDate} slate={slate} />
+        <Panel title="Combos track record" meta="Same-match combos graded from the settlement ledger over the last 31 days, by matches on the ticket." id="acca-record">
+          <TrackRecord rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
+        </Panel>
+        <RgNotice go={go} />
+      </div>
+    )
+  }
 
   if (!accas.length) {
     return (

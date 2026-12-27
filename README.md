@@ -334,8 +334,17 @@ code or an outbound bet action.
   new games reach max(3, 15 % of the last batch's pool), at most 6 a day. Each leg carries its
   `date`. Settlement copies a leg's grade from whichever slate now holds its game
   (`stampMixedResults` → `leg.result`).
+- **Same-match combos** (`shared/match-combos.mjs`, iteration 157) are tickets of two or three
+  football matches with three linked selections each (a result and two on goals), from this
+  season's results in the match's own competition (`m.stats.rates`, football-data.org; six
+  games a side at least). The goals each side should score give a score matrix, and a match's
+  chance is added up over the scores where all three win. Of the combos of 35 % or more, the one
+  these teams raise most above an average match is chosen. Posted once a day on
+  `slate.combos`, graded from the final score, with their own record (`comboAccumulators`).
+  Cards, corners and "2 up" are left out: no permitted source lists them. The estimates are
+  shown on combos only; they are not the published model and join no other chance or record.
 - UI: *Predictions* and *Accumulators* have a **Today · Tomorrow · {day after}** switch. A day
-  is offered once previews exist for it. *Accumulators* adds **Mixed**, which has a batch
+  is offered once previews exist for it. *Accumulators* adds **Combos** and **Mixed**, which has a batch
   picker and shows later days' kick-offs with their date. Mixed tickets have their own
   record by size there, and *Bet tracker* lists every one of them under **Mixed**, lost ones
   too; they are counted apart from the daily ones because batches share selections.
