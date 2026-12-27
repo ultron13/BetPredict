@@ -517,7 +517,7 @@ export function createApp({
     if (!slate) return res.status(404).json({ error: 'not_found', date })
     // 1.29 MB of JSON on live data: serialised and compressed once per cache period (B-37).
     const body = ticketCount
-      ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, ticketCount: (slate.accumulators || []).filter((/** @type {{ status?: string }} */ a) => a.status === 'built').length }))
+      ? await cached(`slate-body-count:${date}`, () => jsonBody({ ...slate, accumulators: [], mixed: undefined, combos: undefined, ticketCount: (slate.accumulators || []).filter((/** @type {{ status?: string }} */ a) => a.status === 'built').length }))
       : packed
         ? await cached(`slate-body-packed:${date}`, () => jsonBody(packLegs(slate)))
         : await cached(`slate-body:${date}`, () => jsonBody(slate))

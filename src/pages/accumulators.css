@@ -29,3 +29,10 @@
   .segmented.acca-tickets { flex: 1; }
   .segmented.acca-tickets button { justify-content: center; min-width: 0; min-height: 44px; padding-inline: 0; }
 }
+
+/* Same-match combos (iteration 157) */
+.combo-match { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.combo-match h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 15px; }
+.combo-match p, .combo-match ul { margin: 0; }
+.combo-match ul { display: grid; gap: 6px; padding: 0; list-style: none; font-size: 14px; }
+.combo-match li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

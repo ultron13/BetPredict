@@ -31,6 +31,7 @@ import { sameFixture, sameFixtureOnDay, canonicalMarket, dedupeTips, tipKey, kic
  *   [k: string]: unknown }} SlTicket a stored accumulator ticket (built ones and 'insufficient' placeholders)
  * @typedef {{ slateDate: string, generatedAt?: string, sports: SlSport[], totals?: { sports: number, matches: number, tips: number },
  *   accumulators?: SlTicket[], accumulatorsMeta?: { provisional?: boolean, [k: string]: unknown },
+ *   combos?: import('../../shared/match-combos.mjs').Combos,
  *   mixed?: { batches?: Array<{ id?: string, tickets?: SlTicket[], [k: string]: unknown }>, [k: string]: unknown },
  *   [k: string]: unknown }} SlSlate
  */
@@ -597,6 +598,8 @@ export function carryForward(prev, next) {
   // Only the slate's own batches (ids start with its date): never another day's (I-22).
   const own = (prev.mixed?.batches || []).filter((b) => String(b.id).startsWith(`${next.slateDate}-`))
   if (own.length) next.mixed = { ...prev.mixed, batches: own }
+  // Combos (iteration 157) stay as posted too.
+  if (prev.combos && prev.slateDate === next.slateDate) next.combos = prev.combos
   // Provisional tickets (tomorrow's, built a day ahead: I-20) are rebuilt on every run.
   if (prev.accumulators?.some((a) => a.status === 'built') && !prev.accumulatorsMeta?.provisional) {
     next.accumulators = prev.accumulators

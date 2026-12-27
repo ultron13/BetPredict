@@ -150,7 +150,7 @@ export function nextDaySlate(today, taken, nextISO, tz = slateZone()) {
   }
   if (!sports.size) return null
   // Today's tickets and mixed batches are today's (I-22: 8 Dec's batch was copied to 9 Dec).
-  const { accumulators: _a, accumulatorsMeta: _m, mixed: _x, sports: _s, totals: _t, ...rest } = today
+  const { accumulators: _a, accumulatorsMeta: _m, mixed: _x, combos: _c, sports: _s, totals: _t, ...rest } = today
   const list = [...sports.values()]
   return {
     ...rest,

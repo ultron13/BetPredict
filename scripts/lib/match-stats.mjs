@@ -16,6 +16,7 @@
 // a request budget, keeping what it has.
 import { sameTeam, kickoffsAgree, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
 import { addDays } from '../../shared/dates.mjs'
+import { seasonRates } from '../../shared/match-combos.mjs'
 
 /**
  * The parts of football-data.org's v4 answers this module reads.
@@ -148,6 +149,15 @@ const resultFor = (m, teamId) => {
   return { date: String(m.utcDate).slice(0, 10), venue: home ? 'H' : 'A', opponent: (home ? m.awayTeam : m.homeTeam)?.shortName || (home ? m.awayTeam : m.homeTeam)?.name, goalsFor: gf, goalsAgainst: ga, result: gf > ga ? 'W' : gf < ga ? 'L' : 'D' }
 }
 const newestFirst = (/** @type {FdMatch} */ a, /** @type {FdMatch} */ b) => String(b.utcDate).localeCompare(String(a.utcDate))
+
+/**
+ * Results that ended before `beforeIso` as the combos' estimate reads them (iteration 157).
+ * @param {FdMatch[]} finished @param {string} beforeIso @returns {import('../../shared/match-combos.mjs').PastResult[]}
+ */
+export const pastResults = (finished, beforeIso) => finished.flatMap((m) => {
+  const s = m.utcDate < beforeIso ? ninetyMinuteScore(m) : null
+  return s && s.home != null && s.away != null ? [{ home: m.homeTeam.id, away: m.awayTeam.id, hg: s.home, ag: s.away }] : []
+})
 
 /**
  * A team's last FORM_LENGTH results in `finished` (newest first), with totals; null without any.
@@ -299,6 +309,7 @@ export async function addMatchStats(slate, { client, dateISO, now = () => new Da
       provider: FD_PROVIDER, retrievedAt: at,
       competition: { code, name: fd.competition?.name ?? code },
       home: side(fd.homeTeam), away: side(fd.awayTeam),
+      rates: finished ? seasonRates(pastResults(finished, fd.utcDate), fd.homeTeam.id, fd.awayTeam.id) : null,
       h2h: finished ? headToHead(finished, fd.homeTeam.id, fd.awayTeam.id, fd.utcDate) : null,
     }
     count++

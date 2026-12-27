@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- A "team or draw" (double chance) selection on a ticket is graded from the final score when its tip has left the match.
 - Notices to a phone: one about several matches no longer arrives after the first has started, and a match notice you
   closed in the app is not sent to your phone too. The setting says that signing in again turns them back on.
 - During a break, matches could show for a moment while the account check was slow; the break now holds from the start.
@@ -28,6 +29,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- *Combos* on Accumulators: tickets of two or three football matches with three linked selections each, chosen from this
+  season's results, with the figures behind them, an estimated chance and their own track record.
 - *Share link* on BetPredict's accumulators: sends a link that opens that exact ticket, with its results. The preview in a
   chat app names the ticket and says 18+, not the picks.
 - Bet tracker: set the most you want to stake in a month and see your tracked stakes against it. It blocks nothing, and asks
