@@ -395,11 +395,11 @@ export function createApp({
   // Accounts. The database is resolved on first use, so read-only routes never need it.
   const getDb = db ? async () => db : defaultGetDb
   const auth = createAuth({ getDb, secureCookie, loginLimitPerWindow, registerLimitPerWindow, log, sharedStore, mfaKey, adminRequireMfa, termsVersion, onAuthFailure: (reason) => metrics.authFailure(reason) })
+  // An accumulator's share link; on Vercel /share is rewritten to /api/share. Before the session and the
+  // break check: it reads no database and shows no prediction, and the app it opens keeps the break.
+  app.get(['/share', '/api/share'], shareRoute({ siteUrl }))
   app.use('/api', auth.attachUser)
   app.use('/api/auth', auth.router)
-  // An accumulator's share link; on Vercel /share is rewritten to /api/share. Before the break check: it
-  // shows no prediction, and the app it opens keeps the break.
-  app.get(['/share', '/api/share'], shareRoute({ siteUrl }))
   // Self-exclusion (Phase 4, shared/self-exclusion.mjs): while an account's break runs, every
   // other /api route refuses it, except the service checks. The break also holds in a browser
   // the account used, signed out or not (the bp_break cookie, server/auth.mjs; owner decision

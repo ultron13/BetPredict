@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
+import { partial } from '../fixtures.mjs'
 import { readShare, sharePath, sharedAppPath } from '../../shared/share.mjs'
 
 const store = { listDates: async () => { throw new Error('read') }, getSlate: async () => { throw new Error('read') }, getSlates: async () => [], ping: async () => true }
@@ -40,6 +41,12 @@ describe('GET /share', () => {
     const res = await request(app).get('/api/share').query(Q).set('Cookie', `bp_break=${encodeURIComponent(new Date(Date.now() + 86400000).toISOString())}`)
     expect(res.status).toBe(200)
     expect((await request(app).get('/api/slate').set('User-Agent', 'Mozilla/5.0').set('Cookie', `bp_break=${encodeURIComponent(new Date(Date.now() + 86400000).toISOString())}`)).status).toBe(403)
+  })
+  it('opens for a signed-in browser when the database is down', async () => {
+    const down = createApp({ store, log: () => {}, db: partial(new Proxy({}, { get: (_t, k) => (k === 'then' ? undefined : async () => { throw new Error('down') }) })) })
+    const cookie = `bp_session=${'a'.repeat(64)}`
+    expect((await request(down).get('/api/auth/me').set('Cookie', cookie)).status).toBeGreaterThanOrEqual(500)
+    expect((await request(down).get('/api/share').query(Q).set('Cookie', cookie)).status).toBe(200)
   })
   it('sends a damaged link to the accumulators, never to an address from the link', async () => {
     const res = await request(app).get('/share').query({ date: '//evil.example', size: '6' })
