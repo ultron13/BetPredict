@@ -178,7 +178,7 @@
     "src/pages/Overview.jsx",
     "src/pages/Predictions.jsx",
     "src/pages/HowWeGrade.jsx",
-    "src/pages/NumbersExplained.jsx",
+    "src/pages/Numbers.jsx",
     "src/pages/Legal.jsx",
     "src/pages/SourceRecord.jsx",
     "src/pages/ResponsibleGambling.jsx",

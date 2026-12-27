@@ -30,7 +30,7 @@ const Analytics = lazyPage(() => import('./pages/Analytics.jsx'))
 const MissingSlate = lazyPage(() => import('./components/MissingSlate.jsx'))
 const Legal = lazyPage(() => import('./pages/Legal.jsx'))
 const HowWeGrade = lazyPage(() => import('./pages/HowWeGrade.jsx'))
-const NumbersExplained = lazyPage(() => import('./pages/NumbersExplained.jsx'))
+const Numbers = lazyPage(() => import('./pages/Numbers.jsx'))
 const Sources = lazyPage(() => import('./pages/Sources.jsx'))
 const SourceRecord = lazyPage(() => import('./pages/SourceRecord.jsx'))
 const Health = lazyPage(() => import('./pages/Health.jsx'))
@@ -97,7 +97,7 @@ export const ROUTES = [
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
   { path: '/how-we-grade', label: 'How we grade', Icon: Scale, Page: HowWeGrade, description: 'When picks are published, where results come from and how each pick is marked', noSlate: true, group: 'Track record' },
-  { path: '/numbers', label: 'What the numbers mean', Icon: Percent, Page: NumbersExplained, description: 'Chance, margin, value, closing prices and small samples, with worked examples', noSlate: true, group: 'Track record' },
+  { path: '/numbers', label: 'What the numbers mean', Icon: Percent, Page: Numbers, description: 'Chance, margin, value, closing prices and small samples, with worked examples', noSlate: true, group: 'Track record' },
   { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed", group: 'Track record' },
   { path: '/source-record', label: 'Source record', Icon: Database, Page: SourceRecord, description: "How one source's picks have done, right and wrong", noSlate: true },
   { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true },

@@ -1,8 +1,10 @@
 // Route preloading (ENTERPRISE_PROGRESS.md, Phase 5, Core Web Vitals): a page opened directly
 // starts downloading its lazy chunk with the HTML instead of after the main script has run.
+import { readFileSync } from 'node:fs'
 import { describe, it, expect, afterEach } from 'vitest'
 import { runInNewContext } from 'node:vm'
 import { pagePath, routeChunks, routePreloadScript, routePreload } from '../../scripts/lib/route-preload.mjs'
+import { PAGE_PATHS } from '../../shared/pages.mjs'
 
 const bundle = {
   'assets/index-a.js': { type: 'chunk', fileName: 'assets/index-a.js', isEntry: true, facadeModuleId: '/r/src/main.jsx', imports: [] },
@@ -56,5 +58,17 @@ describe('route preload', () => {
       expect(emitted[0].source).toContain('"/analytics":["/assets/Analytics-b.js","/assets/chart-c.js"]')
       expect(plugin.transformIndexHtml.handler()).toEqual([{ tag: 'script', attrs: { async: true, src: '/assets/route-preload-x.js' }, injectTo: 'head' }])
     })
+  })
+})
+
+// Iteration 154: /numbers was first built from NumbersExplained.jsx, a name that matches no page path, so
+// it was left out of the preload without a word.
+describe('page file names', () => {
+  it('every split page is named after its path, or it is never preloaded', () => {
+    const app = readFileSync(new URL('../../src/App.jsx', import.meta.url), 'utf8')
+    const names = [...app.matchAll(/lazyPage\(\(\) => import\('\.\/pages\/([A-Za-z]+)\.jsx'\)/g)].map((m) => m[1] ?? '')
+    expect(names).toContain('Numbers')
+    // One file for the four legal pages.
+    expect(names.filter((n) => n !== 'Legal' && !PAGE_PATHS.includes(pagePath(n)))).toEqual([])
   })
 })

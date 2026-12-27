@@ -38,7 +38,7 @@ const one = (/** @type {number} */ p) => `${(p * 100).toFixed(1)}%`
 const range = (/** @type {[number, number]} */ r) => pctRange(r[0] * 100, r[1] * 100)
 
 /** @param {{ go?: (path: string) => void }} props */
-export default function NumbersExplained({ go }) {
+export default function Numbers({ go }) {
   const fmtOdds = useFmtOdds()
   const link = (/** @type {string} */ path, /** @type {string} */ text) => (
     <a href={path} onClick={go && ((e) => { e.preventDefault(); go(path) })}>{text}</a>

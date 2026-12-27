@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import NumbersExplained, { EXAMPLES } from '../../src/pages/NumbersExplained.jsx'
+import Numbers, { EXAMPLES } from '../../src/pages/Numbers.jsx'
 import { setOddsFormat } from '../../src/hooks/useOddsFormat.js'
 
 afterEach(() => act(() => setOddsFormat('decimal')))
@@ -23,7 +23,7 @@ describe('What the numbers mean', () => {
     expect(samples.map((s) => s.range.map((x) => Math.round(x * 100)))).toEqual([[39, 78], [57, 63]])
   })
   it('shows prices in the chosen format', () => {
-    render(<NumbersExplained />)
+    render(<Numbers />)
     const row = () => within(screen.getByRole('row', { name: /^Rovers to win/ }))
     expect(row().getByText('2.10')).toBeInTheDocument()
     act(() => setOddsFormat('fractional'))
@@ -31,7 +31,7 @@ describe('What the numbers mean', () => {
   })
   it('its links move within the app', async () => {
     const go = vi.fn()
-    render(<NumbersExplained go={go} />)
+    render(<Numbers go={go} />)
     for (const [name, path] of [['Performance', '/analytics'], ['How we grade', '/how-we-grade'], ['free, confidential help', '/responsible-gambling']]) {
       await userEvent.click(screen.getByRole('link', { name }))
       expect(go).toHaveBeenLastCalledWith(path)

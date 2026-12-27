@@ -1544,7 +1544,8 @@ running fully in production. Not out of scope; not to be started early.
 - [x] **"What the numbers mean" page (iteration 154, 2026-12-27).** PRODUCT_FEATURES 6. `/numbers` explains chance, the
   bookmaker's margin, fair odds and EV, accumulators, ranges and small samples, and the closing price. Every figure is
   computed by the app's own functions (`demargin`, `valueAt`, `compoundedMargin`, `wilson`), and prices follow the odds-format
-  switch. No betting advice, and it links to help. `tests/ui/numbers-explained.test.jsx` checks the sums and the claims made of them.
+  switch. No betting advice, and it links to help. The file is named after its path so that the build preloads it (review of the
+  pull request; now tested for every page). `tests/ui/numbers.test.jsx` checks the sums and the claims made of them.
 - [x] **One go-live checklist (iteration 153, 2026-12-27).** `docs/GO_LIVE.md`: seven stages in order, each step with who does
   it, what it holds up and whether it blocks the launch; gathered from this register, the compliance research, LEGAL_PAGES,
   OWNER_ACTIONS and the code. `tests/scripts/go-live.test.mjs` fails when a source becomes restricted, a legal gap is
