@@ -15,9 +15,9 @@ const testSlate = (score) => {
   if (score) Object.assign(matches[0], { result: { status: 'won', score, tipResults: [] } })
   return s
 }
-const show = (s, extra = {}) => {
+const show = (s, extra = {}, view = 'view=combos') => {
   const setParams = vi.fn()
-  render(<Accumulators slate={s} params={new URLSearchParams('view=combos')} setParams={setParams} stats={partial(null)} {...extra} />)
+  render(<Accumulators slate={s} params={new URLSearchParams(view)} setParams={setParams} stats={partial(null)} {...extra} />)
   return setParams
 }
 
@@ -27,6 +27,7 @@ describe('Combos', () => {
     const card = screen.getByRole('article', { name: '2-match combo · Ticket 1' })
     const part = within(card).getByRole('region', { name: 'Arsenal v Hull' })
     expect(within(part).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(part).getByRole('heading')).toHaveTextContent(/fair odds \d/)
     expect(part).toHaveTextContent('Arsenal: 2.1 scored and 0.8 conceded a game (16 games)')
     expect(card).toHaveTextContent(/Estimated chance \d+% \(about 1 in \d+\)/)
     expect(screen.getByText(/Cards, corners and "2 up" are not offered/)).toBeInTheDocument()
@@ -48,11 +49,18 @@ describe('Combos', () => {
     expect(lines.slice(1).join()).toMatch(/Arsenal v Hull: .+ \+ .+ \+ .+/)
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })
-  it('says when there are none, and opens from the day bar', async () => {
+  it('says when there are none, and closes from the day bar', async () => {
     const setParams = show(slate(D, []), { today: D, setDate: vi.fn(), days: [D], upcoming: [] })
     expect(screen.getByText('No combos for this date')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Combos' }))
     expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null, view: null, batch: null })
+  })
+  it('opens from the day bar, on today when a coming day is shown', async () => {
+    const setDate = vi.fn()
+    const setParams = show(slate('2026-12-05', []), { today: D, setDate, days: [D], upcoming: [] }, '')
+    await userEvent.click(screen.getByRole('button', { name: 'Combos' }))
+    expect(setDate).toHaveBeenCalledWith(D)
+    expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null, view: 'combos', batch: null })
   })
   it('says a coming day has none yet, not that it has too few matches', () => {
     show(slate('2026-12-05', []), { today: D, setDate: vi.fn(), days: [D], upcoming: [] })

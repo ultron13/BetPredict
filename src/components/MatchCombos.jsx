@@ -43,7 +43,7 @@ function ComboCard({ ticket: t, slate }) {
       </header>
       {t.parts.map((p) => (
         <section key={p.matchId} className="combo-match" aria-label={`${p.home} v ${p.away}`}>
-          <h3>{p.home} v {p.away} <span className="num">{fmtOdds(Math.round(100 / p.prob) / 100)}</span></h3>
+          <h3>{p.home} v {p.away} <span className="num"><small className="muted">fair odds</small> {fmtOdds(Math.round(100 / p.prob) / 100)}</span></h3>
           <p className="muted">{[p.competition, fmtKickoff(p), `all three ${pct(p.prob)}`].filter(Boolean).join(' · ')}</p>
           <ul>
             {t.legs.map((l, i) => (l.matchId === p.matchId ? (
@@ -69,6 +69,7 @@ export default function MatchCombos({ slate, today }) {
       <p className="toolbar-note">
         Three selections per match: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
         so their chance is worked out together. Fair odds are estimates, not bookmaker prices.
+        The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
       {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} />) : today && slate.slateDate > today ? (
@@ -77,7 +78,7 @@ export default function MatchCombos({ slate, today }) {
         </EmptyState>
       ) : (
         <EmptyState title="No combos for this date">
-          A combo needs at least two football matches, in the 12 competitions with full results, whose teams have each played {MIN_GAMES} games this season.
+          None were posted for this day. A combo needs at least two football matches, in the 12 competitions with full results, whose teams have each played {MIN_GAMES} games this season.
         </EmptyState>
       )}
     </>
