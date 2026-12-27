@@ -14,9 +14,9 @@ import { remoteAccumulators, syncFields } from '../lib/accumulators.js'
  * @typedef {import('../../shared/slip.mjs').SlipLeg} SlipLeg
  * @typedef {ReturnType<typeof sanitizeSlip>} CleanSlip legs, stake and currency, checked
  * @typedef {CleanSlip['legs'][number]} Leg
- * @typedef {{ legs: SlipLeg[], stake: number | null, currency: string, id: string | null, name: string }} Slip the slip being edited
+ * @typedef {{ legs: SlipLeg[], stake: number | null, totalOdds?: number | null, currency: string, id: string | null, name: string }} Slip the slip being edited
  * @typedef {CleanSlip & { id: string, name: string, savedAt: string | null, placedAt: string | null,
- *   results: Record<string, string>, cashOut: number | null, source?: string, rev?: number | null }} Saved a saved accumulator
+ *   results: Record<string, string>, cashOut: number | null, totalOdds?: number | null, source?: string, rev?: number | null }} Saved a saved accumulator
  * @typedef {SlipLeg & { key: string }} Option a selection to add
  * @typedef {typeof remoteAccumulators} Remote
  * @typedef {ReturnType<typeof useSlipState>} SlipState
@@ -309,27 +309,33 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
 
   const update = useCallback((/** @type {(s: Slip) => Slip} */ fn) => commit(fn(slipRef.current)), [commit])
 
+  // A price for the whole bet (`totalOdds`) belongs to its exact selections: changing them, or
+  // pricing one, drops it.
   const add = useCallback((/** @type {Option} */ option) => update((s) => (
-    s.legs.some((l) => l.key === option.key) || s.legs.length >= MAX_LEGS ? s : { ...s, legs: [...s.legs, { ...option, userOdds: null }] }
+    s.legs.some((l) => l.key === option.key) || s.legs.length >= MAX_LEGS ? s : { ...s, totalOdds: null, legs: [...s.legs, { ...option, userOdds: null }] }
   )), [update])
-  const remove = useCallback((/** @type {string} */ key) => update((s) => ({ ...s, legs: s.legs.filter((l) => l.key !== key) })), [update])
+  const remove = useCallback((/** @type {string} */ key) => update((s) => ({ ...s, totalOdds: null, legs: s.legs.filter((l) => l.key !== key) })), [update])
   const toggle = useCallback((/** @type {Option} */ option) => {
     if (slipRef.current.legs.some((l) => l.key === option.key)) remove(option.key)
     else add(option)
   }, [add, remove])
   /** Swap a leg for another selection (e.g. a different market on the same match). */
   const replace = useCallback((/** @type {string} */ key, /** @type {Option} */ option) => update((s) => ({
-    ...s, legs: s.legs.map((l) => (l.key === key ? { ...option, userOdds: null } : l)),
+    ...s, totalOdds: null, legs: s.legs.map((l) => (l.key === key ? { ...option, userOdds: null } : l)),
   })), [update])
   const setUserOdds = useCallback((/** @type {string} */ key, /** @type {unknown} */ value) => setSlip((s) => ({
-    ...s, legs: s.legs.map((l) => (l.key === key ? { ...l, userOdds: isValidOdds(value) ? value : null } : l)),
+    ...s, totalOdds: null, legs: s.legs.map((l) => (l.key === key ? { ...l, userOdds: isValidOdds(value) ? value : null } : l)),
   })), [])
   const setStake = useCallback((/** @type {unknown} */ value) => setSlip((s) => ({ ...s, stake: isValidStake(value) ? value : null })), [])
   const setCurrency = useCallback((/** @type {string} */ c) => setSlip((s) => ({ ...s, currency: CURRENCIES.includes(c) ? c : '' })), [])
   const setName = useCallback((/** @type {unknown} */ n) => setSlip((s) => ({ ...s, name: typeof n === 'string' ? n.slice(0, 60) : '' })), [])
   const clear = useCallback(() => commit({ ...EMPTY_SLIP }), [commit])
   /** Replace legs/stake with a slip the assistant built; keeps the edit identity. */
-  const applySlip = useCallback((/** @type {unknown} */ next) => update((s) => ({ ...s, ...sanitizeSlip(next) })), [update])
+  const applySlip = useCallback((/** @type {unknown} */ next) => update((s) => {
+    const clean = sanitizeSlip(next)
+    const same = clean.legs.map((l) => l.key).join() === s.legs.map((l) => l.key).join()
+    return { ...s, totalOdds: same ? s.totalOdds ?? null : null, ...clean }
+  }), [update])
   /** Load legs from elsewhere (e.g. a BetPredict accumulator) as a new, unsaved slip. */
   const loadLegs = useCallback((/** @type {unknown[]} */ legs, name = '') => commit({ ...EMPTY_SLIP, ...sanitizeSlip({ legs }), name: cleanName(name) }), [commit])
 
@@ -394,8 +400,20 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     if (!isValidStake(value)) return false
     const cur = CURRENCIES.includes(currency) ? currency : ''
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, stake: value, currency: cur } : x)))
+    // Also on the slip when this bet is open in the builder: saving it there must not undo this.
+    setSlip((s) => (s.id === id ? { ...s, stake: value, currency: cur } : s))
     return true
   }, [])
+  /** Set the bookmaker's one price for a whole saved bet (null clears it); false when invalid. */
+  const setTotalOdds = useCallback((/** @type {string} */ id, /** @type {number | null} */ odds) => {
+    if (odds != null && !isValidOdds(odds)) return false
+    setSaved((list) => list.map((x) => (x.id === id ? { ...x, totalOdds: odds } : x)))
+    const keysOf = (/** @type {SlipLeg[]} */ legs) => legs.map((l) => l.key).join()
+    const bet = saved.find((x) => x.id === id)
+    // Open in the builder with the same selections: the price goes there too, or saving would remove it.
+    setSlip((s) => (s.id === id && bet && keysOf(s.legs) === keysOf(bet.legs) ? { ...s, totalOdds: odds } : s))
+    return true
+  }, [saved])
   /** Record what the bookmaker paid when a bet was cashed out (null clears it). */
   const setCashOut = useCallback((/** @type {string} */ id, /** @type {number | null} */ amount) => {
     const value = amount == null ? null : Math.round(amount * 100) / 100
@@ -425,9 +443,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   return useMemo(() => ({
     slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
-    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake,
+    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds,
     has: (/** @type {string} */ key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake])
+  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds])
 }
 
 /** @param {string} date */

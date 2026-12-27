@@ -1,11 +1,13 @@
 // Same-match combos (iteration 157): two or three matches with three linked selections each, laid out
 // like a bookmaker's "Build a Bet", with the season's results behind them (shared/match-combos.mjs).
-import { useState } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, Ticket } from 'lucide-react'
 import { EmptyState, ICON } from './ui.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
-import { MIN_GAMES } from '../../shared/match-combos.mjs'
+import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
+import ShareTicket from './ShareTicket.jsx'
+import { useSlipContext } from '../hooks/useSlip.js'
 import { fmtDateShort, fmtKickoff } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
@@ -23,17 +25,25 @@ export const comboText = (t, date) => [
   ...t.parts.map((p) => `${p.home} v ${p.away}: ${t.legs.filter((l) => l.matchId === p.matchId).map((l) => `${l.market} — ${l.pick}`).join(' + ')}`),
 ].join('\n')
 
-/** @param {{ ticket: ComboTicket, slate: import('../../scripts/lib/slate.mjs').SlSlate }} props */
-function ComboCard({ ticket: t, slate }) {
+/** `shared`: a share link named this combo, so the page opens on it.
+ * @param {{ ticket: ComboTicket, slate: import('../../scripts/lib/slate.mjs').SlSlate, go?: (path: string) => void, shared: boolean }} props */
+function ComboCard({ ticket: t, slate, go, shared }) {
   const fmtOdds = useFmtOdds()
   const [msg, setMsg] = useState('')
   const grade = gradeAccumulator(t, slate)
+  const slip = useSlipContext()
+  const ref = useRef(/** @type {HTMLElement | null} */ (null))
+  useEffect(() => { if (shared) ref.current?.scrollIntoView?.({ block: 'start' }) }, [shared])
+  const legs = comboSlipLegs(t, slate.slateDate)
+  const keysOf = (/** @type {Array<{ key?: string }>} */ ls) => ls.map((l) => l.key).sort().join('|')
+  // Already tracked: a placed bet with exactly these selections.
+  const tracked = slip?.saved.some((s) => s.placedAt && keysOf(s.legs) === keysOf(legs))
   const copy = async () => {
     try { await navigator.clipboard.writeText(comboText(t, slate.slateDate)); setMsg('Copied') } catch { setMsg('Copy is not available here') }
   }
   const name = `${t.size}-match combo · Ticket ${t.ticket}`
   return (
-    <article className="acca" aria-label={name}>
+    <article className="acca" aria-label={name} ref={ref}>
       <header className="acca-head">
         <div>
           <h2 className="acca-title">{name}</h2>
@@ -56,14 +66,27 @@ function ComboCard({ ticket: t, slate }) {
       <div className="acca-actions">
         <button type="button" className="btn" onClick={copy}>{msg === 'Copied' ? <Check {...ICON} /> : <Copy {...ICON} />} {msg || 'Copy selections'}</button>
         <span className="sr-only" role="status">{msg}</span>
+        <ShareTicket ticket={{ date: slate.slateDate, size: t.size, ticket: t.ticket, batch: null, combo: true }} />
+        {slip && !tracked && (
+          <button type="button" className="btn" onClick={() => slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' })}>
+            <Ticket {...ICON} /> Track as placed
+          </button>
+        )}
+        {slip && tracked && (
+          <span className="acca-tracked">
+            <Ticket {...ICON} size={14} /> Tracked. Add your bookmaker&apos;s price in the tracker.
+            {go && <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>View in Bet tracker</button>}
+          </span>
+        )}
       </div>
     </article>
   )
 }
 
-/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, today?: string | null }} props */
-export default function MatchCombos({ slate, today }) {
+/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, today?: string | null, go?: (path: string) => void, asked?: { size: number, ticket: number } | null }} props `asked`: the combo a link names */
+export default function MatchCombos({ slate, today, go, asked = null }) {
   const tickets = slate.combos?.tickets ?? []
+  const isAsked = (/** @type {ComboTicket} */ t) => t.size === asked?.size && t.ticket === asked.ticket
   return (
     <>
       <p className="toolbar-note">
@@ -72,7 +95,8 @@ export default function MatchCombos({ slate, today }) {
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
-      {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} />) : today && slate.slateDate > today ? (
+      {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, ticket {asked.ticket}, is not here. A combo is withdrawn if one of its matches is taken off the list.</p>}
+      {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} go={go} shared={isAsked(t)} />) : today && slate.slateDate > today ? (
         <EmptyState title="Combos are posted on the day">
           This day&apos;s combos are built after midnight (Johannesburg time), from the results up to then.
         </EmptyState>

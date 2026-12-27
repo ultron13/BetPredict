@@ -439,7 +439,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
     return (
       <div className="page">
         {daySwitch}
-        <MatchCombos key={slate.slateDate} slate={slate} today={today} />
+        <MatchCombos key={slate.slateDate} slate={slate} today={today} go={go} asked={COMBO_MATCHES.includes(asked) ? { size: asked, ticket: askedTicket || 1 } : null} />
         <Panel title="Combos track record" meta="Same-match combos graded from the settlement ledger over the last 31 days, by matches on the ticket." id="acca-record">
           <TrackRecord rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
         </Panel>

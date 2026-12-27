@@ -33,7 +33,7 @@ import { kickoffText } from '../shared/dates.mjs'
  * @typedef {{ slateDate: string, sports: Array<{ key: string, matches: ToolMatch[] }>, statsMeta?: { status?: string } }} ToolSlate
  * @typedef {{ won?: number, lost?: number, void?: number, n: number, accuracy?: number | null }} SourceRecord
  * @typedef {{ dependence?: { rho?: number | null }, consensusModel?: Parameters<typeof consensusProbability>[2], predictions?: { bySourceSport?: Record<string, Record<string, SourceRecord | undefined> | undefined> }, windowDays?: number, settledDays?: number }} ToolStats
- * @typedef {{ legs: SlipLeg[], stake?: number | null, currency?: string, name?: string }} ToolSlip
+ * @typedef {{ legs: SlipLeg[], stake?: number | null, currency?: string, name?: string, totalOdds?: number | null }} ToolSlip
  * @typedef {{
  *   slate: ToolSlate | null, slip: ToolSlip, sources?: Sources, stats?: ToolStats | null,
  *   retained?: { dates?: string[], slates?: (ToolSlate | null)[], ahead?: (ToolSlate | null)[] } | null,
@@ -392,7 +392,10 @@ async function callTool(name, args, state) {
    * @returns {{ ok: boolean, accumulator: ReturnType<typeof slipView>, note?: string, removed?: string, loaded?: string }}
    */
   const change = (legs, extra = {}) => {
-    state.slip = { ...state.slip, legs, ...extra }
+    // A price for the whole bet belongs to its exact selections (iteration 158).
+    const keys = (/** @type {typeof legs} */ ls) => ls.map((l) => l.key).join()
+    const totalOdds = keys(legs) === keys(state.slip.legs) ? state.slip.totalOdds ?? null : null
+    state.slip = { ...state.slip, totalOdds, legs, ...extra }
     state.changed = true
     return { ok: true, accumulator: slipView(state.slip, state.sources) }
   }
@@ -557,7 +560,7 @@ async function callTool(name, args, state) {
         legs = found.map((o) => strip(/** @type {NonNullable<typeof o>} */ (o)))
       }
       if (!legs.length) return { error: 'No legs: give selection_ids or build an accumulator first.' }
-      const slip = { legs, stake: a.stake ?? state.slip.stake, currency: state.slip.currency }
+      const slip = { legs, stake: a.stake ?? state.slip.stake, currency: state.slip.currency, totalOdds: legs === state.slip.legs ? state.slip.totalOdds ?? null : null }
       return { calculation: slipView(slip, state.sources), accumulator_unchanged: true }
     }
     case 'save_accumulator': {
@@ -587,7 +590,7 @@ async function callTool(name, args, state) {
       const x = await (await state.getDb()).getAccumulator(state.user.id, String(a.id))
       if (!x) return { error: `No saved accumulator with id ${a.id}. Use list_saved_accumulators.` }
       const clean = sanitizeSlip(x)
-      return { loaded: x.name || '(no name)', ...change(clean.legs, { stake: clean.stake, currency: clean.currency }) }
+      return { loaded: x.name || '(no name)', ...change(clean.legs, { stake: clean.stake, currency: clean.currency, totalOdds: clean.totalOdds ?? null }) }
     }
     case 'get_accumulator':
       return { accumulator: slipView(state.slip, state.sources) }

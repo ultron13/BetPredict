@@ -11,7 +11,7 @@
  *   GET /api/stats?days=   accuracy aggregates (match level + prediction level); days = 7, 14 or 31
  *   GET /api/source-record?source=  one source's graded record and its latest picks
  *   GET /api/sports?date=  lightweight sport list + counts for a date
- *   GET  /api/accumulators/history?status=&kind=  BetPredict accumulators in the retained window, graded; kind=mixed: the mixed tickets
+ *   GET  /api/accumulators/history?status=&kind=  BetPredict accumulators in the retained window, graded; kind=mixed: the mixed tickets; kind=combos: the same-match combos
  *   GET  /api/assistant    whether the AI assistant is configured (and which model)
  *   POST /api/assistant    { messages, date?, focusId?, slip?, conversationId? } → grounded reply via OpenRouter;
  *                          the assistant may change the slip with tools and return it.
@@ -598,7 +598,7 @@ export function createApp({
     if (status !== undefined && (typeof status !== 'string' || !HISTORY_STATUS.has(status))) return res.status(400).json({ error: 'invalid_status', message: 'status must be won, lost, void or pending' })
     // kind=mixed: the mixed batches' tickets, without legs; with date and batch, that batch's with legs.
     const { kind = 'daily', date, batch } = req.query
-    if (kind !== 'daily' && kind !== 'mixed') return res.status(400).json({ error: 'invalid_kind', message: 'kind must be daily or mixed' })
+    if (kind !== 'daily' && kind !== 'mixed' && kind !== 'combos') return res.status(400).json({ error: 'invalid_kind', message: 'kind must be daily, mixed or combos' })
     const n = batch === undefined ? undefined : Number(batch)
     const oneBatch = date !== undefined || batch !== undefined
     if (oneBatch && !(kind === 'mixed' && typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAX_BATCHES)) {

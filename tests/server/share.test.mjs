@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
 import { partial } from '../fixtures.mjs'
-import { readShare, sharePath, sharedAppPath } from '../../shared/share.mjs'
+import { readShare, sharePath, shareTitle, sharedAppPath } from '../../shared/share.mjs'
 
 const store = { listDates: async () => { throw new Error('read') }, getSlate: async () => { throw new Error('read') }, getSlates: async () => [], ping: async () => true }
 const app = createApp({ store, log: () => {}, botGuardMode: 'block', siteUrl: 'https://bets.example' })
@@ -16,10 +16,13 @@ describe('share links', () => {
     expect(sharedAppPath(t)).toBe('/accumulators?date=2026-12-27&size=6&ticket=2')
     const m = { ...t, batch: 3 }
     expect(sharedAppPath(m)).toBe('/accumulators?date=2026-12-27&size=6&ticket=2&view=mixed&batch=3')
-    for (const x of [t, m]) expect(readShare(Object.fromEntries(new URL(sharePath(x), 'https://x.y').searchParams))).toEqual(x)
+    const c = { ...t, size: 3, combo: true }
+    expect(sharedAppPath(c)).toBe('/accumulators?date=2026-12-27&size=3&ticket=2&view=combos')
+    expect(shareTitle(c)).toBe('BetPredict 3-match combo · 27 December 2026 · ticket 2')
+    for (const x of [t, m, c]) expect(readShare(Object.fromEntries(new URL(sharePath(x), 'https://x.y').searchParams))).toEqual(x)
   })
   it('refuse anything else', () => {
-    for (const bad of [{ date: '2026-02-30' }, { date: 'x' }, { date: ['2026-12-27'] }, { size: '7' }, { size: undefined }, { ticket: '0' }, { ticket: '1e1' }, { ticket: '"><script>' }, { batch: '' }, { batch: '-1' }]) {
+    for (const bad of [{ date: '2026-02-30' }, { date: 'x' }, { date: ['2026-12-27'] }, { size: '7' }, { size: undefined }, { ticket: '0' }, { ticket: '1e1' }, { ticket: '"><script>' }, { batch: '' }, { batch: '-1' }, { view: 'combos' }, { view: 'combos', size: '2', batch: '1' }, { size: '3' }]) {
       expect(readShare({ ...Q, ...bad }), JSON.stringify(bad)).toBeNull()
     }
   })

@@ -93,10 +93,10 @@ export const MAX_SAVED_PER_USER = 200
 export const MAX_PUSH_DEVICES = 10
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
 /** @type {string[]} */
-export const AUDITED_FIELDS = ['stake', 'cashOut', 'currency', 'placedAt']
+export const AUDITED_FIELDS = ['stake', 'totalOdds', 'cashOut', 'currency', 'placedAt']
 export const MAX_AUDIT = 50
 // B-04: what a user edits. A change to any of these moves the revision; grading does not.
-const EDITED_FIELDS = ['name', 'legs', 'stake', 'currency', 'placedAt', 'cashOut']
+const EDITED_FIELDS = ['name', 'legs', 'stake', 'totalOdds', 'currency', 'placedAt', 'cashOut']
 /** @type {unknown[]} */
 export const ACCA_SOURCES = ['custom', 'betpredict']
 /** @type {unknown[]} */
@@ -644,6 +644,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       name: typeof raw?.name === 'string' ? raw.name.trim().slice(0, 60) : '',
       legs: clean.legs,
       stake: clean.stake,
+      totalOdds: clean.totalOdds ?? null,
       currency: clean.currency,
       placedAt: typeof raw?.placedAt === 'string' && Number.isFinite(Date.parse(raw.placedAt)) ? raw.placedAt : null,
       results: cleanResults(raw?.results, clean.legs),
@@ -720,6 +721,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   function nextAccumulator(a, patch, rev) {
     const t = now()
     const fields = accaFields({ ...a, ...patch })
+    // The price for the whole bet belongs to its exact selections: an edit that changes them
+    // without naming a price (a copy of the app from before iteration 158) drops it.
+    const keys = (/** @type {unknown} */ legs) => (Array.isArray(legs) ? legs : []).map((l) => l?.key).join()
+    if (patch.legs !== undefined && patch.totalOdds === undefined && keys(fields.legs) !== keys(a.legs)) fields.totalOdds = null
     /** @type {Record<string, unknown>} */
     const f2 = fields
     const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(f2[f] ?? null))

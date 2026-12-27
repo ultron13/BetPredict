@@ -395,6 +395,7 @@ describe('API', () => {
     expect(res.body).toEqual([expect.objectContaining({ date: '2026-12-02', size: 1, status: 'pending', pending: 1 })])
     expect((await request(app).get('/api/accumulators/history?status=won')).body).toEqual([])
     expect((await request(app).get('/api/accumulators/history?kind=mixed')).body).toEqual([])
+    expect((await request(app).get('/api/accumulators/history?kind=combos')).body).toEqual([])
     expect((await request(app).get('/api/accumulators/history?kind=mixed&date=2026-12-01&batch=1')).status).toBe(200)
     for (const q of ['kind=weekly', 'kind=mixed&batch=1', 'kind=mixed&date=2026-12-01', 'kind=mixed&date=2026-12-01&batch=99', 'kind=mixed&date=2026-12-01&batch=1.5', 'date=2026-12-01&batch=1', 'kind=mixed&date=x&batch=1']) {
       expect((await request(app).get(`/api/accumulators/history?${q}`)).status, q).toBe(400)

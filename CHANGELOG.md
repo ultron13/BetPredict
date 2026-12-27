@@ -29,6 +29,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- Combos can be tracked as placed and shared by link, and the bet tracker lists them all under *Combos*. A tracked combo takes
+  your bookmaker's one price for the whole bet (*Add odds*); the prices of linked selections are never multiplied.
 - *Combos* on Accumulators: tickets of two or three football matches with three linked selections each, chosen from this
   season's results, with the figures behind them, an estimated chance and their own track record.
 - *Share link* on BetPredict's accumulators: sends a link that opens that exact ticket, with its results. The preview in a

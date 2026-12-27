@@ -37,7 +37,7 @@ export const ACCA_DEFAULT_SIZE = 6
 export const MIN_LEG_PROB = 0.5
 /** Where a leg's probability came from, in words. */
 /** @type {Record<string, string>} */
-export const PROB_FROM_LABEL = { market: 'market', model: 'model', 'market-goals': 'market goal model' }
+export const PROB_FROM_LABEL = { market: 'market', model: 'model', 'market-goals': 'market goal model', season: 'season results' }
 /** @param {string | null | undefined} from */
 export const probFromLabel = (from) => (from == null ? undefined : PROB_FROM_LABEL[from]) ?? from ?? ''
 /** Who backs a leg, in words. @type {Record<Tier, string>} */
