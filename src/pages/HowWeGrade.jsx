@@ -76,7 +76,7 @@ export default function HowWeGrade({ go }) {
           <li>Losing picks stay in the record, and a mark is not changed once given. When we improve a rule, older picks keep the mark they had.</li>
           <li>Past results do not predict future ones.</li>
         </ul>
-        <p className="panel-pad">See the record on {link('/results', 'Results & history')} and {link('/analytics', 'Performance')}.</p>
+        <p className="panel-pad">See the record on {link('/results', 'Results & history')} and {link('/analytics', 'Performance')}, and read {link('/numbers', 'What the numbers mean')}.</p>
       </Panel>
     </div>
   )

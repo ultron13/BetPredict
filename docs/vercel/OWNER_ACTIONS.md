@@ -163,7 +163,7 @@ You asked for previews to have their own database (V-18).
 - **Until then:** previews keep using the production database.
 - **If you would rather pay for Upstash:** say so, and the loop uses Upstash instead.
 
-## OA-11 A persistent production database, and previews' own again · open since 2026-12-17
+## OA-11 A persistent production database, and previews' own again · open since 2026-12-17; the owner chose on 2026-12-27 to wait until the app is fully built
 
 Production was moved to the free Redis Cloud database on 2026-12-17, after Upstash's free
 quota ran out (`docs/VERCEL_DATABASE.md`). That database is a stopgap:

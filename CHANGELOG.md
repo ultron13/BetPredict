@@ -28,6 +28,8 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- New page "What the numbers mean": chance, the bookmaker's margin, value (EV), accumulators, small samples and closing
+  prices, in plain words with worked examples.
 - The two notices can also come to your phone or computer while BetPredict is closed: tick *Also notify this device* under a
   notice you turned on (signed in; on an iPhone, install the app first). None at night, during a break, or on the day a
   tracked bet loses or the day after.

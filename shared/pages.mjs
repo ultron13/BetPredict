@@ -17,4 +17,4 @@ export const LEGAL_PUBLISHED = /** @type {boolean} */ (false)
  */
 export const TERMS_VERSION = '2026-12-25'
 
-export const PAGE_PATHS = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/sources', '/source-record', '/health', '/admin', '/responsible-gambling', ...(LEGAL_PUBLISHED ? LEGAL_PATHS : [])]
+export const PAGE_PATHS = ['/', '/predictions', '/sports', '/insights', '/accumulators', '/builder', '/tracker', '/results', '/analytics', '/how-we-grade', '/numbers', '/sources', '/source-record', '/health', '/admin', '/responsible-gambling', ...(LEGAL_PUBLISHED ? LEGAL_PATHS : [])]

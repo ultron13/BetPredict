@@ -87,7 +87,7 @@ Send these first: other people's answers take the longest.
   [terms](https://vercel.com/legal/terms) limit to personal or non-commercial use. Paid plans, affiliate links,
   adverts, or paying someone to build it all count or may count. *Done when:* the project is on Pro, or Vercel has
   confirmed in writing that Hobby is fine.
-- [ ] **3.2 A database that survives a restart. Blocker.** Production uses a free Redis Cloud plan that keeps everything
+- [ ] **3.2 A database that survives a restart. Blocker.** *You decided on 27 December 2026 to leave this until the app is fully built.* Production uses a free Redis Cloud plan that keeps everything
   in memory only. A restart loses every account, saved bet **and self-exclusion break** made since the daily
   04:15 backup. Choose one of the two paid options under OA-11 in [OWNER_ACTIONS.md](vercel/OWNER_ACTIONS.md);
   Claude then moves the data. *Done when:* the plan has persistence on and a restore has been rehearsed on it.
