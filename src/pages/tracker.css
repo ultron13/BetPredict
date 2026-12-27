@@ -21,3 +21,8 @@
   .acca-history td[data-label]::before { content: attr(data-label) ' '; color: var(--ink-3); }
   .history-more .btn { min-height: 44px; }
 }
+
+.spend-limit { display: grid; gap: 8px; padding: 0 0 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.spend-limit p, .spend-limit h3 { margin: 0; }
+.spend-limit progress { width: min(100%, 360px); accent-color: var(--ink-2); }
+.spend-limit-actions { display: flex; flex-wrap: wrap; gap: 8px; }

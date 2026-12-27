@@ -67,6 +67,7 @@ export default function ResponsibleGambling() {
       <Panel title="Keeping it under control" id="rg-2">
         <ul className="prose-list">
           <li>Decide on a budget before you start, and stop when it is spent.</li>
+          <li>In the Bet tracker you can set your own monthly limit and see the stakes you track against it. It is a reminder, not a block.</li>
           <li>Never chase losses: a bigger stake to win it back usually makes the loss bigger.</li>
           <li>Set deposit, loss and time limits with your bookmaker; licensed bookmakers must offer them.</li>
           <li>Take breaks, and don't bet when you are upset, under pressure or have been drinking.</li>

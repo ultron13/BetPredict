@@ -4,7 +4,8 @@ import { readProblem } from '../../shared/problem.mjs'
 /**
  * The signed-in account as the server describes it (server/auth.mjs `publicUser` and `userView`).
  * @typedef {{ id: string, email: string, role?: string, mfaEnabled?: boolean, mfaRecoveryLeft?: number,
- *   adminMfaRequired?: boolean, termsDue?: 'first' | 'changed', createdAt?: string, excludedUntil?: string }} AuthUser
+ *   adminMfaRequired?: boolean, termsDue?: 'first' | 'changed', createdAt?: string, excludedUntil?: string,
+ *   spendLimit?: import('../../shared/spend-limit.mjs').SpendLimit }} AuthUser
  */
 
 export class AuthError extends Error {
@@ -87,6 +88,9 @@ export const changeEmail = async (email, password, code) => (await post('/api/au
 /** B-22: deletes the account and everything saved to it. */
 /** @param {string} password */
 export const deleteAccount = (password) => send('DELETE', '/api/auth/me', { password })
+/** The person's own monthly limit: set, removed, or looked at again. */
+/** @param {{ amount: number, currency: string } | { remove: true } | { reviewed: true }} change @returns {Promise<AuthUser>} */
+export const setSpendLimit = async (change) => (await post('/api/auth/spend-limit', change)).user
 /** Everything stored about the account, without its secrets (server/account-export.mjs). */
 /** @param {string} password @returns {Promise<Record<string, unknown>>} */
 export const exportAccount = (password) => post('/api/auth/export', { password })

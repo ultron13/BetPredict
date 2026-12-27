@@ -11,6 +11,7 @@ import { CURRENCIES, MAX_STAKE, fmtMoney as money, parseDecimal, gradeWithStored
 import { BET_PERIODS, betsInPeriod, betHighlights, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
+import SpendLimit from '../components/SpendLimit.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtInt, fmtPct, fmtProb } from '../lib/format.js'
@@ -721,6 +722,7 @@ export default function Tracker({ slate, go }) {
       <p className="print-only print-head">BetPredict bet tracker report · printed {fmtDateTime(new Date().toISOString())}</p>
       <Panel title={<><Ticket {...ICON} /> My bets</>} meta={signedIn ? 'Saved accumulators you marked as placed, graded from final scores. They are kept in your account.' : 'Saved accumulators you marked as placed, graded from final scores. They are stored in this browser: back them up, or sign in to keep them in your account.'} id="mybets-title" actions={<BackupControls />}>
         <SyncNotice slipApi={slipApi} />
+        {slipApi && <SpendLimit saved={slipApi.saved} go={go} />}
         <MyBets slate={slate} go={go} />
       </Panel>
       <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
