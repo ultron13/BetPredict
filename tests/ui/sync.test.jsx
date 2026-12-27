@@ -272,7 +272,7 @@ describe('accumulators client', () => {
       return res({ id: 'b', name: 'X', legs: [], createdAt: 'c' }, 201)
     })
     vi.stubGlobal('fetch', fn)
-    expect(await remoteAccumulators.list()).toEqual([{ id: 'a', name: 'Untitled', legs: [], stake: null, currency: '', placedAt: null, cashOut: null, savedAt: 't', results: { k: 'won' }, source: 'custom', rev: null }])
+    expect(await remoteAccumulators.list()).toEqual([{ id: 'a', name: 'Untitled', legs: [], stake: null, totalOdds: null, currency: '', placedAt: null, cashOut: null, savedAt: 't', results: { k: 'won' }, source: 'custom', rev: null }])
     expect((await remoteAccumulators.create({ name: 'X', legs: [], source: 'betpredict', results: { k: 'won' } })).savedAt).toBe('c')
     const sent = JSON.parse(fn.mock.calls[1][1].body)
     expect(sent).toMatchObject({ name: 'X', source: 'betpredict' })

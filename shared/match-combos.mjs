@@ -10,6 +10,7 @@
 // Only selections a final score settles: no source BetPredict may use lists cards, corners or when
 // a goal was scored ("2 up"), so such a selection could be neither estimated nor graded.
 import { scoreMatrix, jointProb } from './models/score-matrix.mjs'
+import { selectionKey, slipGroup } from './slip.mjs'
 
 /** Games each side must have played this season before its results say much. */
 export const MIN_GAMES = 6
@@ -30,7 +31,7 @@ export const COMBO_TICKETS = 3
  * @typedef {import('./models/score-matrix.mjs').MarketSpec} MarketSpec
  * @typedef {{ market: string, pick: string, prob: number }} ComboPick
  * @typedef {{ matchId: string, sport: 'football', home: string, away: string, kickoff: string | null, kickoffUtc?: string }} ComboMatch
- * @typedef {ComboMatch & { prob: number, competition: string | null, records: { home: SideRecord, away: SideRecord } }} ComboPart
+ * @typedef {ComboMatch & { prob: number, goals?: { lambda: number, mu: number, rho: number }, competition: string | null, records: { home: SideRecord, away: SideRecord } }} ComboPart
  * @typedef {{ id: string, status: 'built', size: number, ticket: number, legs: Array<ComboMatch & ComboPick>, parts: ComboPart[],
  *   combinedProb: number, fairOdds: number }} ComboTicket `size`: its matches
  * @typedef {{ builtAt: string, tickets: ComboTicket[] }} Combos
@@ -66,6 +67,20 @@ export function seasonRates(results, home, away) {
   if (Math.min(h.record.games, a.record.games) < MIN_GAMES) return null
   const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000
   return { avgHome: r3(avgHome), avgAway: r3(avgAway), lambda: r3(avgHome * h.attack * a.defence), mu: r3(avgAway * a.attack * h.defence), home: h.record, away: a.record }
+}
+
+/**
+ * A combo's selections for the bet tracker. They carry no price: their fair odds cannot be
+ * multiplied (three linked selections), and the bookmaker gives one price for the whole ticket.
+ * The goals behind the estimate go along, so the bet shows the same joint chance.
+ * @param {ComboTicket} ticket @param {string} date its slate's
+ */
+export function comboSlipLegs(ticket, date) {
+  return ticket.legs.map((l) => {
+    const goals = ticket.parts.find((p) => p.matchId === l.matchId)?.goals
+    const leg = { ...l, date, group: slipGroup(l.market), backers: [], tier: 'derived', probFrom: 'season', odds: null, oddsKind: null, ...(goals ? { goals } : {}) }
+    return { ...leg, key: selectionKey(leg) }
+  })
 }
 
 /** @typedef {{ spec: MarketSpec, market: string, pick: string }} Option */
@@ -135,7 +150,7 @@ export function buildCombos(slate, { now }) {
     if (!combo) return []
     /** @type {ComboMatch} */
     const match = { matchId: m.id, sport: 'football', home: m.home, away: m.away, kickoff: m.kickoff ?? null, kickoffUtc: m.kickoffUtc }
-    return [{ part: { ...match, prob: combo.prob, competition: stats.competition?.name ?? null, records: { home: stats.rates.home, away: stats.rates.away } }, legs: combo.picks.map((p) => ({ ...match, ...p })) }]
+    return [{ part: { ...match, prob: combo.prob, goals: { lambda: stats.rates.lambda, mu: stats.rates.mu, rho: 0 }, competition: stats.competition?.name ?? null, records: { home: stats.rates.home, away: stats.rates.away } }, legs: combo.picks.map((p) => ({ ...match, ...p })) }]
   }).sort((a, b) => b.part.prob - a.part.prob || a.part.matchId.localeCompare(b.part.matchId))
   return COMBO_MATCHES.flatMap((size) => Array.from({ length: Math.min(COMBO_TICKETS, Math.floor(found.length / size)) }, (_, i) => {
     const chosen = found.slice(i * size, (i + 1) * size)

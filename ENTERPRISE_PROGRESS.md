@@ -1541,6 +1541,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Combos in the bet tracker, its history and share links (iteration 158, 2026-12-27).** A tracked combo's legs carry no
+  price: multiplying three linked fair prices would overstate the return. A saved bet can now hold one price for all of it
+  (`totalOdds`, in `slipSummary`, `settleSlip`, the database's audit trail and revision, sync and backup), entered with *Add
+  odds* in the tracker; without one a won bet shows no return. With a void match the return stays open (bookmakers re-price),
+  to be recorded as a cash-out. Changing a selection in the builder drops the price. The ticket keeps the goals behind it, so
+  the tracked bet shows the same joint chance. `/share?...&view=combos` opens on its combo or says it is not here;
+  `/api/accumulators/history?kind=combos`. Tests: `tests/shared/combo-bets.test.mjs`, tracker, match-combos and share tests, e2e.
 - [x] **Same-match combos from the season's results (iteration 157, 2026-12-27).** Owner's request, with a bookmaker's "Build
   a Bet" as the example. `shared/match-combos.mjs`: attack and defence from this season's results (14 average games mixed
   in), a score matrix, and three non-redundant selections per match by their lift over an average match; two or three
@@ -1551,7 +1558,7 @@ running fully in production. Not out of scope; not to be started early.
   Not included: cards, corners and "2 up". On the same data a team-history model for cards hardly beat the league average
   (over 2.5 cards: 0.1872 against 0.1892; both teams carded: 0.1777 against 0.1746, worse), and the live site has no
   permitted source to estimate or grade them. Found on the way: `settleTip` voided every Double Chance pick; fixed.
-  New debt: a combo cannot be tracked as placed, shared by link or listed in the tracker's history; cards need a data source.
+  New debt: a combo cannot be tracked as placed, shared by link or listed in the tracker's history (closed in 158); cards need a data source.
 - [x] **Share link for accumulators (iteration 156, 2026-12-27).** PRODUCT_FEATURES 10. *Share link* on a posted ticket (not a
   provisional one, which still changes) gives `/share?date&size&ticket[&batch]`: `server/share.mjs` answers with a title and the
   site's picture for a chat preview, and `public/share.js` opens the ticket. No pick, price or chance in the preview, and no

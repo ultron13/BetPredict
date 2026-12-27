@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
-import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import Tracker, { sortBets, historyCsv } from '../../src/pages/Tracker.jsx'
 import Builder from '../../src/pages/Builder.jsx'
@@ -330,6 +330,46 @@ describe('Bet tracker', () => {
     expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))[0]).toMatchObject({ stake: 25.5, currency: '£' })
     // With a stake, a cash-out can now be recorded.
     expect(within(mine).getByRole('button', { name: 'Record a cash-out for BetPredict 6-selection' })).toBeInTheDocument()
+  })
+
+  it('takes one price for a bet whose linked selections have none, and changes or removes it (iteration 158)', async () => {
+    const legs = [leg('w', 'Arsenal', 'Chelsea', null), { ...leg('w', 'Arsenal', 'Chelsea', null), market: 'Total Goals', pick: 'Over 1.5' }]
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('c', 'Combo', legs)]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const mine = screen.getByRole('region', { name: 'My bets' })
+    const row = () => within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row')[1]
+    expect(row()).toHaveTextContent('2/2 won')
+    expect(row()).not.toHaveTextContent('R350.00')
+    await userEvent.click(within(mine).getByRole('button', { name: /^Add odds ?to Combo$/ }))
+    const input = within(mine).getByLabelText('Total odds (decimal)')
+    await userEvent.type(input, '1{Enter}')
+    expect(within(mine).getByRole('alert')).toHaveTextContent('Enter decimal odds from 1.01 to 1000')
+    await userEvent.clear(input)
+    await userEvent.type(input, '3,5{Enter}')
+    expect(row()).toHaveTextContent('R350.00')
+    expect(JSON.parse(window.localStorage.getItem(SAVED_KEY))[0]).toMatchObject({ totalOdds: 3.5 })
+    // Opened in the builder, the price goes with the bet until its selections change.
+    act(() => api.open('c'))
+    expect(api.slip.totalOdds).toBe(3.5)
+    act(() => api.applySlip({ legs: api.slip.legs, stake: 50, currency: 'R' }))
+    expect(api.slip).toMatchObject({ totalOdds: 3.5, stake: 50 })
+    act(() => api.remove(api.slip.legs[1].key))
+    expect(api.slip.totalOdds).toBeNull()
+    await userEvent.click(within(mine).getByRole('button', { name: /edit the odds of Combo/ }))
+    await userEvent.click(within(mine).getByRole('button', { name: 'Remove odds' }))
+    expect(row()).not.toHaveTextContent('R350.00')
+  })
+
+  it('lists the combos apart, by their matches (iteration 158)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => json(String(url).includes('kind=combos') ? [{ ...HISTORY[1], size: 3, ticket: 2 }] : HISTORY)))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const hist = screen.getByRole('region', { name: 'BetPredict accumulator history' })
+    await userEvent.click(within(hist).getByRole('button', { name: 'Combos' }))
+    expect(await within(hist).findByText('3 matches · ticket 2')).toBeInTheDocument()
+    expect(within(hist).getByText(/0 of 1 settled combos won/)).toBeInTheDocument()
+    expect(within(hist).getByRole('button', { name: /Show legs of ticket 2 of the 3-match combo/ })).toBeInTheDocument()
   })
 
   it('lists every BetPredict accumulator, not the winners first (iteration 89), and can filter them, with legs', async () => {

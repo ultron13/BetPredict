@@ -7,13 +7,13 @@ export { ApiError as SyncError }
 
 /**
  * A saved accumulator as the app keeps it (useSlip.js) and as the server sends it.
- * @typedef {{ id?: string, name?: string | null, legs?: unknown[], stake?: number | null, currency?: string | null,
+ * @typedef {{ id?: string, name?: string | null, legs?: unknown[], stake?: number | null, totalOdds?: number | null, currency?: string | null,
  *   placedAt?: string | null, cashOut?: unknown, results?: Record<string, unknown>, source?: string | null,
  *   rev?: unknown, updatedAt?: string | null, createdAt?: string | null }} SavedAcca
  */
 
 /** Fields the server stores; results are graded on the server and never sent. @param {SavedAcca} s */
-export const syncFields = (s) => ({ name: s.name ?? '', legs: s.legs ?? [], stake: s.stake ?? null, currency: s.currency ?? '', placedAt: s.placedAt ?? null, cashOut: s.cashOut ?? null })
+export const syncFields = (s) => ({ name: s.name ?? '', legs: s.legs ?? [], stake: s.stake ?? null, totalOdds: s.totalOdds ?? null, currency: s.currency ?? '', placedAt: s.placedAt ?? null, cashOut: s.cashOut ?? null })
 
 /**
  * A server accumulator in the shape the app keeps saved accumulators in. Its legs, stake and
@@ -21,7 +21,7 @@ export const syncFields = (s) => ({ name: s.name ?? '', legs: s.legs ?? [], stak
  * placed date and cash-out amount, and only text grades are kept from its results.
  */
 export const fromServer = (/** @type {SavedAcca} */ a) => ({
-  ...syncFields(a), ...sanitizeSlip(a), id: String(a.id), name: a.name || 'Untitled', savedAt: a.updatedAt ?? a.createdAt ?? null,
+  ...syncFields(a), totalOdds: null, ...sanitizeSlip(a), id: String(a.id), name: a.name || 'Untitled', savedAt: a.updatedAt ?? a.createdAt ?? null,
   placedAt: typeof a.placedAt === 'string' ? a.placedAt : null, cashOut: isValidCashOut(a.cashOut) ? a.cashOut : null,
   results: /** @type {Record<string, string>} */ (Object.fromEntries(Object.entries(a.results ?? {}).filter(([, v]) => typeof v === 'string'))),
   source: a.source ?? 'custom', rev: typeof a.rev === 'number' && Number.isInteger(a.rev) ? a.rev : null,

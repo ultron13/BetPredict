@@ -7,7 +7,7 @@ import { RgLink } from '../components/rg.jsx'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
-import { CURRENCIES, MAX_STAKE, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
+import { CURRENCIES, MAX_ODDS, MAX_STAKE, MIN_ODDS, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
 import { BET_PERIODS, betsInPeriod, betHighlights, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
@@ -291,7 +291,15 @@ function MyBets({ slate, go }) {
                   <td className="strong">{b.name}</td>
                   <td className="num">{fmtDateTime(b.placedAt)}</td>
                   <td className="ta-r num">{b.grades.filter((g) => g === 'won').length}/{b.legs.length} won</td>
-                  <td className="ta-r num">{b.summary.combinedOdds != null ? fmtOdds(b.summary.combinedOdds) : '—'}</td>
+                  <td className="ta-r num">
+                    {b.summary.combinedOdds != null && b.totalOdds == null ? fmtOdds(b.summary.combinedOdds) : (
+                      <button
+                        type="button" className="btn btn--ghost" aria-expanded={editing === `odds:${b.id}`}
+                        onClick={() => setEditing(editing === `odds:${b.id}` ? null : `odds:${b.id}`)}
+                      >{b.totalOdds != null ? <>{fmtOdds(b.totalOdds)}<span className="sr-only">, edit the odds of {b.name}</span></> : <>Add odds<span className="sr-only"> to {b.name}</span></>}</button>
+                    )}
+                    {b.summary.combinedOdds == null && <span className="print-only">No odds</span>}
+                  </td>
                   <td className="ta-r num">
                     {b.stake != null ? money(b.stake, b.currency) : (
                       <button
@@ -321,6 +329,11 @@ function MyBets({ slate, go }) {
                     )}
                   </td>
                 </tr>
+                {editing === `odds:${b.id}` && (
+                  <tr className="cashout-row">
+                    <td colSpan={9}><OddsForm bet={b} onDone={() => setEditing(null)} /></td>
+                  </tr>
+                )}
                 {editing === `cash:${b.id}` && (
                   <tr className="cashout-row">
                     <td colSpan={9}><CashOutForm bet={b} onDone={() => setEditing(null)} /></td>
@@ -353,8 +366,9 @@ function MyBets({ slate, go }) {
         </TableScroll>
       )}
       <p className="acca-note">
-        Returns use your own price for a leg when you entered one, otherwise the slate price, which may be a model or estimated fair price.
-        A void leg counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
+        A bet with one price for all of it pays that price when every leg wins; if one of its legs is void, bookmakers set a new price, so record what you received as a cash-out.
+        Otherwise returns use your own price for a leg when you entered one, or else the slate price, which may be a model or estimated fair price.
+        There, a void leg counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
         Tracked bets are kept {where}.
       </p>
     </>
@@ -424,6 +438,37 @@ function StakeForm({ bet, fallbackCurrency, onDone }) {
       <button type="button" className="btn btn--ghost" onClick={onDone}>Cancel</button>
       <p id={`${id}-hint`} className={error ? 'form-error' : 'muted'} role={error ? 'alert' : undefined}>
         {error || 'What you staked at your bookmaker. Returns and profit / loss then count this bet.'}
+      </p>
+    </form>
+  )
+}
+
+/** The bookmaker's one price for a whole bet, as given for linked selections (iteration 158). */
+/** @param {{ bet: Bet, onDone: () => void }} props */
+function OddsForm({ bet, onDone }) {
+  const { setTotalOdds } = useSlipContext()
+  const [value, setValue] = useState(bet.totalOdds != null ? String(bet.totalOdds) : '')
+  const [error, setError] = useState('')
+  const id = `odds-${bet.id}`
+  const submit = (/** @type {import('react').FormEvent} */ e) => {
+    e.preventDefault()
+    const n = parseDecimal(value)
+    if (n == null || !setTotalOdds(bet.id, n)) { setError(`Enter decimal odds from ${MIN_ODDS} to ${MAX_ODDS}, for example 4.50.`); return }
+    onDone()
+  }
+  return (
+    <form className="cashout-form" onSubmit={submit} aria-label={`Odds for ${bet.name}`}>
+      <label htmlFor={id}>Total odds (decimal)</label>
+      <input
+        id={id} type="text" inputMode="decimal" autoComplete="off" value={value} autoFocus
+        onChange={(e) => { setValue(e.target.value); setError('') }}
+        aria-invalid={error ? 'true' : undefined} aria-describedby={`${id}-hint`}
+      />
+      <button type="submit" className="btn">Save odds</button>
+      {bet.totalOdds != null && <button type="button" className="btn" onClick={() => { setTotalOdds(bet.id, null); onDone() }}>Remove odds</button>}
+      <button type="button" className="btn btn--ghost" onClick={onDone}>Cancel</button>
+      <p id={`${id}-hint`} className={error ? 'form-error' : 'muted'} role={error ? 'alert' : undefined}>
+        {error || 'The price your bookmaker gave for the whole bet. Selections from one match are linked, so their prices are not multiplied.'}
       </p>
     </form>
   )
@@ -530,16 +575,16 @@ function LazyLegs({ a, loadLegs }) {
   return <HistoryLegs legs={legs} />
 }
 
-/** @param {{ a: HistoryAcca, loadLegs: (a: HistoryAcca) => Promise<HistoryLeg[]> }} props */
-function HistoryRow({ a, loadLegs }) {
+/** @param {{ a: HistoryAcca, combo: boolean, loadLegs: (a: HistoryAcca) => Promise<HistoryLeg[]> }} props */
+function HistoryRow({ a, combo, loadLegs }) {
   const fmtOdds = useFmtOdds()
   const [open, setOpen] = useState(false)
-  const which = `${a.ticket ? `ticket ${a.ticket} of ` : ''}${a.batch ? `mixed batch ${a.batch}, ` : ''}the ${a.size}-selection accumulator of ${fmtDateShort(a.date)}`
+  const which = `${a.ticket ? `ticket ${a.ticket} of ` : ''}${a.batch ? `mixed batch ${a.batch}, ` : ''}the ${a.size}-${combo ? 'match combo' : 'selection accumulator'} of ${fmtDateShort(a.date)}`
   return (
     <>
       <tr className={a.status === 'won' ? 'is-won' : ''}>
         <td className="num">{fmtDateShort(a.date)}</td>
-        <td className="num">{a.size} legs{a.batch ? ` · batch ${a.batch}` : ''}{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
+        <td className="num">{a.size} {combo ? 'matches' : 'legs'}{a.batch ? ` · batch ${a.batch}` : ''}{a.ticket ? ` · ticket ${a.ticket}` : ''}</td>
         <td><ResultBadge status={a.status} /></td>
         <td className="ta-r num" data-label="Fair odds">{fmtOdds(a.fairOdds)}</td>
         <td className="num" data-label="Chance">{oneIn(a.combinedProb)}</td>
@@ -560,20 +605,28 @@ function HistoryRow({ a, loadLegs }) {
 /** Accumulators listed at a time: the 31-day window holds 700 or more (T-2, 2026-12-22). */
 export const HISTORY_PAGE = 50
 
-/** @typedef {'daily' | 'mixed'} HistoryKind */
+/** @typedef {'daily' | 'mixed' | 'combos'} HistoryKind */
 
-/** The daily accumulators and the mixed ones, listed apart: mixed batches reuse selections, so one count would mislead. */
+/** @type {Record<HistoryKind, { label: string, name: string, note: string }>} */
+const KINDS = {
+  daily: { label: 'Daily', name: 'daily accumulators', note: 'Built from one day\u2019s matches.' },
+  mixed: { label: 'Mixed', name: 'mixed accumulators', note: 'Built from up to three days\u2019 matches, listed under the day they were posted. Batches often share selections, so many win or lose together.' },
+  combos: { label: 'Combos', name: 'combos', note: 'Three linked selections per match, from this season\u2019s results. The size is the number of matches.' },
+}
+
+/** The daily accumulators, the mixed ones and the combos, listed apart: mixed batches reuse selections, so one count would mislead. */
 function AccaHistory() {
   const [kind, setKind] = useState(/** @type {HistoryKind} */ ('daily'))
   return (
     <>
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Kind of accumulator">
-          <button type="button" aria-pressed={kind === 'daily'} className={kind === 'daily' ? 'is-on' : ''} onClick={() => setKind('daily')}>Daily</button>
-          <button type="button" aria-pressed={kind === 'mixed'} className={kind === 'mixed' ? 'is-on' : ''} onClick={() => setKind('mixed')}>Mixed</button>
+          {/** @type {HistoryKind[]} */ (Object.keys(KINDS)).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)}>{KINDS[k].label}</button>
+          ))}
         </div>
         <p className="toolbar-note">
-          {kind === 'daily' ? 'Built from one day\u2019s matches.' : 'Built from up to three days\u2019 matches, listed under the day they were posted. Batches often share selections, so many win or lose together.'}
+          {KINDS[kind].note}
         </p>
       </div>
       <HistoryList key={kind} kind={kind} />
@@ -590,7 +643,7 @@ function HistoryList({ kind }) {
   const [filter, setFilter] = useState('all')
   useEffect(() => {
     const ctrl = new AbortController()
-    fetchJson(kind === 'mixed' ? '/api/accumulators/history?kind=mixed' : '/api/accumulators/history', { signal: ctrl.signal })
+    fetchJson(kind === 'daily' ? '/api/accumulators/history' : `/api/accumulators/history?kind=${kind}`, { signal: ctrl.signal })
       .then((rows) => { if (!ctrl.signal.aborted) setState({ status: Array.isArray(rows) ? 'ready' : 'error', rows: Array.isArray(rows) ? /** @type {HistoryAcca[]} */ (rows) : [] }) })
       .catch((/** @type {unknown} */ e) => { if (!(e && typeof e === 'object' && 'name' in e && e.name === 'AbortError')) setState({ status: 'error', rows: [] }) })
     return () => ctrl.abort()
@@ -623,9 +676,9 @@ function HistoryList({ kind }) {
     <>
       <div className="toolbar">
         <Filter label="Filter accumulator history" value={filter} onChange={(v) => { setFilter(v); setLimit(HISTORY_PAGE) }} counts={counts} />
-        <ExportButton label="Export CSV" onClick={() => downloadText(`betpredict-${kind === 'mixed' ? 'mixed-' : ''}accumulator-history.csv`, historyCsv(rows))} />
+        <ExportButton label="Export CSV" onClick={() => downloadText(`betpredict-${kind === 'daily' ? '' : `${kind}-`}accumulator-history.csv`, historyCsv(rows))} />
         <p className="toolbar-note">
-          {counts.won} of {settled} settled {kind} accumulators won{settled ? ` (${ratePct({ won: counts.won, lost: counts.lost })}, ${nText(settled)})` : ''}.
+          {counts.won} of {settled} settled {KINDS[kind].name} won{settled ? ` (${ratePct({ won: counts.won, lost: counts.lost })}, ${nText(settled)})` : ''}.
         </p>
       </div>
       {rows.length === 0 ? (
@@ -641,7 +694,7 @@ function HistoryList({ kind }) {
                   <th scope="col">Estimated chance</th><th scope="col">Legs</th><th scope="col"><span className="sr-only">Details</span></th>
                 </tr>
               </thead>
-              <tbody>{rows.slice(0, limit).map((a) => <HistoryRow key={`${a.date}|${a.batch ?? ''}|${a.size}|${a.ticket ?? 1}`} a={a} loadLegs={loadLegs} />)}</tbody>
+              <tbody>{rows.slice(0, limit).map((a) => <HistoryRow key={`${a.date}|${a.batch ?? ''}|${a.size}|${a.ticket ?? 1}`} a={a} combo={kind === 'combos'} loadLegs={loadLegs} />)}</tbody>
             </table>
           </TableScroll>
           {rows.length > HISTORY_PAGE && (

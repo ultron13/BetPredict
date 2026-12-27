@@ -176,9 +176,10 @@ export function accumulatorStats(slates, ids = fixtureIdentities(slates), { tick
  * from its slate's ledger with per-leg results. `status` filters ('won', 'lost', …).
  * `kind: 'mixed'` lists the mixed batches' tickets instead (iteration 132), each with its
  * `batch`. There are twice as many of those as daily ones, so their legs come only when one
- * batch is asked for (`date` and `batch`), each with its own day.
+ * batch is asked for (`date` and `batch`), each with its own day. `kind: 'combos'` lists the
+ * same-match combos (iteration 158), whose `size` is their number of matches.
  * @param {StatsSlate[]} slates
- * @param {{ status?: string, kind?: 'daily' | 'mixed', date?: string, batch?: number }} [opts]
+ * @param {{ status?: string, kind?: 'daily' | 'mixed' | 'combos', date?: string, batch?: number }} [opts]
  */
 export function accumulatorHistory(slates, { status = undefined, kind = 'daily', date = undefined, batch = undefined } = {}) {
   const mixed = kind === 'mixed'
@@ -193,7 +194,7 @@ export function accumulatorHistory(slates, { status = undefined, kind = 'daily',
     /** @type {Array<{ a: Ticket, n?: number }>} */
     const tickets = mixed
       ? (slate.mixed?.batches || []).flatMap((b, i) => (b.tickets || []).map((a) => ({ a, n: b.batch ?? i + 1 })))
-      : (slate.accumulators || []).map((a) => ({ a }))
+      : ((kind === 'combos' ? slate.combos?.tickets : slate.accumulators) || []).map((a) => ({ a }))
     for (const { a, n } of tickets) {
       if (a.status !== 'built' || (batch !== undefined && n !== batch)) continue
       const g = gradeAccumulator(a, slate)

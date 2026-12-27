@@ -1,9 +1,10 @@
 // Iteration 157: the Combos view on the Accumulators page.
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import Accumulators from '../../src/pages/Accumulators.jsx'
 import { buildCombos } from '../../shared/match-combos.mjs'
+import { SlipContext, useSlipState } from '../../src/hooks/useSlip.js'
 import { slate, match, partial } from '../fixtures.mjs'
 
 const D = '2026-12-04'
@@ -21,7 +22,42 @@ const show = (s, extra = {}, view = 'view=combos') => {
   return setParams
 }
 
+beforeEach(() => window.localStorage.clear())
+
 describe('Combos', () => {
+  it('tracks a combo as placed, once, as one bet with no price of its own', async () => {
+    const seen = { current: /** @type {ReturnType<typeof useSlipState> | null} */ (null) }
+    const go = vi.fn()
+    function Page() {
+      const slip = useSlipState()
+      seen.current = slip
+      return <SlipContext.Provider value={slip}><Accumulators slate={testSlate()} params={new URLSearchParams('view=combos')} setParams={vi.fn()} stats={partial(null)} go={go} /></SlipContext.Provider>
+    }
+    render(<Page />)
+    await userEvent.click(screen.getByRole('button', { name: 'Track as placed' }))
+    expect(screen.queryByRole('button', { name: 'Track as placed' })).toBeNull()
+    const [bet] = seen.current?.saved ?? []
+    expect(bet).toMatchObject({ source: 'betpredict', name: expect.stringMatching(/^BetPredict 2-match combo · ticket 1 · /) })
+    expect(bet.legs.map((l) => l.odds)).toEqual(Array(6).fill(null))
+    await userEvent.click(screen.getByRole('button', { name: 'View in Bet tracker' }))
+    expect(go).toHaveBeenCalledWith('/tracker')
+  })
+  it('opens on the combo a link names, and says when it is not here', () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    show(testSlate(), {}, 'view=combos&size=2&ticket=1')
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/is not here/)).toBeNull()
+    show(testSlate(), {}, 'view=combos&size=3&ticket=2')
+    expect(screen.getByText(/The 3-match combo, ticket 2, is not here/)).toBeInTheDocument()
+  })
+  it('shares its own link', async () => {
+    show(testSlate())
+    const writeText = vi.fn(async (/** @type {string} */ _t) => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(writeText.mock.calls[0][0]).toMatch(/\/share\?date=2026-12-04&size=2&ticket=1&view=combos$/)
+  })
   it('shows each match with its three selections, their joint chance and the season behind them', () => {
     show(testSlate())
     const card = screen.getByRole('article', { name: '2-match combo · Ticket 1' })
