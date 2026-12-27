@@ -36,7 +36,7 @@ describe('POST /api/auth/spend-limit', () => {
     expect(kept.setAt).toBe(set.body.user.spendLimit.setAt)
     expect(kept.reviewedAt > kept.setAt).toBe(true)
     const file = await s.post('/api/auth/export', { password: PW })
-    expect(JSON.parse(file.text ?? JSON.stringify(file.body)).account.monthlyLimit).toEqual(kept)
+    expect(JSON.parse(file.text ?? JSON.stringify(file.body)).account.spendLimit).toEqual(kept)
     expect(JSON.stringify(publicUser(/** @type {NonNullable<Awaited<ReturnType<typeof s.db.getUser>>>} */ (await s.db.getUser(s.id))))).not.toContain('4321')
     expect(JSON.stringify(s.logged)).not.toContain('4321')
     expect((await s.post('/api/auth/spend-limit', { remove: true })).body.user.spendLimit).toBeUndefined()

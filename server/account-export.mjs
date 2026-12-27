@@ -35,7 +35,7 @@ export async function accountExport(db, user, account) {
   const head = {
     exportedAt: new Date().toISOString(),
     leftOut: LEFT_OUT,
-    account: { ...account, updatedAt: user.updatedAt, lastUsedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], monthlyLimit: user.spendLimit ?? null, break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
+    account: { ...account, updatedAt: user.updatedAt, lastUsedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
     sessions: sessions.map(({ createdAt, expiresAt }) => ({ createdAt, expiresAt })),
     accumulators: accumulators.map(own),
     noticeDevices: devices.map(({ matches, tickets, ticketsSeen, matchesSeen, follow, timeZone, createdAt, updatedAt }) => ({ matches, tickets, ticketsSeen, matchesSeen, follow, timeZone, createdAt, updatedAt })),

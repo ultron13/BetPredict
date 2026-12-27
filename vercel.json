@@ -17,6 +17,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/share",
+      "destination": "/api?__path=share"
+    },
+    {
       "source": "/assets/:path*",
       "destination": "/api?__path=missing-asset"
     }

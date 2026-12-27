@@ -180,6 +180,8 @@
     "src/pages/HowWeGrade.jsx",
     "src/pages/Numbers.jsx",
     "src/components/SpendLimit.jsx",
+    "src/components/ShareTicket.jsx",
+    "server/share.mjs",
     "src/hooks/useSpendLimit.js",
     "src/pages/Legal.jsx",
     "src/pages/SourceRecord.jsx",

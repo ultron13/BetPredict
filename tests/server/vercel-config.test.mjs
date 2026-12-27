@@ -35,6 +35,14 @@ describe('V-1 vercel.json', () => {
     expect(spa.destination).toBe('/index.html')
   })
 
+  it('sends a share link to the function with its values (iteration 156)', async () => {
+    const { restoreApiPath } = await import('../../server/vercel.mjs')
+    expect(config.rewrites.find((/** @type {{ source: string }} */ r) => r.source === '/share')).toEqual({ source: '/share', destination: '/api?__path=share' })
+    const req = { url: '/api?__path=share&date=2026-12-27&size=6' }
+    restoreApiPath(req)
+    expect(req.url).toBe('/api/share?date=2026-12-27&size=6')
+  })
+
   // 2026-12-13: on production a missing /assets file (an old bundle name after a deploy) was
   // answered with index.html, status 200 and the one-year immutable cache header of /assets;
   // /robots.txt and /favicon.ico were index.html too. As in the container route, only page

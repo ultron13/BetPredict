@@ -176,6 +176,52 @@ describe('Accumulators page', () => {
     expect(selectionsText(six(s)).split('\n')[0]).toContain(oneIn(six(s).combinedProb))
   })
 
+  it('shares a posted ticket by its own link, or shows the link when it cannot be copied (iteration 156)', async () => {
+    const s = testSlate()
+    renderPage(s, { size: 6, ticket: 2 })
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Share link' }))
+    const url = `${window.location.origin}/share?date=2026-12-04&size=6&ticket=2`
+    expect(writeText).toHaveBeenCalledWith(url)
+    expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument()
+    writeText.mockRejectedValueOnce(new Error('denied'))
+    await userEvent.click(screen.getByRole('button', { name: 'Link copied' }))
+    expect(screen.getByRole('link', { name: url })).toBeInTheDocument()
+  })
+
+  it("uses a phone's share sheet, and closing it does nothing", async () => {
+    const s = testSlate()
+    const share = vi.fn(async (/** @type {ShareData} */ _d) => {})
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    onTestFinished(() => { Reflect.deleteProperty(navigator, 'share') })
+    renderPage(s)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(share.mock.calls[0]?.[0].url).toMatch(/\/share\?date=2026-12-04&size=6&ticket=1$/)
+    share.mockRejectedValueOnce(Object.assign(new Error('closed'), { name: 'AbortError' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Share link' }))
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('does not share provisional tickets, which still change', () => {
+    const s = testSlate()
+    Object.assign(s.accumulatorsMeta, { provisional: true })
+    renderPage(s)
+    expect(screen.getByRole('button', { name: 'Copy selections' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share link' })).toBeNull()
+  })
+
+  it('a link to a ticket that is not here says which one is shown', () => {
+    renderPage(testSlate(), { size: 6, ticket: 19 })
+    expect(screen.getByText('Ticket 19 is not here. This is ticket 1.')).toBeInTheDocument()
+    cleanup()
+    renderPage(testSlate(), { size: 6, ticket: 1 })
+    expect(screen.queryByText(/is not here/)).toBeNull()
+  })
+
   it('says when copying is not available', async () => {
     renderPage(testSlate())
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })

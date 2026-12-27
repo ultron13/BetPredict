@@ -536,3 +536,20 @@ test('the draft legal pages: a 404 for visitors; for an administrator readable, 
     }
   }
 })
+
+test('a share link opens its own ticket, and Back does not return to the empty page (iteration 156)', async ({ page }) => {
+  await adult(page)
+  await page.goto('/accumulators?size=5&ticket=2')
+  await expect(page.getByRole('heading', { name: '5-selection accumulator · Ticket 2' })).toBeVisible()
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (/** @type {string} */ t) => { document.title = t } } }) })
+  await page.getByRole('button', { name: 'Share link' }).click()
+  await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible()
+  const url = await page.title()
+  expect(url).toMatch(/\/share\?date=\d{4}-\d\d-\d\d&size=5&ticket=2$/)
+  await page.goto('/how-we-grade')
+  await page.goto(url)
+  await expect(page).toHaveURL(/\/accumulators\?date=.*&size=5&ticket=2$/)
+  await expect(page.getByRole('heading', { name: '5-selection accumulator · Ticket 2' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/how-we-grade/)
+})

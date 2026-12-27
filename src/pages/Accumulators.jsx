@@ -107,6 +107,7 @@ function MarketMix({ markets }) {
 
 export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
+import ShareTicket from '../components/ShareTicket.jsx'
 import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
 import NoticeSwitch from '../components/NoticeSwitch.jsx'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
@@ -230,6 +231,10 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
 
       <div className="acca-actions">
         <CopySelections acca={acca} slateDate={slate.slateDate} slates={slates} />
+        {/* Provisional tickets still change: a link could open another one. */}
+        {(batch || !slate.accumulatorsMeta?.provisional) && (
+          <ShareTicket key={acca.id} ticket={{ date: slate.slateDate, size: acca.size, ticket: acca.ticket ?? 1, batch: batch?.batch ?? null }} />
+        )}
         {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
           <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => slip.track(slipLegs, name, { source: 'betpredict' })}>
@@ -399,6 +404,11 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
   const askedTicket = Number(params.get('ticket'))
   const acca = tickets.find((a) => (a.ticket ?? 1) === askedTicket) ?? tickets[0] ?? accas.find((a) => a.size === size)
   const current = acca?.ticket ?? 1
+  // A link names one ticket: when it is not here, say so rather than show another as if it were it.
+  const askedBatch = mixedView && params.get('batch') ? Number(params.get('batch')) : null
+  const missingTicket = acca?.status === 'built' && askedTicket && askedTicket !== current ? `Ticket ${askedTicket} is not here` : ''
+  const missingBatch = askedBatch && batch && batch.batch !== askedBatch ? `Mixed batch ${askedBatch} is not here` : ''
+  const instead = missingBatch ? `batch ${batch?.batch}, ticket ${current}` : `ticket ${current}`
   const perSize = mixedView ? MIXED_TICKETS_PER_SIZE : TICKETS_PER_SIZE
   const shortfall = (tickets[0]?.ticketsBuilt ?? perSize) < perSize ? tickets[0] : null
 
@@ -473,6 +483,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       )}
       {tickets.length === 1 && shortfall?.reason && <p className="toolbar-note">1 of {perSize} tickets: {shortfall.reason}.</p>}
 
+      {(missingBatch || missingTicket) && <p className="toolbar-note" role="note">{missingBatch || missingTicket}. This is {instead}.</p>}
       {acca?.status === 'built' ? (
         <AccumulatorCard acca={acca} slate={slate} go={go} others={mixedView ? aheadSlates : null} batch={mixedView ? batch ?? null : null} />
       ) : (
