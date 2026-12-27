@@ -61,8 +61,8 @@ function ComboCard({ ticket: t, slate }) {
   )
 }
 
-/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate }} props */
-export default function MatchCombos({ slate }) {
+/** @param {{ slate: import('../../scripts/lib/slate.mjs').SlSlate, today?: string | null }} props */
+export default function MatchCombos({ slate, today }) {
   const tickets = slate.combos?.tickets ?? []
   return (
     <>
@@ -71,7 +71,11 @@ export default function MatchCombos({ slate }) {
         so their chance is worked out together. Fair odds are estimates, not bookmaker prices.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
-      {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} />) : (
+      {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} />) : today && slate.slateDate > today ? (
+        <EmptyState title="Combos are posted on the day">
+          This day&apos;s combos are built after midnight (Johannesburg time), from the results up to then.
+        </EmptyState>
+      ) : (
         <EmptyState title="No combos for this date">
           A combo needs at least two football matches, in the 12 competitions with full results, whose teams have each played {MIN_GAMES} games this season.
         </EmptyState>

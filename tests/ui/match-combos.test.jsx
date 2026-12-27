@@ -54,6 +54,11 @@ describe('Combos', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Combos' }))
     expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null, view: null, batch: null })
   })
+  it('says a coming day has none yet, not that it has too few matches', () => {
+    show(slate('2026-12-05', []), { today: D, setDate: vi.fn(), days: [D], upcoming: [] })
+    expect(screen.getByText('Combos are posted on the day')).toBeInTheDocument()
+    expect(screen.queryByText('No combos for this date')).toBeNull()
+  })
   it('has its own record, by matches', () => {
     const row = { built: 4, won: 1, lost: 2, void: 0, pending: 1, settled: 3, accuracy: 1 / 3, legs: { won: 14, lost: 4, void: 0, settled: 18, accuracy: 0.78 } }
     show(testSlate(), { stats: partial({ comboAccumulators: { 2: row } }) })
