@@ -92,6 +92,10 @@ const PRICE_RANK = { bookmaker: 3, quoted: 2, 'model-fair': 1 }
 
 /** @param {unknown} o @returns {o is number} */
 export const isValidOdds = (o) => typeof o === 'number' && Number.isFinite(o) && o >= MIN_ODDS && o <= MAX_ODDS
+/** One price for a whole bet: a long accumulator's goes far beyond one selection's. */
+export const MAX_TOTAL_ODDS = 1_000_000
+/** @param {unknown} o @returns {o is number} */
+export const isValidTotalOdds = (o) => typeof o === 'number' && Number.isFinite(o) && o >= MIN_ODDS && o <= MAX_TOTAL_ODDS
 /** @param {unknown} s @returns {s is number} */
 export const isValidStake = (s) => typeof s === 'number' && Number.isFinite(s) && s > 0 && s <= MAX_STAKE
 
@@ -524,7 +528,7 @@ export const legOdds = (l) => (isValidOdds(l.userOdds) ? l.userOdds : l.odds)
 export function slipSummary({ legs = [], stake = null, totalOdds = null } = {}) {
   const prices = legs.map(legOdds)
   const priced = prices.filter(isValidOdds).length
-  const total = legs.length > 0 && isValidOdds(totalOdds) ? totalOdds : null
+  const total = legs.length > 0 && isValidTotalOdds(totalOdds) ? totalOdds : null
   const complete = legs.length > 0 && (total != null || priced === legs.length)
   // Every price is valid when complete.
   const valid = total != null ? [total] : /** @type {number[]} */ (prices)
@@ -557,7 +561,7 @@ export function slipSummary({ legs = [], stake = null, totalOdds = null } = {}) 
         : `${head}, and without a goal model for ${repeats > 1 ? 'those matches' : 'that match'} there is no estimated chance.`,
     })
   }
-  if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. ${multi.length ? 'A bookmaker gives linked legs one price together: track the bet, then add that price in the Bet tracker.' : "Enter your bookmaker's price to see combined odds."}` })
+  if (legs.length && !complete) warnings.push({ code: 'unpriced', text: `${legs.length - priced} leg${legs.length - priced > 1 ? 's have' : ' has'} no price. ${multi.length ? 'A bookmaker gives linked legs one price together: enter it as Total odds, in the builder or the Bet tracker.' : "Enter your bookmaker's price to see combined odds."}` })
   const fair = (/** @type {SlipLeg} */ l) => !isValidOdds(l.userOdds) && ['model-fair', 'estimate'].includes(l.oddsKind ?? '')
   const estimated = total != null ? 0 : legs.filter(fair).length
   // Only a bookmaker's price carries a margin, so fair prices are left out of it (B-1, 2026-12-22).
@@ -897,7 +901,7 @@ export function slipText(slip, { currency = '', fmtOdds = (o) => o.toFixed(2) } 
     return `${i + 1}. ${l.home} v ${l.away}: ${l.market} — ${l.pick}${isValidOdds(o) ? ` @ ${fmtOdds(o)}` : ''}`
   })
   const money = sum.returns != null ? [`Stake ${fmtMoney(sum.stake, currency)} → potential return ${fmtMoney(sum.returns, currency)}`] : []
-  const note = isValidOdds(slip.totalOdds) ? 'Combined odds are the price entered for the whole bet. Not a guarantee. 18+.' : INDEPENDENCE_NOTE
+  const note = isValidTotalOdds(slip.totalOdds) ? 'Combined odds are the price entered for the whole bet. Not a guarantee. 18+.' : INDEPENDENCE_NOTE
   return [head, ...legs, ...money, ...(sum.combinedOdds != null ? [note] : [])].join('\n')
 }
 
@@ -950,7 +954,7 @@ export function sanitizeSlip(input) {
     // Stored in whole cents (B-01): 10.125 → 10.13; an amount that rounds to 0 is no stake.
     stake: isValidStake(raw?.stake) && isValidStake(normalizeMoney(raw.stake)) ? normalizeMoney(raw.stake) : null,
     currency: oneOf(raw?.currency, CURRENCIES) ?? '',
-    .../** @type {{ totalOdds?: number | null }} */ (legs.length && isValidOdds(raw?.totalOdds) ? { totalOdds: raw.totalOdds } : {}),
+    .../** @type {{ totalOdds?: number | null }} */ (legs.length && isValidTotalOdds(raw?.totalOdds) ? { totalOdds: raw.totalOdds } : {}),
   }
 }
 
@@ -969,7 +973,7 @@ export function settleSlip(slip, grades) {
   const stake = isValidStake(slip?.stake) ? slip.stake : null
   if (stake == null || status === 'pending') return { status, returns: null, profit: null }
   if (grades.includes('lost')) return { status, returns: 0, profit: -stake }
-  if (isValidOdds(slip?.totalOdds) && grades.some((g) => g !== 'void')) {
+  if (isValidTotalOdds(slip?.totalOdds) && grades.some((g) => g !== 'void')) {
     if (grades.some((g) => g !== 'won')) return { status, returns: null, profit: null }
     const returns = fromCents(payoutCents(stake, [['won', slip.totalOdds]]))
     return { status, returns, profit: subMoney(returns, stake) }

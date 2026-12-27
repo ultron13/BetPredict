@@ -1,13 +1,13 @@
 // Bet tracker: the user's placed accumulators (saved slips marked as placed), graded
 // from the settlement ledger, with profit/loss and ROI; and the history of BetPredict's
-// own accumulators, daily and mixed, wins and losses.
+// own accumulators, daily, mixed and combos, wins and losses.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ticket, ListChecks, Calculator, ChevronDown, ChevronUp, Download, Info, Upload, Save, Printer, Banknote, ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { RgLink } from '../components/rg.jsx'
 import { Panel, EmptyState, Figure, ICON, IconButton, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
 import { ResultBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates, backupJson, parseBackup, MAX_SAVED } from '../hooks/useSlip.js'
-import { CURRENCIES, MAX_ODDS, MAX_STAKE, MIN_ODDS, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
+import { CURRENCIES, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, fmtMoney as money, parseDecimal, gradeWithStored, settleTracked, trackerSummary } from '../../shared/slip.mjs'
 import { BET_PERIODS, betsInPeriod, betHighlights, profitSeries, summaryBySize, accaCategories, outcomeHistory } from '../../shared/bet-history.mjs'
 import { ProfitLine } from '../components/charts.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
@@ -453,7 +453,7 @@ function OddsForm({ bet, onDone }) {
   const submit = (/** @type {import('react').FormEvent} */ e) => {
     e.preventDefault()
     const n = parseDecimal(value)
-    if (n == null || !setTotalOdds(bet.id, n)) { setError(`Enter decimal odds from ${MIN_ODDS} to ${MAX_ODDS}, for example 4.50.`); return }
+    if (n == null || !setTotalOdds(bet.id, n)) { setError(`Enter decimal odds from ${MIN_ODDS} to ${fmtInt(MAX_TOTAL_ODDS)}, without thousands separators (for example 4.50).`); return }
     onDone()
   }
   return (
@@ -781,7 +781,7 @@ export default function Tracker({ slate, go }) {
       <Panel title="Saved accumulator outcomes" meta="Every accumulator you saved, placed or not, by result and by category." id="outcomes-title">
         <SavedOutcomes slate={slate} />
       </Panel>
-      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every accumulator BetPredict posted in the last 31 days, daily and mixed, won or lost, graded leg by leg." id="history-title">
+      <Panel title={<><ListChecks {...ICON} /> BetPredict accumulator history</>} meta="Every accumulator BetPredict posted in the last 31 days, daily, mixed and combos, won or lost, graded leg by leg." id="history-title">
         <AccaHistory />
       </Panel>
       <p className="acca-notice">

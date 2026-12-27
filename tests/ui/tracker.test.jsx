@@ -344,7 +344,7 @@ describe('Bet tracker', () => {
     await userEvent.click(within(mine).getByRole('button', { name: /^Add odds ?to Combo$/ }))
     const input = within(mine).getByLabelText('Total odds (decimal)')
     await userEvent.type(input, '1{Enter}')
-    expect(within(mine).getByRole('alert')).toHaveTextContent('Enter decimal odds from 1.01 to 1000')
+    expect(within(mine).getByRole('alert')).toHaveTextContent('Enter decimal odds from 1.01 to 1,000,000')
     await userEvent.clear(input)
     await userEvent.type(input, '3,5{Enter}')
     expect(row()).toHaveTextContent('R350.00')
