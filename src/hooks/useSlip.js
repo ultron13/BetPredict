@@ -4,7 +4,7 @@
 // against what the server holds and sent as create / update / delete. The browser copy
 // is left untouched while signed in, so signing out restores it, and it can be imported.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { sanitizeSlip, cleanResults, isValidCashOut, MAX_LEGS, isValidOdds, isValidStake, CURRENCIES } from '../../shared/slip.mjs'
+import { sanitizeSlip, cleanResults, isValidCashOut, MAX_LEGS, isValidOdds, isValidTotalOdds, isValidStake, CURRENCIES } from '../../shared/slip.mjs'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { loadWithFallback, slateUrls } from '../lib/api.js'
 import { remoteAccumulators, syncFields } from '../lib/accumulators.js'
@@ -327,6 +327,8 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     ...s, totalOdds: null, legs: s.legs.map((l) => (l.key === key ? { ...l, userOdds: isValidOdds(value) ? value : null } : l)),
   })), [])
   const setStake = useCallback((/** @type {unknown} */ value) => setSlip((s) => ({ ...s, stake: isValidStake(value) ? value : null })), [])
+  /** The bookmaker's one price for the whole slip; the legs' prices are then not used. */
+  const setSlipOdds = useCallback((/** @type {unknown} */ value) => setSlip((s) => ({ ...s, totalOdds: isValidTotalOdds(value) ? value : null })), [])
   const setCurrency = useCallback((/** @type {string} */ c) => setSlip((s) => ({ ...s, currency: CURRENCIES.includes(c) ? c : '' })), [])
   const setName = useCallback((/** @type {unknown} */ n) => setSlip((s) => ({ ...s, name: typeof n === 'string' ? n.slice(0, 60) : '' })), [])
   const clear = useCallback(() => commit({ ...EMPTY_SLIP }), [commit])
@@ -406,7 +408,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   }, [])
   /** Set the bookmaker's one price for a whole saved bet (null clears it); false when invalid. */
   const setTotalOdds = useCallback((/** @type {string} */ id, /** @type {number | null} */ odds) => {
-    if (odds != null && !isValidOdds(odds)) return false
+    if (odds != null && !isValidTotalOdds(odds)) return false
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, totalOdds: odds } : x)))
     const keysOf = (/** @type {SlipLeg[]} */ legs) => legs.map((l) => l.key).join()
     const bet = saved.find((x) => x.id === id)
@@ -443,9 +445,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   return useMemo(() => ({
     slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
-    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds,
+    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds,
     has: (/** @type {string} */ key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds])
+  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds])
 }
 
 /** @param {string} date */

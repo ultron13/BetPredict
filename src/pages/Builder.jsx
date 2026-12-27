@@ -145,6 +145,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
 /** @param {{ slate: Slate | null, slipApi: SlipApi, slates: Slates, go?: (path: string) => void }} props */
 function SlipPanel({ slate, slipApi, slates, go }) {
   const fmtOdds = useFmtOdds()
+  const format = useOddsFormat()
   const { slip } = slipApi
   const base = slipSummary(slip)
   const { grades, status } = gradeSlip(slip, slates)
@@ -223,6 +224,10 @@ function SlipPanel({ slate, slipApi, slates, go }) {
                 <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'None'])} onChange={slipApi.setCurrency} />
               </span>
               <NumberField label="Stake" value={slip.stake} placeholder="Enter a stake" onCommit={slipApi.setStake} />
+              <NumberField
+                label={format === 'decimal' ? 'Total odds' : 'Total odds (decimal)'}
+                className={slip.totalOdds != null ? 'is-set' : ''} value={slip.totalOdds} placeholder="Optional" onCommit={slipApi.setSlipOdds}
+              />
             </div>
             <div className="save-row">
               <button type="button" className="btn" onClick={() => doSave(false)}><Save {...ICON} /> {editing ? 'Save changes' : 'Save'}</button>
@@ -248,7 +253,8 @@ function SlipPanel({ slate, slipApi, slates, go }) {
         <Info {...ICON} />
         <span>
           Combined odds multiply the legs' prices and assume the legs are independent; legs from the same match are linked.
-          Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return.
+          Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return,
+          or its one price for the whole bet as Total odds, which replaces the legs' prices until you change a selection or a leg's price.
           A bookmaker's cut grows with every leg: assuming a typical {Math.round(sum.marginPerLeg * 100)}% on one leg, it is about {Math.round(compoundedMargin(sum.marginPerLeg, 4) * 100)}% on four.
           Fair prices have no cut, so they are not counted.
           Estimated chance is not a guarantee. 18+. <RgLink go={go}>Free, confidential help</RgLink>.

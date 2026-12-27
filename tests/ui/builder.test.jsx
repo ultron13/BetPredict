@@ -354,6 +354,36 @@ describe('Builder page', () => {
     expect(stake).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('takes one price for the whole bet, until a selection or a leg price changes (iteration 159)', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    api.add(sel(s, 'm1', 'Match Result', 'Burnley to win'))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    const total = await waitFor(() => within(slip).getByLabelText('Total odds'))
+    const fig = (dt) => within(slip).getByText(dt, { selector: 'dt' }).nextElementSibling
+    const multiplied = fig('Combined odds')?.textContent
+    await userEvent.type(within(slip).getByLabelText('Stake'), '10')
+    await userEvent.type(total, '4,75')
+    await waitFor(() => expect(fig('Combined odds')).toHaveTextContent('4.75'))
+    expect(fig('Potential return')).toHaveTextContent('47.50')
+    expect(total.closest('label')).toHaveClass('is-set')
+    await userEvent.click(within(slip).getByRole('button', { name: 'Save & track as placed' }))
+    await waitFor(() => expect(api.saved[0]).toMatchObject({ totalOdds: 4.75, placedAt: expect.any(String) }))
+    // Pricing a leg goes back to the legs' prices, and clears the box.
+    await userEvent.type(within(slip).getAllByLabelText('Your price')[0], '2')
+    await waitFor(() => expect(total).toHaveValue(''))
+    expect(fig('Combined odds')?.textContent).not.toBe('4.75')
+    await userEvent.type(total, '3')
+    await userEvent.clear(total)
+    await waitFor(() => expect(api.slip.totalOdds).toBeNull())
+    await userEvent.clear(within(slip).getAllByLabelText('Your price')[0])
+    await waitFor(() => expect(fig('Combined odds')).toHaveTextContent(String(multiplied)))
+    await userEvent.type(total, '5')
+    api.remove(api.slip.legs[1].key)
+    await waitFor(() => expect(total).toHaveValue(''))
+  })
+
   it('B-2: each pick says when its price is an estimate, and names its chance', async () => {
     const s = testSlate()
     s.sports[0].matches[1].tips.push(tip('bk', 'Total Goals', 'Under 2.5', { prob: 0.4, odds: 2.45, oddsKind: 'bookmaker' }))

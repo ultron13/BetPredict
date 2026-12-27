@@ -29,6 +29,7 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
+- *Total odds* in the accumulator builder: your bookmaker's one price for the whole bet, used instead of the selections' prices.
 - Combos can be tracked as placed and shared by link, and the bet tracker lists them all under *Combos*. A tracked combo takes
   your bookmaker's one price for the whole bet (*Add odds*); the prices of linked selections are never multiplied.
 - *Combos* on Accumulators: tickets of two or three football matches with three linked selections each, chosen from this

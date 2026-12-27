@@ -35,7 +35,9 @@ describe('a tracked combo', () => {
     expect(sum.impliedChance).toBeCloseTo(1 / 6.5, 6)
     expect(sum.warnings.map((w) => w.text).join()).not.toMatch(/overstate|no price/)
     expect(slipText(b)).toMatch(/combined odds 6\.50[^]*price entered for the whole bet/)
-    for (const bad of [0, 1, '6.5', NaN, 5000]) expect(sanitizeSlip({ ...b, totalOdds: bad })).not.toHaveProperty('totalOdds')
+    // A long accumulator's price is far above one selection's limit.
+    expect(slipSummary(bet({ totalOdds: 2500 })).returns).toBe(250_000)
+    for (const bad of [0, 1, '6.5', NaN, 1_000_001]) expect(sanitizeSlip({ ...b, totalOdds: bad })).not.toHaveProperty('totalOdds')
   })
   it('grades every selection and pays the whole price, or nothing', () => {
     const won = grades(['2-0', '2-0'])

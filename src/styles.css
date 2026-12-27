@@ -776,7 +776,7 @@ html { scroll-padding-top: 104px; }
 .numfield input:focus, .namefield input:focus { outline: none; box-shadow: var(--focus); }
 .numfield.is-set input { border-color: var(--won); background: var(--won-bg); }
 .stake-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.stake-row .numfield input { width: 140px; }
+.stake-row .numfield input { width: 104px; }
 .slip-figures { padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r-sm); }
 .slip-warnings { list-style: none; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--pending); }
 .slip-warnings li { display: flex; gap: 6px; align-items: flex-start; }
