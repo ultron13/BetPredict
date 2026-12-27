@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- Notices to a phone: one about several matches no longer arrives after the first has started, and a match notice you
+  closed in the app is not sent to your phone too. The setting says that signing in again turns them back on.
 - During a break, matches could show for a moment while the account check was slow; the break now holds from the start.
   Offline, the notice about saved matches no longer stands above the break screen.
 - On return visits the day's matches were often downloaded twice.

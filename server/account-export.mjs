@@ -38,7 +38,7 @@ export async function accountExport(db, user, account) {
     account: { ...account, updatedAt: user.updatedAt, lastUsedAt, twoStepSince: user.mfa?.enabledAt ?? null, termsAccepted: user.terms ?? [], break: user.excludedUntil ? { setAt: user.excludedAt ?? null, until: user.excludedUntil } : null },
     sessions: sessions.map(({ createdAt, expiresAt }) => ({ createdAt, expiresAt })),
     accumulators: accumulators.map(own),
-    noticeDevices: devices.map(({ matches, tickets, ticketsSeen, follow, timeZone, createdAt, updatedAt }) => ({ matches, tickets, ticketsSeen, follow, timeZone, createdAt, updatedAt })),
+    noticeDevices: devices.map(({ matches, tickets, ticketsSeen, matchesSeen, follow, timeZone, createdAt, updatedAt }) => ({ matches, tickets, ticketsSeen, matchesSeen, follow, timeZone, createdAt, updatedAt })),
     // Who the administrator was is that person's data, unless it was this account.
     adminActions: actions.filter((a) => a.by === user.id || a.target === user.id)
       .map((a) => ({ ...a, by: a.by === user.id ? 'you' : 'an administrator' })),

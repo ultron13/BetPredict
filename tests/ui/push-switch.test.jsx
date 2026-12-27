@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import NoticeSwitch from '../../src/components/NoticeSwitch.jsx'
 import { AuthContext } from '../../src/hooks/useAuth.js'
-import { setNotice, setPush, NOTICES_KEY } from '../../src/hooks/useNotices.js'
+import { setNotice, setPush, seeMatches, NOTICES_KEY } from '../../src/hooks/useNotices.js'
 import { toggleFollow } from '../../src/hooks/useFollowed.js'
 import { usePushSync, SYNC_DELAY_MS } from '../../src/hooks/usePushSync.js'
 import { authState } from './contexts.js'
@@ -63,7 +63,7 @@ describe('the switch', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: NAME })).toBeChecked())
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/push/key', 'PUT /api/push/device'])
     expect(calls[1]?.body).toMatchObject({ matches: true, tickets: false, follow: [], timeZone: expect.any(String) })
-    expect(screen.getByText(/during a break, on the day a tracked bet loses/)).toBeInTheDocument()
+    expect(screen.getByText(/during a break, on the day a tracked bet loses.*Signing in here again turns them back on/)).toBeInTheDocument()
     expect(stored()).toBe('u1')
     pushManager.getSubscription.mockResolvedValue(sub)
     await userEvent.click(screen.getByRole('checkbox', { name: NAME }))
@@ -116,7 +116,11 @@ describe('keeping the server up to date', () => {
     await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ follow: [{ sport: 'football', name: 'Arsenal' }] }), { timeout: 4000 })
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1)
     toggleFollow('football', 'Arsenal')
-  })
+    // A match notice closed in the app is not sent to the device either (iteration 152).
+    const at = new Date(Date.now() + 600_000).toISOString()
+    seeMatches([{ key: 'football|a', at }])
+    await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ follow: [], matchesSeen: { 'football|a': at } }), { timeout: 4000 })
+  }, 15_000)
   it('turns itself off when permission was withdrawn', async () => {
     notification.permission = 'denied'
     setPush('u1')

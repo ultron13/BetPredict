@@ -67,7 +67,7 @@ import { activeExclusion } from '../../shared/self-exclusion.mjs'
  * @typedef {{ id: string, email: string, passwordHash: string, role: string, disabled?: boolean, mfa?: UserMfa, mfaPending?: { secret: string, createdAt: string }, excludedUntil?: string, excludedAt?: string, terms?: { version: string, at: string }[], ver?: number, createdAt: string, updatedAt: string }} DbUser
  * @typedef {{ userId: string, createdAt: string, expiresAt: string }} DbSession
  * @typedef {{ endpoint: string, keys: { p256dh: string, auth: string }, matches: boolean, tickets: boolean, ticketsSeen: string | null,
- *   follow: import('../../shared/following.mjs').Followed[], timeZone: string | null }} PushChoice what a browser asks for: where to send, and what
+ *   matchesSeen?: Record<string, string>, follow: import('../../shared/following.mjs').Followed[], timeZone: string | null }} PushChoice what a browser asks for: where to send, and what
  * @typedef {PushChoice & { id: string, userId: string, session: string, createdAt: string, updatedAt: string }} PushDevice (`push:device:<id>`)
  * @typedef {{ id: string, ownerId: string, title: string, messages: { role: string, content: string, at: string }[], slip: unknown, ver?: number, createdAt: string, updatedAt: string }} DbConversation a stored assistant conversation (`conv:<id>`)
  * @typedef {{ id: string, type: string, status: string, meta: Record<string, unknown>, error: string | null, startedAt: string, finishedAt: string | null, durationMs: number | null }} DbJob

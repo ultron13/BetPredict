@@ -1537,6 +1537,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Three follow-ups on notices to a phone (iteration 152, 2026-12-27).** From the review of iteration 151.
+  - A notice naming several matches was kept by the push service until the last one started, so a phone that was offline
+    could get it after the first had. It is now dropped when the first starts; such a phone gets none for the later ones.
+  - A match notice closed in the app is not sent to the device: `matchesSeen` goes with the other choices, checked and
+    capped at 100, and only while match notices are on. It is in "Download my data" and the privacy draft.
+  - Signing in again on the device resumes them, as before; the text by the switch now says so.
+  - Also tested now: the hold on the day after a lost bet, and its end a day later.
 - [x] **Opt-in notices to a phone while the site is closed (iteration 151, 2026-12-27).** The two in-app notices of iteration
   146, by Web Push. One box under a notice that is on; the browser is asked only when it is ticked.
   - Signed in only: a break then holds on every device, and each device belongs to its sign-in, so signing out, a changed

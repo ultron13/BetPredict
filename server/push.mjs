@@ -2,7 +2,7 @@
 // then stops them on every device, and signing out ends them (each device belongs to its session).
 //
 //   GET    /api/push/key      { key } the site's public key, which the browser subscribes with
-//   PUT    /api/push/device   { subscription, matches, tickets, ticketsSeen, follow, timeZone } → 204
+//   PUT    /api/push/device   { subscription, matches, tickets, ticketsSeen, matchesSeen, follow, timeZone } → 204
 //   DELETE /api/push/device   { endpoint } → 204
 import express from 'express'
 import { MAX_FOLLOWED } from '../shared/following.mjs'
@@ -32,10 +32,16 @@ export function readDevice(body) {
     return sport && name ? [{ sport, name, ...(f?.kind === 'competition' ? { kind: /** @type {const} */ ('competition') } : {}) }] : []
   })
   const seen = text(body.ticketsSeen, 10)
+  const closed = body.matchesSeen && typeof body.matchesSeen === 'object' ? Object.entries(body.matchesSeen) : []
+  const matchesSeen = Object.fromEntries(closed.flatMap(([key, v]) => {
+    const at = text(v, 40)
+    return key.length <= 300 && at && Number.isFinite(Date.parse(at)) ? [/** @type {[string, string]} */ ([key, at])] : []
+  }).slice(-MAX_FOLLOWED))
   return {
     endpoint: s.endpoint, keys: { p256dh, auth }, matches: body.matches === true, tickets: body.tickets === true,
     // Only what a notice needs: the followed names are not kept for someone who wants no match notices.
     follow: body.matches === true ? follow : [],
+    matchesSeen: body.matches === true ? matchesSeen : {},
     ticketsSeen: seen && /^\d{4}-\d{2}-\d{2}$/.test(seen) ? seen : null, timeZone: zone(body.timeZone),
   }
 }
