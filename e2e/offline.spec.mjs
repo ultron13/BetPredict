@@ -111,13 +111,23 @@ test('a notice sent while the site is closed is asked for, kept with the account
   await expect(closed).toBeChecked()
   expect(await axeViolations(page)).toEqual([])
 
-  // Delivered to the real worker, as a push service would.
+  // Delivered to the real worker, as a push service would. What it asks the browser to show is read
+  // there: CI's headless browser has no notifications to list.
+  const worker = context.serviceWorkers()[0]
+  if (!worker) throw new Error('the offline worker is not running')
+  await worker.evaluate(() => {
+    const at = /** @type {{ asked: unknown[], registration: ServiceWorkerRegistration }} */ (/** @type {unknown} */ (self))
+    const show = at.registration.showNotification.bind(at.registration)
+    at.asked = []
+    at.registration.showNotification = (title, o) => { at.asked.push([title, o?.body, o?.data.url]); return show(title, o) }
+  })
   const cdp = await context.newCDPSession(page)
   /** @type {string} */
   const registrationId = await new Promise((found) => {
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => { if (registrations[0]) found(registrations[0].registrationId) })
     cdp.send('ServiceWorker.enable')
   })
-  await cdp.send('ServiceWorker.deliverPushMessage', { origin: line.url, registrationId, data: JSON.stringify({ title: 'Arsenal v Chelsea', body: 'A match you follow starts at 13:00.', url: '/predictions', tag: 'matches' }) })
-  await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body, n.data.url]))).toEqual([['Arsenal v Chelsea', 'A match you follow starts at 13:00.', '/predictions']])
+  const message = { title: 'Arsenal v Chelsea', body: 'A match you follow starts at 13:00.', url: '/predictions', tag: 'matches' }
+  await cdp.send('ServiceWorker.deliverPushMessage', { origin: line.url, registrationId, data: JSON.stringify(message) })
+  await expect.poll(() => worker.evaluate(() => /** @type {{ asked: unknown[] }} */ (/** @type {unknown} */ (self)).asked)).toEqual([[message.title, message.body, message.url]])
 })

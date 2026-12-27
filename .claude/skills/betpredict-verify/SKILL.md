@@ -44,6 +44,9 @@ npx playwright test -c .claude/skills/betpredict-verify/scripts/pw.config.mjs e2
   worker's own requests: cut the connection with the relay in `e2e/offline.spec.mjs`.
 - No push service can be reached from a test: replace `PushManager.prototype.subscribe`, and hand the real worker a
   message with CDP's `ServiceWorker.deliverPushMessage` (last test of `e2e/offline.spec.mjs`).
+- CI runs Playwright's headless shell, not the full Chromium used here: it lists no notifications, for one. A spec that
+  passes here and fails there: run it with
+  `CHROMIUM_PATH=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell`.
 - A long e2e run may be moved to the background; wait for its completion notice before
   committing.
 
