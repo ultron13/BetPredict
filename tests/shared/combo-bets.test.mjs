@@ -58,6 +58,10 @@ describe('a tracked combo', () => {
     const b = await db.updateAccumulator(u.id, a.id, { totalOdds: 6.5 })
     expect(b).toMatchObject({ totalOdds: 6.5, rev: 2, audit: [{ field: 'totalOdds', from: null, to: 6.5 }] })
     expect(await db.updateAccumulator(u.id, a.id, { name: 'x' })).toMatchObject({ totalOdds: 6.5 })
+    // Same selections sent again: kept. Other selections with no price named: dropped.
+    expect(await db.updateAccumulator(u.id, a.id, { legs: bet().legs })).toMatchObject({ totalOdds: 6.5 })
+    expect(await db.updateAccumulator(u.id, a.id, { legs: bet().legs.slice(1) })).toMatchObject({ totalOdds: null })
+    expect(await db.updateAccumulator(u.id, a.id, { legs: bet().legs, totalOdds: 7 })).toMatchObject({ totalOdds: 7 })
     expect(await db.updateAccumulator(u.id, a.id, { totalOdds: null })).toMatchObject({ totalOdds: null })
   })
 })

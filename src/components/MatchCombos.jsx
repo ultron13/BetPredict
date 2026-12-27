@@ -95,7 +95,7 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
-      {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, ticket {asked.ticket}, is not here: a combo is withdrawn when one of its matches is taken off the list.</p>}
+      {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, ticket {asked.ticket}, is not here. A combo is withdrawn if one of its matches is taken off the list.</p>}
       {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} go={go} shared={isAsked(t)} />) : today && slate.slateDate > today ? (
         <EmptyState title="Combos are posted on the day">
           This day&apos;s combos are built after midnight (Johannesburg time), from the results up to then.

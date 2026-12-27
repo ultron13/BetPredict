@@ -721,6 +721,10 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
   function nextAccumulator(a, patch, rev) {
     const t = now()
     const fields = accaFields({ ...a, ...patch })
+    // The price for the whole bet belongs to its exact selections: an edit that changes them
+    // without naming a price (a copy of the app from before iteration 158) drops it.
+    const keys = (/** @type {unknown} */ legs) => (Array.isArray(legs) ? legs : []).map((l) => l?.key).join()
+    if (patch.legs !== undefined && patch.totalOdds === undefined && keys(fields.legs) !== keys(a.legs)) fields.totalOdds = null
     /** @type {Record<string, unknown>} */
     const f2 = fields
     const edited = EDITED_FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(f2[f] ?? null))
