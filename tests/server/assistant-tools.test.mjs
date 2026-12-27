@@ -341,6 +341,23 @@ describe('calculate_accumulator (AI-TOOL-04)', () => {
   })
 })
 
+describe('one price for the whole bet (iteration 158)', () => {
+  it('stays with a new stake, goes when the selections change, and comes with a loaded bet', async () => {
+    const st = state()
+    await runTool('add_selection', { selection_id: key('ars-che', 'Match Result', 'Arsenal to win') }, st)
+    st.slip.totalOdds = 6.5
+    expect((await runTool('set_stake', { stake: 10 }, st)).accumulator).toMatchObject({ combined_odds: 6.5, potential_return: '65.00' })
+    expect((await runTool('calculate_accumulator', { stake: 20 }, st)).calculation).toMatchObject({ potential_return: '130.00' })
+    expect((await runTool('add_selection', { selection_id: key('ars-che', 'Total Goals', 'Over 2.5') }, st)).accumulator.combined_odds).not.toBe(6.5)
+    expect(st.slip.totalOdds).toBeNull()
+    const db = createDb(memoryKv())
+    const ann = await db.createUser({ email: 'ann@example.com', passwordHash: 'x' })
+    const saved = await db.saveAccumulator(ann.id, { ...st.slip, totalOdds: 7 })
+    const other = state({ user: ann, getDb: async () => db })
+    expect(await runTool('load_saved_accumulator', { id: saved.id }, other)).toMatchObject({ accumulator: { combined_odds: 7 } })
+  })
+})
+
 describe('saved accumulators (AI-TOOL-05, AI-TOOL-06)', () => {
   async function signedIn() {
     const db = createDb(memoryKv())

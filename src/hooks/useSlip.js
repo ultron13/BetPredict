@@ -400,14 +400,20 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     if (!isValidStake(value)) return false
     const cur = CURRENCIES.includes(currency) ? currency : ''
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, stake: value, currency: cur } : x)))
+    // Also on the slip when this bet is open in the builder: saving it there must not undo this.
+    setSlip((s) => (s.id === id ? { ...s, stake: value, currency: cur } : s))
     return true
   }, [])
   /** Set the bookmaker's one price for a whole saved bet (null clears it); false when invalid. */
   const setTotalOdds = useCallback((/** @type {string} */ id, /** @type {number | null} */ odds) => {
     if (odds != null && !isValidOdds(odds)) return false
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, totalOdds: odds } : x)))
+    const keysOf = (/** @type {SlipLeg[]} */ legs) => legs.map((l) => l.key).join()
+    const bet = saved.find((x) => x.id === id)
+    // Open in the builder with the same selections: the price goes there too, or saving would remove it.
+    setSlip((s) => (s.id === id && bet && keysOf(s.legs) === keysOf(bet.legs) ? { ...s, totalOdds: odds } : s))
     return true
-  }, [])
+  }, [saved])
   /** Record what the bookmaker paid when a bet was cashed out (null clears it). */
   const setCashOut = useCallback((/** @type {string} */ id, /** @type {number | null} */ amount) => {
     const value = amount == null ? null : Math.round(amount * 100) / 100

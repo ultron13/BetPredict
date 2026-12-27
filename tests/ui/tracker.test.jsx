@@ -354,11 +354,20 @@ describe('Bet tracker', () => {
     expect(api.slip.totalOdds).toBe(3.5)
     act(() => api.applySlip({ legs: api.slip.legs, stake: 50, currency: 'R' }))
     expect(api.slip).toMatchObject({ totalOdds: 3.5, stake: 50 })
+    act(() => api.applySlip({ legs: api.slip.legs.slice(0, 1), stake: 50, currency: 'R' }))
+    expect(api.slip.totalOdds).toBeNull()
+    act(() => api.open('c'))
     act(() => api.remove(api.slip.legs[1].key))
     expect(api.slip.totalOdds).toBeNull()
+    // A price or stake entered here while the bet is open in the builder survives a save there.
+    act(() => api.open('c'))
+    act(() => { api.setTotalOdds('c', 4); api.setSavedStake('c', 100, 'R') })
+    act(() => { api.save() })
+    expect(api.saved[0]).toMatchObject({ id: 'c', totalOdds: 4, stake: 100 })
+    expect(row()).toHaveTextContent('R400.00')
     await userEvent.click(within(mine).getByRole('button', { name: /edit the odds of Combo/ }))
     await userEvent.click(within(mine).getByRole('button', { name: 'Remove odds' }))
-    expect(row()).not.toHaveTextContent('R350.00')
+    expect(row()).not.toHaveTextContent('R400.00')
   })
 
   it('lists the combos apart, by their matches (iteration 158)', async () => {
