@@ -37,7 +37,7 @@ import { mayHaveResultSource } from '../shared/coverage.mjs'
 import { buildSlate, mergeFootballExtras, addOddsEntry, carryForward, fillKickoffs, ticketsNeedRebuild, CURATED_DATE } from './lib/slate.mjs'
 import { buildAccumulators, ACCA_SIZES } from '../shared/accumulators.mjs'
 import { addMixedBatch, MIXED_DAYS } from '../shared/mixed.mjs'
-import { buildCombos } from '../shared/match-combos.mjs'
+import { buildCombos, refillCombos } from '../shared/match-combos.mjs'
 import { loadExcludedMatches, dropExcludedMatches, dropOtherDayMatches, nextDaySlate, gamesOnNoSlate } from './lib/exclusions.mjs'
 import { summariseAccumulators, ACCA_AI_TRIES, MIXED_AI_MAX } from './lib/acca-ai.mjs'
 import { DEFAULT_MODEL } from './lib/openrouter.mjs'
@@ -485,9 +485,6 @@ export async function run({
     delete payload.accumulatorsMeta
   }
 
-  // A combo that lost a match goes; the others stay as posted.
-  if (payload.combos) payload.combos = { ...payload.combos, tickets: payload.combos.tickets.filter((t) => !ticketsNeedRebuild({ sports: payload.sports, accumulators: [{ status: t.status, size: t.size, legs: t.parts }] })) }
-
   // Match statistics (B12): only with FOOTBALL_DATA_API_KEY; otherwise every match's
   // statistics are reported unavailable, never estimated.
   if (gate('footballdata') === 'enabled') {
@@ -525,7 +522,14 @@ export async function run({
     payload.accumulatorsMeta = { builtAt: new Date().toISOString(), ai: aiReport, ...(removed.length ? { excludedMatches: removed } : {}), ...(rebuilt?.previousBuiltAt ? { rebuilt } : {}) }
   }
   // Same-match combos (iteration 157), from the statistics above; posted once a day, like the tickets.
-  if (!payload.combos?.tickets.length) {
+  // A combo that lost a match goes, and new ones take the place of those lost (iteration 176).
+  if (payload.combos?.tickets.length || payload.combos?.last) {
+    const before = payload.combos
+    payload.combos = refillCombos(before, payload, { now: clock() })
+    const added = payload.combos.tickets.filter((t) => !before.tickets.some((b) => b.id === t.id)).length
+    const withdrawn = before.tickets.length + added - payload.combos.tickets.length
+    if (added || withdrawn) plog.log(`[fetch] same-match combos: ${withdrawn} withdrawn, ${added} added`, { withdrawn, added })
+  } else {
     const tickets = buildCombos(payload, { now: clock() })
     payload.combos = { builtAt: clock().toISOString(), tickets }
     plog.log(`[fetch] same-match combos built: ${tickets.length}`, { combos: tickets.length })

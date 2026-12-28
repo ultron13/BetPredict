@@ -231,6 +231,12 @@ describe('STAT-02 without a key nothing is requested and every field is unavaila
     const first = await go(2, null)
     expect(first.combos?.tickets.map((t) => t.id)).toEqual([`${D}-combo2-1`])
     const later = await go(5, first, `${D}T16:00:00Z`)
+    // A posted ticket whose match has left the slate goes, and its number with it (iteration 176).
+    const off = structuredClone(first)
+    const [ticket] = off.combos?.tickets ?? []
+    if (ticket?.parts[0]) ticket.parts[0].matchId = 'called-off'
+    const refilled = await go(2, off)
+    expect(refilled.combos?.tickets.map((t) => [t.id, t.addedAt])).toEqual([[`${D}-combo2-2`, `${D}T06:00:00.000Z`]])
     expect(later.combos).toEqual(first.combos) // other results and a match under way change nothing posted
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

@@ -339,9 +339,10 @@ code or an outbound bet action.
   season's results in the match's own competition (`m.stats.rates`, football-data.org; six
   games a side at least). The goals each side should score give a score matrix, and a match's
   chance is added up over the scores where all three win. Of the combos of 35 % or more, the one
-  these teams raise most above an average match is chosen. Up to five tickets of each size use no match twice
-  within the size; a quieter day fills up to eight with new pairings of the least used matches, possible from four
-  matches up (iteration 175), and the page says that such tickets can lose together. Posted once a day on
+  these teams raise most above an average match is chosen. A match is in one ticket only
+  (iteration 176): pairs first, so 16 matches make eight tickets; from 17 some are threes, and 25 make five of each
+  size. When a match leaves the slate its ticket goes, and when one is postponed its ticket stays; with fewer than
+  eight others left, pairs are added from matches still to start, under new numbers. Posted once a day on
   `slate.combos`, graded from the final score, with their own record (`comboAccumulators`).
   Cards, corners and "2 up" are left out: no permitted source lists them. The estimates are
   shown on combos only; they are not the published model and join no other chance or record.

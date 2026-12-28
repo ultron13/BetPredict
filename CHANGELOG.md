@@ -53,8 +53,9 @@ top of `ENTERPRISE_PROGRESS.md`.
   focus has left its search box.
 
 **Added**
-- *Combos* has at least 8 tickets a day when four or more matches qualify (it was 6 at most), and says when one match is in
-  several tickets.
+- *Combos* has 8 to 10 tickets a day when 16 or more matches qualify (it was 6 at most), and one for every two matches on a
+  quieter day. A match is in one ticket only. If a match is taken off the list or postponed, a new ticket takes the lost
+  one's place while matches are left, and says when it was added.
 - *Total odds* in the accumulator builder: your bookmaker's one price for the whole bet, used instead of the selections' prices.
 - Combos can be tracked as placed and shared by link, and the bet tracker lists them all under *Combos*. A tracked combo takes
   your bookmaker's one price for the whole bet (*Add odds*); the prices of linked selections are never multiplied.

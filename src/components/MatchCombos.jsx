@@ -6,12 +6,12 @@ import { EmptyState, ICON } from './ui.jsx'
 import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
-import { MIN_GAMES, comboSlipLegs, repeatsMatch } from '../../shared/match-combos.mjs'
+import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
 import ShareTicket from './ShareTicket.jsx'
 import { SyncProblem } from './SyncNotice.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
-import { fmtDateShort, fmtKickoff } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtKickoff } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
 /**
@@ -55,10 +55,10 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         <div>
           <h2 className="acca-title">{name}</h2>
           <p className="acca-sub">Estimated chance {pct(t.combinedProb)} ({oneIn(t.combinedProb)}) · fair odds {fmtOdds(t.fairOdds)} · every selection must win</p>
+          {t.addedAt && <p className="acca-sub">Added {fmtDateTime(t.addedAt)}, after a match on an earlier ticket was taken off the list or postponed.</p>}
         </div>
         <ResultBadge status={grade.status} />
       </header>
-      {/* A group, not a region: the same match can be in several tickets, and landmarks need names of their own. */}
       {t.parts.map((p) => (
         <div key={p.matchId} role="group" className="combo-match" aria-label={`${p.home} v ${p.away}`}>
           <h3>{p.home} v {p.away} <span className="num"><small className="muted">fair odds</small> {fmtOdds(Math.round(100 / p.prob) / 100)}</span></h3>
@@ -99,7 +99,7 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
   return (
     <>
       <p className="toolbar-note">
-        Three selections per match: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
+        Each match is in one ticket only, with three selections: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
         so their chance is worked out together. Fair odds are estimates, not bookmaker prices. <NumbersLink />
       </p>
       <p className="toolbar-note">
@@ -107,7 +107,6 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
-      {repeatsMatch(tickets) && <p className="toolbar-note">{tickets.length} tickets. A match can be in more than one ticket: if one of its selections loses, all of those tickets lose.</p>}
       {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, ticket {asked.ticket}, is not here. A combo is withdrawn if one of its matches is taken off the list.</p>}
       {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} go={go} shared={isAsked(t)} />) : today && slate.slateDate > today ? (
         <EmptyState title="Combos are posted on the day">

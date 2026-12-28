@@ -1,6 +1,6 @@
 // Iteration 157: same-match combos from the season's results.
 import { describe, it, expect } from 'vitest'
-import { seasonRates, bestCombo, comboMenu, buildCombos, repeatsMatch, MIN_GAMES } from '../../shared/match-combos.mjs'
+import { seasonRates, bestCombo, comboMenu, buildCombos, refillCombos, MIN_GAMES } from '../../shared/match-combos.mjs'
 import { settleScore, scoreMatrix, jointProb } from '../../shared/models/score-matrix.mjs'
 import { settleTip } from '../../shared/predictions.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
@@ -63,21 +63,14 @@ describe('a combo', () => {
 })
 
 describe('combo tickets', () => {
-  // [matches of the day, tickets of two, tickets of three]: eight or more from four matches up (owner, 2026-12-28).
-  it.each([[1, 0, 0], [2, 1, 0], [3, 3, 1], [4, 4, 4], [5, 4, 4], [7, 4, 4], [9, 4, 4], [10, 5, 3], [15, 5, 5], [30, 5, 5]])('%i matches make %i of two and %i of three', (n, two, three) => {
+  // [matches of the day, tickets of two, tickets of three]: no match in two tickets, and eight or more
+  // tickets from the 16 matches they then need (owner, 2026-12-28).
+  it.each([[1, 0, 0], [2, 1, 0], [3, 1, 0], [4, 2, 0], [9, 4, 0], [15, 7, 0], [16, 8, 0], [17, 7, 1], [20, 4, 4], [21, 4, 4], [22, 5, 4], [24, 5, 4], [25, 5, 5], [30, 5, 5]])('%i matches make %i of two and %i of three', (n, two, three) => {
     const t = buildCombos(day(n), { now: NOW })
     expect(t.map((x) => x.id)).toEqual([[2, two], [3, three]].flatMap(([size, count]) => Array.from({ length: count }, (_, i) => `${D}-combo${size}-${i + 1}`)))
-    const sets = t.map((x) => x.parts.map((p) => p.matchId).sort().join())
-    expect(new Set(sets).size).toBe(t.length) // no ticket twice
-    for (const x of t) expect(new Set(x.parts.map((p) => p.matchId)).size).toBe(x.size)
-    // A match is used again only to reach eight, and then as evenly as can be.
-    for (const size of [2, 3]) {
-      const uses = new Map()
-      for (const x of t) if (x.size === size) for (const p of x.parts) uses.set(p.matchId, (uses.get(p.matchId) ?? 0) + 1)
-      if (n >= 10) expect(Math.max(...uses.values())).toBe(1)
-      else if (n >= 4) expect(Math.max(...uses.values())).toBeLessThanOrEqual(Math.ceil((4 * size) / n) + 1)
-    }
-    expect(repeatsMatch(t)).toBe(t.length > 1) // matches of a pair are in a three as well
+    for (const x of t) expect(x.parts).toHaveLength(x.size)
+    const ids = t.flatMap((x) => x.parts.map((p) => p.matchId))
+    expect(new Set(ids).size).toBe(ids.length)
   })
   it('take the likeliest matches first, each estimated as a whole', () => {
     const t = buildCombos(day(10), { now: NOW })
@@ -91,6 +84,69 @@ describe('combo tickets', () => {
     const bad = [{ kickoffUtc: `${D}T05:00:00Z` }, { postponed: { source: 'sa' } }, { result: { score: '1-0' } }, { kickoffUtc: null }]
     for (const b of [...bad, { stats: { rates: null } }, { stats: null }]) expect(buildCombos(day(2, (i) => (i ? b : {})), { now: NOW }), JSON.stringify(b)).toEqual([])
     expect(buildCombos(slate(D, []), { now: NOW })).toEqual([])
+  })
+  describe('after a match is taken off or postponed (iteration 176)', () => {
+    const LATER = new Date(`${D}T12:00:00Z`)
+    const posted = (/** @type {number} */ n) => ({ builtAt: NOW.toISOString(), tickets: buildCombos(day(n), { now: NOW }) })
+    /** The day's slate later on: `gone` matches are off it, others changed by `patch`. */
+    const later = (/** @type {number} */ n, /** @type {number[]} */ gone, patch = (/** @type {number} */ _i) => ({})) => {
+      const s = day(n, patch)
+      const [f] = s.sports
+      return { ...s, sports: [{ ...f, matches: f.matches.filter((_, i) => !gone.includes(i)) }] }
+    }
+    const has = (/** @type {{ parts: { matchId: string }[] }} */ t, /** @type {string} */ id) => t.parts.some((p) => p.matchId === id)
+
+    /** @param {{ parts: { matchId: string }[] }[]} tickets */
+    const once = (tickets) => { const ids = tickets.flatMap((t) => t.parts.map((p) => p.matchId)); expect(new Set(ids).size).toBe(ids.length) }
+
+    it('pairs the matches left over anew; the tickets that stand are untouched, and no number or match is used twice', () => {
+      const before = posted(5) // two pairs, one match spare
+      const gone = Number(before.tickets[0]?.parts[0]?.matchId.slice(1))
+      const after = refillCombos(before, later(5, [gone]), { now: LATER })
+      expect(after.tickets.map((t) => [t.id, t.addedAt])).toEqual([[`${D}-combo2-2`, undefined], [`${D}-combo2-3`, LATER.toISOString()]])
+      expect(after.tickets[0]).toEqual(before.tickets[1])
+      expect(after.builtAt).toBe(before.builtAt)
+      once(after.tickets)
+      expect(refillCombos(after, later(5, [gone]), { now: LATER })).toBe(after) // the next run has nothing to do
+    })
+    it('fills up to eight, no further', () => {
+      const before = posted(30) // ten tickets
+      const lose = before.tickets.slice(0, 3).map((t) => Number(t.parts[0]?.matchId.slice(1)))
+      const after = refillCombos(before, later(30, lose), { now: LATER })
+      expect(after.tickets).toHaveLength(8)
+      expect(after.tickets.filter((t) => t.addedAt).map((t) => t.id)).toEqual([`${D}-combo2-6`])
+      once(after.tickets)
+      const nine = refillCombos(before, later(30, lose.slice(0, 1)), { now: LATER })
+      expect(nine.tickets).toEqual(before.tickets.slice(1))
+    })
+    it('a ticket holding a postponed match stays as posted, with another added beside it when matches are spare', () => {
+      const before = posted(4)
+      const s = later(7, [], (i) => (i ? {} : { postponed: { source: 'sa' } }))
+      const after = refillCombos(before, s, { now: LATER })
+      for (const t of before.tickets) expect(after.tickets).toContainEqual(t)
+      expect(after.tickets).toHaveLength(3)
+      once(after.tickets)
+      expect(refillCombos(after, s, { now: LATER })).toBe(after)
+    })
+    it('adds only matches still to start', () => {
+      const before = posted(2)
+      const s = later(5, [0], (i) => (i === 1 ? { kickoffUtc: `${D}T11:00:00.000Z` } : {}))
+      const after = refillCombos(before, s, { now: LATER })
+      expect(after.tickets).toHaveLength(1)
+      expect(has(after.tickets[0] ?? { parts: [] }, 'm1')).toBe(false)
+    })
+    it('changes nothing when nothing was lost, and adds nothing when no match is left', () => {
+      const quiet = posted(3)
+      expect(refillCombos(quiet, later(8, []), { now: LATER })).toBe(quiet)
+      const over = refillCombos(posted(5), later(5, [0, 1, 2]), { now: new Date(`${D}T23:00:00Z`) })
+      expect(over.tickets.some((t) => t.addedAt)).toBe(false)
+    })
+    it('all lost: new ones still take new numbers, and a match under a former id is the same match', () => {
+      const before = posted(2)
+      expect(refillCombos(before, later(5, [0]), { now: LATER }).tickets.map((t) => t.id)).toEqual([`${D}-combo2-2`, `${D}-combo2-3`])
+      const renamed = later(4, [], (i) => (i ? {} : { id: 'new-id', formerIds: ['m0'] }))
+      expect(refillCombos(before, renamed, { now: LATER })).toBe(before)
+    })
   })
   it('win only when every selection does, and are open until every match is settled', () => {
     const s = day(2)
