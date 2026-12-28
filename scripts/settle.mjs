@@ -207,7 +207,7 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
       /** @type {import('./lib/soccervital-results.mjs').SrMatch[]} */
       const moved = []
       for (const f of await soccerVitalFinals(slate, { fetchHtml, now: now(), budget: svBudget, log: (msg) => log.warn(msg), moved })) {
-        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital', validation)
+        addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'SoccerVital', validation, undefined, 'football')
         svFinals++
       }
       if (moved.length) {
@@ -222,7 +222,7 @@ export async function run({ dataDir = /** @type {string | null} */ (DATA), store
     if (saLate) cut.push('Statarea date pages')
     const saPages = statareaEnabled(env) && !saLate ? await statareaPages(loaded.map(([, s]) => s), { fetchHtml, now: now(), log: (msg) => log.warn(msg) }) : { finals: [], postponed: [] }
     for (const f of saPages.finals) {
-      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea', validation)
+      addResult(results, list, f.home, f.away, f.hg, f.ag, f.date, 'Statarea', validation, undefined, 'football')
       saFinals++
     }
     if (saFinals) log.log(`[settle] Statarea date pages gave ${saFinals} final score(s)`)

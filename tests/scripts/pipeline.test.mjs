@@ -364,9 +364,9 @@ describe('results collection', () => {
       [/eventsday\.php\?d=2026-12-03/, { status: 403, body: 'disabled' }],
     ])
     const { results, report } = await collectResults(['2026-12-01', '2026-12-02', '2026-12-03'], { dataDir: dir })
-    expect(results.get('celtics|knicks')).toEqual({ hg: 110, ag: 101, source: 'The Odds API', date: null })
+    expect(results.get('basketball#celtics|knicks')).toEqual({ hg: 110, ag: 101, source: 'The Odds API', date: null, sport: 'basketball' })
     expect(results.get('leeds|hull')).toEqual({ hg: 3, ag: 0, source: 'Manual override', date: null })
-    expect(results.get('arsenal|chelsea')).toEqual({ hg: 2, ag: 1, source: 'TheSportsDB', date: '2026-12-01' })
+    expect(results.get('arsenal|chelsea')).toEqual({ hg: 2, ag: 1, source: 'TheSportsDB', date: '2026-12-01', sport: 'football' })
     expect(report).toMatchObject({ oddsapi: 1, overrides: 1, thesportsdb: 1 })
     expect(report.errors[0]).toMatch(/thesportsdb 2026-12-03: HTTP 403/)
     expect(f.mock.calls.some(([u]) => String(u).includes('/json/123/'))).toBe(true)

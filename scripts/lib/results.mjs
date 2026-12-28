@@ -29,11 +29,11 @@ import { finalScoreProblems, LIMITS } from './feed-validation.mjs'
 import { logger } from '../../shared/logger.mjs'
 
 /**
- * @typedef {{ hg: number, ag: number, source?: string, date?: string | null }} ResultScore one match's final score, by `home|away` key;
+ * @typedef {{ hg: number, ag: number, source?: string, date?: string | null, sport?: string }} ResultScore one match's final score, by `resultKey`;
  *   `date` is the game's local date when the source gave one (iteration 85: a lookup checks it)
- * @typedef {{ home: string, away: string, hg: number, ag: number, date: string | null, source?: string }} ResultRow
+ * @typedef {{ home: string, away: string, hg: number, ag: number, date: string | null, source?: string, sport?: string }} ResultRow
  * @typedef {{ rejected: number, conflicts: number, reasons: string[] }} ResultsCheck
- * @typedef {(home: unknown, away: unknown, hg: unknown, ag: unknown, date?: string | null, source?: string | null) => void} PutResult
+ * @typedef {(home: unknown, away: unknown, hg: unknown, ag: unknown, date?: string | null, source?: string | null, sport?: string) => void} PutResult
  * @typedef {{ home?: string, away?: string, utcDate: string, competition: string | null, status?: string }} ResultFixture
  *   a listed match, finished or not, so settlement can tell "not played yet" from "not listed"
  * @typedef {(level: 'debug' | 'info' | 'warn' | 'error', msg: string, fields?: Record<string, unknown>) => void} Log
@@ -53,6 +53,14 @@ export const resultsCheck = () => ({ rejected: 0, conflicts: 0, reasons: [] })
 export const nearDates = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) <= 86_400_000
 
 /**
+ * The map key of a pairing. Clubs of one name play several sports (Olympiacos v Panathinaikos), so
+ * a sport other than football has its own keys (iteration 170, code review G2). A score with no
+ * sport, the owner's override, is kept under the plain key and fits any sport.
+ * @param {unknown} home @param {unknown} away @param {string} [sport]
+ */
+export const resultKey = (home, away, sport) => `${sport && sport !== 'football' ? `${sport}#` : ''}${normName(home)}|${normName(away)}`
+
+/**
  * Adds a final score to `map` and `list`; `date` is the match's local date, or null when the
  * source has none; `source` names where the score came from (stored on the result, I-24).
  *
@@ -66,9 +74,9 @@ export const nearDates = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.
  * @param {ResultRow[]} list
  * @param {unknown} home @param {unknown} away @param {unknown} hg @param {unknown} ag
  * @param {string | null} [date] @param {string | null} [source] @param {ResultsCheck | null} [check]
- * @param {Log} [log]
+ * @param {Log} [log] @param {string} [sport] the sport's key; only the manual override has none
  */
-export function addResult(map, list, home, away, hg, ag, date = null, source = null, check = null, log = logger) {
+export function addResult(map, list, home, away, hg, ag, date = null, source = null, check = null, log = logger, sport = undefined) {
   if (hg == null || ag == null || hg === '' || ag === '') return
   const problems = finalScoreProblems({ home, away, hg, ag, date })
   if (problems.length) {
@@ -82,8 +90,8 @@ export function addResult(map, list, home, away, hg, ag, date = null, source = n
   // Validated above: both names are usable text and both scores whole numbers.
   const h = /** @type {string} */ (home)
   const a = /** @type {string} */ (away)
-  const key = `${normName(h)}|${normName(a)}`
-  const tag = source ? { source } : {}
+  const key = resultKey(h, a, sport)
+  const tag = { ...(source ? { source } : {}), ...(sport ? { sport } : {}) }
   const score = { hg: Number(hg), ag: Number(ag) }
   const existing = map.get(key)
   if (!existing) {
@@ -94,7 +102,8 @@ export function addResult(map, list, home, away, hg, ag, date = null, source = n
   // Iteration 85 (code review F1): the same pairing on dates more than a day apart is another
   // game (a league and a cup tie, a playoff series), not a disagreement. Its row joins the dated
   // list, which lookups search by date; the map keeps the first.
-  if (existing.date && date && !nearDates(existing.date, date)) {
+  // Two dates from one source are two games as well, on consecutive days too (iteration 170, G4).
+  if (existing.date && date && existing.date !== date && (!nearDates(existing.date, date) || (source && existing.source === source))) {
     list.push({ home: h, away: a, ...score, date, ...tag })
     return
   }
@@ -107,7 +116,7 @@ export function addResult(map, list, home, away, hg, ag, date = null, source = n
   log('warn', 'result_conflict', { match: key, kept: overrides ? source : existing.source ?? null, kept_score: overrides ? `${score.hg}-${score.ag}` : `${existing.hg}-${existing.ag}`, other: overrides ? existing.source ?? null : source, other_score: overrides ? `${existing.hg}-${existing.ag}` : `${score.hg}-${score.ag}` })
   if (!overrides) return
   map.set(key, { ...score, ...tag, date: date ?? existing.date ?? null })
-  const entry = list.find((r) => `${normName(r.home)}|${normName(r.away)}` === key)
+  const entry = list.find((r) => resultKey(r.home, r.away, r.sport) === key)
   if (entry) Object.assign(entry, score, tag)
 }
 
@@ -119,7 +128,7 @@ export function createResultsMap({ log = logger } = {}) {
   const list = []
   const check = resultsCheck()
   /** @type {PutResult} */
-  const put = (home, away, hg, ag, date = null, source = null) => addResult(map, list, home, away, hg, ag, date, source, check, log)
+  const put = (home, away, hg, ag, date = null, source = null, sport = undefined) => addResult(map, list, home, away, hg, ag, date, source, check, log, sport)
   return { map, list, put, check }
 }
 
@@ -162,7 +171,7 @@ export async function footballDataResults(dates, put, { apiKey = undefined, fetc
       // Never the score after extra time or penalties (iteration 88), as with the other sources.
       const score = ninetyMinuteScore(m)
       if (m.status !== 'FINISHED' || !score) continue
-      put(m.homeTeam?.name, m.awayTeam?.name, score.home, score.away, localDate(m.utcDate, tz), 'football-data.org')
+      put(m.homeTeam?.name, m.awayTeam?.name, score.home, score.away, localDate(m.utcDate, tz), 'football-data.org', 'football')
       added++
     }
   }
@@ -200,7 +209,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
         if (!ev.completed || !Array.isArray(ev.scores)) continue
         const byName = Object.fromEntries(ev.scores.map((/** @type {{ name: string, score: unknown }} */ s) => [s.name, s.score]))
         const before = map.size
-        put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team], ev.commence_time ? localDate(ev.commence_time, slateZone(env)) : null, 'The Odds API')
+        put(ev.home_team, ev.away_team, byName[ev.home_team], byName[ev.away_team], ev.commence_time ? localDate(ev.commence_time, slateZone(env)) : null, 'The Odds API', sk.split('_')[0])
         report.oddsapi += map.size - before
       }
     }
@@ -256,7 +265,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
         // "PEN" are not the 90-minute score the markets are graded on.
         if (ev.strStatus !== 'FT') continue
         const before = map.size
-        put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore, ev.dateEvent || d, 'TheSportsDB')
+        put(ev.strHomeTeam, ev.strAwayTeam, ev.intHomeScore, ev.intAwayScore, ev.dateEvent || d, 'TheSportsDB', 'football')
         report.thesportsdb += map.size - before
       }
     } catch (e) {
@@ -269,7 +278,7 @@ export async function collectResults(dates, { dataDir = undefined, log = console
   const ol = olLate ? { finals: [], fixtures: [] } : await openLigaResults({ now, tz: slateZone(env), report })
   for (const f of ol.finals) {
     const before = map.size
-    put(f.home, f.away, f.hg, f.ag, f.date, 'OpenLigaDB')
+    put(f.home, f.away, f.hg, f.ag, f.date, 'OpenLigaDB', 'football')
     report.openligadb += map.size - before
   }
   return { results: map, list, report, fixtures, olFixtures: ol.fixtures }

@@ -11,7 +11,7 @@
 // the expected value of that price at the margin-free closing consensus. Above zero, the pick
 // was taken at a better price than the market settled on; across many picks that is the usual
 // sign of an edge, but it is still a past figure and predicts no single result.
-import { pickOutcome } from './predictions.mjs'
+import { pickOutcome, unsettleable } from './predictions.mjs'
 import { isValidOdds } from './slip.mjs'
 
 /**
@@ -136,6 +136,7 @@ export function stampClosing(slate) {
  */
 export function closingValue(tip, match) {
   if (!tip || !match?.closing || !REAL_PRICE.has(String(tip.oddsKind)) || !isValidOdds(tip.odds)) return null
+  if (unsettleable(tip, match.home, match.away)) return null // what the grader refuses has no value either
   const side = pickOutcome(tip, match.home, match.away)
   let p = side ? match.closing.probs?.[side] : undefined
   if (!side) {

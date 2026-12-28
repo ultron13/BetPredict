@@ -62,14 +62,31 @@ export const normName = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, 
 const PART_OF_GAME = /\b(?:half|halves|halftime|ht|h\/t|1st|2nd|3rd|4th|quarters?|periods?|innings?|interval|minutes?|mins?)\b/i
 const OTHER_COUNT = /\b(?:corners?|cards?|bookings?|shots?|fouls?|offsides?|throw[- ]?ins?|free[- ]?kicks?|tackles?|saves?|aces?|double faults?|games|sets?|frames?|maps?|legs?|rounds?|wickets?|sixes|fours|tries)\b/i
 const TOTALS_MARKET = /total|goals|points|over\/under/i
+const BTTS_MARKET = /both (?:teams|sides)|\bbtts\b/i
+// Iteration 170 (code review G1): a second condition ("Arsenal to win and both teams to score", "to
+// win to nil", "by 2+ goals", "not to win", "Arsenal -1") was ignored, so the pick was graded on the
+// rest of it. A line needs its decimal or "goals": "England Under 21 to win" is a plain result.
+const EXTRA_CONDITION = /\b(?:over|under) \d+\.\d|\b(?:goals?|points|btts|both (?:teams|sides)|to nil|clean sheet|handicap|margin|scores?|qualify|advance|progress|go through|no bet|dnb)\b/i
+const NOT_A_WIN = /\bnot (?:to )?(?:win|lose|be beaten|draw)\b|\b(?:won't|will not|to lose|unbeaten)\b|\bby (?:at least |exactly |more than |over )?(?:\d|one|two|three|four)|(?:^|[\s(])[+-]\d/i
+
+/** Whether a tip asks for more than its market's plain answer. @param {string} market @param {string} pick */
+function isCombined(market, pick) {
+  const text = `${market} | ${pick}`
+  const kind = canonicalMarket(market)
+  if (isResultMarket(kind) || kind === 'Double Chance') return EXTRA_CONDITION.test(text) || NOT_A_WIN.test(pick)
+  if (BTTS_MARKET.test(market)) return /\b(?:over|under|win|winner|result|draw|to nil)\b|\d/i.test(text)
+  if (TOTALS_MARKET.test(kind)) return /\b(?:btts|both (?:teams|sides)|win|winner|result|draw|to nil|clean sheet)\b/i.test(text) || (/\bover\b/i.test(pick) && /\bunder\b/i.test(pick))
+  return false
+}
 
 /**
  * Why the final score cannot settle a tip, or null when it can: 'part' (a half, quarter, period,
- * inning or minutes), 'count' (corners, cards, shots and other counts that are not the score), or
+ * inning or minutes), 'count' (corners, cards, shots and other counts that are not the score),
+ * 'combined' (more than one condition, or a qualified one: "to win to nil", "by 2+ goals"), or
  * 'team' (one team's total: "Arsenal total goals", "Arsenal Over 1.5", per-team scores are not
  * kept). Checked by gradeTip, settleTip and isGradable before anything else.
  * @param {Tip | null | undefined} tip @param {string | null | undefined} home @param {string | null | undefined} away
- * @returns {'part' | 'count' | 'team' | null}
+ * @returns {'part' | 'count' | 'combined' | 'team' | null}
  */
 export function unsettleable(tip, home, away) {
   if (!tip) return null
@@ -79,6 +96,7 @@ export function unsettleable(tip, home, away) {
   const text = `${market.replace(/\([^)]*\)/g, ' ')} ${pick}`
   if (PART_OF_GAME.test(text)) return 'part'
   if (OTHER_COUNT.test(text)) return 'count'
+  if (isCombined(market.replace(/\([^)]*\)/g, ' '), pick)) return 'combined'
   if (TOTALS_MARKET.test(market) && !/^\s*(?:over|under)\b/i.test(pick) || /team (?:goals|total)/i.test(market)) {
     // A total that names a team: in the market ("Arsenal total goals") or before the line in the
     // pick ("Arsenal Over 1.5"). "Total Goals: Over 2.5" names none.
@@ -420,9 +438,12 @@ export function settleTip(input, hg, ag, home, away) {
     return o === actual ? 'won' : 'lost'
   }
   if (/correct score/.test(m)) {
-    const mm = p.match(/(\d+)\D+(\d+)/)
-    if (!mm) return 'void'
-    return +mm[1] === hg && +mm[2] === ag ? 'won' : 'lost'
+    const mm = /^(\D*)(\d+)\s*[-:–]\s*(\d+)\D*$/.exec(p)
+    if (!mm) return 'void' // none, or more than one score
+    // "Chelsea 2-1" for the away side gives its goals first (iteration 170).
+    const away2 = pickedSide(mm[1].replace(/\bto win\b/, ''), home, away) === 'away'
+    const [x, y] = away2 ? [mm[3], mm[2]] : [mm[2], mm[3]]
+    return +x === hg && +y === ag ? 'won' : 'lost'
   }
   if (/both teams/.test(m)) {
     const yes = hg > 0 && ag > 0

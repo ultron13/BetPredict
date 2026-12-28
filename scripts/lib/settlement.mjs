@@ -2,8 +2,8 @@
 // shared/predictions.mjs so the frontend and the pipeline can never disagree.
 import { pickHeadline, settleTip, gradeTip, normalizeMatch, normName } from '../../shared/predictions.mjs'
 import { sameFixture, kickoffDate, PREVIEW_DAYS } from '../../shared/identity.mjs'
-import { addDays } from '../../shared/dates.mjs'
-import { nearDates } from './results.mjs'
+import { addDays, localDate, slateZone } from '../../shared/dates.mjs'
+import { nearDates, resultKey } from './results.mjs'
 import { setAsideLate } from './pick-lock.mjs'
 
 export { pickHeadline, settleTip }
@@ -30,20 +30,37 @@ export { pickHeadline, settleTip }
  * Iteration 85 (code review F1): an exact-name hit counts only when its date, if it has one,
  * is within a day of `date`. Before, a pending match took any score of the same pairing in the
  * results window, such as a cup tie's first leg a week earlier, and the grade was permanent.
+ * Iteration 170 (code review G2, G4): a score of another `sport` never fits. Teams that meet on
+ * consecutive days take the score of the exact day; with `exact` (both dates come from start times)
+ * no other day fits, so yesterday's score cannot grade a game still being played.
  * @param {Map<string, ResultScore>} results
  * @param {string | null | undefined} home @param {string | null | undefined} away
- * @param {{ list?: ResultRow[], date?: string | null }} [opts]
+ * @param {{ list?: ResultRow[], date?: string | null, sport?: string, exact?: boolean }} [opts]
  * @returns {ResultScore | null}
  */
-export function lookup(results, home, away, { list = [], date = null } = {}) {
+export function lookup(results, home, away, { list: all = [], date = null, sport = undefined, exact = false } = {}) {
   const tag = (/** @type {{ source?: string }} */ r) => (r.source ? { source: r.source } : {})
-  const fits = (/** @type {ResultScore} */ r) => !r.date || !date || nearDates(r.date, date)
-  const a = results.get(`${normName(home)}|${normName(away)}`)
-  if (a && fits(a)) return { hg: a.hg, ag: a.ag, ...tag(a) }
-  const b = results.get(`${normName(away)}|${normName(home)}`)
-  if (b && fits(b)) return { hg: b.ag, ag: b.hg, ...tag(b) } // reversed: swap
+  const list = all.filter((r) => !sport || !r.sport || r.sport === sport)
+  const near = (/** @type {string} */ d) => !date || (exact ? d === date : nearDates(d, date))
+  const fits = (/** @type {ResultScore} */ r) => (!sport || !r.sport || r.sport === sport) && (!r.date || near(r.date))
+  const names = [normName(home), normName(away)]
+  /** @param {ResultRow} r @returns {ResultScore | null} the score as this match lists its sides */
+  const sameNames = (r) => {
+    const [h, a] = [normName(r.home), normName(r.away)]
+    return h === names[0] && a === names[1] ? { hg: r.hg, ag: r.ag, ...tag(r) } : h === names[1] && a === names[0] ? { hg: r.ag, ag: r.hg, ...tag(r) } : null
+  }
+  // The game of this very day first, then the first score of the pairing within a day of it.
+  const today = date ? list.filter((r) => r.date === date).flatMap((r) => sameNames(r) ?? []) : []
+  const manual = [results.get(resultKey(home, away)), results.get(resultKey(away, home))].some((r) => r && fits(r) && !r.date)
+  if (today.length && !manual) return today[0]
+  for (const k of new Set([undefined, sport])) {
+    const a = results.get(resultKey(home, away, k))
+    if (a && fits(a)) return { hg: a.hg, ag: a.ag, ...tag(a) }
+    const b = results.get(resultKey(away, home, k))
+    if (b && fits(b)) return { hg: b.ag, ag: b.hg, ...tag(b) } // reversed: swap
+  }
   if (!list.length || !date) return null
-  const days = new Set([addDays(date, -1), date, addDays(date, 1)])
+  const days = new Set(exact ? [date] : [addDays(date, -1), date, addDays(date, 1)])
   /** @type {ResultScore[]} */
   const hits = []
   for (const r of list) {
@@ -134,7 +151,11 @@ export function settleSlate(slate, results, now, list = []) {
       const wasSettled = Boolean(m.result)
       // Iteration 85: a match that has not kicked off is never graded, whatever the results say.
       if (!wasSettled && notStarted(m, slate.slateDate, now)) continue
-      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away, { list, date: matchDay(m, slate.slateDate) }), now)) continue
+      // Basketball and cricket sides can meet on consecutive days, and their scores carry the local
+      // day of the start: a stated start is compared as that day, with no tolerance.
+      const exact = sport.key !== 'football' && kickoffDate(m) != null
+      const date = exact ? localDate(String(m.kickoffUtc), slateZone()) : matchDay(m, slate.slateDate)
+      if (!settleMatch(m, wasSettled ? null : lookup(results, m.home, m.away, { list, date, sport: sport.key, exact }), now)) continue
       if (wasSettled) backfilled++
       else settled++
     }
