@@ -103,6 +103,23 @@ describe('slip state', () => {
     setItem.mockRestore()
   })
 
+  it('never holds one selection twice: replacing a leg with another leg\'s is not offered and not done (iteration 177)', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    const win = sel(s, 'm0', 'Match Result', 'Arsenal to win')
+    const over = sel(s, 'm0', 'Total Goals', 'Over 2.5')
+    await waitFor(() => { api.add(win); api.add(over) })
+    await waitFor(() => expect(api.slip.legs).toHaveLength(2))
+    api.replace(win.key, over)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.slip.legs.map((l) => l.key)).toEqual([win.key, over.key])
+    const offered = (/** @type {HTMLElement} */ box) => within(box).getAllByRole('option').map((o) => /** @type {HTMLOptionElement} */ (o).value)
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    const [first, second] = visible(slip).getAllByRole('combobox', { name: /^Selection for Arsenal/ })
+    expect(offered(first)).toContain(win.key)
+    expect(offered(first)).not.toContain(over.key)
+    expect(offered(second)).not.toContain(win.key)
+  })
   it('adds, toggles, replaces, prices, stakes and undoes', async () => {
     const s = testSlate()
     renderWith(s, null)

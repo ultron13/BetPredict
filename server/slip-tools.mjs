@@ -465,6 +465,7 @@ async function callTool(name, args, state) {
       const o = selectionOn(a.selection_id)
       if (!o) return { error: 'Unknown selection id. Use find_selections or get_match_options to get one.' }
       if (hasStarted(o, filters.now)) return { error: `${o.home} v ${o.away} has already kicked off, so it cannot be added. Use find_selections for matches still to play.` }
+      if (state.slip.legs.some((l, j) => j !== i && l.key === o.key)) return { error: 'That selection is already in the accumulator.' }
       return change(state.slip.legs.map((l, j) => (j === i ? strip(o) : l)))
     }
     case 'set_stake': {

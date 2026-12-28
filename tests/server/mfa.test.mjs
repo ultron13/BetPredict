@@ -171,6 +171,51 @@ describe('B-31-b-1 enrolment and sign-in with a second factor', () => {
     expect((await t.login({ code: recovery[1] })).status).toBe(200)
   })
 
+  /** Runs `act` as the next account change comes in, before it is made. */
+  const beforeNextChange = (t, act) => {
+    const { updateUser } = t.db
+    t.db.updateUser = async (...a) => { t.db.updateUser = updateUser; await act(updateUser); return updateUser(...a) }
+  }
+  it('iteration 177 (code review G12): two recovery codes used at once are both spent', async () => {
+    const t = await setup()
+    const { recovery } = await enrol(t)
+    const { updateUser } = t.db
+    const waiting = []
+    t.db.updateUser = async (...a) => {
+      await new Promise((go) => { waiting.push(go); if (waiting.length === 2) waiting.forEach((f) => f()) })
+      return updateUser(...a)
+    }
+    const both = await Promise.all([t.login({ code: recovery[0] }), t.login({ code: recovery[1] })])
+    t.db.updateUser = updateUser
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    expect((await t.db.getUser(t.id)).mfa.recovery).toEqual(recovery.slice(2).map(hashRecoveryCode))
+  })
+  it('iteration 177: a code used while two-step sign-in is turned off or set up anew changes neither', async () => {
+    const t = await setup()
+    const { secret, recovery } = await enrol(t)
+    beforeNextChange(t, (update) => update(t.id, { mfa: null }))
+    expect((await t.login({ code: recovery[0] })).status).toBe(401)
+    expect((await t.db.getUser(t.id)).mfa).toBeUndefined()
+
+    const again = await enrol(t)
+    const mfa = { secret: 'another', enabledAt: '2026-12-28T10:00:00.000Z', lastStep: 1, recovery: ['x'] }
+    beforeNextChange(t, (update) => update(t.id, { mfa }))
+    expect((await t.login({ code: codeFor(again.secret, Date.now() + 30_000) })).status).toBe(401)
+    expect((await t.db.getUser(t.id)).mfa).toEqual(mfa)
+    expect(secret).not.toBe(again.secret)
+  })
+  it('iteration 177: new recovery codes do not turn two-step sign-in back on', async () => {
+    const t = await setup()
+    const { recovery } = await enrol(t)
+    const { updateUser } = t.db
+    let n = 0
+    t.db.updateUser = async (...a) => { if (++n === 2) await updateUser(t.id, { mfa: null }); return updateUser(...a) }
+    const res = await t.post('/api/auth/mfa/recovery', { password: PW, code: recovery[0] })
+    t.db.updateUser = updateUser
+    expect(res.status).toBe(409)
+    expect(res.body.recoveryCodes).toBeUndefined()
+    expect((await t.db.getUser(t.id)).mfa).toBeUndefined()
+  })
   it('iteration 80: a right code clears the count, and deleting the account removes it', async () => {
     const t = await setup()
     const { recovery } = await enrol(t)

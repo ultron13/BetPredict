@@ -409,10 +409,10 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     if (slipRef.current.legs.some((l) => l.key === option.key)) remove(option.key)
     else add(option)
   }, [add, remove])
-  /** Swap a leg for another selection (e.g. a different market on the same match). */
-  const replace = useCallback((/** @type {string} */ key, /** @type {Option} */ option) => update((s) => ({
-    ...s, totalOdds: null, legs: s.legs.map((l) => (l.key === key ? { ...option, userOdds: null } : l)),
-  })), [update])
+  /** Swap a leg for another selection (e.g. a different market on the same match); not for one another leg already has. */
+  const replace = useCallback((/** @type {string} */ key, /** @type {Option} */ option) => update((s) => (
+    s.legs.some((l) => l.key === option.key) ? s : { ...s, totalOdds: null, legs: s.legs.map((l) => (l.key === key ? { ...option, userOdds: null } : l)) }
+  )), [update])
   const setUserOdds = useCallback((/** @type {string} */ key, /** @type {unknown} */ value) => setSlip((s) => ({
     ...s, totalOdds: null, legs: s.legs.map((l) => (l.key === key ? { ...l, userOdds: isValidOdds(value) ? value : null } : l)),
   })), [])

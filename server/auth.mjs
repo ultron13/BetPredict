@@ -357,6 +357,16 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     handler: (req, res) => { authFailed(req, 'throttled', me(req).id); res.status(429).json({ error: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' }) },
   })
   /**
+   * Applies `use` to the account as it is now. False when the two-step sign-in it belongs to was
+   * turned off, or set up anew, since the account was read.
+   * @param {Db} db @param {string} id @param {{ secret: string, step?: number, recovery?: string, renew?: string[] }} use
+   * @returns {Promise<UserMfa | false>}
+   */
+  const recordMfaUse = async (db, id, use) => {
+    const now = (await db.updateUser(id, { mfaUse: use }))?.mfa
+    return now?.secret === use.secret ? now : false
+  }
+  /**
    * Checks a TOTP or recovery code for `user` and records its use (the time step, or the spent
    * recovery code), so each works once. Returns the updated record, or false when it is not valid.
    * @param {Db} db @param {ViewUser} user @param {unknown} code
@@ -371,9 +381,8 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
       if (i < 0) return false
       // A day is far longer than the record write that removes the code takes.
       if (!(await db.claimMfaUse(user.id, 'r', h, 86_400))) return false
-      const next = { ...m, recovery: m.recovery.filter((_, j) => j !== i) }
-      await db.updateUser(user.id, { mfa: next })
-      log('warn', 'mfa_recovery_code_used', { userId: user.id, left: next.recovery.length })
+      const next = await recordMfaUse(db, user.id, { secret: m.secret, recovery: h })
+      if (next) log('warn', 'mfa_recovery_code_used', { userId: user.id, left: next.recovery.length })
       return next
     }
     if (!mfaKey) return false // codes cannot be checked without the key; recovery codes still work
@@ -381,9 +390,7 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (!check.ok) return false
     // A code is accepted for one step either side (90 s), so a claim kept for 3 minutes outlives it.
     if (!(await db.claimMfaUse(user.id, 't', String(check.step), 180))) return false
-    const next = { ...m, lastStep: check.step }
-    await db.updateUser(user.id, { mfa: next })
-    return next
+    return recordMfaUse(db, user.id, { secret: m.secret, step: check.step })
   }
 
   /**
@@ -598,8 +605,8 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
     if (m === 'locked') return mfaLocked(req, res, me(req).id)
     if (!m) return badCode(req, res)
     const codes = newRecoveryCodes()
-    const mfa = { ...m, recovery: codes.map(hashRecoveryCode) }
-    await db.updateUser(me(req).id, { mfa })
+    const mfa = await recordMfaUse(db, me(req).id, { secret: m.secret, renew: codes.map(hashRecoveryCode) })
+    if (!mfa) return res.status(409).json({ error: 'mfa_not_enabled', message: 'Two-step sign-in is not on.' })
     log('info', 'mfa_recovery_renewed', { userId: me(req).id })
     res.set('Cache-Control', 'no-store').json({ recoveryCodes: codes, user: userView({ ...me(req), mfa }) })
   }))
