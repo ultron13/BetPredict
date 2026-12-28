@@ -252,6 +252,7 @@ describe('AssistantPanel', () => {
 
   it('shows the disclaimer, focus and suggestions, and closes on Escape', async () => {
     const { onClose, onClearFocus } = renderPanel({ focus })
+    expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent('Do not type personal details: questions go to an outside AI service, which may keep them.')
     expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent("AI answers drawn from BetPredict's data. It can be wrong") // AS-1: no model ID
     expect(screen.getByText(/cannot guarantee any result/)).toHaveTextContent('18+') // UI-RG-02
     expect(screen.getByRole('link', { name: 'Responsible gambling' })).toHaveAttribute('href', '/responsible-gambling')

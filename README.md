@@ -7,7 +7,7 @@ accuracy over a rolling **31-day history** kept in **Redis**.
 
 > ⚠️ **Gambling involves financial risk.** Predictions are opinions and estimates, not
 > guarantees. Past accuracy does not predict future results.
-> 18+. Bet responsibly — [BeGambleAware.org](https://www.begambleaware.org).
+> 18+. Free helplines by country are on the app's [Responsible gambling page](https://betpredict-xi.vercel.app/responsible-gambling).
 
 ## Quick start (run locally)
 
