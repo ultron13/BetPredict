@@ -8,7 +8,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 
 **Fixed**
 - The accumulator builder says when it cannot use a stake or price you typed, and what is allowed. A number past the limit
-  used to vanish from the box, and the selections' own prices were used instead.
+  used to vanish from the box, and the selections' own prices were used instead. Opening another accumulator clears it.
 - A "team or draw" (double chance) selection on a ticket is graded from the final score when its tip has left the match.
 - Notices to a phone: one about several matches no longer arrives after the first has started, and a match notice you
   closed in the app is not sent to your phone too. The setting says that signing in again turns them back on.

@@ -146,6 +146,8 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   const [slip, setSlip] = useState(() => fromStorage(read(SLIP_KEY)))
   const [saved, setSaved] = useState(/** @returns {Saved[]} */ () => (user ? [] : savedFromStorage(read(SAVED_KEY))))
   const [undoCount, setUndoCount] = useState(0)
+  // Counts the times another slip took this one's place, so the builder's boxes drop what was typed for the old one.
+  const [loads, setLoads] = useState(0)
   // Signed in: 'loading' until the server list arrives, then 'ready'; 'error' if it failed.
   const [sync, setSync] = useState(/** @type {{ status: string, error: string | null, offer: number }} */ ({ status: user ? 'loading' : 'local', error: null, offer: 0 }))
   /** @type {import('react').MutableRefObject<Slip[]>} */
@@ -291,6 +293,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
         // This tab's undo steps predate the other tab's change.
         history.current = []
         setUndoCount(0)
+        if (next.id !== slipRef.current.id) setLoads((n) => n + 1)
         slipRef.current = next
         setSlip(next)
       }
@@ -306,6 +309,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     slipRef.current = next
     setSlip(next)
   }, [])
+
+  /** Put another slip in this one's place. */
+  const load = useCallback((/** @type {Slip} */ next) => { setLoads((n) => n + 1); commit(next) }, [commit])
 
   const update = useCallback((/** @type {(s: Slip) => Slip} */ fn) => commit(fn(slipRef.current)), [commit])
 
@@ -331,21 +337,23 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   const setSlipOdds = useCallback((/** @type {unknown} */ value) => setSlip((s) => ({ ...s, totalOdds: isValidTotalOdds(value) ? value : null })), [])
   const setCurrency = useCallback((/** @type {string} */ c) => setSlip((s) => ({ ...s, currency: CURRENCIES.includes(c) ? c : '' })), [])
   const setName = useCallback((/** @type {unknown} */ n) => setSlip((s) => ({ ...s, name: typeof n === 'string' ? n.slice(0, 60) : '' })), [])
-  const clear = useCallback(() => commit({ ...EMPTY_SLIP }), [commit])
+  const clear = useCallback(() => load({ ...EMPTY_SLIP }), [load])
   /** Replace legs/stake with a slip the assistant built; keeps the edit identity. */
   const applySlip = useCallback((/** @type {unknown} */ next) => update((s) => {
     const clean = sanitizeSlip(next)
     const same = clean.legs.map((l) => l.key).join() === s.legs.map((l) => l.key).join()
+    if (!same) setLoads((n) => n + 1)
     return { ...s, totalOdds: same ? s.totalOdds ?? null : null, ...clean }
   }), [update])
   /** Load legs from elsewhere (e.g. a BetPredict accumulator) as a new, unsaved slip. */
-  const loadLegs = useCallback((/** @type {unknown[]} */ legs, name = '') => commit({ ...EMPTY_SLIP, ...sanitizeSlip({ legs }), name: cleanName(name) }), [commit])
+  const loadLegs = useCallback((/** @type {unknown[]} */ legs, name = '') => load({ ...EMPTY_SLIP, ...sanitizeSlip({ legs }), name: cleanName(name) }), [load])
 
   const undo = useCallback(() => {
     const prev = history.current.at(-1)
     if (!prev) return
     history.current = history.current.slice(0, -1)
     setUndoCount(history.current.length)
+    setLoads((n) => n + 1)
     slipRef.current = prev
     setSlip(prev)
   }, [])
@@ -369,8 +377,8 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
 
   const open = useCallback((/** @type {string} */ id) => {
     const s = saved.find((x) => x.id === id)
-    if (s) commit({ ...sanitizeSlip(s), id: s.id, name: s.name })
-  }, [saved, commit])
+    if (s) load({ ...sanitizeSlip(s), id: s.id, name: s.name })
+  }, [saved, load])
   const duplicate = useCallback((/** @type {string} */ id) => {
     const s = saved.find((x) => x.id === id)
     if (!s) return
@@ -445,9 +453,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   return useMemo(() => ({
     slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
-    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds,
+    save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds, loads,
     has: (/** @type {string} */ key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds])
+  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds, loads])
 }
 
 /** @param {string} date */

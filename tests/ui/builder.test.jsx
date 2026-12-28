@@ -414,6 +414,47 @@ describe('Builder page', () => {
     await waitFor(() => expect(total).toHaveValue(''))
   })
 
+  it('a number that was not used does not follow into another bet (iteration 161)', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    const box = (/** @type {string} */ label) => within(slip).getByLabelText(label)
+    const typeUnusable = async () => {
+      for (const label of ['Your price', 'Stake', 'Total odds']) await userEvent.type(box(label), '2000000')
+      expect(within(slip).getAllByRole('alert')).toHaveLength(3)
+    }
+    const expectEmpty = async () => {
+      await waitFor(() => expect(within(slip).queryByRole('alert')).toBeNull())
+      for (const label of ['Your price', 'Stake', 'Total odds']) expect(box(label)).toHaveValue('')
+    }
+    await waitFor(() => box('Stake'))
+    /** @type {string | null} */
+    let id = null
+    act(() => { id = api.save() })
+    await waitFor(() => expect(api.saved).toHaveLength(1))
+    act(() => api.clear())
+    act(() => api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win')))
+    await waitFor(() => box('Stake'))
+    await typeUnusable()
+    // Saving is not another bet: what was typed, and why it is not used, stay.
+    act(() => { api.save() })
+    expect(within(slip).getAllByRole('alert')).toHaveLength(3)
+    // The same selection, so the leg's row is the same one too.
+    act(() => api.open(String(id)))
+    await expectEmpty()
+    await typeUnusable()
+    act(() => api.undo())
+    await expectEmpty()
+    await typeUnusable()
+    act(() => api.loadLegs([sel(s, 'm0', 'Match Result', 'Arsenal to win')]))
+    await expectEmpty()
+    // The assistant put in other selections.
+    await userEvent.type(box('Total odds'), '2000000')
+    act(() => api.applySlip({ legs: [sel(s, 'm0', 'Match Result', 'Arsenal to win'), sel(s, 'm1', 'Match Result', 'Burnley to win')] }))
+    await waitFor(() => expect(box('Total odds')).toHaveValue(''))
+  })
+
   it('B-2: each pick says when its price is an estimate, and names its chance', async () => {
     const s = testSlate()
     s.sports[0].matches[1].tips.push(tip('bk', 'Total Goals', 'Under 2.5', { prob: 0.4, odds: 2.45, oddsKind: 'bookmaker' }))
