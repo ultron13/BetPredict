@@ -79,6 +79,7 @@
     "scripts/check-budgets.mjs",
     "scripts/check-third-party.mjs",
     "scripts/ci/check-review.mjs",
+    "scripts/ci/check-skills.mjs",
     "scripts/unsettle.mjs",
     "scripts/with-refresh-lock.mjs",
     "scripts/lib/route-preload.mjs",

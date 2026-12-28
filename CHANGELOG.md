@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- *Remove limit* asks before it removes your monthly limit, and says when it is done.
+- Starting a break closes the settings and shows until when the break runs.
 - *What the numbers mean* shows the decimal price beside fractional or American odds and works one sum through; 60% is no
   longer called "about 1 in 2".
 - *Data sources* says that the BetPredict Model is switched off while it is tested, and why, instead of "Not available".

@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { CirclePause, Phone } from 'lucide-react'
 import { Panel, TableScroll, ICON } from '../components/ui.jsx'
 import { AuthDialog, TakeABreakDialog } from '../components/AccountMenu.jsx'
+import { fmtUntil, useBreakFocus } from '../components/SelfExclusion.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { activeExclusion } from '../../shared/self-exclusion.mjs'
 import './support.css'
@@ -29,6 +30,7 @@ export const HELP = [
 function OwnBreak() {
   const auth = useAuth()
   const [open, setOpen] = useState(/** @type {'break' | 'sign-in' | null} */ (null))
+  const until = useBreakFocus()
   if (!auth || (auth.status === 'ready' && !auth.available)) return null
   const running = activeExclusion(auth.user)
   const close = () => setOpen(null)
@@ -38,6 +40,7 @@ function OwnBreak() {
         <strong>A break from BetPredict.</strong> Close predictions, statistics, accumulators and the assistant to your account, and on
         this browser, for between 24 hours and a year. It cannot be ended early, and it does not block your bookmaker.
       </p>
+      {running && <p ref={until} tabIndex={-1} className="dash-note">Your break runs until <strong>{fmtUntil(running)}</strong>.</p>}
       <button type="button" className="btn" disabled={auth.status !== 'ready'} onClick={() => setOpen(auth.user ? 'break' : 'sign-in')}>
         <CirclePause {...ICON} /> {running ? 'Make my break longer' : auth.user || auth.status !== 'ready' ? 'Take a break' : 'Sign in to take a break'}
       </button>

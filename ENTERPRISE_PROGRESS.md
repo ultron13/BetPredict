@@ -46,9 +46,10 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | U18 and U20 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182 | as reported |
+| 8 | U18 and U20 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
+| 11 | Left from iteration 183: a break started from the terms, privacy or cookies page closes the dialog without a message, as those pages stay open during a break. Only once they are published (drafts show the break screen); fix with GO_LIVE 4.3 | read |
 
 **For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
 assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
@@ -1561,6 +1562,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Removing the monthly limit asks first, a started break leaves the dialog, and two skills (iteration 183, 2026-12-28; full review U21, U22; owner's request).**
+  - *Remove limit* took it away in one press and only a screen reader heard so. It now asks once in a neutral tone with *Keep my limit* in focus,
+    and "Limit removed." is shown to everyone. The delay before a higher limit applies is still the owner's decision.
+  - After *Start my break* the dialog stayed open, ready to submit again above *Delete account*. It now closes, and the focus goes to the break
+    screen's heading, or on the support page to "Your break runs until ..." (`useBreakFocus`, `src/components/SelfExclusion.jsx`).
+  - Skills `release-audit` (is it ready, and what stops it; with its areas and report form) and `maintain-skills`, made from the owner's examples
+    for this app. `scripts/ci/check-skills.mjs` and its test fail when one of our skills is malformed or names a file, link or command that is gone.
 - [x] **"What the numbers mean" can be followed in every odds format (iteration 182, 2026-12-28; full review U16).** With fractional or
   American odds the text divided by a decimal price that was not on screen. The table now shows it under the reader's format, and the text does
   the sum for one row (1 ÷ 2.10 = 47.6%). "About 1 in N" is left out above 40%, where rounding made 60% "about 1 in 2".

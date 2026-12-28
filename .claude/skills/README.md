@@ -11,7 +11,9 @@ every relevant workflow be captured here and updated as it changes):
 | `betpredict-web-vitals` | measuring LCP and CLS and finding what sets them |
 | `betpredict-settlement` | changing grading, settlement or result sources safely |
 | `betpredict-data-rules` | data sources and their terms, model files, AI allowance, compliance |
-| `betpredict-full-review` | a full review with four background research agents |
+| `betpredict-full-review` | a full review with four background research agents: what to improve or add |
+| `release-audit` | an independent audit before a release: is it ready, and if not, what stops it |
+| `maintain-skills` | keeping these skills true, adding one, and the test that checks them |
 
 General skills kept here: `research` (cited research notes in `docs/research/`),
 `brainstorming`, `frontend-design`, `agent-browser`, `claude-handoff`, `find-skills`,
