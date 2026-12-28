@@ -354,6 +354,36 @@ describe('Builder page', () => {
     expect(stake).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('says when a stake or price is not used, and keeps what was typed (iteration 160)', async () => {
+    const s = testSlate()
+    renderWith(s, <Builder slate={s} />)
+    api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win'))
+    const slip = await visible().findByRole('region', { name: 'Your accumulator' })
+    const total = await waitFor(() => within(slip).getByLabelText('Total odds'))
+    // Past the limit, the box was emptied without a word and the legs' prices were used.
+    await userEvent.type(total, '2000000')
+    expect(total).toHaveValue('2000000')
+    expect(within(slip).getByRole('alert')).toHaveTextContent('Total odds not used: enter a number from 1.01 to 1,000,000, without thousands separators.')
+    expect(total).toHaveAccessibleDescription(/not used/)
+    expect(api.slip.totalOdds).toBeNull()
+    await userEvent.clear(total)
+    expect(within(slip).queryByRole('alert')).toBeNull()
+    // "1" may be the start of "15": nothing is said until typing stops there.
+    await userEvent.type(total, '1')
+    expect(within(slip).queryByRole('alert')).toBeNull()
+    expect(await within(slip).findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(/^Total odds not used/)
+    await userEvent.type(total, '5')
+    expect(within(slip).queryByRole('alert')).toBeNull()
+    expect(api.slip.totalOdds).toBe(15)
+    const price = within(slip).getAllByLabelText('Your price')[0]
+    await userEvent.type(price, '5000')
+    expect(price).toHaveValue('5000')
+    expect(within(slip).getByRole('alert')).toHaveTextContent('Your price not used: enter a number from 1.01 to 1,000,')
+    await userEvent.clear(price)
+    await userEvent.type(within(slip).getByLabelText('Stake'), '10,')
+    expect(await within(slip).findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent('Stake not used: enter a number from 0.01 to 1,000,000,')
+  })
+
   it('takes one price for the whole bet, until a selection or a leg price changes (iteration 159)', async () => {
     const s = testSlate()
     renderWith(s, <Builder slate={s} />)

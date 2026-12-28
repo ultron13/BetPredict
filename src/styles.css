@@ -1038,9 +1038,10 @@ kbd {
 .cashout-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .cashout-form label { font-weight: 600; font-size: 13px; }
 .cashout-form input { width: 9em; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
-.cashout-form input[aria-invalid="true"] { border-color: var(--lost); }
+.numfield input[aria-invalid="true"], .cashout-form input[aria-invalid="true"] { border-color: var(--lost); }
 .cashout-form p { flex-basis: 100%; margin: 0; font-size: 12px; }
 .form-error { color: var(--lost); }
+.numfield ~ .form-error { flex-basis: 100%; font-size: 13px; }
 /* The slip's title and actions stay visible while its contents scroll. */
 .slip > .panel-head { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 /* B-3: totals, stake and Save stay in view while the legs scroll under them. Only where the slip

@@ -1,6 +1,6 @@
 // Accumulator builder: the user's own slip. Selections come from the slate (or
 // from the assistant); odds and returns are calculated here, never invented.
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
 import { RgLink } from '../components/rg.jsx'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
@@ -11,7 +11,7 @@ import { SearchBar, Select } from '../components/filters.jsx'
 import { ResultBadge, OddsDisplay, SourceBadge } from '../components/predictions.jsx'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
 import {
-  selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MARKET_FILTERS, parseDecimal,
+  selectionOptions, dedupeByOutcome, slipSummary, gradeSlip, slipText, fmtMoney, isValidOdds, CURRENCIES, MAX_LEGS, MAX_ODDS, MAX_STAKE, MAX_TOTAL_ODDS, MIN_ODDS, MARKET_FILTERS, parseDecimal,
   isHighUncertainty, isAsianHandicap, DRAW_NO_BET, unsourcedLegs, hasStarted,
 } from '../../shared/slip.mjs'
 import { compoundedMargin } from '../../shared/acca-math.mjs'
@@ -55,35 +55,51 @@ function useCopy() {
   return /** @type {[string, (text: string) => Promise<void>]} */ ([msg, copy])
 }
 
+/** How long an entry that may still be finished ("1" of "15", "10,") waits before it is called unusable. */
+const UNFINISHED_MS = 800
+
 /**
- * Decimal input that keeps what the user types and reports valid numbers only. A text field,
- * not type="number": browsers drop a typed comma there, so "10,50" became a stake of 1050.
- */
-/**
- * @param {{ label: string, value: number | null | undefined, onCommit: (value: number | null) => void,
+ * Decimal input that keeps what the user types and reports usable numbers only; one that is not
+ * used says so (iteration 160). A text field, not type="number": browsers drop a typed comma
+ * there, so "10,50" became a stake of 1050.
+ * @param {{ label: string, value: number | null | undefined, min: number, max: number, onCommit: (value: number | null) => void,
  *   placeholder?: string, className?: string }} props
  */
-function NumberField({ label, value, onCommit, placeholder, className = '' }) {
-  const [draft, setDraft] = useState(value ?? '')
+function NumberField({ label, value, min, max, onCommit, placeholder, className = '' }) {
+  const [draft, setDraft] = useState(String(value ?? ''))
   const [prev, setPrev] = useState(value)
+  const [waited, setWaited] = useState('')
+  const id = useId()
+  const usable = (/** @type {string} */ text) => { const n = parseDecimal(text); return n != null && n >= min && n <= max ? n : null }
   // A new value from outside (undo, a loaded slip) replaces the draft; the value this box just
-  // reported does not, so a half-typed "10," stays as typed.
-  if (prev !== value) { setPrev(value); if (value !== parseDecimal(draft)) setDraft(value ?? '') }
-  const typed = String(draft).trim()
-  // Not flagged mid-number ("10,"): only something that cannot become a number, or "1,000".
-  const invalid = typed !== '' && parseDecimal(typed) == null && !/^\d+[.,]$/.test(typed)
+  // reported does not, so a half-typed "10," or a number past the limit stays as typed.
+  if (prev !== value) { setPrev(value); if ((value ?? null) !== usable(draft)) setDraft(String(value ?? '')) }
+  const typed = draft.trim()
+  const unused = typed !== '' && usable(typed) == null
+  const n = parseDecimal(typed)
+  const unfinished = unused && (/^\d+[.,]$/.test(typed) || (n != null && n < min))
+  useEffect(() => {
+    if (!unfinished) return undefined
+    const t = setTimeout(() => setWaited(typed), UNFINISHED_MS)
+    return () => clearTimeout(t)
+  }, [unfinished, typed])
+  const invalid = unused && (!unfinished || waited === typed)
   return (
-    <label className={`numfield ${className}`}>
-      <span className="numfield-label">{label}</span>
-      <input
-        type="text" inputMode="decimal" autoComplete="off" placeholder={placeholder} value={draft}
-        aria-invalid={invalid || undefined}
-        onChange={(e) => {
-          setDraft(e.target.value)
-          onCommit(parseDecimal(e.target.value))
-        }}
-      />
-    </label>
+    <>
+      <label className={`numfield ${className}`}>
+        <span className="numfield-label">{label}</span>
+        <input
+          type="text" inputMode="decimal" autoComplete="off" placeholder={placeholder} value={draft}
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? id : undefined}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setWaited('')
+            onCommit(usable(e.target.value))
+          }}
+        />
+      </label>
+      {invalid && <p id={id} role="alert" className="form-error">{label} not used: enter a number from {min} to {max.toLocaleString('en-GB')}, without thousands separators.</p>}
+    </>
   )
 }
 
@@ -133,7 +149,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
         <NumberField
           label={format === 'decimal' ? 'Your price' : 'Your price (decimal)'}
           className={own ? 'is-set' : ''}
-          value={leg.userOdds}
+          value={leg.userOdds} min={MIN_ODDS} max={MAX_ODDS}
           placeholder="Optional"
           onCommit={(v) => slipApi.setUserOdds(key, v)}
         />
@@ -223,10 +239,10 @@ function SlipPanel({ slate, slipApi, slates, go }) {
                 <span className="numfield-label" aria-hidden="true">Currency</span>
                 <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'None'])} onChange={slipApi.setCurrency} />
               </span>
-              <NumberField label="Stake" value={slip.stake} placeholder="Enter a stake" onCommit={slipApi.setStake} />
+              <NumberField label="Stake" value={slip.stake} min={0.01} max={MAX_STAKE} placeholder="Enter a stake" onCommit={slipApi.setStake} />
               <NumberField
                 label={format === 'decimal' ? 'Total odds' : 'Total odds (decimal)'}
-                className={slip.totalOdds != null ? 'is-set' : ''} value={slip.totalOdds} placeholder="Optional" onCommit={slipApi.setSlipOdds}
+                className={slip.totalOdds != null ? 'is-set' : ''} value={slip.totalOdds} min={MIN_ODDS} max={MAX_TOTAL_ODDS} placeholder="Optional" onCommit={slipApi.setSlipOdds}
               />
             </div>
             <div className="save-row">
