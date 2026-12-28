@@ -486,7 +486,9 @@ test('notices: asked for on Overview and Accumulators, shown on the next visit, 
   await expect(posted).toBeVisible()
   await expect(soon).toBeVisible()
   expect(await axeViolations(page)).toEqual([])
-  await soon.getByRole('button', { name: 'Dismiss' }).click()
+  await soon.getByRole('button', { name: 'Dismiss' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused() // iteration 163
   await posted.getByRole('button', { name: 'See accumulators' }).click()
   await expect(page).toHaveURL(/\/accumulators/)
   await page.goto('/')
@@ -629,4 +631,57 @@ test('the keyboard keeps its place when a pressed button gives way (iteration 16
   await page.keyboard.press('Enter')
   await expect(row).toHaveCount(0)
   await expect(pending).toBeFocused()
+})
+
+test('the keyboard keeps its place when an item is removed (iteration 163)', async ({ page }) => {
+  await adult(page)
+  const press = async (/** @type {import('@playwright/test').Locator} */ button) => { await button.focus(); await page.keyboard.press('Enter') }
+  await page.goto('/builder')
+  const slip = page.getByRole('region', { name: 'Your accumulator' })
+  const title = slip.getByRole('heading', { name: 'Your accumulator' })
+  const legs = slip.getByRole('list', { name: 'Selections' }).locator(':scope > li')
+  const add = async (/** @type {number} */ n) => {
+    for (let i = 0; i < n; i++) await page.getByRole('button', { name: /^Add .* v / }).nth(i * 3).click()
+    await expect(legs).toHaveCount(n)
+  }
+  const removeLeg = (/** @type {number} */ i) => press(legs.nth(i).getByRole('button', { name: /^Remove / }))
+  await add(3)
+  const third = await legs.nth(2).locator('.leg-teams').innerText()
+  await removeLeg(1)
+  await expect(legs).toHaveCount(2)
+  await expect(legs.nth(1)).toBeFocused() // the next one has moved up
+  expect(await legs.nth(1).locator('.leg-teams').innerText()).toBe(third)
+  // Enter held down must not go on deleting.
+  await page.keyboard.press('Enter')
+  await expect(legs).toHaveCount(2)
+  await removeLeg(1)
+  await expect(legs.nth(0)).toBeFocused() // the last one gone: the one before
+  await removeLeg(0)
+  await expect(title).toBeFocused()
+
+  // Clearing, and undoing until nothing is left to undo.
+  await page.reload()
+  await add(1)
+  await press(slip.getByRole('button', { name: 'Clear accumulator' }))
+  await expect(title).toBeFocused()
+  const undo = slip.getByRole('button', { name: 'Undo last change' })
+  await press(undo)
+  await expect(undo).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(undo).toBeDisabled()
+  await expect(title).toBeFocused()
+
+  await add(1)
+  await slip.getByRole('button', { name: 'Save', exact: true }).click()
+  await slip.getByRole('button', { name: 'Save as new' }).click()
+  const saved = page.getByRole('region', { name: 'Saved accumulators' })
+  const rows = saved.getByRole('table', { name: 'Saved accumulators' }).locator('tbody tr')
+  await expect(rows).toHaveCount(2)
+  await press(rows.first().getByRole('button', { name: /^Delete / }))
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toBeFocused()
+  await page.evaluate(() => scrollTo(0, 0)) // axe calls a button half behind the top bar too small
+  expect(await axeViolations(page)).toEqual([])
+  await press(rows.first().getByRole('button', { name: /^Delete / }))
+  await expect(saved.getByRole('heading', { name: 'Saved accumulators' })).toBeFocused()
 })

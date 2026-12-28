@@ -727,6 +727,10 @@ describe('assistant and the slip', () => {
     expect(onOpenBuilder).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Undo this change' }))
     await waitFor(() => expect(api.slip.legs.map((l) => l.matchId)).toEqual(['m0']))
+    expect(screen.getByRole('button', { name: 'Undo this change' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo this change' }))
+    expect(screen.queryByRole('button', { name: 'Undo this change' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Accumulator from the assistant' })).toHaveFocus()
   })
   it('reloads the saved list after the assistant saved an accumulator, and only then', async () => {
     const s = testSlate()

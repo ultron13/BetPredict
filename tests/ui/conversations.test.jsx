@@ -154,14 +154,20 @@ describe('ConversationHistory (AI-CONV-02)', () => {
     await user.click(screen.getByRole('button', { name: 'Rename Sunday acca' }))
     await user.click(screen.getByRole('button', { name: 'Cancel renaming' }))
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Rename Sunday acca' })).toHaveFocus()
 
     conversations.remove.mockRejectedValueOnce(new ApiError(0, 'Could not reach the server.'))
     await user.click(screen.getByRole('button', { name: 'Delete Leeds question' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server.')
+    expect(screen.getByRole('button', { name: 'Delete Leeds question' })).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Delete Leeds question' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Leeds question/ })).toBeNull())
     expect(onDeleted).toHaveBeenCalledWith('b')
     expect(screen.queryByRole('alert')).toBeNull()
+    // Iteration 163: on to the item beside it, then to the line that says there are none.
+    await waitFor(() => expect(screen.getByRole('listitem')).toHaveFocus())
+    await user.click(screen.getByRole('button', { name: 'Delete Sunday acca' }))
+    await waitFor(() => expect(screen.getByText(/No saved conversations yet/)).toHaveFocus())
   })
   it('empty and failed lists', async () => {
     const { unmount } = render(<ConversationHistory conversations={fakeConversations()} onOpen={vi.fn()} />)

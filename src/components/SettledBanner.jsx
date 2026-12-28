@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { Trophy, X } from 'lucide-react'
 import { ICON, IconButton } from './ui.jsx'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useTrackedBets } from '../hooks/useTrackedBets.js'
 import { fmtMoney as money } from '../../shared/slip.mjs'
 
@@ -68,6 +69,7 @@ function describe(b) {
  */
 export function SettledBanner({ slate, go, onLoss }) {
   const bets = useTrackedBets(slate)
+  const focusAfter = useFocusAfter()
   const [news, setNews] = useState(/** @type {TrackedBet[]} */ ([]))
   useEffect(() => {
     const { settled, next } = diffSettled(bets, readSeen())
@@ -88,7 +90,7 @@ export function SettledBanner({ slate, go, onLoss }) {
         {news.length > 3 && <span>; and {news.length - 3} more</span>}.
       </p>
       <button type="button" className="btn btn--ghost" onClick={() => { setNews([]); go('/tracker') }}>View tracker</button>
-      <IconButton icon={X} label="Dismiss" onClick={() => setNews([])} />
+      <IconButton icon={X} label="Dismiss" onClick={() => { focusAfter(() => document.querySelector('h1')); setNews([]) }} />
     </div>
   )
 }

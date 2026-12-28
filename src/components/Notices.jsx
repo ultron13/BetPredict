@@ -9,6 +9,7 @@ import { SettledBanner } from './SettledBanner.jsx'
 import { postedTickets } from './TicketsPosted.jsx'
 import { startingSoon, NAMED } from '../../shared/notices.mjs'
 import { usePushSync } from '../hooks/usePushSync.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFollowed } from '../hooks/useFollowed.js'
 import { useNotices, seeMatches, seeTickets } from '../hooks/useNotices.js'
@@ -66,6 +67,7 @@ function Asked({ slate, today, aheadSlates, go, path }) {
     return () => { clearTimeout(first); clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [on.matches])
 
+  const focusAfter = useFocusAfter()
   const soon = on.matches ? startingSoon([current, ...(aheadSlates?.values() ?? [])], followed, on.matchesSeen, now) : []
   const posted = on.tickets && current && !current.accumulatorsMeta?.provisional ? postedTickets(current) : null
   const isNew = Boolean(posted?.count) && on.ticketsSeen < today
@@ -73,10 +75,13 @@ function Asked({ slate, today, aheadSlates, go, path }) {
   const reading = isNew && path === '/accumulators' && slate.slateDate === today
   useEffect(() => { if (reading) seeTickets(today) }, [reading, today])
 
+  // Its Dismiss button goes with the notice: on to the page's title.
+  const close = (/** @type {() => void} */ seen) => () => { focusAfter(() => document.querySelector('h1')); seen() }
+
   return (
     <>
       {soon.length > 0 && (
-        <Notice action="See details" onClose={() => seeMatches(soon)}
+        <Notice action="See details" onClose={close(() => seeMatches(soon))}
           onAction={() => go('/predictions', { teams: 'followed', date: soon[0].date === today ? null : soon[0].date })}>
           {soon.length === 1 ? 'A match you follow starts within the hour: ' : `${soon.length} matches you follow start within the hour: `}
           {soon.slice(0, NAMED).map((m, i) => <span key={m.key}>{i ? '; ' : ''}<strong>{m.home} v {m.away}</strong> at {fmtKickoff({ kickoffUtc: m.at })}</span>)}
@@ -84,7 +89,7 @@ function Asked({ slate, today, aheadSlates, go, path }) {
         </Notice>
       )}
       {posted && isNew && !reading && (
-        <Notice action="See accumulators" onClose={() => seeTickets(today)} onAction={() => go('/accumulators', { date: null })}>
+        <Notice action="See accumulators" onClose={close(() => seeTickets(today))} onAction={() => go('/accumulators', { date: null })}>
           Today&apos;s accumulators are posted: {posted.count} ticket{posted.count === 1 ? '' : 's'}{posted.at && `, ${fmtDateTime(posted.at)}`}.
         </Notice>
       )}

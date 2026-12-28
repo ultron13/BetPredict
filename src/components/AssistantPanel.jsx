@@ -6,6 +6,7 @@ import { X, Send, RotateCcw, Maximize2, Minimize2, Sparkles, Calculator, Undo2, 
 import { IconButton, ICON } from './ui.jsx'
 import { useAssistant } from '../hooks/useAssistant.js'
 import { toBlocks, toInline, errorText, stepText, mentionedFixtures } from '../lib/assistant.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { slipSummary, legOdds, slipText, INDEPENDENCE_NOTE } from '../../shared/slip.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -61,6 +62,14 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
   const fmtOdds = useFmtOdds()
   const sum = slipSummary(slip)
   const [note, setNote] = useState('')
+  const cardRef = useRef(/** @type {HTMLElement | null} */ (null))
+  const focusAfter = useFocusAfter()
+  /** The button goes when nothing is left to undo. */
+  const undo = (/** @type {import('react').MouseEvent<HTMLElement>} */ e) => {
+    const button = e.currentTarget
+    focusAfter(() => (button.isConnected ? null : cardRef.current))
+    onUndo?.()
+  }
   const canSave = onSave != null && sum.legs > 0 && sameLegs(slip, current)
   const copy = async () => {
     try {
@@ -72,7 +81,7 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
     }
   }
   return (
-    <section className="chat-slip" aria-label="Accumulator from the assistant">
+    <section ref={cardRef} className="chat-slip" aria-label="Accumulator from the assistant">
       <p className="chat-slip-head"><Calculator {...ICON} size={14} /> <strong>{sum.legs}-selection accumulator</strong></p>
       {sum.legs > 0 ? (
         <>
@@ -98,7 +107,7 @@ export function SlipCard({ slip, latest, onUndo, onOpenBuilder, current, onSave 
         {onOpenBuilder && <button type="button" className="btn" onClick={onOpenBuilder}><Calculator {...ICON} size={14} /> Open builder</button>}
         {sum.legs > 0 && <button type="button" className="btn btn--ghost" onClick={copy}><Copy {...ICON} size={14} /> Copy</button>}
         {canSave && <button type="button" className="btn btn--ghost" onClick={() => setNote(onSave?.() ? 'Saved to your accumulators.' : 'Nothing to save.')}><Save {...ICON} size={14} /> Save</button>}
-        {latest && onUndo && <button type="button" className="btn btn--ghost" onClick={onUndo}><Undo2 {...ICON} size={14} /> Undo this change</button>}
+        {latest && onUndo && <button type="button" className="btn btn--ghost" onClick={undo}><Undo2 {...ICON} size={14} /> Undo this change</button>}
       </div>
       <p className="chat-slip-status" role="status">{note}</p>
     </section>
