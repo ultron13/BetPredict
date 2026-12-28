@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- **Taking a break.** Two breaks chosen at the same moment, say on two devices, now always leave the longer one. Too many wrong
+  passwords or codes no longer stop you from starting a break.
 - A bet tracked while your list is still loading, or while the connection is down, is kept and saved again. If it is not
   saved to your account yet, the page says so and offers to try again.
 - Void picks no longer lower the hit rate on Results.

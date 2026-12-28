@@ -50,6 +50,41 @@ describe('POST /api/auth/self-exclusion', () => {
     expect((await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: 'yes' })).body.field).toBe('confirm')
     expect((await request(app).post('/api/auth/self-exclusion').set(H).send({ period: '24h', confirm: true })).status).toBe(401)
   })
+
+  it('two breaks chosen at the same moment leave the longer one, whichever is saved last (iteration 173, G6)', async () => {
+    const DAY = 864e5
+    for (const order of [['1y', '24h'], ['24h', '1y']]) {
+      const { app, db, id, as } = await signedIn()
+      // Both requests read the account before either saves its break.
+      const { updateUser } = db
+      /** @type {Array<() => void>} */
+      const waiting = []
+      db.updateUser = async (...a) => {
+        await new Promise((go) => { waiting.push(() => go(undefined)); if (waiting.length === 2) waiting.forEach((f) => f()) })
+        return updateUser(...a)
+      }
+      const answers = await Promise.all(order.map((period) => as(request(app).post('/api/auth/self-exclusion')).send({ period, confirm: true })))
+      expect(answers.map((r) => r.status)).toEqual([200, 200])
+      const stored = Date.parse((await db.getUser(id)).excludedUntil)
+      expect(stored - Date.now(), order.join(' then ')).toBeGreaterThan(364 * DAY)
+      // No answer promises more than what is kept.
+      for (const r of answers) expect(Date.parse(r.body.user.excludedUntil)).toBeLessThanOrEqual(stored)
+    }
+  })
+
+  it('a break can be started after the limit on other account changes is used up, and has its own (iteration 173, G7)', async () => {
+    const { app, as } = await signedIn()
+    const wrong = () => as(request(app).post('/api/auth/password')).send({ currentPassword: 'not my password', newPassword: 'another long password' })
+    let last
+    for (let i = 0; i < 11; i++) last = await wrong()
+    expect(last?.status).toBe(429)
+    const start = () => as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: true })
+    expect((await start()).status).toBe(200)
+    for (let i = 0; i < 29; i++) expect((await start()).status).toBe(200)
+    const over = await start()
+    expect(over.status).toBe(429)
+    expect(over.body.type).toBe(problemType('rate_limited'))
+  })
 })
 
 describe('enforcement', () => {
@@ -82,6 +117,7 @@ describe('enforcement', () => {
     await as(request(app).post('/api/auth/self-exclusion')).send({ period: '24h', confirm: true })
     expect((await as(request(app).get('/api/stats'))).status).toBe(403)
     expect((await as(request(app).get('/api/admin/users'))).status).toBe(200)
+    await db.updateUser(id, { excludedUntil: null }) // an end never moves a running break earlier
     await db.updateUser(id, { excludedUntil: new Date(Date.now() - 1000).toISOString() }) // the break is over
     expect((await as(request(app).get('/api/stats'))).status).toBe(200)
     expect((await as(request(app).get('/api/auth/session'))).body.user.excludedUntil).toBeUndefined()

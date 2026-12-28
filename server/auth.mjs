@@ -524,7 +524,18 @@ export function createAuth({ getDb, secureCookie = false, loginLimitPerWindow = 
   // Self-exclusion (Phase 4): a break from every prediction, statistic, accumulator and
   // assistant route for a chosen period, enforced in server/app.mjs. It can be lengthened, never
   // shortened or ended from the account; `confirm: true` guards against a stray click.
-  router.post('/self-exclusion', requireUser, accountLimit, route(async (req, res) => {
+  // Its own limit, and a wide one: wrong passwords must not stand in the way of a break (iteration
+  // 173, code review G7). It takes no password, so there is nothing here to guess.
+  const breakLimit = rateLimit({
+    windowMs: loginWindowMs,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    ...sharedStore('break'),
+    keyGenerator: (req) => me(req).id,
+    handler: (_req, res) => res.status(429).json({ error: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' }),
+  })
+  router.post('/self-exclusion', requireUser, breakLimit, route(async (req, res) => {
     const period = req.body?.period
     if (!isExclusionPeriod(period)) return res.status(400).json({ error: 'invalid_request', field: 'period', message: `period must be one of ${EXCLUSION_PERIODS.map((p) => p.id).join(', ')}` })
     if (req.body?.confirm !== true) return res.status(400).json({ error: 'invalid_request', field: 'confirm', message: 'Confirm that you understand the break cannot be ended early.' })
