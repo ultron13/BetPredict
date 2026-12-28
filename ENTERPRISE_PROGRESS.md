@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | U16, U18 and U20 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180 | as reported |
+| 8 | U18 and U20 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 
@@ -1561,6 +1561,9 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **"What the numbers mean" can be followed in every odds format (iteration 182, 2026-12-28; full review U16).** With fractional or
+  American odds the text divided by a decimal price that was not on screen. The table now shows it under the reader's format, and the text does
+  the sum for one row (1 ÷ 2.10 = 47.6%). "About 1 in N" is left out above 40%, where rounding made 60% "about 1 in 2".
 - [x] **Data sources says why the BetPredict Model is off (iteration 181, 2026-12-28; owner's question).** The row read "Not available", "No fitted
   model yet", like a fault. It now says "Switched off for now" and "Still being tested. It gives chances only for leagues where tests show it
   beats bookmakers' prices, and none has passed yet." Words only: the model, its gate and its 200-match rule are unchanged, as the
