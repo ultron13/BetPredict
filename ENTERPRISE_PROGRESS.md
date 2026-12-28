@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177 | as reported |
+| 8 | U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 
@@ -1561,6 +1561,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A missed daily job runs later the same day (iteration 178, 2026-12-28; full review G13).** The backup and the unused-account
+  check have one call a day; a call that met the hourly run's lock answered 200 `skipped`, and nothing tried again until the next day.
+  Vercel does not retry a failed or undelivered call either. New `POST /api/cron/<task>-missed` (`CRON_DAILY`, `server/cron.mjs`) runs
+  the job only when none started on this local day succeeded, under the same lock; two schedules call it hourly from 05:00 to 09:59.
+  A daily job skipped at the lock is logged as a warning. The plain path still always runs, for a backup made by hand.
+  4,464 scheduled runs a month of the 5,000 allowed.
 - [x] **Recovery codes spent once, and no selection twice (iteration 177, 2026-12-28; full review G12 and G10).** The sign-in wrote
   back the two-step record it had read earlier, so of two recovery codes used at once one stayed listed and worked again after a day,
   and a code used while two-step sign-in was being turned off turned it on again. `updateUser` now takes `mfaUse` and applies it to

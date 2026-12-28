@@ -1,10 +1,10 @@
 // V-4: scheduled endpoints. Bearer CRON_SECRET (constant time, never logged), the shared
 // refresh lock, idempotent fetch (skipped while the slate is fresh, run on a new local day),
 // job records, and failures reported instead of passed.
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../server/app.mjs'
-import { bearerMatches, stepRunner, CRON_LOCK, CRON_FRESH_MINUTES } from '../../server/cron.mjs'
+import { bearerMatches, stepRunner, CRON_LOCK, CRON_FRESH_MINUTES, CRON_TASKS_DEFERRED } from '../../server/cron.mjs'
 import { createRefresher } from '../../server/refresh.mjs'
 import { loadServerConfig } from '../../server/config.mjs'
 import { buildApp } from '../../server/build.mjs'
@@ -178,6 +178,54 @@ describe('V-4 /api/cron failures are reported', () => {
     const res = await request(app).post('/api/cron/settle').set(auth)
     expect(res.body).toMatchObject({ status: 'ok', jobId: null })
     expect(logs).toContain('cron_job_record_failed')
+  })
+})
+
+describe('a daily job that did not run is caught up the same day (iteration 178, code review G13)', () => {
+  // Fake dates only: the requests need real timers. 05:15 on 28 December in Johannesburg.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T03:15:00Z') }) })
+  afterEach(() => { vi.useRealTimers() })
+  const daily = (runStep = vi.fn(async () => ({ exitCode: 0 }))) => {
+    const store = fakeStore({ slateDate: today(), generatedAt: minutesAgo(1) })
+    const db = createDb(memoryKv(), { log: { warn: () => {} } })
+    const logs = []
+    const app = createApp({ store, db, log: (level, msg, extra) => logs.push({ level, msg, ...extra }), cron: { secret: SECRET, runStep, tasks: CRON_TASKS_DEFERRED } })
+    return { store, db, logs, runStep, call: async (task) => (await request(app).post(`/api/cron/${task}`).set(auth)) }
+  }
+
+  it.each(['backup', 'accounts'])('%s: skipped at the lock, with a warning; the next call runs it, and the one after does nothing', async (task) => {
+    const t = daily()
+    t.store.locks.set(CRON_LOCK, 'the hourly run')
+    expect((await t.call(task)).body).toEqual({ task, status: 'skipped', reason: 'locked' })
+    expect(t.logs).toContainEqual({ level: 'warn', msg: 'cron_skipped', task, reason: 'locked' })
+    t.store.locks.clear()
+    const res = await t.call(`${task}-missed`)
+    expect(res.body).toMatchObject({ task, status: 'ok' })
+    expect((await t.db.listJobs(5)).map((j) => j.type)).toEqual([`cron:${task}`])
+    expect((await t.call(`${task}-missed`)).body).toEqual({ task, status: 'skipped', reason: 'done' })
+    expect(t.runStep.mock.calls).toEqual([[task]])
+    expect(t.store.locks.size).toBe(0)
+    // One started by hand always runs: a backup before a risky change must not be skipped.
+    expect((await t.call(task)).body.status).toBe('ok')
+  })
+  it('a failed run is tried again, and yesterday\'s success does not count, by the slate day', async () => {
+    const t = daily(vi.fn(async () => ({ exitCode: 0 })).mockResolvedValueOnce({ exitCode: 0 }).mockResolvedValueOnce({ exitCode: 1 }))
+    vi.setSystemTime(new Date('2026-12-27T21:59:00Z')) // 23:59 the day before in Johannesburg
+    expect((await t.call('backup')).status).toBe(200)
+    vi.setSystemTime(new Date('2026-12-28T02:15:00Z'))
+    expect((await t.call('backup')).status).toBe(500)
+    vi.setSystemTime(new Date('2026-12-28T03:15:00Z'))
+    expect((await t.call('backup-missed')).body.status).toBe('ok')
+  })
+  it('runs when the record of the last run cannot be read', async () => {
+    const t = daily()
+    t.db.lastSuccessfulJob = async () => { throw new Error('down') }
+    expect((await t.call('backup-missed')).body.status).toBe('ok')
+  })
+  it('exists for the daily jobs of the runtime only', async () => {
+    expect((await daily().call('fetch-missed')).status).toBe(404)
+    const { app } = setup() // the container: no backup task
+    expect((await request(app).post('/api/cron/backup-missed').set(auth)).status).toBe(404)
   })
 })
 
