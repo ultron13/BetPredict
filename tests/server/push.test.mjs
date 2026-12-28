@@ -117,6 +117,19 @@ describe('a run', () => {
     await run()
     expect(send.mock.calls.map((c) => [c[1].title, c[2]])).toEqual([['2 matches you follow start soon', 20 * 60]])
   })
+  it.each([
+    // [what, device zone, sent at, kick-off, seconds each notice may wait]
+    ['until 23:00 on the device', 'Africa/Johannesburg', '2026-12-27T19:41:30Z', '2026-12-27T20:15:00.000Z', [2010, 4710]],
+    ['a match after 23:00 no longer than that', 'Africa/Johannesburg', '2026-12-27T20:41:00Z', '2026-12-27T21:30:00.000Z', [1140, 1140]],
+    ['accumulators only while they are today\'s', 'America/New_York', '2026-12-27T21:00:00Z', '2026-12-27T21:30:00.000Z', [1800, 3600]],
+    ['seconds before night', 'Africa/Johannesburg', '2026-12-27T20:59:50Z', '2026-12-27T21:30:00.000Z', [10, 10]],
+    ['six hours at most', 'Africa/Johannesburg', '2026-12-27T06:30:00Z', '2026-12-27T07:00:00.000Z', [1800, 21600]],
+  ])('an unreachable phone is sent it later only: %s (iteration 174)', async (_what, timeZone, sentAt, kickoffUtc, waits) => {
+    days[TODAY] = day([game({ kickoffUtc })])
+    await person('ann', { timeZone })
+    await run(new Date(sentAt))
+    expect(send.mock.calls.map((c) => [c[1].tag, c[2]])).toEqual([['matches', waits[0]], ['tickets', waits[1]]])
+  })
   it('leaves out a match whose notice was closed in the app, unless it moved since', async () => {
     const key = 'football|arsenal-vs-chelsea'
     await person('a', { tickets: false, matchesSeen: { [key]: '2026-12-27T11:00:00.000Z' } })

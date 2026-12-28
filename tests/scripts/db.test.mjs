@@ -111,6 +111,31 @@ describe.each(ADAPTERS)('db over %s', (_name, makeKv) => {
         expect(await kv.get(`user:email:new${i}@b.co`)).toBeNull()
       }
     })
+    it('a sign-up that fails half-way does not keep the address (iteration 174, G9)', async () => {
+      const kv = makeKv()
+      /** Every write that stores the account fails. @param {boolean} released can the claim be given back? */
+      const failing = (released) => /** @type {typeof kv} */ (new Proxy(kv, {
+        get: (t, k) => {
+          const f = /** @type {unknown} */ (Reflect.get(t, k))
+          if (k === 'batch' || k === 'zAdd' || (k === 'del' && !released)) return async () => { throw new Error('redis gone') }
+          return typeof f === 'function' ? f.bind(t) : f
+        },
+      }))
+      const signUp = (over = kv) => createDb(over, { log: { warn: () => {} } }).createUser({ email: 'c@b.co', passwordHash: 'h' })
+      await expect(signUp(failing(true))).rejects.toThrow('redis gone')
+      expect(await kv.get('user:email:c@b.co')).toBeNull()
+      // The process stopped, or Redis was still away: the address is free again within a minute.
+      await expect(signUp(failing(false))).rejects.toThrow('redis gone')
+      await expect(signUp()).rejects.toMatchObject({ code: 'email_taken' })
+      vi.advanceTimersByTime(61_000)
+      const u = await signUp()
+      // A finished sign-up keeps its address for good, and is on the list of accounts.
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000)
+      const db = createDb(kv, { log: { warn: () => {} } })
+      expect(await db.getUserByEmail('c@b.co')).toMatchObject({ id: u.id })
+      expect((await db.listUsers()).map((x) => x.id)).toEqual([u.id])
+      await expect(signUp()).rejects.toMatchObject({ code: 'email_taken' })
+    })
     it('an update landing after the account is deleted does not bring it back', async () => {
       const db2 = createDb(kv, { log: { warn } })
       const u = await db.createUser({ email: 'gone@b.co', passwordHash: 'h' })

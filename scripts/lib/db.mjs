@@ -89,6 +89,8 @@ export const AUDIT_KEEP = 1000
 /** @type {string[]} */
 export const ROLES = ['user', 'admin']
 export const MAX_SAVED_PER_USER = 200
+/** How long a sign-up may hold an address before its account is saved. */
+const EMAIL_CLAIM_SEC = 60
 /** Devices of one account that get notices; one more replaces the one whose sign-in ends first. */
 export const MAX_PUSH_DEVICES = 10
 // B-08: a tracked bet's money and placement edits are kept (newest last, at most this many).
@@ -404,11 +406,20 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     if (!ROLES.includes(role)) throw invalid(`role must be one of ${ROLES.join(', ')}`)
     if (await emailExclusion(e)) throw new DbError('email_excluded', 'that email is on a self-exclusion break')
     const id = randomUUID()
-    if (!(await kv.setNX(`user:email:${e}`, id))) throw new DbError('email_taken', 'that email is already registered')
+    // Claimed for a minute only, and kept for good with the account itself: a sign-up cut off in
+    // between must not hold an address that has no account (iteration 174, code review G9).
+    const key = `user:email:${e}`
+    if (!(await kv.setNX(key, id, { ttlSec: EMAIL_CLAIM_SEC }))) throw new DbError('email_taken', 'that email is already registered')
     const t = now()
     const user = { id, email: e, passwordHash, role, ...(terms ? { terms: [{ version: terms, at: t }] } : {}), createdAt: t, updatedAt: t }
-    await writeJson(`user:${id}`, user)
-    await kv.zAdd('users:index', Date.parse(t), id)
+    try {
+      await batch([setJson(`user:${id}`, user), ['zAdd', 'users:index', Date.parse(t), id], ['set', key, id]])
+    } catch (err) {
+      // Free at once for another try, unless the account was saved and only the answer was lost.
+      // Redis may still be away: then the claim runs out by itself.
+      try { if (!(await getUser(id))) await kv.del(key) } catch { /* the first error is the one to report */ }
+      throw err
+    }
     return user
   }
   /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown, acceptTerms?: unknown, spendLimit?: unknown }} UserPatch */

@@ -46,8 +46,9 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | G8 to G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G8 to G10 ran again; the rest as reported |
+| 8 | G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G10 ran again; the rest as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
+| 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 
 **For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
 assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
@@ -1560,6 +1561,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Failed sign-ups and late notices (iteration 174, 2026-12-28; G8 and G9).** `createUser` claimed the address for good, then
+  wrote the account and its index entry separately, so a failure in between left "already registered" with no account. The claim now
+  lasts 60 s and is made permanent in the same transaction as the account; a failed write gives it back at once. A notice's
+  time to live was up to the first match, or 6 hours for accumulators: both are now capped at 23:00 on the device, and accumulators at the end
+  of the slate's day. A break begun after a notice was handed to the push service still cannot recall it. Tests: `db.test.mjs`
+  (both adapters), `push.test.mjs`; the claim also checked on a real Redis.
 - [x] **Starting a break (iteration 173, 2026-12-28; G6 and G7).** Two breaks chosen at once were each computed from the account as
   first read, so the one saved last won, even 24 hours over a year. `nextUser` (`scripts/lib/db.mjs`) now keeps the later of the
   running and the new end, inside the compare-and-set step; only null, which no route sends, clears a break. `/self-exclusion` has its own limit

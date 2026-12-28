@@ -4,7 +4,7 @@
 //
 // Rules, on top of "facts only" (betpredict-data-rules):
 //   - nothing to an account on a break, a blocked one, or a device that has signed out;
-//   - nothing at night by the device's own clock;
+//   - nothing at night by the device's own clock, nor kept for a phone that is off until then;
 //   - nothing while a tracked bet of today or yesterday is lost: a notice must not follow a loss
 //     with something to bet on;
 //   - each notice once: it is claimed before it is sent, so a repeated or overlapping run is silent.
@@ -73,6 +73,12 @@ export const pushSender = ({ keys, contact, fetchImpl = fetch, log = logger }) =
 function isNight(timeZone, now) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timeZone ?? slateZone() }).format(now))
   return hour >= NIGHT.from || hour < NIGHT.to
+}
+
+/** Seconds from `now` until `hour` o'clock on a clock of `timeZone` that has not passed it today. @param {string | null | undefined} timeZone @param {number} hour @param {Date} now */
+function secondsUntil(timeZone, hour, now) {
+  const [h = 0, m = 0, s = 0] = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: timeZone ?? slateZone() }).format(now).split(':').map(Number)
+  return hour * 3600 - (h * 3600 + m * 60 + s)
 }
 
 /**
@@ -149,6 +155,8 @@ export async function runPushNotices({ getDb, store, contact, send = null, now =
     if (!due.length) return
     if (await lostLately(db, userId, recent)) { out.held += due.length; return }
     for (const { d, soon, tickets } of due) {
+      // How long a phone that is off may still be sent it: never into its night (iteration 174, G8).
+      const evening = secondsUntil(d.timeZone, NIGHT.from, at)
       /** @type {{ m: typeof soon[number], claim: string }[]} */
       const fresh = []
       for (const m of soon) {
@@ -158,11 +166,12 @@ export async function runPushNotices({ getDb, store, contact, send = null, now =
       if (fresh.length) {
         // Kept for an unreachable phone only until the first of them starts: after that it would be wrong.
         const first = Math.min(...fresh.map((f) => Date.parse(f.m.at)))
-        const outcome = await tell(d, fresh.map((f) => f.claim), matchesMessage(fresh.map((f) => f.m), today, d.timeZone ?? slateZone()), Math.max(60, Math.round((first - at.getTime()) / 1000)))
+        const outcome = await tell(d, fresh.map((f) => f.claim), matchesMessage(fresh.map((f) => f.m), today, d.timeZone ?? slateZone()), Math.min(evening, Math.max(60, Math.round((first - at.getTime()) / 1000))))
         if (outcome === 'gone') continue
       }
+      // Nor past the end of the slate's day, when they are no longer today's.
       const claim = `tickets|${today}`
-      if (tickets && await db.claimPushNotice(d.id, claim, CLAIM_SEC)) await tell(d, [claim], ticketsMessage(count), 6 * 60 * 60)
+      if (tickets && await db.claimPushNotice(d.id, claim, CLAIM_SEC)) await tell(d, [claim], ticketsMessage(count), Math.min(6 * 60 * 60, evening, secondsUntil(slateZone(), 24, at)))
     }
   }
 
