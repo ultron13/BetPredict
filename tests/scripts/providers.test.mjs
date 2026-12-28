@@ -137,7 +137,7 @@ describe('model (A3: the seeded placeholder is retired)', () => {
   it('ALG-INT-01: without a fitted model it reports unavailable and invents nothing', () => {
     for (const sport of SPORTS) {
       const r = modelPredict(partial({ slug: 'a-vs-b', home: 'A', away: 'B' }), sport, '2026-12-04')
-      expect(r).toEqual({ probs: null, tips: [], status: 'unavailable', reason: expect.stringMatching(/no fitted model/i) })
+      expect(r).toEqual({ probs: null, tips: [], status: 'unavailable', reason: expect.stringMatching(/still being tested/i) })
     }
   })
   it('ALG-INT-02: the output does not depend on the date or a hash seed', () => {

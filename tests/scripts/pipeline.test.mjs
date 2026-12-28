@@ -136,7 +136,7 @@ describe('slate assembly', () => {
     expect(p.sports.map((s) => s.key)).toEqual(['football'])
     expect(p.totals).toEqual({ sports: 1, matches: 1, tips: 0 })
     expect(p.sources).toBe(SOURCES)
-    expect(p.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/no fitted model/i) })
+    expect(p.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/still being tested/i) })
     expect(p.ingest.startedAt).toBe(now.toISOString())
   })
 })
