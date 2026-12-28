@@ -1540,6 +1540,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A break holds at the CDN for every spelling of an address (iteration 165, 2026-12-28).** Checked live after 164: with the
+  break cookie the CDN still answered `/api/Slate`, `/api/slate%2F`, `/api/accumulators%2Fhistory`, and the function's own
+  address (`/api`, `/api/index`, `/api/index.mjs` with `?__path=slate`). The redirect in `vercel.json` now covers every `/api`
+  address except what a break leaves open (sign-in and account, admin, the schedules, the service checks), so a new route or
+  spelling is refused without being listed. A test compares the exceptions with `EXCLUSION_OPEN` in `server/app.mjs`.
 - [x] **A break also holds at the CDN (iteration 164, 2026-12-28).** Code review F10, the last open finding of 2026-12-22,
   confirmed live: with the `bp_break` cookie, `/api/slate`, `dates`, `stats`, `backtest` and `accumulators/history` came from
   Vercel's cache with status 200, because the function that refuses them never ran. `vercel.json` now redirects those
