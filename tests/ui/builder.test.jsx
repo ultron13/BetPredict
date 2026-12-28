@@ -715,7 +715,7 @@ describe('assistant and the slip', () => {
     await waitFor(() => expect(api.slip.legs).toHaveLength(1))
 
     expect(screen.getByRole('button', { name: 'Remove the weakest selection from my accumulator' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Build a conservative 5-leg football accumulator' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Build a 2-leg football accumulator and show its chance' }))
     expect(await screen.findByText('Built a 2-leg totals accumulator.')).toBeInTheDocument()
     const body = JSON.parse(String(fetchFn.mock.calls[0][1].body))
     expect(body.slip.legs.map((l) => l.matchId)).toEqual(['m0'])

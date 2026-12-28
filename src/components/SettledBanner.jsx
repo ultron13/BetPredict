@@ -58,9 +58,9 @@ const signed = (n, c) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n)
 
 /** @param {TrackedBet} b */
 function describe(b) {
-  if (b.status === 'won') return <><strong>{b.name}</strong> won{b.profit != null && <> ({signed(b.profit, b.currency)})</>}</>
-  if (b.status === 'lost') return <><strong>{b.name}</strong> lost</>
-  return <><strong>{b.name}</strong> was void</>
+  if (b.status !== 'won' && b.status !== 'lost') return <><strong>{b.name}</strong> was void</>
+  // A loss gives its amount as a win does (iteration 168).
+  return <><strong>{b.name}</strong> {b.status}{b.profit != null && <> ({signed(b.profit, b.currency)})</>}</>
 }
 
 /**

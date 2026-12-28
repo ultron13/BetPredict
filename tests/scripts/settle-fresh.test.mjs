@@ -129,7 +129,7 @@ describe('result collection', () => {
     ] }]])
     const out = await collectResults(['2026-12-10'], { env: {} })
     expect(out.report.thesportsdb).toBe(1)
-    expect(out.list).toEqual([{ home: 'Napoli', away: 'Juventus', hg: 2, ag: 0, date: '2026-12-10', source: 'TheSportsDB' }])
+    expect(out.list).toEqual([{ home: 'Napoli', away: 'Juventus', hg: 2, ag: 0, date: '2026-12-10', source: 'TheSportsDB', sport: 'football' }])
   })
 })
 

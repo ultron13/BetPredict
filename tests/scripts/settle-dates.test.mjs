@@ -49,6 +49,38 @@ describe('settlement matches a score to the right game', () => {
     expect(lookup(map, 'Leeds', 'Hull', { list, date: '2026-12-20' })).toMatchObject({ hg: 2, ag: 2 })
   })
 
+  it('a score of another sport never settles a match between clubs of the same name (iteration 170)', () => {
+    const { map, list, put, check } = createResultsMap({ log: quiet })
+    put('Olympiacos', 'Panathinaikos', 2, 1, '2026-12-27', 'football-data.org', 'football')
+    const game = () => tipped({ home: 'Olympiacos', away: 'Panathinaikos', kickoffUtc: '2026-12-27T18:00:00Z', tips: [{ source: 'bet', market: 'Moneyline', pick: 'Panathinaikos to win' }] })
+    const s = { slateDate: '2026-12-27', sports: [{ key: 'basketball', matches: [game()] }, { key: 'football', matches: [game()] }] }
+    expect(settleSlate(s, map, '2026-12-28T06:00:00Z', list).settled).toBe(1)
+    expect(s.sports.map((x) => x.matches[0].result?.score)).toEqual([undefined, '2-1'])
+    put('Olympiacos', 'Panathinaikos', 79, 85, '2026-12-27', 'The Odds API', 'basketball')
+    expect(check.conflicts).toBe(0)
+    settleSlate(s, map, '2026-12-28T06:00:00Z', list)
+    expect(s.sports.map((x) => [x.matches[0].result?.score, x.matches[0].result?.status])).toEqual([['79-85', 'won'], ['2-1', 'lost']])
+    // The owner's override names no sport and still wins.
+    const o = createResultsMap({ log: quiet })
+    o.put('Olympiacos', 'Panathinaikos', 79, 85, '2026-12-27', 'The Odds API', 'basketball')
+    o.put('Olympiacos', 'Panathinaikos', 90, 85, null, 'Manual override')
+    expect(lookup(o.map, 'Olympiacos', 'Panathinaikos', { list: o.list, date: '2026-12-27', sport: 'basketball', exact: true })).toMatchObject({ hg: 90, ag: 85 })
+  })
+
+  it('teams that meet on consecutive days each take their own score, and the second waits for it (iteration 170)', () => {
+    const { map, list, put, check } = createResultsMap({ log: quiet })
+    const game = (kickoffUtc) => tipped({ home: 'Boston Celtics', away: 'New York Knicks', kickoffUtc, tips: [{ source: 'bet', market: 'Moneyline', pick: 'Boston Celtics to win' }] })
+    const day = (d, k) => ({ slateDate: d, sports: [{ key: 'basketball', matches: [game(k)] }] })
+    const [first, second] = [day('2026-12-26', '2026-12-26T18:00:00Z'), day('2026-12-27', '2026-12-27T18:00:00Z')]
+    put('Boston Celtics', 'New York Knicks', 120, 99, '2026-12-26', 'The Odds API', 'basketball')
+    for (const s of [first, second]) settleSlate(s, map, '2026-12-27T19:00:00Z', list)
+    expect([first, second].map((s) => s.sports[0].matches[0].result?.score)).toEqual(['120-99', undefined])
+    put('Boston Celtics', 'New York Knicks', 90, 110, '2026-12-27', 'The Odds API', 'basketball')
+    settleSlate(second, map, '2026-12-28T06:00:00Z', list)
+    expect(second.sports[0].matches[0].result).toMatchObject({ status: 'lost', score: '90-110' })
+    expect(check.conflicts).toBe(0)
+  })
+
   it('a match is never graded before its kick-off, or before its day when no kick-off is stated', () => {
     const { map, list, put } = createResultsMap({ log: quiet })
     put('Arsenal', 'Chelsea', 2, 1, '2026-12-10', 'football-data.org')

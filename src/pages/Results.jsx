@@ -9,6 +9,7 @@ import { slateKpis, SETTLED, countedMatches } from '../lib/matches.js'
 import { fmtDateLong, fmtDateShort, fmtDateTime } from '../lib/format.js'
 import { ciText, nText, ratePct, windowText } from '../lib/analytics.js'
 import { sportMeta } from '../lib/catalog.js'
+import '../components/cards.css'
 
 /**
  * The Pending figure's note: what is not yet graded, and the postponed matches it leaves out.
@@ -101,7 +102,7 @@ function DayPanel({ matches, slate, dates, setDate }) {
       </dl>
       {settled.length ? (
         <TableScroll className="table-scroll">
-          <table className="data-table">
+          <table className="data-table cards-table">
             <thead>
               <tr>
                 <th scope="col">Match</th>
@@ -117,17 +118,17 @@ function DayPanel({ matches, slate, dates, setDate }) {
             <tbody>
               {settled.map((m) => (
                 <tr key={`${m.sportKey}:${m.id}`}>
-                  <th scope="row" className="strong">
+                  <th scope="row" className="strong card-first">
                     {m.home} <span className="muted">v</span> {m.away}
                     {elsewhere?.has(`${m.sportKey}|${m.id}`) && <span className="muted results-elsewhere"> · counted on another day</span>}
                   </th>
                   <td>{sportMeta(m.sportKey).name}</td>
-                  <td><span className="muted">{m.result?.tip?.market}:</span> {String(m.result?.tip?.pick ?? '')}</td>
+                  <td className="card-full"><span className="muted">{m.result?.tip?.market}:</span> {String(m.result?.tip?.pick ?? '')}</td>
                   <td><SourceBadge id={m.result?.tip?.source} withName /></td>
-                  <td className="ta-r num">{m.result?.score}</td>
-                  <td>{m.result?.source ?? <span className="muted">Not recorded</span>}</td>
-                  <td><ResultBadge status={m.status} /></td>
-                  <td className="num">{fmtDateTime(m.result?.settledAt)}</td>
+                  <td className="ta-r num strong card-top">{m.result?.score}</td>
+                  <td data-label="Score from">{m.result?.source ?? <span className="muted">Not recorded</span>}</td>
+                  <td className="card-top"><ResultBadge status={m.status} /></td>
+                  <td className="num" data-label="Settled">{fmtDateTime(m.result?.settledAt)}</td>
                 </tr>
               ))}
             </tbody>

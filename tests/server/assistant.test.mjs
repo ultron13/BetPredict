@@ -497,6 +497,9 @@ describe('track record like for like', () => {
     expect(text.indexOf('[SportsMole] 55%')).toBeLessThan(text.indexOf('[Statarea] 51.6% over 252 settled match-result')) // best first
     expect(text.indexOf('Like for like')).toBeLessThan(text.indexOf('All markets together'))
     expect(SYSTEM_PROMPT).toContain('use the like-for-like match-result rates')
+    // Iteration 169: the app's own help page, not one charity's site (BeGambleAware is reported closed).
+    expect(SYSTEM_PROMPT).toContain('/responsible-gambling')
+    expect(SYSTEM_PROMPT).not.toMatch(/gambleaware/i)
     expect(text).toContain('[SportsMole] 55% over 100 settled match-result picks (55 won, 45 lost)')
     expect(text).toContain('[Statarea] 51.6% over 252 settled match-result picks')
   })

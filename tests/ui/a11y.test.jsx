@@ -164,7 +164,7 @@ describe('UI-BTN-01 no dead buttons or links', () => {
     mockServer()
     renderAt('/predictions')
     await waitFor(() => expect(document.querySelectorAll('.skeleton')).toHaveLength(0), { timeout: 8000 })
-    const expand = await screen.findAllByRole('button', { name: /^Show all \d+ predictions$|^Show match details$/ })
+    const expand = await screen.findAllByRole('button', { name: /: show (all \d+ predictions|1 prediction|match details)$/ })
     await userEvent.click(expand[0])
     // visible(): the same check as findByRole, without its ~1 s visibility walk per poll (B-15).
     await userEvent.click(await visible().findByRole('button', { name: 'Ask the assistant' }))

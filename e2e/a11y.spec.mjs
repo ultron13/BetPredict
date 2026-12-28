@@ -44,7 +44,7 @@ for (const theme of ['dark', 'light']) test(`opened states have no accessibility
   await page.goto('/predictions')
   await settled(page)
   // Several matches open at once (landmark names must stay distinct).
-  const show = page.getByRole('button', { name: /^Show (all \d+ predictions|match details)$/ })
+  const show = page.getByRole('button', { name: /: show (all \d+ predictions|1 prediction|match details)$/ })
   for (let i = 0; i < 2; i++) await show.first().click()
   await expect(page.getByRole('region', { name: /^Match statistics: / })).toHaveCount(2)
   expect(await axeViolations(page), 'two matches open').toEqual([])

@@ -7,6 +7,20 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- A bet tracked while your list is still loading, or while the connection is down, is kept and saved again. If it is not
+  saved to your account yet, the page says so and offers to try again.
+- Void picks no longer lower the hit rate on Results.
+- The Bet tracker shows your biggest loss and longest losing run beside your biggest win and longest winning run. The notice
+  about settled bets gives the amount lost, and Overview shows your latest settled bet, won or lost.
+- The assistant points to our own help page, and asks you not to type personal details.
+- Picks that ask for two things at once ("to win and both teams to score", "to win by 2+ goals") are void: they could be
+  graded on one part. A score settles only a match of its own sport, and of its own day when teams meet twice in a row.
+- On a phone, Results and an opened match show each pick as a card, with the result and the Slip button in view. Other wide
+  tables fade at the edge while there is more to the side.
+- "What do these numbers mean?" stands beside the numbers. The menu fits smaller screens and shows when there is more below.
+- Helplines come first on Responsible gambling, and searching for "help" finds that page.
+- After an account form is sent, the keyboard focus goes to the answer. Matches are headings, and their buttons name the match.
+- When only the statistics fail to load, pages say so instead of "no record". The edges of form fields are easier to see.
 - During a break, a browser can no longer fetch predictions data that our host had cached.
 - Keyboard and screen-reader users keep their place after *Track as placed*, after closing a form in the Bet tracker, and after
   removing a selection, a saved accumulator, a conversation, a followed team or a notice; they

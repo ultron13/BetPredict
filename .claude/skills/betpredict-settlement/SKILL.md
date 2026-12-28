@@ -15,11 +15,14 @@ A wrong grade goes into the public track record and is never revisited, so the r
    pays a quarter line as a whole bet is a money bug.
 2. **Match a result to the fixture, not just the teams.** Same-name pairings recur (two-legged
    ties, playoff series, league and cup). Check the date or kick-off, and never settle a match
-   that has not kicked off.
+   that has not kicked off. A score carries its sport (`addResult(..., sport)`, `resultKey`) and
+   settles only that sport; only the manual override has none (iteration 170).
 3. **Periods and units matter.** Full-time goals settle only full-time goals markets: half-time,
    first-half, corners, cards and team totals need their own data, else void. Regulation-time
    picks (`period: 'regulation'`) are graded only when overtime could not change them
-   (iteration 67).
+   (iteration 67). A pick with a second condition ("to win and both teams to score", "to win to
+   nil", "by 2+") is void, never graded on one part (`unsettleable` returns 'combined', iteration
+   170). Before changing `unsettleable`, compare old and new grades on the picks the live site serves.
 4. **Know what each source's score means.** Extra time and penalties must not leak into a
    90-minute market; if a source cannot say, refuse its score for that market.
 5. **Picks are locked at kick-off** (`scripts/lib/pick-lock.mjs`, iteration 123): only a pick first

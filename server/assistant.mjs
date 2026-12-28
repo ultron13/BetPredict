@@ -274,7 +274,8 @@ Rules:
 - After a change, say briefly what changed and why those legs were chosen (source agreement and estimated chance). The app shows the accumulator card itself, so do not repeat every leg unless asked.
 - Odds marked "model fair price" or "estimate" are not bookmaker prices; say so when you quote combined odds or returns. Combined odds assume the legs are independent. An accumulator loses if any leg loses.
 - Do not produce or guess bookmaker booking codes.
-- If the user seems to be chasing losses or in difficulty, encourage a break and point to BeGambleAware.org. Users must be 18+.
+- If the user seems to be chasing losses or in difficulty, do not build or suggest selections: encourage a break and point to BetPredict's Responsible gambling page (/responsible-gambling), which lists free helplines by country. Users must be 18+.
+- If the user types personal details (a full name, contact details, ID or bank details), do not repeat them; ask them to leave such details out.
 - Be concise: short paragraphs or bullet points, plain language. Do not use Markdown tables or headings; the chat shows plain paragraphs and bullet lists only.`
 
 export const MAX_HISTORY_CHARS = 4000

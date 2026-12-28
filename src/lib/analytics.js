@@ -56,7 +56,8 @@ export function ciPct(row) {
 }
 
 // How a hit rate is shown, everywhere (iteration 90; the Overview led with "83.3%" from 6 picks).
-const rateN = (/** @type {RateRow} */ r) => r.settled ?? (r.won ?? 0) + (r.lost ?? 0)
+// Of the picks won or lost: some rows' `settled` also counts void picks, which are neither (iteration 167).
+const rateN = (/** @type {RateRow} */ r) => (r.won != null && r.lost != null ? r.won + r.lost : r.settled ?? 0)
 const isSmall = (/** @type {RateRow | null | undefined} */ r) => !r || rateN(r) < SMALL_SAMPLE
 
 /** The rate as a percentage: whole under 100 picks, where a decimal claims more than they show. */

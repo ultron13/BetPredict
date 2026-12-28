@@ -50,14 +50,14 @@ const FLOOR = [
   'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/format.js', 'src/lib/http.js',
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
-  'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusAfter.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
+  'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusAfter.js', 'src/hooks/useFocusAnswer.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
   'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/lib/browserStore.js', 'src/hooks/useFollowed.js', 'src/components/follow.jsx', 'src/components/following.jsx', 'src/lib/lazyPart.jsx', 'src/hooks/useNotices.js', 'src/hooks/usePushSync.js', 'src/lib/push.js', 'src/components/PushSwitch.jsx', 'src/components/Notices.jsx', 'src/components/SyncList.jsx', 'src/components/NoticeSwitch.jsx', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
   // The shared components (iteration 37).
   'src/components/AgeGate.jsx',
   'src/components/CommandPalette.jsx', 'src/components/CompareAccumulators.jsx',
   'src/components/ErrorBoundary.jsx', 'src/components/MatchDetails.jsx', 'src/components/MatchStats.jsx', 'src/components/TipSeen.jsx', 'src/components/MissingSlate.jsx',
-  'src/components/ProviderStatus.jsx', 'src/components/HoldScreen.jsx', 'src/components/SelfExclusion.jsx', 'src/components/SettledBanner.jsx',
+  'src/components/NumbersLink.jsx', 'src/components/ProviderStatus.jsx', 'src/components/HoldScreen.jsx', 'src/components/SelfExclusion.jsx', 'src/components/SettledBanner.jsx',
   'src/components/StaleSlateNotice.jsx', 'src/components/SyncNotice.jsx', 'src/components/TicketsPosted.jsx',
   'src/components/rg.jsx', 'src/components/scores.jsx', 'src/components/ui.jsx', 'src/components/value.jsx',
   // The match list (iteration 38).

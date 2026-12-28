@@ -9,6 +9,7 @@ import { RgLink, RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
+import { NumbersLink } from '../components/NumbersLink.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
 import { fmtDateShort, fmtDateTime, fmtKickoff, fmtInt, slateToday } from '../lib/format.js'
@@ -110,6 +111,7 @@ export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import MatchCombos from '../components/MatchCombos.jsx'
 import ShareTicket from '../components/ShareTicket.jsx'
+import { SyncProblem } from '../components/SyncNotice.jsx'
 import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
 import NoticeSwitch from '../components/NoticeSwitch.jsx'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
@@ -186,6 +188,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
   const focusAfter = useFocusAfter()
   const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
   const trackedId = useId()
+  const [tried, setTried] = useState(false) // tracked from this ticket: say here if it is not saved
   const openInBuilder = () => {
     slip?.loadLegs(slipLegs, `BetPredict ${acca.size}-selection${ticketName}`)
     go?.('/builder')
@@ -243,7 +246,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
         )}
         {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
-          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => { focusAfter(() => viewRef.current); slip.track(slipLegs, name, { source: 'betpredict' }) }}>
+          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(slipLegs, name, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
@@ -259,6 +262,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
           </span>
         )}
       </div>
+      {tried && slip && <SyncProblem slipApi={slip} />}
 
       <TableScroll className="table-wrap">
         <table className="data-table acca-legs">
@@ -303,17 +307,17 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
   )
 }
 
-/** @param {{ rows?: import('../hooks/useAppData.js').Stats['accumulators'] | null, sizes?: number[], unit?: string }} props */
-function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'legs' }) {
+/** @param {{ rows?: import('../hooks/useAppData.js').Stats['accumulators'] | null, sizes?: number[], unit?: string, missing?: string | null }} props `missing`: why there are no statistics */
+function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'legs', missing }) {
   const sizes = all.filter((s) => rows?.[s])
-  if (!sizes.length) return <p className="muted panel-pad">No accumulators have been graded in the 31-day window yet.</p>
+  if (!sizes.length) return <p className="muted panel-pad">{missing ?? 'No accumulators have been graded in the 31-day window yet.'}</p>
   return (
     <TableScroll className="table-wrap">
       <table className="data-table">
         <thead>
           <tr>
-            <th scope="col">Size</th><th scope="col" className="ta-r">Tickets</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
-            <th scope="col" className="ta-r">Pending</th><th scope="col">Accumulator hit rate</th><th scope="col">Leg hit rate</th>
+            <th scope="col">Size</th><th scope="col">Accumulator hit rate</th><th scope="col" className="ta-r">Tickets</th><th scope="col" className="ta-r">Won</th><th scope="col" className="ta-r">Lost</th>
+            <th scope="col" className="ta-r">Pending</th><th scope="col">Leg hit rate</th>
           </tr>
         </thead>
         <tbody>
@@ -323,8 +327,8 @@ function TrackRecord({ rows, sizes: all = ACCA_SIZES, unit = 'legs' }) {
             return (
               <tr key={s}>
                 <td className="nowrap">{s} {unit}</td>
-                <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
                 <td>{r.settled ? <AccuracyText row={r} /> : <span className="muted">Not settled yet</span>}</td>
+                <td className="ta-r num">{r.built}</td><td className="ta-r num">{r.won}</td><td className="ta-r num">{r.lost}</td><td className="ta-r num">{r.pending}</td>
                 <td>{r.legs.settled ? <>{ratePct(r.legs)} <span className="muted">n = {fmtInt(r.legs.settled)}{r.legs.settled < SMALL_SAMPLE ? ' · small n' : ''}</span></> : <span className="muted">—</span>}</td>
               </tr>
             )
@@ -394,14 +398,15 @@ function MixedBar({ batches, batch, setParams }) {
 }
 
 /**
- * @param {{ slate: Slate, stats?: import('../hooks/useAppData.js').Stats | null, params: URLSearchParams,
+ * @param {{ slate: Slate, stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string>, params: URLSearchParams,
  *   setParams: (patch: Record<string, string | null>) => void, go?: Go, upcoming?: Array<{ date: string, matches: number, tickets: number }>,
  *   today?: string | null, days?: string[], setDate?: (date: string) => void, aheadSlates?: Map<string, Slate> | null }} props
  */
-export default function Accumulators({ slate, stats, params, setParams, go, upcoming, today, days, setDate, aheadSlates }) {
+export default function Accumulators({ slate, stats, origins, params, setParams, go, upcoming, today, days, setDate, aheadSlates }) {
   // I-21: the mixed view shows today's batches of tickets over today and the next days.
   const batches = /** @type {MixedBatch[]} */ (slate.mixed?.batches || [])
   const mixedView = params.get('view') === 'mixed'
+  const missing = stats || !origins ? null : origins.stats === 'unavailable' ? 'The record could not be loaded.' : 'Loading the record…'
   const comboView = params.get('view') === 'combos'
   const batch = batches.find((b) => b.batch === Number(params.get('batch'))) ?? batches.at(-1)
   const accas = /** @type {Ticket[]} */ ((mixedView ? batch?.tickets : slate.accumulators) || [])
@@ -445,7 +450,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
         {daySwitch}
         <MatchCombos key={slate.slateDate} slate={slate} today={today} go={go} asked={COMBO_MATCHES.includes(asked) ? { size: asked, ticket: askedTicket || 1 } : null} />
         <Panel title="Combos track record" meta="Same-match combos graded from the settlement ledger over the last 31 days, by matches on the ticket." id="acca-record">
-          <TrackRecord rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
+          <TrackRecord missing={missing} rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
         </Panel>
         <RgNotice go={go} />
       </div>
@@ -519,7 +524,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
       {!mixedView && <NoticeSwitch kind="tickets" seen={slate.slateDate === today && !provisional && postedTickets(slate).count ? today : null} />}
 
       <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from the settlement ledger over the last 31 days.`} id="acca-record">
-        <TrackRecord rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />
+        <TrackRecord missing={missing} rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />
       </Panel>
 
       <p className="acca-notice">
@@ -529,7 +534,7 @@ export default function Accumulators({ slate, stats, params, setParams, go, upco
           takes the strongest legs (expert and model agreement, then estimated probability); later tickets favour matches the earlier ones did not
           use, and tickets mix sports when more than one sport has predictions. Only games a results source covers become legs, so every ticket can be graded. Legs without a probability estimate are real expert picks; a
           ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds
-          come from those estimates and are not bookmaker prices. An accumulator loses if any leg loses, so more legs means a much lower chance. Past
+          come from those estimates and are not bookmaker prices. <NumbersLink /> An accumulator loses if any leg loses, so more legs means a much lower chance. Past
           results do not predict future ones. 18+. <RgLink go={go}>Free, confidential help</RgLink>.
         </span>
       </p>

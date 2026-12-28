@@ -92,7 +92,7 @@ export const ROUTES = [
   { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections", group: 'Today' },
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ", group: 'Today' },
   { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true, group: 'Your bets' },
-  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true, group: 'Your bets' },
+  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's accumulators, graded from final scores", slateOptional: true, group: 'Your bets' },
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record', slateLater: true },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
@@ -130,6 +130,12 @@ function Sidebar({ path, go, open, onClose, features, install }) {
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
   useFocusTrap(ref, open, onClose)
+  // On a short screen the current page's entry can be out of sight in the list (UX review U6).
+  useEffect(() => {
+    const list = /** @type {HTMLElement | null | undefined} */ (/** @type {HTMLElement | null} */ (ref.current)?.querySelector('.nav-sections'))
+    const on = /** @type {HTMLElement | null | undefined} */ (list?.querySelector('[aria-current]'))
+    if (list && on) list.scrollTop = on.offsetTop - list.offsetTop - list.clientHeight / 2
+  }, [path, open])
   const item = (/** @type {(typeof ROUTES)[number]} */ { path: p, label, Icon }) => (
     <li key={p}>
       <a
@@ -321,11 +327,11 @@ export default function App() {
 
   const commands = useMemo(() => [
     ...ALL_ROUTES.filter((r) => !r.requires || allowed[/** @type {'admin'} */ (r.requires)]).map((r) => ({
-      id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
+      id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}${r.path === RG_PATH ? ' help problem stop addiction self-exclusion take a break' : ''}`, first: r.path === RG_PATH, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
-    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
+    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat question', run: () => setAssistantOpen(true) }] : []),
   ], [features, allowed, path, theme, toggleTheme, data.refresh, go])
   const openTeam = useCallback((/** @type {string} */ team) => go('/predictions', { q: team }), [go])
 

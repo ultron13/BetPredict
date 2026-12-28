@@ -7,6 +7,7 @@ import { Panel, TableScroll, ICON } from '../components/ui.jsx'
 import { AuthDialog, TakeABreakDialog } from '../components/AccountMenu.jsx'
 import { useAuth } from '../hooks/useAuth.js'
 import { activeExclusion } from '../../shared/self-exclusion.mjs'
+import './support.css'
 
 const ext = { target: '_blank', rel: 'noreferrer noopener' }
 
@@ -49,6 +50,28 @@ function OwnBreak() {
 export default function ResponsibleGambling() {
   return (
     <div className="page page--rg">
+      <Panel title="Free, confidential help" id="rg-4">
+        <TableScroll className="table-scroll">
+          <table className="data-table help-table">
+            <caption className="sr-only">Support organisations by region</caption>
+            <thead><tr><th scope="col">Where</th><th scope="col">Organisation</th><th scope="col">What they offer</th></tr></thead>
+            <tbody>
+              {HELP.map((h) => (
+                <tr key={h.name}>
+                  <td>{h.region}</td>
+                  <th scope="row"><a href={h.url} {...ext}>{h.name}</a></th>
+                  <td>
+                    {h.what}
+                    {h.phone && <a className="help-phone" href={`tel:${h.tel}`}><Phone size={14} aria-hidden="true" /> Call {h.phone}</a>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
+        <p className="dash-note">Numbers and services can change; each organisation's website has the current details. If you are in immediate danger, call your local emergency number.</p>
+      </Panel>
+
       <Panel title="What BetPredict is, and is not" id="rg-1">
         <div className="prose">
           <p>
@@ -83,29 +106,7 @@ export default function ResponsibleGambling() {
           <li>Feeling anxious, irritable or low about gambling, or hiding it from people close to you.</li>
           <li>Needing to bet more to get the same excitement.</li>
         </ul>
-        <p className="dash-note">If any of these sound familiar, talking to someone helps. The services below are free and confidential.</p>
-      </Panel>
-
-      <Panel title="Free, confidential help" id="rg-4">
-        <TableScroll className="table-scroll">
-          <table className="data-table help-table">
-            <caption className="sr-only">Support organisations by region</caption>
-            <thead><tr><th scope="col">Where</th><th scope="col">Organisation</th><th scope="col">What they offer</th></tr></thead>
-            <tbody>
-              {HELP.map((h) => (
-                <tr key={h.name}>
-                  <td>{h.region}</td>
-                  <th scope="row"><a href={h.url} {...ext}>{h.name}</a></th>
-                  <td>
-                    {h.what}
-                    {h.phone && <a className="help-phone" href={`tel:${h.tel}`}><Phone size={14} aria-hidden="true" /> Call {h.phone}</a>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
-        <p className="dash-note">Numbers and services can change; each organisation's website has the current details. If you are in immediate danger, call your local emergency number.</p>
+        <p className="dash-note">If any of these sound familiar, talking to someone helps. The services at the top of this page are free and confidential.</p>
       </Panel>
     </div>
   )

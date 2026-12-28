@@ -251,7 +251,7 @@ describe('Bet tracker', () => {
     expect(within(mine).getByRole('table', { name: 'Tracked bets' })).toBeInTheDocument()
   })
 
-  it('shows win highlights once a bet has settled', async () => {
+  it('shows the highs and lows once a bet has settled, a loss beside each win', async () => {
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([
       saved('a', 'Big one', [leg('w', 'Arsenal', 'Chelsea', 2.5)], { placedAt: '2026-12-04T09:00:00Z' }),
       saved('b', 'Small one', [leg('w', 'Arsenal', 'Chelsea', 1.5)], { placedAt: '2026-12-04T10:00:00Z' }),
@@ -259,11 +259,13 @@ describe('Bet tracker', () => {
     ]))
     const s = testSlate()
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
-    const hl = screen.getByRole('region', { name: 'Highlights' })
+    const hl = screen.getByRole('region', { name: 'Highs and lows' })
     const value = (label) => within(hl).getByText(label).nextElementSibling.textContent
     expect(value('Biggest win')).toBe('+R150.00 Big one')
     expect(value('Longest odds landed')).toBe('2.50 Big one · 1 leg')
-    expect(value('Best winning streak')).toBe('2 wins')
+    expect(value('Biggest loss')).toBe('−R100.00 Miss')
+    expect(value('Longest winning run')).toBe('2 wins')
+    expect(value('Longest losing run')).toBe('1 loss')
     expect(value('Current run')).toBe('1 loss')
   })
 

@@ -91,7 +91,7 @@ describe('SettledBanner', () => {
     const { unmount } = render(<Providers s={s}><SettledBanner slate={s} go={go} /></Providers>)
     const banner = await screen.findByRole('status')
     expect(banner).toHaveTextContent('2 tracked bets settled since your last visit:')
-    expect(banner).toHaveTextContent('Loser lost; Winner won (+R15.00).')
+    expect(banner).toHaveTextContent('Loser lost (−R10.00); Winner won (+R15.00).')
     expect(banner).toHaveClass('has-win')
     await userEvent.click(screen.getByRole('button', { name: 'View tracker' }))
     expect(go).toHaveBeenCalledWith('/tracker')

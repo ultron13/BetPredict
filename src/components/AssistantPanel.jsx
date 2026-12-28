@@ -199,7 +199,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
   }
   const suggestions = [
     focus && `Summarise the predictions for ${focus.home} v ${focus.away}`,
-    slipApi && 'Build a conservative 5-leg football accumulator',
+    slipApi && 'Build a 2-leg football accumulator and show its chance',
     (slipApi?.slip.legs.length ?? 0) > 0 && 'Remove the weakest selection from my accumulator',
     'Where do the expert sources disagree today?',
     'Which source has the best track record, and over how many picks?',
@@ -213,7 +213,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
     >
       <header className="assistant-head">
         <Sparkles {...ICON} />
-        <h2>Assistant</h2>
+        <h2>AI assistant</h2>
         <div className="assistant-tools">
           {user && <IconButton icon={History} label={showHistory ? 'Back to the conversation' : 'Conversation history'} active={showHistory} aria-pressed={showHistory} onClick={() => setHistory((h) => !h)} />}
           {messages.length > 0 && <IconButton icon={RotateCcw} label="New conversation" onClick={() => { reset(); setHistory(false) }} />}
@@ -224,7 +224,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
 
       <p className="assistant-disclaimer">
         AI answers drawn from BetPredict's data. It can be wrong, cannot guarantee any result and does not give betting
-        instructions. 18+. <RgLink>Responsible gambling</RgLink>.
+        instructions. Do not type personal details: questions go to an outside AI service, which may keep them. 18+. <RgLink>Responsible gambling</RgLink>.
       </p>
 
       {focus && (

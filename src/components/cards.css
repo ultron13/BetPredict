@@ -1,0 +1,15 @@
+/* Phones: each row of a wide table is a card, so the answer is not off the side (UX review U7). */
+@media (max-width: 600px) {
+  .cards-table, .cards-table tbody { display: block; }
+  .cards-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cards-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .cards-table tbody tr:last-child { border-bottom: 0; }
+  .cards-table tbody tr > * { order: 3; padding: 0; border: 0; font-size: 13px; text-align: left; }
+  .cards-table tbody tr > .card-top { order: 0; }
+  .cards-table tbody tr > .card-end { order: 0; margin-left: auto; }
+  .cards-table tbody tr > .card-full { order: 2; flex: 1 0 100%; font-size: 15px; }
+  .cards-table tbody tr > .card-market { order: 1; flex: 1 0 100%; color: var(--ink-3); }
+  .cards-table tbody tr > .card-first { order: 0; flex: 1 0 100%; font-size: 15px; }
+  .cards-table [data-label]::before { content: attr(data-label) ' '; color: var(--ink-3); font-weight: 400; }
+  .cards-table tbody tr > :empty { display: none; }
+}

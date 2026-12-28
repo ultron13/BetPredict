@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react'
 import { Users, Sigma, Landmark, Scale, Plus, Check } from 'lucide-react'
 import { ICON, ExternalAnchor, TableScroll, SectionHeading } from './ui.jsx'
+import { NumbersLink } from './NumbersLink.jsx'
 import { fmtDateTime } from '../lib/format.js'
 import { nText, ratePct } from '../lib/analytics.js'
 import { sourceKind, consensusProbability, marketGroup } from '../../shared/predictions.mjs'
@@ -14,6 +15,7 @@ import { SourceBadge, KindTag, GradeBadge, ProbabilityBar, OddsDisplay, outcomeN
 import { TipEv, ModelProvenance, MarketValue } from './value.jsx'
 import { MatchStats } from './MatchStats.jsx'
 import { TipSeen } from './TipSeen.jsx'
+import './cards.css'
 
 /**
  * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
@@ -264,12 +266,14 @@ export function PredictionBreakdown({ match }) {
     .map((t, i) => ({ t, i, kind: sourceKind(t.source) }))
     .filter(({ t }) => !t.retired) // the retired placeholder's picks were never predictions
     .sort((a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3) || a.i - b.i)
+  // Only a model gives one; without any, the column would be empty.
+  const confident = rows.some(({ t }) => t.confidence != null)
   return (
     <div className="breakdown">
       <SignalComparison match={match} />
       {rows.length === 0 ? <p className="muted breakdown-empty">No source has a prediction for this match.</p> : (
       <TableScroll className="table-scroll">
-        <table className="data-table breakdown-table">
+        <table className="data-table breakdown-table cards-table">
           <caption className="sr-only">All predictions for {match.home} vs {match.away}</caption>
           <thead>
             <tr>
@@ -279,7 +283,7 @@ export function PredictionBreakdown({ match }) {
               <th scope="col">Pick</th>
               <th scope="col" className="ta-r">Odds</th>
               <th scope="col" className="ta-r"><abbr title="Expected value per unit staked">EV</abbr></th>
-              <th scope="col" className="ta-r">Confidence</th>
+              {confident && <th scope="col" className="ta-r">Confidence</th>}
               <th scope="col">Track record</th>
               <th scope="col">Result</th>
               <th scope="col"><span className="sr-only">Source link</span></th>
@@ -301,17 +305,17 @@ export function PredictionBreakdown({ match }) {
               const link = tipLink(t, match, sources)
               return (
                 <tr key={i}>
-                  <td><SourceBadge id={t.source} withName /></td>
-                  <td><KindTag kind={kind} /></td>
-                  <td>{t.market}</td>
-                  <td className="strong">{String(t.pick ?? '')}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}<TipSeen tip={t} kickoffUtc={match.kickoffUtc} /></td>
-                  <td className="ta-r"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
-                  <td className="ta-r"><TipEv tip={t} match={match} /></td>
-                  <td className="ta-r num">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>
-                  <td className="num" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${ratePct(tr)} (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : statsLoading ? <span className="muted" aria-busy="true">Loading…</span> : <span className="muted">No sample</span>}</td>
+                  <td className="card-top"><SourceBadge id={t.source} withName /></td>
+                  <td className="card-top"><KindTag kind={kind} /></td>
+                  <td className="card-market">{t.market}</td>
+                  <td className="strong card-full">{String(t.pick ?? '')}{isHighUncertainty(t.market) && <span className="tag-uncertain">High uncertainty</span>}{t.note && <span className="tip-note">{t.note}</span>}<TipSeen tip={t} kickoffUtc={match.kickoffUtc} /></td>
+                  <td className="ta-r" data-label="Odds"><OddsDisplay odds={t.odds} kind={t.oddsKind} /></td>
+                  <td className="ta-r" data-label="EV"><TipEv tip={t} match={match} /></td>
+                  {confident && <td className="ta-r num" data-label="Confidence">{t.confidence != null ? `${t.confidence}/5` : <span className="muted">—</span>}</td>}
+                  <td className="num" data-label="Track record" title={tr?.settled ? trNote : undefined}>{tr?.settled ? <>{`${ratePct(tr)} (${nText(tr.settled)})`}{!mr?.settled && <span className="muted"> all markets</span>}</> : statsLoading ? <span className="muted" aria-busy="true">Loading…</span> : <span className="muted">No sample</span>}</td>
                   <td><GradeBadge grade={grades?.[i]} /></td>
                   <td>{link && <ExternalAnchor href={link.href} label={link.label} />}</td>
-                  {options.size > 0 && <td><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}
+                  {options.size > 0 && <td className="card-end"><SlipToggle option={options.get(`${t.market}|${t.pick}`)} match={match} /></td>}
                 </tr>
               )
             })}
@@ -321,10 +325,13 @@ export function PredictionBreakdown({ match }) {
       )}
       <TipChanges tips={/** @type {{ tipHistory?: SeenTip[] }} */ (match).tipHistory} />
       <p className="breakdown-foot">
-        <Scale {...ICON} size={13} /> Retrieved {fmtDateTime(generatedAt)}. Confidence is shown only where it is calculated (model).
-        Odds marked “fair” are the model’s own price, not a bookmaker’s.
-        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95% interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the provider’s settled hit rate over the retained window.
+        <Scale {...ICON} size={13} />
+        <span>
+        Retrieved {fmtDateTime(generatedAt)}. {confident && 'Confidence is shown only where it is calculated (model). '}Odds marked “fair” are the model’s own price, not a bookmaker’s.
+        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95% interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the provider’s settled hit rate over the retained window.{' '}
+        <NumbersLink />
         {retiredNote(match.tips.length - rows.length)}
+        </span>
       </p>
     </div>
   )

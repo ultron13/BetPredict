@@ -1,0 +1,12 @@
+/* One tap to call, and the number never breaks across lines (RG-1). */
+.help-phone { display: flex; align-items: center; gap: 6px; width: fit-content; min-height: 32px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 520px) {
+  /* Each organisation as a card: no sideways scrolling to reach a number. */
+  .help-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .help-table, .help-table tbody { display: block; }
+  .help-table tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .help-table tr:last-child { border-bottom: 0; }
+  .help-table tbody th, .help-table tbody td { display: block; padding: 2px 0; border: 0; }
+  .help-table td:first-child { font-size: 12px; color: var(--ink-3); }
+  .help-phone { min-height: 44px; }
+}

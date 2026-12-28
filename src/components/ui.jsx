@@ -73,6 +73,10 @@ export function SectionHeading({ className, children }) {
   return <H className={className}>{children}</H>
 }
 
+/** What stands under a SectionHeading: its own headings are one level down. */
+/** @param {{ children?: Node }} props */
+export const UnderHeading = ({ children }) => <HeadingLevel.Provider value={3}>{children}</HeadingLevel.Provider>
+
 /** @param {{ title: Node, children?: Node, action?: Node }} props */
 export function EmptyState({ title, children, action }) {
   const H = useContext(HeadingLevel) === 3 ? 'h3' : 'h2'
@@ -153,12 +157,16 @@ export function TableScroll({ className = 'table-scroll', label, children }) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return undefined
+    // Faded at the right edge while there is more that way (UX review U7).
+    const more = () => el.toggleAttribute('data-more', el.scrollWidth - el.clientWidth - el.scrollLeft > 1)
+    el.addEventListener('scroll', more, { passive: true })
     const update = () => {
       const table = el.querySelector('table')
       // Its table's label or caption; else the heading of the panel it sits in (live 2026-12-13:
       // most tables have neither, and their regions were all named "Table").
       const heading = el.closest('section, .panel')?.querySelector('h2, h3')?.textContent?.trim()
       const name = label ?? table?.getAttribute('aria-label') ?? (table?.querySelector('caption')?.textContent?.trim() || null) ?? heading ?? 'Table'
+      more()
       if (el.scrollWidth > el.clientWidth + 1) {
         el.setAttribute('tabindex', '0')
         el.setAttribute('role', 'region')
@@ -170,12 +178,13 @@ export function TableScroll({ className = 'table-scroll', label, children }) {
       }
     }
     update()
-    if (typeof ResizeObserver === 'undefined') return undefined
+    const off = () => el.removeEventListener('scroll', more)
+    if (typeof ResizeObserver === 'undefined') return off
     const ro = new ResizeObserver(update)
     ro.observe(el)
     const table = el.querySelector('table')
     if (table) ro.observe(table)
-    return () => ro.disconnect()
+    return () => { off(); ro.disconnect() }
   }, [label])
   return <div ref={ref} className={className}>{children}</div>
 }

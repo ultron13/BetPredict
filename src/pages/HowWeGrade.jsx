@@ -65,7 +65,7 @@ export default function HowWeGrade({ go }) {
             </tbody>
           </table>
         </TableScroll>
-        <p className="panel-pad muted">Void means the pick neither won nor lost: the stake would be returned, or the final score cannot settle it.</p>
+        <p className="panel-pad muted">Void means the pick neither won nor lost: the stake would be returned, or the final score cannot settle it. A pick that asks for two things at once, such as a win with both teams to score, or a win by two goals, is void too: we do not grade one half of it.</p>
       </Panel>
 
       <Panel title="What goes into the record">

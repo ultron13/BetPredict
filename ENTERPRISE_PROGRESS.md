@@ -35,7 +35,27 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 | `ROADMAP.md` | the go-live strategy (2026-12-07); its open items are below |
 | `CHANGELOG.md` | user-facing changes; still kept current |
 
-### From the full review of 2026-12-22 (fix these first)
+### From the full review of 2026-12-28 (iteration 166; fix these first)
+
+Four reviews in `docs/research/2026-12-28-*.md`: code (G1 to G13), UX and accessibility (U1 to U23), product
+features (13 ideas), go-live compliance (C1 to C19). "Confirmed" means checked again after the review, by running
+it or reading the code; the rest is as reported. Nothing let one account read another's data, and no path around
+a running break was found.
+
+Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed in iterations 167 to 171. Left:
+
+| Order | Item | State |
+|---|---|---|
+| 8 | G6 to G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G8 to G10 ran again; the rest as reported |
+| 9 | From U7: Data sources (Status) and Performance (Profit, Yield, Closing line) still scroll sideways on a phone, now with a fade that says so | open, small |
+
+**For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
+assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
+for the lawyer, whether the accumulators notice is direct marketing (C4, C5) and whether a break is health information
+(C6). Also the owner's: a delay before a raised monthly limit applies (U21), a break without an account (U23).
+Most law and terms outside POPIA were read only as search extracts.
+
+### From the full review of 2026-12-22
 
 Four reviews in `docs/research/2026-12-22-*.md` (code, UX and accessibility, product features,
 go-live compliance). Items here were checked against the code; the files hold the rest (51 UX
@@ -1540,6 +1560,30 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Ease of use (iteration 171, 2026-12-28; U4 to U10, U12, U13).** Account forms keep the focus on their button while the
+  server answers (`aria-disabled`), then move it to the field or message (`src/hooks/useFocusAnswer.js`); closing an account
+  dialog whose opener is gone goes to the account button (`useFocusTrap`). `NumbersLink` stands on six pages and in the
+  opened match; the menu is tighter on low screens, shows a lighter lower edge while there is more, and scrolls to the current
+  entry. Results and the opened match are cards on phones (`src/components/cards.css`); other tables fade (`data-more`), and
+  the hit rate is second on Sports and the accumulators' record. Match teams are headings and buttons name the match.
+  Helplines first; "help" finds them. The combos page says why its chances differ. Failed statistics are named as such
+  on Accumulators, Sports and Performance. Field edges are 3.3:1 or more (`--field-line`). The Confidence column shows only when a pick
+  has one (none of 4,766 live picks does). `tests/ui/ease-of-use.test.jsx`, `e2e/ease-of-use.spec.mjs`.
+- [x] **Combined picks, sports and consecutive days (iteration 170, 2026-12-28; G1, G2, G4, G5).** `unsettleable` returns
+  'combined' for a second or qualified condition, so such a pick is void, never a ticket leg, and has no closing-line value. A
+  correct score that names the away side is read its way round; more than one score is void. Results carry their sport
+  (`resultKey`). Two dates from one source are two games, and basketball and cricket need the exact day when a start time is
+  stated. Old and new grading agree on all 4,766 live picks (6,162 grades), so nothing stored needs correcting.
+- [x] **The assistant's help link and a privacy warning (iteration 169, 2026-12-28; C10, C1 in part, U11).** It points to our own
+  support page, does not build bets for someone in difficulty, and asks people not to type personal details.
+- [x] **Losses beside wins (iteration 168, 2026-12-28; U2).** Bet tracker "Highs and lows", the amount lost in the notice, and
+  Overview's latest settled bet, whatever its result.
+- [x] **Bets that vanished, and the hit rate with voids (iteration 167, 2026-12-28; G3, G11, U1).** The account's list is
+  merged with what was tracked meanwhile (`mergeLoaded`); a failed save stays, says so (`SyncProblem`) and is sent again.
+  `rateN` counts won and lost only (10 December showed 53% for 31 of 56, which is 55%).
+- [x] **Full review (iteration 166, 2026-12-28).** Four background agents reviewed the code, the pages, the product and the
+  go-live rules; the four files are in `docs/research/2026-12-28-*.md` and the ordered list is in the register above. The main
+  findings were run again or read in the code. No application code changed.
 - [x] **A break holds at the CDN for every spelling of an address (iteration 165, 2026-12-28).** Checked live after 164: with the
   break cookie the CDN still answered `/api/Slate`, `/api/slate%2F`, `/api/accumulators%2Fhistory`, and the function's own
   address (`/api`, `/api/index`, `/api/index.mjs` with `?__path=slate`). The redirect in `vercel.json` now covers every `/api`

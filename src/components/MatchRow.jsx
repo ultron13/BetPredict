@@ -1,6 +1,6 @@
 import { memo, useContext, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { ICON, IconButton, ExternalAnchor } from './ui.jsx'
+import { SectionHeading, UnderHeading, ICON, IconButton, ExternalAnchor } from './ui.jsx'
 import {
   SourceBadge, ResultBadge, ProbabilityBar, OddsDisplay, ConsensusIndicator,
 } from './predictions.jsx'
@@ -82,6 +82,8 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
   const h = m.headline
   const settled = ['won', 'lost', 'void'].includes(m.status)
   const unzoned = !m.kickoffUtc && Boolean(m.kickoff) && m.kickoff !== 'TBD'
+  const n = m.predictionCount ?? m.tips.length
+  const todo = open ? 'hide details' : n ? `show ${n === 1 ? '1 prediction' : `all ${n} predictions`}` : 'show match details'
   const score = settled ? m.result?.score : undefined
 
   return (
@@ -99,8 +101,11 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
             <Icon {...ICON} size={13} />
             <MatchHeading match={m} showSport={showSport} />
           </span>
+          <SectionHeading className="match-name">
           <span className="team team--home"><FollowMark sport={m.sportKey} name={m.home} />{m.home}</span>
+          {' '}<span className="sr-only">v</span>{' '}
           <span className="team team--away"><FollowMark sport={m.sportKey} name={m.away} />{m.away}</span>
+          </SectionHeading>
         </div>
 
         <div className="match-prob">
@@ -132,7 +137,8 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
           <ExternalAnchor href={m.link} label={`Open on ${linkLabel(m.link)}`} />
           <IconButton
             icon={open ? ChevronUp : ChevronDown}
-            label={open ? 'Hide details' : (m.predictionCount ?? m.tips.length) ? `Show all ${m.predictionCount ?? m.tips.length} predictions` : 'Show match details'}
+            label={`${m.home} v ${m.away}: ${todo}`}
+            data-tip={todo}
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => { if (!open) setFocus?.(m); setOpen(!open) }}
@@ -148,7 +154,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
             </p>
           )}
           <FollowButtons match={m} />
-          <MatchDetails match={m} />
+          <UnderHeading><MatchDetails match={m} /></UnderHeading>
         </div>
       )}
     </article>

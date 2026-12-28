@@ -62,9 +62,13 @@ export function useFocusTrap(ref, active, onEscape) {
   // would put focus back on the element it was on, if that is still there (the phone menu's is).
   useEffect(() => {
     if (!active) return undefined
+    const accountDialog = ref.current?.classList.contains('auth-dialog')
     return () => {
       const restore = restoreRef.current
       if (restore instanceof HTMLElement && restore.isConnected) restore.focus()
+      // Signing in or out replaces the button that opened an account dialog, and a menu entry goes
+      // with its menu: then the account's button in the top bar (iteration 171).
+      else if (accountDialog) /** @type {HTMLElement | null} */ (document.querySelector('.account .icon-btn, .account-signin'))?.focus()
     }
-  }, [active])
+  }, [ref, active])
 }

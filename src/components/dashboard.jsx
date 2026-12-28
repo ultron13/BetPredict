@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
+import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge, SourceBadge, useSlateContext } from './predictions.jsx'
 import { independentSources } from '../../shared/aggregate.mjs'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
@@ -70,7 +71,7 @@ export function TopPicksPanel({ matches, date, go }) {
           })}
         </ol>
       ) : <EmptyState title="No picks left to start">No match still to start has a pick from an expert or the model.</EmptyState>}
-      {picks.length > 0 && <p className="dash-note">Chances are estimates. Any of these picks can lose.</p>}
+      {picks.length > 0 && <p className="dash-note">Chances are estimates. Any of these picks can lose. <NumbersLink /></p>}
     </Panel>
   )
 }
@@ -98,7 +99,7 @@ export function QuickActions({ go, onAsk }) {
         </div>
       )}
       <button type="button" className="quick-action" onClick={() => go('/tracker')}>
-        <Ticket {...ICON} /> <span><strong>Track your bets</strong><small>Profit / loss, ROI and winners</small></span>
+        <Ticket {...ICON} /> <span><strong>Track your bets</strong><small>Profit / loss, ROI and results</small></span>
       </button>
       <button type="button" className="quick-action" onClick={() => go('/predictions')}>
         <ListChecks {...ICON} /> <span><strong>Browse predictions</strong><small>Every match, source and market</small></span>
@@ -113,7 +114,8 @@ function YourBetsBody({ slate, go }) {
   const sum = trackerSummary(bets)
   const currency = bets.find((b) => b.currency)?.currency ?? ''
   const mixed = new Set(bets.filter((b) => b.stake).map((b) => b.currency)).size > 1
-  const lastWin = bets.find((b) => b.status === 'won')
+  const last = bets.find((b) => ['won', 'lost', 'void', 'cashed'].includes(b.status))
+  const how = { won: 'won', lost: 'lost', void: 'void', cashed: 'cashed out' }[last?.status ?? ''] ?? ''
   if (!bets.length) {
     return (
       <EmptyState title="No tracked bets" action={<button type="button" className="btn" onClick={() => go('/builder')}>Open the builder</button>}>
@@ -136,9 +138,9 @@ function YourBetsBody({ slate, go }) {
         <div><dt>Pending</dt><dd className="num">{sum.pending}</dd></div>
       </dl>
       <p className="dash-line">
-        {lastWin
-          ? <>Latest win: <strong>{lastWin.name}</strong>{lastWin.returns != null && <> · returned {money(lastWin.returns, lastWin.currency)}</>}</>
-          : <span className="muted">No tracked bet has won yet.</span>}
+        {last
+          ? <>Latest settled bet: <strong>{last.name}</strong>, {how}{last.profit != null && <> · {signed(last.profit, last.currency)}</>}</>
+          : <span className="muted">No tracked bet has settled yet.</span>}
       </p>
     </>
   )

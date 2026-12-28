@@ -23,7 +23,7 @@ describe('model provenance (M13-1)', () => {
     expect(screen.getByText(/Backs/)).toHaveTextContent(`Backs ${m.home}`)
     expect(screen.getByRole('img', { name: /Model estimate: .*55%/ })).toBeInTheDocument()
     const note = await screen.findByText(/Dixon–Coles model fitted to Premier League results/)
-    expect(note).toHaveTextContent(/beat the closing market in a 2025\/26 backtest \(380 matches; log-loss skill 1\.2%\)/)
+    expect(note).toHaveTextContent(/beat the closing market in a 2025\/26 backtest \(380 matches\): the error of its chances, measured by log-loss, was 1\.2% smaller/)
     expect(screen.getByRole('link', { name: 'football-data.co.uk' })).toHaveAttribute('href', 'https://www.football-data.co.uk')
   })
 
@@ -55,7 +55,7 @@ describe('blend provenance (M31-4)', () => {
   it('says when the model forecast is the 50/50 blend with the market, and that the blend beat it', () => {
     render(<ModelProvenance info={{ ...info, blend: 0.5, skill: 0.011 }} />)
     const note = screen.getByText(/A 50\/50 blend of the market and a Dixon–Coles model fitted to Premier League results/)
-    expect(note).toHaveTextContent(/The blend beat the closing market in a 2025\/26 backtest \(380 matches; log-loss skill 1\.1%\)/)
+    expect(note).toHaveTextContent(/The blend beat the closing market in a 2025\/26 backtest \(380 matches\): the error of its chances, measured by log-loss, was 1\.1% smaller/)
   })
 })
 

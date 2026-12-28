@@ -392,7 +392,7 @@ function MyBets({ slate, go }) {
   )
 }
 
-/** Win highlights: shown once a bet in the period has won or lost. */
+/** Highs and lows, a loss beside each win: shown once a bet in the period has won or lost. */
 /** @param {{ bets: Bet[], mixed: boolean }} props */
 function Highlights({ bets, mixed }) {
   const fmtOdds = useFmtOdds()
@@ -401,21 +401,28 @@ function Highlights({ bets, mixed }) {
   const plural = (/** @type {number} */ n, /** @type {string} */ one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
   return (
     <section aria-labelledby="hl-title" className="tracker-chart">
-      <h3 id="hl-title" className="subhead">Highlights</h3>
+      <h3 id="hl-title" className="subhead">Highs and lows</h3>
       <dl className="mini-figures highlights">
         <div>
           <dt>Biggest win</dt>
           {h.biggestWin
             ? <dd><span className="num pos">{mixed ? money(h.biggestWin.profit, h.biggestWin.currency) : signed(h.biggestWin.profit, h.biggestWin.currency)}</span> <small className="muted">{h.biggestWin.name}</small></dd>
-            : <dd className="muted">No win yet</dd>}
+            : <dd className="muted">None</dd>}
+        </div>
+        <div>
+          <dt>Biggest loss</dt>
+          {h.biggestLoss
+            ? <dd><span className="num neg">{signed(h.biggestLoss.profit, h.biggestLoss.currency)}</span> <small className="muted">{h.biggestLoss.name}</small></dd>
+            : <dd className="muted">None</dd>}
         </div>
         <div>
           <dt>Longest odds landed</dt>
           {h.longestOdds
             ? <dd><span className="num">{fmtOdds(h.longestOdds.summary.combinedOdds)}</span> <small className="muted">{h.longestOdds.name} · {plural(h.longestOdds.legs.length, 'leg')}</small></dd>
-            : <dd className="muted">No win yet</dd>}
+            : <dd className="muted">None</dd>}
         </div>
-        <div><dt>Best winning streak</dt><dd className="num">{plural(h.bestStreak, 'win')}</dd></div>
+        <div><dt>Longest winning run</dt><dd className="num">{plural(h.bestStreak, 'win')}</dd></div>
+        <div><dt>Longest losing run</dt><dd className="num">{plural(h.worstStreak, 'loss', 'losses')}</dd></div>
         <div>
           <dt>Current run</dt>
           <dd className={`num ${h.current.status === 'won' ? 'pos' : 'neg'}`}>{h.current.status === 'won' ? plural(h.current.length, 'win') : plural(h.current.length, 'loss', 'losses')}</dd>

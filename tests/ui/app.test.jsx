@@ -132,7 +132,7 @@ describe('App — live API', () => {
     await userEvent.keyboard('tracker{Enter}')
     expect(window.location.pathname).toBe('/tracker')
     expect(screen.getByRole('heading', { level: 1, name: 'Bet tracker' })).toBeInTheDocument()
-    expect(screen.getByText(/Your placed bets and BetPredict's winning accumulators/)).toBeInTheDocument()
+    expect(screen.getByText(/Your placed bets and BetPredict's accumulators, graded/)).toBeInTheDocument()
 
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     const before = document.documentElement.dataset.theme
@@ -208,7 +208,7 @@ describe('App — live API', () => {
     expect(window.location.search).toBe('?agreement=disagree')
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'leeds' } })
     await waitCount('Showing 1 of 4')
-    await userEvent.click(screen.getByRole('button', { name: /Show all 3 predictions/ }))
+    await userEvent.click(screen.getByRole('button', { name: /: show all 3 predictions/ }))
     expect(screen.getByRole('table', { name: /All predictions for Leeds vs Hull/ })).toBeInTheDocument()
   })
 
@@ -395,7 +395,7 @@ describe('App — live API', () => {
     unmount()
     mockServer('static')
     renderAt('/analytics')
-    expect(await screen.findByText('No performance statistics available')).toBeInTheDocument()
+    expect(await screen.findByText('The statistics could not be loaded')).toBeInTheDocument()
   })
 
   it('Data sources shows the integration report and serving mode', async () => {

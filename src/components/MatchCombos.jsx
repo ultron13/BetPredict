@@ -3,10 +3,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, Copy, Ticket } from 'lucide-react'
 import { EmptyState, ICON } from './ui.jsx'
+import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
 import ShareTicket from './ShareTicket.jsx'
+import { SyncProblem } from './SyncNotice.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { fmtDateShort, fmtKickoff } from '../lib/format.js'
@@ -38,6 +40,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
   const focusAfter = useFocusAfter()
   const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
   const trackedId = useId()
+  const [tried, setTried] = useState(false) // tracked from this ticket: say here if it is not saved
   const legs = comboSlipLegs(t, slate.slateDate)
   const keysOf = (/** @type {Array<{ key?: string }>} */ ls) => ls.map((l) => l.key).sort().join('|')
   // Already tracked: a placed bet with exactly these selections.
@@ -72,7 +75,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         <span className="sr-only" role="status">{msg}</span>
         <ShareTicket ticket={{ date: slate.slateDate, size: t.size, ticket: t.ticket, batch: null, combo: true }} />
         {slip && !tracked && (
-          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
+          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
@@ -83,6 +86,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
           </span>
         )}
       </div>
+      {tried && slip && <SyncProblem slipApi={slip} />}
     </article>
   )
 }
@@ -95,7 +99,10 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
     <>
       <p className="toolbar-note">
         Three selections per match: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
-        so their chance is worked out together. Fair odds are estimates, not bookmaker prices.
+        so their chance is worked out together. Fair odds are estimates, not bookmaker prices. <NumbersLink />
+      </p>
+      <p className="toolbar-note">
+        Because these chances come from goals scored this season, a pick&apos;s chance here can differ from its chance on Predictions or on a daily accumulator.
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>

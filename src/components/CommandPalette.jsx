@@ -16,7 +16,7 @@ const norm = (/** @type {unknown} */ s) => String(s ?? '').normalize('NFKD').rep
  * teams (only when typing ≥ 2 characters) match from the start of a word in the team's name,
  * as listed or in full ("Man City" is also "manchester city").
  * @typedef {{ id: string, group: string, label: string, hint?: string | null, Icon?: import('lucide-react').LucideIcon,
- *   keywords?: string, run?: () => void, team?: string }} PaletteItem
+ *   keywords?: string, first?: boolean, run?: () => void, team?: string }} PaletteItem
  * @param {PaletteItem[]} commands @param {Array<{ home?: string | null, away?: string | null }>} matches @param {string} query
  * @returns {PaletteItem[]}
  */
@@ -24,6 +24,8 @@ export function paletteItems(commands, matches, query) {
   const q = norm(query).trim()
   const hit = (/** @type {PaletteItem} */ c) => !q || norm(`${c.label} ${c.keywords ?? ''}`).includes(q)
   const items = commands.filter(hit)
+  // Support comes before anything else that matches ("help", UX review U9).
+  if (q.length > 2) items.sort((a, b) => Number(b.first ?? false) - Number(a.first ?? false))
   if (q.length >= 2) {
     const seen = new Set()
     for (const m of matches) {
