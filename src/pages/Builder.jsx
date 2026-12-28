@@ -147,6 +147,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
         <span className="leg-figure"><span className="muted">Slate price</span> <OddsDisplay odds={leg.odds} kind={leg.oddsKind} /></span>
         <span className="leg-figure"><span className="muted">Est. chance</span> <span className="num">{fmtProb(leg.prob)}</span></span>
         <NumberField
+          key={slipApi.loads}
           label={format === 'decimal' ? 'Your price' : 'Your price (decimal)'}
           className={own ? 'is-set' : ''}
           value={leg.userOdds} min={MIN_ODDS} max={MAX_ODDS}
@@ -239,8 +240,9 @@ function SlipPanel({ slate, slipApi, slates, go }) {
                 <span className="numfield-label" aria-hidden="true">Currency</span>
                 <Select label="Currency" value={slip.currency} options={CURRENCIES.map((c) => [c, c || 'None'])} onChange={slipApi.setCurrency} />
               </span>
-              <NumberField label="Stake" value={slip.stake} min={0.01} max={MAX_STAKE} placeholder="Enter a stake" onCommit={slipApi.setStake} />
+              <NumberField key={`stake-${slipApi.loads}`} label="Stake" value={slip.stake} min={0.01} max={MAX_STAKE} placeholder="Enter a stake" onCommit={slipApi.setStake} />
               <NumberField
+                key={`odds-${slipApi.loads}`}
                 label={format === 'decimal' ? 'Total odds' : 'Total odds (decimal)'}
                 className={slip.totalOdds != null ? 'is-set' : ''} value={slip.totalOdds} min={MIN_ODDS} max={MAX_TOTAL_ODDS} placeholder="Optional" onCommit={slipApi.setSlipOdds}
               />

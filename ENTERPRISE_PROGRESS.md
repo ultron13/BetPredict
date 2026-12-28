@@ -1541,6 +1541,10 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A number that was not used stays with its bet (iteration 161, 2026-12-28).** Found in review of 160: an unusable stake
+  or price stayed in its box, with its message, when another bet with that box empty was opened, because the empty value had
+  not changed. `useSlip` now counts each time another slip takes this one's place (`loads`: open, clear, undo, loaded legs,
+  another tab, other selections from the assistant) and the boxes start afresh on it. Saving is not counted, so nothing typed vanishes then.
 - [x] **The builder says when a number is not used (iteration 160, 2026-12-28).** A stake or price outside its limits was
   dropped in silence; typed past the limit, it was even wiped from the box, because the box compared the slip's (empty) value
   with the raw number. `NumberField` now takes `min` and `max`, keeps what was typed and says it is not used and what is
