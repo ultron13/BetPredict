@@ -120,6 +120,7 @@ sharing that Redis (B-29). If Redis cannot be reached, each process counts in me
 | Sign-in | 10 per 15 minutes per IP and email |
 | Sign-up | 5 an hour |
 | Password change, account deletion | 10 per 15 minutes per account and IP |
+| Starting a break | 30 per 15 minutes per account, counted apart from the other account changes |
 | Assistant | `ASSISTANT_RATE_PER_MIN` (10) a minute, adjustable in the admin console |
 | Admin refresh | 3 per 10 minutes per admin |
 | Public prediction reads (`/api/slate`, `/api/dates`, `/api/sports`, `/api/stats`, `/api/backtest`, `/api/source-record`, `/api/accumulators/history`) | `BOT_BURST_LIMIT` (40) per 10 s, on top of the per-minute limit |

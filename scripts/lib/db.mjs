@@ -492,11 +492,17 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       else throw invalid('mfaPending must be null or { secret, createdAt }')
     }
     // Self-exclusion (shared/self-exclusion.mjs): when the break ends (ISO instant) and when it
-    // was last set. Only server/auth.mjs sets it, and never earlier than a running one.
+    // was last set. Only server/auth.mjs sets it. An end never moves a running break earlier: checked
+    // here, in the step that is written as one, so of two breaks chosen at once the longer stays
+    // whichever is saved last (iteration 173, code review G6).
     if (patch.excludedUntil !== undefined) {
       const u = patch.excludedUntil
       if (u === null) { delete next.excludedUntil; delete next.excludedAt }
-      else if (typeof u === 'string' && Number.isFinite(Date.parse(u))) { next.excludedUntil = new Date(u).toISOString(); next.excludedAt = now() }
+      else if (typeof u === 'string' && Number.isFinite(Date.parse(u))) {
+        const [end, running] = [new Date(u).toISOString(), activeExclusion(user)]
+        next.excludedUntil = running && running > end ? running : end
+        next.excludedAt = now()
+      }
       else throw invalid('excludedUntil must be null or an ISO date-time')
     }
     if (patch.passwordHash !== undefined) {

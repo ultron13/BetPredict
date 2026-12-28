@@ -307,6 +307,7 @@ describe('ADM-06b self-exclusion in the user list (Phase 4)', () => {
     expect((await as(admin).patch(`/api/admin/users/${user.id}`, { role: 'user', excludedUntil: null })).body.excludedUntil).toBe(until)
     expect((await db.getUser(user.id)).excludedUntil).toBe(until)
 
+    await db.updateUser(user.id, { excludedUntil: null }) // an end never moves a running break earlier
     await db.updateUser(user.id, { excludedUntil: new Date(Date.now() - 1000).toISOString() })
     expect(row((await as(admin).get('/api/admin/users')).body).excludedUntil).toBeNull()
   })
