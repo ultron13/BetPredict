@@ -351,11 +351,13 @@ export function buildSportMatches(sport, fixtures, sportExtras, dateISO, created
 /**
  * The model's line in the ingest report: how many matches got model probabilities.
  * @param {SlSport[]} sportsOut @param {unknown} model @param {Date} now
+ * @param {boolean} fault a published file is there but unreadable or invalid: a failure, not a model still being tested
  */
-function modelReport(sportsOut, model, now) {
+function modelReport(sportsOut, model, now, fault) {
   const at = now.toISOString()
   const count = sportsOut.reduce((n, s) => n + s.matches.filter((m) => m.forecasts?.model).length, 0)
   if (count) return { status: 'ok', count, at, note: 'Dixon–Coles from football-data.co.uk results, in leagues where it beat the closing market' }
+  if (fault) return { status: 'error', count: 0, at, error: 'The published model file could not be read, so the model is off.' }
   return { status: 'unavailable', count: 0, at, note: model ? "No match today is in a league where tests show the model beats bookmakers' prices." : MODEL_UNAVAILABLE_REASON }
 }
 
@@ -369,8 +371,9 @@ function modelReport(sportsOut, model, now) {
  * @param {string} [p.startedAt]
  * @param {Date} [p.now]
  * @param {import('./models/football-model.mjs').FootballModel | null} [p.model]
+ * @param {boolean} [p.modelFault] the published model file could not be used
  */
-export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date(), model = null }) {
+export function buildSlate({ dateISO, fixturesBySport, extras, providers, startedAt, now = new Date(), model = null, modelFault = false }) {
   /** @type {SlSport[]} */
   const sportsOut = []
   for (const sport of SPORTS) {
@@ -399,7 +402,7 @@ export function buildSlate({ dateISO, fixturesBySport, extras, providers, starte
       // Keyed by provider id; the fetch script adds more after this (e.g. footballdata).
       providers: /** @type {Record<string, Record<string, unknown>>} */ ({
         ...providers,
-        model: modelReport(sportsOut, model, now),
+        model: modelReport(sportsOut, model, now, modelFault),
       }),
       tipsBySource,
     },

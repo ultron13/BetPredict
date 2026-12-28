@@ -418,7 +418,8 @@ export async function run({
   const jobSources = Object.fromEntries(Object.entries(reports).map(([id, r]) => [id, { ...r, ms: ms[id] ?? 0, retries: hostRetries(id) }]))
 
   // The published football model (M-11/M-12): used only for leagues where it beat the market.
-  const model = await loadFootballModel()
+  let modelFault = false
+  const model = await loadFootballModel(undefined, { warn: (detail) => { modelFault = true; plog.warn(detail) } })
   // M-30: the live monitor, from the stored slates' settled matches (read only when a model exists).
   if (model) {
     try {
@@ -431,7 +432,7 @@ export async function run({
       model.monitor = Object.fromEntries(Object.keys(model.divisions).map((div) => [div, { unavailable: true }]))
     }
   }
-  const payload = /** @type {FetchSlate} */ (buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports, model }))
+  const payload = /** @type {FetchSlate} */ (buildSlate({ dateISO, startedAt, fixturesBySport, extras, providers: reports, model, modelFault }))
   if (jobId) payload.ingest.jobId = jobId
 
   // A second run on the same day keeps what the first stored: frozen forecasts, results,
