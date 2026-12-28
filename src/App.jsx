@@ -92,7 +92,7 @@ export const ROUTES = [
   { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections", group: 'Today' },
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ", group: 'Today' },
   { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true, group: 'Your bets' },
-  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's winning accumulators, graded from final scores", slateOptional: true, group: 'Your bets' },
+  { path: '/tracker', label: 'Bet tracker', Icon: Ticket, Page: Tracker, description: "Your placed bets and BetPredict's accumulators, graded from final scores", slateOptional: true, group: 'Your bets' },
   { path: '/results', label: 'Results & history', Icon: History, Page: Results, description: "Settled results by date, with the daily record", group: 'Track record', slateLater: true },
   { path: '/analytics', label: 'Performance', Icon: ChartNoAxesCombined, Page: Analytics, description: "Hit rates by source, sport and market, with sample sizes", group: 'Track record' },
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },

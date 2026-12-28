@@ -201,10 +201,13 @@ describe('betHighlights', () => {
     expect(h.biggestWin.id).toBe('2')
     expect(h.longestOdds.id).toBe('4') // the 40.00 and 99.00 did not win
     expect(h.bestStreak).toBe(3)
+    // Iteration 168: the losses are given as the wins are.
+    expect([h.biggestLoss?.status, h.worstStreak]).toEqual(['lost', 2])
+    expect(h.biggestLoss?.profit).toBe(Math.min(...bets.filter((x) => x.status === 'lost' && x.profit != null).map((x) => x.profit)))
     expect(h.current).toEqual({ status: 'lost', length: 2 })
   })
   it('has no run until a bet has won or lost', () => {
-    expect(betHighlights([b('1', 'pending', 'x', null, 3), b('2', 'void', 'y', 0, 2)])).toEqual({ biggestWin: null, longestOdds: null, bestStreak: 0, current: null })
-    expect(betHighlights([b('1', 'lost', 'x', -5, 3)])).toMatchObject({ biggestWin: null, bestStreak: 0, current: { status: 'lost', length: 1 } })
+    expect(betHighlights([b('1', 'pending', 'x', null, 3), b('2', 'void', 'y', 0, 2)])).toEqual({ biggestWin: null, biggestLoss: null, longestOdds: null, bestStreak: 0, worstStreak: 0, current: null })
+    expect(betHighlights([b('1', 'lost', 'x', -5, 3)])).toMatchObject({ biggestWin: null, biggestLoss: { id: '1' }, bestStreak: 0, worstStreak: 1, current: { status: 'lost', length: 1 } })
   })
 })

@@ -7,8 +7,8 @@ import { trackerSummary } from './slip.mjs'
 /** @typedef {import('./slip.mjs').TrackedBet} TrackedBet */
 
 /**
- * Win highlights for tracked bets: the biggest win by profit, the longest odds that
- * won, the best winning streak and the current run. Streaks follow the order placed
+ * The extremes of tracked bets, wins and losses alike (iteration 168): the biggest win and loss,
+ * the longest odds that won, the longest winning and losing runs and the current run. Runs follow the order placed
  * and count won / lost bets only (void and cashed-out bets are skipped).
  * @template {TrackedBet} B
  * @param {B[]} bets
@@ -20,23 +20,19 @@ export function betHighlights(bets) {
   /** @param {B} b */
   const oddsOf = (b) => (typeof b.summary?.combinedOdds === 'number' ? b.summary.combinedOdds : NaN)
   const biggestWin = won.filter((b) => Number.isFinite(profitOf(b))).reduce((/** @type {B | null} */ m, b) => (!m || profitOf(b) > profitOf(m) ? b : m), null)
+  const biggestLoss = bets.filter((b) => b.status === 'lost' && Number.isFinite(profitOf(b))).reduce((/** @type {B | null} */ m, b) => (!m || profitOf(b) < profitOf(m) ? b : m), null)
   const longestOdds = won.filter((b) => Number.isFinite(oddsOf(b))).reduce((/** @type {B | null} */ m, b) => (!m || oddsOf(b) > oddsOf(m) ? b : m), null)
   const decided = bets.filter((b) => b.status === 'won' || b.status === 'lost')
     .sort((a, b) => String(a.placedAt).localeCompare(String(b.placedAt)))
-  let best = 0
-  let run = 0
-  for (const b of decided) {
-    run = b.status === 'won' ? run + 1 : 0
-    best = Math.max(best, run)
+  const longest = { won: 0, lost: 0 }
+  const run = { status: '', length: 0 }
+  for (const { status } of decided) {
+    run.length = run.status === status ? run.length + 1 : 1
+    run.status = status
+    const kind = status === 'won' ? 'won' : 'lost'
+    longest[kind] = Math.max(longest[kind], run.length)
   }
-  /** @type {{ status: string, length: number } | null} */
-  let current = null
-  for (let i = decided.length - 1; i >= 0; i--) {
-    if (!current) current = { status: decided[i].status, length: 1 }
-    else if (decided[i].status === current.status) current.length++
-    else break
-  }
-  return { biggestWin, longestOdds, bestStreak: best, current }
+  return { biggestWin, biggestLoss, longestOdds, bestStreak: longest.won, worstStreak: longest.lost, current: run.length ? run : null }
 }
 
 /** Tracker reporting periods: days back from now (null = all time). */

@@ -89,7 +89,7 @@ describe('YourBetsPanel', () => {
     const panel = screen.getByRole('region', { name: 'Your bets' })
     const dd = within(panel).getAllByRole('definition').map((d) => d.textContent)
     expect(dd).toEqual(['+R100.00', '200% n = 1 · small sample', '100% n = 1 · small sample', '1'])
-    expect(panel).toHaveTextContent('Latest win: Sunday double · returned R150.00')
+    expect(panel).toHaveTextContent('Latest settled bet: Sunday double, won · +R100.00')
   })
 
   it('does not add up profit across different currencies', () => {
