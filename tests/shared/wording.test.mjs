@@ -49,9 +49,11 @@ describe('U18 plain words', () => {
     expect(shown('x.jsx', "const slate = 'slate'; const a = <p className=\"slate panel\" title=\"On this slate\">Slates {`${n} in Redis`}</p> // slate")).toEqual(['On this slate', 'Slates', 'in Redis'])
   })
   it("no page a visitor sees uses them (the administrators' may)", () => {
-    const hits = files(join(ROOT, 'src'))
-      .filter((f) => /\.jsx?$/.test(f) && !/[Aa]dmin|pages.Health\.jsx$/.test(f)) // Health.jsx: its technical checks are for administrators
-      .flatMap((f) => shown(f).filter((t) => !/^Not JSON:|application\/json/.test(t)).map((t) => `${f.slice(ROOT.length + 1)}: ${t}`))
+    // From the repository's root: a checkout under a folder named "admin" must not exempt every file.
+    const checked = files(join(ROOT, 'src'))
+      .filter((f) => /\.jsx?$/.test(f) && !/[Aa]dmin|pages.Health\.jsx$/.test(f.slice(ROOT.length + 1))) // Health.jsx: its technical checks are for administrators
+    expect(checked.length).toBeGreaterThan(50)
+    const hits = checked.flatMap((f) => shown(f).filter((t) => !/^Not JSON:|application\/json/.test(t)).map((t) => `${f.slice(ROOT.length + 1)}: ${t}`))
     expect(hits).toEqual([])
   })
 })

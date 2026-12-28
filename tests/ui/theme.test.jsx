@@ -64,6 +64,13 @@ describe('theme', () => {
     await userEvent.click(screen.getByRole('button', { name: 'dark' }))
     expect(theme()).toBe('light')
   })
+  it('the early script blocks the first paint: no async, defer or module, and ahead of the app', () => {
+    const page = new DOMParser().parseFromString(readFileSync(resolve(process.cwd(), 'index.html'), 'utf8'), 'text/html')
+    const scripts = [...page.querySelectorAll('script[src]')]
+    expect(scripts[0].getAttributeNames()).toEqual(['src'])
+    expect(scripts[0].getAttribute('src')).toBe('/theme.js')
+    expect(page.head.contains(scripts[0])).toBe(true)
+  })
   it('the early script picks the same theme as the app', () => {
     const early = readFileSync(resolve(process.cwd(), 'public/theme.js'), 'utf8')
     for (const light of [true, false]) for (const stored of ['light', 'dark', 'auto', 'neon', null]) {
