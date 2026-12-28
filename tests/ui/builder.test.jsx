@@ -120,6 +120,22 @@ describe('slip state', () => {
     expect(offered(first)).not.toContain(over.key)
     expect(offered(second)).not.toContain(win.key)
   })
+  it.each([['at once', false], ['after a page reload', true]])('a placed bet recorded with one selection twice keeps both when edited and saved %s (iteration 177)', async (_, reload) => {
+    const s = testSlate()
+    const over = sel(s, 'm0', 'Total Goals', 'Over 2.5')
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([{ id: 'old', name: 'Old bet', legs: [over, over], stake: 5, placedAt: '2026-12-03T10:00:00.000Z' }]))
+    const first = renderWith(s, null)
+    act(() => { api.open('old') })
+    await waitFor(() => expect(api.slip.legs).toHaveLength(2))
+    if (reload) { first.unmount(); renderWith(s, null) }
+    act(() => { api.setStake(10) })
+    act(() => { api.save() })
+    await waitFor(() => expect(api.saved[0]).toMatchObject({ id: 'old', stake: 10, placedAt: '2026-12-03T10:00:00.000Z' }))
+    expect(api.saved[0].legs).toHaveLength(2)
+    act(() => { api.save({ asNew: true }) }) // a new accumulator is not that bet
+    await waitFor(() => expect(api.saved).toHaveLength(2))
+    expect(api.saved[0].legs).toHaveLength(1)
+  })
   it('adds, toggles, replaces, prices, stakes and undoes', async () => {
     const s = testSlate()
     renderWith(s, null)

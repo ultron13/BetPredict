@@ -74,7 +74,8 @@ const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slic
  */
 function fromStorage(raw) {
   const r = /** @type {{ id?: unknown, name?: unknown } | null} */ (raw && typeof raw === 'object' ? raw : null)
-  return { ...sanitizeSlip(raw), id: typeof r?.id === 'string' ? r.id : null, name: cleanName(r?.name) }
+  // Opened from the saved list: a placed bet's legs stay as recorded, and `save` checks which it is.
+  return { ...sanitizeSlip(r && { ...r, placedAt: r.id }), id: typeof r?.id === 'string' ? r.id : null, name: cleanName(r?.name) }
 }
 /** A placed bet still running: not cashed out, and a leg without a final result. */
 const isOpenBet = (/** @type {{ placedAt?: string | null, cashOut?: unknown, legs?: Array<{ key?: string }>, results?: Record<string, string> }} */ x) => Boolean(x.placedAt) && x.cashOut == null && (x.legs ?? []).some((l) => !x.results?.[l.key ?? ''])
@@ -450,7 +451,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     const name = cleanName(s.name) || `${s.legs.length}-selection accumulator`
     setSaved((list) => {
       const prev = list.find((x) => x.id === id)
-      const clean = sanitizeSlip(s)
+      const clean = sanitizeSlip({ ...s, placedAt: prev?.placedAt })
       // Re-saving keeps the bet's settled leg results for legs it still has.
       const entry = { ...clean, id, name, savedAt: new Date().toISOString(), placedAt: prev?.placedAt ?? null, results: cleanResults(prev?.results, clean.legs), cashOut: prev?.cashOut ?? null }
       return capSaved([entry, ...list.filter((x) => x.id !== id)], cap.current)
