@@ -453,6 +453,16 @@ describe('Builder page', () => {
     await userEvent.type(box('Total odds'), '2000000')
     act(() => api.applySlip({ legs: [sel(s, 'm0', 'Match Result', 'Arsenal to win'), sel(s, 'm1', 'Match Result', 'Burnley to win')] }))
     await waitFor(() => expect(box('Total odds')).toHaveValue(''))
+    // Another tab put in another unsaved bet: neither has an id (review of PR 388).
+    act(() => api.clear())
+    act(() => api.add(sel(s, 'm0', 'Match Result', 'Arsenal to win')))
+    await waitFor(() => box('Stake'))
+    await typeUnusable()
+    expect(api.slip.id).toBeFalsy()
+    const other = JSON.stringify({ ...api.slip, legs: [sel(s, 'm1', 'Match Result', 'Burnley to win')] })
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'betpredict.slip.v1', newValue: other, storageArea: window.localStorage })) })
+    await waitFor(() => expect(api.slip.legs[0].home).toBe('Burnley'))
+    await expectEmpty()
   })
 
   it('B-2: each pick says when its price is an estimate, and names its chance', async () => {

@@ -38,6 +38,9 @@ export const SlipContext = createContext(/** @type {SlipState | null} */ (null))
 /** The slip state the app provides (App.jsx renders every page inside SlipContext). */
 export const useSlipContext = () => /** @type {SlipState} */ (useContext(SlipContext))
 
+/** Whether two slips hold the same selections, in the same order. @param {SlipLeg[]} a @param {SlipLeg[]} b */
+const sameLegs = (a, b) => a.map((l) => l.key).join() === b.map((l) => l.key).join()
+
 const parse = (/** @type {string | null} */ text) => {
   try {
     return text == null ? null : JSON.parse(text)
@@ -293,7 +296,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
         // This tab's undo steps predate the other tab's change.
         history.current = []
         setUndoCount(0)
-        if (next.id !== slipRef.current.id) setLoads((n) => n + 1)
+        if (next.id !== slipRef.current.id || !sameLegs(next.legs, slipRef.current.legs)) setLoads((n) => n + 1)
         slipRef.current = next
         setSlip(next)
       }
@@ -341,7 +344,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   /** Replace legs/stake with a slip the assistant built; keeps the edit identity. */
   const applySlip = useCallback((/** @type {unknown} */ next) => update((s) => {
     const clean = sanitizeSlip(next)
-    const same = clean.legs.map((l) => l.key).join() === s.legs.map((l) => l.key).join()
+    const same = sameLegs(clean.legs, s.legs)
     if (!same) setLoads((n) => n + 1)
     return { ...s, totalOdds: same ? s.totalOdds ?? null : null, ...clean }
   }), [update])
@@ -418,10 +421,9 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   const setTotalOdds = useCallback((/** @type {string} */ id, /** @type {number | null} */ odds) => {
     if (odds != null && !isValidTotalOdds(odds)) return false
     setSaved((list) => list.map((x) => (x.id === id ? { ...x, totalOdds: odds } : x)))
-    const keysOf = (/** @type {SlipLeg[]} */ legs) => legs.map((l) => l.key).join()
     const bet = saved.find((x) => x.id === id)
     // Open in the builder with the same selections: the price goes there too, or saving would remove it.
-    setSlip((s) => (s.id === id && bet && keysOf(s.legs) === keysOf(bet.legs) ? { ...s, totalOdds: odds } : s))
+    setSlip((s) => (s.id === id && bet && sameLegs(s.legs, bet.legs) ? { ...s, totalOdds: odds } : s))
     return true
   }, [saved])
   /** Record what the bookmaker paid when a bet was cashed out (null clears it). */
