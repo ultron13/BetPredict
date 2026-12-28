@@ -1566,7 +1566,7 @@ running fully in production. Not out of scope; not to be started early.
   a size that way, then, below eight, pairs matches anew: the size with fewer tickets, the least used matches, the likeliest. Four matches
   give 8, three give 4, two give 1. Combos cover 12 competitions, so a day with fewer than four such matches still has fewer.
   The page says a match can be in several tickets, which then lose together; so in the combos' record, tickets of a quiet day
-  are not independent of each other (each selection is still counted once a size).
+  are not independent of each other (each selection is still counted once a size); a note beside the record says so.
 - [x] **Failed sign-ups and late notices (iteration 174, 2026-12-28; G8 and G9).** `createUser` claimed the address for good, then
   wrote the account and its index entry separately, so a failure in between left "already registered" with no account. The claim now
   lasts 60 s and is made permanent in the same transaction as the account; a failed write gives it back at once. A notice's

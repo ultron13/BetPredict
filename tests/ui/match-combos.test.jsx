@@ -58,6 +58,14 @@ describe('Combos', () => {
     expect(screen.getAllByRole('article', { name: /match combo/ })).toHaveLength(1 + 8)
     expect(screen.getByText(/8 tickets\. A match can be in more than one ticket: if one of its selections loses, all of those tickets lose\./)).toBeInTheDocument()
   })
+  it('says beside the record that tickets of a day can overlap, once there is a record', () => {
+    const NOTE = /Every posted ticket counts.*fewer independent results than the number of tickets suggests/
+    show(testSlate())
+    expect(screen.queryByText(NOTE)).toBeNull()
+    const row = { built: 8, tickets: 8, days: 1, won: 1, lost: 7, void: 0, pending: 0, settled: 8, accuracy: 12.5, ci: [0.02, 0.47], legs: { won: 9, lost: 3, void: 0, settled: 12, accuracy: 75, ci: [0.47, 0.91] } }
+    show(testSlate(), { stats: partial({ comboAccumulators: { 2: row } }) })
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
+  })
   it('shares its own link', async () => {
     show(testSlate())
     const writeText = vi.fn(async (/** @type {string} */ _t) => {})
