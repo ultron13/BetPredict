@@ -8,6 +8,7 @@ import { RECORD_PATH, recordName } from './SourceRecord.jsx'
 
 export { ProviderStatus, providerRows } from '../components/ProviderStatus.jsx'
 import { ProviderStatus, providerRows, ATTEMPTED } from '../components/ProviderStatus.jsx'
+import '../components/cards.css'
 
 /**
  * Which competitions' tipped matches a result source lists (I-03), over the 31-day window,
@@ -32,7 +33,7 @@ export function SettlementCoverage({ coverage, loading = false }) {
         <span lang="de">Daten von OpenLigaDB (<a href="https://www.openligadb.de" target="_blank" rel="noreferrer">www.openligadb.de</a>), lizenziert unter ODbL 1.0</span>
       </p>
       <TableScroll className="table-scroll">
-        <table className="data-table" aria-label="Settlement coverage per competition">
+        <table className="data-table cards-table cards-table--figures" aria-label="Settlement coverage per competition">
           <thead>
             <tr>
               <th scope="col">Sport</th>
@@ -47,13 +48,13 @@ export function SettlementCoverage({ coverage, loading = false }) {
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.sport}|${r.competition}`}>
-                <td>{sportMeta(r.sport).name || r.sport}</td>
-                <th scope="row">{r.competition}</th>
-                <td className="ta-r num">{fmtInt(r.tipped)}</td>
-                <td className="ta-r num">{fmtInt(r.settled)}</td>
-                <td className="ta-r num">{fmtInt(r.listed)}</td>
-                <td className="ta-r num">{fmtInt(r.noSource)}</td>
-                <td className="ta-r num">{fmtInt(r.unchecked)}</td>
+                <td data-label="Sport">{sportMeta(r.sport).name || r.sport}</td>
+                <th scope="row" className="card-first">{r.competition}</th>
+                <td className="ta-r num" data-label="Tipped">{fmtInt(r.tipped)}</td>
+                <td className="ta-r num" data-label="Settled">{fmtInt(r.settled)}</td>
+                <td className="ta-r num" data-label="Listed, not settled yet">{fmtInt(r.listed)}</td>
+                <td className="ta-r num" data-label="No result source">{fmtInt(r.noSource)}</td>
+                <td className="ta-r num" data-label="Not checked yet">{fmtInt(r.unchecked)}</td>
               </tr>
             ))}
           </tbody>
@@ -118,7 +119,7 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
           hits, so it does not rank them: <a href="/analytics?level=prediction" onClick={go && ((e) => { e.preventDefault(); go('/analytics?level=prediction') })}>Performance compares match-result picks like for like</a>.
         </p>
         <TableScroll className="table-scroll">
-          <table className="data-table">
+          <table className="data-table cards-table">
             <thead>
               <tr>
                 <th scope="col">Provider</th>
@@ -133,10 +134,10 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
             <tbody>
               {rows.map((p) => (
                 <tr key={p.id}>
-                  <th scope="row" className="strong">
+                  <th scope="row" className="strong card-first">
                     {p.url ? <ExternalAnchor href={p.url} label={`Open ${p.name}`}>{p.name}</ExternalAnchor> : p.name}
                   </th>
-                  <td>
+                  <td className="card-full" data-label="Picks won">
                     <TrackRecord sources={p.tipSources} stats={stats} loading={statsLoading} />
                     {p.tipSources.map((id) => (
                       <span key={id} className="cell-note">
@@ -147,15 +148,15 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
                       </span>
                     ))}
                   </td>
-                  <td><KindTag kind={p.kind} /></td>
-                  <td>{p.supplies}<span className="cell-note">{[p.sports, p.method].filter((x) => x !== '—').join(' · ')}</span></td>
-                  <td>
+                  <td className="card-top"><KindTag kind={p.kind} /></td>
+                  <td className="card-full" data-label="Supplies">{p.supplies}<span className="cell-note">{[p.sports, p.method].filter((x) => x !== '—').join(' · ')}</span></td>
+                  <td className="card-top">
                     <ProviderStatus status={p.status} />
                     {p.error && <span className="cell-note">{p.error}</span>}
                     {p.note && <span className="cell-note">{p.note}</span>}
                   </td>
-                  <td className="ta-r num">{fmtInt(p.items)}</td>
-                  <td className="num">{p.at && ATTEMPTED.has(p.status) ? fmtAgo(p.at) : <span className="muted">—</span>}</td>
+                  <td className="ta-r num" data-label="Items on slate">{fmtInt(p.items)}</td>
+                  <td className="num" data-label="Last attempt">{p.at && ATTEMPTED.has(p.status) ? fmtAgo(p.at) : <span className="muted">—</span>}</td>
                 </tr>
               ))}
             </tbody>

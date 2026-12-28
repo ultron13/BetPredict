@@ -15,8 +15,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 - The assistant points to our own help page, and asks you not to type personal details.
 - Picks that ask for two things at once ("to win and both teams to score", "to win by 2+ goals") are void: they could be
   graded on one part. A score settles only a match of its own sport, and of its own day when teams meet twice in a row.
-- On a phone, Results and an opened match show each pick as a card, with the result and the Slip button in view. Other wide
-  tables fade at the edge while there is more to the side.
+- On a phone, Results and an opened match show each pick as a card, with the result and the Slip button in view. So do
+  the tables on Data sources and Performance. Other wide tables fade at the edge while there is more to the side.
 - "What do these numbers mean?" stands beside the numbers. The menu fits smaller screens and shows when there is more below.
 - Helplines come first on Responsible gambling, and searching for "help" finds that page.
 - After an account form is sent, the keyboard focus goes to the answer. Matches are headings, and their buttons name the match.

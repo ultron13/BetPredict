@@ -47,7 +47,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 | Order | Item | State |
 |---|---|---|
 | 8 | G6 to G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G8 to G10 ran again; the rest as reported |
-| 9 | From U7: Data sources (Status) and Performance (Profit, Yield, Closing line) still scroll sideways on a phone, now with a fade that says so | open, small |
+| 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 
 **For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
 assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
@@ -1560,6 +1560,10 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Data sources and Performance on phones (iteration 172, 2026-12-28; rest of U7).** At 375 px the providers' table was
+  999 px wide, settlement coverage 697 and the backtest breakdowns 565 to 585. Their rows are now cards (`cards.css`,
+  `cards-table--figures`: each figure under its column's name), the probability scores' too. A source record without prices keeps its
+  three-column table, which fits. `e2e/ease-of-use.spec.mjs` fails if a table on either page is wider than its panel at 375 or 320 px.
 - [x] **Ease of use (iteration 171, 2026-12-28; U4 to U10, U12, U13).** Account forms keep the focus on their button while the
   server answers (`aria-disabled`), then move it to the field or message (`src/hooks/useFocusAnswer.js`); closing an account
   dialog whose opener is gone goes to the account button (`useFocusTrap`). `NumbersLink` stands on six pages and in the

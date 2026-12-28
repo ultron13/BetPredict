@@ -4,6 +4,7 @@
 // says so.
 import { EmptyState, TableScroll } from './ui.jsx'
 import { SMALL_SAMPLE } from '../lib/analytics.js'
+import './cards.css'
 
 /** @param {number | null | undefined} x */
 const f3 = (x) => (typeof x === 'number' && Number.isFinite(x) ? x.toFixed(3) : '—')
@@ -61,7 +62,7 @@ export function ProbabilityScores({ scores }) {
   return (
     <>
       <TableScroll className="table-scroll">
-        <table className="data-table">
+        <table className="data-table cards-table cards-table--figures">
           <caption className="sr-only">Average proper scores of each forecaster (lower is better)</caption>
           <thead>
             <tr>
@@ -78,11 +79,11 @@ export function ProbabilityScores({ scores }) {
               if (!s) return null
               return (
                 <tr key={k}>
-                  <th scope="row">{LABELS[k].name} <small className="muted">{LABELS[k].note}</small></th>
-                  <td className="ta-r num">{s.n}{s.n < SMALL_SAMPLE && <small className="muted"> · small</small>}</td>
-                  <td className="ta-r num">{f3(s.logLoss)}</td>
-                  <td className="ta-r num">{f3(s.rps)}</td>
-                  <td className="ta-r num">{f3(s.brier)}</td>
+                  <th scope="row" className="card-first">{LABELS[k].name} <small className="muted">{LABELS[k].note}</small></th>
+                  <td className="ta-r num" data-label="Matches">{s.n}{s.n < SMALL_SAMPLE && <small className="muted"> · small</small>}</td>
+                  <td className="ta-r num" data-label="Log loss">{f3(s.logLoss)}</td>
+                  <td className="ta-r num" data-label="RPS">{f3(s.rps)}</td>
+                  <td className="ta-r num" data-label="Brier">{f3(s.brier)}</td>
                 </tr>
               )
             })}

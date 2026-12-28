@@ -18,6 +18,22 @@ test('on a phone, Results shows won or lost and an opened match shows its picks 
   expect((at?.x ?? 999) + (at?.width ?? 0)).toBeLessThan(375)
 })
 
+test('on a phone, no table on Data sources or Performance runs off the side (iteration 172)', async ({ page }) => {
+  await adult(page)
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 812 })
+    for (const [path, table] of [['/sources', '.cards-table'], ['/analytics', '.bt-table']]) {
+      await page.goto(path)
+      await expect(page.locator(table).first()).toBeVisible()
+      const wide = await page.evaluate(() => [...document.querySelectorAll('.table-scroll, .table-wrap')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => `${el.querySelector('table')?.className} ${el.scrollWidth} > ${el.clientWidth}`))
+      expect(wide, `${path} at ${width}`).toEqual([])
+    }
+  }
+  // Every figure of a card carries its column's name, as the header row is out of sight.
+  const labels = await page.locator('.bt-table tbody tr').first().locator('td').evaluateAll((tds) => tds.map((td) => td.getAttribute('data-label')))
+  expect(labels).toEqual(['Graded', 'Hit rate (95%)', 'Priced bets', 'Profit', 'Yield (95%)', 'Closing line'])
+})
+
 test('a wrong password puts the focus on the password, and signing up on the account button (U4)', async ({ page }) => {
   await adult(page)
   await page.goto('/predictions')

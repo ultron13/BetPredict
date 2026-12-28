@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { Panel, Figure, EmptyState, LoadingSkeleton, TableScroll } from './ui.jsx'
 import './backtest.css'
+import './cards.css'
 import { Select } from './filters.jsx'
 import { Plot } from './charts.jsx'
 import { fetchJson } from '../lib/api.js'
@@ -150,7 +151,8 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k, money = true }
   if (!rows?.length) return null
   return (
     <TableScroll className="table-scroll">
-      <table className="data-table bt-table">
+      {/* Without prices its three columns fit a phone as they are. */}
+      <table className={`data-table bt-table ${money ? 'cards-table cards-table--figures' : ''}`}>
         <caption>{title}</caption>
         <thead>
           <tr>
@@ -168,14 +170,14 @@ export function BreakdownTable({ title, rows, labelOf = (k) => k, money = true }
         <tbody>
           {rows.map((r) => (
             <tr key={r.key}>
-              <th scope="row">{labelOf(r.key)}</th>
-              <td className="num ta-r">{fmtInt(r.n)}{r.small && r.n > 0 && <span className="muted"> small</span>}</td>
-              <td className="num ta-r">{r.hitRate == null ? '—' : ratePct({ settled: r.n, accuracy: r.hitRate * 100 })}{r.ci && <span className="value-range">{hitRange(r)}</span>}</td>
+              <th scope="row" className="card-first">{labelOf(r.key)}</th>
+              <td className="num ta-r" data-label="Graded">{fmtInt(r.n)}{r.small && r.n > 0 && <span className="muted"> small</span>}</td>
+              <td className="num ta-r" data-label="Hit rate (95%)">{r.hitRate == null ? '—' : ratePct({ settled: r.n, accuracy: r.hitRate * 100 })}{r.ci && <span className="value-range">{hitRange(r)}</span>}</td>
               {money && <>
-                <td className="num ta-r">{fmtInt(r.staked)}</td>
-                <td className="num ta-r">{r.staked ? unitsText(r.profit) : '—'}</td>
-                <td className="num ta-r">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>
-                <td className="num ta-r">{yieldText(r.clv)}{r.clvN > 0 && <span className="value-range">{clvNote(r)}</span>}</td>
+                <td className="num ta-r" data-label="Priced bets">{fmtInt(r.staked)}</td>
+                <td className="num ta-r" data-label="Profit">{r.staked ? unitsText(r.profit) : '—'}</td>
+                <td className="num ta-r" data-label="Yield (95%)">{yieldText(r.yield)}{r.yieldCi && <span className="value-range">{rangeText(r.yieldCi, yieldText)}</span>}</td>
+                <td className="num ta-r" data-label="Closing line">{yieldText(r.clv)}{r.clvN > 0 && <span className="value-range">{clvNote(r)}</span>}</td>
               </>}
             </tr>
           ))}
