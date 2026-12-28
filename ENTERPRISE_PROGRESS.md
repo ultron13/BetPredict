@@ -1541,11 +1541,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The builder says when a number is not used (iteration 160, 2026-12-28).** A stake or price outside its limits was
+  dropped in silence; typed past the limit, it was even wiped from the box, because the box compared the slip's (empty) value
+  with the raw number. `NumberField` now takes `min` and `max`, keeps what was typed and says it is not used and what is
+  allowed: at once for what can never become usable, after 0.8 s for what may be unfinished ("1" of "15", "10,").
 - [x] **One price for the whole bet in the builder (iteration 159, 2026-12-27).** Iteration 158 let only the tracker take it.
   *Total odds* beside the stake sets `totalOdds` on the slip (`setSlipOdds`): combined odds and return use it, saving and
   tracking keep it, and changing a selection or a leg's price clears it. Its limit is 1,000,000 (`isValidTotalOdds`), not a
   single selection's 1,000, which refused a long accumulator's price. The tracker's history heading now names the combos.
-  Still to check: the first real combo tickets (none posted by 18:25 UTC on 27 December: no two matches qualified).
+  The first real combo was posted on 28 December (Maritimo v SC Braga, FC Porto v Nacional; estimated 21 %).
 - [x] **Combos in the bet tracker, its history and share links (iteration 158, 2026-12-27).** A tracked combo's legs carry no
   price: multiplying three linked fair prices would overstate the return. A saved bet can now hold one price for all of it
   (`totalOdds`, in `slipSummary`, `settleSlip`, the database's audit trail and revision, sync and backup), entered with *Add
