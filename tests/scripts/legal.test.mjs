@@ -16,7 +16,7 @@ const names = (/** @type {'cookie' | 'storage'} */ kind) => BROWSER_ITEMS.filter
 
 describe('the cookies page', () => {
   it('lists every key the site keeps in the browser, and no other', () => {
-    const code = [...files('src'), ...files('shared').filter((f) => !f.endsWith('legal.mjs')), 'public/preload-slate.js'].map(read)
+    const code = [...files('src'), ...files('shared').filter((f) => !f.endsWith('legal.mjs')), 'public/preload-slate.js', 'public/theme.js'].map(read)
     const keys = code.flatMap((t) => [...t.matchAll(/['"`]((?:bp|betpredict)\.[a-z][a-z0-9.]*)(\$\{[^}]*\})?['"`]/gi)].map((m) => `${m[1]}${m[2] ? '*' : ''}`))
     // The offline worker's stores (iteration 148).
     keys.push(...[...read('scripts/lib/service-worker.mjs').matchAll(/['`](bp-[a-z]+(?:-(?=\$))?)(\$\{version\})?['`]/g)].map((m) => `${m[1]}${m[2] ? '*' : ''}`))

@@ -175,6 +175,23 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   expect(warnings).toEqual([])
 })
 
+// Iteration 184: the theme is set before anything is drawn, so a light device sees no dark flash. The other
+// scripts are held back here, as on a slow phone.
+test('a light device gets the light theme before the other scripts arrive', async ({ browser }) => {
+  const page = await (await browser.newContext({ colorScheme: 'light' })).newPage()
+  /** @type {() => void} */
+  let release = () => {}
+  const held = new Promise((r) => { release = () => r(undefined) })
+  await page.route(/\/preload-slate\.js|\/assets\/.*\.js/, async (r) => { await held; await r.continue() })
+  await page.goto('/', { waitUntil: 'commit' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('#root')).toBeEmpty()
+  release()
+  await expect(page.locator('#root')).not.toBeEmpty()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.context().close()
+})
+
 // Iteration 149: on a return visit the app's script comes from the browser's cache and runs before
 // preload-slate.js, which is asked for again; the day's matches were then downloaded twice.
 test('the day is requested once when the app starts before the preload script', async ({ page }) => {

@@ -21,6 +21,8 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="BetPredict: expert verdicts, bookmaker markets and model picks compared. 18+." />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Not async: it must run before anything is drawn (iteration 184). -->
+    <script src="/theme.js"></script>
     <!-- Starts the day's data with the HTML instead of after the app's script has loaded and run
          (2026-12-14: on a throttled phone /api/slate started at 1.5 s and was what every page
          waited for). A script, not a static <link>, so a dated link (?date=) preloads nothing. -->

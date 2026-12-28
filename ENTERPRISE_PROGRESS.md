@@ -1564,8 +1564,8 @@ running fully in production. Not out of scope; not to be started early.
   answered Chromium's favicon request with a 404; it serves one now.
 - [x] **The device's theme, a theme setting on phones, and plain words (iteration 184, 2026-12-28; full review U18, U20).**
   - The site always opened dark, and at 375 px only the search could change it. It now follows `prefers-color-scheme`, also when the device
-    changes, until one is chosen; *Theme* (Same as device, Light, Dark) stands in the menu under *Odds format*. `public/preload-slate.js` sets it
-    before the first paint. Every earlier visit stored "dark" unasked, so that is kept: existing visitors see no sudden change.
+    changes, until one is chosen; *Theme* (Same as device, Light, Dark) stands in the menu under *Odds format*. `public/theme.js`, a blocking script,
+    sets it before the first paint (the review of PR 405 found the first version, in an async script, could come too late). Every earlier visit stored "dark" unasked, so that is kept: existing visitors see no sudden change.
   - "Slate", "provider", "settlement ledger", "retained window", "integration report" and "Redis" are gone from visitors' pages (kept in the
     administrators' ones). `tests/shared/wording.test.mjs` reads the text and strings in `src/` and fails if one returns. Data sources no longer
     lists switched-off sources as fetched every hour.

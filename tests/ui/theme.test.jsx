@@ -65,7 +65,7 @@ describe('theme', () => {
     expect(theme()).toBe('light')
   })
   it('the early script picks the same theme as the app', () => {
-    const early = readFileSync(resolve(process.cwd(), 'public/preload-slate.js'), 'utf8')
+    const early = readFileSync(resolve(process.cwd(), 'public/theme.js'), 'utf8')
     for (const light of [true, false]) for (const stored of ['light', 'dark', 'auto', 'neon', null]) {
       device(light)
       if (stored) window.localStorage.setItem(THEME_KEY, stored); else window.localStorage.removeItem(THEME_KEY)

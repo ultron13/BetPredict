@@ -59,7 +59,7 @@ export const BROWSER_ITEMS = [
   { name: 'bp_session', kind: 'cookie', when: 'You sign in', why: 'Keeps you signed in', until: '30 days, or when you sign out' },
   { name: 'bp_break', kind: 'cookie', when: 'You start a break from BetPredict', why: 'Keeps your break in force in this browser, also when you are signed out', until: 'The break ends, at most a year' },
   { name: 'bp.age18', kind: 'storage', when: 'You confirm you are 18 or older', why: 'Remembers that, and when, so we do not ask on every visit', until: 'You clear it' },
-  { name: 'betpredict.theme', kind: 'storage', when: 'You open the site', why: 'Remembers the light or dark theme', until: 'You clear it' },
+  { name: 'betpredict.theme', kind: 'storage', when: 'You choose a theme', why: 'Remembers the light or dark theme', until: 'You clear it' },
   { name: 'betpredict.odds', kind: 'storage', when: 'You choose an odds format', why: 'Remembers your choice', until: 'You clear it' },
   { name: 'betpredict.teams', kind: 'storage', when: 'You follow a team or a competition', why: 'Remembers the teams and competitions you follow. They stay in this browser, unless you ask for notices about them on this device when the site is closed', until: 'You clear it' },
   { name: 'betpredict.notices', kind: 'storage', when: 'You turn a notice on or off', why: 'Remembers which notices you asked for, which you have seen, and which account gets them on this device', until: 'You clear it' },
