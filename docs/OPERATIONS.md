@@ -210,10 +210,12 @@ On the owner's machine:
 5. Check it arrived, after the next hourly fetch: open Data sources. Under Providers, the
    "BetPredict Model" row shows one of:
    - **ok**, with a count: model forecasts are on the slate;
-   - **"No match today is in a league where the published model beat the market"**: the file
+   - **"No match today is in a league where tests show the model beats bookmakers' prices"**: the file
      loaded, but no league qualifies today;
-   - **"No fitted model yet…"**: production did not read the file. Check the deploy's function
-     bundle and the fetch log for a `[model]` warning.
+   - **"Failed", "The published model file could not be read…"**: the file is there but unreadable or
+     invalid. The fetch log has a `[model]` warning that says why;
+   - **"Still being tested…"**: production has no model file. That is right until one is published;
+     after publishing one, the file is missing from the deploy's function bundle.
 
 A league can also turn itself off between fits (M-30). Settled matches with both a model and
 a market forecast feed a live e-value test. Once the market has clearly beaten the model

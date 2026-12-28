@@ -4,10 +4,11 @@
 // rule in shared/value.mjs, shared/odds.mjs, shared/closing.mjs or shared/metrics.mjs changes, change
 // the text too.
 import { Panel, TableScroll } from '../components/ui.jsx'
-import { useFmtOdds } from '../hooks/useOddsFormat.js'
+import { useFmtOdds, useOddsFormat } from '../hooks/useOddsFormat.js'
 import { fmtInt, fmtProb } from '../lib/format.js'
 import { pctRange } from '../lib/analytics.js'
 import { demargin } from '../../shared/odds.mjs'
+import { formatOdds } from '../../shared/odds-format.mjs'
 import { valueAt, evText } from '../../shared/value.mjs'
 import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
@@ -40,6 +41,8 @@ const range = (/** @type {[number, number]} */ r) => pctRange(r[0] * 100, r[1] *
 /** @param {{ go?: (path: string) => void }} props */
 export default function Numbers({ go }) {
   const fmtOdds = useFmtOdds()
+  // The sum below uses the decimal price, so it stays on screen beside another format (review U16).
+  const decimal = useOddsFormat() === 'decimal'
   const link = (/** @type {string} */ path, /** @type {string} */ text) => (
     <a href={path} onClick={go && ((e) => { e.preventDefault(); go(path) })}>{text}</a>
   )
@@ -65,7 +68,7 @@ export default function Numbers({ go }) {
               {prices.map((r) => (
                 <tr key={r.outcome}>
                   <th scope="row">{r.outcome}</th>
-                  <td className="num ta-r">{fmtOdds(r.price)}</td>
+                  <td className="num ta-r">{fmtOdds(r.price)}{!decimal && <span className="value-range">{formatOdds(r.price)} decimal</span>}</td>
                   <td className="num ta-r">{one(r.implied)}</td>
                   <td className="num ta-r">{one(r.fair)}</td>
                 </tr>
@@ -74,7 +77,7 @@ export default function Numbers({ go }) {
           </table>
         </TableScroll>
         <p className="panel-pad">
-          The implied chance is 1 divided by the decimal price. Together these come to {one(booksum)}, not 100%: the extra {one(booksum - 1)} is the bookmaker&apos;s margin.
+          The implied chance is 1 divided by the decimal price: for Rovers, 1 ÷ {formatOdds(PRICES[0] ?? NaN)} = {one(1 / (PRICES[0] ?? NaN))}. Together these come to {one(booksum)}, not 100%: the extra {one(booksum - 1)} is the bookmaker&apos;s margin.
           It is why most bets lose money over time. The last column takes it out.
         </p>
       </Panel>
@@ -98,7 +101,7 @@ export default function Numbers({ go }) {
               {legs.map((l) => (
                 <tr key={l.n}>
                   <th scope="row">{l.n}</th>
-                  <td className="num ta-r">{one(l.chance)}<span className="value-range">{oneIn(l.chance)}</span></td>
+                  <td className="num ta-r">{one(l.chance)}{/* Rounded to a whole number, 60% would read "about 1 in 2". */}{l.chance <= 0.4 && <span className="value-range">{oneIn(l.chance)}</span>}</td>
                   <td className="num ta-r">{fmtProb(l.kept)}</td>
                 </tr>
               ))}

@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- *What the numbers mean* shows the decimal price beside fractional or American odds and works one sum through; 60% is no
+  longer called "about 1 in 2".
+- *Data sources* says that the BetPredict Model is switched off while it is tested, and why, instead of "Not available".
 - The bet tracker says "0 won · 0 lost · 4 pending" for a new bet, not "0/4 won".
 - *Accumulators* has two sets of buttons, one for the day and one for *Daily*, *Mixed* or *Combos*, instead of one with two lit.
 - Selections copied from an accumulator or a combo now end with "An estimate, not a guarantee. 18+.", as the builder's do.

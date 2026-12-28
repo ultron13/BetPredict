@@ -87,13 +87,18 @@ describe('the slate with a published model (M12-3)', () => {
   const second = { slug: 'chelsea-vs-everton', home: 'Chelsea', away: 'Everton', kickoff: '20:00', league: 'Premier League', link: 'https://example.test/b' }
   const build = (model) => buildSlate({ dateISO: '2026-12-11', fixturesBySport: { football: [fix, second] }, extras: {}, providers: {}, startedAt: now.toISOString(), now, model })
 
+  it('a published file that cannot be used is a failure, not a model still being tested (iteration 181)', () => {
+    const s = buildSlate({ dateISO: '2026-12-11', fixturesBySport: { football: [fix, second] }, extras: {}, providers: {}, startedAt: now.toISOString(), now, model: null, modelFault: true })
+    expect(s.ingest.providers.model).toEqual({ status: 'error', count: 0, at: now.toISOString(), error: 'The published model file could not be read, so the model is off.' })
+    expect(s.sports).toEqual(build(null).sports)
+  })
   it('no file, or a "market stays" verdict, leaves the slate exactly as before', () => {
     const before = build(null)
     for (const model of [fileWith(division('market')), fileWith(division('model', '2026-11-01'))]) { // market stays; stale
       const after = build(model)
       expect(after.sports).toEqual(before.sports)
       expect(after.totals).toEqual(before.totals)
-      expect(after.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/no match today is in a league where the published model beat the market/i) })
+      expect(after.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/no match today is in a league where tests show the model beats bookmakers' prices/i) })
     }
     expect(before.sports[0].matches.every((m) => m.probsSource === 'unavailable' && !m.forecasts.model && !m.modelInfo)).toBe(true)
     expect(before.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0 })

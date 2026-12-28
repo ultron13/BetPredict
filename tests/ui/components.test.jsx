@@ -14,6 +14,8 @@ import { DailyRecordChart, RollingLine } from '../../src/components/charts.jsx'
 import { enrichSlate, FILTER_DEFAULTS } from '../../src/lib/matches.js'
 import { normalizeSlate } from '../../shared/predictions.mjs'
 import { slate, match, tip, partial } from '../fixtures.mjs'
+import { providerRows } from '../../src/components/ProviderStatus.jsx'
+import { MODEL_UNAVAILABLE_REASON } from '../../scripts/lib/providers.mjs'
 import { slateCtx } from './contexts.js'
 
 const sources = slate().sources
@@ -411,13 +413,21 @@ describe('ProviderStatus (B10 statuses)', () => {
   it('labels disabled, not configured and degraded sources, and older slates', async () => {
     const { ProviderStatus } = await import('../../src/pages/Sources.jsx')
     const { render: r, screen: sc } = await import('@testing-library/react')
-    const cases = [['disabled', 'Disabled'], ['not_configured', 'Not configured'], ['degraded', 'No items: page may have changed'], ['skipped', 'Not configured'], ['unavailable', 'Not available'], ['unrecorded', 'Run not recorded'], ['mystery', 'Not reported']]
+    const cases = [['disabled', 'Disabled'], ['not_configured', 'Not configured'], ['degraded', 'No items: page may have changed'], ['skipped', 'Not configured'], ['unavailable', 'Switched off for now'], ['unrecorded', 'Run not recorded'], ['mystery', 'Not reported']]
     for (const [status, label] of cases) {
       const { container, unmount } = r(<ProviderStatus status={status} />)
       expect(sc.getByText(label)).toBeInTheDocument()
       expect(container.firstChild).toHaveClass(`pstatus--${status === 'mystery' ? 'unreported' : status}`)
       unmount()
     }
+  })
+})
+
+describe('Data sources: the model row (iteration 181)', () => {
+  it('says that the model is held back, and why, not that it failed', () => {
+    const [model] = providerRows({ ingest: { providers: { model: { status: 'unavailable', at: '2026-12-28T16:00:00Z', note: MODEL_UNAVAILABLE_REASON } } } }, []).filter((p) => p.id === 'model')
+    expect(model).toMatchObject({ status: 'unavailable', supplies: "BetPredict's own chances, worked out from past results", items: 0 })
+    expect(model?.note).toBe("Still being tested. It gives chances only for leagues where tests show it beats bookmakers' prices, and none has passed yet.")
   })
 })
 
