@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- Selections copied from an accumulator or a combo now end with "An estimate, not a guarantee. 18+.", as the builder's do.
+- The builder no longer shows "Chance the prices imply" for selections from the same match, unless you enter your bookmaker's one
+  price for the bet: it was worked out as if they were unrelated.
 - A daily backup that could not run is made later the same morning; it was skipped until the next day.
 - **Two-step sign-in.** Two recovery codes used at the same moment are now both used up; one could work again a day later. A code
   used while you turn two-step sign-in off no longer turns it back on.

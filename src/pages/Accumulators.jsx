@@ -5,6 +5,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, TIER_LABEL, probFromLabel, hasModelOn, shownTier } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
+import { COPY_NOTE } from '../../shared/slip.mjs'
 import { RgLink, RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
@@ -54,6 +55,7 @@ export function selectionsText(acca, slateDate = null, slates = []) {
   return [
     `BetPredict ${acca.size}-selection accumulator${acca.ticket ? `, ticket ${acca.ticket}` : ''}${slateDate ? ` · ${fmtDateShort(slateDate)}` : ''}${hasChance(acca) && acca.combinedProb != null ? ` — estimated chance ${oneIn(acca.combinedProb)}` : ''}`,
     ...legs.map((l, i) => `${i + 1}. ${mixed && (l.date ?? slateDate) ? `${fmtDateShort(l.date ?? slateDate)}: ` : ''}${l.home} v ${l.away}: ${l.market} — ${String(l.pick ?? '')}`),
+    COPY_NOTE,
   ].join('\n')
 }
 

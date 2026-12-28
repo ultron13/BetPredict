@@ -90,7 +90,8 @@ describe('Combos', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await userEvent.click(screen.getByRole('button', { name: 'Copy selections' }))
     const lines = writeText.mock.calls[0][0].split('\n')
-    expect(lines).toHaveLength(3)
+    expect(lines.at(-1)).toBe('An estimate, not a guarantee. 18+.') // iteration 179
+    expect(lines).toHaveLength(4) // the heading, a line per match, the warning
     expect(lines.slice(1).join()).toMatch(/Arsenal v Hull: .+ \+ .+ \+ .+/)
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })

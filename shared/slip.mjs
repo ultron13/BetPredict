@@ -577,8 +577,9 @@ export function slipSummary({ legs = [], stake = null, totalOdds = null } = {}) 
     profit: returns != null && s != null ? subMoney(returns, s) : null,
     chance,
     chanceMethod: chance == null ? null : repeats ? 'joint' : 'independent',
-    // With fair prices only, this is the estimate again, not something a bookmaker's prices imply.
-    impliedChance: complete && (bookPriced || total != null) ? impliedChance(valid) : null,
+    // Not for legs of one match (review U14): the product treats linked legs as unrelated, unless the
+    // bookmaker gave one price for the bet. With fair prices only, this is the estimate again, not something a bookmaker's prices imply.
+    impliedChance: (total != null || (complete && bookPriced && !multi.length)) ? impliedChance(valid) : null,
     bookPriced,
     riskBand: chance == null ? null : riskBand(chance)?.label ?? null,
     oneInN: chance == null ? null : oneInN(chance),
@@ -886,11 +887,13 @@ export function autoBuild(slate, { legs: size, risk, minTotalOdds, maxTotalOdds,
 /** @param {unknown} n @param {string} [currency] */
 export const fmtMoney = (n, currency = '') => (typeof n === 'number' && Number.isFinite(n) ? `${currency}${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—')
 
+/** The last line of any copied bet: accumulators, combos and the builder's (review U17). */
+export const COPY_NOTE = 'An estimate, not a guarantee. 18+.'
 /** Shown wherever combined odds are: on screen and in copied text (CALC-08). */
-export const INDEPENDENCE_NOTE = 'Combined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.'
+export const INDEPENDENCE_NOTE = `Combined odds multiply the prices as if the selections were independent. ${COPY_NOTE}`
 
 /**
- * Plain-text accumulator for copying: legs, combined odds, stake and return, and the independence note.
+ * Plain-text accumulator for copying: legs, combined odds, stake and return, and a note on what they are.
  * @param {Slip} slip @param {{ currency?: string, fmtOdds?: (o: number) => string }} [opts] `fmtOdds` writes the prices (decimal by default)
  */
 export function slipText(slip, { currency = '', fmtOdds = (o) => o.toFixed(2) } = {}) {
@@ -902,7 +905,7 @@ export function slipText(slip, { currency = '', fmtOdds = (o) => o.toFixed(2) } 
   })
   const money = sum.returns != null ? [`Stake ${fmtMoney(sum.stake, currency)} → potential return ${fmtMoney(sum.returns, currency)}`] : []
   const note = isValidTotalOdds(slip.totalOdds) ? 'Combined odds are the price entered for the whole bet. Not a guarantee. 18+.' : INDEPENDENCE_NOTE
-  return [head, ...legs, ...money, ...(sum.combinedOdds != null ? [note] : [])].join('\n')
+  return [head, ...legs, ...money, sum.combinedOdds != null ? note : COPY_NOTE].join('\n')
 }
 
 /** Is this a result-type selection (for labelling)? */
