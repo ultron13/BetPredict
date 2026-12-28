@@ -138,6 +138,9 @@ describe('on this browser (bp_break)', () => {
     const { app, as, cookie } = await signedIn()
     expect(breakCookie(await as(request(app).get('/api/auth/session')))).toBeUndefined()
     const until = new Date(Date.now() + 864e5).toISOString()
+    // Where Vercel sends a browser on a break instead of its cache (vercel.json, iteration 164).
+    const sent = await request(app).get('/api/on-break').set('Cookie', `${BREAK_COOKIE}=${encodeURIComponent(until)}`)
+    expect([sent.status, sent.body.type, sent.headers['cache-control']]).toEqual([403, problemType('self_excluded'), 'no-store'])
     const res = await request(app).get('/api/stats').set(H).set('Cookie', `${cookie}; ${BREAK_COOKIE}=${encodeURIComponent(until)}`)
     expect(res.status).toBe(403)
     expect(res.body.until).toBe(until)

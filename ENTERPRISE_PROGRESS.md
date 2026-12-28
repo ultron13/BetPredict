@@ -877,9 +877,8 @@ the graded-prediction archive (Phase 3); the in-process cache is bounded (B-38);
   UI signed in, after sign-out and signed out.
   - Limits, by design: the cookie binds one browser, so another browser, a private window or
     cleared cookies show the public site. Another account signed in on that browser is also
-    refused until the break ends. On Vercel, the static `/data/*.json` snapshots are served by
-    the CDN without this check (as for the account's break), so the break is enforced on the
-    API and in the app, not on those files.
+    refused until the break ends. (The static `/data/*.json` files are no longer deployed to
+    Vercel, V-7; the API answers its CDN caches are covered since iteration 164.)
   - [x] Sign-up with the same email during a break is refused (iteration 64; owner decision
     2026-12-20). Deleting an account (or changing its email) during a break keeps
     `exclusion:email:{sha256}` with the break's end, expiring with it (`scripts/lib/db.mjs`
@@ -1252,7 +1251,7 @@ running fully in production. Not out of scope; not to be started early.
   review: a rename could wipe an answer, and an answer could bring a deleted conversation back.
   Tests: `tests/scripts/db.test.mjs`, `tests/scripts/db-redis.integration.test.mjs`. Limit: a
   tab shows the other tab's messages only when the conversation is opened again. With this,
-  the code review of 2026-12-22 has F10 and F11 left open (F11: iteration 95).
+  the code review of 2026-12-22 has F10 and F11 left open (F11: iteration 95; F10: iteration 164).
 - [x] **No email address in the sign-in limiter's keys (iteration 95, 2026-12-23).** Code review
   F11 (P3): `rl:login:<ip>|<email>` kept every address typed at sign-in, registered or not, in
   plain text in Redis key names for 15 minutes, and a backup taken then kept it as long as the backup. The
@@ -1541,6 +1540,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **A break also holds at the CDN (iteration 164, 2026-12-28).** Code review F10, the last open finding of 2026-12-22,
+  confirmed live: with the `bp_break` cookie, `/api/slate`, `dates`, `stats`, `backtest` and `accumulators/history` came from
+  Vercel's cache with status 200, because the function that refuses them never ran. `vercel.json` now redirects those
+  addresses, for a browser with that cookie, to `/api/on-break`, which is never cached and answers 403 `self_excluded`
+  (Vercel applies redirects before its cache). A test compares the rule with every route that sends `PUBLIC_CACHE`.
+  `Vary: Cookie` would have ended the caching for everybody. Limit: a signed-in account whose break began on another device
+  gets the cookie with its first uncached request, which the app makes on opening.
 - [x] **The keyboard keeps its place when an item is removed (iteration 163, 2026-12-28).** The other half of 162. After a
   removal the focus goes to the item beside it (`besideItem`), and to the list's title when it was the last: selections,
   saved accumulators and conversations. It goes to the item and not to its delete button, so Enter held down does not go on

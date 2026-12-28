@@ -10,6 +10,7 @@ import helmet from 'helmet'
 import { permissionsPolicy, PERMISSIONS_POLICY, HELMET_OPTIONS } from '../../server/security-headers.mjs'
 import request from 'supertest'
 import { CRON_TASKS_DEFERRED, CRON_DIRECT } from '../../server/cron.mjs'
+import { BREAK_COOKIE } from '../../server/auth.mjs'
 import { PAGE_PATHS } from '../../shared/pages.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -41,6 +42,20 @@ describe('V-1 vercel.json', () => {
     const req = { url: '/api?__path=share&date=2026-12-27&size=6' }
     restoreApiPath(req)
     expect(req.url).toBe('/api/share?date=2026-12-27&size=6')
+  })
+
+  // Code review F10, confirmed live on 2026-12-28: the CDN answered a browser on a break from its
+  // cache, without the function that refuses it. Vercel applies redirects before its cache.
+  it('turns a browser on a break away from every address the CDN caches (iteration 164)', () => {
+    expect(config.redirects).toHaveLength(1)
+    const [rule] = config.redirects
+    expect(rule).toMatchObject({ has: [{ type: 'cookie', key: BREAK_COOKIE }], destination: '/api/on-break', permanent: false })
+    const app = readFileSync(join(ROOT, 'server', 'app.mjs'), 'utf8')
+    const cached = app.split(/\n {2}app\.(?=get\()/).slice(1).filter((r) => r.includes('PUBLIC_CACHE')).map((r) => /^get\('([^']+)'/.exec(r)?.[1] ?? '')
+    expect(cached.length).toBeGreaterThanOrEqual(7)
+    for (const p of cached) expect(matches(rule.source, p), p).toBe(true)
+    // Not the way out: signing in or out, the service checks, or where it sends them.
+    for (const p of ['/api/on-break', '/api/auth/session', '/api/auth/logout', '/api/health', '/api/stats/x', '/']) expect(matches(rule.source, p), p).toBe(false)
   })
 
   // 2026-12-13: on production a missing /assets file (an old bundle name after a deploy) was
@@ -95,7 +110,7 @@ describe('V-1 vercel.json', () => {
 
   it('declares no legacy crons (Schedules replace them, V-6) and no unknown top-level keys', () => {
     expect(config.crons).toBeUndefined()
-    const known = new Set(['$schema', 'buildCommand', 'outputDirectory', 'rewrites', 'headers', 'functions', 'schedules', 'git'])
+    const known = new Set(['$schema', 'buildCommand', 'outputDirectory', 'redirects', 'rewrites', 'headers', 'functions', 'schedules', 'git'])
     expect(Object.keys(config).filter((k) => !known.has(k))).toEqual([])
   })
 
