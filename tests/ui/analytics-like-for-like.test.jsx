@@ -18,11 +18,11 @@ describe('Analytics like-for-like provider panel', () => {
   it('compares providers on match-result picks at the prediction level only', () => {
     expect(stats.predictions.bySourceMarket.sm['Correct Score']).toMatchObject({ won: 0, lost: 2 })
     const { rerender } = render(<Analytics stats={stats} sourcesMap={{ sa: { name: 'Statarea' }, sm: { name: 'SportsMole' } }} params={new URLSearchParams('level=prediction')} setParams={() => {}} />)
-    const panel = screen.getByRole('heading', { name: 'By provider, match-result picks' }).closest('section, .panel, div')
+    const panel = screen.getByRole('heading', { name: 'By source, match-result picks' }).closest('section, .panel, div')
     expect(panel).toBeTruthy()
     expect(screen.getByText(/do not rank them/)).toBeInTheDocument()
     rerender(<Analytics stats={stats} sourcesMap={{}} params={new URLSearchParams()} setParams={() => {}} />)
-    expect(screen.queryByRole('heading', { name: 'By provider, match-result picks' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'By source, match-result picks' })).toBeNull()
   })
 })
 

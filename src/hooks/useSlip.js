@@ -161,7 +161,7 @@ export function backupJson(saved, now = new Date()) {
 export function parseBackup(text) {
   if (typeof text !== 'string' || text.length > MAX_BACKUP_BYTES) throw new Error('The file is too large to be a BetPredict backup.')
   let data
-  try { data = JSON.parse(text.replace(/^\ufeff/, '')) } catch { throw new Error('The file is not valid JSON.') }
+  try { data = JSON.parse(text.replace(/^\ufeff/, '')) } catch { throw new Error('This is not a BetPredict backup file.') }
   if (data?.app !== BACKUP_APP || !Array.isArray(data.saved)) throw new Error('The file is not a BetPredict backup.')
   if (data.version !== BACKUP_VERSION) throw new Error(`Backup version ${data.version} is not supported.`)
   // `beyond`: entries past the first MAX_SAVED, which are not read (the message says so).

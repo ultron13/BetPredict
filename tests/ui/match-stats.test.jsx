@@ -26,7 +26,7 @@ describe('STAT-02 match statistics in the UI', () => {
     render(<MatchStats match={m} />)
     const block = screen.getByRole('region', { name: 'Match statistics: Arsenal v Chelsea' })
     expect(within(block).getAllByText('Not available')).toHaveLength(5)
-    expect(within(block).getByText('No statistics provider is configured for this site.')).toBeInTheDocument()
+    expect(within(block).getByText('This site has no source of match statistics yet.')).toBeInTheDocument()
     // No numbers: every value is the words "Not available", and the note has no digits.
     expect([...block.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(Array(5).fill('Not available'))
     expect(block.querySelector('.stats-note').textContent).not.toMatch(/\d/)

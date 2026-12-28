@@ -380,7 +380,7 @@ describe('charts', () => {
   })
   it('DailyRecordChart empty state', () => {
     render(<DailyRecordChart daily={[{ date: 'x', won: 0, lost: 0 }]} />)
-    expect(screen.getByText(/No settled matches/)).toBeInTheDocument()
+    expect(screen.getByText(/No graded matches/)).toBeInTheDocument()
   })
   it('RollingLine draws a broken line with a crosshair readout', () => {
     const points = [

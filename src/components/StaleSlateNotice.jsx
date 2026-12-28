@@ -50,9 +50,9 @@ export default function StaleSlateNotice({ slateDate, today, origin, savedAt, on
         </p>
       ) : (
         <p>
-          <strong>Today&apos;s slate is not published yet.</strong>{' '}
+          <strong>Today&apos;s matches are not published yet.</strong>{' '}
           You are looking at {day}.
-          Its matches have kicked off; results appear as they are settled. A new day&apos;s slate is
+          Its matches have kicked off; results appear as they come in. A new day&apos;s matches are
           published shortly after midnight (Johannesburg time); this page looks for it every few minutes.
         </p>
       )}

@@ -18,7 +18,7 @@ const COVERAGE = {
 describe('I-03 settlement coverage in the UI', () => {
   it('IMP-03-9 the Data sources page lists every competition with its gaps, worst first', () => {
     render(<SettlementCoverage coverage={COVERAGE} />)
-    const table = screen.getByRole('table', { name: /settlement coverage/i })
+    const table = screen.getByRole('table', { name: /result coverage/i })
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent(/Scottish Premiership.*6.*0.*0.*6/)
@@ -41,11 +41,11 @@ describe('I-03 settlement coverage in the UI', () => {
   it('says so when coverage was not reported or there are no gaps', () => {
     // While the statistics load it says so, not that the server did not report them (live 2026-12-15).
     const loading = render(<SettlementCoverage coverage={null} loading />)
-    expect(screen.getByRole('status')).toHaveTextContent('Loading settlement coverage')
+    expect(screen.getByRole('status')).toHaveTextContent('Loading result coverage')
     expect(screen.queryByText(/not reported/)).toBeNull()
     loading.unmount()
     const { rerender } = render(<SettlementCoverage coverage={null} />)
-    expect(screen.getByText(/not reported/i)).toBeInTheDocument()
+    expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument()
     rerender(<SettlementCoverage coverage={{ totals: { ...COVERAGE.totals, noSource: 0 }, rows: [COVERAGE.rows[2]] }} />)
     expect(screen.getByText(/Every tipped match is listed by a result source/)).toBeInTheDocument()
   })
@@ -81,7 +81,7 @@ describe('S-2: each provider\'s track record on the Sources page', () => {
 })
 
 describe('the Sources page while the statistics load', () => {
-  // Live 2026-12-15: a slow /api/stats read as "Settlement coverage was not reported by this server".
+  // Live 2026-12-15: a slow /api/stats read as "Result coverage could not be loaded".
   it('says the coverage is loading until the statistics have an origin', async () => {
     const { default: Sources } = await import('../../src/pages/Sources.jsx')
     const { SlateContext } = await import('../../src/components/predictions.jsx')
@@ -93,10 +93,10 @@ describe('the Sources page while the statistics load', () => {
       </SlateContext.Provider>
     )
     const { rerender } = render(page({}))
-    expect(screen.getByText('Loading settlement coverage…')).toBeInTheDocument()
+    expect(screen.getByText('Loading result coverage…')).toBeInTheDocument()
     rerender(page({ dates: 'live', stats: 'unavailable' }))
-    expect(screen.getByText(/not reported by this server/)).toBeInTheDocument()
+    expect(screen.getByText(/Result coverage could not be loaded/)).toBeInTheDocument()
     rerender(page({ dates: 'live', stats: 'live' }, { coverage: COVERAGE }))
-    expect(screen.queryByText(/Loading settlement coverage/)).toBeNull()
+    expect(screen.queryByText(/Loading result coverage/)).toBeNull()
   })
 })

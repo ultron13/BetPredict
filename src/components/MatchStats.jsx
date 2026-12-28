@@ -15,9 +15,9 @@ import { TableScroll, SectionHeading } from './ui.jsx'
 /** @type {Record<string, string>} */
 const REASON = {
   not_supported: 'Statistics are collected for football only.',
-  not_configured: 'No statistics provider is configured for this site.',
-  disabled: 'The statistics provider is switched off.',
-  error: 'The statistics provider could not be reached when this slate was built.',
+  not_configured: 'This site has no source of match statistics yet.',
+  disabled: 'The source of match statistics is switched off.',
+  error: 'The source of match statistics could not be reached at the last update.',
 }
 /** Why a match has no statistics, from the slate's provider status. */
 /** @param {string | null | undefined} status */

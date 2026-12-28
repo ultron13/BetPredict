@@ -46,7 +46,7 @@ export function Plot({ ticks, xLabels, label, onMove, onLeave, children, overlay
 export function DailyRecordChart({ daily }) {
   const [hover, setHover] = useState(/** @type {number | null} */ (null))
   const days = daily.filter((d) => d != null)
-  if (!days.some((d) => d.won + d.lost > 0)) return <p className="muted chart-empty">No settled matches in the retained window yet.</p>
+  if (!days.some((d) => d.won + d.lost > 0)) return <p className="muted chart-empty">No graded matches in the last 31 days yet.</p>
   const max = Math.max(...days.map((d) => d.won + d.lost), 1)
   const slot = 100 / days.length
   const bw = Math.min(slot * 0.6, 4)

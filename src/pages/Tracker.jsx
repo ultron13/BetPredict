@@ -397,7 +397,7 @@ function MyBets({ slate, go }) {
       )}
       <p className="acca-note">
         A bet with one price for all of it pays that price when every leg wins; if one of its legs is void, bookmakers set a new price, so record what you received as a cash-out.
-        Otherwise returns use your own price for a leg when you entered one, or else the slate price, which may be a model or estimated fair price.
+        Otherwise returns use your own price for a leg when you entered one, or else the listed price, which may be a model or estimated fair price.
         There, a void leg counts at 1.00. A cashed-out bet uses the amount you received and counts in profit / loss and ROI, not in the hit rate.
         Tracked bets are kept {where}.
       </p>
@@ -702,7 +702,7 @@ function HistoryList({ kind }) {
   }, [])
 
   if (state.status === 'loading') return <LoadingSkeleton rows={4} label="Loading accumulator history" />
-  if (state.status === 'error') return <p className="muted panel-pad">Accumulator history needs the live BetPredict API, which is not reachable right now.</p>
+  if (state.status === 'error') return <p className="muted panel-pad">Accumulator history needs a connection to BetPredict, which cannot be reached right now.</p>
   const all = state.rows
   /** @type {Counts} */
   const counts = { all: all.length, won: 0, lost: 0, pending: 0, void: 0 }
@@ -719,7 +719,7 @@ function HistoryList({ kind }) {
         </p>
       </div>
       {rows.length === 0 ? (
-        <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the retained window.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the retained window.`}</p>
+        <p className="muted">{filter === 'won' ? 'No BetPredict accumulator has won in the last 31 days.' : `No ${filter === 'all' ? '' : `${filter} `}accumulators in the last 31 days.`}</p>
       ) : (
         <>
           <TableScroll className="table-wrap">

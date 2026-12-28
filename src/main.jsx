@@ -7,12 +7,12 @@ import '@fontsource/barlow-semi-condensed/500.css'
 import '@fontsource/barlow-semi-condensed/600.css'
 import App from './App.jsx'
 import './styles.css'
-import { applyTheme, storedTheme } from './hooks/useTheme.js'
+import { applyTheme, currentTheme } from './hooks/useTheme.js'
 import { AgeGated } from './components/AgeGate.jsx'
 import { watchInstall } from './lib/install.js'
 import { watchClientErrors } from './lib/clientErrors.js'
 
-applyTheme(storedTheme())
+applyTheme(currentTheme())
 // Uncaught errors and rejections go to the server log too (src/lib/clientErrors.js).
 watchClientErrors()
 watchInstall()

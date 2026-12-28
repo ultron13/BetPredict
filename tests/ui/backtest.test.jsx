@@ -30,10 +30,10 @@ describe('historyText (iteration 50)', () => {
   it('says where the record comes from', () => {
     expect(historyText(report(undefined))).toBeNull()
     expect(historyText(report({ archive: 'ok', archivedDays: 40, windowFrom: '2026-12-01' })))
-      .toBe('Graded predictions from 1 Dec 2026 to 3 Dec 2026: the last 31 days of stored slates, and 40 earlier days from the archive, kept as they were last graded.')
+      .toBe('Graded predictions from 1 Dec 2026 to 3 Dec 2026: the last 31 days, and 40 earlier days from the archive, kept as they were last graded.')
     expect(historyText(report({ archive: 'ok', archivedDays: 1, windowFrom: '2026-12-01' }))).toContain('and 1 earlier day from the archive')
-    expect(historyText(report({ archive: 'none', archivedDays: 0, windowFrom: '2026-12-01' }))).toMatch(/stored slates\. Earlier days join from the archive as they leave that window\.$/)
-    expect(historyText(report({ archive: 'unavailable', archivedDays: 0, windowFrom: '2026-12-01' }))).toMatch(/stored slates only\. The archive of earlier days could not be read just now\.$/)
+    expect(historyText(report({ archive: 'none', archivedDays: 0, windowFrom: '2026-12-01' }))).toMatch(/31 days\. Earlier days join from the archive as they leave that window\.$/)
+    expect(historyText(report({ archive: 'unavailable', archivedDays: 0, windowFrom: '2026-12-01' }))).toMatch(/31 days only\. The archive of earlier days could not be read just now\.$/)
   })
   it('shows it on the dashboard', async () => {
     vi.stubGlobal('fetch', vi.fn(() => json(report({ archive: 'ok', archivedDays: 2, windowFrom: '2026-12-01' }))))
@@ -64,7 +64,7 @@ describe('BacktestDashboard', () => {
     expect(screen.getByRole('img', { name: /Running profit .* \+1\.30 u after 3 days with priced picks/ })).toBeInTheDocument()
     const byLeague = screen.getByRole('table', { name: 'By league' })
     expect(within(byLeague).getAllByRole('row').slice(1).map((r) => /** @type {HTMLTableRowElement} */ (r).cells[0].textContent)).toEqual(['Ligue 1', 'Serie A'])
-    expect(within(screen.getByRole('table', { name: 'By provider' })).getByText('The Odds API')).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'By source' })).getByText('The Odds API')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/backtest', expect.anything())
     fireEvent.change(screen.getByLabelText('League'), { target: { value: 'Ligue 1' } })
     expect(setParams).toHaveBeenCalledWith({ bt_league: 'Ligue 1' })
@@ -84,7 +84,7 @@ describe('BacktestDashboard', () => {
   it('explains that the backtest needs the live API', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('<html>', { status: 200, headers: { 'Content-Type': 'text/html' } }))))
     render(<BacktestDashboard params={new URLSearchParams()} setParams={() => {}} />)
-    expect(await screen.findByText('The backtest needs the live API')).toBeInTheDocument()
+    expect(await screen.findByText('The backtest needs live data')).toBeInTheDocument()
   })
 })
 

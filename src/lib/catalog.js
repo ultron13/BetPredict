@@ -24,6 +24,7 @@ export const KIND_LABEL = {
   market: 'Bookmaker market',
   model: 'BetPredict Model',
   fixtures: 'Fixtures',
+  stats: 'Results and statistics',
 }
 
 /**

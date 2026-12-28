@@ -149,7 +149,7 @@ function LegRow({ leg, index, grade, slate, slipApi, onRemove }) {
         ) : (
           <p className="leg-pick"><span className="muted">{leg.market}:</span> <strong>{String(leg.pick ?? '')}</strong></p>
         )}
-        <span className="leg-figure"><span className="muted">Slate price</span> <OddsDisplay odds={leg.odds} kind={leg.oddsKind} /></span>
+        <span className="leg-figure"><span className="muted">Listed price</span> <OddsDisplay odds={leg.odds} kind={leg.oddsKind} /></span>
         <span className="leg-figure"><span className="muted">Est. chance</span> <span className="num">{fmtProb(leg.prob)}</span></span>
         <NumberField
           key={slipApi.loads}
@@ -289,7 +289,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
         <Info {...ICON} />
         <span>
           Combined odds multiply the legs' prices and assume the legs are independent; legs from the same match are linked.
-          Slate prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return,
+          Listed prices marked “fair” are the model's or an estimate, not a bookmaker's. Enter your bookmaker's price for an accurate return,
           or its one price for the whole bet as Total odds, which replaces the legs' prices until you change a selection or a leg's price.
           A bookmaker's cut grows with every leg: assuming a typical {Math.round(sum.marginPerLeg * 100)}% on one leg, it is about {Math.round(compoundedMargin(sum.marginPerLeg, 4) * 100)}% on four.
           Fair prices have no cut, so they are not counted.
@@ -347,7 +347,7 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
 
   const sports = SPORT_ORDER.filter((k) => slate.sports.some((s) => s.key === k))
   return (
-    <Panel title="Add selections" meta={`Open matches on the ${fmtDateShort(slate.slateDate)} slate`} id="picker-title" className="picker">
+    <Panel title="Add selections" meta={`Open matches on ${fmtDateShort(slate.slateDate)}`} id="picker-title" className="picker">
       <div className="toolbar picker-filters">
         <SearchBar value={q} onChange={(v) => { setQ(v); setLimit(PAGE) }} />
         <Select label="Sport" value={sport} options={[['all', 'All sports'], ...sports.map((k) => [k, sportMeta(k).name])]} onChange={(v) => { setSport(v); setLimit(PAGE) }} />
@@ -357,10 +357,10 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
       {started > 0 && <p className="muted picker-note">{started} {started === 1 ? 'match has' : 'matches have'} kicked off and {started === 1 ? 'is' : 'are'} not listed.</p>}
       {!anyOpen ? (
         <EmptyState
-          title="No open matches on this slate"
+          title="No open matches on this day"
           action={next && setDate ? <button type="button" className="btn" onClick={() => setDate(next.date)}>Open {fmtDateShort(next.date)}</button> : null}
         >
-          Every match on the {fmtDateShort(slate.slateDate)} slate has kicked off or finished.{next && setDate ? ` ${fmtDateShort(next.date)} has ${next.matches} ${next.matches === 1 ? 'match' : 'matches'}.` : ''}
+          Every match on {fmtDateShort(slate.slateDate)} has kicked off or finished.{next && setDate ? ` ${fmtDateShort(next.date)} has ${next.matches} ${next.matches === 1 ? 'match' : 'matches'}.` : ''}
         </EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState title="No selections match">Try another sport, market or a lower minimum chance.</EmptyState>
@@ -508,7 +508,7 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
     <div className="page">
       <div className="toolbar">
         <p className="toolbar-note">
-          Build your own accumulator from the slate's predictions. The accumulator you are building stays in this browser;
+          Build your own accumulator from the day's predictions. The accumulator you are building stays in this browser;
           saved accumulators {slipApi.sync && slipApi.sync.status !== 'local' ? 'are kept in your account' : 'stay in this browser until you sign in'}.
         </p>
         {onAsk && <button type="button" className="btn" onClick={onAsk}><Sparkles {...ICON} /> Build with the assistant</button>}
@@ -522,12 +522,12 @@ export default function Builder({ slate, onAsk, go, upcoming, retainedDates, tod
         {slate
           ? <Picker slate={slate} slipApi={slipApi} upcoming={upcoming} retainedDates={retainedDates} today={today} setDate={setDate} />
           : (
-            <Panel title="Add selections" meta="Loading the slate's open matches" id="picker-title" className="picker">
+            <Panel title="Add selections" meta="Loading the day's open matches" id="picker-title" className="picker">
               <LoadingSkeleton rows={8} label="Loading the matches to pick from" />
             </Panel>
           )}
       </div>
-      <Panel title="Saved accumulators" meta="Graded from the settlement ledger when their matches finish." id="saved-title">
+      <Panel title="Saved accumulators" meta="Graded from final scores when their matches finish." id="saved-title">
         <SyncNotice slipApi={slipApi} />
         <SavedList slipApi={slipApi} slates={slates} />
       </Panel>

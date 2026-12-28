@@ -30,8 +30,8 @@ export default function Insights({ matches, dates, date, setDate, params, setPar
     <div className="page page--insights">
       <div className="toolbar"><DateNavigator dates={dates} value={date} onChange={setDate} /></div>
       <Panel
-        title="Provider comparison"
-        meta="Each provider counts once. Bookmaker prices and the model are shown beside the expert vote, never inside it."
+        title="Source comparison"
+        meta="Each source counts once. Bookmaker prices and the model are shown beside the expert vote, never inside it."
         actions={
           <div className="segmented" role="group" aria-label="Show">
             <button type="button" aria-pressed={!only} className={!only ? 'is-on' : ''} onClick={() => setParams({ only: null })}>All ({covered.length})</button>
@@ -43,7 +43,7 @@ export default function Insights({ matches, dates, date, setDate, params, setPar
       >
         <dl className="figures figures--inline">
           <div className="figure"><dt className="figure-label">Matches with expert verdicts</dt><dd className="figure-value">{covered.length}</dd></div>
-          <div className="figure"><dt className="figure-label">All experts agree</dt><dd className="figure-value">{unanimous}</dd><dd className="figure-note">2 or more providers</dd></div>
+          <div className="figure"><dt className="figure-label">All experts agree</dt><dd className="figure-value">{unanimous}</dd><dd className="figure-note">2 or more sources</dd></div>
           <div className="figure"><dt className="figure-label">Some signal disagrees</dt><dd className="figure-value">{nDis}</dd><dd className="figure-note">Experts, market or model</dd></div>
         </dl>
       </Panel>
@@ -51,7 +51,7 @@ export default function Insights({ matches, dates, date, setDate, params, setPar
         <MatchList matches={list} showSport />
       ) : (
         <EmptyState title={only ? 'No disagreements on this day' : 'No expert verdicts on this day'}>
-          {only ? 'Every covered match has providers pointing the same way.' : `${modelPicks ? 'Only the model has picks for this slate.' : 'No expert source has given a match-result verdict on this slate yet.'} Try another day.`}
+          {only ? 'Every covered match has sources pointing the same way.' : `${modelPicks ? 'Only the model has picks for this day.' : 'No expert source has given a match-result verdict on this day yet.'} Try another day.`}
         </EmptyState>
       )}
     </div>

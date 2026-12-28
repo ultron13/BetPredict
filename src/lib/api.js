@@ -70,7 +70,7 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
   try {
     const { data, savedAt } = await fetchWithTime(apiUrl, { signal })
     if (accept(data)) return savedAt ? { data, origin: 'saved', savedAt } : { data, origin: 'live' }
-    errors.push(`${apiUrl}: unexpected payload`)
+    errors.push(`${apiUrl}: unexpected answer`)
   } catch (e) {
     if (isAbort(e)) throw e
     // The API answered that it has no such slate, or that the date is not one: the snapshots
@@ -83,7 +83,7 @@ export async function loadWithFallback(apiUrl, staticUrls = [], { signal, accept
     try {
       const data = await fetchJson(url, { signal })
       if (accept(data)) return { data, origin: 'static' }
-      errors.push(`${url}: unexpected payload`)
+      errors.push(`${url}: unexpected answer`)
     } catch (e) {
       if (isAbort(e)) throw e
       errors.push(messageOf(e))

@@ -3,45 +3,76 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { render, screen, act } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { useTheme, storedTheme, applyTheme, THEME_KEY } from '../../src/hooks/useTheme.js'
+import { useTheme, currentTheme, setThemeChoice, THEME_KEY } from '../../src/hooks/useTheme.js'
 
 function Toggle() {
   const { theme, toggle } = useTheme()
   return <button type="button" onClick={toggle}>{theme}</button>
 }
 
-afterEach(() => { window.localStorage.clear(); vi.restoreAllMocks() })
+/** The device's own setting, which can change while the page is open. */
+function device(/** @type {boolean} */ light) {
+  /** @type {Set<() => void>} */
+  const changed = new Set()
+  const q = { matches: light, addEventListener: (/** @type {string} */ _t, /** @type {() => void} */ f) => { changed.add(f) }, removeEventListener: (/** @type {string} */ _t, /** @type {() => void} */ f) => { changed.delete(f) } }
+  vi.stubGlobal('matchMedia', () => q)
+  return (/** @type {boolean} */ to) => act(() => { q.matches = to; changed.forEach((f) => f()) })
+}
+const theme = () => document.documentElement.dataset.theme
+
+afterEach(() => { act(() => setThemeChoice('auto')); window.localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('theme', () => {
-  it('defaults to dark, toggles, and remembers the choice', async () => {
+  it('follows the device until one is chosen, and again when asked (iteration 184, review U20)', async () => {
+    const turn = device(true)
     render(<Toggle />)
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    await userEvent.click(screen.getByRole('button', { name: 'dark' }))
-    expect(document.documentElement.dataset.theme).toBe('light')
-    expect(window.localStorage.getItem(THEME_KEY)).toBe('light')
-    expect(storedTheme()).toBe('light')
+    expect(theme()).toBe('light')
+    expect(window.localStorage.getItem(THEME_KEY)).toBeNull() // looking is not choosing
+    turn(false)
+    expect(theme()).toBe('dark')
+    turn(true)
     await userEvent.click(screen.getByRole('button', { name: 'light' }))
-    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(theme()).toBe('dark')
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('dark')
+    act(() => setThemeChoice('auto'))
+    expect(theme()).toBe('light')
+  })
+  it('is dark where the device says nothing, and the button switches both ways', async () => {
+    render(<Toggle />)
+    expect(theme()).toBe('dark')
+    await userEvent.click(screen.getByRole('button', { name: 'dark' }))
+    expect(currentTheme()).toBe('light')
+    await userEvent.click(screen.getByRole('button', { name: 'light' }))
+    expect(theme()).toBe('dark')
   })
   it('follows a theme switched in another tab, ignoring other keys and bad values', () => {
     render(<Toggle />)
-    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue: 'light' })) })
-    expect(document.documentElement.dataset.theme).toBe('light')
+    const other = (/** @type {string} */ key, /** @type {string} */ v) => act(() => { window.localStorage.setItem(key, v); window.dispatchEvent(new StorageEvent('storage', { key, newValue: v })) })
+    other(THEME_KEY, 'light')
     expect(screen.getByRole('button', { name: 'light' })).toBeInTheDocument()
-    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY, newValue: 'neon' })) })
-    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'other', newValue: 'dark' })) })
-    expect(document.documentElement.dataset.theme).toBe('light')
+    other('other', 'dark')
+    expect(theme()).toBe('light')
+    other(THEME_KEY, 'neon')
+    expect(theme()).toBe('dark') // the device's
+    act(() => setThemeChoice('neon'))
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('neon')
   })
-  it('ignores unknown stored values and blocked storage', () => {
-    window.localStorage.setItem(THEME_KEY, 'neon')
-    expect(storedTheme()).toBe('dark')
-    applyTheme('neon')
-    expect(document.documentElement.dataset.theme).toBe('dark')
+  it('still switches for this visit with storage blocked', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
-    expect(storedTheme()).toBe('dark')
     render(<Toggle />)
-    expect(document.documentElement.dataset.theme).toBe('dark')
+    await userEvent.click(screen.getByRole('button', { name: 'dark' }))
+    expect(theme()).toBe('light')
+  })
+  it('the early script picks the same theme as the app', () => {
+    const early = readFileSync(resolve(process.cwd(), 'public/preload-slate.js'), 'utf8')
+    for (const light of [true, false]) for (const stored of ['light', 'dark', 'auto', 'neon', null]) {
+      device(light)
+      if (stored) window.localStorage.setItem(THEME_KEY, stored); else window.localStorage.removeItem(THEME_KEY)
+      act(() => { window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY })) })
+      new Function(early)()
+      expect(theme(), `${stored} on a ${light ? 'light' : 'dark'} device`).toBe(currentTheme())
+    }
   })
 })
 

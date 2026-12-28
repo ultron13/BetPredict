@@ -44,7 +44,7 @@ head-to-head); `THESPORTSDB_KEY` upgrades football scores; `REDIS_URL`, `PORT`,
 `CORS_ORIGIN`, `RATE_LIMIT_PER_MIN` tune the API; `OPENROUTER_API_KEY` turns on the AI assistant.
 Every setting is listed under *Deploying to production*.
 
-Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme, refresh, open the assistant or find a team. Dark theme is the default; the sun/moon button in the top bar switches to light (remembered per browser).
+Press Ctrl/⌘ K (or /) for the command palette: jump to any page, switch theme, refresh, open the assistant or find a team. The theme follows the device until one is chosen (menu, *Theme*); the sun/moon button in the top bar switches to light (remembered per browser).
 
 ## Sections
 

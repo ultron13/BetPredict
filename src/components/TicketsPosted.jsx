@@ -19,8 +19,8 @@ const schedule = () => `New tickets are posted every day at ${midnightText()}.`
 // Why the day's published tickets were rebuilt (accumulatorsMeta.rebuilt.reason).
 /** @type {Record<string, string>} */
 const REBUILT_REASON = {
-  excluded: 'a ticket held a match taken off the slate by hand',
-  invalid: 'a ticket held a match no longer on the slate, or one match twice',
+  excluded: 'a ticket held a match we took off the site',
+  invalid: 'a ticket held a match no longer listed, or one match twice',
 }
 
 /**

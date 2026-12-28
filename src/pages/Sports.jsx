@@ -13,7 +13,7 @@ import { fmtInt, fmtDateShort, slateToday } from '../lib/format.js'
  *   go: (path: string, params?: Record<string, string>) => void, slate?: { slateDate?: string } | null, today?: string }} props
  */
 export default function Sports({ matches, allMatches = matches, stats, origins, go, slate, today = slateToday() }) {
-  const day = !slate?.slateDate || slate.slateDate === today ? "Today's slate" : `The ${fmtDateShort(slate.slateDate)} slate`
+  const day = !slate?.slateDate || slate.slateDate === today ? "Today's matches" : `Matches on ${fmtDateShort(slate.slateDate)}`
   /** @type {Record<string, ViewMatch[]>} */
   const bySport = {}
   /** @type {Record<string, ViewMatch[]>} */
@@ -24,18 +24,18 @@ export default function Sports({ matches, allMatches = matches, stats, origins, 
 
   return (
     <div className="page page--sports">
-      <Panel title="Coverage by sport" meta={`${day} per sport, with each sport's settled record over the retained window.`}>
+      <Panel title="Coverage by sport" meta={`${day} per sport, with each sport's settled record over the last 31 days.`}>
         <TableScroll className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Sport</th>
-                <th scope="col">Hit rate (window)</th>
+                <th scope="col">Hit rate, 31 days</th>
                 <th scope="col" className="ta-r">Matches</th>
                 <th scope="col" className="ta-r">Predictions</th>
                 <th scope="col" className="ta-r">With expert verdict</th>
                 <th scope="col" className="ta-r">Market-priced</th>
-                <th scope="col" className="ta-r">Settled on this slate</th>
+                <th scope="col" className="ta-r">Graded this day</th>
                 <th scope="col"><span className="sr-only">Open</span></th>
               </tr>
             </thead>

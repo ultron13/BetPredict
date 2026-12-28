@@ -1,7 +1,7 @@
 import { Panel, ExternalAnchor, ICON, TableScroll } from '../components/ui.jsx'
 import { KindTag } from '../components/predictions.jsx'
 import { PROVIDERS, sportMeta } from '../lib/catalog.js'
-import { fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
+import { fmtDateShort, fmtDateTime, fmtAgo, fmtInt } from '../lib/format.js'
 import { SMALL_SAMPLE, ciText, nText, pricedText, rateValue, sumRates, windowText } from '../lib/analytics.js'
 import { DATA_SOURCES } from '../../shared/sources.mjs'
 import { RECORD_PATH, recordName } from './SourceRecord.jsx'
@@ -17,14 +17,14 @@ import '../components/cards.css'
  */
 export function SettlementCoverage({ coverage, loading = false }) {
   // Still loading (live 2026-12-15: a slow /api/stats read as "not reported by this server").
-  if (!coverage && loading) return <p className="muted panel-pad" role="status">Loading settlement coverage…</p>
-  if (!coverage) return <p className="muted panel-pad">Settlement coverage was not reported by this server.</p>
+  if (!coverage && loading) return <p className="muted panel-pad" role="status">Loading result coverage…</p>
+  if (!coverage) return <p className="muted panel-pad">Result coverage could not be loaded.</p>
   const { totals, rows } = coverage
   return (
     <>
       <p className="panel-pad">
         {totals.noSource
-          ? `${fmtInt(totals.noSource)} tipped ${totals.noSource === 1 ? 'match has' : 'matches have'} no result source: no configured source (football-data.org's free plan; OpenLigaDB (Champions, Europa and Conference League); SoccerVital match pages; Statarea date pages (league matches only, when enabled); The Odds API for basketball and cricket when its key is set) lists ${totals.noSource === 1 ? 'it' : 'them'}, so ${totals.noSource === 1 ? 'it' : 'they'} cannot be settled. ${fmtInt(totals.noSourceFinal)} ${totals.noSourceFinal === 1 ? 'is' : 'are'} 48 h past kick-off and shown as "No result source" instead of pending.`
+          ? `${fmtInt(totals.noSource)} tipped ${totals.noSource === 1 ? 'match has' : 'matches have'} no result source: none of the sources in use (football-data.org's free plan; OpenLigaDB (Champions, Europa and Conference League); SoccerVital match pages; Statarea date pages (league matches only, when enabled); The Odds API for basketball and cricket when switched on) lists ${totals.noSource === 1 ? 'it' : 'them'}, so ${totals.noSource === 1 ? 'it' : 'they'} cannot be graded. ${fmtInt(totals.noSourceFinal)} ${totals.noSourceFinal === 1 ? 'is' : 'are'} 48 h past kick-off and shown as "No result source" instead of pending.`
           : 'Every tipped match is listed by a result source, or is still waiting for its first check.'}
       </p>
       <p className="panel-pad muted">
@@ -33,7 +33,7 @@ export function SettlementCoverage({ coverage, loading = false }) {
         <span lang="de">Daten von OpenLigaDB (<a href="https://www.openligadb.de" target="_blank" rel="noreferrer">www.openligadb.de</a>), lizenziert unter ODbL 1.0</span>
       </p>
       <TableScroll className="table-scroll">
-        <table className="data-table cards-table cards-table--figures" aria-label="Settlement coverage per competition">
+        <table className="data-table cards-table cards-table--figures" aria-label="Result coverage per competition">
           <thead>
             <tr>
               <th scope="col">Sport</th>
@@ -109,25 +109,25 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
   return (
     <div className="page page--sources">
       <Panel
-        title="Providers"
+        title="Sources"
         meta={reported
-          ? `Integration report from the run that built ${slate.slateDate} (finished ${fmtDateTime(/** @type {{ finishedAt?: string } | undefined} */ (slate.ingest)?.finishedAt)}).`
-          : `This slate (${slate.slateDate}) predates integration reports, so no provider status was recorded. Counts below are taken from the slate itself.`}
+          ? `The last update for ${fmtDateShort(slate.slateDate)} (finished ${fmtDateTime(/** @type {{ finishedAt?: string } | undefined} */ (slate.ingest)?.finishedAt)}).`
+          : `No update status was kept for ${fmtDateShort(slate.slateDate)}. The counts below come from its matches.`}
       >
         <p className="muted">
-          “Picks won” counts every graded pick against the final score. Providers tip different markets, and a correct score rarely
+          “Picks won” counts every graded pick against the final score. Sources tip different markets, and a correct score rarely
           hits, so it does not rank them: <a href="/analytics?level=prediction" onClick={go && ((e) => { e.preventDefault(); go('/analytics?level=prediction') })}>Performance compares match-result picks like for like</a>.
         </p>
         <TableScroll className="table-scroll">
           <table className="data-table cards-table">
             <thead>
               <tr>
-                <th scope="col">Provider</th>
+                <th scope="col">Source</th>
                 <th scope="col">Picks won, {windowText(stats)}</th>
                 <th scope="col">Role</th>
                 <th scope="col" style={{ minWidth: 240 }}>Supplies</th>
                 <th scope="col">Status</th>
-                <th scope="col" className="ta-r">Items on slate</th>
+                <th scope="col" className="ta-r">Items this day</th>
                 <th scope="col">Last attempt</th>
               </tr>
             </thead>
@@ -155,7 +155,7 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
                     {p.error && <span className="cell-note">{p.error}</span>}
                     {p.note && <span className="cell-note">{p.note}</span>}
                   </td>
-                  <td className="ta-r num" data-label="Items on slate">{fmtInt(p.items)}</td>
+                  <td className="ta-r num" data-label="Items this day">{fmtInt(p.items)}</td>
                   <td className="num" data-label="Last attempt">{p.at && ATTEMPTED.has(p.status) ? fmtAgo(p.at) : <span className="muted">—</span>}</td>
                 </tr>
               ))}
@@ -164,36 +164,36 @@ export default function Sources({ slate, matches, origin, stats, origins, go }) 
         </TableScroll>
       </Panel>
 
-      <Panel title="Settlement coverage" meta="Tipped matches over the last 31 days, each fixture once, by whether a result source lists them.">
+      <Panel title="Result coverage" meta="Tipped matches over the last 31 days, each fixture once, by whether a result source lists them.">
         {/* Its terms (clause 7.1) ask for this. Outside SettlementCoverage, which can be empty. */}
         <p className="panel-pad muted">Football fixtures, results and match statistics include data provided by <a href="https://www.football-data.org" target="_blank" rel="noreferrer">football-data.org</a>.</p>
         <SettlementCoverage coverage={stats?.coverage} loading={statsLoading} />
       </Panel>
 
-      <Panel title="Model data" meta="Historical results behind the BetPredict Model. They feed no slate directly.">
+      <Panel title="Model data" meta="Historical results behind the BetPredict Model. They are not shown on any day's matches.">
         <ModelDataSources />
       </Panel>
 
       <div className="two-col">
-        <Panel title="How this slate reached you">
+        <Panel title="Where this page's data came from">
           <dl className="kv">
-            <dt>Served from</dt>
-            <dd>{origin === 'live' ? 'Live API, read from Redis (the source of truth)' : origin === 'saved' ? 'Saved on this device (you are offline)' : 'Static JSON snapshot (API unavailable)'}</dd>
-            <dt>Slate built</dt>
+            <dt>Loaded from</dt>
+            <dd>{origin === 'live' ? 'BetPredict, live' : origin === 'saved' ? 'Saved on this device (you are offline)' : 'A saved copy (live data cannot be reached)'}</dd>
+            <dt>Last updated</dt>
             <dd>{fmtDateTime(slate.generatedAt)} <span className="muted">({fmtAgo(slate.generatedAt)})</span></dd>
-            <dt>Retention</dt>
-            <dd>Each slate is kept for 31 days, then expires.</dd>
+            <dt>Kept for</dt>
+            <dd>31 days for each day's matches.</dd>
           </dl>
         </Panel>
         <Panel title="What each kind of data means">
           <dl className="kv">
-            <dt>Live external</dt>
-            <dd>Fetched from the provider on each hourly run (bettingexpert, SportsMole, Sportskeeda, Statarea, SoccerVital and football-data.org; The Odds API when it is configured).</dd>
-            <dt>Cached external</dt>
-            <dd>The stored copy of that run in Redis — what the API serves between runs.</dd>
-            <dt>Static snapshot</dt>
-            <dd>JSON files written after settlement; used only when the API is unreachable. The curated tips are also static.</dd>
-            <dt>Platform-generated</dt>
+            <dt>From other sites</dt>
+            <dd>Collected every hour from the sources in the table above that are switched on.</dd>
+            <dt>Between updates</dt>
+            <dd>You see what the last update collected.</dd>
+            <dt>Saved copy</dt>
+            <dd>Shown only when live data cannot be reached. It can be out of date.</dd>
+            <dt>Made by BetPredict</dt>
             <dd>BetPredict Model probabilities and the expert-consensus summary. Neither is an external opinion. Football model probabilities appear only in leagues where the model beat the closing market in a backtest.</dd>
           </dl>
         </Panel>
