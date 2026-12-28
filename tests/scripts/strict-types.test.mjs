@@ -50,7 +50,7 @@ const FLOOR = [
   'src/lib/catalog.js', 'src/lib/conversations.js', 'src/lib/csv.js', 'src/lib/format.js', 'src/lib/http.js',
   'src/lib/lazyPage.js', 'src/lib/legsShown.js', 'src/lib/matches.js', 'src/lib/ticketText.js',
   'src/hooks/useAppData.js', 'src/hooks/useAssistant.js', 'src/hooks/useAuth.js',
-  'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
+  'src/hooks/useAutoRefresh.js', 'src/hooks/useFocusAfter.js', 'src/hooks/useFocusTrap.js', 'src/hooks/usePaletteShortcut.js',
   'src/hooks/useRouter.js', 'src/hooks/useSlateToday.js', 'src/hooks/useSlip.js', 'src/lib/browserStore.js', 'src/hooks/useFollowed.js', 'src/components/follow.jsx', 'src/components/following.jsx', 'src/lib/lazyPart.jsx', 'src/hooks/useNotices.js', 'src/hooks/usePushSync.js', 'src/lib/push.js', 'src/components/PushSwitch.jsx', 'src/components/Notices.jsx', 'src/components/SyncList.jsx', 'src/components/NoticeSwitch.jsx', 'src/hooks/useOddsFormat.js', 'src/hooks/useTheme.js',
   'src/hooks/useTrackedBets.js',
   // The shared components (iteration 37).

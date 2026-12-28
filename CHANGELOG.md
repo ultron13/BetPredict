@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- Keyboard and screen-reader users keep their place after *Track as placed*, and after closing a form in the Bet tracker; they
+  were sent back to the top of the page.
 - The accumulator builder says when it cannot use a stake or price you typed, and what is allowed. A number past the limit
   used to vanish from the box, and the selections' own prices were used instead. Opening another accumulator clears it.
 - A "team or draw" (double chance) selection on a ticket is graded from the final score when its tip has left the match.

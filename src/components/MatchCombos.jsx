@@ -1,6 +1,6 @@
 // Same-match combos (iteration 157): two or three matches with three linked selections each, laid out
 // like a bookmaker's "Build a Bet", with the season's results behind them (shared/match-combos.mjs).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check, Copy, Ticket } from 'lucide-react'
 import { EmptyState, ICON } from './ui.jsx'
 import { ResultBadge } from './predictions.jsx'
@@ -8,6 +8,7 @@ import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
 import ShareTicket from './ShareTicket.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { fmtDateShort, fmtKickoff } from '../lib/format.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 
@@ -34,6 +35,9 @@ function ComboCard({ ticket: t, slate, go, shared }) {
   const slip = useSlipContext()
   const ref = useRef(/** @type {HTMLElement | null} */ (null))
   useEffect(() => { if (shared) ref.current?.scrollIntoView?.({ block: 'start' }) }, [shared])
+  const focusAfter = useFocusAfter()
+  const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
+  const trackedId = useId()
   const legs = comboSlipLegs(t, slate.slateDate)
   const keysOf = (/** @type {Array<{ key?: string }>} */ ls) => ls.map((l) => l.key).sort().join('|')
   // Already tracked: a placed bet with exactly these selections.
@@ -68,14 +72,14 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         <span className="sr-only" role="status">{msg}</span>
         <ShareTicket ticket={{ date: slate.slateDate, size: t.size, ticket: t.ticket, batch: null, combo: true }} />
         {slip && !tracked && (
-          <button type="button" className="btn" onClick={() => slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' })}>
+          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
         {slip && tracked && (
           <span className="acca-tracked">
-            <Ticket {...ICON} size={14} /> Tracked. Add your bookmaker&apos;s price in the tracker.
-            {go && <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>View in Bet tracker</button>}
+            <Ticket {...ICON} size={14} /> <span id={trackedId}>Tracked. Add your bookmaker&apos;s price in the tracker.</span>
+            {go && <button ref={viewRef} aria-describedby={trackedId} type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>View in Bet tracker</button>}
           </span>
         )}
       </div>

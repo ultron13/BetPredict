@@ -1,6 +1,6 @@
 // Accumulator builder: the user's own slip. Selections come from the slate (or
 // from the assistant); odds and returns are calculated here, never invented.
-import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RgLink } from '../components/rg.jsx'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
 import { Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
@@ -18,6 +18,7 @@ import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useFmtOdds, useOddsFormat } from '../hooks/useOddsFormat.js'
 import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js'
 
@@ -177,8 +178,11 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   const tracked = editing && slipApi.saved.find((s) => s.id === slip.id)?.placedAt
   const [justTracked, setJustTracked] = useState(false)
   const doSave = (/** @type {boolean} */ asNew) => { slipApi.save({ asNew }); setSaved(true); setJustTracked(false) }
+  const focusAfter = useFocusAfter()
+  const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
   // One step from slip to tracked bet: save it, then mark it as placed.
   const saveAndTrack = () => {
+    focusAfter(() => viewRef.current)
     const id = slipApi.save({})
     if (id) { slipApi.setPlaced(id, true); setSaved(true); setJustTracked(true) }
   }
@@ -259,7 +263,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
                 {justTracked && tracked ? 'Saved and tracked. ' : saved && editing ? 'Saved' : ''}
               </span>
               {tracked && go && (
-                <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>
+                <button ref={viewRef} type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>
                   {justTracked ? 'View in Bet tracker' : 'Tracked as placed · view'}
                 </button>
               )}

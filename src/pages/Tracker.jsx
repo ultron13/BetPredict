@@ -15,6 +15,7 @@ import SpendLimit from '../components/SpendLimit.jsx'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { fetchJson } from '../lib/api.js'
 import { fmtDateTime, fmtDateShort, fmtInt, fmtPct, fmtProb } from '../lib/format.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useFmtOdds } from '../hooks/useOddsFormat.js'
 import { nText, ratePct } from '../lib/analytics.js'
 import { toCsv, downloadText } from '../lib/csv.js'
@@ -215,6 +216,22 @@ function MyBets({ slate, go }) {
   const rows = sortBets(filter === 'all' ? bets : bets.filter((b) => b.status === filter), sort.key, sort.dir)
   const counts = { all: bets.length, won: sum.won, lost: sum.lost, pending: sum.pending, void: sum.void, cashed: sum.cashed }
   const [editing, setEditing] = useState(/** @type {string | null} */ (null))
+  const opener = useRef(/** @type {HTMLElement | null} */ (null))
+  const filterRef = useRef(/** @type {HTMLDivElement | null} */ (null))
+  const focusAfter = useFocusAfter()
+  /** Open a bet's form or legs under its row, or close what this button opened. */
+  const toggle = (/** @type {string} */ key) => (/** @type {import('react').MouseEvent<HTMLElement>} */ e) => {
+    opener.current = e.currentTarget
+    setEditing(editing === key ? null : key)
+  }
+  // A closed form's focus goes back to the button that opened it; else to its row; else, when
+  // the bet has left the list shown, to the list's filter.
+  const closeForm = () => {
+    const from = opener.current
+    const row = from?.closest('tr')
+    focusAfter(() => (from?.isConnected ? from : (row?.isConnected ? row : filterRef.current)?.querySelector('[data-row-legs], [aria-pressed="true"]')))
+    setEditing(null)
+  }
 
   const periodPicker = (
     <div className="segmented" role="group" aria-label="Reporting period">
@@ -265,7 +282,7 @@ function MyBets({ slate, go }) {
           <ProfitLine points={profitSeries(bets)} format={(n) => signed(n, currency)} />
         </section>
       )}
-      <div className="toolbar">
+      <div className="toolbar" ref={filterRef}>
         <Filter label="Filter tracked bets" value={filter} onChange={setFilter} counts={counts} extra={sum.cashed || filter === 'cashed' ? [['cashed', 'Cashed out']] : []} />
         <ExportButton label="Export CSV" onClick={() => downloadText(`betpredict-bets-${new Date().toISOString().slice(0, 10)}.csv`, betsCsv(rows))} />
       </div>
@@ -295,7 +312,7 @@ function MyBets({ slate, go }) {
                     {b.summary.combinedOdds != null && b.totalOdds == null ? fmtOdds(b.summary.combinedOdds) : (
                       <button
                         type="button" className="btn btn--ghost" aria-expanded={editing === `odds:${b.id}`}
-                        onClick={() => setEditing(editing === `odds:${b.id}` ? null : `odds:${b.id}`)}
+                        onClick={toggle(`odds:${b.id}`)}
                       >{b.totalOdds != null ? <>{fmtOdds(b.totalOdds)}<span className="sr-only">, edit the odds of {b.name}</span></> : <>Add odds<span className="sr-only"> to {b.name}</span></>}</button>
                     )}
                     {b.summary.combinedOdds == null && <span className="print-only">No odds</span>}
@@ -304,7 +321,7 @@ function MyBets({ slate, go }) {
                     {b.stake != null ? money(b.stake, b.currency) : (
                       <button
                         type="button" className="btn btn--ghost" aria-expanded={editing === `stake:${b.id}`}
-                        onClick={() => setEditing(editing === `stake:${b.id}` ? null : `stake:${b.id}`)}
+                        onClick={toggle(`stake:${b.id}`)}
                       >Add stake<span className="sr-only"> to {b.name}</span></button>
                     )}
                     {b.stake == null && <span className="print-only">No stake</span>}
@@ -317,26 +334,26 @@ function MyBets({ slate, go }) {
                       icon={editing === `legs:${b.id}` ? ChevronUp : ChevronDown}
                       label={`${editing === `legs:${b.id}` ? 'Hide' : 'Show'} legs of ${b.name}`}
                       aria-expanded={editing === `legs:${b.id}`}
-                      onClick={() => setEditing(editing === `legs:${b.id}` ? null : `legs:${b.id}`)}
+                      data-row-legs onClick={toggle(`legs:${b.id}`)}
                     />
                     {b.stake != null && (
                       <IconButton
                         icon={Banknote}
                         label={`${b.cashOut != null ? 'Edit cash-out of' : 'Record a cash-out for'} ${b.name}`}
                         aria-expanded={editing === `cash:${b.id}`}
-                        onClick={() => setEditing(editing === `cash:${b.id}` ? null : `cash:${b.id}`)}
+                        onClick={toggle(`cash:${b.id}`)}
                       />
                     )}
                   </td>
                 </tr>
                 {editing === `odds:${b.id}` && (
                   <tr className="cashout-row">
-                    <td colSpan={9}><OddsForm bet={b} onDone={() => setEditing(null)} /></td>
+                    <td colSpan={9}><OddsForm bet={b} onDone={closeForm} /></td>
                   </tr>
                 )}
                 {editing === `cash:${b.id}` && (
                   <tr className="cashout-row">
-                    <td colSpan={9}><CashOutForm bet={b} onDone={() => setEditing(null)} /></td>
+                    <td colSpan={9}><CashOutForm bet={b} onDone={closeForm} /></td>
                   </tr>
                 )}
                 {editing === `legs:${b.id}` && (
@@ -356,7 +373,7 @@ function MyBets({ slate, go }) {
                 )}
                 {editing === `stake:${b.id}` && (
                   <tr className="cashout-row">
-                    <td colSpan={9}><StakeForm bet={b} fallbackCurrency={currency} onDone={() => setEditing(null)} /></td>
+                    <td colSpan={9}><StakeForm bet={b} fallbackCurrency={currency} onDone={closeForm} /></td>
                   </tr>
                 )}
                 </Fragment>
