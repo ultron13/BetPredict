@@ -7,6 +7,7 @@ import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
 import ShareTicket from './ShareTicket.jsx'
+import { SyncProblem } from './SyncNotice.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
 import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { fmtDateShort, fmtKickoff } from '../lib/format.js'
@@ -38,6 +39,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
   const focusAfter = useFocusAfter()
   const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
   const trackedId = useId()
+  const [tried, setTried] = useState(false) // tracked from this ticket: say here if it is not saved
   const legs = comboSlipLegs(t, slate.slateDate)
   const keysOf = (/** @type {Array<{ key?: string }>} */ ls) => ls.map((l) => l.key).sort().join('|')
   // Already tracked: a placed bet with exactly these selections.
@@ -72,7 +74,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         <span className="sr-only" role="status">{msg}</span>
         <ShareTicket ticket={{ date: slate.slateDate, size: t.size, ticket: t.ticket, batch: null, combo: true }} />
         {slip && !tracked && (
-          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
+          <button type="button" className="btn" onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(legs, `BetPredict ${t.size}-match combo · ticket ${t.ticket} · ${fmtDateShort(slate.slateDate)}`, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
@@ -83,6 +85,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
           </span>
         )}
       </div>
+      {tried && slip && <SyncProblem slipApi={slip} />}
     </article>
   )
 }

@@ -45,6 +45,8 @@ describe('how a hit rate is written', () => {
   })
   it('whole percentages under 100 picks, one decimal from there', () => {
     expect(rateValue({ won: 28, lost: 23, settled: 51 })).toBe('55%')
+    // Void picks are in "settled" but are neither won nor lost (live, 10 December: 53% for 31 of 56).
+    expect([rateValue({ won: 31, lost: 25, settled: 58 }), rateValue({ won: 1, lost: 1, settled: 3 }), ratePct({ won: 0, lost: 0, settled: 2 })]).toEqual(['55%', '1 of 2', '—'])
     expect([rateValue({ won: 279, lost: 238 }), rateTone({ won: 279, lost: 238 })]).toEqual(['54%', 'lead'])
     expect(ratePct({ won: 280, lost: 237 })).toBe('54.2%')
     expect(ratePct({ settled: 4, accuracy: 75 })).toBe('75%')

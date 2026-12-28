@@ -110,6 +110,7 @@ export { accaToSlipLegs } from '../lib/accaLegs.js'
 import { accaToSlipLegs } from '../lib/accaLegs.js'
 import MatchCombos from '../components/MatchCombos.jsx'
 import ShareTicket from '../components/ShareTicket.jsx'
+import { SyncProblem } from '../components/SyncNotice.jsx'
 import TicketsPosted, { postedTickets } from '../components/TicketsPosted.jsx'
 import NoticeSwitch from '../components/NoticeSwitch.jsx'
 import { MIXED_TICKETS_PER_SIZE } from '../../shared/mixed.mjs'
@@ -186,6 +187,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
   const focusAfter = useFocusAfter()
   const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
   const trackedId = useId()
+  const [tried, setTried] = useState(false) // tracked from this ticket: say here if it is not saved
   const openInBuilder = () => {
     slip?.loadLegs(slipLegs, `BetPredict ${acca.size}-selection${ticketName}`)
     go?.('/builder')
@@ -243,7 +245,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
         )}
         {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
-          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => { focusAfter(() => viewRef.current); slip.track(slipLegs, name, { source: 'betpredict' }) }}>
+          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => { focusAfter(() => viewRef.current); setTried(true); slip.track(slipLegs, name, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
@@ -259,6 +261,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
           </span>
         )}
       </div>
+      {tried && slip && <SyncProblem slipApi={slip} />}
 
       <TableScroll className="table-wrap">
         <table className="data-table acca-legs">

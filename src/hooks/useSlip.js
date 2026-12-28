@@ -114,6 +114,32 @@ function savedFromStorage(raw) {
   })
 }
 
+/**
+ * The account's list as the server sent it, with what this tab changed while it was on its way:
+ * bets added here (known to neither the server nor `base`) come first, bets deleted here stay
+ * deleted, and an edit made here is kept unless another device changed the same bet (iteration 167).
+ * @param {Saved[]} items @param {Saved[]} mine
+ * @param {Map<string, string> | null} base what the server held before: id → its synced fields
+ * @param {Map<string, number | null | undefined>} revs the revisions of `base`
+ */
+export function mergeLoaded(items, mine, base, revs) {
+  const theirs = new Set(items.map((a) => a.id))
+  const here = new Map(mine.map((s) => [s.id, s]))
+  return [
+    ...mine.filter((s) => !theirs.has(s.id) && !base?.has(s.id)),
+    ...items.filter((a) => !base?.has(a.id) || here.has(a.id)).map((a) => {
+      const m = here.get(a.id)
+      const edited = m && base?.has(a.id) && base.get(a.id) !== JSON.stringify(syncFields(m)) && revs.get(a.id) === a.rev
+      return edited ? { ...m, results: a.results, rev: a.rev } : a
+    }),
+  ]
+}
+
+/** The server was not reached or could not act: the same request may pass later. A refusal is final. */
+const canRetry = (/** @type {{ status?: number, code?: string | null }} */ e) => !e.status || e.status >= 500 || e.status === 401 || e.status === 429 || e.code === 'idempotency_in_progress'
+/** How long a reload waits for changes already on their way, so the list it reads has them. */
+const SETTLE_MS = 10_000
+
 /** @type {Slip} */
 export const EMPTY_SLIP = { legs: [], stake: null, currency: '', id: null, name: '' }
 
@@ -152,7 +178,7 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   // Counts the times another slip took this one's place, so the builder's boxes drop what was typed for the old one.
   const [loads, setLoads] = useState(0)
   // Signed in: 'loading' until the server list arrives, then 'ready'; 'error' if it failed.
-  const [sync, setSync] = useState(/** @type {{ status: string, error: string | null, offer: number }} */ ({ status: user ? 'loading' : 'local', error: null, offer: 0 }))
+  const [sync, setSync] = useState(/** @type {{ status: string, error: string | null, offer: number, unsent: number }} */ ({ status: user ? 'loading' : 'local', error: null, offer: 0, unsent: 0 }))
   /** @type {import('react').MutableRefObject<Slip[]>} */
   const history = useRef(/** @type {Slip[]} */ ([]))
   const slipRef = useRef(slip)
@@ -166,11 +192,18 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   if (listOwner !== userId) {
     setListOwner(userId)
     setSaved(userId ? [] : savedFromStorage(read(SAVED_KEY)))
-    setSync({ status: userId ? 'loading' : 'local', error: null, offer: 0 })
+    setSync({ status: userId ? 'loading' : 'local', error: null, offer: 0, unsent: 0 })
   }
   // What the server holds: id → JSON of its synced fields; null while not loaded.
   const server = useRef(/** @type {Map<string, string> | null} */ (null))
-  const creating = useRef(/** @type {Set<string>} */ (new Set()))
+  // The same map while a reload is on its way (`server` is then null).
+  const base = useRef(/** @type {Map<string, string> | null} */ (null))
+  const creating = useRef(/** @type {Map<string, Promise<unknown>>} */ (new Map()))
+  // Changes the server could not take yet: kept in the list and sent again (iteration 167).
+  const unsent = useRef(/** @type {Set<string>} */ (new Set()))
+  const loadedFor = useRef(/** @type {string | null} */ (null))
+  const savedRef = useRef(saved)
+  useEffect(() => { savedRef.current = saved }, [saved])
   // B-04: the server revision each accumulator is at, and the edit queue per accumulator.
   // Edits to one accumulator go one at a time, each with the revision the previous one
   // produced, so quick edits in this tab never conflict with each other.
@@ -181,6 +214,10 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   // Bumped to load the account list again (e.g. after the assistant saved to it).
   const [reloads, setReloads] = useState(0)
   const reloadSaved = useCallback(() => setReloads((n) => n + 1), [])
+  // Bumped to send unsent changes again.
+  const [retries, setRetries] = useState(0)
+  /** Load the list again if that failed, else send what the server has not taken yet. */
+  const retrySync = useCallback(() => { if (server.current) setRetries((n) => n + 1); else setReloads((n) => n + 1) }, [])
   // List cap: only the browser's list is trimmed here. An account's list is never trimmed in
   // the browser: whatever left the list was then deleted on the server, so a full account
   // silently lost a bet to each new one. The server refuses the new one instead ("at most
@@ -193,23 +230,36 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
 
   // Sign-in / sign-out: load the server list, or go back to this browser's list.
   useEffect(() => {
+    if (loadedFor.current !== userId) {
+      loadedFor.current = userId
+      base.current = null
+      creating.current = new Map()
+      unsent.current = new Set()
+      revs.current = new Map()
+      queues.current = new Map()
+    } else if (server.current) base.current = server.current
     server.current = null
-    creating.current = new Set()
-    revs.current = new Map()
-    queues.current = new Map()
     if (!userId) return undefined
     let live = true
-    remote.list().then((items) => {
+    const sending = [...creating.current.values(), ...queues.current.values()]
+    const settled = sending.length ? Promise.race([Promise.allSettled(sending), new Promise((r) => { setTimeout(r, SETTLE_MS) })]) : Promise.resolve()
+    settled.then(() => (live ? remote.list() : [])).then((items) => {
       if (!live) return
+      const before = base.current
+      const oldRevs = revs.current
+      // Edited here and on another device meanwhile: theirs is shown, and the person told.
+      if (before && savedRef.current.some((s) => before.has(s.id) && before.get(s.id) !== JSON.stringify(syncFields(s)) && items.some((a) => a.id === s.id && a.rev !== oldRevs.get(s.id)))) {
+        conflictNote.current ??= 'This accumulator was changed somewhere else. The latest version is shown.'
+      }
       server.current = new Map(items.map((a) => [a.id, JSON.stringify(syncFields(a))]))
       revs.current = new Map(items.map((a) => [a.id, a.rev]))
-      setSaved(items)
+      setSaved((mine) => mergeLoaded(items, mine, before, oldRevs))
       let flagged = false
       try { flagged = window.localStorage.getItem(importedKey(userId)) != null } catch { /* treat as not flagged */ }
       const offer = flagged ? 0 : savedFromStorage(read(SAVED_KEY)).filter((s) => s.legs.length).length
-      setSync({ status: 'ready', error: conflictNote.current, offer })
+      setSync({ status: 'ready', error: conflictNote.current, offer, unsent: 0 })
       conflictNote.current = null
-    }, (/** @type {Error} */ e) => { if (live) setSync({ status: 'error', error: e.message, offer: 0 }) })
+    }, (/** @type {Error} */ e) => { if (live) setSync((s) => ({ ...s, status: 'error', error: e.message, offer: 0 })) })
     return () => { live = false }
   }, [userId, remote, reloads])
 
@@ -217,7 +267,10 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   useEffect(() => {
     const known = server.current
     if (!userId || !known) return
-    const fail = (/** @type {Error} */ e) => { if (userRef.current === userId) setSync((s) => ({ ...s, error: e.message })) }
+    const fail = (/** @type {Error} */ e) => { if (userRef.current === userId) setSync((s) => ({ ...s, error: e.message, unsent: unsent.current.size })) }
+    const sent = (/** @type {string} */ id) => {
+      if (unsent.current.delete(id)) setSync((s) => ({ ...s, unsent: unsent.current.size, error: unsent.current.size ? s.error : null }))
+    }
     const ids = new Set(saved.map((s) => s.id))
     for (const s of saved) {
       const fields = JSON.stringify(syncFields(s))
@@ -227,9 +280,13 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
         const id = s.id
         const queue = queues.current
         const run = (queue.get(id) ?? Promise.resolve()).then(() => remote.update(id, s, revs.current.get(id) ?? undefined)).then(
-          (a) => { if (userRef.current === userId) revs.current.set(id, a.rev) },
+          (a) => { if (userRef.current === userId) { revs.current.set(id, a.rev); sent(id) } },
           (/** @type {import('../lib/http.js').ApiError} */ e) => {
-            if (e.code !== 'conflict') return fail(e)
+            if (e.code !== 'conflict') {
+              // Not taken yet: the next push sends it again.
+              if (canRetry(e) && known.has(id) && userRef.current === userId) { known.set(id, ''); unsent.current.add(id) }
+              return fail(e)
+            }
             // Changed on another device since this tab loaded it: take the server's version.
             if (userRef.current !== userId) return
             conflictNote.current = e.message
@@ -240,30 +297,52 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
         queue.set(id, run)
         run.then(() => { if (queue.get(id) === run) queue.delete(id) })
       } else if (!creating.current.has(s.id)) {
-        creating.current.add(s.id)
         const localId = s.id
-        remote.create(s).then((a) => {
+        const run = remote.create(s).then((a) => {
           creating.current.delete(localId)
           if (userRef.current !== userId) return
-          known.set(a.id, JSON.stringify(syncFields(a)))
+          const held = server.current ?? known
+          held.set(a.id, JSON.stringify(syncFields(a)))
           revs.current.set(a.id, a.rev)
+          sent(localId)
           // Take the server's id, keeping anything edited meanwhile.
-          setSaved((list) => list.map((x) => (x.id === localId ? { ...x, id: a.id } : x)))
+          setSaved((list) => list.filter((x) => x.id !== a.id).map((x) => (x.id === localId ? { ...x, id: a.id } : x)))
           setSlip((cur) => (cur.id === localId ? { ...cur, id: a.id } : cur))
-        }, (/** @type {Error} */ e) => {
+        }, (/** @type {import('../lib/http.js').ApiError} */ e) => {
           creating.current.delete(localId)
           if (userRef.current !== userId) return
+          // The bet stays in the list and is sent again; its key keeps the server from saving it twice.
+          if (canRetry(e)) { unsent.current.add(localId); return fail(e) }
+          unsent.current.delete(localId)
           setSaved((list) => list.filter((x) => x.id !== localId))
+          // An earlier try did reach the server, before this bet was edited: show the server's copy.
+          if (e.code === 'idempotency_key_reused') { conflictNote.current = 'It was saved, but your last edit was not. The saved version is shown.'; return setReloads((n) => n + 1) }
           fail(e)
         })
+        creating.current.set(localId, run)
       }
     }
     for (const id of [...known.keys()]) {
       if (ids.has(id)) continue
       known.delete(id)
+      sent(id)
       remote.remove(id).catch((/** @type {import('../lib/http.js').ApiError} */ e) => { if (e.status !== 404) fail(e) })
     }
-  }, [saved, userId, remote])
+    for (const id of [...unsent.current]) if (!ids.has(id)) sent(id)
+  }, [saved, userId, remote, retries])
+
+  // Back online: send again. Leaving with a bet the account does not have yet: the browser asks first.
+  useEffect(() => {
+    if (!userId) return undefined
+    const online = () => { if (unsent.current.size || !server.current) retrySync() }
+    const leaving = (/** @type {BeforeUnloadEvent} */ e) => {
+      const held = server.current ?? base.current
+      if (unsent.current.size || savedRef.current.some((s) => !held?.has(s.id))) e.preventDefault()
+    }
+    window.addEventListener('online', online)
+    window.addEventListener('beforeunload', leaving)
+    return () => { window.removeEventListener('online', online); window.removeEventListener('beforeunload', leaving) }
+  }, [userId, retrySync])
 
   /** Copy this browser's saved accumulators to the account (each once), then reload. */
   const importLocal = useCallback(async () => {
@@ -274,9 +353,11 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
     try { window.localStorage.setItem(importedKey(id), new Date().toISOString()) } catch { /* offer may show again */ }
     const list = await remote.list()
     if (userRef.current !== id) return result
+    const before = server.current ?? base.current
+    const oldRevs = revs.current
     server.current = new Map(list.map((a) => [a.id, JSON.stringify(syncFields(a))]))
     revs.current = new Map(list.map((a) => [a.id, a.rev]))
-    setSaved(list)
+    setSaved((mine) => mergeLoaded(list, mine, before, oldRevs))
     setSync((s) => ({ ...s, offer: 0 }))
     return result
   }, [remote])
@@ -453,11 +534,11 @@ export function useSlipState({ user = null, remote = remoteAccumulators } = {}) 
   }, [])
 
   return useMemo(() => ({
-    slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved,
+    slip, saved, canUndo: undoCount > 0, sync, importLocal, dismissImport, reloadSaved, retrySync,
     add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo,
     save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds, loads,
     has: (/** @type {string} */ key) => slip.legs.some((l) => l.key === key),
-  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds, loads])
+  }), [slip, saved, undoCount, sync, importLocal, dismissImport, reloadSaved, retrySync, add, remove, toggle, replace, setUserOdds, setStake, setCurrency, setName, clear, applySlip, loadLegs, undo, save, open, duplicate, removeSaved, setPlaced, importSaved, recordResults, setCashOut, track, setSavedStake, setTotalOdds, setSlipOdds, loads])
 }
 
 /** @param {string} date */
