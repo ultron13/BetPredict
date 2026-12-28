@@ -451,9 +451,6 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
         <MatchCombos key={slate.slateDate} slate={slate} today={today} go={go} asked={COMBO_MATCHES.includes(asked) ? { size: asked, ticket: askedTicket || 1 } : null} />
         <Panel title="Combos track record" meta="Same-match combos graded from the settlement ledger over the last 31 days, by matches on the ticket." id="acca-record">
           <TrackRecord missing={missing} rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
-          {stats?.comboAccumulators && Object.keys(stats.comboAccumulators).length > 0 && (
-            <p className="muted panel-pad">Every posted ticket counts. Tickets of one day can share matches and then win or lose together, so there are fewer independent results than the number of tickets suggests, and the ranges are too narrow.</p>
-          )}
         </Panel>
         <RgNotice go={go} />
       </div>

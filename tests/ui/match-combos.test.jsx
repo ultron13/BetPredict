@@ -9,8 +9,8 @@ import { slate, match, partial } from '../fixtures.mjs'
 
 const D = '2026-12-04'
 const rates = { lambda: 2.1, mu: 0.8, avgHome: 1.5, avgAway: 1.2, home: { games: 16, scored: 34, conceded: 12 }, away: { games: 16, scored: 14, conceded: 26 } }
-const testSlate = (/** @type {string | null} */ score = null, count = 2) => {
-  const matches = [['Arsenal', 'Hull'], ['Chelsea', 'Leeds'], ['Everton', 'Fulham'], ['Wolves', 'Burnley']].slice(0, count).map(([home, away], i) => match({ id: `m${i}`, home, away, tips: [], kickoffUtc: `${D}T15:00:00.000Z`, stats: { competition: { name: 'Premier League' }, rates } }))
+const testSlate = (/** @type {string | null} */ score = null) => {
+  const matches = [['Arsenal', 'Hull'], ['Chelsea', 'Leeds']].map(([home, away], i) => match({ id: `m${i}`, home, away, tips: [], kickoffUtc: `${D}T15:00:00.000Z`, stats: { competition: { name: 'Premier League' }, rates } }))
   const s = slate(D, [{ key: 'football', name: 'Football', matches }])
   s.combos = { builtAt: `${D}T00:10:00.000Z`, tickets: buildCombos(s, { now: new Date(`${D}T00:10:00Z`) }) }
   if (score) Object.assign(matches[0], { result: { status: 'won', score, tipResults: [] } })
@@ -51,20 +51,14 @@ describe('Combos', () => {
     show(testSlate(), {}, 'view=combos&size=3&ticket=2')
     expect(screen.getByText(/The 3-match combo, ticket 2, is not here/)).toBeInTheDocument()
   })
-  it('says when tickets share a match, so they can lose together (iteration 175)', () => {
-    show(testSlate())
-    expect(screen.queryByText(/in more than one ticket/)).toBeNull()
-    show(testSlate(null, 4))
-    expect(screen.getAllByRole('article', { name: /match combo/ })).toHaveLength(1 + 8)
-    expect(screen.getByText(/8 tickets\. A match can be in more than one ticket: if one of its selections loses, all of those tickets lose\./)).toBeInTheDocument()
-  })
-  it('says beside the record that tickets of a day can overlap, once there is a record', () => {
-    const NOTE = /Every posted ticket counts.*fewer independent results than the number of tickets suggests/
-    show(testSlate())
-    expect(screen.queryByText(NOTE)).toBeNull()
-    const row = { built: 8, tickets: 8, days: 1, won: 1, lost: 7, void: 0, pending: 0, settled: 8, accuracy: 12.5, ci: [0.02, 0.47], legs: { won: 9, lost: 3, void: 0, settled: 12, accuracy: 75, ci: [0.47, 0.91] } }
-    show(testSlate(), { stats: partial({ comboAccumulators: { 2: row } }) })
-    expect(screen.getByText(NOTE)).toBeInTheDocument()
+  it('says when a ticket was added later in the day, and why (iteration 176)', () => {
+    const s = testSlate()
+    show(s)
+    expect(screen.queryByText(/^Added /)).toBeNull()
+    const [t] = s.combos.tickets
+    if (t) t.addedAt = `${D}T12:00:00.000Z`
+    show(s)
+    expect(screen.getByText(/^Added 4 Dec, \d\d:\d\d, after a match on an earlier ticket was taken off the list or postponed\.$/)).toBeInTheDocument()
   })
   it('shares its own link', async () => {
     show(testSlate())

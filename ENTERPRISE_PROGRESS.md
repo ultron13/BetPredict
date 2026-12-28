@@ -1561,6 +1561,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Combos: no match in two tickets, and lost tickets replaced (iteration 176, 2026-12-28; owner's requests).** The owner chose
+  no repeats over eight tickets on a quiet day, so 175's repeated pairings and its two notes are gone before a day was built with them.
+  `ticketSizes` (`shared/match-combos.mjs`): pairs first, 16 matches for eight tickets, five of each size from 25. `refillCombos`:
+  a ticket whose match left the slate goes, one with a postponed match stays; below eight others, pairs are added from matches
+  still to start and in no ticket, with `addedAt` shown on the card. `combos.last` keeps the highest number given, so an old
+  share link cannot open another ticket. Before, new combos were built only when none were left, and numbered from 1 again.
 - [x] **At least eight combo tickets (iteration 175, 2026-12-28; owner's request).** There were up to three tickets a size with no
   match twice in a size, so six at most and one on 28 December (two matches). `pairings` (`shared/match-combos.mjs`) makes up to five
   a size that way, then, below eight, pairs matches anew: the size with fewer tickets, the least used matches, the likeliest. Four matches
