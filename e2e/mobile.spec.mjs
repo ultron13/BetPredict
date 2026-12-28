@@ -111,14 +111,14 @@ test('E2E-12 at 375 px: accumulator sizes and tickets, Results and the stale not
   await noSideways(page)
   await page.clock.setFixedTime(new Date(E2E_NOW.getTime() + 2 * 86_400_000))
   await page.goto('/')
-  await expect(page.getByText("Today's slate is not published yet.")).toBeVisible()
+  await expect(page.getByText("Today's matches are not published yet.")).toBeVisible()
   await noSideways(page)
 })
 
 test('E2E-14 at 375 px: Performance keeps its rates and intervals inside the panels', async ({ page }) => {
   await adult(page)
   await page.goto('/analytics')
-  await expect(page.getByRole('table', { name: 'Hit rate by provider' })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Hit rate by source' })).toBeVisible()
   const over = await page.evaluate(() => [...document.querySelectorAll('.panel')].flatMap((panel) => {
     const right = panel.getBoundingClientRect().right
     return [...panel.querySelectorAll('*')]

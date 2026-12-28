@@ -397,8 +397,8 @@ describe('UI-DASH-01 / 02 the whole Overview', () => {
     expect(await within(section('BetPredict accumulator')).findByText('No accumulator for this date')).toBeInTheDocument()
     expect(within(section('Strongest source agreement')).getByText('No multi-source agreement today')).toBeInTheDocument()
     expect(within(section('Your bets')).getByText('No tracked bets')).toBeInTheDocument()
-    expect(within(section('Where experts weigh in')).getByText('No expert verdicts on this slate')).toBeInTheDocument()
-    expect(within(section('Recently settled')).getByText('Nothing settled on this slate yet')).toBeInTheDocument()
+    expect(within(section('Where experts weigh in')).getByText('No expert verdicts on this day')).toBeInTheDocument()
+    expect(within(section('Recently settled')).getByText('No results on this day yet')).toBeInTheDocument()
     expect(within(section('Accuracy by source')).getByText(/No settled/)).toBeInTheDocument()
     expect(within(section('Accuracy by sport')).getByText(/No settled/)).toBeInTheDocument()
     // O-5: nothing has kicked off, so the tile does not say that 0 matches have.
@@ -510,7 +510,7 @@ describe('the Overview leaves out games counted on another day, as Results does 
     render(<Providers s={s}><Overview matches={matches} slate={s} stats={null} dates={partial(dates)} sourcesMap={s.sources} go={vi.fn()} onAsk={vi.fn()} /></Providers>)
     const tile = (label) => screen.getByText(label, { selector: 'dt' }).closest('.figure')
     expect(tile('Matches').querySelector('dd')).toHaveTextContent(/^6$/)
-    expect(tile('Matches')).toHaveTextContent('1 sport on this slate · 2 more counted on another day')
+    expect(tile('Matches')).toHaveTextContent('1 sport · 2 more counted on another day')
     expect(tile('Pending').querySelector('dd')).toHaveTextContent(/^5$/)
     expect(tile('Pending')).toHaveTextContent('Tipped, no final score yet · 1 more has no tip')
   })
@@ -535,7 +535,7 @@ describe("Overview on today's slate, where finished games are not listed (2026-1
     expect(tile).toHaveTextContent('0 won · 1 lost · 0 void')
     const panel = screen.getByRole('heading', { name: 'Recently settled' }).closest('section')
     expect(within(panel).queryByText(/Homeb/)).toBeNull() // still not listed here
-    expect(within(panel).getByText(/1 game on this slate has finished/)).toBeInTheDocument()
+    expect(within(panel).getByText(/1 game on this day has finished/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole('button', { name: /Results & history/ }))
     expect(go).toHaveBeenCalledWith('/results')
   })
@@ -752,8 +752,8 @@ describe('TicketsPosted says why the day\'s tickets were rebuilt (2026-12-13)', 
   it('names the reason and when the replaced tickets were posted', () => {
     const base = { accumulators: [{ status: 'built' }], accumulatorsMeta: { builtAt: '2026-12-13T15:29:00Z' } }
     const text = (meta) => render(<TicketsPosted slate={{ ...base, accumulatorsMeta: { ...base.accumulatorsMeta, ...meta } }} />).container.textContent
-    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: a ticket held a match no longer on the slate, or one match twice \(first posted .+\)\. New tickets are posted every day at midnight Johannesburg time \(22:00 your time\)\.$/)
-    expect(text({ rebuilt: { reason: 'excluded', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/taken off the slate by hand/)
+    expect(text({ rebuilt: { reason: 'invalid', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/Rebuilt then: a ticket held a match no longer listed, or one match twice \(first posted .+\)\. New tickets are posted every day at midnight Johannesburg time \(22:00 your time\)\.$/)
+    expect(text({ rebuilt: { reason: 'excluded', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/we took off the site/)
     expect(text({ rebuilt: { reason: 'other', previousBuiltAt: '2026-12-12T22:06:00Z' } })).toMatch(/a published ticket was found to be wrong/)
     expect(text({})).not.toMatch(/Rebuilt/)
   })

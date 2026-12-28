@@ -152,8 +152,8 @@ describe('App — live API', () => {
     const plain = slate('2026-12-04')
     vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(plain) : html())))
     renderAt('/')
-    expect(await screen.findByText('No expert verdicts on this slate')).toBeInTheDocument()
-    expect(screen.getByText('Nothing settled on this slate yet')).toBeInTheDocument()
+    expect(await screen.findByText('No expert verdicts on this day')).toBeInTheDocument()
+    expect(screen.getByText('No results on this day yet')).toBeInTheDocument()
     // No statistics API here (a static host): the panels say they could not be loaded, not that nothing settled.
     expect(await screen.findAllByText('Statistics could not be loaded.')).toHaveLength(2)
   })
@@ -342,7 +342,7 @@ describe('App — live API', () => {
   it('Performance switches between match and prediction level', async () => {
     mockServer()
     renderAt('/analytics')
-    expect(await screen.findByRole('heading', { name: 'By provider' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'By source' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '7-day rolling hit rate' })).toBeInTheDocument()
     expect(screen.getByText(/One graded headline pick per match/)).toBeInTheDocument()
     // Pending counts tipped matches only; the untipped are named apart (live 2026-12-13).
@@ -381,9 +381,9 @@ describe('App — live API', () => {
       return s.startsWith('/api/slate') ? json(latest) : html()
     }))
     renderAt('/analytics?days=14')
-    expect(await screen.findByText('The 14-day view needs the live API')).toBeInTheDocument()
+    expect(await screen.findByText('The 14-day view needs live data')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '31 days' }))
-    expect(await screen.findByRole('heading', { name: 'By provider' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'By source' })).toBeInTheDocument()
   })
 
   it('Performance handles stats without per-prediction grades, and no stats at all', async () => {
@@ -408,7 +408,7 @@ describe('App — live API', () => {
     expect(oa).toHaveTextContent('Not configured')
     expect(within(oa).getAllByRole('cell').at(-1)).toHaveTextContent('—')
     expect(screen.getByRole('row', { name: /FootballWhispers/ })).toHaveTextContent('2026-06-09 only')
-    expect(screen.getByText(/Live API, read from Redis/)).toBeInTheDocument()
+    expect(screen.getByText(/BetPredict, live/)).toBeInTheDocument()
     // football-data.org's terms (7.1) ask for a credit in the app.
     expect(within(screen.getByText(/include data provided by/)).getByRole('link', { name: 'football-data.org' })).toHaveAttribute('href', 'https://www.football-data.org')
   })
@@ -469,7 +469,7 @@ describe('App — degraded modes', () => {
     expect(await screen.findByText('Snapshot')).toBeInTheDocument()
     expect(screen.getByText('Cannot be reached. You are seeing the last saved copy.')).toBeInTheDocument()
     await userEvent.click(within(nav()).getByRole('link', { name: 'Data sources' }))
-    expect(screen.getByText(/Static JSON snapshot/)).toBeInTheDocument()
+    expect(screen.getByText(/A saved copy \(live data cannot be reached\)/)).toBeInTheDocument()
   })
 
   it('loads a history day from its static file', async () => {
@@ -483,7 +483,7 @@ describe('App — degraded modes', () => {
     delete legacy.ingest
     vi.stubGlobal('fetch', vi.fn(async (u) => (String(u).startsWith('/api/slate') ? json(legacy) : html())))
     renderAt('/sources')
-    expect(await screen.findByText(/predates integration reports/)).toBeInTheDocument()
+    expect(await screen.findByText(/No update status was kept for/)).toBeInTheDocument()
   })
 
   it('reports a problem when the API says its store is down', async () => {
@@ -567,7 +567,7 @@ describe('FRESH-06 freshness and settled results', () => {
   it('says when the newest slate is not today\'s, and not when a past date was picked', async () => {
     mockServer() // the newest slate is 2026-12-04; the test clock is later
     const { unmount } = renderAt('/')
-    const notice = await screen.findByText(/Today's slate is not published yet/)
+    const notice = await screen.findByText(/Today's matches are not published yet/)
     expect(notice.closest('[role="status"]')).toHaveTextContent(/You are looking at .*4 December 2026/)
     const fn = vi.mocked(globalThis.fetch)
     const before = fn.mock.calls.length
@@ -577,7 +577,7 @@ describe('FRESH-06 freshness and settled results', () => {
     renderAt('/?date=2026-12-03')
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
     await screen.findByText(/^Hit rate, \d+ days?$/)
-    expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
+    expect(screen.queryByText(/Today's matches are not published yet/)).toBeNull()
   })
 
   it('an open tab moves on at midnight: it reloads and says the new slate is not out yet', async () => {
@@ -588,12 +588,12 @@ describe('FRESH-06 freshness and settled results', () => {
       mockServer()
       renderAt('/')
       await screen.findByText(/^Hit rate, \d+ days?$/)
-      expect(screen.queryByText(/Today's slate is not published yet/)).toBeNull()
+      expect(screen.queryByText(/Today's matches are not published yet/)).toBeNull()
       const fn = vi.mocked(globalThis.fetch)
       const before = fn.mock.calls.length
       // Live 2026-12-14: past midnight nothing changed until something re-rendered the page.
       await act(async () => { vi.advanceTimersByTime(2 * 60 * 1000) })
-      expect(await screen.findByText(/Today's slate is not published yet/)).toBeInTheDocument()
+      expect(await screen.findByText(/Today's matches are not published yet/)).toBeInTheDocument()
       expect(screen.getByText(/You are looking at .*4 December 2026 \(yesterday\)/)).toBeInTheDocument()
       await waitFor(() => expect(fn.mock.calls.length).toBeGreaterThan(before))
     } finally {

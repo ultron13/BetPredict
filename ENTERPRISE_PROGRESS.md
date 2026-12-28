@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | U18 and U20 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183 | as reported |
+| 8 | "Leg" beside "selection", and ticket, slip and accumulator, are still mixed (the rest of U18, P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180, U16 in 182, U21 (its button) and U22 in 183, U18's internal words and U20 in 184 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 | 11 | Left from iteration 183: a break started from the terms, privacy or cookies page closes the dialog without a message, as those pages stay open during a break. Only once they are published (drafts show the break screen); fix with GO_LIVE 4.3 | read |
@@ -1562,6 +1562,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The device's theme, a theme setting on phones, and plain words (iteration 184, 2026-12-28; full review U18, U20).**
+  - The site always opened dark, and at 375 px only the search could change it. It now follows `prefers-color-scheme`, also when the device
+    changes, until one is chosen; *Theme* (Same as device, Light, Dark) stands in the menu under *Odds format*. `public/theme.js`, a blocking script,
+    sets it before the first paint (the review of PR 405 found the first version, in an async script, could come too late). Every earlier visit stored "dark" unasked, so that is kept: existing visitors see no sudden change.
+  - "Slate", "provider", "settlement ledger", "retained window", "integration report" and "Redis" are gone from visitors' pages (kept in the
+    administrators' ones). `tests/shared/wording.test.mjs` reads the text and strings in `src/` and fails if one returns. Data sources no longer
+    lists switched-off sources as fetched every hour.
 - [x] **Removing the monthly limit asks first, a started break leaves the dialog, and two skills (iteration 183, 2026-12-28; full review U21, U22; owner's request).**
   - *Remove limit* took it away in one press and only a screen reader heard so. It now asks once in a neutral tone with *Keep my limit* in focus,
     and "Limit removed." is shown to everyone. The delay before a higher limit applies is still the owner's decision.

@@ -418,7 +418,7 @@ describe('Bet tracker', () => {
     await userEvent.click(within(hist).getByRole('button', { name: /^All/ }))
     expect(within(table).getAllByRole('row')).toHaveLength(4)
     await userEvent.click(within(hist).getByRole('button', { name: /^Void/ }))
-    expect(within(hist).getByText('No void accumulators in the retained window.')).toBeInTheDocument()
+    expect(within(hist).getByText('No void accumulators in the last 31 days.')).toBeInTheDocument()
   })
 
   it('IMP-10-2 regression: several tickets of one size and date are separate rows with their ticket number (were duplicate React keys)', async () => {
@@ -499,11 +499,11 @@ describe('Bet tracker', () => {
     const { unmount } = render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     expect(await screen.findByRole('table', { name: 'BetPredict accumulator history' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^Won/ }))
-    expect(screen.getByText('No BetPredict accumulator has won in the retained window.')).toBeInTheDocument()
+    expect(screen.getByText('No BetPredict accumulator has won in the last 31 days.')).toBeInTheDocument()
     unmount()
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
-    expect(await screen.findByText(/needs the live BetPredict API/)).toBeInTheDocument()
+    expect(await screen.findByText(/needs a connection to BetPredict/)).toBeInTheDocument()
   })
 
   it('tracks a saved accumulator as placed from the builder, and stops tracking it', async () => {

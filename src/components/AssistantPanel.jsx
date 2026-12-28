@@ -247,7 +247,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
         {loading && <p className="history-note" role="status">Opening the conversation…</p>}
         {messages.length === 0 && !loading && (
           <div className="assistant-empty">
-            <p>Ask about today's fixtures, where sources agree or disagree, or a provider's track record.</p>
+            <p>Ask about today's fixtures, where sources agree or disagree, or a source's track record.</p>
             {user && <p className="muted">Conversations are saved to your account; open them again from the history.</p>}
             <ul className="assistant-suggest">
               {suggestions.map((s) => (
@@ -277,7 +277,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
         ))}
         {pending && (
           <div className="msg msg--pending" role="status">
-            <p>{answerDraft ? 'Writing the answer…' : steps.length ? 'Working on it…' : 'Checking the slate…'}</p>
+            <p>{answerDraft ? 'Writing the answer…' : steps.length ? 'Working on it…' : 'Checking the matches…'}</p>
             {steps.length > 0 && (
               <ol className="assistant-steps" aria-label="Steps so far">
                 {steps.map((s, i) => (
@@ -319,7 +319,7 @@ export default function AssistantPanel({ open, onClose, date, focus, onClearFocu
           rows={2}
           maxLength={2000}
           value={draft}
-          placeholder={quotaUntil ? 'Available again after midnight UTC' : 'Ask about this slate…'}
+          placeholder={quotaUntil ? 'Available again after midnight UTC' : 'Ask about these matches…'}
           disabled={Boolean(quotaUntil)}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit() } }}

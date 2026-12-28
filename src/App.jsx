@@ -48,7 +48,7 @@ const Notices = lazyParts(() => import('./components/Notices.jsx'), () => {
 import { RgLink, RG_PATH } from './components/rg.jsx'
 import { AgeContext, AgeGate } from './components/AgeGate.jsx'
 import { SlipContext, useSlipState } from './hooks/useSlip.js'
-import { useTheme } from './hooks/useTheme.js'
+import { useTheme, useThemeChoice, setThemeChoice, THEME_CHOICES } from './hooks/useTheme.js'
 import { useOddsFormat, setOddsFormat } from './hooks/useOddsFormat.js'
 import { assistantStatus } from './lib/assistantStatus.js'
 import { AssistantFocusContext } from './lib/assistantFocus.js'
@@ -87,8 +87,8 @@ export const pageTitle = (/** @type {string | null | undefined} */ label) => (la
 const NAV_GROUPS = ['Today', 'Your bets', 'Track record', 'Administration']
 
 export const ROUTES = [
-  { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's slate at a glance: your bets, BetPredict's accumulator and source agreement", group: 'Today' },
-  { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions, description: "Every match, source and market on the slate, with filters", group: 'Today' },
+  { path: '/', label: 'Overview', Icon: LayoutDashboard, Page: Overview, description: "Today's matches at a glance: your bets, BetPredict's accumulator and source agreement", group: 'Today' },
+  { path: '/predictions', label: 'Predictions', Icon: ListChecks, Page: Predictions, description: "Every match, source and market of the day, with filters", group: 'Today' },
   { path: '/accumulators', label: 'Accumulators', Icon: Layers, Page: Accumulators, description: "BetPredict's daily accumulators, built from the strongest selections", group: 'Today' },
   { path: '/insights', label: 'Expert insights', Icon: Users, Page: Insights, description: "Where expert sources, the bookmaker market and the model agree or differ", group: 'Today' },
   { path: '/builder', label: 'Accumulator builder', Icon: Calculator, Page: Builder, description: "Build, price and save your own accumulators", slateLater: true, group: 'Your bets' },
@@ -98,7 +98,7 @@ export const ROUTES = [
   { path: '/sports', label: 'Sports', Icon: Trophy, Page: Sports, description: "Coverage per sport, with each sport's settled record", group: 'Track record' },
   { path: '/how-we-grade', label: 'How we grade', Icon: Scale, Page: HowWeGrade, description: 'When picks are published, where results come from and how each pick is marked', noSlate: true, group: 'Track record' },
   { path: '/numbers', label: 'What the numbers mean', Icon: Percent, Page: Numbers, description: 'Chance, margin, value, closing prices and small samples, with worked examples', noSlate: true, group: 'Track record' },
-  { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each prediction provider, its status and what it contributed", group: 'Track record' },
+  { path: '/sources', label: 'Data sources', Icon: Database, Page: Sources, description: "Each source of predictions, its status and what it contributed", group: 'Track record' },
   { path: '/source-record', label: 'Source record', Icon: Database, Page: SourceRecord, description: "How one source's picks have done, right and wrong", noSlate: true },
   { path: '/health', label: 'Service status', Icon: Activity, Page: Health, description: "Whether BetPredict is working and its data is up to date", slateOptional: true },
   // Administrators only (the API enforces it too); needs no slate, so it works when the data is broken.
@@ -127,6 +127,7 @@ const CARRY = ['date']
  */
 function Sidebar({ path, go, open, onClose, features, install }) {
   const oddsFormat = useOddsFormat()
+  const theme = useThemeChoice()
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
   useFocusTrap(ref, open, onClose)
@@ -178,6 +179,12 @@ function Sidebar({ path, go, open, onClose, features, install }) {
           <option value="decimal">Decimal (2.50)</option>
           <option value="fractional">Fractional (6/4)</option>
           <option value="american">American (+150)</option>
+        </select>
+      </label>
+      <label className="sidebar-odds">
+        Theme
+        <select value={theme} onChange={(e) => setThemeChoice(e.target.value)}>
+          {THEME_CHOICES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
       {install && <InstallApp />}
@@ -432,7 +439,7 @@ export default function App() {
             <div className="topbar-status">
               {data.slate.status === 'loading' && slate && <span className="muted">Loading…</span>}
               {data.slate.origin && (
-                <span className={`origin origin--${data.slate.origin}`} title={data.slate.origin === 'live' ? 'Served live from the API (Redis)' : data.slate.origin === 'saved' ? 'Saved on this device; you are offline' : 'Served from the static JSON snapshot'}>
+                <span className={`origin origin--${data.slate.origin}`} title={data.slate.origin === 'live' ? 'Live data' : data.slate.origin === 'saved' ? 'Saved on this device; you are offline' : 'A saved copy; live data cannot be reached'}>
                   <span className="origin-dot" aria-hidden="true" />
                   <span className="origin-label">{data.slate.origin === 'live' ? 'Live' : data.slate.origin === 'saved' ? 'Offline' : 'Snapshot'}</span>
                 </span>

@@ -73,7 +73,7 @@ export function historyText(data) {
   const h = data.history
   if (!h) return null
   const span = data.facets.from && data.facets.to ? `Graded predictions from ${dayText(data.facets.from)} to ${dayText(data.facets.to)}: ` : ''
-  const window = `the last ${data.windowDays ?? 31} days of stored slates`
+  const window = `the last ${data.windowDays ?? 31} days`
   if (h.archive === 'unavailable') return `${span}${window} only. The archive of earlier days could not be read just now.`
   if (!h.archivedDays) return `${span}${window}. Earlier days join from the archive as they leave that window.`
   return `${span}${window}, and ${fmtInt(h.archivedDays)} earlier ${h.archivedDays === 1 ? 'day' : 'days'} from the archive, kept as they were last graded.`
@@ -221,21 +221,21 @@ export function BacktestDashboard({ params, setParams, sourcesMap = {} }) {
         <Select label="Sport" value={filters.sport ?? ''} options={opts('Any sport', facets?.sports, (k) => sportMeta(k).name)} onChange={set('sport')} />
         <Select label="League" value={filters.league ?? ''} options={opts('Any league', facets?.leagues)} onChange={set('league')} />
         <Select label="Market" value={filters.market ?? ''} options={opts('Any market', facets?.markets)} onChange={set('market')} />
-        <Select label="Provider" value={filters.source ?? ''} options={opts('Any provider', facets?.sources, srcName)} onChange={set('source')} />
+        <Select label="Source" value={filters.source ?? ''} options={opts('Any source', facets?.sources, srcName)} onChange={set('source')} />
         <label className="bt-date">From <input type="date" value={filters.from ?? ''} min={facets?.from ?? undefined} max={filters.to ?? facets?.to ?? undefined} onChange={(e) => set('from')(e.target.value)} /></label>
         <label className="bt-date">To <input type="date" value={filters.to ?? ''} min={filters.from ?? facets?.from ?? undefined} max={facets?.to ?? undefined} onChange={(e) => set('to')(e.target.value)} /></label>
         {active && <button type="button" className="btn btn--ghost" onClick={() => setParams(Object.fromEntries(Object.values(BT_PARAMS).map((p) => [p, null])))}>Clear filters</button>}
       </div>
 
       {status === 'loading' && <LoadingSkeleton rows={4} label="Loading the backtest" />}
-      {status === 'error' && <EmptyState title="The backtest needs the live API">It is computed by the BetPredict API over the stored history, which is not reachable right now.</EmptyState>}
+      {status === 'error' && <EmptyState title="The backtest needs live data">It is worked out on BetPredict's server, which cannot be reached right now.</EmptyState>}
       {status === 'ready' && o && !o.n && !o.void && <EmptyState title="No graded predictions match these filters">Widen the date range or clear a filter.</EmptyState>}
       {status === 'ready' && data && o && (o.n > 0 || o.void > 0) && (
         <>
           <RecordFigures o={o} />
           <ProfitLine daily={data.daily} />
           <div className="bt-grid">
-            <BreakdownTable title="By provider" rows={data.bySource} labelOf={srcName} />
+            <BreakdownTable title="By source" rows={data.bySource} labelOf={srcName} />
             <BreakdownTable title="By market" rows={data.byMarket} />
             <BreakdownTable title="By league" rows={data.byLeague} />
             {!filters.sport && <BreakdownTable title="By sport" rows={data.bySport} labelOf={(k) => sportMeta(k).name} />}

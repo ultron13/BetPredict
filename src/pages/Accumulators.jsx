@@ -452,7 +452,7 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
       <div className="page">
         {daySwitch}
         <MatchCombos key={slate.slateDate} slate={slate} today={today} go={go} asked={COMBO_MATCHES.includes(asked) ? { size: asked, ticket: askedTicket || 1 } : null} />
-        <Panel title="Combos track record" meta="Same-match combos graded from the settlement ledger over the last 31 days, by matches on the ticket." id="acca-record">
+        <Panel title="Combos track record" meta="Same-match combos graded from final scores over the last 31 days, by matches on the ticket." id="acca-record">
           <TrackRecord missing={missing} rows={stats?.comboAccumulators} sizes={COMBO_MATCHES} unit="matches" />
         </Panel>
         <RgNotice go={go} />
@@ -470,7 +470,7 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
           </EmptyState>
         ) : (
         <EmptyState title="No accumulators for this date">
-          Accumulators are built by the daily update from that day's expert and model predictions. Slates from before this feature have none.
+          Accumulators are built by the daily update from that day's expert and model predictions. Days from before this feature have none.
         </EmptyState>
         )}
         <RgNotice go={go} />
@@ -526,14 +526,14 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
       {!mixedView && !provisional && <TicketsPosted slate={slate} className="toolbar-note" />}
       {!mixedView && <NoticeSwitch kind="tickets" seen={slate.slateDate === today && !provisional && postedTickets(slate).count ? today : null} />}
 
-      <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from the settlement ledger over the last 31 days.`} id="acca-record">
+      <Panel title={mixedView ? 'Mixed track record' : 'Track record'} meta={`${mixedView ? 'Mixed tickets' : 'Daily accumulators'} graded from final scores over the last 31 days.`} id="acca-record">
         <TrackRecord missing={missing} rows={mixedView ? stats?.mixedAccumulators : stats?.accumulators} />
       </Panel>
 
       <p className="acca-notice">
         <Info {...ICON} />
         <span>
-          How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the predictions on this slate, with one leg per match. Ticket 1
+          How this works: each size has up to {TICKETS_PER_SIZE} different tickets, picked by fixed rules from the day's predictions, with one leg per match. Ticket 1
           takes the strongest legs (expert and model agreement, then estimated probability); later tickets favour matches the earlier ones did not
           use, and tickets mix sports when more than one sport has predictions. Only games a results source covers become legs, so every ticket can be graded. Legs without a probability estimate are real expert picks; a
           ticket with any such leg shows no chance. The AI writes the summary only. Estimated chance multiplies the legs' probabilities and assumes they are independent; fair odds

@@ -7,6 +7,9 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- The site opens in your device's light or dark theme until you choose one, and the menu has a *Theme* setting, on phones too. A browser that
+  has been here before keeps the theme it had.
+- Plainer words: pages no longer speak of slates, providers, the settlement ledger or Redis.
 - *Remove limit* asks before it removes your monthly limit, and says when it is done.
 - Starting a break closes the settings and shows until when the break runs.
 - *What the numbers mean* shows the decimal price beside fractional or American odds and works one sum through; 60% is no

@@ -8,7 +8,7 @@ import { ResultBadge, SourceBadge, ConsensusIndicator, useSlateContext } from '.
 import { lazyParts } from '../lib/lazyPart.jsx'
 import { slateKpis, countedMatches } from '../lib/matches.js'
 import { toRows, recentlySettled, ciText, nText, windowText, ratePct, rateValue, rateTone, pricedText, SMALL_SAMPLE } from '../lib/analytics.js'
-import { fmtInt, fmtDateTime } from '../lib/format.js'
+import { fmtDateShort, fmtInt, fmtDateTime } from '../lib/format.js'
 import { sportMeta } from '../lib/catalog.js'
 import { TopPicksPanel, QuickActions, YourBetsPanel, FeaturedAccaPanel, ConsensusPanel } from '../components/dashboard.jsx'
 import { FollowingPanel } from '../components/follow.jsx'
@@ -57,8 +57,8 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
       <details className="chart-table">
         <summary>{fmtInt(k.matches)} matches · {fmtInt(k.predictions)} predictions · {fmtInt(k.upcoming)} upcoming · {fmtInt(done.settled)} settled · show all figures</summary>
         <dl className="figures">
-          <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sport${slate.sports.length === 1 ? "" : "s"} on this slate${elsewhere ? ` · ${fmtInt(elsewhere)} more counted on another day` : ''}`} />
-          <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from external providers`} />
+          <Figure label="Matches" value={fmtInt(k.matches)} note={`${slate.sports.length} sport${slate.sports.length === 1 ? "" : "s"}${elsewhere ? ` · ${fmtInt(elsewhere)} more counted on another day` : ''}`} />
+          <Figure label="Predictions" value={fmtInt(k.predictions)} note={`${fmtInt(k.external)} from other sites`} />
           <Figure label="Upcoming" value={fmtInt(k.upcoming)} note={k.awaitingTipped ? `${fmtInt(k.awaitingTipped)} more tipped ${k.awaitingTipped === 1 ? 'match has' : 'matches have'} kicked off, awaiting a result` : 'Not started yet'} />
           <Figure label="Settled" value={fmtInt(done.settled)} note={`${done.won} won · ${done.lost} lost · ${done.void} void`} />
           {/* Same meaning as Results: tipped and not yet graded. Untipped matches are named apart. */}
@@ -95,30 +95,30 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
               ))}
             </ul>
           ) : (
-            <EmptyState title="No expert verdicts on this slate">{matches.some((m) => (m.tips ?? []).some((t) => t.source === 'model' && !t.retired)) ? 'Only the model has picks for these matches.' : 'No expert source has given a match-result verdict on this slate yet.'}</EmptyState>
+            <EmptyState title="No expert verdicts on this day">{matches.some((m) => (m.tips ?? []).some((t) => t.source === 'model' && !t.retired)) ? 'Only the model has picks for these matches.' : 'No expert source has given a match-result verdict on this day yet.'}</EmptyState>
           )}
         </Panel>
 
         <Panel
           title="Accuracy by source"
-          meta="Headline picks graded over the retained window. Void and pending excluded."
+          meta="Headline picks graded over the last 31 days. Void and pending excluded."
           className="span-2"
           actions={<button type="button" className="btn btn--ghost" onClick={() => go('/analytics')}>Performance <ArrowUpRight {...ICON} size={14} /></button>}
         >
           <AccuracyBars rows={toRows(stats?.bySource, (key) => sourcesMap[key]?.name || key)} caption="Hit rate by source" empty={barsEmpty} />
         </Panel>
 
-        <Panel title="Recently updated sources" meta={`Each provider's last run for ${slate.slateDate}, newest first`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
+        <Panel title="Recently updated sources" meta={`Each source's last update for ${fmtDateShort(slate.slateDate)}, newest first`} actions={<button type="button" className="btn btn--ghost" onClick={() => go('/sources')}>Details</button>}>
           <SyncList slate={slate} matches={matches} />
         </Panel>
 
         {/* Two short panels beside the tall list above (O-7: they left holes in the grid). */}
         <div className="overview-stack">
-          <Panel title="Accuracy by sport" meta="Headline picks, retained window.">
+          <Panel title="Accuracy by sport" meta="Headline picks, last 31 days.">
             <AccuracyBars rows={toRows(stats?.bySport, (key) => sportMeta(key).name)} caption="Hit rate by sport" empty={barsEmpty} />
           </Panel>
 
-          <Panel title="Recently settled" meta="Latest results written to the ledger for this slate">
+          <Panel title="Recently settled" meta="The latest graded matches of this day">
             {settledRecent.length ? (
               <ul className="compact-list">
                 {settledRecent.map((m) => (
@@ -137,10 +137,10 @@ export default function Overview({ matches, allMatches = matches, slate, stats, 
                 title="Finished games are on Results"
                 action={<button type="button" className="btn" onClick={() => go('/results')}>Open Results &amp; history</button>}
               >
-                {hiddenSettled} game{hiddenSettled === 1 ? '' : 's'} on this slate {hiddenSettled === 1 ? 'has' : 'have'} finished. Today's pages list upcoming games only.
+                {hiddenSettled} game{hiddenSettled === 1 ? '' : 's'} on this day {hiddenSettled === 1 ? 'has' : 'have'} finished. Today's pages list upcoming games only.
               </EmptyState>
             ) : (
-              <EmptyState title="Nothing settled on this slate yet">Results are graded by the daily settlement run once final scores are published.</EmptyState>
+              <EmptyState title="No results on this day yet">Picks are graded once final scores are published.</EmptyState>
             )}
           </Panel>
         </div>

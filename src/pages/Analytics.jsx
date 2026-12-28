@@ -78,7 +78,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
         <div className="toolbar">{periodPicker}</div>
         {period.status === 'loading'
           ? <LoadingSkeleton rows={5} label={`Loading the last ${days} days`} />
-          : <EmptyState title={`The ${days}-day view needs the live API`}>Shorter periods are computed by the BetPredict API, which is not reachable right now. The 31-day view still works.</EmptyState>}
+          : <EmptyState title={`The ${days}-day view needs live data`}>Shorter periods are worked out on BetPredict's server, which cannot be reached right now. The 31-day view still works.</EmptyState>}
       </div>
     )
   }
@@ -110,7 +110,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
       </div>
 
       {!block ? (
-        <EmptyState title="No per-prediction grades yet">Per-prediction grades are recorded from the next settlement run onward.</EmptyState>
+        <EmptyState title="No per-prediction grades yet">Each prediction is graded on its own from the next update.</EmptyState>
       ) : (
         <>
           <dl className="figures">
@@ -122,12 +122,12 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
           </dl>
 
           <div className="analytics-grid">
-            <Panel title="By provider" meta="Hit rate and won–lost record.">
-              <AccuracyBars rows={toRows(block.bySource, srcName)} caption="Hit rate by provider" />
+            <Panel title="By source" meta="Hit rate and won–lost record.">
+              <AccuracyBars rows={toRows(block.bySource, srcName)} caption="Hit rate by source" />
             </Panel>
             {level === 'prediction' && resultBySource && (
-              <Panel title="By provider, match-result picks" meta="Like for like: the providers tip different markets, and a correct score rarely hits, so the overall rates above do not rank them.">
-                <AccuracyBars rows={toRows(resultBySource, srcName)} caption="Hit rate by provider on match-result picks" />
+              <Panel title="By source, match-result picks" meta="Like for like: the sources tip different markets, and a correct score rarely hits, so the overall rates above do not rank them.">
+                <AccuracyBars rows={toRows(resultBySource, srcName)} caption="Hit rate by source on match-result picks" />
               </Panel>
             )}
             <Panel title="By sport">

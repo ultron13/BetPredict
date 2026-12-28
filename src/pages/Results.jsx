@@ -136,7 +136,7 @@ function DayPanel({ matches, slate, dates, setDate }) {
         </TableScroll>
       ) : (
         <EmptyState title="No settled matches for this day">
-          Results appear after the settlement run finds final scores.{' '}
+          Results appear once final scores are published.{' '}
           {k.pending - k.untipped === 0
             ? `No match on this day has a tip to grade${k.untipped ? ` (${k.untipped} ${k.untipped === 1 ? 'has' : 'have'} none)` : ''}`
             : <>{k.pending - k.untipped} tipped match{k.pending - k.untipped === 1 ? ' is' : 'es are'} still pending

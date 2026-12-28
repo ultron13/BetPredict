@@ -12,7 +12,7 @@ export const ERROR_TEXT = {
   assistant_unavailable: 'The assistant could not answer just now. Try again shortly.',
   assistant_not_configured: 'The assistant is not set up on this server.',
   invalid_request: 'That question could not be sent. Try rephrasing it.',
-  offline: 'The assistant needs the live BetPredict API, which is not reachable right now.',
+  offline: 'The assistant needs a connection to BetPredict, which cannot be reached right now.',
   history_unavailable: 'Your conversation history could not be loaded right now.',
   conversation_not_found: 'That conversation was deleted. Try again to ask it in a new conversation.',
   unauthenticated: 'You were signed out. Try again to continue without saving the conversation.',
@@ -34,7 +34,7 @@ export const errorText = (/** @type {string | null | undefined} */ code, now = n
 /** What the assistant is doing, for each tool it can run (shown while it works). */
 /** @type {Record<string, string>} */
 export const STEP_TEXT = {
-  find_selections: 'Searching selections on the slate',
+  find_selections: 'Searching selections for the day',
   get_match_options: 'Looking up a match',
   build_accumulator: 'Building your accumulator',
   add_selection: 'Adding a selection',

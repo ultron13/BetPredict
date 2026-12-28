@@ -17,6 +17,6 @@ describe('wording for a date without a ticket', () => {
   it('a past day in the past tense, as before', () => {
     expect(shortfallText(8, '2026-12-10', '2026-12-15')).toBe(`Only 8 matches had a selection that qualifies ${RULE} on this date.`)
     expect(shortfallText(0, '2026-12-10', '2026-12-15')).toBe(`No match had a selection that qualifies ${RULE} on this date.`)
-    expect(noTicketText('2026-12-10', '2026-12-15')).toEqual({ title: 'No accumulator for this date', body: 'There were not enough qualifying selections, or this slate predates accumulators.' })
+    expect(noTicketText('2026-12-10', '2026-12-15')).toEqual({ title: 'No accumulator for this date', body: 'There were not enough qualifying selections, or this day is from before BetPredict made accumulators.' })
   })
 })

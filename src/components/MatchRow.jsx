@@ -150,7 +150,7 @@ function MatchRowImpl({ match: m, showSport = false, defaultOpen = false, target
           <p className="match-kickoff muted">Kick-off: {kickoffDetail(m)}</p>
           {m.postponed && !m.result && (
             <p className="match-kickoff">
-              {m.postponed.source} lists this match as {m.postponed.abandoned ? 'abandoned' : 'postponed'}{m.postponed.rescheduledTo ? `, now dated ${fmtDateShort(m.postponed.rescheduledTo)}` : ''}. Its tips stay unsettled: none is graded until a result is published.
+              {m.postponed.source} lists this match as {m.postponed.abandoned ? 'abandoned' : 'postponed'}{m.postponed.rescheduledTo ? `, now dated ${fmtDateShort(m.postponed.rescheduledTo)}` : ''}. None of its tips is graded until a result is published.
             </p>
           )}
           <FollowButtons match={m} />

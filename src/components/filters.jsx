@@ -54,7 +54,7 @@ export function DateNavigator({ dates, value, onChange, today = slateToday(), ah
   const older = idx > 0 ? open[idx - 1]?.date ?? null : null
   const newer = idx >= 0 ? open[idx + 1]?.date ?? null : null
   return (
-    <nav className="datenav" aria-label={ahead ? 'Days' : 'Retained days'}>
+    <nav className="datenav" aria-label={ahead ? 'Days' : 'Past days'}>
       <IconButton icon={ChevronLeft} label="Previous day" disabled={!older} onClick={() => { if (older) onChange(older) }} />
       {/* The browser leaves a day reached with Tab where it is if an edge of it shows (WCAG 2.4.11).
           Only for the keyboard: moving a day under a press would lose the click. */}

@@ -90,12 +90,12 @@ export function QuickActions({ go, onAsk }) {
       </button>
       {onAsk && (
         <button type="button" className="quick-action" onClick={onAsk}>
-          <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit a slip from chat</small></span>
+          <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit an accumulator by chat</small></span>
         </button>
       )}
       {onAsk === undefined && (
         <div className="quick-action is-placeholder" aria-hidden="true">
-          <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit a slip from chat</small></span>
+          <Sparkles {...ICON} /> <span><strong>Ask the assistant</strong><small>Build or edit an accumulator by chat</small></span>
         </div>
       )}
       <button type="button" className="quick-action" onClick={() => go('/tracker')}>
@@ -339,7 +339,7 @@ export function ConsensusPanel({ matches, go }) {
       ) : (
         matches.some((m) => agreed(m) && started(m))
           ? <EmptyState title="No agreement left to act on">Every match where two or more expert sources pick the same result has kicked off.</EmptyState>
-          : <EmptyState title="No multi-source agreement today">No match has two or more expert sources picking a result on this slate.</EmptyState>
+          : <EmptyState title="No multi-source agreement today">No match has two or more expert sources picking a result on this day.</EmptyState>
       )}
       <p className="dash-note">
         Agreement between sources is not a probability: 3 of 3 sources agreeing does not mean a 100% chance.{' '}

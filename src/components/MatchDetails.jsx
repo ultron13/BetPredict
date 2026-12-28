@@ -214,7 +214,7 @@ function SlipToggle({ option, match }) {
       onClick={() => slip.toggle(option)}
     >
       {on ? <Check {...ICON} size={14} /> : <Plus {...ICON} size={14} />}
-      <span aria-hidden="true">{on ? 'In slip' : 'Slip'}</span>
+      <span aria-hidden="true">{on ? 'Added' : 'Add'}</span>
     </button>
   )
 }
@@ -277,7 +277,7 @@ export function PredictionBreakdown({ match }) {
           <caption className="sr-only">All predictions for {match.home} vs {match.away}</caption>
           <thead>
             <tr>
-              <th scope="col">Provider</th>
+              <th scope="col">Source</th>
               <th scope="col">Type</th>
               <th scope="col">Market</th>
               <th scope="col">Pick</th>
@@ -328,7 +328,7 @@ export function PredictionBreakdown({ match }) {
         <Scale {...ICON} size={13} />
         <span>
         Retrieved {fmtDateTime(generatedAt)}. {confident && 'Confidence is shown only where it is calculated (model). '}Odds marked “fair” are the model’s own price, not a bookmaker’s.
-        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95% interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the provider’s settled hit rate over the retained window.{' '}
+        EV (expected value) compares a result pick’s price with the match probability shown above; with bookmaker prices it carries a 95% interval across bookmakers, and “+EV” means the whole interval is above zero. EV is an estimate, never a promise of profit. Track record is the source’s hit rate over the last 31 days.{' '}
         <NumbersLink />
         {retiredNote(match.tips.length - rows.length)}
         </span>

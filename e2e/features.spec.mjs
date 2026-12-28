@@ -65,23 +65,23 @@ test('E2E-09 Results: yesterday\'s settled matches with score, graded pick and r
   await expect(figures).toContainText(/Void\s*1/)
   await expect(figures).toContainText(/Pending\s*1/)
   // Today is one step on, and says so.
-  await page.getByRole('navigation', { name: 'Retained days' }).getByRole('button', { name: 'Next day' }).click()
+  await page.getByRole('navigation', { name: 'Past days' }).getByRole('button', { name: 'Next day' }).click()
   await expect(page.getByText('No settled matches for this day', { exact: true })).toBeVisible()
 })
 
 test('E2E-10 stale slate: with the browser clock two days ahead, the notice says the newest slate is old', async ({ page }) => {
   await adult(page)
   await page.goto('/')
-  await expect(page.getByText("Today's slate is not published yet.")).toHaveCount(0)
+  await expect(page.getByText("Today's matches are not published yet.")).toHaveCount(0)
   await page.clock.setFixedTime(new Date(E2E_NOW.getTime() + 2 * 86_400_000))
   await page.goto('/')
-  const notice = page.getByRole('status').filter({ hasText: "Today's slate is not published yet." })
+  const notice = page.getByRole('status').filter({ hasText: "Today's matches are not published yet." })
   await expect(notice).toBeVisible()
   await expect(notice).toContainText('2 days ago')
   await expect(notice.getByRole('button', { name: 'Check again' })).toBeVisible()
   // A day picked from the history is old on purpose: no notice.
   await page.goto(`/predictions?date=${YESTERDAY}`)
-  await expect(page.getByText("Today's slate is not published yet.")).toHaveCount(0)
+  await expect(page.getByText("Today's matches are not published yet.")).toHaveCount(0)
 })
 
 test('E2E-11 admin Refresh: a run starts, the button waits, and the panel reports it finished', async ({ page }) => {
@@ -110,7 +110,7 @@ export const panelOverflow = (page) => page.evaluate(() => [...document.querySel
 test('E2E-13 Performance: hit rates with their intervals stay inside their panels', async ({ page }) => {
   await adult(page)
   await page.goto('/analytics')
-  const byProvider = page.getByRole('table', { name: 'Hit rate by provider' })
+  const byProvider = page.getByRole('table', { name: 'Hit rate by source' })
   await expect(byProvider).toBeVisible()
   await expect(byProvider).toContainText(/n = \d+/)
   await expect(byProvider).toContainText(/\d+–\d+%/) // the 95% interval next to the rate
@@ -173,6 +173,23 @@ test('today\'s slate is requested once, early, and reused by the app; a dated li
   expect(undated).toHaveLength(0)
   expect(await page.locator('link[rel="preload"][href="/api/slate?legs=packed"]').count()).toBe(0)
   expect(warnings).toEqual([])
+})
+
+// Iteration 184: the theme is set before anything is drawn, so a light device sees no dark flash. The other
+// scripts are held back here, as on a slow phone.
+test('a light device gets the light theme before the other scripts arrive', async ({ browser }) => {
+  const page = await (await browser.newContext({ colorScheme: 'light' })).newPage()
+  /** @type {() => void} */
+  let release = () => {}
+  const held = new Promise((r) => { release = () => r(undefined) })
+  await page.route(/\/preload-slate\.js|\/assets\/.*\.js/, async (r) => { await held; await r.continue() })
+  await page.goto('/', { waitUntil: 'commit' })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('#root')).toBeEmpty()
+  release()
+  await expect(page.locator('#root')).not.toBeEmpty()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.context().close()
 })
 
 // Iteration 149: on a return visit the app's script comes from the browser's cache and runs before
@@ -353,7 +370,7 @@ test('on a laptop the backtest tables show every column without scrolling sidewa
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/analytics')
-    await expect(page.getByRole('table', { name: 'By provider', exact: true })).toBeVisible()
+    await expect(page.getByRole('table', { name: 'By source', exact: true })).toBeVisible()
     const cut = await page.locator('.bt-table').evaluateAll((ts) => ts
       .filter((t) => t.parentElement && t.parentElement.scrollWidth > t.parentElement.clientWidth + 1)
       .map((t) => t.querySelector('caption')?.textContent))

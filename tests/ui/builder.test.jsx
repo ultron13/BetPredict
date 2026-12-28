@@ -283,7 +283,7 @@ describe('Builder page', () => {
     for (const sp of s.sports) for (const m of sp.matches) { delete m.kickoffUtc; m.kickoff = 'TBD' }
     renderWith(s, <Builder slate={s} />)
     expect(document.querySelectorAll('.pick-teams')).toHaveLength(0)
-    expect(screen.getByText('No open matches on this slate')).toBeInTheDocument()
+    expect(screen.getByText('No open matches on this day')).toBeInTheDocument()
   })
 
   it('says when every match on the slate has kicked off, and offers the next day instead of other filters (live 2026-12-14)', async () => {
@@ -296,9 +296,9 @@ describe('Builder page', () => {
     for (const sp of s.sports) for (const m of sp.matches) m.kickoffUtc = '2026-12-04T14:00:00.000Z'
     const setDate = vi.fn()
     renderWith(s, <Builder slate={s} upcoming={[{ date: '2026-12-05', matches: 12, tickets: 6 }]} setDate={setDate} />)
-    expect(screen.getByText('No open matches on this slate')).toBeInTheDocument()
+    expect(screen.getByText('No open matches on this day')).toBeInTheDocument()
     expect(screen.queryByText('No selections match')).toBeNull()
-    expect(screen.getByText(/Every match on the Fri 4 Dec slate has kicked off or finished\./)).toBeInTheDocument()
+    expect(screen.getByText(/Every match on Fri 4 Dec has kicked off or finished\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Open Sat 5 Dec' }))
     expect(setDate).toHaveBeenCalledWith('2026-12-05')
   })
