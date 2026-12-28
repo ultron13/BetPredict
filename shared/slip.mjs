@@ -912,11 +912,12 @@ export const isResultLeg = (l) => isResultMarket(l.market) || l.market === DOUBL
 /**
  * Clean a slip received from a browser or storage: known fields only, bounded
  * strings and numbers. Unknown legs are kept (they belong to the user) but cannot
- * gain fields the server did not set.
+ * gain fields the server did not set. A selection is kept once, its first time; a bet already placed
+ * (`placedAt`) stays as it was recorded.
  * @param {unknown} input
  */
 export function sanitizeSlip(input) {
-  const raw = /** @type {{ legs?: unknown, stake?: unknown, currency?: unknown, totalOdds?: unknown } | null | undefined} */ (input && typeof input === 'object' ? input : null)
+  const raw = /** @type {{ legs?: unknown, stake?: unknown, currency?: unknown, totalOdds?: unknown, placedAt?: unknown } | null | undefined} */ (input && typeof input === 'object' ? input : null)
   /** @param {unknown} v @param {number} [n] */
   const str = (v, n = 120) => (typeof v === 'string' ? v.slice(0, n) : null)
   /** @param {unknown} v */
@@ -948,7 +949,7 @@ export function sanitizeSlip(input) {
     if (goals) extra.goals = goals
     const full = { ...leg, ...extra }
     return [{ ...full, key: selectionKey(full) }]
-  })
+  }).filter((l, i, all) => raw?.placedAt || all.findIndex((x) => x.key === l.key) === i)
   return {
     legs,
     // Stored in whole cents (B-01): 10.125 → 10.13; an amount that rounds to 0 is no stake.

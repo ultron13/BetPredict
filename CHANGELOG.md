@@ -7,6 +7,10 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- **Two-step sign-in.** Two recovery codes used at the same moment are now both used up; one could work again a day later. A code
+  used while you turn two-step sign-in off no longer turns it back on.
+- The accumulator builder and the assistant no longer put the same selection in twice when you replace one, which made the total
+  odds too high.
 - A sign-up that failed half-way no longer blocks its email address with "already registered".
 - A notice for a phone that is switched off is no longer delivered after 23:00, nor accumulators once their day is over.
 - **Taking a break.** Two breaks chosen at the same moment, say on two devices, now always leave the longer one. Too many wrong

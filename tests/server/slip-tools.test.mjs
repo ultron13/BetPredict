@@ -121,6 +121,11 @@ describe('runTool', async () => {
     expect((await runTool('replace_selection', { position: 2, selection_id: dc }, st)).accumulator.legs[1].market).toBe(DOUBLE_CHANCE)
     expect((await runTool('replace_selection', { position: 7, selection_id: dc }, st)).error).toMatch(/Position/)
     expect((await runTool('replace_selection', { position: 1, selection_id: 'bad' }, st)).error).toMatch(/Unknown/)
+    // The other leg's selection is refused, its own is not (iteration 177, code review G10).
+    const before = structuredClone(st.slip.legs)
+    expect((await runTool('replace_selection', { position: 1, selection_id: dc }, st)).error).toBe('That selection is already in the accumulator.')
+    expect(st.slip.legs).toEqual(before)
+    expect((await runTool('replace_selection', { position: 2, selection_id: dc }, st)).error).toBeUndefined()
     expect((await runTool('remove_selection', {}, fresh())).error).toBe('The accumulator is empty.')
   })
   it('sets a stake with an optional currency, and validates it', async () => {

@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G10 ran again; the rest as reported |
+| 8 | G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 
@@ -1561,6 +1561,13 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Recovery codes spent once, and no selection twice (iteration 177, 2026-12-28; full review G12 and G10).** The sign-in wrote
+  back the two-step record it had read earlier, so of two recovery codes used at once one stayed listed and worked again after a day,
+  and a code used while two-step sign-in was being turned off turned it on again. `updateUser` now takes `mfaUse` and applies it to
+  the current record inside the compare-and-set step, only while the secret is the same; otherwise the code is refused. New recovery
+  codes go the same way. In the builder a leg's list leaves out selections other legs have, `replace` and the assistant's
+  `replace_selection` refuse them, and `sanitizeSlip` keeps a selection once, except in a bet already placed. Each new test failed
+  without its fix.
 - [x] **Combos: no match in two tickets, and lost tickets replaced (iteration 176, 2026-12-28; owner's requests).** The owner chose
   no repeats over eight tickets on a quiet day, so 175's repeated pairings and its two notes are gone before a day was built with them.
   `ticketSizes` (`shared/match-combos.mjs`): pairs first, 16 matches for eight tickets, five of each size from 25. `refillCombos`:

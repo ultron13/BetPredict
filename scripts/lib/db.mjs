@@ -422,7 +422,7 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
     }
     return user
   }
-  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown, acceptTerms?: unknown, spendLimit?: unknown }} UserPatch */
+  /** @typedef {{ id?: unknown, role?: unknown, disabled?: unknown, mfa?: unknown, mfaUse?: { secret: string, step?: number, recovery?: string, renew?: string[] }, mfaPending?: unknown, excludedUntil?: unknown, passwordHash?: unknown, email?: unknown, acceptTerms?: unknown, spendLimit?: unknown }} UserPatch */
   /**
    * Apply `patch` to an account; null when there is none. Read, check and write as one step, on
    * one server process or several (iteration 135): two updates at once (say a break and a new
@@ -495,6 +495,13 @@ export function createDb(kv, { log = console, jobKeep = JOB_KEEP, failureKeep = 
       else if (isRec(m) && typeof m.secret === 'string' && typeof m.enabledAt === 'string' && typeof m.lastStep === 'number' && Number.isInteger(m.lastStep) && Array.isArray(m.recovery) && m.recovery.every((/** @type {unknown} */ h) => typeof h === 'string')) {
         next.mfa = { secret: m.secret, enabledAt: m.enabledAt, lastStep: m.lastStep, recovery: [...m.recovery] }
       } else throw invalid('mfa must be null or { secret, enabledAt, lastStep, recovery[] }')
+    }
+    // A code used, or new recovery codes, for the two-step sign-in with this secret. Applied to the
+    // account as it is now, in the step written as one (iteration 177, code review G12): written back
+    // from an earlier read, it restored a code spent meanwhile, or two-step sign-in just turned off.
+    if (patch.mfaUse && user.mfa?.secret === patch.mfaUse.secret) {
+      const { step, recovery, renew } = patch.mfaUse
+      next.mfa = { ...user.mfa, lastStep: Math.max(user.mfa.lastStep, step ?? 0), recovery: renew ? [...renew] : user.mfa.recovery.filter((h) => h !== recovery) }
     }
     if (patch.mfaPending !== undefined) {
       const m = patch.mfaPending

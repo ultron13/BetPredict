@@ -119,8 +119,10 @@ function LegRow({ leg, index, grade, slate, slipApi, onRemove }) {
   const alternatives = useMemo(() => {
     if (!slate || slate.slateDate !== leg.date) return []
     const m = slate.sports.find((s) => s.key === sport)?.matches.find((x) => x.id === leg.matchId)
-    return m && !m.result ? dedupeByOutcome(selectionOptions(m, sport, slate.slateDate), key) : []
-  }, [slate, leg, key, sport])
+    // Not those another leg already has: one selection twice would multiply its price by itself.
+    const others = new Set(slipApi.slip.legs.map((l) => l.key).filter((k) => k !== key))
+    return m && !m.result ? dedupeByOutcome(selectionOptions(m, sport, slate.slateDate), key).filter((o) => !others.has(o.key)) : []
+  }, [slate, leg, key, sport, slipApi.slip.legs])
   const own = isValidOdds(leg.userOdds)
   const format = useOddsFormat()
   const start = legStart(leg, [slate])
