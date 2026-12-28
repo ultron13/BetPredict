@@ -1,6 +1,6 @@
 // Iteration 157: same-match combos from the season's results.
 import { describe, it, expect } from 'vitest'
-import { seasonRates, bestCombo, comboMenu, buildCombos, MIN_GAMES } from '../../shared/match-combos.mjs'
+import { seasonRates, bestCombo, comboMenu, buildCombos, repeatsMatch, MIN_GAMES } from '../../shared/match-combos.mjs'
 import { settleScore, scoreMatrix, jointProb } from '../../shared/models/score-matrix.mjs'
 import { settleTip } from '../../shared/predictions.mjs'
 import { gradeAccumulator } from '../../shared/accumulators.mjs'
@@ -18,9 +18,9 @@ const season = () => {
   return out
 }
 const RATES = { lambda: 2.1, mu: 0.8, avgHome: 1.5, avgAway: 1.2, home: { games: 16, scored: 34, conceded: 12 }, away: { games: 16, scored: 14, conceded: 26 } }
-const NAMES = [['Arsenal', 'Hull'], ['Chelsea', 'Leeds'], ['Everton', 'Fulham'], ['Wolves', 'Burnley'], ['Brentford', 'Sunderland']]
+const NAMES = [['Arsenal', 'Hull'], ['Chelsea', 'Leeds'], ['Everton', 'Fulham'], ['Wolves', 'Burnley'], ['Brentford', 'Sunderland'], ...Array.from({ length: 25 }, (_, i) => [`Home ${i}`, `Away ${i}`])]
 const day = (n, patch = (_i) => ({})) => slate(D, [{ key: 'football', name: 'Football', matches: NAMES.slice(0, n).map(([home, away], i) => match({
-  id: `m${i}`, home, away, tips: [], kickoffUtc: `${D}T15:00:00.000Z`, stats: { competition: { name: 'Premier League' }, rates: { ...RATES, lambda: 2.1 + i / 10 } }, ...patch(i),
+  id: `m${i}`, home, away, tips: [], kickoffUtc: `${D}T15:00:00.000Z`, stats: { competition: { name: 'Premier League' }, rates: { ...RATES, lambda: 2.1 + (i % 9) / 10 } }, ...patch(i),
 })) }])
 
 describe('season rates', () => {
@@ -63,14 +63,29 @@ describe('a combo', () => {
 })
 
 describe('combo tickets', () => {
-  it('take two and three matches, likeliest first, none twice in a size', () => {
-    const t = buildCombos(day(5), { now: NOW })
-    expect(t.map((x) => x.id)).toEqual([`${D}-combo2-1`, `${D}-combo2-2`, `${D}-combo3-1`])
+  // [matches of the day, tickets of two, tickets of three]: eight or more from four matches up (owner, 2026-12-28).
+  it.each([[1, 0, 0], [2, 1, 0], [3, 3, 1], [4, 4, 4], [5, 4, 4], [7, 4, 4], [9, 4, 4], [10, 5, 3], [15, 5, 5], [30, 5, 5]])('%i matches make %i of two and %i of three', (n, two, three) => {
+    const t = buildCombos(day(n), { now: NOW })
+    expect(t.map((x) => x.id)).toEqual([[2, two], [3, three]].flatMap(([size, count]) => Array.from({ length: count }, (_, i) => `${D}-combo${size}-${i + 1}`)))
+    const sets = t.map((x) => x.parts.map((p) => p.matchId).sort().join())
+    expect(new Set(sets).size).toBe(t.length) // no ticket twice
+    for (const x of t) expect(new Set(x.parts.map((p) => p.matchId)).size).toBe(x.size)
+    // A match is used again only to reach eight, and then as evenly as can be.
+    for (const size of [2, 3]) {
+      const uses = new Map()
+      for (const x of t) if (x.size === size) for (const p of x.parts) uses.set(p.matchId, (uses.get(p.matchId) ?? 0) + 1)
+      if (n >= 10) expect(Math.max(...uses.values())).toBe(1)
+      else if (n >= 4) expect(Math.max(...uses.values())).toBeLessThanOrEqual(Math.ceil((4 * size) / n) + 1)
+    }
+    expect(repeatsMatch(t)).toBe(t.length > 1) // matches of a pair are in a three as well
+  })
+  it('take the likeliest matches first, each estimated as a whole', () => {
+    const t = buildCombos(day(10), { now: NOW })
     for (const x of t) {
       expect(x.legs).toHaveLength(x.size * 3)
       expect(x.combinedProb).toBeCloseTo(x.parts.reduce((p, m) => p * m.prob, 1), 10)
     }
-    expect(new Set(t.slice(0, 2).flatMap((x) => x.parts.map((p) => p.matchId))).size).toBe(4)
+    expect(t.slice(0, 5).map((x) => x.combinedProb)).toEqual(t.slice(0, 5).map((x) => x.combinedProb).sort((a, b) => b - a))
   })
   it('leave out matches that started, are postponed or settled, have no stated start or no season behind them', () => {
     const bad = [{ kickoffUtc: `${D}T05:00:00Z` }, { postponed: { source: 'sa' } }, { result: { score: '1-0' } }, { kickoffUtc: null }]

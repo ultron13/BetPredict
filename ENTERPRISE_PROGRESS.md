@@ -1561,6 +1561,12 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **At least eight combo tickets (iteration 175, 2026-12-28; owner's request).** There were up to three tickets a size with no
+  match twice in a size, so six at most and one on 28 December (two matches). `pairings` (`shared/match-combos.mjs`) makes up to five
+  a size that way, then, below eight, pairs matches anew: the size with fewer tickets, the least used matches, the likeliest. Four matches
+  give 8, three give 4, two give 1. Combos cover 12 competitions, so a day with fewer than four such matches still has fewer.
+  The page says a match can be in several tickets, which then lose together; so in the combos' record, tickets of a quiet day
+  are not independent of each other (each selection is still counted once a size).
 - [x] **Failed sign-ups and late notices (iteration 174, 2026-12-28; G8 and G9).** `createUser` claimed the address for good, then
   wrote the account and its index entry separately, so a failure in between left "already registered" with no account. The claim now
   lasts 60 s and is made permanent in the same transaction as the account; a failed write gives it back at once. A notice's

@@ -76,9 +76,9 @@ function e2eSlate() {
   ])
   const at = new Date().toISOString()
   const base = { ...s, generatedAt: at, ingest: { finishedAt: at, providers: { model: { status: 'ok', count: 12, at }, sm: { status: 'ok', count: 2, at } } } }
-  // Combos (iteration 157): the first two football matches with a season behind them.
+  // Combos (iteration 157): the first four football matches with a season behind them.
   const rates = { lambda: 2.1, mu: 0.8, avgHome: 1.5, avgAway: 1.2, home: { games: 16, scored: 34, conceded: 12 }, away: { games: 16, scored: 14, conceded: 26 } }
-  const played = s.sports[0].matches.slice(0, 2).map((m) => ({ ...m, kickoffUtc: new Date(Date.now() + 3_600_000).toISOString(), stats: { competition: { name: 'Premier League' }, rates } }))
+  const played = s.sports[0].matches.slice(0, 4).map((m) => ({ ...m, kickoffUtc: new Date(Date.now() + 3_600_000).toISOString(), stats: { competition: { name: 'Premier League' }, rates } }))
   const combos = { builtAt: at, tickets: buildCombos({ slateDate: TODAY, sports: [{ key: 'football', matches: played }] }, { now: new Date() }) }
   return { ...base, combos, accumulators: buildAccumulators(base), accumulatorsMeta: { builtAt: at, ai: { status: 'skipped', count: 0 } } }
 }

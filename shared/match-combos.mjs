@@ -22,7 +22,10 @@ const MUST_ADD = 1.05
 /** Three selections less likely than this together are left out. */
 export const MIN_COMBO = 0.35
 export const COMBO_MATCHES = [2, 3]
-export const COMBO_TICKETS = 3
+/** Tickets of one size without using a match twice. */
+export const COMBO_TICKETS = 5
+/** Tickets a day at least, when enough matches can be paired (owner, 2026-12-28): four matches are. */
+export const MIN_TICKETS = 8
 
 /**
  * @typedef {{ home: number, away: number, hg: number, ag: number }} PastResult team ids and the 90-minute score
@@ -134,9 +137,44 @@ export function bestCombo(home, away, rates) {
   return best
 }
 
+/** Is a match in more than one of these tickets? They can then lose together. @param {ComboTicket[]} tickets */
+export function repeatsMatch(tickets) {
+  const ids = tickets.flatMap((t) => t.parts.map((p) => p.matchId))
+  return new Set(ids).size < ids.length
+}
+
+/** Every way to take `size` of the positions 0 to n - 1, in order. @param {number} n @param {number} size @returns {number[][]} */
+const choices = (n, size) => (size === 0 ? [[]] : choices(n, size - 1).flatMap((c) => Array.from({ length: n }, (_, i) => i).filter((i) => i > (c.at(-1) ?? -1)).map((i) => [...c, i])))
+
 /**
- * The day's combo tickets: per size, matches in order of their combo's chance, no match twice in a
- * size. Empty with fewer than two matches to choose from.
+ * Which of `n` matches, likeliest first, go into each ticket. First tickets that use no match twice
+ * in their size. A quiet day has too few for MIN_TICKETS that way, so matches are then paired anew:
+ * for the size with fewer tickets, the matches used least so far, then the likeliest.
+ * @param {number} n @returns {Map<number, number[][]>} by size
+ */
+function pairings(n) {
+  const bySize = new Map(COMBO_MATCHES.map((size) => [size, Array.from({ length: Math.min(COMBO_TICKETS, Math.floor(n / size)) }, (_, i) => Array.from({ length: size }, (_x, k) => i * size + k))]))
+  const count = () => [...bySize.values()].reduce((s, t) => s + t.length, 0)
+  if (count() >= MIN_TICKETS) return bySize
+  const left = new Map(COMBO_MATCHES.map((size) => [size, choices(n, size).filter((c) => !bySize.get(size)?.some((t) => t.join() === c.join()))]))
+  while (count() < MIN_TICKETS) {
+    const size = COMBO_MATCHES.filter((s) => left.get(s)?.length).sort((a, b) => (bySize.get(a)?.length ?? 0) - (bySize.get(b)?.length ?? 0))[0]
+    if (size === undefined) break
+    const tickets = bySize.get(size) ?? []
+    const uses = (/** @type {number} */ i) => tickets.filter((t) => t.includes(i)).length
+    // The matches' own order is by chance, so a lower sum of positions is a likelier ticket.
+    const rank = (/** @type {number[]} */ c) => [Math.max(...c.map(uses)), c.reduce((s, i) => s + uses(i), 0), c.reduce((s, i) => s + i, 0)]
+    const [next] = (left.get(size) ?? []).map((c) => ({ c, r: rank(c) })).sort((a, b) => a.r.reduce((d, x, k) => d || x - (b.r[k] ?? 0), 0))
+    if (!next) break
+    tickets.push(next.c)
+    left.set(size, (left.get(size) ?? []).filter((c) => c !== next.c))
+  }
+  return bySize
+}
+
+/**
+ * The day's combo tickets, matches in order of their combo's chance (see `pairings`). Empty with
+ * fewer than two matches to choose from.
  * @param {{ slateDate: string, sports?: Array<{ key: string, matches: Array<{ id: string, home: string, away: string, kickoff?: string | null,
  *   kickoffUtc?: string | null, result?: unknown, postponed?: unknown, stats?: unknown }> }> }} slate
  * @param {{ now: Date }} opts @returns {ComboTicket[]}
@@ -152,8 +190,8 @@ export function buildCombos(slate, { now }) {
     const match = { matchId: m.id, sport: 'football', home: m.home, away: m.away, kickoff: m.kickoff ?? null, kickoffUtc: m.kickoffUtc }
     return [{ part: { ...match, prob: combo.prob, goals: { lambda: stats.rates.lambda, mu: stats.rates.mu, rho: 0 }, competition: stats.competition?.name ?? null, records: { home: stats.rates.home, away: stats.rates.away } }, legs: combo.picks.map((p) => ({ ...match, ...p })) }]
   }).sort((a, b) => b.part.prob - a.part.prob || a.part.matchId.localeCompare(b.part.matchId))
-  return COMBO_MATCHES.flatMap((size) => Array.from({ length: Math.min(COMBO_TICKETS, Math.floor(found.length / size)) }, (_, i) => {
-    const chosen = found.slice(i * size, (i + 1) * size)
+  return [...pairings(found.length)].flatMap(([size, tickets]) => tickets.map((positions, i) => {
+    const chosen = found.filter((_, k) => positions.includes(k))
     const combinedProb = chosen.reduce((p, c) => p * c.part.prob, 1)
     return {
       id: `${slate.slateDate}-combo${size}-${i + 1}`, status: /** @type {const} */ ('built'), size, ticket: i + 1,
