@@ -35,7 +35,31 @@ cite their IDs (B-39, S-13, M-34, I-24, ...). They no longer track status:
 | `ROADMAP.md` | the go-live strategy (2026-12-07); its open items are below |
 | `CHANGELOG.md` | user-facing changes; still kept current |
 
-### From the full review of 2026-12-22 (fix these first)
+### From the full review of 2026-12-28 (iteration 166; fix these first)
+
+Four reviews in `docs/research/2026-12-28-*.md`: code (G1 to G13), UX and accessibility (U1 to U23), product
+features (13 ideas), go-live compliance (C1 to C19). "Confirmed" means checked again after the review, by running
+it or reading the code; the rest is as reported. Nothing let one account read another's data, and no path around
+a running break was found.
+
+| Order | Item | State |
+|---|---|---|
+| 1 | G3 (P2): a bet tracked while the account's list loads is lost with no message (`src/hooks/useSlip.js`); G11: the same when saving fails on the network | confirmed, ran it |
+| 2 | U1 (P1): Results' hit rate counts void picks as if they were lost (`rateN` in `src/lib/analytics.js`, `settled` in `slateKpis`) | confirmed; live on days with a void pick |
+| 3 | U2 (P1): a person's own bets are summed up by their wins ("Biggest win", "Best winning streak", "Latest win") without the losses; product idea 2 adds the matching figures | confirmed, read it |
+| 4 | C10: the assistant (`server/assistant.mjs`) and README send people to BeGambleAware.org, reported closed; point to the app's own page. C1: no "do not type personal details" warning in the assistant | confirmed, read it |
+| 5 | G1 (P1, taken as P2): picks that combine two things are graded on one part. None among the 4,766 picks the live site serves for 18 days was graded wrongly this way | confirmed, ran it |
+| 6 | G2 (P2): results carry no sport, so a football score can grade a basketball match. G4 (P2): the same pairing on consecutive days takes the first score; fix before The Odds API key is set | confirmed, ran it |
+| 7 | U4 to U13 (P2): focus after account forms, finding "What the numbers mean", phone tables, helplines, wording | reported, seen in a browser |
+| 8 | G5 to G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G8 to G11 ran again; the rest as reported |
+
+**For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
+assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
+for the lawyer, whether the accumulators notice is direct marketing (C4, C5) and whether a break is health information
+(C6). Also the owner's: a delay before a raised monthly limit applies (U21), a break without an account (U23).
+Most law and terms outside POPIA were read only as search extracts.
+
+### From the full review of 2026-12-22
 
 Four reviews in `docs/research/2026-12-22-*.md` (code, UX and accessibility, product features,
 go-live compliance). Items here were checked against the code; the files hold the rest (51 UX
@@ -1540,6 +1564,9 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Full review (iteration 166, 2026-12-28).** Four background agents reviewed the code, the pages, the product and the
+  go-live rules; the four files are in `docs/research/2026-12-28-*.md` and the ordered list is in the register above. The main
+  findings were run again or read in the code. No application code changed.
 - [x] **A break holds at the CDN for every spelling of an address (iteration 165, 2026-12-28).** Checked live after 164: with the
   break cookie the CDN still answered `/api/Slate`, `/api/slate%2F`, `/api/accumulators%2Fhistory`, and the function's own
   address (`/api`, `/api/index`, `/api/index.mjs` with `?__path=slate`). The redirect in `vercel.json` now covers every `/api`
