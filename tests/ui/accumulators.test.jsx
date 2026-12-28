@@ -274,6 +274,7 @@ describe('Accumulators page', () => {
     expect(writeText).toHaveBeenCalledWith(selectionsText(second, '2026-12-04'))
     expect(selectionsText(second, '2026-12-04').split('\n')[0]).toContain('ticket 2 · Fri 4 Dec')
     expect(selectionsText(second).split('\n')[0]).toContain('ticket 2')
+    expect(selectionsText(second).split('\n').at(-1)).toBe('An estimate, not a guarantee. 18+.') // iteration 179
 
     await userEvent.click(within(card).getByRole('button', { name: /Open in builder/ }))
     const [legs, label] = slip.loadLegs.mock.calls[0]

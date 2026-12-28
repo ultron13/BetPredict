@@ -412,7 +412,7 @@ and a `contradiction` warning, even where no goal model is available.
   (e.g. Home win + Over 2.5 at λ 1.6 / μ 1.1 / ρ −0.1 is 29.6 %, not 0.4777 × 0.5064 = 24.2 %).
   When a same-match group has no market goal model, no chance is shown rather than a wrong
   product. The summary also gives the **chance band** (≥ 50 %, 25–50 %, 10–25 %, 2–10 %, < 2 %)
-  and "1 in N" (N = round(1 / p)), the chance the prices imply (Π 1/price, margin included), and
+  and "1 in N" (N = round(1 / p)), the chance the prices imply (Π 1/price, margin included; none for legs of one match without the bookmaker's one price, as linked prices cannot be multiplied), and
   the bookmaker margin compounded over the legs, 1 − (1 − m)^N at a stated typical m = 5 % per
   leg (`shared/acca-math.mjs`, which also has the Poisson-binomial `kOfN`). The page warns about
   same-match legs (the combined odds still multiply their prices), legs with no price, and model

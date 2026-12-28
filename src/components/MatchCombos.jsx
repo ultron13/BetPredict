@@ -7,6 +7,7 @@ import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
+import { COPY_NOTE } from '../../shared/slip.mjs'
 import ShareTicket from './ShareTicket.jsx'
 import { SyncProblem } from './SyncNotice.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -26,6 +27,7 @@ const record = (/** @type {string} */ team, /** @type {SideRecord} */ r) => `${t
 export const comboText = (t, date) => [
   `BetPredict same-match combo, ${t.size} matches · ${fmtDateShort(date)} — estimated chance ${oneIn(t.combinedProb)}`,
   ...t.parts.map((p) => `${p.home} v ${p.away}: ${t.legs.filter((l) => l.matchId === p.matchId).map((l) => `${l.market} — ${l.pick}`).join(' + ')}`),
+  COPY_NOTE,
 ].join('\n')
 
 /** `shared`: a share link named this combo, so the page opens on it.

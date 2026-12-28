@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178 | as reported |
+| 8 | U15, U16 and U18 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 
@@ -1561,6 +1561,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Every copied bet ends with the warning, and no price-implied chance for linked legs (iteration 179, 2026-12-28; full review U17 and U14).**
+  `COPY_NOTE` ("An estimate, not a guarantee. 18+.", `shared/slip.mjs`) is the last line of a copied accumulator and combo, and of a
+  builder or assistant copy without combined odds, which had none either. `slipSummary` gives no `impliedChance` when legs share a match, unless the
+  bookmaker's one price (`totalOdds`) is given: it multiplied linked legs as if unrelated, beside "Estimated chance —". The builder,
+  the comparison and the assistant all read that field.
 - [x] **A missed daily job runs later the same day (iteration 178, 2026-12-28; full review G13).** The backup and the unused-account
   check have one call a day; a call that met the hourly run's lock answered 200 `skipped`, and nothing tried again until the next day.
   Vercel does not retry a failed or undelivered call either. New `POST /api/cron/<task>-missed` (`CRON_DAILY`, `server/cron.mjs`) runs

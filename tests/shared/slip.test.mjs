@@ -190,6 +190,12 @@ describe('slipSummary', () => {
     const e = slipSummary({ legs: [leg({ matchId: 'a', odds: null, prob: null })] })
     expect(e).toMatchObject({ impliedChance: null, riskBand: null, oneInN: null })
   })
+  it('legs of one match have no price-implied chance, unless the bookmaker gave one price for the bet (iteration 179)', () => {
+    const legs = [leg({ matchId: 'a', userOdds: 2 }), leg({ matchId: 'a', market: 'Total Goals', pick: 'Over 2.5', userOdds: 2 }), leg({ matchId: 'b', userOdds: 2 })]
+    expect(slipSummary({ legs }).impliedChance).toBeNull()
+    expect(slipSummary({ legs, totalOdds: 5 }).impliedChance).toBeCloseTo(0.2, 12)
+    expect(slipSummary({ legs: legs.slice(1) }).impliedChance).toBeCloseTo(0.25, 12)
+  })
   it('B-1: fair prices carry no bookmaker margin and imply nothing of their own', () => {
     const fair = [leg({ matchId: 'a' }), leg({ matchId: 'b', oddsKind: 'estimate' })]
     expect(slipSummary({ legs: fair })).toMatchObject({ bookPriced: 0, impliedChance: null, compoundedMargin: null })
@@ -373,9 +379,10 @@ describe('autoBuild', () => {
 describe('slipText and sanitizeSlip', () => {
   it('writes a plain-text slip with prices and returns', () => {
     const text = slipText({ legs: [leg({ userOdds: 2.5 }), leg({ matchId: 'x', odds: null })], stake: 10 }, { currency: 'R' })
-    expect(text).toBe('BetPredict accumulator — 2 selections\n1. A v B: Match Result — A to win @ 2.50\n2. A v B: Match Result — A to win')
+    expect(text).toBe('BetPredict accumulator — 2 selections\n1. A v B: Match Result — A to win @ 2.50\n2. A v B: Match Result — A to win\nAn estimate, not a guarantee. 18+.')
     expect(slipText({ legs: [leg()], stake: 10 }, { currency: 'R' })).toBe('BetPredict accumulator — 1 selection, combined odds 2.00\n1. A v B: Match Result — A to win @ 2.00\nStake R10.00 → potential return R20.00\nCombined odds multiply the prices as if the selections were independent. An estimate, not a guarantee. 18+.')
     expect(slipText({ legs: [leg()] })).not.toContain('Stake')
+    expect(slipText({ legs: [leg({ odds: null })] }).split('\n').at(-1)).toBe('An estimate, not a guarantee. 18+.') // no combined odds: still the warning (iteration 179)
   })
   it('keeps known fields with bounded values only', () => {
     const raw = {
