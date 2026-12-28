@@ -9,7 +9,7 @@ import express from 'express'
 import helmet from 'helmet'
 import { permissionsPolicy, PERMISSIONS_POLICY, HELMET_OPTIONS } from '../../server/security-headers.mjs'
 import request from 'supertest'
-import { CRON_TASKS_DEFERRED, CRON_DIRECT } from '../../server/cron.mjs'
+import { CRON_TASKS_DEFERRED, CRON_DAILY, CRON_DIRECT } from '../../server/cron.mjs'
 import { BREAK_COOKIE } from '../../server/auth.mjs'
 import { PAGE_PATHS } from '../../shared/pages.mjs'
 
@@ -156,10 +156,10 @@ function firings(expr) {
 
 describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
   const entries = Object.entries(config.schedules ?? {})
-  const paths = [...CRON_TASKS_DEFERRED, ...CRON_DIRECT].map((t) => `/api/cron/${t}`)
+  const paths = [...CRON_TASKS_DEFERRED, ...CRON_DIRECT, ...CRON_DAILY.map((t) => `${t}-missed`)].map((t) => `/api/cron/${t}`)
 
   it('call only existing cron endpoints, in the slate time zone, with the defaults Hobby allows', () => {
-    expect(entries.length).toBe(7)
+    expect(entries.length).toBe(9)
     for (const [, s] of entries) {
       expect(Object.keys(s).sort()).toEqual(['path', 'schedule', 'timezone'])
       expect(s.timezone).toBe('Africa/Johannesburg')
@@ -212,6 +212,15 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
     expect(f.every((m) => m % 1440 === 4 * 60 + 45)).toBe(true)
   })
 
+  it('a daily job that did not run is tried again hourly, five times the same morning (iteration 178)', () => {
+    for (const task of CRON_DAILY) {
+      const [first] = firings(config.schedules[`${task}-daily`].schedule)
+      const f = firings(config.schedules[`${task}-missed`].schedule)
+      expect(f.filter((m) => m < 1440)).toEqual([1, 2, 3, 4, 5].map((h) => first + h * 60))
+      expect(f).toHaveLength(31 * 5)
+    }
+  })
+
   it('notices to phones run twice an hour, so every match has a run in the hour before it, jitter included', () => {
     const f = firings(config.schedules['notices-half-hourly'].schedule)
     expect(Math.max(...f.slice(1).map((m, i) => m - f[i]))).toBe(30)
@@ -219,7 +228,7 @@ describe('V-6 schedules (Vercel Schedules, Hobby plan)', () => {
 
   it('all runs in a 31-day month stay under the 5,000 runs per billing period', () => {
     const total = entries.reduce((n, [, s]) => n + firings(s.schedule).length, 0)
-    expect(total).toBe(744 + 744 + 496 + 620 + 31 + 31 + 1488)
+    expect(total).toBe(744 + 744 + 496 + 620 + 31 + 31 + 310 + 1488)
     expect(total).toBeLessThan(5000)
   })
 })

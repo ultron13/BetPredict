@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- A daily backup that could not run is made later the same morning; it was skipped until the next day.
 - **Two-step sign-in.** Two recovery codes used at the same moment are now both used up; one could work again a day later. A code
   used while you turn two-step sign-in off no longer turns it back on.
 - The accumulator builder and the assistant no longer put the same selection in twice when you replace one, which made the total

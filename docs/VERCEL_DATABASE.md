@@ -134,7 +134,9 @@ needs a verified backup taken the same day and the owner's written approval (20.
 - **How:** the `backup-daily` schedule (04:15 Africa/Johannesburg) calls
   `POST /api/cron/backup` (`server/backup.mjs`). It dumps every key, uploads
   `redis/redis-<UTC time>.ndjson` and its `.sha256` (private, never overwritten), and keeps
-  the newest **30**.
+  the newest **30**. If it did not succeed, `backup-missed` tries again hourly from 05:15 to
+  09:15 (iteration 178). A call to `/api/cron/backup` itself always makes a new copy, unless the
+  answer is `skipped` (`locked`): then call again.
 - **Proven 2026-12-10:**
   - backup on production 200 in 1.9 s, 24 keys, 1.8 MB;
   - downloaded with `npm run redis:backup-fetch`;

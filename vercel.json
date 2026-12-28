@@ -132,10 +132,20 @@
       "timezone": "Africa/Johannesburg",
       "path": "/api/cron/backup"
     },
+    "backup-missed": {
+      "schedule": "15 5-9 * * *",
+      "timezone": "Africa/Johannesburg",
+      "path": "/api/cron/backup-missed"
+    },
     "accounts-daily": {
       "schedule": "45 4 * * *",
       "timezone": "Africa/Johannesburg",
       "path": "/api/cron/accounts"
+    },
+    "accounts-missed": {
+      "schedule": "45 5-9 * * *",
+      "timezone": "Africa/Johannesburg",
+      "path": "/api/cron/accounts-missed"
     },
     "notices-half-hourly": {
       "schedule": "11,41 * * * *",

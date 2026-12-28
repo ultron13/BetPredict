@@ -14,12 +14,19 @@
 import { createHash, timingSafeEqual, randomUUID } from 'node:crypto'
 import express from 'express'
 import { decideSteps } from './auto-update.mjs'
+import { localDate, slateZone } from '../shared/dates.mjs'
 
 export const CRON_TASKS = ['fetch', 'settle', 'accounts']
 // On Vercel the fetch defers the AI summaries to their own step (V-5); the container route
 // writes them during the fetch, so it has no such task.
 // It also has `backup` (V-12): a daily copy of Redis into the private Blob store.
 export const CRON_TASKS_DEFERRED = [...CRON_TASKS, 'summaries', 'backup']
+// Once a day, so a run skipped at the lock, failed or never delivered was lost until the next day
+// (code review G13). `/api/cron/<task>-missed` runs the task only when it has not succeeded on this
+// local day; the schedules call it hourly after the daily run. The plain path always runs, as when
+// someone wants a backup before a risky change.
+export const CRON_DAILY = ['backup', 'accounts']
+const MISSED = '-missed'
 // Run by themselves (iteration 151): they change no slate, so they neither wait for the refresh lock nor
 // hold it up, and twice an hour they would crowd the other runs out of the job list. Each run is logged.
 export const CRON_DIRECT = ['notices']
@@ -47,7 +54,8 @@ export function bearerMatches(header, secret) {
 /**
  * The job record calls a run makes (scripts/lib/db.mjs).
  * @typedef {{ createJob(type: string, meta?: object): Promise<{ id: string | number }>,
- *   finishJob(id: string | number, patch: { status: string, error: string | null }): Promise<unknown> }} CronDb
+ *   finishJob(id: string | number, patch: { status: string, error: string | null }): Promise<unknown>,
+ *   lastSuccessfulJob?(type: string): Promise<{ startedAt: string } | null> }} CronDb
  */
 
 /**
@@ -64,8 +72,20 @@ export function bearerMatches(header, secret) {
  */
 export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, direct = {}, now = () => new Date(), minutes = CRON_FRESH_MINUTES, lockTtlMs = CRON_LOCK_TTL_MS, log = () => {}, afterRun = null }) {
   const r = express.Router()
+  /** Whether a run of `task` started on this local day succeeded; false when that cannot be read. @param {string} task */
+  const doneToday = async (task) => {
+    try {
+      const last = await (await getDb()).lastSuccessfulJob?.(`cron:${task}`)
+      return Boolean(last) && localDate(new Date(last?.startedAt ?? 0), slateZone()) === localDate(now(), slateZone())
+    } catch (e) {
+      log('warn', 'cron_last_run_unknown', { task, error: /** @type {Error} */ (e).message })
+      return false
+    }
+  }
   r.post('/:task', async (req, res) => {
-    const task = req.params.task
+    const catchUp = req.params.task.endsWith(MISSED)
+    const task = catchUp ? req.params.task.slice(0, -MISSED.length) : req.params.task
+    if (catchUp && !CRON_DAILY.includes(task)) return res.status(404).json({ error: 'not_found' })
     const alone = Object.hasOwn(direct, task) ? direct[task] : null
     if (!alone && !tasks.includes(task)) return res.status(404).json({ error: 'not_found' })
     res.set('Cache-Control', 'no-store')
@@ -94,9 +114,10 @@ export function cronRouter({ secret, store, getDb, runStep, tasks = CRON_TASKS, 
     try {
       locked = await store.acquireLock(CRON_LOCK, owner, lockTtlMs)
       if (!locked) {
-        log('info', 'cron_skipped', { task, reason: 'locked' })
+        log(CRON_DAILY.includes(task) ? 'warn' : 'info', 'cron_skipped', { task, reason: 'locked' })
         return res.json({ task, status: 'skipped', reason: 'locked' })
       }
+      if (catchUp && await doneToday(task)) return res.json({ task, status: 'skipped', reason: 'done' })
       if (task === 'fetch') {
         const dates = await store.listDates()
         const latest = /** @type {import('./auto-update.mjs').LatestSlate | null} */ (dates[0] ? await store.getSlate(dates[0]) : null)
