@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- A sign-up that failed half-way no longer blocks its email address with "already registered".
+- A notice for a phone that is switched off is no longer delivered after 23:00, nor accumulators once their day is over.
 - **Taking a break.** Two breaks chosen at the same moment, say on two devices, now always leave the longer one. Too many wrong
   passwords or codes no longer stop you from starting a break.
 - A bet tracked while your list is still loading, or while the connection is down, is kept and saved again. If it is not
