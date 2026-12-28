@@ -6,7 +6,7 @@ import { EmptyState, ICON } from './ui.jsx'
 import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
-import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
+import { MIN_GAMES, comboSlipLegs, repeatsMatch } from '../../shared/match-combos.mjs'
 import ShareTicket from './ShareTicket.jsx'
 import { SyncProblem } from './SyncNotice.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
@@ -58,8 +58,9 @@ function ComboCard({ ticket: t, slate, go, shared }) {
         </div>
         <ResultBadge status={grade.status} />
       </header>
+      {/* A group, not a region: the same match can be in several tickets, and landmarks need names of their own. */}
       {t.parts.map((p) => (
-        <section key={p.matchId} className="combo-match" aria-label={`${p.home} v ${p.away}`}>
+        <div key={p.matchId} role="group" className="combo-match" aria-label={`${p.home} v ${p.away}`}>
           <h3>{p.home} v {p.away} <span className="num"><small className="muted">fair odds</small> {fmtOdds(Math.round(100 / p.prob) / 100)}</span></h3>
           <p className="muted">{[p.competition, fmtKickoff(p), `all three ${pct(p.prob)}`].filter(Boolean).join(' · ')}</p>
           <ul>
@@ -68,7 +69,7 @@ function ComboCard({ ticket: t, slate, go, shared }) {
             ) : null))}
           </ul>
           <p className="muted">This season. {record(p.home, p.records.home)}. {record(p.away, p.records.away)}.</p>
-        </section>
+        </div>
       ))}
       <div className="acca-actions">
         <button type="button" className="btn" onClick={copy}>{msg === 'Copied' ? <Check {...ICON} /> : <Copy {...ICON} />} {msg || 'Copy selections'}</button>
@@ -106,6 +107,7 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>
+      {repeatsMatch(tickets) && <p className="toolbar-note">{tickets.length} tickets. A match can be in more than one ticket: if one of its selections loses, all of those tickets lose.</p>}
       {asked && !tickets.some(isAsked) && <p className="toolbar-note" role="note">The {asked.size}-match combo, ticket {asked.ticket}, is not here. A combo is withdrawn if one of its matches is taken off the list.</p>}
       {tickets.length ? tickets.map((t) => <ComboCard key={t.id} ticket={t} slate={slate} go={go} shared={isAsked(t)} />) : today && slate.slateDate > today ? (
         <EmptyState title="Combos are posted on the day">

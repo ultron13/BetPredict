@@ -563,6 +563,7 @@ test('combos: three selections per match, no sideways scroll, no accessibility f
   await expect(page).toHaveURL(/view=combos/)
   const card = page.getByRole('article', { name: '2-match combo · Ticket 1' })
   await expect(card.getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByRole('article', { name: /-match combo · Ticket/ })).toHaveCount(8) // from four matches (iteration 175)
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
