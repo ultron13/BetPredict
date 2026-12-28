@@ -128,8 +128,8 @@ export async function jsonBody(value) {
 // Public data (slates, dates, stats, history): browsers keep 30 s; the Vercel CDN keeps a
 // minute and serves the last copy for up to 5 more while it refreshes (2026-12-12: without it
 // every request reached the function, 0.4-5 s). Only 200s set it; errors are never cached.
-// A route that sends this must be in vercel.json's redirect for browsers on a break: the CDN
-// answers from its cache without the break check below (iteration 164; a test compares them).
+// The CDN answers from its cache without the break check below, so vercel.json sends a browser
+// on a break to /api/on-break first (iterations 164 and 165; a test compares the two).
 export const PUBLIC_CACHE = { 'Cache-Control': 'public, max-age=30', 'CDN-Cache-Control': 'max-age=60, stale-while-revalidate=300' }
 
 /** @param {Request} req @param {Response} res @param {Body} body */

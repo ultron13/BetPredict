@@ -54,8 +54,16 @@ describe('V-1 vercel.json', () => {
     const cached = app.split(/\n {2}app\.(?=get\()/).slice(1).filter((r) => r.includes('PUBLIC_CACHE')).map((r) => /^get\('([^']+)'/.exec(r)?.[1] ?? '')
     expect(cached.length).toBeGreaterThanOrEqual(7)
     for (const p of cached) expect(matches(rule.source, p), p).toBe(true)
-    // Not the way out: signing in or out, the service checks, or where it sends them.
-    for (const p of ['/api/on-break', '/api/auth/session', '/api/auth/logout', '/api/health', '/api/stats/x', '/']) expect(matches(rule.source, p), p).toBe(false)
+    // Live 2026-12-28 (iteration 165): the cache also answered these spellings of the same addresses,
+    // so the rule refuses everything but what a break leaves open, not a list of addresses.
+    for (const p of ['/api', '/api/', '/api/index', '/api/index.mjs', '/api/Slate', '/api/slate/', '/api/slate%2F', '/api/accumulators%2Fhistory', '/api/accumulators', '/api/healthy', '/api/authors']) {
+      expect(matches(rule.source, p), p).toBe(true)
+    }
+    // Open: signing in or out, the admin console, the schedules, and what the server's own check lets through.
+    const open = [...(/EXCLUSION_OPEN = new Set\(\[([^\]]+)\]/.exec(app)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
+    expect(open).toContain('/api/health')
+    for (const p of [...open, '/api/on-break', '/api/share', '/api/auth/session', '/api/auth/logout', '/api/admin/users', '/api/cron/settle']) expect(matches(rule.source, p), p).toBe(false)
+    for (const p of ['/', '/share', '/apiary', '/predictions', '/assets/api.js']) expect(matches(rule.source, p), p).toBe(false)
   })
 
   // 2026-12-13: on production a missing /assets file (an old bundle name after a deploy) was

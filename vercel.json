@@ -9,7 +9,7 @@
   },
   "redirects": [
     {
-      "source": "/api/(slate|dates|sports|stats|backtest|source-record|accumulators/history)",
+      "source": "/(api(?:$|/(?!(?:auth|admin|cron)/|(?:health|live|metrics|client-errors|assistant/stop|share|on-break)$)).*)",
       "has": [
         {
           "type": "cookie",
