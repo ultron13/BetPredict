@@ -1541,11 +1541,15 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The keyboard keeps its place when an item is removed (iteration 163, 2026-12-28).** The other half of 162. After a
+  removal the focus goes to the item beside it (`besideItem`), and to the list's title when it was the last: selections,
+  saved accumulators and conversations. It goes to the item and not to its delete button, so Enter held down does not go on
+  deleting. Also: Clear and Undo when they switch themselves off, a dismissed notice, an unfollowed team, the assistant's
+  undo, and a conversation's rename.
 - [x] **The keyboard keeps its place when a pressed button gives way (iteration 162, 2026-12-28).** Measured: after *Track as
   placed* (accumulators, combos, builder) and after saving or cancelling a form in the tracker, the focus was on the page's
   body. `useFocusAfter` moves it after the next render: to *View in Bet tracker*, described by the "Tracked" text; or to the
-  button that opened the form, else that bet's row, else the list's filter. Not covered: buttons that remove their own row
-  (a selection in the builder, a saved accumulator).
+  button that opened the form, else that bet's row, else the list's filter. Buttons that remove their own row: iteration 163.
 - [x] **A number that was not used stays with its bet (iteration 161, 2026-12-28).** Found in review of 160: an unusable stake
   or price stayed in its box, with its message, when another bet with that box empty was opened, because the empty value had
   not changed. `useSlip` now counts each time another slip takes this one's place (`loads`: open, clear, undo, loaded legs,

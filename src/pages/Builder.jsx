@@ -18,9 +18,10 @@ import { compoundedMargin } from '../../shared/acca-math.mjs'
 import { oneIn } from '../../shared/accumulators.mjs'
 import { sportMeta, SPORT_ORDER } from '../lib/catalog.js'
 import { fmtDateTime, fmtProb, fmtDateShort, fmtKickoff } from '../lib/format.js'
-import { useFocusAfter } from '../hooks/useFocusAfter.js'
+import { besideItem, useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useFmtOdds, useOddsFormat } from '../hooks/useOddsFormat.js'
 import { legStart, legDate, kickoffLabel, matchesQuery } from '../lib/matches.js'
+import './builder.css'
 
 /**
  * @typedef {import('../hooks/useSlip.js').SlipState} SlipApi
@@ -106,9 +107,9 @@ function NumberField({ label, value, min, max, onCommit, placeholder, className 
 
 /**
  * @param {{ leg: import('../hooks/useSlip.js').SlipLeg, index: number, grade: string, slate: Slate | null,
- *   slipApi: SlipApi }} props
+ *   slipApi: SlipApi, onRemove: (key: string, button: Element) => void }} props
  */
-function LegRow({ leg, index, grade, slate, slipApi }) {
+function LegRow({ leg, index, grade, slate, slipApi, onRemove }) {
   // A slip's legs always carry these (sanitizeSlip and the builder set them); '' only satisfies the types.
   const key = leg.key ?? ''
   const sport = leg.sport ?? ''
@@ -132,7 +133,7 @@ function LegRow({ leg, index, grade, slate, slipApi }) {
           {legNote(leg.market) && <p className={`leg-note ${isHighUncertainty(leg.market) ? 'tag-uncertain' : ''}`}>{legNote(leg.market)}</p>}
         </div>
         <ResultBadge status={grade} />
-        <IconButton icon={Trash2} label={`Remove ${leg.home} v ${leg.away}`} onClick={() => slipApi.remove(key)} />
+        <IconButton icon={Trash2} label={`Remove ${leg.home} v ${leg.away}`} onClick={(e) => onRemove(key, e.currentTarget)} />
       </div>
       <div className="leg-fields">
         {alternatives.length > 1 ? (
@@ -180,6 +181,16 @@ function SlipPanel({ slate, slipApi, slates, go }) {
   const doSave = (/** @type {boolean} */ asNew) => { slipApi.save({ asNew }); setSaved(true); setJustTracked(false) }
   const focusAfter = useFocusAfter()
   const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
+  const titleRef = useRef(/** @type {HTMLHeadingElement | null} */ (null))
+  const removeLeg = (/** @type {string} */ key, /** @type {Element} */ button) => {
+    focusAfter(besideItem(button, () => titleRef.current))
+    slipApi.remove(key)
+  }
+  // Undo and Clear switch themselves off when nothing is left for them, and a button that is off loses the focus.
+  const keepFocus = (/** @type {import('react').MouseEvent<HTMLElement>} */ e) => {
+    const button = /** @type {HTMLButtonElement} */ (e.currentTarget)
+    focusAfter(() => (button.disabled ? titleRef.current : null))
+  }
   // One step from slip to tracked bet: save it, then mark it as placed.
   const saveAndTrack = () => {
     focusAfter(() => viewRef.current)
@@ -191,13 +202,13 @@ function SlipPanel({ slate, slipApi, slates, go }) {
     <section className="panel slip" aria-labelledby="slip-title">
       <header className="panel-head">
         <div>
-          <h2 id="slip-title" className="panel-title">Your accumulator</h2>
+          <h2 id="slip-title" ref={titleRef} className="panel-title">Your accumulator</h2>
           <p className="panel-meta">{slip.legs.length} of {MAX_LEGS} selections{editing ? ` · editing “${slip.name}”` : ''}</p>
         </div>
         <div className="panel-actions">
-          <IconButton icon={Undo2} label="Undo last change" onClick={slipApi.undo} disabled={!slipApi.canUndo} />
+          <IconButton icon={Undo2} label="Undo last change" onClick={(e) => { keepFocus(e); slipApi.undo() }} disabled={!slipApi.canUndo} />
           <IconButton icon={msg === 'Copied' ? Check : Copy} label="Copy selections" onClick={() => copy(slipText(slip, { currency: slip.currency, fmtOdds }))} disabled={!slip.legs.length} />
-          <IconButton icon={Trash2} label="Clear accumulator" onClick={slipApi.clear} disabled={!slip.legs.length} />
+          <IconButton icon={Trash2} label="Clear accumulator" onClick={(e) => { keepFocus(e); slipApi.clear() }} disabled={!slip.legs.length} />
         </div>
       </header>
       <span className="sr-only" role="status" aria-live="polite">{msg}</span>
@@ -210,7 +221,7 @@ function SlipPanel({ slate, slipApi, slates, go }) {
       ) : (
         <>
           <ol className="legs" aria-label="Selections">
-            {slip.legs.map((l, i) => <LegRow key={l.key} leg={l} index={i} grade={grades[i]} slate={slate} slipApi={slipApi} />)}
+            {slip.legs.map((l, i) => <LegRow key={l.key} leg={l} index={i} grade={grades[i]} slate={slate} slipApi={slipApi} onRemove={removeLeg} />)}
           </ol>
 
           <dl className="acca-figures slip-figures">
@@ -403,6 +414,7 @@ const CURRENT = '__current__'
 
 /** @param {{ slipApi: SlipApi, slates: Slates }} props */
 function SavedList({ slipApi, slates }) {
+  const focusAfter = useFocusAfter()
   const fmtOdds = useFmtOdds()
   const { saved, slip } = slipApi
   const [picked, setPicked] = useState(/** @type {string[]} */ ([]))
@@ -462,7 +474,7 @@ function SavedList({ slipApi, slates }) {
                   />
                   <IconButton icon={FolderOpen} label={`Open ${s.name}`} onClick={() => slipApi.open(s.id)} />
                   <IconButton icon={CopyPlus} label={`Duplicate ${s.name}`} onClick={() => slipApi.duplicate(s.id)} />
-                  <IconButton icon={Trash2} label={`Delete ${s.name}`} onClick={() => slipApi.removeSaved(s.id)} />
+                  <IconButton icon={Trash2} label={`Delete ${s.name}`} onClick={(e) => { focusAfter(besideItem(e.currentTarget, () => document.getElementById('saved-title'))); slipApi.removeSaved(s.id) }} />
                 </td>
               </tr>
             )

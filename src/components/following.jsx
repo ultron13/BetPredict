@@ -1,9 +1,11 @@
 // Followed teams and competitions: the buttons on an opened match, the "Following" filter and the
 // Overview panel. Loaded by follow.jsx when one is needed.
+import { useRef } from 'react'
 import { Star, X } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
 import NoticeSwitch from './NoticeSwitch.jsx'
 import { ResultBadge } from './predictions.jsx'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { useFollowed, isFollowed, hasFollowed, toggleFollow } from '../hooks/useFollowed.js'
 
 /** @typedef {import('../lib/matches.js').ViewMatch} ViewMatch */
@@ -30,13 +32,15 @@ export function FollowButtons({ match: m }) {
  */
 export function FollowingFilter({ matches, on, onChange }) {
   const list = useFollowed()
+  const focusAfter = useFocusAfter()
+  const switchRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
   return (
     <div className="toolbar">
-      <button type="button" className={`btn ${on ? 'btn--primary' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>
+      <button ref={switchRef} type="button" className={`btn ${on ? 'btn--primary' : ''}`} aria-pressed={on} onClick={() => onChange(!on)}>
         <Star {...ICON} size={14} /> Following <span className="num">({matches.filter((m) => hasFollowed(list, m)).length})</span>
       </button>
       {on && list.map((t) => (
-        <button key={`${t.kind}|${t.sport}|${t.name}`} type="button" className="btn btn--ghost" aria-label={`Unfollow ${t.name}`} onClick={() => toggleFollow(t.sport, t.name, t.kind)}>
+        <button key={`${t.kind}|${t.sport}|${t.name}`} type="button" className="btn btn--ghost" aria-label={`Unfollow ${t.name}`} onClick={() => { focusAfter(() => switchRef.current); toggleFollow(t.sport, t.name, t.kind) }}>
           {t.name} <X {...ICON} size={14} />
         </button>
       ))}
