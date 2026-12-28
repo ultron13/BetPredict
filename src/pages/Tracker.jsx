@@ -22,6 +22,19 @@ import { toCsv, downloadText } from '../lib/csv.js'
 import './tracker.css'
 
 /**
+ * "0 won · 0 lost · 4 pending": how a bet's selections stand; won and lost always, the rest when there are any.
+ * @param {Record<string, number>} n
+ */
+export const legCounts = (n) => ['won', 'lost', 'half-won', 'half-lost', 'void', 'pending'].filter((g, i) => i < 2 || n[g]).map((g) => `${n[g] ?? 0} ${g.replace('-', ' ')}`).join(' · ')
+/** The same for a tracked bet: a postponed selection, or one no results source covers, is still pending. @param {string[]} grades */
+const gradeCounts = (grades) => {
+  /** @type {Record<string, number>} */
+  const n = {}
+  for (const g of grades) { const k = g === 'postponed' || g === 'no_source' ? 'pending' : g; n[k] = (n[k] ?? 0) + 1 }
+  return legCounts(n)
+}
+
+/**
  * A placed bet as the tracker shows it: the saved slip, graded and settled (useTrackedBets).
  * @typedef {ReturnType<typeof useTrackedBets>[number]} Bet
  */
@@ -307,7 +320,7 @@ function MyBets({ slate, go }) {
                 <tr className={b.status === 'won' ? 'is-won' : ''}>
                   <td className="strong">{b.name}</td>
                   <td className="num">{fmtDateTime(b.placedAt)}</td>
-                  <td className="ta-r num">{b.grades.filter((g) => g === 'won').length}/{b.legs.length} won</td>
+                  <td className="ta-r num">{gradeCounts(b.grades)}</td>
                   <td className="ta-r num">
                     {b.summary.combinedOdds != null && b.totalOdds == null ? fmtOdds(b.summary.combinedOdds) : (
                       <button
@@ -612,7 +625,7 @@ function HistoryRow({ a, combo, loadLegs }) {
         <td><ResultBadge status={a.status} /></td>
         <td className="ta-r num" data-label="Fair odds">{fmtOdds(a.fairOdds)}</td>
         <td className="num" data-label="Chance">{oneIn(a.combinedProb)}</td>
-        <td className="num">{a.won} won · {a.lost} lost{a.void ? ` · ${a.void} void` : ''}{a.pending ? ` · ${a.pending} pending` : ''}</td>
+        <td className="num">{legCounts({ won: a.won, lost: a.lost, void: a.void, pending: a.pending })}</td>
         <td>
           <IconButton icon={open ? ChevronUp : ChevronDown} label={`${open ? 'Hide' : 'Show'} legs of ${which}`} data-tip={open ? 'Hide legs' : 'Show legs'} aria-expanded={open} onClick={() => setOpen(!open)} />
         </td>

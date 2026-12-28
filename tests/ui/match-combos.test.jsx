@@ -1,6 +1,6 @@
 // Iteration 157: the Combos view on the Accumulators page.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import Accumulators from '../../src/pages/Accumulators.jsx'
 import { buildCombos } from '../../shared/match-combos.mjs'
@@ -95,10 +95,25 @@ describe('Combos', () => {
     expect(lines.slice(1).join()).toMatch(/Arsenal v Hull: .+ \+ .+ \+ .+/)
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })
+  it('shows the day and the kind as two choices, one picked in each (iteration 180)', async () => {
+    const days = { today: D, setDate: vi.fn(), days: ['2026-12-05'], upcoming: [{ date: '2026-12-05', matches: 3, tickets: 2 }] }
+    const picked = (/** @type {string} */ group) => within(screen.getByRole('group', { name: group })).getAllByRole('button', { pressed: true }).map((b) => b.textContent)
+    show(slate(D, []), days)
+    expect(picked('Day')).toEqual([expect.stringMatching(/^Today/)])
+    expect(picked('Kind of accumulator')).toEqual(['Combos'])
+    cleanup()
+    show(slate(D, []), days, '')
+    expect(picked('Kind of accumulator')).toEqual(['Daily'])
+    cleanup()
+    // Mixed tickets span three days, so no single day is picked.
+    show(slate(D, []), days, 'view=mixed')
+    expect(picked('Kind of accumulator')).toEqual([expect.stringMatching(/^Mixed/)])
+    expect(within(screen.getByRole('group', { name: 'Day' })).queryByRole('button', { pressed: true })).toBeNull()
+  })
   it('says when there are none, and closes from the day bar', async () => {
     const setParams = show(slate(D, []), { today: D, setDate: vi.fn(), days: [D], upcoming: [] })
     expect(screen.getByText('No combos for this date')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Combos' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Daily' }))
     expect(setParams).toHaveBeenCalledWith({ size: null, ticket: null, view: null, batch: null })
   })
   it('opens from the day bar, on today when a coming day is shown', async () => {

@@ -7,6 +7,8 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- The bet tracker says "0 won · 0 lost · 4 pending" for a new bet, not "0/4 won".
+- *Accumulators* has two sets of buttons, one for the day and one for *Daily*, *Mixed* or *Combos*, instead of one with two lit.
 - Selections copied from an accumulator or a combo now end with "An estimate, not a guarantee. 18+.", as the builder's do.
 - The builder no longer shows "Chance the prices imply" for selections from the same match, unless you enter your bookmaker's one
   price for the bet: it was worked out as if they were unrelated.

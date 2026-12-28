@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { act, render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import Tracker, { sortBets, historyCsv } from '../../src/pages/Tracker.jsx'
+import Tracker, { legCounts, sortBets, historyCsv } from '../../src/pages/Tracker.jsx'
 import Builder from '../../src/pages/Builder.jsx'
 import { SlateContext } from '../../src/components/predictions.jsx'
 import { SlipContext, useSlipState, SAVED_KEY } from '../../src/hooks/useSlip.js'
@@ -334,6 +334,19 @@ describe('Bet tracker', () => {
     expect(within(mine).getByRole('button', { name: 'Record a cash-out for BetPredict 6-selection' })).toBeInTheDocument()
   })
 
+  it('counts what has been decided, so a new bet does not read as losing (iteration 180)', () => {
+    const at = (/** @type {string} */ id, /** @type {string} */ h) => leg(id, h, `${h} Rovers`, 2)
+    window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('n', 'New', [at('n1', 'Derby'), at('n2', 'Stoke')])]))
+    const s = testSlate()
+    render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
+    const row = within(screen.getByRole('table', { name: 'Tracked bets' })).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('0 won · 0 lost · 2 pending')
+    expect(row).not.toHaveTextContent('0/2')
+  })
+  it('names every way a selection can end', () => {
+    expect(legCounts({ won: 1, lost: 0, 'half-won': 1, 'half-lost': 2, void: 1, pending: 0 })).toBe('1 won · 0 lost · 1 half won · 2 half lost · 1 void')
+  })
+
   it('takes one price for a bet whose linked selections have none, and changes or removes it (iteration 158)', async () => {
     const legs = [leg('w', 'Arsenal', 'Chelsea', null), { ...leg('w', 'Arsenal', 'Chelsea', null), market: 'Total Goals', pick: 'Over 1.5' }]
     window.localStorage.setItem(SAVED_KEY, JSON.stringify([saved('c', 'Combo', legs)]))
@@ -341,7 +354,7 @@ describe('Bet tracker', () => {
     render(<Providers s={s}><Tracker slate={s} go={vi.fn()} /></Providers>)
     const mine = screen.getByRole('region', { name: 'My bets' })
     const row = () => within(within(mine).getByRole('table', { name: 'Tracked bets' })).getAllByRole('row')[1]
-    expect(row()).toHaveTextContent('2/2 won')
+    expect(row()).toHaveTextContent('2 won · 0 lost')
     expect(row()).not.toHaveTextContent('R350.00')
     await userEvent.click(within(mine).getByRole('button', { name: /^Add odds ?to Combo$/ }))
     const input = within(mine).getByLabelText('Total odds (decimal)')
