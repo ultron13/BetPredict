@@ -7,6 +7,7 @@ top of `ENTERPRISE_PROGRESS.md`.
 ## Unreleased (enterprise upgrade, see `ENTERPRISE_PROGRESS.md`)
 
 **Fixed**
+- During a break, a browser can no longer fetch predictions data that our host had cached.
 - Keyboard and screen-reader users keep their place after *Track as placed*, after closing a form in the Bet tracker, and after
   removing a selection, a saved accumulator, a conversation, a followed team or a notice; they
   were sent back to the top of the page.

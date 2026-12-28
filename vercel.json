@@ -7,6 +7,19 @@
       "includeFiles": "config/**"
     }
   },
+  "redirects": [
+    {
+      "source": "/api/(slate|dates|sports|stats|backtest|source-record|accumulators/history)",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "bp_break"
+        }
+      ],
+      "destination": "/api/on-break",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/:path*",
