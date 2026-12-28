@@ -1561,6 +1561,10 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Data sources says why the BetPredict Model is off (iteration 181, 2026-12-28; owner's question).** The row read "Not available", "No fitted
+  model yet", like a fault. It now says "Switched off for now" and "Still being tested. It gives chances only for leagues where tests show it
+  beats bookmakers' prices, and none has passed yet." Words only: the model, its gate and its 200-match rule are unchanged, as the
+  owner decided the same day to leave the model in its current state.
 - [x] **An open bet no longer reads as losing, and the day and the kind are two choices (iteration 180, 2026-12-28; full review U19 and U15).**
   The tracker said "0/4 won" for a new bet; it now counts won, lost, half won, half lost, void and pending (`legCounts`, shared with
   the history below it). On Accumulators "Today" and "Combos" were both on in one group named "Day": now a "Day" group and a

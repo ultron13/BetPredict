@@ -80,7 +80,7 @@ export const PROVIDERS = [
   {
     id: 'model', name: 'BetPredict Model', url: '', kind: 'model',
     // What the row says without model estimates; providerRows fills it in from the slate's own (S-1).
-    method: 'Platform-generated', sports: '—', supplies: 'No model probabilities on this slate',
+    method: '—', sports: 'Football', supplies: "BetPredict's own chances, worked out from past results",
     reportKey: 'model', tipSources: ['model'],
   },
 ]

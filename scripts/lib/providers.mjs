@@ -202,7 +202,7 @@ export function parseFixtures(html, sport, max = MAX_PER_SPORT) {
 // fitted model exists (A4 implied goals, A7 Dixon–Coles, A11 ratings) the model is
 // unavailable: it publishes no probabilities and no tips, and the UI says so. The
 // signature stays so a real model can be dispatched here by sport.
-export const MODEL_UNAVAILABLE_REASON = 'No fitted model yet: BetPredict publishes no model probabilities until one is validated.'
+export const MODEL_UNAVAILABLE_REASON = "Still being tested. It gives chances only for leagues where tests show it beats bookmakers' prices, and none has passed yet."
 
 /**
  * Model probabilities for a fixture. Football uses the published Dixon–Coles file (`model`,

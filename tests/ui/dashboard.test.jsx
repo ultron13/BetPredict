@@ -568,7 +568,7 @@ describe('S-1: the model row says what the slate shows', () => {
       { league: 'Eredivisie', tips: [] },
     ])).toMatchObject({ method: expect.stringMatching(/^Dixon–Coles model, fitted .*7 Dec/), sports: 'Football', supplies: 'Match probabilities and fair prices in Premier League, Serie A' })
     const none = row([{ league: 'Eredivisie', tips: [] }])
-    expect(none).toMatchObject({ supplies: 'No model probabilities on this slate' })
+    expect(none).toMatchObject({ supplies: "BetPredict's own chances, worked out from past results" })
     expect(JSON.stringify(none)).not.toMatch(/not yet fitted/i)
   })
 })

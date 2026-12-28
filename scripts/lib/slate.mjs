@@ -356,7 +356,7 @@ function modelReport(sportsOut, model, now) {
   const at = now.toISOString()
   const count = sportsOut.reduce((n, s) => n + s.matches.filter((m) => m.forecasts?.model).length, 0)
   if (count) return { status: 'ok', count, at, note: 'Dixon–Coles from football-data.co.uk results, in leagues where it beat the closing market' }
-  return { status: 'unavailable', count: 0, at, note: model ? 'No match today is in a league where the published model beat the market.' : MODEL_UNAVAILABLE_REASON }
+  return { status: 'unavailable', count: 0, at, note: model ? "No match today is in a league where tests show the model beats bookmakers' prices." : MODEL_UNAVAILABLE_REASON }
 }
 
 /**

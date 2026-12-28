@@ -93,7 +93,7 @@ describe('the slate with a published model (M12-3)', () => {
       const after = build(model)
       expect(after.sports).toEqual(before.sports)
       expect(after.totals).toEqual(before.totals)
-      expect(after.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/no match today is in a league where the published model beat the market/i) })
+      expect(after.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0, note: expect.stringMatching(/no match today is in a league where tests show the model beats bookmakers' prices/i) })
     }
     expect(before.sports[0].matches.every((m) => m.probsSource === 'unavailable' && !m.forecasts.model && !m.modelInfo)).toBe(true)
     expect(before.ingest.providers.model).toMatchObject({ status: 'unavailable', count: 0 })

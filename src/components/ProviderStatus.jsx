@@ -21,7 +21,7 @@ const STATUS = {
   restricted: { Icon: CirclePause, label: 'Off: terms of use' },
   skipped: { Icon: CirclePause, label: 'Not configured' }, // slates before B10
   inactive: { Icon: CirclePause, label: 'Inactive' },
-  unavailable: { Icon: CirclePause, label: 'Not available' }, // the model, until one is validated
+  unavailable: { Icon: CirclePause, label: 'Switched off for now' }, // the model, held back until it beats the market in a league; the note says so (iteration 181)
   // Items on the slate, and no record of the run that brought them.
   unrecorded: { Icon: CircleDashed, label: 'Run not recorded' },
   unreported: { Icon: CircleDashed, label: 'Not reported' },
