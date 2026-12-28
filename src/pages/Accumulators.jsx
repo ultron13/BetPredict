@@ -1,12 +1,13 @@
 // BetPredict's own accumulators: legs chosen from the slate's expert and model
 // predictions (see shared/accumulators.mjs), summarised by AI, graded from the ledger.
 import { slateZone, zonedToUtc, addDays } from '../../shared/dates.mjs'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { Copy, Check, Sparkles, Info, Calculator, Ticket } from 'lucide-react'
 import { ACCA_SIZES, ACCA_DEFAULT_SIZE, TICKETS_PER_SIZE, gradeAccumulator, oneIn, TIER_LABEL, probFromLabel, hasModelOn, shownTier } from '../../shared/accumulators.mjs'
 import { riskBand } from '../../shared/acca-math.mjs'
 import { RgLink, RgNotice } from '../components/rg.jsx'
 import { useSlipContext } from '../hooks/useSlip.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { Panel, EmptyState, ICON, AccuracyText, TableScroll } from '../components/ui.jsx'
 import { SourceBadge, ResultBadge } from '../components/predictions.jsx'
 import { sportMeta } from '../lib/catalog.js'
@@ -182,6 +183,9 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
   // A mixed ticket's later days load after the page (live 2026-12-14: a click in the first
   // seconds tracked 4 of 6 legs); a leg not found yet is never tracked as a shorter bet.
   const missing = acca.legs.length - slipLegs.length
+  const focusAfter = useFocusAfter()
+  const viewRef = useRef(/** @type {HTMLButtonElement | null} */ (null))
+  const trackedId = useId()
   const openInBuilder = () => {
     slip?.loadLegs(slipLegs, `BetPredict ${acca.size}-selection${ticketName}`)
     go?.('/builder')
@@ -239,7 +243,7 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
         )}
         {slip && <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={openInBuilder}><Calculator {...ICON} /> Open in builder</button>}
         {slip && !tracked && (
-          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => slip.track(slipLegs, name, { source: 'betpredict' })}>
+          <button type="button" className="btn" disabled={missing > 0} aria-describedby={missing > 0 ? `track-wait-${acca.size}-${acca.ticket ?? 1}` : undefined} onClick={() => { focusAfter(() => viewRef.current); slip.track(slipLegs, name, { source: 'betpredict' }) }}>
             <Ticket {...ICON} /> Track as placed
           </button>
         )}
@@ -250,8 +254,8 @@ export function AccumulatorCard({ acca, slate, go, others = null, batch = null }
         )}
         {slip && tracked && (
           <span className="acca-tracked">
-            <Ticket {...ICON} size={14} /> Tracked
-            {go && <button type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>View in Bet tracker</button>}
+            <Ticket {...ICON} size={14} /> <span id={trackedId}>Tracked</span>
+            {go && <button ref={viewRef} aria-describedby={trackedId} type="button" className="btn btn--ghost" onClick={() => go('/tracker')}>View in Bet tracker</button>}
           </span>
         )}
       </div>

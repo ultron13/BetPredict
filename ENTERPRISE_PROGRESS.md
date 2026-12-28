@@ -1541,6 +1541,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **The keyboard keeps its place when a pressed button gives way (iteration 162, 2026-12-28).** Measured: after *Track as
+  placed* (accumulators, combos, builder) and after saving or cancelling a form in the tracker, the focus was on the page's
+  body. `useFocusAfter` moves it after the next render: to *View in Bet tracker*, described by the "Tracked" text; or to the
+  button that opened the form, else that bet's row, else the list's filter. Not covered: buttons that remove their own row
+  (a selection in the builder, a saved accumulator).
 - [x] **A number that was not used stays with its bet (iteration 161, 2026-12-28).** Found in review of 160: an unusable stake
   or price stayed in its box, with its message, when another bet with that box empty was opened, because the empty value had
   not changed. `useSlip` now counts each time another slip takes this one's place (`loads`: open, clear, undo, loaded legs,

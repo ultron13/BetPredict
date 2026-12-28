@@ -9,7 +9,7 @@ export const ICON = { size: 16, strokeWidth: 1.75, 'aria-hidden': true }
 
 /**
  * Icon-only button with an accessible name and a visible tooltip on hover/focus.
- * @param {{ icon: import('lucide-react').LucideIcon, label: string, onClick?: () => void, active?: boolean, className?: string }
+ * @param {{ icon: import('lucide-react').LucideIcon, label: string, onClick?: (e: import('react').MouseEvent<HTMLElement>) => void, active?: boolean, className?: string }
  *   & Omit<import('react').ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>} props
  */
 export function IconButton({ icon: Icon, label, onClick, active, className = '', ...rest }) {

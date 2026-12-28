@@ -117,6 +117,7 @@
     "src/hooks/useAssistant.js",
     "src/hooks/useAuth.js",
     "src/hooks/useAutoRefresh.js",
+    "src/hooks/useFocusAfter.js",
     "src/hooks/useFocusTrap.js",
     "src/hooks/usePaletteShortcut.js",
     "src/hooks/useRouter.js",
