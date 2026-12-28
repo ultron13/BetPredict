@@ -121,6 +121,8 @@ Drafts exist for privacy, terms, cookies and the PAIA manual. Sign in and open *
 
 ## 6. Final checks, in the last week
 
+- [ ] **6.0** An independent audit says nothing Critical or High is open. In a **new** session, ask Claude for a release audit
+  (`.claude/skills/release-audit/`): it reports and changes nothing, and sends you the report. *You, then Claude*
 - [ ] **6.1** Restore the newest backup into an empty database and compare ([BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md)). *Claude*
 - [ ] **6.2** `npm run verify`, all browser tests and `npm run smoke:prod` pass on the version going live. *Claude*
 - [ ] **6.3** Use it on your own phone and a computer: register, save a bet, get a notice with the site closed, download

@@ -1,6 +1,6 @@
 ---
 name: betpredict-full-review
-description: Run a comprehensive review of BetPredict with four background research agents (code review, UX and accessibility, product features against competitors, go-live compliance), then merge their findings into the register in ENTERPRISE_PROGRESS.md. Use when the user asks for a full review, an audit, "what can we still add or improve", or research before go-live.
+description: Run a comprehensive review of BetPredict with four background research agents (code review, UX and accessibility, product features against competitors, go-live compliance), then merge their findings into the register in ENTERPRISE_PROGRESS.md. Use when the user asks for a full review, "what can we still add or improve", or research before go-live. For a verdict on whether it is ready to release, use release-audit.
 ---
 
 # Full review with research agents

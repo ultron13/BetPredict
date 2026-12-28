@@ -1172,6 +1172,9 @@ screenshot in `e2e/.results/` (ignored by git). A different port: `E2E_PORT=4400
 
 ### Agent skills (Claude Code)
 
+The project's own skills (`betpredict-*`, `release-audit`, `maintain-skills`) are listed in
+`.claude/skills/README.md`; `tests/scripts/skills.test.mjs` fails when one names a file or command that is gone.
+
 The repo ships seven agent skills: agent-browser, ai-research-reproduction, brainstorming,
 claude-handoff, find-skills, frontend-design and research. They exist in two copies:
 
