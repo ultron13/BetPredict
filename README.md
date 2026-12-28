@@ -349,7 +349,7 @@ code or an outbound bet action.
   A tracked combo (`comboSlipLegs`) has no leg prices, as linked prices cannot be multiplied: the
   person adds their bookmaker's one price for the bet (`totalOdds`, iteration 158).
 - UI: *Predictions* and *Accumulators* have a **Today · Tomorrow · {day after}** switch. A day
-  is offered once previews exist for it. *Accumulators* adds **Combos** and **Mixed**, which has a batch
+  is offered once previews exist for it. *Accumulators* has a second one, **Daily · Mixed · Combos**; Mixed has a batch
   picker and shows later days' kick-offs with their date. Mixed tickets have their own
   record by size there, and *Bet tracker* lists every one of them under **Mixed**, lost ones
   too; they are counted apart from the daily ones because batches share selections.

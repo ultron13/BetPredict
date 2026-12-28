@@ -428,22 +428,23 @@ export default function Accumulators({ slate, stats, origins, params, setParams,
 
   const provisional = Boolean(slate.accumulatorsMeta?.provisional)
   const reset = { size: null, ticket: null, view: null, batch: null }
-  const viewButtons = (
-    <><button
-      type="button"
-      aria-pressed={mixedView}
-      className={mixedView ? 'is-on' : ''}
-      title="Tickets mixing today's, tomorrow's and the day after's games"
-      onClick={() => { if (today) setDate?.(today); setParams({ ...reset, view: 'mixed' }) }}
-    >
-      Mixed <span className="muted">3 days</span>
-    </button>
-    <button type="button" aria-pressed={comboView} className={comboView ? 'is-on' : ''} title="Three linked selections per match, from this season's results" onClick={() => { if (today && slate.slateDate > today) setDate?.(today); setParams({ ...reset, view: comboView ? null : 'combos' }) }}>
-      Combos
-    </button></>
-  )
+  // Two choices, so two groups with one button on in each (review U15). Mixed tickets span three days: no day is on.
+  const kinds = [
+    { view: null, label: 'Daily', on: !mixedView && !comboView, title: "Tickets from one day's matches", go: () => {} },
+    { view: 'mixed', label: <>Mixed <span className="muted">3 days</span></>, on: mixedView, title: "Tickets mixing today's, tomorrow's and the day after's games", go: () => { if (today) setDate?.(today) } },
+    { view: 'combos', label: 'Combos', on: comboView, title: "Three linked selections per match, from this season's results", go: () => { if (today && slate.slateDate > today) setDate?.(today) } },
+  ]
   const daySwitch = today && setDate
-    ? <div className="toolbar"><DaySwitch today={today} value={mixedView ? null : slate.slateDate} days={days} upcoming={upcoming} onChange={(d) => { setParams({ ...reset, view: comboView ? 'combos' : null }); setDate(d) }} extra={viewButtons} /></div>
+    ? (
+      <div className="toolbar day-bar">
+        <DaySwitch today={today} value={mixedView ? null : slate.slateDate} days={days} upcoming={upcoming} onChange={(d) => { setParams({ ...reset, view: comboView ? 'combos' : null }); setDate(d) }} />
+        <div className="segmented day-switch" role="group" aria-label="Kind of accumulator">
+          {kinds.map((k) => (
+            <button key={k.view ?? 'daily'} type="button" aria-pressed={k.on} className={k.on ? 'is-on' : ''} title={k.title} onClick={() => { k.go(); setParams({ ...reset, view: k.view }) }}>{k.label}</button>
+          ))}
+        </div>
+      </div>
+    )
     : null
 
   if (comboView) {

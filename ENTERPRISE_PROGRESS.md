@@ -46,7 +46,7 @@ Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed i
 
 | Order | Item | State |
 |---|---|---|
-| 8 | U15, U16 and U18 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179 | as reported |
+| 8 | U16, U18 and U20 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break). G10 and G12 closed in 177, G13 in 178, U14 and U17 in 179, U15 and U19 in 180 | as reported |
 | 9 | Table cards on phones set `display` on table rows, which can hide the table structure from some screen readers (the automated review of PR 393 named VoiceOver on Safari) | not tested: needs an iPhone |
 | 10 | Left from iteration 174: an email change (`updateUser`) whose write fails keeps the new address claimed for that account, which can try again; no one else can take it. Freeing it blindly could leave an account no address finds, so it needs its own step | read |
 
@@ -1561,6 +1561,11 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **An open bet no longer reads as losing, and the day and the kind are two choices (iteration 180, 2026-12-28; full review U19 and U15).**
+  The tracker said "0/4 won" for a new bet; it now counts won, lost, half won, half lost, void and pending (`legCounts`, shared with
+  the history below it). On Accumulators "Today" and "Combos" were both on in one group named "Day": now a "Day" group and a
+  "Kind of accumulator" group (Daily, Mixed, Combos), one on in each; Mixed spans three days, so no day is on. The two groups share a row from
+  360 px, so the ticket starts where it did (iteration 114); at 320 px the kinds take a row and it starts 60 px lower.
 - [x] **Every copied bet ends with the warning, and no price-implied chance for linked legs (iteration 179, 2026-12-28; full review U17 and U14).**
   `COPY_NOTE` ("An estimate, not a guarantee. 18+.", `shared/slip.mjs`) is the last line of a copied accumulator and combo, and of a
   builder or assistant copy without combined odds, which had none either. `slipSummary` gives no `impliedChance` when legs share a match, unless the
