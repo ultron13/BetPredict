@@ -13,6 +13,7 @@ const bets = (/** @type {number} */ n) => `${n} ${n === 1 ? 'bet' : 'bets'}`
 export default function SpendLimit({ saved, go }) {
   const { ready, signedIn, limit, save } = useSpendLimit()
   const [editing, setEditing] = useState(false)
+  const [asking, setAsking] = useState(false) // whether to remove the limit (iteration 183)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
@@ -28,6 +29,7 @@ export default function SpendLimit({ saved, go }) {
       await save(change)
       setDone(said)
       setEditing(false)
+      setAsking(false)
       // The button that was pressed may be gone: focus stays in this section.
       setTimeout(() => opener.current?.focus())
     } catch (e) {
@@ -35,7 +37,8 @@ export default function SpendLimit({ saved, go }) {
     } finally { setBusy(false) }
   }
   const edit = () => { setEditing(true); setError(''); setDone('') }
-  const cancel = () => { setEditing(false); setError(''); setTimeout(() => opener.current?.focus()) }
+  const ask = () => { setAsking(true); setError(''); setDone('') }
+  const cancel = () => { setEditing(false); setAsking(false); setError(''); setTimeout(() => opener.current?.focus()) }
 
   const month = limit && monthStaked(placed, limit)
   const money = (/** @type {number} */ n) => fmtMoney(n, limit?.currency)
@@ -66,14 +69,22 @@ export default function SpendLimit({ saved, go }) {
       {!limit && !editing && <p className="muted">Choose the most you want to stake in a month, and see your tracked bets against it.</p>}
       {editing ? (
         <LimitForm limit={limit} fallback={placed.find((b) => b.currency)?.currency ?? ''} busy={busy} error={error} onSave={(amount, currency) => run({ amount, currency }, 'Limit saved.')} onCancel={cancel} />
+      ) : limit && asking ? (
+        <div role="group" aria-labelledby="limit-ask" className="spend-limit-ask no-print">
+          <p id="limit-ask">Remove your monthly limit of {money(limit.amount)}? Your bets stay, and you can set a limit again at any time.</p>
+          <p className="spend-limit-actions">
+            <button type="button" className="btn" autoFocus onClick={cancel}>Keep my limit</button>
+            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => run({ remove: true }, 'Limit removed.')}>Yes, remove it</button>
+          </p>
+        </div>
       ) : (
         <p className="spend-limit-actions no-print">
           <button ref={opener} type="button" className="btn btn--ghost" onClick={edit}>{limit ? 'Change limit' : 'Set a limit'}</button>
-          {limit && <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => run({ remove: true }, 'Limit removed.')}>Remove limit</button>}
+          {limit && <button type="button" className="btn btn--ghost" onClick={ask}>Remove limit</button>}
         </p>
       )}
       {error && !editing && <p className="form-error" role="alert">{error}</p>}
-      <p className="sr-only" aria-live="polite">{done}</p>
+      <p className={done ? 'muted' : 'sr-only'} aria-live="polite">{done}</p>
       {(limit || editing) && (
         <p className="muted">
           Counts every stake on bets you track as placed this calendar month, won or lost. It does not stop you betting: your bookmaker can set a limit that does.

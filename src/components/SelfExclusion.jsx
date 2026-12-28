@@ -1,7 +1,7 @@
 // Self-exclusion (ENTERPRISE_PROGRESS.md, Phase 4): the "Take a break" form in account
 // settings and the screen an account sees while its break runs. The server enforces the break
 // (server/app.mjs refuses the account every prediction route); these only explain it.
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { CirclePause } from 'lucide-react'
 import { ICON } from './ui.jsx'
 import { RgLink } from './rg.jsx'
@@ -14,22 +14,37 @@ import { apiCall } from '../lib/http.js'
 export const selfExclude = async (/** @type {string} */ period) =>
   /** @type {{ user: import('../lib/auth.js').AuthUser }} */ (await apiCall('POST', '/api/auth/self-exclusion', { period, confirm: true })).user
 
-const fmtUntil = (/** @type {string} */ iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+/** A break was just started here, so what says so takes the focus from the form that closed. */
+let justStarted = false
+
+/** For the element that says a break runs: focused once, only right after it was started (iteration 183). */
+export function useBreakFocus() {
+  const ref = useRef(/** @type {HTMLHeadingElement & HTMLParagraphElement | null} */ (null))
+  // After every render: a longer break changes only the date on a screen already there. The closed
+  // dialog has given its focus back by now (useFocusTrap's cleanup runs before any effect).
+  useEffect(() => {
+    if (!justStarted || !ref.current) return
+    justStarted = false
+    ref.current.focus()
+  })
+  return ref
+}
+
+export const fmtUntil = (/** @type {string} */ iso) => new Date(iso).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Choose a period, confirm, start the break: a section of Account settings, or on its own in
  * a dialog whose title (`labelledBy`) names it, opened from the support page.
- * @param {{ labelledBy?: string }} props
+ * @param {{ labelledBy?: string, onStarted?: () => void }} props `onStarted` closes the dialog around it
  */
-export function TakeABreakSection({ labelledBy }) {
+export function TakeABreakSection({ labelledBy, onStarted }) {
   const auth = useAuth()
   const id = useId()
   const [period, setPeriod] = useState('24h')
   const [understood, setUnderstood] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(/** @type {string | null} */ (null))
-  const [started, setStarted] = useState(false)
-  const form = useFocusAnswer(error ?? started)
+  const form = useFocusAnswer(error)
   // Rendered inside the account dialogs, under the auth provider: without one there is no account.
   if (!auth) return null
   const running = activeExclusion(auth.user)
@@ -38,10 +53,12 @@ export function TakeABreakSection({ labelledBy }) {
     if (busy || !understood) return
     setBusy(true)
     setError(null)
-    setStarted(false)
     try {
-      auth.setUser(await selfExclude(period))
-      setStarted(true)
+      const user = await selfExclude(period)
+      justStarted = true
+      setUnderstood(false)
+      auth.setUser(user)
+      onStarted?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -81,10 +98,11 @@ export function TakeABreakSection({ labelledBy }) {
  * @param {{ until: string, go?: (path: string) => void, onSignOut?: () => void }} props
  */
 export function BreakScreen({ until, go, onSignOut }) {
+  const heading = useBreakFocus()
   return (
     <section className="break-screen" aria-labelledby="break-title">
       <CirclePause {...ICON} size={32} aria-hidden="true" />
-      <h2 id="break-title">You are taking a break</h2>
+      <h2 id="break-title" ref={heading} tabIndex={-1}>You are taking a break</h2>
       <p>You chose a break from BetPredict until <strong>{fmtUntil(until)}</strong>. Predictions, statistics, accumulators and the assistant are closed {onSignOut ? 'to this account and on this browser' : 'on this browser'} until then, signed in or not.</p>
       <p>Your saved accumulators and conversations are kept. The break cannot be ended early.</p>
       <p>

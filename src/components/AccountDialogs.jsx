@@ -192,7 +192,7 @@ export function TakeABreakDialog({ onClose }) {
           <h2 id={`${id}-title`}>Take a break from BetPredict</h2>
           <IconButton icon={X} label="Close" onClick={onClose} />
         </div>
-        <TakeABreakSection labelledBy={`${id}-title`} />
+        <TakeABreakSection labelledBy={`${id}-title`} onStarted={onClose} />
       </div>
     </div>
   )
@@ -280,7 +280,7 @@ export function AccountSettingsDialog({ onClose }) {
 
         <TwoStepSection />
 
-        <TakeABreakSection />
+        <TakeABreakSection onStarted={onClose} />
 
         <DownloadDataSection />
 

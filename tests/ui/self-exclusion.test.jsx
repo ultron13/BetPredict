@@ -124,6 +124,42 @@ describe('TakeABreakSection', () => {
   })
 })
 
+describe('starting a break leaves the dialog (iteration 183, review U22)', () => {
+  const start = async () => {
+    const serve = /** @type {typeof fetch} */ (globalThis.fetch)
+    vi.stubGlobal('fetch', vi.fn((url, init) => (String(url).endsWith('/api/auth/self-exclusion') ? json({ user: { ...USER, excludedUntil: UNTIL } }) : serve(url, init))))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /cannot be ended early/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start my break' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  it('from account settings: the break screen, with its heading in focus', async () => {
+    stubServer(USER)
+    window.history.replaceState(null, '', '/')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: /^Account:/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account settings' }))
+    await start()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'You are taking a break' })).toHaveFocus())
+  })
+  it('from the support page: stays with the help, and says until when', async () => {
+    stubServer(USER)
+    window.history.replaceState(null, '', '/responsible-gambling')
+    render(<App />)
+    const button = await screen.findByRole('button', { name: 'Take a break' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    await start()
+    await waitFor(() => expect(screen.getByText(/^Your break runs until/)).toHaveFocus())
+  })
+  it('does not take the focus when a break was already running', async () => {
+    stubServer({ ...USER, excludedUntil: UNTIL })
+    window.history.replaceState(null, '', '/')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'You are taking a break' })).not.toHaveFocus()
+  })
+})
+
 describe('the break on the support page (RG-2)', () => {
   const open = (user, breakUntil) => {
     stubServer(user, breakUntil)

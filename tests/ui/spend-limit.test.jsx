@@ -39,8 +39,19 @@ describe('monthly limit', () => {
     // Never an amount left to spend.
     expect(document.body.textContent).not.toMatch(/349|remaining|\bleft\b/i)
     expect(screen.queryByText(/more than you planned/)).toBeNull()
+    // One press only asks (iteration 183, review U21); the safe answer has the focus.
     await userEvent.click(screen.getByRole('button', { name: 'Remove limit' }))
-    expect(await screen.findByRole('button', { name: 'Set a limit' })).toHaveFocus()
+    expect(screen.getByRole('group', { name: /^Remove your monthly limit of R500\.00\?/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keep my limit' })).toHaveFocus()
+    expect(window.localStorage.getItem(LIMIT_KEY)).toContain('500')
+    await userEvent.click(screen.getByRole('button', { name: 'Keep my limit' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Change limit' })).toHaveFocus())
+    expect(screen.queryByRole('group')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove limit' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, remove it' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Set a limit' })).toHaveFocus())
+    expect(screen.getByText('Limit removed.')).not.toHaveClass('sr-only') // for everyone, not only screen readers
+    expect(screen.queryByRole('group')).toBeNull()
   })
   it('past the limit says so once, with help', async () => {
     store({ amount: 100, currency: 'R', setAt: daysAgo(1), reviewedAt: daysAgo(1) })
