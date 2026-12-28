@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Check, Copy, Ticket } from 'lucide-react'
 import { EmptyState, ICON } from './ui.jsx'
+import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge } from './predictions.jsx'
 import { gradeAccumulator, oneIn } from '../../shared/accumulators.mjs'
 import { MIN_GAMES, comboSlipLegs } from '../../shared/match-combos.mjs'
@@ -98,7 +99,10 @@ export default function MatchCombos({ slate, today, go, asked = null }) {
     <>
       <p className="toolbar-note">
         Three selections per match: the ones this season&apos;s results favour most, against an average match in the same competition. Selections in one match are linked,
-        so their chance is worked out together. Fair odds are estimates, not bookmaker prices.
+        so their chance is worked out together. Fair odds are estimates, not bookmaker prices. <NumbersLink />
+      </p>
+      <p className="toolbar-note">
+        Because these chances come from goals scored this season, a pick&apos;s chance here can differ from its chance on Predictions or on a daily accumulator.
         The method was tested on past Premier League matches only.
         Cards, corners and &quot;2 up&quot; are not offered: no source BetPredict may use lists them, so they could not be estimated or graded.
       </p>

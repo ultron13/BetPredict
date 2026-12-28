@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
 import { LEGAL_PUBLISHED, TERMS_VERSION } from '../../shared/pages.mjs'
 import { useFocusTrap } from '../hooks/useFocusTrap.js'
+import { useFocusAnswer } from '../hooks/useFocusAnswer.js'
 import { changeEmail, exportAccount } from '../lib/auth.js'
 import { downloadText } from '../lib/csv.js'
 import { IconButton, ICON } from './ui.jsx'
@@ -75,6 +76,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
   const [error, setError] = useState(/** @type {FieldError | null} */ (null))
   const [busy, setBusy] = useState(false)
   useFocusTrap(ref, true, onClose)
+  const formRef = useFocusAnswer(error)
 
   const signup = mode === 'signup'
   const codeStep = !signup && step === 'code'
@@ -124,7 +126,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
             ? 'An account keeps your saved accumulators and assistant conversations on the server. Browsing and the builder work without one.'
             : 'Sign in to keep your accumulators and conversations across devices.'}
         </p>
-        <form onSubmit={submit} noValidate>
+        <form ref={formRef} onSubmit={submit} noValidate>
           {codeStep ? (
             <>
               <p className="auth-hint" id={`${id}-code-hint`}>Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
@@ -153,7 +155,7 @@ export function AuthDialog({ onClose, initialMode = 'signin' }) {
           )}
           </>)}
           {error && <p id={errId} role="alert" className="auth-error">{error.message}</p>}
-          <button type="submit" className="btn btn--primary auth-submit" disabled={busy}>
+          <button type="submit" className="btn btn--primary auth-submit" aria-disabled={busy || undefined}>
             {busy ? 'Please wait…' : signup ? 'Create account' : codeStep ? 'Verify' : 'Sign in'}
           </button>
         </form>
@@ -214,6 +216,8 @@ export function AccountSettingsDialog({ onClose }) {
   const [understood, setUnderstood] = useState(false)
   const [delError, setDelError] = useState(/** @type {string | null} */ (null))
   const [delBusy, setDelBusy] = useState(false)
+  const pwForm = useFocusAnswer(pwError ?? pwDone)
+  const delForm = useFocusAnswer(delError)
   if (!auth) return null
 
   const changePassword = async (/** @type {Submit} */ e) => {
@@ -260,7 +264,7 @@ export function AccountSettingsDialog({ onClose }) {
         </div>
         <p className="auth-lede">Signed in as {auth.user?.email}.</p>
 
-        <form onSubmit={changePassword} noValidate aria-labelledby={`${id}-pw`}>
+        <form ref={pwForm} onSubmit={changePassword} noValidate aria-labelledby={`${id}-pw`}>
           <h3 id={`${id}-pw`} className="auth-section">Change password</h3>
           {/* Lets password managers file the new password under this account. */}
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
@@ -269,7 +273,7 @@ export function AccountSettingsDialog({ onClose }) {
           <small className="muted auth-hint">At least {MIN_PASSWORD} characters. You stay signed in here; other devices are signed out.</small>
           {pwError && <p id={pwErrId} role="alert" className="auth-error">{pwError.message}</p>}
           {pwDone && <p role="status" className="auth-ok">Password changed. Other devices have been signed out.</p>}
-          <button type="submit" className="btn btn--primary auth-submit" disabled={pwBusy}>{pwBusy ? 'Please wait…' : 'Change password'}</button>
+          <button type="submit" className="btn btn--primary auth-submit" aria-disabled={pwBusy || undefined}>{pwBusy ? 'Please wait…' : 'Change password'}</button>
         </form>
 
         <ChangeEmailSection />
@@ -280,7 +284,7 @@ export function AccountSettingsDialog({ onClose }) {
 
         <DownloadDataSection />
 
-        <form onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
+        <form ref={delForm} onSubmit={deleteAccount} noValidate aria-labelledby={`${id}-del`} className="auth-danger">
           <h3 id={`${id}-del`} className="auth-section">Delete account</h3>
           <input type="text" name="username" autoComplete="username" value={auth.user?.email ?? ''} readOnly hidden />
           <p className="muted">This removes your account, your saved and tracked accumulators, and your assistant conversations from BetPredict. It cannot be undone.</p>
@@ -290,7 +294,7 @@ export function AccountSettingsDialog({ onClose }) {
             <span>I understand this cannot be undone</span>
           </label>
           {delError && <p role="alert" className="auth-error">{delError}</p>}
-          <button type="submit" className="btn btn--danger auth-submit" disabled={delBusy || !understood || !confirm}>{delBusy ? 'Please wait…' : 'Delete my account'}</button>
+          <button type="submit" className="btn btn--danger auth-submit" disabled={!understood || !confirm} aria-disabled={delBusy || undefined}>{delBusy ? 'Please wait…' : 'Delete my account'}</button>
         </form>
       </div>
     </div>
@@ -307,6 +311,7 @@ function ChangeEmailSection() {
   const [error, setError] = useState(/** @type {FieldError | null} */ (null))
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
+  const form = useFocusAnswer(error ?? done)
   if (!auth?.user) return null
   const twoStep = Boolean(auth.user.mfaEnabled)
   const ready = Boolean(email.trim() && password && (!twoStep || code.trim()))
@@ -332,7 +337,7 @@ function ChangeEmailSection() {
   }
   const invalid = (/** @type {string} */ f) => (error?.field === f ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})
   return (
-    <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
+    <form ref={form} onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`} className="auth-section">Change email address</h3>
       <input type="text" name="username" autoComplete="username" value={auth.user.email} readOnly hidden />
       <p className="muted">You sign in with this address. Check it carefully: BetPredict does not send emails, so it cannot confirm the address for you. Other devices are signed out.</p>
@@ -349,7 +354,7 @@ function ChangeEmailSection() {
       )}
       {error && <p id={`${id}-error`} role="alert" className="auth-error">{error.message}</p>}
       {done && <p role="status" className="auth-ok">Email address changed. From now on, sign in with {done}.{twoStep && ' Your authenticator app may still show the old address; its codes keep working.'}</p>}
-      <button type="submit" className="btn auth-submit" disabled={busy || !ready}>{busy ? 'Please wait…' : 'Change email address'}</button>
+      <button type="submit" className="btn auth-submit" disabled={!ready} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Change email address'}</button>
     </form>
   )
 }
@@ -362,6 +367,7 @@ function DownloadDataSection() {
   const [error, setError] = useState(/** @type {string | null} */ (null))
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
+  const form = useFocusAnswer(error ?? done)
   const submit = async (/** @type {Submit} */ e) => {
     e.preventDefault()
     if (busy || !password) return
@@ -380,14 +386,14 @@ function DownloadDataSection() {
     }
   }
   return (
-    <form onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
+    <form ref={form} onSubmit={submit} noValidate aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`} className="auth-section">Download my data</h3>
       <input type="text" name="username" autoComplete="username" value={auth?.user?.email ?? ''} readOnly hidden />
       <p className="muted">A file with what BetPredict stores about you: your account, sign-ins, saved and tracked accumulators, and assistant conversations. It leaves out your password and sign-in codes. Keep it private.</p>
       <PasswordField label="Password to download" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...(error ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {})} />
       {error && <p id={`${id}-error`} role="alert" className="auth-error">{error}</p>}
       {done && <p role="status" className="auth-ok">Your data has been downloaded.</p>}
-      <button type="submit" className="btn auth-submit" disabled={busy || !password}>{busy ? 'Please wait…' : 'Download my data'}</button>
+      <button type="submit" className="btn auth-submit" disabled={!password} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Download my data'}</button>
     </form>
   )
 }
@@ -415,9 +421,10 @@ function TwoStepSection() {
   // B-43: each step replaces the control that had focus, so move focus to the new content.
   const headingRef = useRef(/** @type {HTMLHeadingElement | null} */ (null))
   const listRef = useRef(/** @type {HTMLUListElement | null} */ (null))
-  const focusNext = useRef(/** @type {'list' | 'heading' | null} */ (null)) // applied after the next render
+  const focusNext = useRef(/** @type {'list' | 'heading' | 'error' | null} */ (null)) // applied after the next render
   useEffect(() => {
-    const target = focusNext.current === 'list' ? listRef.current : focusNext.current === 'heading' ? headingRef.current : null
+    const target = focusNext.current === 'list' ? listRef.current : focusNext.current === 'heading' ? headingRef.current
+      : focusNext.current === 'error' ? /** @type {HTMLElement | null} */ (document.querySelector(`[aria-describedby="${errId}"]`)) : null
     focusNext.current = null
     target?.focus()
   })
@@ -430,6 +437,7 @@ function TwoStepSection() {
     try {
       await fn()
     } catch (err) {
+      focusNext.current = 'error'
       setError(failure(err).message)
     } finally {
       setBusy(false)
@@ -483,7 +491,7 @@ function TwoStepSection() {
           <input type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
         </label>
         {err}
-        <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !code.trim()}>{busy ? 'Please wait…' : 'Turn on'}</button>
+        <button type="submit" className="btn btn--primary auth-submit" disabled={!code.trim()} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Turn on'}</button>
         <button type="button" className="btn btn--ghost" onClick={() => { focusNext.current = 'heading'; setStage(null); setCode(''); setError(null) }}>Cancel</button>
       </form>
     )
@@ -498,7 +506,7 @@ function TwoStepSection() {
           <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
         </label>
         {err}
-        <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !password || !code.trim()}>{busy ? 'Please wait…' : 'Make new recovery codes'}</button>
+        <button type="submit" className="btn btn--primary auth-submit" disabled={!password || !code.trim()} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Make new recovery codes'}</button>
         <button type="button" className="btn btn--ghost" onClick={() => { focusNext.current = 'heading'; setRenewing(false); setPassword(''); setCode(''); setError(null) }}>Cancel</button>
       </form>
     )
@@ -520,7 +528,7 @@ function TwoStepSection() {
           <input type="text" autoComplete="one-time-code" autoCapitalize="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} {...invalid} />
         </label>
         {err}
-        <button type="submit" className="btn auth-submit" disabled={busy || !password || !code.trim()}>{busy ? 'Please wait…' : 'Turn off two-step sign-in'}</button>
+        <button type="submit" className="btn auth-submit" disabled={!password || !code.trim()} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Turn off two-step sign-in'}</button>
       </form>
       </>
     )
@@ -531,7 +539,7 @@ function TwoStepSection() {
         <p className="muted">After your password, sign-in also asks for a code from an authenticator app on your phone. Recommended for administrators.</p>
         <PasswordField label="Password to set up" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...invalid} />
         {err}
-        <button type="submit" className="btn btn--primary auth-submit" disabled={busy || !password}>{busy ? 'Please wait…' : 'Set up two-step sign-in'}</button>
+        <button type="submit" className="btn btn--primary auth-submit" disabled={!password} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Set up two-step sign-in'}</button>
       </form>
     )
   }

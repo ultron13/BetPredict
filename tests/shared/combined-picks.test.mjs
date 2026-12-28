@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { gradeTip, settleTip, unsettleable } from '../../shared/predictions.mjs'
 import { isGradable } from '../../shared/accumulators.mjs'
 import { closingValue } from '../../shared/closing.mjs'
+import { partial } from '../fixtures.mjs'
 
 const H = 'Arsenal', A = 'Chelsea'
 describe('combined and qualified picks', () => {
@@ -48,7 +49,7 @@ describe('combined and qualified picks', () => {
   })
   it('a pick the grader refuses has no closing-line value', () => {
     const match = { home: H, away: A, closing: { snapshotAt: '2026-12-28T10:00:00Z', probs: { home: 0.5, draw: 0.3, away: 0.2 }, totals: { line: 2.5, probs: { over: 0.5, under: 0.5 } } } }
-    const value = (market, pick) => closingValue({ market, pick, odds: 2.6, oddsKind: 'bookmaker' }, match)
+    const value = (market, pick) => closingValue({ market, pick, odds: 2.6, oddsKind: 'bookmaker' }, partial(match))
     expect([value('Match Result', 'Arsenal to win'), value('Half Time Result', 'Arsenal to win'), value('First half goals', 'Over 2.5'), value('Result', 'Arsenal to win to nil')]).toEqual([0.3, null, null, null])
   })
 })

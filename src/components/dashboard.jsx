@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Calculator, Sparkles, Ticket, ListChecks } from 'lucide-react'
 import { Panel, EmptyState, ICON } from './ui.jsx'
+import { NumbersLink } from './NumbersLink.jsx'
 import { ResultBadge, SourceBadge, useSlateContext } from './predictions.jsx'
 import { independentSources } from '../../shared/aggregate.mjs'
 import { useSlipContext, useSlates } from '../hooks/useSlip.js'
@@ -70,7 +71,7 @@ export function TopPicksPanel({ matches, date, go }) {
           })}
         </ol>
       ) : <EmptyState title="No picks left to start">No match still to start has a pick from an expert or the model.</EmptyState>}
-      {picks.length > 0 && <p className="dash-note">Chances are estimates. Any of these picks can lose.</p>}
+      {picks.length > 0 && <p className="dash-note">Chances are estimates. Any of these picks can lose. <NumbersLink /></p>}
     </Panel>
   )
 }

@@ -5,6 +5,7 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { LogIn, LogOut, Settings, UserRound } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
+import { useFocusAfter } from '../hooks/useFocusAfter.js'
 import { IconButton, ICON } from './ui.jsx'
 
 /** @typedef {{ onClose: () => void }} DialogProps */
@@ -49,6 +50,8 @@ export default function AccountMenu() {
   const [settings, setSettings] = useState(false)
   const menuRef = useRef(/** @type {HTMLDivElement | null} */ (null))
   const menuId = useId()
+  const focusAfter = useFocusAfter()
+  const [, redraw] = useState(0)
   useEffect(() => {
     if (!menu) return undefined
     const away = (/** @type {MouseEvent} */ e) => { if (!menuRef.current?.contains(/** @type {Node | null} */ (e.target))) setMenu(false) }
@@ -81,7 +84,7 @@ export default function AccountMenu() {
           <button type="button" className="btn" onClick={() => { setMenu(false); setSettings(true) }}>
             <Settings {...ICON} /> Account settings
           </button>
-          <button type="button" className="btn" onClick={async () => { setMenu(false); try { await auth.signOut() } catch { /* the session ends server-side on expiry */ } }}>
+          <button type="button" className="btn" onClick={async () => { setMenu(false); try { await auth.signOut() } catch { /* the session ends server-side on expiry */ } focusAfter(() => /** @type {HTMLElement | null} */ (document.querySelector('.account-signin'))); redraw((n) => n + 1) }}>
             <LogOut {...ICON} /> Sign out
           </button>
         </div>

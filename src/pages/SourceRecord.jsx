@@ -3,6 +3,8 @@
 // From GET /api/source-record, the same graded picks the Performance page's backtest counts.
 import { useEffect, useState } from 'react'
 import { Panel, EmptyState, ErrorState, LoadingSkeleton, TableScroll } from '../components/ui.jsx'
+import { NumbersLink } from '../components/NumbersLink.jsx'
+import '../components/backtest.css'
 import { Select } from '../components/filters.jsx'
 import { GradeBadge, KindTag, OddsDisplay } from '../components/predictions.jsx'
 import { TipSeen } from '../components/TipSeen.jsx'
@@ -181,7 +183,7 @@ export default function SourceRecord({ params, go }) {
         </div>
         <p className="note">
           Every pick is graded against the final score, the wrong ones too: see {link('/how-we-grade', 'How we grade')}. Sources tip
-          different markets, so their hit rates are not a ranking; {link('/analytics', 'Performance')} compares them.
+          different markets, so their hit rates are not a ranking; {link('/analytics', 'Performance')} compares them. <NumbersLink />
         </p>
       </Panel>
       {source && !state && <LoadingSkeleton rows={8} label={`Loading ${source.name}'s record`} />}

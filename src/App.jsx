@@ -130,6 +130,12 @@ function Sidebar({ path, go, open, onClose, features, install }) {
   const ref = useRef(null)
   // Open only on small screens (the menu button): keep keyboard focus in the drawer.
   useFocusTrap(ref, open, onClose)
+  // On a short screen the current page's entry can be out of sight in the list (UX review U6).
+  useEffect(() => {
+    const list = /** @type {HTMLElement | null | undefined} */ (/** @type {HTMLElement | null} */ (ref.current)?.querySelector('.nav-sections'))
+    const on = /** @type {HTMLElement | null | undefined} */ (list?.querySelector('[aria-current]'))
+    if (list && on) list.scrollTop = on.offsetTop - list.offsetTop - list.clientHeight / 2
+  }, [path, open])
   const item = (/** @type {(typeof ROUTES)[number]} */ { path: p, label, Icon }) => (
     <li key={p}>
       <a
@@ -321,11 +327,11 @@ export default function App() {
 
   const commands = useMemo(() => [
     ...ALL_ROUTES.filter((r) => !r.requires || allowed[/** @type {'admin'} */ (r.requires)]).map((r) => ({
-      id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}`, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
+      id: `page:${r.path}`, group: 'Pages', label: r.label, Icon: r.Icon, keywords: `${r.path.slice(1)} ${r.description}${r.path === RG_PATH ? ' help problem stop addiction self-exclusion take a break' : ''}`, first: r.path === RG_PATH, hint: r.path === path ? 'Current page' : null, run: () => go(r.path),
     })),
     { id: 'act:theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', Icon: Palette, keywords: 'theme dark light mode', run: toggleTheme },
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data', Icon: RotateCw, keywords: 'reload update', run: data.refresh },
-    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat help', run: () => setAssistantOpen(true) }] : []),
+    ...(features.assistant ? [{ id: 'act:assistant', group: 'Actions', label: 'Ask the assistant', Icon: Bot, keywords: 'ai chat question', run: () => setAssistantOpen(true) }] : []),
   ], [features, allowed, path, theme, toggleTheme, data.refresh, go])
   const openTeam = useCallback((/** @type {string} */ team) => go('/predictions', { q: team }), [go])
 

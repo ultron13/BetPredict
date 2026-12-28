@@ -1,0 +1,11 @@
+/* Backtesting dashboard (Phase 3) and the source record. */
+.bt-filters { margin-bottom: 12px; }
+.bt-date { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.bt-date input { padding: 5px 8px; border: 1px solid var(--field-line); border-radius: var(--r-sm); background: var(--surface); }
+.bt-date input:focus { outline: none; box-shadow: var(--focus); }
+.bt-profit { margin: 12px 0; }
+.bt-profit .plot { grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 140px auto; }
+.bt-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 680px), 1fr)); }
+.bt-table .value-range { text-wrap: balance; }
+.bt-table td:nth-child(5) { white-space: nowrap; }
+.bt-table caption { text-align: left; font-weight: 600; padding: 4px 0; }

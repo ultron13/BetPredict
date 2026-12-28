@@ -31,8 +31,8 @@ describe('Analytics while the statistics load', () => {
   it('shows a loading state until the statistics have an origin', () => {
     const { rerender } = render(<Analytics stats={null} sourcesMap={{}} params={new URLSearchParams()} setParams={() => {}} origins={{}} />)
     expect(screen.getByLabelText('Loading statistics')).toBeInTheDocument()
-    expect(screen.queryByText('No performance statistics available')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
     rerender(<Analytics stats={null} sourcesMap={{}} params={new URLSearchParams()} setParams={() => {}} origins={{ stats: 'unavailable' }} />)
-    expect(screen.getByText('No performance statistics available')).toBeInTheDocument()
+    expect(screen.getByText('The statistics could not be loaded')).toBeInTheDocument()
   })
 })

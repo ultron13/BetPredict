@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
-import { Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
+import { ErrorState, Panel, Figure, EmptyState, ICON, LoadingSkeleton } from '../components/ui.jsx'
+import { NumbersLink } from '../components/NumbersLink.jsx'
 import { AccuracyBars } from '../components/AccuracyBars.jsx'
 import { RollingLine, ReliabilityChart } from '../components/charts.jsx'
 import { ProbabilityScores } from '../components/scores.jsx'
@@ -43,9 +44,9 @@ const ROLL = 7
 
 /**
  * @param {{ stats?: Stats | null, sourcesMap: import('../components/predictions.jsx').SlateCtx['sources'], params: URLSearchParams,
- *   setParams: (patch: Record<string, string | null>) => void, origins?: Record<string, string> }} props
+ *   setParams: (patch: Record<string, string | null>) => void, origins?: Record<string, string>, onRefresh?: () => void }} props
  */
-export default function Analytics({ stats: base, sourcesMap, params, setParams, origins }) {
+export default function Analytics({ stats: base, sourcesMap, params, setParams, origins, onRefresh }) {
   const level = params.get('level') === 'prediction' ? 'prediction' : 'match'
   const days = PERIODS.includes(Number(params.get('days'))) ? Number(params.get('days')) : 31
   const period = usePeriodStats(days, base)
@@ -58,9 +59,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
   if (!base) {
     return (
       <div className="page">
-        <EmptyState title="No performance statistics available">
-          Statistics come from the API or from <code>data/stats.json</code>, which the settlement run writes. Neither is available right now.
-        </EmptyState>
+        <ErrorState title="The statistics could not be loaded" onRetry={onRefresh} />
       </div>
     )
   }
@@ -106,7 +105,7 @@ export default function Analytics({ stats: base, sourcesMap, params, setParams, 
         <p className="toolbar-note">
           {level === 'match'
             ? 'One graded headline pick per match — what each match card leads with.'
-            : 'Every tip graded against the final score; repeated identical tips count once.'}
+            : 'Every tip graded against the final score; repeated identical tips count once.'} <NumbersLink />
         </p>
       </div>
 

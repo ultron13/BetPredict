@@ -196,7 +196,7 @@ describe('comparison and breakdown', () => {
   })
   it('PredictionBreakdown tolerates an unparseable link', () => {
     withCtx(<PredictionBreakdown match={viewMatch({ link: 'not a url', tips: [tip('sm', 'Match Result', 'Arsenal to win')] })} />)
-    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://www.sportsmole.co.uk')
+    expect(screen.getByRole('link', { name: /Sports/ })).toHaveAttribute('href', 'https://www.sportsmole.co.uk')
   })
 })
 
@@ -217,10 +217,10 @@ describe('MatchRow', () => {
     expect(row).toHaveTextContent('Upcoming')
     expect(row).toHaveTextContent('Arsenal to win')
     expect(screen.getByRole('link', { name: 'Open on bettingexpert' })).toBeInTheDocument()
-    const toggle = screen.getByRole('button', { name: 'Show all 2 predictions' })
+    const toggle = screen.getByRole('button', { name: /: show all 2 predictions$/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(toggle)
-    expect(screen.getByRole('button', { name: 'Hide details' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /: hide details$/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('table', { name: /All predictions/ })).toBeInTheDocument()
   })
   it('shows settled results with the graded marker and handles matches without tips', () => {

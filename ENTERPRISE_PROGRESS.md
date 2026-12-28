@@ -42,16 +42,12 @@ features (13 ideas), go-live compliance (C1 to C19). "Confirmed" means checked a
 it or reading the code; the rest is as reported. Nothing let one account read another's data, and no path around
 a running break was found.
 
+Orders 1 to 7 (G1 to G5, G11, U1, U2, U4 to U13, C1's warning, C10) were fixed in iterations 167 to 171. Left:
+
 | Order | Item | State |
 |---|---|---|
-| 1 | G3 (P2): a bet tracked while the account's list loads is lost with no message (`src/hooks/useSlip.js`); G11: the same when saving fails on the network | confirmed, ran it |
-| 2 | U1 (P1): Results' hit rate counts void picks as if they were lost (`rateN` in `src/lib/analytics.js`, `settled` in `slateKpis`) | confirmed; live on days with a void pick |
-| 3 | U2 (P1): a person's own bets are summed up by their wins ("Biggest win", "Best winning streak", "Latest win") without the losses; product idea 2 adds the matching figures | confirmed, read it |
-| 4 | C10: the assistant (`server/assistant.mjs`) and README send people to BeGambleAware.org, reported closed; point to the app's own page. C1: no "do not type personal details" warning in the assistant | confirmed, read it |
-| 5 | G1 (P1, taken as P2): picks that combine two things are graded on one part. None among the 4,766 picks the live site serves for 18 days was graded wrongly this way | confirmed, ran it |
-| 6 | G2 (P2): results carry no sport, so a football score can grade a basketball match. G4 (P2): the same pairing on consecutive days takes the first score; fix before The Odds API key is set | confirmed, ran it |
-| 7 | U4 to U13 (P2): focus after account forms, finding "What the numbers mean", phone tables, helplines, wording | reported, seen in a browser |
-| 8 | G5 to G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G8 to G11 ran again; the rest as reported |
+| 8 | G6 to G10, G12, G13 and U14 to U22 (P3); U3 (P2, taken as P3: on production search lists nothing during a break) | G8 to G10 ran again; the rest as reported |
+| 9 | From U7: Data sources (Status) and Performance (Profit, Yield, Closing line) still scroll sideways on a phone, now with a fade that says so | open, small |
 
 **For the owner (compliance, not legal advice):** close sign-ups until the privacy notice is published (C3); keep the
 assistant off, or on a model that keeps nothing (C1); ask Vercel and Redis for a written data agreement (C2);
@@ -1564,6 +1560,27 @@ running fully in production. Not out of scope; not to be started early.
   would pass; Vercel's own build does not run the check, CI does, before a merge.
   Also closed: S02-2 failed in this container (debt since iteration 71) because its test server
   answered Chromium's favicon request with a 404; it serves one now.
+- [x] **Ease of use (iteration 171, 2026-12-28; U4 to U10, U12, U13).** Account forms keep the focus on their button while the
+  server answers (`aria-disabled`), then move it to the field or message (`src/hooks/useFocusAnswer.js`); closing an account
+  dialog whose opener is gone goes to the account button (`useFocusTrap`). `NumbersLink` stands on six pages and in the
+  opened match; the menu is tighter on low screens, shows a lighter lower edge while there is more, and scrolls to the current
+  entry. Results and the opened match are cards on phones (`src/components/cards.css`); other tables fade (`data-more`), and
+  the hit rate is second on Sports and the accumulators' record. Match teams are headings and buttons name the match.
+  Helplines first; "help" finds them. The combos page says why its chances differ. Failed statistics are named as such
+  on Accumulators, Sports and Performance. Field edges are 3.3:1 or more (`--field-line`). The Confidence column shows only when a pick
+  has one (none of 4,766 live picks does). `tests/ui/ease-of-use.test.jsx`, `e2e/ease-of-use.spec.mjs`.
+- [x] **Combined picks, sports and consecutive days (iteration 170, 2026-12-28; G1, G2, G4, G5).** `unsettleable` returns
+  'combined' for a second or qualified condition, so such a pick is void, never a ticket leg, and has no closing-line value. A
+  correct score that names the away side is read its way round; more than one score is void. Results carry their sport
+  (`resultKey`). Two dates from one source are two games, and basketball and cricket need the exact day when a start time is
+  stated. Old and new grading agree on all 4,766 live picks (6,162 grades), so nothing stored needs correcting.
+- [x] **The assistant's help link and a privacy warning (iteration 169, 2026-12-28; C10, C1 in part, U11).** It points to our own
+  support page, does not build bets for someone in difficulty, and asks people not to type personal details.
+- [x] **Losses beside wins (iteration 168, 2026-12-28; U2).** Bet tracker "Highs and lows", the amount lost in the notice, and
+  Overview's latest settled bet, whatever its result.
+- [x] **Bets that vanished, and the hit rate with voids (iteration 167, 2026-12-28; G3, G11, U1).** The account's list is
+  merged with what was tracked meanwhile (`mergeLoaded`); a failed save stays, says so (`SyncProblem`) and is sent again.
+  `rateN` counts won and lost only (10 December showed 53% for 31 of 56, which is 55%).
 - [x] **Full review (iteration 166, 2026-12-28).** Four background agents reviewed the code, the pages, the product and the
   go-live rules; the four files are in `docs/research/2026-12-28-*.md` and the ordered list is in the register above. The main
   findings were run again or read in the code. No application code changed.

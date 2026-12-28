@@ -159,9 +159,9 @@ describe('the Sports page counts today\'s settled games (live 2026-12-13: footba
     expect(listed).toHaveLength(1)
     render(<Sports matches={listed} allMatches={all} stats={null} go={() => {}} />)
     const row = (name) => within(screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tr')).getAllByRole('cell').map((c) => c.textContent)
-    expect(row('Football')[0]).toBe('1') // listed matches, as the View link shows
-    expect(row('Football')[4]).toBe('1–1')
-    expect(row('Basketball')[4]).toBe('0–0 (1 void)') // every game finished: the sport stays in the table
+    expect(row('Football')[1]).toBe('1') // listed matches, as the View link shows
+    expect(row('Football')[5]).toBe('1–1')
+    expect(row('Basketball')[5]).toBe('0–0 (1 void)') // every game finished: the sport stays in the table
   })
 })
 

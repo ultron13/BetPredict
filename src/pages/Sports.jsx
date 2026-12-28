@@ -9,10 +9,10 @@ import { fmtInt, fmtDateShort, slateToday } from '../lib/format.js'
 // The slate shown may be another day's (live 2026-12-15, Thu 17 Dec: "Today's slate per sport").
 /**
  * @typedef {import('../lib/matches.js').ViewMatch} ViewMatch
- * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], stats?: import('../hooks/useAppData.js').Stats | null,
+ * @param {{ matches: ViewMatch[], allMatches?: ViewMatch[], stats?: import('../hooks/useAppData.js').Stats | null, origins?: Record<string, string>,
  *   go: (path: string, params?: Record<string, string>) => void, slate?: { slateDate?: string } | null, today?: string }} props
  */
-export default function Sports({ matches, allMatches = matches, stats, go, slate, today = slateToday() }) {
+export default function Sports({ matches, allMatches = matches, stats, origins, go, slate, today = slateToday() }) {
   const day = !slate?.slateDate || slate.slateDate === today ? "Today's slate" : `The ${fmtDateShort(slate.slateDate)} slate`
   /** @type {Record<string, ViewMatch[]>} */
   const bySport = {}
@@ -30,12 +30,12 @@ export default function Sports({ matches, allMatches = matches, stats, go, slate
             <thead>
               <tr>
                 <th scope="col">Sport</th>
+                <th scope="col">Hit rate (window)</th>
                 <th scope="col" className="ta-r">Matches</th>
                 <th scope="col" className="ta-r">Predictions</th>
                 <th scope="col" className="ta-r">With expert verdict</th>
                 <th scope="col" className="ta-r">Market-priced</th>
                 <th scope="col" className="ta-r">Settled on this slate</th>
-                <th scope="col">Hit rate (window)</th>
                 <th scope="col"><span className="sr-only">Open</span></th>
               </tr>
             </thead>
@@ -48,12 +48,12 @@ export default function Sports({ matches, allMatches = matches, stats, go, slate
                 return (
                   <tr key={k}>
                     <th scope="row" className="strong"><span className="with-icon"><Icon {...ICON} /> {name}</span></th>
+                    <td>{!stats && origins ? <span className="muted">{origins.stats === 'unavailable' ? 'Could not be loaded' : 'Loading…'}</span> : <AccuracyText row={stats?.bySport?.[k]} />}</td>
                     <td className="ta-r num">{fmtInt(kp.matches)}</td>
                     <td className="ta-r num">{fmtInt(kp.predictions)}</td>
                     <td className="ta-r num">{fmtInt(kp.expertMatches)}</td>
                     <td className="ta-r num">{fmtInt(ms.filter((m) => m.probsSource === 'market').length)}</td>
                     <td className="ta-r num">{done.settled ? `${done.won}–${done.lost}${done.void ? ` (${done.void} void)` : ''}` : '—'}</td>
-                    <td><AccuracyText row={stats?.bySport?.[k]} /></td>
                     <td>
                       <button type="button" className="btn btn--ghost" onClick={() => go('/predictions', { sport: k })} aria-label={`View ${name} predictions`}>
                         View <ArrowUpRight {...ICON} size={14} />

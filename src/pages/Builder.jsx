@@ -3,7 +3,8 @@
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RgLink } from '../components/rg.jsx'
 import { Trash2, Undo2, Copy, Check, Save, FolderOpen, CopyPlus, Plus, Minus, Info, Sparkles, Ticket } from 'lucide-react'
-import { Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
+import { SectionHeading, Panel, EmptyState, ICON, IconButton, TableScroll, LoadingSkeleton } from '../components/ui.jsx'
+import { NumbersLink } from '../components/NumbersLink.jsx'
 import SyncNotice from '../components/SyncNotice.jsx'
 import CompareAccumulators from '../components/CompareAccumulators.jsx'
 import { MAX_COMPARE } from '../../shared/compare.mjs'
@@ -363,13 +364,13 @@ function Picker({ slate, slipApi, upcoming = [], retainedDates = [], today, setD
         <EmptyState title="No selections match">Try another sport, market or a lower minimum chance.</EmptyState>
       ) : (
         <>
-          <p className="muted picker-note">Prices marked “fair” or “est.” are BetPredict&apos;s own estimates. The others are bookmakers&apos; prices or were quoted by a source.</p>
+          <p className="muted picker-note">Prices marked “fair” or “est.” are BetPredict&apos;s own estimates. The others are bookmakers&apos; prices or were quoted by a source. <NumbersLink /></p>
           <ul className="pick-list">
             {rows.slice(0, limit).map(({ m, sport: sk, options }) => {
               const { Icon, name } = sportMeta(sk)
               return (
                 <li key={`${sk}|${m.id}`} className="pick-match">
-                  <p className="pick-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> <strong>{m.home} v {m.away}</strong> <span className="muted">{kickoffLabel(m, slate.slateDate) ?? 'TBC'}</span></p>
+                  <div className="pick-teams"><Icon {...ICON} size={14} /><span className="sr-only">{name}:</span> <SectionHeading className="pick-name">{m.home} v {m.away}</SectionHeading> <span className="muted">{kickoffLabel(m, slate.slateDate) ?? 'TBC'}</span></div>
                   <ul className="pick-options">
                     {options.map((o) => {
                       const on = slipApi.has(o.key)

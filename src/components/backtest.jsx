@@ -4,6 +4,7 @@
 // filtered view can be shared.
 import { useEffect, useState } from 'react'
 import { Panel, Figure, EmptyState, LoadingSkeleton, TableScroll } from './ui.jsx'
+import './backtest.css'
 import { Select } from './filters.jsx'
 import { Plot } from './charts.jsx'
 import { fetchJson } from '../lib/api.js'

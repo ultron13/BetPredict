@@ -7,6 +7,7 @@ import { ICON } from './ui.jsx'
 import { RgLink } from './rg.jsx'
 import { EXCLUSION_PERIODS, activeExclusion } from '../../shared/self-exclusion.mjs'
 import { useAuth } from '../hooks/useAuth.js'
+import { useFocusAnswer } from '../hooks/useFocusAnswer.js'
 import { apiCall } from '../lib/http.js'
 
 /** Start or lengthen the break (POST /api/auth/self-exclusion); resolves to the account. */
@@ -27,6 +28,8 @@ export function TakeABreakSection({ labelledBy }) {
   const [understood, setUnderstood] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(/** @type {string | null} */ (null))
+  const [started, setStarted] = useState(false)
+  const form = useFocusAnswer(error ?? started)
   // Rendered inside the account dialogs, under the auth provider: without one there is no account.
   if (!auth) return null
   const running = activeExclusion(auth.user)
@@ -35,8 +38,10 @@ export function TakeABreakSection({ labelledBy }) {
     if (busy || !understood) return
     setBusy(true)
     setError(null)
+    setStarted(false)
     try {
       auth.setUser(await selfExclude(period))
+      setStarted(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -44,7 +49,7 @@ export function TakeABreakSection({ labelledBy }) {
     }
   }
   return (
-    <form onSubmit={submit} noValidate aria-labelledby={labelledBy ?? `${id}-title`} className="auth-break">
+    <form ref={form} onSubmit={submit} noValidate aria-labelledby={labelledBy ?? `${id}-title`} className="auth-break">
       {!labelledBy && <h3 id={`${id}-title`} className="auth-section">Take a break</h3>}
       <p className="muted">
         Close predictions, statistics, accumulators and the assistant to this account, and on this browser even when signed out, for a while. The break cannot be shortened or
@@ -65,7 +70,7 @@ export function TakeABreakSection({ labelledBy }) {
         <span>I understand the break cannot be ended early</span>
       </label>
       {error && <p role="alert" className="auth-error">{error}</p>}
-      <button type="submit" className="btn btn--danger auth-submit" disabled={busy || !understood}>{busy ? 'Please wait…' : 'Start my break'}</button>
+      <button type="submit" className="btn btn--danger auth-submit" disabled={!understood} aria-disabled={busy || undefined}>{busy ? 'Please wait…' : 'Start my break'}</button>
     </form>
   )
 }
